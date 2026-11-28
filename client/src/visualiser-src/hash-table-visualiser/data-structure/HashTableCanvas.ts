@@ -1,4 +1,4 @@
-import { G, Rect, SVG, Svg, Text } from '@svgdotjs/svg.js';
+import { G, Polygon, Rect, SVG, Svg, Text } from '@svgdotjs/svg.js';
 import type { HashSlot } from '@/Services/challenges/challenges';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { getCanvasTarget } from '@/visualiser-src/common/canvasTarget';
@@ -11,11 +11,14 @@ import {
   TOMBSTONE_DASH,
   TOMBSTONE_FONT_SIZE,
   VALUE_FONT_SIZE,
+  pointerPoints,
   slotCentreX,
   slotX,
   wrapArrowPoints,
   wrapPath,
 } from '../util/layout';
+
+export const TOMBSTONE_TEXT_OPACITY = 0.75;
 
 /** The drawn parts of one bucket that an animation changes. */
 export interface SlotView {
@@ -23,7 +26,10 @@ export interface SlotView {
   solidBorder: Rect;
   dashedBorder: Rect;
   highlight: Rect;
+  pointer: Polygon;
+  indexLabel: Text;
   value: Text;
+  isTombstone: boolean;
 }
 
 /** The drawn table: buckets and wrap cue. */
@@ -46,18 +52,21 @@ const centredText = (parent: G, content: string, x: number, y: number, size: num
     .fill(canvasTheme.ink);
 
 /** Adds a hidden value label to bucket `index`, for an animation to fade in. */
-export const addValueText = (group: G, index: number, slot: HashSlot): Text => {
+export const addValueText = (group: G, index: number, slot: HashSlot, active = false): Text => {
   const isTombstone = slot.kind === 'tombstone';
-  const text = centredText(
+  return centredText(
     group,
     slotLabel(slot),
     slotCentreX(index),
     ROW_Y + SLOT_SIZE / 2,
     isTombstone ? TOMBSTONE_FONT_SIZE : VALUE_FONT_SIZE
   )
-    .attr('data-hash-value', '')
+    .attr({
+      'data-hash-value': '',
+      'fill-opacity': !active && isTombstone ? TOMBSTONE_TEXT_OPACITY : 1,
+    })
+    .fill(active ? canvasTheme.onAccent : canvasTheme.ink)
     .opacity(0);
-  return isTombstone ? text.attr('fill-opacity', 0.75) : text;
 };
 
 const border = (group: G, index: number): Rect =>
@@ -81,18 +90,26 @@ const drawSlot = (canvas: Svg, slot: HashSlot, index: number): SlotView => {
     .opacity(isTombstone ? 1 : 0);
   const highlight = group
     .rect(SLOT_SIZE - 2 * HIGHLIGHT_INSET, SLOT_SIZE - 2 * HIGHLIGHT_INSET)
-    .attr({ x: slotX(index) + HIGHLIGHT_INSET, y: ROW_Y + HIGHLIGHT_INSET })
+    .attr({ x: slotX(index) + HIGHLIGHT_INSET, y: ROW_Y + HIGHLIGHT_INSET, rx: 3 })
     .attr('data-hash-highlight', '')
-    .fill(canvasTheme.accent)
-    .attr('fill-opacity', 0.14)
-    .stroke({ color: canvasTheme.accent, width: 3 })
+    .fill(canvasTheme.compare)
+    .stroke('none')
     .opacity(0);
-  centredText(group, String(index), slotCentreX(index), INDEX_Y, INDEX_FONT_SIZE).attr(
-    'data-hash-index',
-    ''
-  );
+  const pointer = group
+    .polygon(pointerPoints(index))
+    .attr('data-hash-pointer', '')
+    .fill(canvasTheme.compare)
+    .stroke('none')
+    .opacity(0);
+  const indexLabel = centredText(
+    group,
+    String(index),
+    slotCentreX(index),
+    INDEX_Y,
+    INDEX_FONT_SIZE
+  ).attr({ 'data-hash-index': '', 'font-weight': 400 });
   const value = addValueText(group, index, slot).opacity(1);
-  return { group, solidBorder, dashedBorder, highlight, value };
+  return { group, solidBorder, dashedBorder, highlight, pointer, indexLabel, value, isTombstone };
 };
 
 const drawWrap = (canvas: Svg): G => {
