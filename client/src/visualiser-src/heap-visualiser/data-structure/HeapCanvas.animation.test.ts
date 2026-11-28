@@ -78,11 +78,7 @@ const playSteps = (steps: Runner[][]) => {
 /** `keys` with the entries at each pair of indices swapped, in order. */
 const afterSwaps = (keys: readonly number[], swaps: [number, number][]) =>
   swaps.reduce(
-    (acc, [a, b]) => {
-      const next = [...acc];
-      [next[a], next[b]] = [next[b], next[a]];
-      return next;
-    },
+    (acc, [a, b]) => acc.map((k, i) => (i === a ? acc[b] : i === b ? acc[a] : k)),
     [...keys]
   );
 
@@ -321,8 +317,9 @@ describe('swapIndices', () => {
     { n: 7, keys: SEVEN, a: 0, b: 1 },
     { n: 15, keys: FIFTEEN, a: 2, b: 6 },
     { n: 15, keys: FIFTEEN, a: 3, b: 7 },
+    { n: 15, keys: FIFTEEN, a: 0, b: 14 },
   ])(
-    'mid-swap $a ↔ $b of $n: nodes arc apart in front, cells take clear lanes',
+    'mid-swap $a ↔ $b of $n: nodes arc apart in front, cells take two clear upper lanes',
     ({ n, keys, a, b }) => {
       const [S, R, ARC] = [layout.CELL_SIZE, layout.NODE_RADIUS, 30];
       const view = drawHeap(keys);
@@ -355,25 +352,29 @@ describe('swapIndices', () => {
               : `key ${key} cell text at ${show(cellText)}, want centre of rect ${show(rect)}`,
           ];
         });
-        const gap = Math.hypot(
-          at[lo].circle.cx - at[hi].circle.cx,
-          at[lo].circle.cy - at[hi].circle.cy
-        );
+        const [c1, c2] = [at[lo].circle, at[hi].circle];
+        const gap = Math.hypot(c1.cx - c2.cx, c1.cy - c2.cy);
         if (!(gap > 2 * R))
           problems.push(`circles ${lo} and ${hi} ${round(gap)} apart, want > ${2 * R}`);
         const order = all('[data-heap-node]').map((g) => Number(g.getAttribute('data-heap-key')));
         const still = order.flatMap((k, i) => (k === lo || k === hi ? [] : [i]));
         if (!(Math.min(order.indexOf(lo), order.indexOf(hi)) > Math.max(...still)))
           problems.push(`[data-heap-node] order ${show(order)}: ${lo} and ${hi} should be last`);
-        const [up, down, gliding] = [at[lo].rect.y, at[hi].rect.y, [0.25, 0.5, 0.75].includes(f)];
-        if (gliding && !(up + S < rowY && up > deepBottom))
-          problems.push(`key ${lo} rect y ${up}: want upper lane ${deepBottom}..${rowY - S}`);
-        if (gliding && !(down > rowY + S))
-          problems.push(`key ${hi} rect y ${down}: want lower lane, below ${rowY + S}`);
+        const [up1, up2, gliding] = [at[lo].rect.y, at[hi].rect.y, [0.25, 0.5, 0.75].includes(f)];
+        if (gliding && !(up1 + S < rowY))
+          problems.push(`key ${lo} rect y ${up1}: want inner upper lane, above row y ${rowY - S}`);
+        if (gliding && !(up2 + S < up1))
+          problems.push(`key ${hi} rect y ${up2}: want outer upper lane, above y ${up1 - S}`);
+        const labelTop = layout.arrayIndexLabelPos(0, n).y - layout.INDEX_FONT_SIZE / 2;
+        const band = `below tree bottom ${deepBottom}, above index labels at ${labelTop - S}`;
+        [up1, up2].forEach((y, k) => {
+          if (!(y > deepBottom && y + S < labelTop))
+            problems.push(`key ${[lo, hi][k]} rect y ${y}: want ${band}`);
+        });
         const rects = keys.map((key) => ({ key, ...placeOfKey(key).rect }));
         rects.forEach((p) =>
           rects.forEach((q) => {
-            const pair = (p.key === lo || p.key === hi) && q.key !== p.key && q.key !== lo;
+            const pair = q.key !== p.key && (p.key === lo || (p.key === hi && q.key !== lo));
             if (pair && Math.abs(p.x - q.x) < S && Math.abs(p.y - q.y) < S)
               problems.push(`rect ${p.key} at ${show(p)} overlaps rect ${q.key} at ${show(q)}`);
           })

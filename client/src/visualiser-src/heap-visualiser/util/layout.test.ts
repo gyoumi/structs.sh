@@ -26,7 +26,7 @@ const PAD = 14;
 const CELL = 38;
 const PITCH = 42;
 const LABEL_BOTTOM = 16 + 13 / 2;
-const topY = (count: number) => 42 + Math.floor(Math.log2(count)) * 76 + R + 54;
+const topY = (count: number) => 42 + Math.floor(Math.log2(count)) * 76 + R + 96;
 const specCenter = (i: number) => {
   const depth = Math.floor(Math.log2(i + 1));
   const offset = i - (2 ** depth - 1);
@@ -178,9 +178,9 @@ describe('treeEdgeCoords', () => {
 
 describe('array strip', () => {
   it.each([
-    { n: 1, want: 122 },
-    { n: 7, want: 274 },
-    { n: 15, want: 350 },
+    { n: 1, want: 164 },
+    { n: 7, want: 316 },
+    { n: 15, want: 392 },
   ])('hand check: arrayTopY($n) is $want', ({ n, want }) => {
     expect(fix(arrayTopY(n)), `arrayTopY(${n})`).toBe(want);
   });
@@ -190,8 +190,8 @@ describe('array strip', () => {
       const deepest = Math.max(...INDICES.slice(0, n).map((i) => treeNodeCenter(i).y));
       expect(
         fix(arrayTopY(n)),
-        `arrayTopY(${n}) should be deepest node y ${deepest} + NODE_RADIUS 26 + TREE_ARRAY_GAP 54`
-      ).toBe(fix(deepest + R + 54));
+        `arrayTopY(${n}) should be deepest node y ${deepest} + NODE_RADIUS 26 + TREE_ARRAY_GAP 96`
+      ).toBe(fix(deepest + R + 96));
       expect(
         arrayTopY(n),
         `arrayTopY(${n}) should be below the deepest node bottom ${deepest + R}`
@@ -268,9 +268,9 @@ describe('stepBounds', () => {
   });
 
   it.each([
-    { count: 1, want: { x: 300, y: 2, width: 80, height: 194.5 } },
-    { count: 7, want: { x: 108, y: 2, width: 464, height: 346.5 } },
-    { count: 15, want: { x: 13, y: 2, width: 654, height: 422.5 } },
+    { count: 1, want: { x: 300, y: 2, width: 80, height: 236.5 } },
+    { count: 7, want: { x: 108, y: 2, width: 464, height: 388.5 } },
+    { count: 15, want: { x: 13, y: 2, width: 654, height: 464.5 } },
   ])('hand check: stepBounds($count) is $want', ({ count, want }) => {
     expect(fixBox(stepBounds(count)), `stepBounds(${count})`).toEqual(want);
   });
@@ -313,7 +313,7 @@ describe('stepFocus', () => {
       x: 76,
       y: 230,
       width: 297,
-      height: 194.5,
+      height: 236.5,
     });
   });
 

@@ -213,7 +213,7 @@ const swapRunners = (
   const startsAtLo = from === lo;
   const fromCell = arrayCellPos(from, slotCount);
   const toX = arrayCellPos(to, slotCount).x;
-  const lane = startsAtLo ? -ARRAY_SWAP_LANE : ARRAY_SWAP_LANE;
+  const lane = startsAtLo ? -ARRAY_SWAP_LANE : -2 * ARRAY_SWAP_LANE;
   const cellAt = (pos: number) => arraySwapPoint(fromCell.x, toX, fromCell.y, lane, pos);
   return [
     item.nodeCircle.animate(durationMs).during((pos: number) => {
