@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { type CameraState, stageCameraReducer } from './stageCamera';
+
+const box = { x: 0, y: 0, width: 200, height: 100 };
+const viewport = { width: 800, height: 400 };
+const alwaysFit = {
+  mode: 'always' as const,
+  transition: 'instant' as const,
+  insetTop: 0,
+  insetRight: 0,
+};
+
+const fittedAuto = (): CameraState =>
+  stageCameraReducer(
+    { status: 'unfitted' },
+    { type: 'reset-fit', box, viewport, options: alwaysFit }
+  );
+
+describe('stageCameraReducer', () => {
+  it('fits into auto and returns click-without-move drags back to auto', () => {
+    const auto = fittedAuto();
+    expect(auto.status, 'reset-fit should enter auto camera mode').toBe('auto');
+
+    const started = stageCameraReducer(auto, { type: 'drag-start', x: 100, y: 100 });
+    expect(started.status, 'drag-start from auto should enter dragging').toBe('dragging');
+
+    const unmoved = stageCameraReducer(started, { type: 'drag-move', x: 100, y: 100 });
+    expect(unmoved, 'zero-delta drag-move should keep state unchanged').toBe(started);
+
+    const ended = stageCameraReducer(unmoved, { type: 'drag-end' });
+    expect(ended.status, 'drag-end without movement must restore auto mode').toBe('auto');
+  });
+
+  it('transitions to manual on pointer drag movement, zoom, and pan, and ignores auto-fit while manual or dragging', () => {
+    const auto = fittedAuto();
+    if (auto.status !== 'auto') throw new Error('Expected auto camera');
+
+    const started = stageCameraReducer(auto, { type: 'drag-start', x: 50, y: 50 });
+    const moved = stageCameraReducer(started, { type: 'drag-move', x: 80, y: 70 });
+    expect(moved, 'drag-move with delta should move coordinates and mark returnTo=manual').toEqual({
+      status: 'dragging',
+      returnTo: 'manual',
+      x: auto.x + 30,
+      y: auto.y + 20,
+      scale: auto.scale,
+      pointer: { x: 80, y: 70 },
+    });
+
+    const ignoredWhileDragging = stageCameraReducer(moved, {
+      type: 'auto-fit',
+      box: { x: 0, y: 0, width: 500, height: 200 },
+      viewport,
+      options: alwaysFit,
+    });
+    expect(ignoredWhileDragging, 'auto-fit must be ignored while dragging').toBe(moved);
+
+    const manual = stageCameraReducer(moved, { type: 'drag-end' });
+    expect(manual.status, 'drag-end after pointer move should enter manual').toBe('manual');
+
+    const ignoredWhileManual = stageCameraReducer(manual, {
+      type: 'auto-fit',
+      box: { x: 0, y: 0, width: 500, height: 200 },
+      viewport,
+      options: alwaysFit,
+    });
+    expect(ignoredWhileManual, 'auto-fit must not override manual pan/zoom').toBe(manual);
+
+    const refit = stageCameraReducer(manual, {
+      type: 'manual-fit',
+      box,
+      viewport,
+      options: { ...alwaysFit, transition: 'smooth' },
+    });
+    expect(refit.status, 'manual-fit should return camera from manual to auto').toBe('auto');
+
+    const zoomed = stageCameraReducer(refit, {
+      type: 'zoom-around',
+      factor: 1.5,
+      cx: 400,
+      cy: 200,
+      transition: 'smooth',
+    });
+    expect(zoomed.status, 'zoom-around from auto should enter manual').toBe('manual');
+
+    const panned = stageCameraReducer(refit, { type: 'pan-by', dx: 40, dy: -20 });
+    expect(panned.status, 'pan-by from auto should enter manual').toBe('manual');
+  });
+
+  it('ignores zoom, pan, and drag while unfitted, and resets back to unfitted when box is empty', () => {
+    const unfitted: CameraState = { status: 'unfitted' };
+    expect(
+      stageCameraReducer(unfitted, {
+        type: 'zoom-around',
+        factor: 1.2,
+        cx: 10,
+        cy: 10,
+        transition: 'smooth',
+      }),
+      'zoom-around while unfitted should be a no-op'
+    ).toBe(unfitted);
+    expect(
+      stageCameraReducer(unfitted, { type: 'pan-by', dx: 10, dy: 10 }),
+      'pan-by while unfitted should be a no-op'
+    ).toBe(unfitted);
+    expect(
+      stageCameraReducer(unfitted, { type: 'drag-start', x: 10, y: 10 }),
+      'drag-start while unfitted should be a no-op'
+    ).toBe(unfitted);
+
+    const auto = fittedAuto();
+    const cleared = stageCameraReducer(auto, {
+      type: 'reset-fit',
+      box: null,
+      viewport,
+      options: alwaysFit,
+    });
+    expect(cleared, 'reset-fit with empty box under always mode returns to unfitted').toEqual({
+      status: 'unfitted',
+    });
+  });
+});

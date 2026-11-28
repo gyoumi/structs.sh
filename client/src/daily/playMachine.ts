@@ -40,7 +40,7 @@ export type PlayState =
       runId: number;
       focusSkip: boolean;
     }
-  | { stage: 'scoring'; scores: TryScore[]; input: PlayInput }
+  | { stage: 'scoring'; scores: TryScore[]; input: PlayInput; runId: number }
   | { stage: 'score-failed'; scores: TryScore[] }
   | { stage: 'synced'; scores: TryScore[] }
   | { stage: 'ended'; scores: TryScore[]; share: ShareStatus };
@@ -103,6 +103,7 @@ export const playReducer = (state: PlayState, event: PlayEvent): PlayState => {
         stage: 'scoring',
         scores: state.scores,
         input: state.input,
+        runId: state.runId,
       };
     case 'scored':
       if (state.stage !== 'scoring') return state;
