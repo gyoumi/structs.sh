@@ -35,6 +35,12 @@ type LoaderState =
 
 ## Verification
 
-- Run `pnpm --dir client run lint` (`structs/one-stage-value`) and `pnpm --dir client exec tsc --noEmit` to confirm zero flag-cluster violations and exhaustive handling.
-- Unit-test every pure transition module in Vitest without DOM boilerplate: assert each variant, ignored no-op transitions, cleanup callbacks, and edge transitions (such as child reloads, cancellation, and race-id mismatch).
-- When user-visible behaviour changes across interactions or reloads, run the relevant Playwright specs.
+Automated checks catch only part of this rule; reviewers must still inspect the state types and switches manually.
+
+- **Automated checks**:
+  - `pnpm --dir client run lint`: enforces `structs/one-stage-value` (`scripts/lint-one-stage-value.mjs`), which catches multiple recognized boolean flags in one scope. It does not catch boolean plus nullable pairs, nullable refs, sentinel counters, cross-field invariants, or side effects in getters.
+  - `pnpm --dir client exec tsc --noEmit`: checks discriminated-union narrowing, and proves exhaustiveness only on `switch` statements that include an explicit `value satisfies never` assertion (a `default: return state;` without `satisfies never` silently accepts new unhandled variants).
+- **Manual review and tests**:
+  - Audit every modified state type, ref, getter, and `switch` against all six smells above and verify each transition `switch` contains an explicit `satisfies never` check.
+  - Unit-test every pure transition module in Vitest without DOM boilerplate: assert each variant, ignored no-op transitions, cleanup callbacks, and edge transitions (such as child reloads, cancellation, and race-id mismatch).
+  - When user-visible behaviour changes across interactions or reloads, run the relevant Playwright specs.
