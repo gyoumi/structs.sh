@@ -103,7 +103,7 @@ nothing else depends on the layout.
 **Done when** every behaviour in the heap visualiser's Vitest suite passes, and
 screenshots from the test harness have been looked at.
 
-**Status:** in progress. 2a (#111) done.
+**Status:** in progress. 2a (#111) and 2b (#112) done.
 
 ### 3. It's in the app
 
