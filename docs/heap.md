@@ -418,6 +418,57 @@ its index, and the tree node and array cell for one index can be highlighted
 together in one colour. A swap animates both pairs at once. It also computes
 `stepBounds` and `stepFocus` so `Stage` frames both views.
 
+All files live under `client/src/visualiser-src/heap-visualiser/` and stay
+within the line limits (source at most 300 lines, tests at most 500 lines).
+Styling uses only `canvasTheme` tokens (`nodeFill`, `ink`, `accent`, `compare`,
+`pointer`, `danger`, `onAccent`, `fontFamily`), with no hardcoded hex colours.
+
+The contract:
+
+- `util/layout.ts` (pure geometry and `Stage` framing):
+  - Constants:
+    - `NODE_DIAMETER = nodeDiameter` (`50`, from `@/visualiser-src/common/constants`)
+    - `NODE_RADIUS = actualNodeDiameter / 2` (`26`, from `@/visualiser-src/common/constants`)
+    - `LEAF_STEP_X = 64` (level-3 leaf centre spacing: 12px gap between 52px outer node diameters)
+    - `LEVEL_GAP_Y = 76` (vertical distance between tree levels)
+    - `TREE_TOP_Y = 42` (root node centre `y`)
+    - `TREE_ARRAY_GAP = 96` (vertical gap from bottom of deepest tree level to top of array cells, giving clearance for two stacked upper swap lanes above the array row with 4 px between lanes and above stationary cells while leaving the index labels below the array untouched)
+    - `CELL_SIZE = 38`, `CELL_GAP = 4`, `CELL_PITCH = CELL_SIZE + CELL_GAP` (`42`)
+    - `INDEX_OFFSET_Y = 16` (from bottom of array cell to centre of index label)
+    - `INDEX_FONT_SIZE = 13`, `NODE_VALUE_FONT_SIZE = 20`, `CELL_VALUE_FONT_SIZE = 17`
+    - `FADE_MS = 350`, `SWAP_MS = 450`
+    - `TREE_SWAP_ARC = 30` (perpendicular arc amplitude in SVG units for tree nodes during a swap; midpoint separation is `2 * TREE_SWAP_ARC = 60` px, clearing `2 * NODE_RADIUS = 52` px)
+    - `ARRAY_SWAP_LANE = 44` (`CELL_SIZE + 6`: vertical lane step above the array row for moving array cells; lower index travels in the inner upper lane `y - ARRAY_SWAP_LANE`, higher index travels in the outer upper lane `y - 2 * ARRAY_SWAP_LANE`, keeping both clear of stationary cells, the tree above, and the index labels below)
+    - `ARRAY_LIFT_FRACTION = 0.2` (first 20% lifts out of the slot, middle `0.2..0.8` glides horizontally in the lane, final 20% lands in the destination slot, using smoothstep `u * u * (3 - 2 * u)` on each phase)
+    - `CENTER_X = 340` (keeps every coordinate for 1 to 15 keys positive)
+    - `PADDING = 14` (padding added on all sides by `stepBounds` and `stepFocus`)
+  - Types: `Point { x: number; y: number }`, `EdgeLine { x1: number; y1: number; x2: number; y2: number }`.
+  - `parentIndex(index)`: `Math.floor((index - 1) / 2)`.
+  - `depthOf(index)`: `Math.floor(Math.log2(index + 1))` (0 for root, 3 for indices 7..14).
+  - `treeNodeCenter(index)`: 4-level complete binary tree coordinates for integer `0 <= index < HEAP_CAPACITY` (throws `RangeError` otherwise):
+    - `depth = depthOf(index)`, `offset = index - ((1 << depth) - 1)`, `count = 1 << depth`, `step = LEAF_STEP_X * (1 << (3 - depth))`.
+    - `x = CENTER_X + (offset - (count - 1) / 2) * step`, `y = TREE_TOP_Y + depth * LEVEL_GAP_Y`.
+    - Every parent sits halfway between its left and right child slots, and sibling nodes never overlap.
+  - `treeEdgeCoords(childIndex)`: straight line from `treeNodeCenter(parentIndex(childIndex))` to `treeNodeCenter(childIndex)`, trimmed by `NODE_RADIUS` at both ends so the line meets each node's circumference. Throws `RangeError` if `childIndex` is not an integer in `1..HEAP_CAPACITY - 1`.
+  - `arrayTopY(slotCount)`: for integer `slotCount` in `1..HEAP_CAPACITY` (throws `RangeError` otherwise), `TREE_TOP_Y + depthOf(slotCount - 1) * LEVEL_GAP_Y + NODE_RADIUS + TREE_ARRAY_GAP`.
+  - `arrayCellPos(index, slotCount)`: top-left `{ x, y }` of cell `index` in a horizontally centred strip of `slotCount` cells around `CENTER_X` (`stripWidth = slotCount * CELL_SIZE + (slotCount - 1) * CELL_GAP`, `left = CENTER_X - stripWidth / 2`, `x = left + index * CELL_PITCH`, `y = arrayTopY(slotCount)`). Throws `RangeError` for invalid `slotCount` (`1..HEAP_CAPACITY`) or `index` (`0..slotCount - 1`).
+  - `arrayCellCenter(index, slotCount)`: `{ x: pos.x + CELL_SIZE / 2, y: pos.y + CELL_SIZE / 2 }`.
+  - `arrayIndexLabelPos(index, slotCount)`: `{ x: pos.x + CELL_SIZE / 2, y: pos.y + CELL_SIZE + INDEX_OFFSET_Y }`.
+  - `stepBounds(count)`: returns `null` when `count === 0` (throws `RangeError` if `count` is not an integer in `0..HEAP_CAPACITY`). For `1..HEAP_CAPACITY`, returns the smallest `DrawingBounds` enclosing every tree circle (`± NODE_RADIUS`), every array cell, and every index label down to `arrayTopY(count) + CELL_SIZE + INDEX_OFFSET_Y + INDEX_FONT_SIZE / 2`, padded by `PADDING` on all sides.
+  - `stepFocus(count, indices)`: validates `count` is an integer in `0..HEAP_CAPACITY` and every entry of `indices` (including holes in sparse arrays) is an integer in `0..count - 1` (throwing `RangeError` otherwise). Returns `null` when `count === 0`, `stepBounds(count)` when `indices` is empty, and otherwise the `PADDING`-padded smallest `DrawingBounds` enclosing both the tree circle (`± NODE_RADIUS`) and the array cell plus index label for each index in `indices`.
+- `data-structure/HeapCanvas.ts` (SVG renderer and animation primitives):
+  - Re-exports `stepBounds` and `stepFocus` from `../util/layout`.
+  - Types: `HeapHighlightTone = 'accent' | 'compare' | 'pointer' | 'danger'`, `HeapItemView { key, nodeGroup, nodeCircle, nodeText, cellGroup, cellRect, cellText }`, `HeapView { readonly slotCount: number; items: HeapItemView[] }`.
+  - Draws into `getCanvasTarget().canvas` after `canvas.clear()` in layer order (back to front):
+    1. `<g data-heap-edges="">` with `<line data-heap-edge="${i}">` for `1 <= i < items.length` using `treeEdgeCoords(i)`, `stroke: canvasTheme.ink`, `stroke-width: 2.5`, `stroke-linecap: 'round'`.
+    2. `<g data-heap-nodes="">` with `<g data-heap-node="" data-heap-key="${key}">` per item, holding `<circle data-heap-node-shape="">` at `treeNodeCenter(i)` (diameter `NODE_DIAMETER`, `fill: canvasTheme.nodeFill`, `stroke: canvasTheme.ink`, `stroke-width: 2`) and `<text data-heap-node-value="">` (`.plain(String(key)).attr({ x, y, 'text-anchor': 'middle', 'dominant-baseline': 'middle' })`, font `{ family: canvasTheme.fontFamily, size: NODE_VALUE_FONT_SIZE }`, `fill: canvasTheme.ink`). No index labels on tree nodes.
+    3. `<g data-heap-array="">` holding `<g data-heap-indices="">` with `<text data-heap-index="${i}">` at `arrayIndexLabelPos(i, slotCount)` (`size: INDEX_FONT_SIZE`, `fill: canvasTheme.ink`) and `<g data-heap-cells="">` with `<g data-heap-cell="" data-heap-key="${key}">` per item, holding `<rect data-heap-cell-shape="">` at `arrayCellPos(i, slotCount)` (`width: CELL_SIZE`, `height: CELL_SIZE`, `rx: 5`, `ry: 5`, `fill: canvasTheme.nodeFill`, `stroke: canvasTheme.ink`, `stroke-width: 2`) and `<text data-heap-cell-value="">` at `arrayCellCenter(i, slotCount)` (`size: CELL_VALUE_FONT_SIZE`, `fill: canvasTheme.ink`).
+  - `drawHeap(items)`: clears the canvas and draws `items` (`0..HEAP_CAPACITY`, throwing `RangeError` for length > `HEAP_CAPACITY` or a sparse array with holes). For `[]`, clears the canvas and returns `{ slotCount: 0, items: [] }`.
+  - `highlightIndex(view, index, tone, durationMs = FADE_MS)`: throws `RangeError` if `index` is not an integer in `0..view.items.length - 1`. Tracks each `HeapItemView`'s previous tone (starting at `null`, keyed by `HeapItemView` via a `WeakMap` so tones stay with items across swaps). Returns 4 `Runner`s (`nodeCircle`, `nodeText`, `cellRect`, `cellText`), each lasting `durationMs` and driven by `.animate(durationMs).during((pos) => ...)`: when `pos === 0`, applies the item's previous theme colour pair; when `pos > 0`, applies the target theme colour pair (`tone !== null` sets shape `{ fill: canvasTheme[tone], stroke: canvasTheme[tone] }` and text `{ fill: canvasTheme.onAccent }`; `tone === null` sets shape `{ fill: canvasTheme.nodeFill, stroke: canvasTheme.ink }` and text `{ fill: canvasTheme.ink }`). Shape and text switch together without low-contrast mid-tone interpolation and rewind cleanly on `seekTime(0)` and `stepBackwards()`.
+  - `swapIndices(view, a, b, durationMs = SWAP_MS)`: throws `RangeError` if `a` or `b` is not an integer in `0..view.items.length - 1`. If `a === b`, returns `[]`. Otherwise swaps `view.items[a]` and `view.items[b]` in `view.items` and returns 8 `Runner`s (4 per item: `nodeCircle`, `nodeText`, `cellRect`, `cellText`), each lasting `durationMs` and driven by `.animate(durationMs).during((pos) => ...)` using canonical order `lo = Math.min(a, b)`, `hi = Math.max(a, b)`:
+    - Tree nodes: let `from = treeNodeCenter(lo)`, `to = treeNodeCenter(hi)`, `(dx, dy) = (to.x - from.x, to.y - from.y)`, `len = Math.hypot(dx, dy)`, unit normal `(nx, ny) = (-dy / len, dx / len)`, and `arc = TREE_SWAP_ARC * Math.sin(Math.PI * pos)`. The item moving `lo -> hi` sits at `(from.x + dx * pos + nx * arc, from.y + dy * pos + ny * arc)`, and the item moving `hi -> lo` sits at `(to.x - dx * pos - nx * arc, to.y - dy * pos - ny * arc)`. Both `nodeCircle` (`cx`, `cy`) and `nodeText` (`x`, `y`) use that point, and while `0 < pos < 1`, the moving `nodeGroup` is raised to the front of `[data-heap-nodes]` (when `item.nodeGroup.node.nextSibling !== null`).
+    - Array cells: 3-phase lift, glide, and land with smoothstep `s(u) = u * u * (3 - 2 * u)`, `lane = -ARRAY_SWAP_LANE` for the item starting at `lo`, and `lane = -2 * ARRAY_SWAP_LANE` for the item starting at `hi`: for `pos <= ARRAY_LIFT_FRACTION`, `x = fromX` and `y = baseY + lane * s(pos / ARRAY_LIFT_FRACTION)`; for `ARRAY_LIFT_FRACTION < pos < 1 - ARRAY_LIFT_FRACTION`, `x = fromX + (toX - fromX) * s((pos - ARRAY_LIFT_FRACTION) / (1 - 2 * ARRAY_LIFT_FRACTION))` and `y = baseY + lane`; for `pos >= 1 - ARRAY_LIFT_FRACTION`, `x = toX` and `y = baseY + lane * (1 - s((pos - (1 - ARRAY_LIFT_FRACTION)) / ARRAY_LIFT_FRACTION))`. `cellRect` sets `{ x, y }` and `cellText` sets `{ x: x + CELL_SIZE / 2, y: y + CELL_SIZE / 2 }`.
+
 **You'll know it's done when** screenshots of 1, 7 and 15 keys, in both
 themes and at both widths, have been looked at and shown to you.
 
