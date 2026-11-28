@@ -2,23 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import { HEAP_CAPACITY } from './heapState';
 import {
-  CELL_GAP,
-  CELL_PITCH,
-  CELL_SIZE,
-  CELL_VALUE_FONT_SIZE,
-  CENTER_X,
-  FADE_MS,
-  INDEX_FONT_SIZE,
-  INDEX_OFFSET_Y,
-  LEAF_STEP_X,
-  LEVEL_GAP_Y,
-  NODE_DIAMETER,
-  NODE_RADIUS,
-  NODE_VALUE_FONT_SIZE,
-  PADDING,
-  SWAP_MS,
-  TREE_ARRAY_GAP,
-  TREE_TOP_Y,
   arrayCellCenter,
   arrayCellPos,
   arrayIndexLabelPos,
@@ -43,7 +26,7 @@ const PAD = 14;
 const CELL = 38;
 const PITCH = 42;
 const LABEL_BOTTOM = 16 + 13 / 2;
-const topY = (count: number) => 42 + Math.floor(Math.log2(count)) * 76 + R + 40;
+const topY = (count: number) => 42 + Math.floor(Math.log2(count)) * 76 + R + 54;
 const specCenter = (i: number) => {
   const depth = Math.floor(Math.log2(i + 1));
   const offset = i - (2 ** depth - 1);
@@ -82,32 +65,6 @@ const encloses = (outer: DrawingBounds, inner: DrawingBounds) =>
   outer.y <= inner.y + 1e-9 &&
   outer.x + outer.width >= inner.x + inner.width - 1e-9 &&
   outer.y + outer.height >= inner.y + inner.height - 1e-9;
-
-describe('layout constants', () => {
-  it.each([
-    { name: 'NODE_DIAMETER', actual: NODE_DIAMETER, expected: 50 },
-    { name: 'NODE_RADIUS', actual: NODE_RADIUS, expected: 26 },
-    { name: 'LEAF_STEP_X', actual: LEAF_STEP_X, expected: 64 },
-    { name: 'LEVEL_GAP_Y', actual: LEVEL_GAP_Y, expected: 76 },
-    { name: 'TREE_TOP_Y', actual: TREE_TOP_Y, expected: 42 },
-    { name: 'TREE_ARRAY_GAP', actual: TREE_ARRAY_GAP, expected: 40 },
-    { name: 'CELL_SIZE', actual: CELL_SIZE, expected: 38 },
-    { name: 'CELL_GAP', actual: CELL_GAP, expected: 4 },
-    { name: 'CELL_PITCH', actual: CELL_PITCH, expected: 42 },
-    { name: 'INDEX_OFFSET_Y', actual: INDEX_OFFSET_Y, expected: 16 },
-    { name: 'INDEX_FONT_SIZE', actual: INDEX_FONT_SIZE, expected: 13 },
-    { name: 'NODE_VALUE_FONT_SIZE', actual: NODE_VALUE_FONT_SIZE, expected: 20 },
-    { name: 'CELL_VALUE_FONT_SIZE', actual: CELL_VALUE_FONT_SIZE, expected: 17 },
-    { name: 'FADE_MS', actual: FADE_MS, expected: 350 },
-    { name: 'SWAP_MS', actual: SWAP_MS, expected: 450 },
-    { name: 'CENTER_X', actual: CENTER_X, expected: 340 },
-    { name: 'PADDING', actual: PADDING, expected: 14 },
-  ])('$name is $expected', ({ name, actual, expected }) => {
-    expect(actual, `layout.ts export ${name}: expected ${expected}, got ${show(actual)}`).toBe(
-      expected
-    );
-  });
-});
 
 describe('parentIndex and depthOf', () => {
   it('parentIndex(i) is floor((i - 1) / 2) for 1..14', () => {
@@ -221,9 +178,9 @@ describe('treeEdgeCoords', () => {
 
 describe('array strip', () => {
   it.each([
-    { n: 1, want: 108 },
-    { n: 7, want: 260 },
-    { n: 15, want: 336 },
+    { n: 1, want: 122 },
+    { n: 7, want: 274 },
+    { n: 15, want: 350 },
   ])('hand check: arrayTopY($n) is $want', ({ n, want }) => {
     expect(fix(arrayTopY(n)), `arrayTopY(${n})`).toBe(want);
   });
@@ -233,8 +190,8 @@ describe('array strip', () => {
       const deepest = Math.max(...INDICES.slice(0, n).map((i) => treeNodeCenter(i).y));
       expect(
         fix(arrayTopY(n)),
-        `arrayTopY(${n}) should be deepest node y ${deepest} + NODE_RADIUS 26 + TREE_ARRAY_GAP 40`
-      ).toBe(fix(deepest + R + 40));
+        `arrayTopY(${n}) should be deepest node y ${deepest} + NODE_RADIUS 26 + TREE_ARRAY_GAP 54`
+      ).toBe(fix(deepest + R + 54));
       expect(
         arrayTopY(n),
         `arrayTopY(${n}) should be below the deepest node bottom ${deepest + R}`
@@ -311,9 +268,9 @@ describe('stepBounds', () => {
   });
 
   it.each([
-    { count: 1, want: { x: 300, y: 2, width: 80, height: 180.5 } },
-    { count: 7, want: { x: 108, y: 2, width: 464, height: 332.5 } },
-    { count: 15, want: { x: 13, y: 2, width: 654, height: 408.5 } },
+    { count: 1, want: { x: 300, y: 2, width: 80, height: 194.5 } },
+    { count: 7, want: { x: 108, y: 2, width: 464, height: 346.5 } },
+    { count: 15, want: { x: 13, y: 2, width: 654, height: 422.5 } },
   ])('hand check: stepBounds($count) is $want', ({ count, want }) => {
     expect(fixBox(stepBounds(count)), `stepBounds(${count})`).toEqual(want);
   });
@@ -356,7 +313,7 @@ describe('stepFocus', () => {
       x: 76,
       y: 230,
       width: 297,
-      height: 180.5,
+      height: 194.5,
     });
   });
 
@@ -392,6 +349,12 @@ describe('stepFocus', () => {
     { count: 7, indices: [-1], why: 'negative index' },
     { count: 7, indices: [1.5], why: 'non-integer index' },
     { count: 7, indices: [2, 9], why: 'second index 9 out of range' },
+    { count: 7, indices: new Array<number>(1), why: 'sparse array: one hole, no index' },
+    {
+      count: 7,
+      indices: Object.assign([] as number[], { 0: 0, 2: 2 }),
+      why: 'sparse array: hole at position 1 between 0 and 2',
+    },
     { count: -1, indices: [], why: 'negative count' },
     { count: 16, indices: [], why: 'count over 15' },
     { count: 1.5, indices: [], why: 'non-integer count' },

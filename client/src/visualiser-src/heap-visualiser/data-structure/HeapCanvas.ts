@@ -3,6 +3,8 @@ import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { getCanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import { HEAP_CAPACITY } from '../util/heapState';
 import {
+  ARRAY_LIFT_FRACTION,
+  ARRAY_SWAP_LANE,
   CELL_SIZE,
   CELL_VALUE_FONT_SIZE,
   FADE_MS,
@@ -10,6 +12,8 @@ import {
   NODE_DIAMETER,
   NODE_VALUE_FONT_SIZE,
   SWAP_MS,
+  TREE_SWAP_ARC,
+  type Point,
   arrayCellCenter,
   arrayCellPos,
   arrayIndexLabelPos,
@@ -130,6 +134,17 @@ export const drawHeap = (items: readonly number[]): HeapView => {
   };
 };
 
+const itemTones = new WeakMap<HeapItemView, HeapHighlightTone | null>();
+
+const shapeColours = (tone: HeapHighlightTone | null) =>
+  tone === null
+    ? { fill: canvasTheme.nodeFill, stroke: canvasTheme.ink }
+    : { fill: canvasTheme[tone], stroke: canvasTheme[tone] };
+
+const textColours = (tone: HeapHighlightTone | null) => ({
+  fill: tone === null ? canvasTheme.ink : canvasTheme.onAccent,
+});
+
 /** Colours the tree node and array cell at `index` in `tone`, or back to plain for null. */
 export const highlightIndex = (
   view: HeapView,
@@ -139,28 +154,85 @@ export const highlightIndex = (
 ): Runner[] => {
   assertIndex(view, index, 'index');
   const item = view.items[index];
-  const shape =
-    tone === null
-      ? { fill: canvasTheme.nodeFill, stroke: canvasTheme.ink }
-      : { fill: canvasTheme[tone], stroke: canvasTheme[tone] };
-  const text = { fill: tone === null ? canvasTheme.ink : canvasTheme.onAccent };
+  const fromTone = itemTones.get(item) ?? null;
+  itemTones.set(item, tone);
+  const toneAt = (pos: number) => (pos === 0 ? fromTone : tone);
   return [
-    item.nodeCircle.animate(durationMs).attr(shape),
-    item.nodeText.animate(durationMs).attr(text),
-    item.cellRect.animate(durationMs).attr(shape),
-    item.cellText.animate(durationMs).attr(text),
+    item.nodeCircle.animate(durationMs).during((pos: number) => {
+      item.nodeCircle.attr(shapeColours(toneAt(pos)));
+    }),
+    item.nodeText.animate(durationMs).during((pos: number) => {
+      item.nodeText.attr(textColours(toneAt(pos)));
+    }),
+    item.cellRect.animate(durationMs).during((pos: number) => {
+      item.cellRect.attr(shapeColours(toneAt(pos)));
+    }),
+    item.cellText.animate(durationMs).during((pos: number) => {
+      item.cellText.attr(textColours(toneAt(pos)));
+    }),
   ];
 };
 
-const moveItem = (item: HeapItemView, to: number, slotCount: number, durationMs: number) => {
-  const node = treeNodeCenter(to);
-  const cell = arrayCellPos(to, slotCount);
-  const centre = arrayCellCenter(to, slotCount);
+const smoothstep = (u: number): number => u * u * (3 - 2 * u);
+
+const treeSwapPoint = (lo: number, hi: number, startsAtLo: boolean, pos: number): Point => {
+  const from = treeNodeCenter(lo);
+  const to = treeNodeCenter(hi);
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const len = Math.hypot(dx, dy);
+  const nx = -dy / len;
+  const ny = dx / len;
+  const arc = TREE_SWAP_ARC * Math.sin(Math.PI * pos);
+  return startsAtLo
+    ? { x: from.x + dx * pos + nx * arc, y: from.y + dy * pos + ny * arc }
+    : { x: to.x - dx * pos - nx * arc, y: to.y - dy * pos - ny * arc };
+};
+
+const arraySwapPoint = (fromX: number, toX: number, baseY: number, lane: number, pos: number) => {
+  if (pos <= ARRAY_LIFT_FRACTION) {
+    return { x: fromX, y: baseY + lane * smoothstep(pos / ARRAY_LIFT_FRACTION) };
+  }
+  if (pos < 1 - ARRAY_LIFT_FRACTION) {
+    const glide = smoothstep((pos - ARRAY_LIFT_FRACTION) / (1 - 2 * ARRAY_LIFT_FRACTION));
+    return { x: fromX + (toX - fromX) * glide, y: baseY + lane };
+  }
+  const land = smoothstep((pos - (1 - ARRAY_LIFT_FRACTION)) / ARRAY_LIFT_FRACTION);
+  return { x: toX, y: baseY + lane * (1 - land) };
+};
+
+const swapRunners = (
+  item: HeapItemView,
+  from: number,
+  to: number,
+  slotCount: number,
+  durationMs: number
+): Runner[] => {
+  const lo = Math.min(from, to);
+  const hi = Math.max(from, to);
+  const startsAtLo = from === lo;
+  const fromCell = arrayCellPos(from, slotCount);
+  const toX = arrayCellPos(to, slotCount).x;
+  const lane = startsAtLo ? -ARRAY_SWAP_LANE : ARRAY_SWAP_LANE;
+  const cellAt = (pos: number) => arraySwapPoint(fromCell.x, toX, fromCell.y, lane, pos);
   return [
-    item.nodeCircle.animate(durationMs).attr({ cx: node.x, cy: node.y }),
-    item.nodeText.animate(durationMs).attr({ x: node.x, y: node.y }),
-    item.cellRect.animate(durationMs).attr({ x: cell.x, y: cell.y }),
-    item.cellText.animate(durationMs).attr({ x: centre.x, y: centre.y }),
+    item.nodeCircle.animate(durationMs).during((pos: number) => {
+      if (pos > 0 && pos < 1 && item.nodeGroup.node.nextSibling !== null) item.nodeGroup.front();
+      const { x, y } = treeSwapPoint(lo, hi, startsAtLo, pos);
+      item.nodeCircle.attr({ cx: x, cy: y });
+    }),
+    item.nodeText.animate(durationMs).during((pos: number) => {
+      const { x, y } = treeSwapPoint(lo, hi, startsAtLo, pos);
+      item.nodeText.attr({ x, y });
+    }),
+    item.cellRect.animate(durationMs).during((pos: number) => {
+      const { x, y } = cellAt(pos);
+      item.cellRect.attr({ x, y });
+    }),
+    item.cellText.animate(durationMs).during((pos: number) => {
+      const { x, y } = cellAt(pos);
+      item.cellText.attr({ x: x + CELL_SIZE / 2, y: y + CELL_SIZE / 2 });
+    }),
   ];
 };
 
@@ -179,7 +251,7 @@ export const swapIndices = (
   view.items[a] = itemB;
   view.items[b] = itemA;
   return [
-    ...moveItem(itemA, b, view.slotCount, durationMs),
-    ...moveItem(itemB, a, view.slotCount, durationMs),
+    ...swapRunners(itemA, a, b, view.slotCount, durationMs),
+    ...swapRunners(itemB, b, a, view.slotCount, durationMs),
   ];
 };

@@ -7,7 +7,7 @@ export const NODE_RADIUS = actualNodeDiameter / 2;
 export const LEAF_STEP_X = 64;
 export const LEVEL_GAP_Y = 76;
 export const TREE_TOP_Y = 42;
-export const TREE_ARRAY_GAP = 40;
+export const TREE_ARRAY_GAP = 54;
 export const CELL_SIZE = 38;
 export const CELL_GAP = 4;
 export const CELL_PITCH = CELL_SIZE + CELL_GAP;
@@ -17,6 +17,9 @@ export const NODE_VALUE_FONT_SIZE = 20;
 export const CELL_VALUE_FONT_SIZE = 17;
 export const FADE_MS = 350;
 export const SWAP_MS = 450;
+export const TREE_SWAP_ARC = 30;
+export const ARRAY_SWAP_LANE = 44;
+export const ARRAY_LIFT_FRACTION = 0.2;
 export const CENTER_X = 340;
 export const PADDING = 14;
 
@@ -150,7 +153,10 @@ export const stepBounds = (count: number): DrawingBounds | null => {
 /** The tree nodes and array cells for `indices`, or the whole heap when `indices` is empty. */
 export const stepFocus = (count: number, indices: readonly number[]): DrawingBounds | null => {
   assertIntegerIn(count, 0, HEAP_CAPACITY, 'count');
-  indices.forEach((index) => assertIntegerIn(index, 0, count - 1, 'index'));
+  for (let i = 0; i < indices.length; i++) {
+    if (!(i in indices)) throw new RangeError(`indices has a hole at index ${i}`);
+    assertIntegerIn(indices[i], 0, count - 1, 'index');
+  }
   if (count === 0) return null;
   if (indices.length === 0) return stepBounds(count);
   return paddedBounds(indices.flatMap((index) => indexBoxes(index, count)));
