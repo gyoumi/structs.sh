@@ -86,6 +86,12 @@ export const transitionOnFollowResult = (
   return { ...sync, outcome: { status: 'resolved', value } };
 };
 
+export const transitionOnFollowFailed = (sync: SyncState, key: string): SyncState => {
+  if (sync.stage !== 'following' && sync.stage !== 'followed') return sync;
+  if (sync.key !== key || sync.outcome.status !== 'waiting') return sync;
+  return transitionToAlone(sync);
+};
+
 export const startJoin = (now: number, windowMs: number): JoinState => ({
   status: 'awaiting-answer',
   until: now + windowMs,

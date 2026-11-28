@@ -10,6 +10,7 @@ import {
   startJoin,
   type SyncState,
   transitionFollowFinished,
+  transitionOnFollowFailed,
   transitionOnFollowResult,
   transitionOnHostResult,
   transitionToAlone,
@@ -92,6 +93,44 @@ describe('SyncState transitions', () => {
     expect(cancel2, 'starting a host run must cancel any prior follow timer').toHaveBeenCalledTimes(
       1
     );
+  });
+
+  it('transitions waiting follow to alone on fallback failure but ignores already-resolved or mismatched follows', () => {
+    const cancelWaiting = vi.fn();
+    const waiting = startFollowing({ stage: 'alone' }, 'run-wait', input, [], {
+      status: 'waiting',
+      waiter: { resolve: vi.fn(), cancelTimer: cancelWaiting },
+    });
+    expect(
+      transitionOnFollowFailed(waiting, 'other-run'),
+      'fallback failure for a different key must be ignored'
+    ).toBe(waiting);
+
+    const failed = transitionOnFollowFailed(waiting, 'run-wait');
+    expect(failed, 'fallback failure while waiting transitions matching follow to alone').toEqual({
+      stage: 'alone',
+    });
+    expect(cancelWaiting, 'fallback failure must clean up timer').toHaveBeenCalledTimes(1);
+
+    const cancelLate = vi.fn();
+    const resolved = transitionOnFollowResult(
+      startFollowing({ stage: 'alone' }, 'run-done', input, [], {
+        status: 'waiting',
+        waiter: { resolve: vi.fn(), cancelTimer: cancelLate },
+      }),
+      'run-done',
+      heldTry
+    );
+    expect(
+      transitionOnFollowFailed(resolved, 'run-done'),
+      'fallback rejection after broadcast resolved must keep shared state intact'
+    ).toBe(resolved);
+
+    const hosting = startHosting({ stage: 'alone' }, 'run-host', input, []);
+    expect(
+      transitionOnFollowFailed(hosting, 'run-host'),
+      'fallback failure ignores hosting state'
+    ).toBe(hosting);
   });
 });
 

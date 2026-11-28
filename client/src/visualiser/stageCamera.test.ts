@@ -118,4 +118,59 @@ describe('stageCameraReducer', () => {
       status: 'unfitted',
     });
   });
+
+  it('preserves dragging state and pointer across zoom-around and pan-by before returning to manual', () => {
+    const dragging = stageCameraReducer(fittedAuto(), { type: 'drag-start', x: 50, y: 50 });
+    if (dragging.status !== 'dragging') throw new Error('Expected dragging camera');
+
+    const zoomedWhileDragging = stageCameraReducer(dragging, {
+      type: 'zoom-around',
+      factor: 1.5,
+      cx: 400,
+      cy: 200,
+      transition: 'instant',
+    });
+    expect(zoomedWhileDragging.status, 'zoom-around during drag must keep dragging active').toBe(
+      'dragging'
+    );
+    if (zoomedWhileDragging.status !== 'dragging') throw new Error('Expected dragging camera');
+    expect(zoomedWhileDragging.returnTo, 'zoom-around during drag marks returnTo=manual').toBe(
+      'manual'
+    );
+    expect(zoomedWhileDragging.pointer, 'zoom-around during drag preserves pointer').toEqual({
+      x: 50,
+      y: 50,
+    });
+
+    const pannedWhileDragging = stageCameraReducer(zoomedWhileDragging, {
+      type: 'pan-by',
+      dx: 25,
+      dy: -10,
+    });
+    expect(pannedWhileDragging.status, 'pan-by during drag must keep dragging active').toBe(
+      'dragging'
+    );
+    if (pannedWhileDragging.status !== 'dragging') throw new Error('Expected dragging camera');
+    expect(pannedWhileDragging.x, 'pan-by during drag updates x').toBe(zoomedWhileDragging.x + 25);
+    expect(pannedWhileDragging.y, 'pan-by during drag updates y').toBe(zoomedWhileDragging.y - 10);
+    expect(pannedWhileDragging.pointer, 'pan-by during drag preserves pointer').toEqual({
+      x: 50,
+      y: 50,
+    });
+
+    const continuedDrag = stageCameraReducer(pannedWhileDragging, {
+      type: 'drag-move',
+      x: 65,
+      y: 60,
+    });
+    expect(continuedDrag.status, 'drag-move after mid-drag zoom/pan continues dragging').toBe(
+      'dragging'
+    );
+    if (continuedDrag.status !== 'dragging') throw new Error('Expected dragging camera');
+    expect(continuedDrag.x).toBe(pannedWhileDragging.x + 15);
+    expect(continuedDrag.y).toBe(pannedWhileDragging.y + 10);
+
+    const ended = stageCameraReducer(continuedDrag, { type: 'drag-end' });
+    expect(ended.status, 'drag-end after mid-drag zoom/pan transitions to manual').toBe('manual');
+  });
 });

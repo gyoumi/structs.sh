@@ -128,7 +128,7 @@ const Stage = ({
       jumped ? 'instant' : 'smooth',
       complete ? null : { bounds: targetBounds, focus }
     );
-  }, [step, complete, targetBounds, focus, dispatchFit]);
+  }, [step, complete, targetBounds, focus, camera.status, dispatchFit]);
 
   useEffect(() => {
     const container = containerRef.current;

@@ -16,6 +16,7 @@ import {
   startJoin,
   type SyncState,
   transitionFollowFinished,
+  transitionOnFollowFailed,
   transitionOnFollowResult,
   transitionOnHostResult,
   transitionToAlone,
@@ -136,10 +137,10 @@ export const useRunSync = ({
             sync.current = transitionOnFollowResult(sync.current, run.key, value);
           },
           (error) => {
-            if (activeKey(sync.current) === run.key) {
-              sync.current = transitionToAlone(sync.current);
-            }
-            reject(error);
+            const prev = sync.current;
+            const next = transitionOnFollowFailed(prev, run.key);
+            sync.current = next;
+            if (next !== prev) reject(error);
           }
         );
       }, RESULT_WAIT_MS);

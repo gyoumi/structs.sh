@@ -80,23 +80,20 @@ export const stageCameraReducer = (state: CameraState, event: CameraEvent): Came
         MAX_CAMERA_SCALE
       );
       const ratio = scale / state.scale;
-      return {
-        status: 'manual',
-        scale,
-        x: event.cx - (event.cx - state.x) * ratio,
-        y: event.cy - (event.cy - state.y) * ratio,
-        transition: event.transition,
-      };
+      const x = event.cx - (event.cx - state.x) * ratio;
+      const y = event.cy - (event.cy - state.y) * ratio;
+      return state.status === 'dragging'
+        ? { ...state, returnTo: 'manual', x, y, scale }
+        : { status: 'manual', scale, x, y, transition: event.transition };
     }
-    case 'pan-by':
+    case 'pan-by': {
       if (state.status === 'unfitted') return state;
-      return {
-        status: 'manual',
-        x: state.x + event.dx,
-        y: state.y + event.dy,
-        scale: state.scale,
-        transition: 'smooth',
-      };
+      const x = state.x + event.dx;
+      const y = state.y + event.dy;
+      return state.status === 'dragging'
+        ? { ...state, returnTo: 'manual', x, y }
+        : { status: 'manual', x, y, scale: state.scale, transition: 'smooth' };
+    }
     case 'drag-start':
       if (state.status === 'unfitted') return state;
       return {

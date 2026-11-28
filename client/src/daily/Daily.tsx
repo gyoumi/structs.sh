@@ -13,17 +13,16 @@ import ChallengeArray from './ChallengeArray';
 import { ChallengeIntro } from './ChallengeIntro';
 import { ChallengeRig } from './ChallengeStages';
 import {
-  type DailyHistory,
   HISTORY_STORAGE_KEY,
   isIsoDate,
   loadHistory,
   type PersistOutcome,
   persistChallengeTriesLocked,
-  sameTries,
   SavedTry,
   savedTriesForChallenge,
   streakForChallenge,
 } from './history';
+import { historyReducer, initHistoryState } from './historyState';
 import type { ArrayChallenge, Challenge, IndexDriftChallenge } from './challenge';
 import type { PlayInput } from './playMachine';
 import { stagePlanFor } from './templates';
@@ -43,52 +42,6 @@ type Progress = {
 };
 
 type ViewProps<P> = { challenge: P; theme: Theme; progress: Progress };
-
-type HistoryState = {
-  history: DailyHistory;
-  persisted: SavedTry[];
-  externalSync: ExternalSync;
-};
-
-type HistoryAction =
-  | { type: 'storage-changed'; history: DailyHistory; tries: SavedTry[] }
-  | { type: 'recorded'; tries: SavedTry[] }
-  | { type: 'shown'; history: DailyHistory; tries: SavedTry[] }
-  | { type: 'ack-external-sync' };
-
-const initHistoryState = (challenge: Challenge): HistoryState => {
-  const history = loadHistory();
-  return {
-    history,
-    persisted: savedTriesForChallenge(history, challenge),
-    externalSync: { status: 'idle' },
-  };
-};
-
-const historyReducer = (state: HistoryState, action: HistoryAction): HistoryState => {
-  switch (action.type) {
-    case 'storage-changed':
-      if (sameTries(action.tries, state.persisted)) {
-        return { ...state, history: action.history };
-      }
-      return {
-        history: action.history,
-        persisted: action.tries,
-        externalSync: { status: 'pending', tries: action.tries },
-      };
-    case 'recorded':
-      return { ...state, persisted: action.tries };
-    case 'shown':
-      return { ...state, history: action.history, persisted: action.tries };
-    case 'ack-external-sync':
-      return state.externalSync.status === 'idle'
-        ? state
-        : { ...state, externalSync: { status: 'idle' } };
-    default:
-      action satisfies never;
-      return state;
-  }
-};
 
 const lastInput = (progress: Progress) => progress.initialTries.at(-1)?.input;
 

@@ -120,6 +120,7 @@ export const playReducer = (state: PlayState, event: PlayEvent): PlayState => {
       if (state.stage !== 'ended') return state;
       return { ...state, share: 'failed' };
     default:
+      event satisfies never;
       return state;
   }
 };
