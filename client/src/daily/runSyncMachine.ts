@@ -77,13 +77,17 @@ export const transitionOnHostResult = (sync: SyncState, key: string, value: Held
 export const transitionOnFollowResult = (
   sync: SyncState,
   key: string,
-  value: HeldTry
+  value: HeldTry,
+  source: 'host' | 'fallback'
 ): SyncState => {
   if (sync.stage !== 'following' && sync.stage !== 'followed') return sync;
-  if (sync.key !== key || sync.outcome.status !== 'waiting') return sync;
-  sync.outcome.waiter.cancelTimer();
-  sync.outcome.waiter.resolve(value);
-  return { ...sync, outcome: { status: 'resolved', value } };
+  if (sync.key !== key) return sync;
+  if (sync.outcome.status === 'waiting') {
+    sync.outcome.waiter.cancelTimer();
+    sync.outcome.waiter.resolve(value);
+    return { ...sync, outcome: { status: 'resolved', value } };
+  }
+  return source === 'host' ? { ...sync, outcome: { status: 'resolved', value } } : sync;
 };
 
 export const transitionOnFollowFailed = (sync: SyncState, key: string): SyncState => {

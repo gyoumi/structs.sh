@@ -56,7 +56,7 @@ describe('SyncState transitions', () => {
       followed
     );
 
-    const resolved = transitionOnFollowResult(followed, 'run-2', heldTry);
+    const resolvedByFallback = transitionOnFollowResult(followed, 'run-2', heldTry, 'fallback');
     expect(
       cancelTimer,
       'resolving follow result must cancel the fallback timer'
@@ -65,13 +65,41 @@ describe('SyncState transitions', () => {
       resolve,
       'resolving follow result must resolve the waiting promise'
     ).toHaveBeenCalledWith(heldTry);
-    expect(sharedResultOf(resolved), 'resolved followed run exposes its HeldTry result').toBe(
-      heldTry
+    expect(
+      sharedResultOf(resolvedByFallback),
+      'resolved followed run exposes its HeldTry result'
+    ).toBe(heldTry);
+
+    const authoritativeHostResult: HeldTry = {
+      ...heldTry,
+      outcome: {
+        status: 'saved',
+        history: { version: 1, results: {} },
+        tries: [{ input, score: 12 }],
+      },
+    };
+    const refreshedByHost = transitionOnFollowResult(
+      resolvedByFallback,
+      'run-2',
+      authoritativeHostResult,
+      'host'
     );
     expect(
-      transitionOnFollowResult(resolved, 'run-2', heldTry),
-      'duplicate result delivery after resolved must be a no-op'
-    ).toBe(resolved);
+      sharedResultOf(refreshedByHost),
+      'matching host broadcast must refresh an already-resolved fallback outcome'
+    ).toBe(authoritativeHostResult);
+    expect(
+      cancelTimer,
+      'refreshing resolved outcome must not re-cancel timer'
+    ).toHaveBeenCalledTimes(1);
+    expect(
+      resolve,
+      'refreshing resolved outcome must not re-resolve promise'
+    ).toHaveBeenCalledTimes(1);
+    expect(
+      transitionOnFollowResult(refreshedByHost, 'run-2', heldTry, 'fallback'),
+      'late fallback delivery after host resolution must be a no-op'
+    ).toBe(refreshedByHost);
   });
 
   it('cancels active follow timers when transitioning to alone or starting another run', () => {
@@ -119,7 +147,8 @@ describe('SyncState transitions', () => {
         waiter: { resolve: vi.fn(), cancelTimer: cancelLate },
       }),
       'run-done',
-      heldTry
+      heldTry,
+      'host'
     );
     expect(
       transitionOnFollowFailed(resolved, 'run-done'),

@@ -134,7 +134,7 @@ export const useRunSync = ({
       const timer = setTimeout(() => {
         resultFromStorage(challenge, run).then(
           (value) => {
-            sync.current = transitionOnFollowResult(sync.current, run.key, value);
+            sync.current = transitionOnFollowResult(sync.current, run.key, value, 'fallback');
           },
           (error) => {
             const prev = sync.current;
@@ -196,7 +196,7 @@ export const useRunSync = ({
         if (current.stage === 'hosting') {
           sync.current = transitionOnHostResult(current, data.key, data.result);
         } else {
-          sync.current = transitionOnFollowResult(current, data.key, data.result);
+          sync.current = transitionOnFollowResult(current, data.key, data.result, 'host');
         }
         return;
       case 'playback':
