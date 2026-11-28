@@ -14,6 +14,7 @@ export const INDEX_FONT_SIZE = 16;
 export const TOMBSTONE_DASH = '6 4';
 export const HIGHLIGHT_INSET = 4;
 export const FADE_MS = 400;
+export const SLIDE_MS = 280;
 
 const PADDING = 12;
 
@@ -42,10 +43,14 @@ export const slotBounds = (index: number): DrawingBounds => ({
 });
 
 /** The downward pointer triangle hovering above bucket `index`. */
-export const pointerPoints = (index: number): string => {
+export const pointerPoints = (index: number): [number, number][] => {
   const x = slotCentreX(index);
   const tip = ROW_Y - 4;
-  return `${x - 6},${POINTER_TOP} ${x + 6},${POINTER_TOP} ${x},${tip}`;
+  return [
+    [x - 6, POINTER_TOP],
+    [x + 6, POINTER_TOP],
+    [x, tip],
+  ];
 };
 
 /** The arc from the bottom of bucket 10 back to the bottom of bucket 0. */

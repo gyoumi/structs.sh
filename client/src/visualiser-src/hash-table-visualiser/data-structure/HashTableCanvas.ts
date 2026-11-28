@@ -26,16 +26,17 @@ export interface SlotView {
   solidBorder: Rect;
   dashedBorder: Rect;
   highlight: Rect;
-  pointer: Polygon;
+  targetHighlight: Rect;
   indexLabel: Text;
   value: Text;
   isTombstone: boolean;
 }
 
-/** The drawn table: buckets and wrap cue. */
+/** The drawn table: buckets, wrap cue and moving probe pointer. */
 export interface HashTableView {
   slots: SlotView[];
   wrap: G;
+  pointer: Polygon;
 }
 
 const slotLabel = (slot: HashSlot): string => {
@@ -95,10 +96,11 @@ const drawSlot = (canvas: Svg, slot: HashSlot, index: number): SlotView => {
     .fill(canvasTheme.compare)
     .stroke('none')
     .opacity(0);
-  const pointer = group
-    .polygon(pointerPoints(index))
-    .attr('data-hash-pointer', '')
-    .fill(canvasTheme.compare)
+  const targetHighlight = group
+    .rect(SLOT_SIZE - 2 * HIGHLIGHT_INSET, SLOT_SIZE - 2 * HIGHLIGHT_INSET)
+    .attr({ x: slotX(index) + HIGHLIGHT_INSET, y: ROW_Y + HIGHLIGHT_INSET, rx: 3 })
+    .attr('data-hash-target', '')
+    .fill(canvasTheme.pointer)
     .stroke('none')
     .opacity(0);
   const indexLabel = centredText(
@@ -109,7 +111,16 @@ const drawSlot = (canvas: Svg, slot: HashSlot, index: number): SlotView => {
     INDEX_FONT_SIZE
   ).attr({ 'data-hash-index': '', 'font-weight': 400 });
   const value = addValueText(group, index, slot).opacity(1);
-  return { group, solidBorder, dashedBorder, highlight, pointer, indexLabel, value, isTombstone };
+  return {
+    group,
+    solidBorder,
+    dashedBorder,
+    highlight,
+    targetHighlight,
+    indexLabel,
+    value,
+    isTombstone,
+  };
 };
 
 const drawWrap = (canvas: Svg): G => {
@@ -119,10 +130,18 @@ const drawWrap = (canvas: Svg): G => {
   return wrap;
 };
 
+const drawPointer = (canvas: Svg): Polygon =>
+  canvas
+    .polygon(pointerPoints(0))
+    .attr('data-hash-pointer', '')
+    .fill(canvasTheme.compare)
+    .stroke('none')
+    .opacity(0);
+
 /** Clears the canvas and draws `slots` as a still table. */
 export const drawHashTable = (slots: readonly HashSlot[]): HashTableView => {
   const canvas = SVG(getCanvasTarget().canvas) as Svg;
   canvas.clear();
   const slotViews = slots.map((slot, index) => drawSlot(canvas, slot, index));
-  return { slots: slotViews, wrap: drawWrap(canvas) };
+  return { slots: slotViews, wrap: drawWrap(canvas), pointer: drawPointer(canvas) };
 };

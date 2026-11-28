@@ -8,7 +8,7 @@ import {
   addValueText,
 } from '../data-structure/HashTableCanvas';
 import { isWrapProbe, stepBanner } from '../util/bannerText';
-import { FADE_MS, slotBounds, tableBounds } from '../util/layout';
+import { FADE_MS, SLIDE_MS, pointerPoints, slotBounds, tableBounds } from '../util/layout';
 import { lineForStep, snippetFor } from '../util/stepLines';
 
 const stepSlotIndex = (step: HashStep): number | null => {
@@ -27,6 +27,11 @@ const stepHighlightColor = (step: HashStep): string | null => {
   return null;
 };
 
+const stepTargetIndex = (step: HashStep): number | null =>
+  step.kind === 'probe' && step.firstTombstone !== null && step.firstTombstone !== step.index
+    ? step.firstTombstone
+    : null;
+
 /** Plays one operation's `HashStep` log over a drawn table, one timestamped step per entry. */
 export default class HashTableAnimationProducer extends AnimationProducer {
   private probes = 0;
@@ -36,6 +41,8 @@ export default class HashTableAnimationProducer extends AnimationProducer {
   private activeSlot: number | null = null;
 
   private activeColor: string | null = null;
+
+  private targetSlot: number | null = null;
 
   private wrapShown = false;
 
@@ -81,13 +88,17 @@ export default class HashTableAnimationProducer extends AnimationProducer {
     this.highlightCode(lineForStep(this.op.kind, step, this.lastProbed));
     this.addSequenceAnimation(new Runner(FADE_MS));
     this.showWrap(isWrapProbe(step));
-    const index = stepSlotIndex(step);
-    const color = stepHighlightColor(step);
-    this.clearPreviousHighlight(index);
+    const nextActive = stepSlotIndex(step);
+    const nextColor = stepHighlightColor(step);
+    const nextTarget = stepTargetIndex(step);
     const replaced = this.changeSlot(step);
-    this.applyHighlight(index, color, replaced);
+    this.updateSlots(nextActive, nextColor, nextTarget, replaced);
+    this.movePointer(nextActive, nextColor);
+    this.activeSlot = nextActive;
+    this.activeColor = nextColor;
+    this.targetSlot = nextTarget;
     if (step.kind === 'probe') this.lastProbed = step.slot;
-    this.focusBox = index === null ? tableBounds() : slotBounds(index);
+    this.focusBox = nextActive === null ? tableBounds() : slotBounds(nextActive);
     this.finishSequence(true);
   }
 
@@ -105,42 +116,99 @@ export default class HashTableAnimationProducer extends AnimationProducer {
     this.wrapShown = shown;
   }
 
-  private clearPreviousHighlight(nextIndex: number | null): void {
-    if (this.activeSlot === null || this.activeSlot === nextIndex) return;
-    const old = this.view.slots[this.activeSlot];
-    this.hideImmediate(old.highlight);
-    this.hideImmediate(old.pointer);
+  private updateSlots(
+    nextActive: number | null,
+    nextColor: string | null,
+    nextTarget: number | null,
+    replaced: boolean
+  ): void {
+    const affected = new Set(
+      [this.activeSlot, this.targetSlot, nextActive, nextTarget].filter(
+        (i): i is number => i !== null
+      )
+    );
+    affected.forEach((i) => this.syncSlotRole(i, nextActive, nextColor, nextTarget, replaced));
+  }
+
+  private syncSlotRole(
+    i: number,
+    nextActive: number | null,
+    nextColor: string | null,
+    nextTarget: number | null,
+    replaced: boolean
+  ): void {
+    const slot = this.view.slots[i];
+    if (i === nextActive && nextColor !== null) {
+      if (i === this.targetSlot) this.hideImmediate(slot.targetHighlight);
+      if (i !== this.activeSlot || nextColor !== this.activeColor) {
+        this.addSequenceAnimation(slot.highlight.animate(1).attr({ fill: nextColor, opacity: 1 }));
+        this.addSequenceAnimation(
+          slot.indexLabel.animate(1).attr({ fill: nextColor, 'font-weight': 700 })
+        );
+      }
+      if (!(replaced && i === nextActive) && i !== this.activeSlot && i !== this.targetSlot) {
+        this.addSequenceAnimation(
+          slot.value.animate(1).attr({ fill: canvasTheme.onAccent, 'fill-opacity': 1 })
+        );
+      }
+      return;
+    }
+
+    if (i === nextTarget) {
+      if (i === this.activeSlot) this.hideImmediate(slot.highlight);
+      if (i !== this.targetSlot) {
+        this.addSequenceAnimation(slot.targetHighlight.animate(1).attr({ opacity: 1 }));
+        this.addSequenceAnimation(
+          slot.indexLabel.animate(1).attr({ fill: canvasTheme.pointer, 'font-weight': 700 })
+        );
+        if (i !== this.activeSlot) {
+          this.addSequenceAnimation(
+            slot.value.animate(1).attr({ fill: canvasTheme.onAccent, 'fill-opacity': 1 })
+          );
+        }
+      }
+      return;
+    }
+
+    if (i === this.activeSlot) this.hideImmediate(slot.highlight);
+    if (i === this.targetSlot) this.hideImmediate(slot.targetHighlight);
     this.addSequenceAnimation(
-      old.indexLabel.animate(1).attr({ fill: canvasTheme.ink, 'font-weight': 400 })
+      slot.indexLabel.animate(1).attr({ fill: canvasTheme.ink, 'font-weight': 400 })
     );
     this.addSequenceAnimation(
-      old.value.animate(1).attr({
+      slot.value.animate(1).attr({
         fill: canvasTheme.ink,
-        'fill-opacity': old.isTombstone ? TOMBSTONE_TEXT_OPACITY : 1,
+        'fill-opacity': slot.isTombstone ? TOMBSTONE_TEXT_OPACITY : 1,
       })
     );
   }
 
-  private applyHighlight(index: number | null, color: string | null, replaced: boolean): void {
-    if (
-      index !== null &&
-      color !== null &&
-      (index !== this.activeSlot || color !== this.activeColor)
-    ) {
-      const target = this.view.slots[index];
-      this.addSequenceAnimation(target.highlight.animate(1).attr({ fill: color, opacity: 1 }));
-      this.addSequenceAnimation(target.pointer.animate(1).attr({ fill: color, opacity: 1 }));
-      this.addSequenceAnimation(
-        target.indexLabel.animate(1).attr({ fill: color, 'font-weight': 700 })
-      );
-      if (!replaced && index !== this.activeSlot) {
-        this.addSequenceAnimation(
-          target.value.animate(1).attr({ fill: canvasTheme.onAccent, 'fill-opacity': 1 })
-        );
-      }
+  private movePointer(nextActive: number | null, nextColor: string | null): void {
+    const { pointer } = this.view;
+    if (nextActive === null || nextColor === null) {
+      if (this.activeSlot !== null) this.hideImmediate(pointer);
+      return;
     }
-    this.activeSlot = index;
-    this.activeColor = color;
+    if (this.activeSlot === null) {
+      this.addSequenceAnimation(pointer.animate(1).plot(pointerPoints(nextActive)));
+      this.addSequenceAnimation(pointer.animate(1).attr({ fill: nextColor, opacity: 1 }));
+      return;
+    }
+    if (nextActive === this.activeSlot) {
+      if (nextColor !== this.activeColor) {
+        this.addSequenceAnimation(pointer.animate(1).attr({ fill: nextColor }));
+      }
+      return;
+    }
+    if (nextActive === this.activeSlot + 1) {
+      this.addSequenceAnimation(pointer.animate(SLIDE_MS).plot(pointerPoints(nextActive)));
+      if (nextColor !== this.activeColor) {
+        this.addSequenceAnimation(pointer.animate(1).attr({ fill: nextColor }));
+      }
+      return;
+    }
+    this.addSequenceAnimation(pointer.animate(1).plot(pointerPoints(nextActive)));
+    this.addSequenceAnimation(pointer.animate(1).attr({ fill: nextColor, opacity: 1 }));
   }
 
   private replaceValue(index: number, slot: HashSlot): void {

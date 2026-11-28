@@ -8,6 +8,7 @@ import {
   K,
   T,
   allShownValues,
+  canvasElement,
   canvasMarkup,
   expectedValues,
   isDashed,
@@ -28,6 +29,7 @@ import {
 import { TOMBSTONE_TEXT_OPACITY } from './data-structure/HashTableCanvas';
 import GraphicalHashTable from './data-structure/GraphicalHashTable';
 import { deleteCodeSnippet, insertCodeSnippet, searchCodeSnippet } from './util/codeSnippets';
+import { SLIDE_MS, pointerPoints, slotCentreX } from './util/layout';
 
 /** GraphicalHashTable's state API and its static drawing. Needs `pnpm run challenges` first. */
 
@@ -332,33 +334,36 @@ describe('COMP2521 C snippets', () => {
   });
 });
 
-describe('Distinct sorting-style active bucket highlighting and pointer', () => {
+describe('Distinct sorting-style active bucket highlighting and sliding pointer', () => {
   const attr = (el: Element | null | undefined, name: string) =>
     (el?.getAttribute(name) ?? '').toLowerCase();
 
-  const shownPointers = () =>
+  const pointerEl = () => canvasElement().querySelector('[data-hash-pointer]');
+
+  const pointerCentreX = () =>
+    Number((pointerEl()?.getAttribute('points') ?? '').trim().split(/\s+/)[2]?.split(',')[0]);
+
+  const shownTargets = () =>
     Array.from({ length: CAPACITY }, (_, i) => i).filter((i) =>
-      isShown(slotElement(i)?.querySelector('[data-hash-pointer]') ?? null)
+      isShown(slotElement(i)?.querySelector('[data-hash-target]') ?? null)
     );
 
   const visibleValue = (index: number) =>
     Array.from(slotElement(index)?.querySelectorAll('[data-hash-value]') ?? []).find(isShown);
 
-  it('probing shows compare highlight, pointer, bold compare index, and onAccent text, then restores ink on move', () => {
-    const start = table({ 1: K(12), 2: T, 3: K(34) });
+  it('probing highlights active slot, slides pointer between adjacent probes, snaps on wrap, and clears on rewind', () => {
     const hashTable = new GraphicalHashTable();
-    hashTable.loadSlots(start);
+    hashTable.loadSlots(table({ 1: K(12), 2: T, 3: K(34) }));
     const controller = play(hashTable.search(34));
     const { compare, ink, onAccent, accent } = canvasThemes.light;
 
-    // stepTimes: [0]=computeHash, [1]=probe 1 (12), [2]=probe 2 (DEL), [3]=probe 3 (34), [4]=found 3
+    // Probe 2 on DEL at slot 2
     controller.seekTime(controller.stepTimes[2]);
-    expect(shownPointers(), 'probe 2 pointer on slot 2').toEqual([2]);
+    expect(isShown(pointerEl())).toBe(true);
+    expect(pointerCentreX()).toBeCloseTo(slotCentreX(2), 1);
+    expect(attr(pointerEl(), 'fill')).toBe(String(compare).toLowerCase());
     const slot2 = slotElement(2);
     expect(attr(slot2?.querySelector('[data-hash-highlight]'), 'fill')).toBe(
-      String(compare).toLowerCase()
-    );
-    expect(attr(slot2?.querySelector('[data-hash-pointer]'), 'fill')).toBe(
       String(compare).toLowerCase()
     );
     const index2 = slot2?.querySelector('[data-hash-index]');
@@ -368,71 +373,108 @@ describe('Distinct sorting-style active bucket highlighting and pointer', () => 
     expect(attr(delText, 'fill')).toBe(String(onAccent).toLowerCase());
     expect(delText?.getAttribute('fill-opacity')).toBe('1');
 
-    // Moving to probe 3 restores slot 2 (tombstone) to ink + TOMBSTONE_TEXT_OPACITY
+    // Halfway into adjacent probe 3, pointer slides strictly between slot 2 and slot 3
+    controller.seekTime(controller.stepTimes[2] + SLIDE_MS / 2);
+    expect(pointerCentreX()).toBeGreaterThan(slotCentreX(2) + 1);
+    expect(pointerCentreX()).toBeLessThan(slotCentreX(3) - 1);
+
+    // Settled at probe 3: slot 2 returns to ink + TOMBSTONE_TEXT_OPACITY
     controller.seekTime(controller.stepTimes[3]);
-    expect(shownPointers(), 'probe 3 pointer moves to slot 3').toEqual([3]);
+    expect(pointerCentreX()).toBeCloseTo(slotCentreX(3), 1);
     expect(isShown(slot2?.querySelector('[data-hash-highlight]') ?? null)).toBe(false);
     expect(attr(index2, 'fill')).toBe(String(ink).toLowerCase());
     expect(index2?.getAttribute('font-weight')).toBe('400');
     expect(attr(delText, 'fill')).toBe(String(ink).toLowerCase());
     expect(Number(delText?.getAttribute('fill-opacity'))).toBeCloseTo(TOMBSTONE_TEXT_OPACITY);
 
-    // Terminal Found switches slot 3 highlight and pointer to accent
+    // Terminal Found turns highlight, pointer, and index to accent
     controller.seekTime(controller.stepTimes[4]);
-    expect(shownPointers()).toEqual([3]);
+    expect(pointerCentreX()).toBeCloseTo(slotCentreX(3), 1);
+    expect(attr(pointerEl(), 'fill')).toBe(String(accent).toLowerCase());
     expect(attr(slotElement(3)?.querySelector('[data-hash-highlight]'), 'fill')).toBe(
-      String(accent).toLowerCase()
-    );
-    expect(attr(slotElement(3)?.querySelector('[data-hash-pointer]'), 'fill')).toBe(
       String(accent).toLowerCase()
     );
     expect(attr(slotElement(3)?.querySelector('[data-hash-index]'), 'fill')).toBe(
       String(accent).toLowerCase()
     );
 
-    // Rewinding back to 0 clears all highlights and pointers
+    // Rewind hides pointer and restores ink; wrap jump snaps cleanly to slot 0
     controller.seekTime(0);
-    expect(shownPointers()).toEqual([]);
-    expect(attr(index2, 'fill')).toBe(String(ink).toLowerCase());
+    expect(isShown(pointerEl())).toBe(false);
+    resetCanvases();
+    const wrapTable = new GraphicalHashTable();
+    wrapTable.loadSlots(table({ 10: K(10) }));
+    const wc = play(wrapTable.insert(21));
+    wc.seekTime(wc.stepTimes[2]);
+    expect(pointerEl()?.getAttribute('points')).toBe(
+      pointerPoints(0)
+        .map((point) => point.join(','))
+        .join(' ')
+    );
   });
 
-  it('uses accent on place, danger on markTombstone, and clears on notFound', () => {
-    const { accent, danger, onAccent } = canvasThemes.light;
+  it('marks remembered DEL target in pointer hue during insert and clears cleanly on place/alreadyPresent', () => {
+    const { pointer: ptrColor, accent, danger, ink, onAccent } = canvasThemes.light;
 
-    // Place
+    // Insert 45 past 12@1, DEL@2, 34@3 -> remembers slot 2 while probing 3 and 4, then places at 2
     const t1 = new GraphicalHashTable();
-    t1.loadSlots(table({ 1: K(12) }));
-    const c1 = play(t1.insert(23));
+    t1.loadSlots(table({ 1: K(12), 2: T, 3: K(34) }));
+    const c1 = play(t1.insert(45));
+    [3, 4].forEach((probeStop) => {
+      c1.seekTime(c1.stepTimes[probeStop]);
+      expect(shownTargets(), `stop ${probeStop} remembers slot 2`).toEqual([2]);
+      expect(attr(slotElement(2)?.querySelector('[data-hash-target]'), 'fill')).toBe(
+        String(ptrColor).toLowerCase()
+      );
+      expect(attr(slotElement(2)?.querySelector('[data-hash-index]'), 'fill')).toBe(
+        String(ptrColor).toLowerCase()
+      );
+      expect(slotElement(2)?.querySelector('[data-hash-index]')?.getAttribute('font-weight')).toBe(
+        '700'
+      );
+      expect(attr(visibleValue(2), 'fill')).toBe(String(onAccent).toLowerCase());
+      expect(visibleValue(2)?.getAttribute('fill-opacity')).toBe('1');
+    });
     c1.finish();
-    expect(shownPointers()).toEqual([2]);
+    expect(shownTargets()).toEqual([]);
+    expect(isShown(pointerEl())).toBe(true);
+    expect(pointerCentreX()).toBeCloseTo(slotCentreX(2), 1);
     expect(attr(slotElement(2)?.querySelector('[data-hash-highlight]'), 'fill')).toBe(
       String(accent).toLowerCase()
     );
     expect(attr(visibleValue(2), 'fill')).toBe(String(onAccent).toLowerCase());
 
-    // MarkTombstone
+    // Stepping back across place restores remembered target at slot 2
+    c1.seekTime(c1.stepTimes[4]);
+    expect(shownTargets()).toEqual([2]);
+
+    // AlreadyPresent clears remembered target and restores DEL to ink + TOMBSTONE_TEXT_OPACITY
+    resetCanvases();
+    const dupTable = new GraphicalHashTable();
+    dupTable.loadSlots(table({ 1: K(12), 2: T, 3: K(34) }));
+    const dupCtrl = play(dupTable.insert(34));
+    dupCtrl.finish();
+    expect(shownTargets()).toEqual([]);
+    expect(attr(visibleValue(2), 'fill')).toBe(String(ink).toLowerCase());
+    expect(Number(visibleValue(2)?.getAttribute('fill-opacity'))).toBeCloseTo(
+      TOMBSTONE_TEXT_OPACITY
+    );
+
+    // Delete marks danger and Search miss clears pointer
     resetCanvases();
     const t2 = new GraphicalHashTable();
     t2.loadSlots(table({ 1: K(12) }));
     const c2 = play(t2.delete(12));
     c2.finish();
-    expect(shownPointers()).toEqual([1]);
     expect(attr(slotElement(1)?.querySelector('[data-hash-highlight]'), 'fill')).toBe(
       String(danger).toLowerCase()
     );
-    expect(attr(slotElement(1)?.querySelector('[data-hash-pointer]'), 'fill')).toBe(
-      String(danger).toLowerCase()
-    );
-    const delVal = visibleValue(1);
-    expect(attr(delVal, 'fill')).toBe(String(onAccent).toLowerCase());
-    expect(delVal?.getAttribute('fill-opacity')).toBe('1');
-
-    // NotFound
+    expect(attr(pointerEl(), 'fill')).toBe(String(danger).toLowerCase());
     resetCanvases();
     const t3 = new GraphicalHashTable();
     t3.loadSlots(table({ 1: K(12) }));
     const c3 = play(t3.search(23));
     c3.finish();
-    expect(shownPointers()).toEqual([]);
+    expect(isShown(pointerEl())).toBe(false);
   });
 });
