@@ -122,6 +122,7 @@ const Stage = ({
   useLayoutEffect(() => {
     const jumped = Math.abs(step - prevStep.current) > 1;
     prevStep.current = step;
+    if (camera.status === 'manual' || camera.status === 'dragging') return;
     dispatchFit(
       'auto-fit',
       complete ? 'always' : 'if-overflowing',

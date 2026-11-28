@@ -173,4 +173,35 @@ describe('stageCameraReducer', () => {
     const ended = stageCameraReducer(continuedDrag, { type: 'drag-end' });
     expect(ended.status, 'drag-end after mid-drag zoom/pan transitions to manual').toBe('manual');
   });
+
+  it('preserves dragging and pointer on manual-fit during drag and restores auto or manual on release', () => {
+    const panned = stageCameraReducer(fittedAuto(), { type: 'pan-by', dx: 60, dy: -30 });
+    const dragging = stageCameraReducer(panned, { type: 'drag-start', x: 120, y: 80 });
+    const refitted = stageCameraReducer(dragging, {
+      type: 'manual-fit',
+      box,
+      viewport,
+      options: { ...alwaysFit, transition: 'smooth' },
+    });
+    expect(refitted.status, 'manual-fit during drag must keep dragging active').toBe('dragging');
+    if (refitted.status !== 'dragging') throw new Error('Expected dragging camera');
+    expect(refitted.returnTo, 'manual-fit during drag sets returnTo=auto').toBe('auto');
+    expect(refitted.pointer, 'manual-fit during drag preserves pointer').toEqual({ x: 120, y: 80 });
+
+    const releaseUnmoved = stageCameraReducer(refitted, { type: 'drag-end' });
+    expect(releaseUnmoved.status, 'unmoved drag-end after manual-fit returns to auto').toBe('auto');
+
+    const movedAfterFit = stageCameraReducer(refitted, { type: 'drag-move', x: 140, y: 95 });
+    expect(movedAfterFit.status, 'drag-move after manual-fit keeps dragging').toBe('dragging');
+    if (movedAfterFit.status !== 'dragging') throw new Error('Expected dragging camera');
+    expect(movedAfterFit.returnTo, 'drag-move after manual-fit switches returnTo=manual').toBe(
+      'manual'
+    );
+    expect(movedAfterFit.x, 'drag-move after manual-fit shifts from fitted x').toBe(
+      refitted.x + 20
+    );
+    expect(movedAfterFit.y, 'drag-move after manual-fit shifts from fitted y').toBe(
+      refitted.y + 15
+    );
+  });
 });

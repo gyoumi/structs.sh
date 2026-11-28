@@ -67,8 +67,21 @@ const applyFit = (
 export const stageCameraReducer = (state: CameraState, event: CameraEvent): CameraState => {
   switch (event.type) {
     case 'reset-fit':
-    case 'manual-fit':
       return applyFit(state, event.box, event.viewport, event.options);
+    case 'manual-fit': {
+      const fitted = applyFit(state, event.box, event.viewport, event.options);
+      if (state.status === 'dragging' && fitted.status === 'auto') {
+        return {
+          status: 'dragging',
+          returnTo: 'auto',
+          x: fitted.x,
+          y: fitted.y,
+          scale: fitted.scale,
+          pointer: state.pointer,
+        };
+      }
+      return fitted;
+    }
     case 'auto-fit':
       if (state.status === 'manual' || state.status === 'dragging') return state;
       return applyFit(state, event.box, event.viewport, event.options);
