@@ -20,7 +20,7 @@ From the repo root:
 ```sh
 pnpm install                             # the frontend and the e2e suite
 pnpm exec playwright install chromium
-pnpm run instrumenter                    # needs Rust; see instrumenter/README.md
+pnpm run wasm                            # builds the debugger and crumbs wasm; needs Rust, see instrumenter/README.md
 pnpm run e2e                             # builds the frontend and serves the build
 ```
 
