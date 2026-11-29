@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import { HEAP_CAPACITY } from './heapState';
 import {
+  ARRAY_LIFT_FRACTION,
+  SWAP_MS,
   arrayCellCenter,
   arrayCellPos,
   arrayIndexLabelPos,
+  arraySwapPoint,
   arrayTopY,
   depthOf,
   parentIndex,
@@ -38,6 +41,22 @@ const specCenter = (i: number) => {
   return { x: 340 + (offset - (2 ** depth - 1) / 2) * step, y: 42 + depth * 76 };
 };
 const stripLeft = (count: number) => 340 - (count * CELL + (count - 1) * 4) / 2;
+const ease = (u: number) => u * u * (3 - 2 * u);
+
+/** The swapIndices tree curve at parameter t: Bezier for bottom-level parent-child, else the arc. */
+const specSwap = (lo: number, hi: number, atLo: boolean, t: number) => {
+  const [a, b, sign] = [specCenter(lo), specCenter(hi), atLo ? 1 : -1];
+  const [dx, dy, side, p] = [b.x - a.x, b.y - a.y, b.x < a.x ? -1 : 1, atLo ? a : b];
+  if (hi >= 7 && Math.floor((hi - 1) / 2) === lo) {
+    const k = atLo ? { x: a.x + side * 64, y: a.y - 84 } : { x: a.x - side * 36, y: a.y - 36 };
+    const q = atLo ? b : a;
+    const bend = (u: 'x' | 'y') => (1 - t) ** 2 * p[u] + 2 * (1 - t) * t * k[u] + t ** 2 * q[u];
+    return { x: bend('x'), y: bend('y') };
+  }
+  const [len, arc] = [Math.hypot(dx, dy), 30 * Math.sin(Math.PI * t)];
+  const [nx, ny] = [-dy / len, dx / len];
+  return { x: p.x + sign * (dx * t + nx * arc), y: p.y + sign * (dy * t + ny * arc) };
+};
 
 /** The PADDING-padded box around the tree circle and the array cell plus index label of each index. */
 const specBox = (count: number, indices: readonly number[]): DrawingBounds => {
@@ -72,11 +91,8 @@ const encloses = (outer: DrawingBounds, inner: DrawingBounds) =>
 
 describe('parentIndex and depthOf', () => {
   it('parentIndex(i) is floor((i - 1) / 2) for 1..14', () => {
-    INDICES.slice(1).forEach((i) =>
-      expect(parentIndex(i), `parentIndex(${i}) should be ${Math.floor((i - 1) / 2)}`).toBe(
-        Math.floor((i - 1) / 2)
-      )
-    );
+    const want = INDICES.slice(1).map((i) => Math.floor((i - 1) / 2));
+    expect(INDICES.slice(1).map(parentIndex), 'parentIndex(1..14) in order').toEqual(want);
   });
 
   it('depthOf is 0 for the root, 1 for 1..2, 2 for 3..6 and 3 for 7..14', () => {
@@ -91,10 +107,8 @@ describe('treeNodeCenter', () => {
     { index: 7, x: 116, y: 270, what: 'leftmost leaf' },
     { index: 14, x: 564, y: 270, what: 'rightmost leaf' },
   ])('hand check: treeNodeCenter($index) is ($x, $y), the $what', ({ index, x, y, what }) => {
-    expect(fixPoint(treeNodeCenter(index)), `treeNodeCenter(${index}), the ${what}`).toEqual({
-      x,
-      y,
-    });
+    const want = { x, y };
+    expect(fixPoint(treeNodeCenter(index)), `treeNodeCenter(${index}), the ${what}`).toEqual(want);
   });
 
   it('matches the spec formula for every index 0..14, finite and positive', () => {
@@ -313,12 +327,8 @@ describe('stepFocus', () => {
   });
 
   it('hand check: stepFocus(15, [7]) frames leaf 7 and cell 7 with its label', () => {
-    expect(fixBox(stepFocus(15, [7])), 'stepFocus(15, [7])').toEqual({
-      x: 76,
-      y: 230,
-      width: 297,
-      height: 236.5,
-    });
+    const want = { x: 76, y: 230, width: 297, height: 236.5 };
+    expect(fixBox(stepFocus(15, [7])), 'stepFocus(15, [7])').toEqual(want);
   });
 
   it.each([
@@ -385,7 +395,7 @@ describe('treeSwapPoint', () => {
   });
 
   it.each([
-    { lo: 3, hi: 7, atLo: true, pos: 0.25, x: 122, y: 167.25, why: 'Bezier via (84, 110)' },
+    { lo: 3, hi: 7, atLo: true, pos: 0.25, x: 130.34375, y: 173.707031, why: 'eased Bezier' },
     { lo: 3, hi: 7, atLo: true, pos: 0.5, x: 108, y: 171, why: 'Bezier via (84, 110)' },
     { lo: 3, hi: 7, atLo: false, pos: 0.5, x: 158, y: 195, why: 'Bezier via (184, 158)' },
     { lo: 6, hi: 14, atLo: true, pos: 0.5, x: 572, y: 171, why: 'Bezier via (596, 110)' },
@@ -395,8 +405,34 @@ describe('treeSwapPoint', () => {
   ])('hand check: treeSwapPoint($lo, $hi, $atLo, $pos) is ($x, $y): $why', (t) => {
     expect(
       fixPoint(treeSwapPoint(t.lo, t.hi, t.atLo, t.pos)),
-      `treeSwapPoint(${t.lo}, ${t.hi}, ${t.atLo}, ${t.pos}): ${t.why}, Bezier parameter = pos`
+      `treeSwapPoint(${t.lo}, ${t.hi}, ${t.atLo}, ${t.pos}): ${t.why}, at t = smoothstep(pos)`
     ).toEqual({ x: t.x, y: t.y });
+  });
+
+  const CURVES = [
+    { lo: 3, hi: 7, curve: 'Bezier' },
+    { lo: 6, hi: 14, curve: 'Bezier' },
+    { lo: 1, hi: 2, curve: 'TREE_SWAP_ARC arc' },
+    { lo: 0, hi: 14, curve: 'TREE_SWAP_ARC arc' },
+    { lo: 7, hi: 8, curve: 'TREE_SWAP_ARC arc' },
+  ].flatMap((c) => [true, false].map((atLo) => ({ ...c, atLo })));
+
+  it.each(CURVES)('$lo ↔ $hi (starts at lo: $atLo) eases along the $curve', (s) => {
+    const curve = (t: number) => specSwap(s.lo, s.hi, s.atLo, t);
+    const point = (pos: number) => treeSwapPoint(s.lo, s.hi, s.atLo, pos);
+    const label = `treeSwapPoint(${s.lo}, ${s.hi}, ${s.atLo}, pos)`;
+    const SAMPLED = [0.1, 0.25, 0.75, 0.9];
+    expect(
+      SAMPLED.map((pos) => fixPoint(point(pos))),
+      `${label} at pos ${show(SAMPLED)}: the ${s.curve} at t = smoothstep(pos) = ${show(SAMPLED.map((p) => fix(ease(p))))}, not t = pos`
+    ).toEqual(SAMPLED.map((pos) => fixPoint(curve(ease(pos)))));
+    const away = (p: { x: number; y: number }, end: number) =>
+      fix(Math.hypot(p.x - curve(end).x, p.y - curve(end).y));
+    const [got, linear] = [point, curve].map((f) => [away(f(0.25), 0), away(f(0.75), 1)]);
+    expect(
+      got[0] < linear[0] && got[1] < linear[1],
+      `${label}: px from the start at pos 0.25 and from the end at 0.75 ${show(got)}, want less than linear t = pos ${show(linear)}`
+    ).toBe(true);
   });
 
   it.each(SWAPS)('$p ↔ $c: movers clear each other and every other node, in stepBounds', (s) => {
@@ -437,5 +473,28 @@ describe('treeSwapPoint', () => {
       () => treeSwapPoint(lo, hi, true, 0.5),
       `treeSwapPoint(${lo}, ${hi}, true, 0.5): want integers 0 <= lo < hi <= 14`
     ).toThrow(RangeError);
+  });
+});
+
+describe('swap timing and arraySwapPoint', () => {
+  it('SWAP_MS is 550 and ARRAY_LIFT_FRACTION is 0.25', () => {
+    expect([SWAP_MS, ARRAY_LIFT_FRACTION], '[SWAP_MS, ARRAY_LIFT_FRACTION]').toEqual([550, 0.25]);
+  });
+
+  it.each([
+    { pos: 0.125, x: 100, y: 178, why: 'lifting at fromX: smoothstep(0.5) of the lane' },
+    { pos: 0.2, x: 100, y: 160.576, why: 'still lifting at fromX: smoothstep(0.8) of the lane' },
+    { pos: 0.25, x: 100, y: 156, why: 'fully lifted into the lane at fromX' },
+    { pos: 0.375, x: 131.25, y: 156, why: 'gliding in the lane: smoothstep(0.25) of the way' },
+    { pos: 0.625, x: 268.75, y: 156, why: 'gliding in the lane: smoothstep(0.75) of the way' },
+    { pos: 0.75, x: 300, y: 156, why: 'reached toX, still in the lane' },
+    { pos: 0.8, x: 300, y: 160.576, why: 'landing at toX: 1 - smoothstep(0.2) of the lane' },
+    { pos: 0.875, x: 300, y: 178, why: 'landing at toX: 1 - smoothstep(0.5) of the lane' },
+    { pos: 1, x: 300, y: 200, why: 'landed in the slot at toX' },
+  ])('hand check: arraySwapPoint(100, 300, 200, -44, $pos) is ($x, $y): $why', (t) => {
+    expect(
+      fixPoint(arraySwapPoint(100, 300, 200, -44, t.pos)),
+      `arraySwapPoint(fromX 100, toX 300, baseY 200, lane -44, pos ${t.pos}): ${t.why}; lift over 0..0.25, glide 0.25..0.75, land 0.75..1`
+    ).toEqual({ x: t.x, y: t.y });
   });
 });

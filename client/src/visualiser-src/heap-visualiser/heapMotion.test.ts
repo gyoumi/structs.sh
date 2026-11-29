@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
+import type { Runner } from '@svgdotjs/svg.js';
 import type { HeapOp, HeapOrder, HeapStep } from '@/Services/challenges/challenges';
+import AnimationProducer from '@/visualiser-src/common/AnimationProducer';
 import VisualiserController from '@/visualiser-src/controller/VisualiserController';
 import { canvasElement, play, withFrameClock } from '@/test/hashTableVisualiser';
 import {
@@ -18,6 +20,13 @@ import {
   wasmHeapRun,
 } from '@/test/heapVisualiser';
 import GraphicalHeap from './data-structure/GraphicalHeap';
+import { createHeapScene, type HeapScene } from './data-structure/HeapCanvas';
+import {
+  appendToHeap,
+  clearForRebuild,
+  moveLastToRoot,
+  removeOnlyKey,
+} from './data-structure/heapCanvasOps';
 import * as layout from './util/layout';
 
 /**
@@ -333,4 +342,101 @@ describe('rewinding', () => {
       });
     }
   );
+});
+
+class Ops extends AnimationProducer {}
+/** VisualiserController starts a step's runners this many ms after the step begins. */
+const LEAD = 25;
+const nodeAndCell = (key: number) => [
+  `[data-heap-node][data-heap-key="${key}"]`,
+  `[data-heap-cell][data-heap-key="${key}"]`,
+];
+/** smoothstep(0.25) = 0.15625 and smoothstep(0.75) = 0.84375, where a linear fade gives 0.25 and 0.75. */
+const FADE_OUT: [number, number][] = [
+  [0.25, 0.84375],
+  [0.5, 0.5],
+  [0.75, 0.15625],
+];
+type Fade = {
+  name: string;
+  start: number[];
+  run: (scene: HeapScene) => Runner[];
+  ms: number;
+  targets: string[];
+  want: [pos: number, opacity: number][];
+};
+const FADES: Fade[] = [
+  {
+    name: 'appendToHeap(scene of SEVEN, 65): node and cell 65, edge 7 and index label 7 fade in as smoothstep((pos - 0.5) / 0.5)',
+    start: SEVEN,
+    run: (scene) => appendToHeap(scene, 65),
+    ms: layout.FADE_MS,
+    targets: [...nodeAndCell(65), '[data-heap-edge="7"]', '[data-heap-index="7"]'],
+    want: [
+      [0.25, 0],
+      [0.625, 0.15625],
+      [0.75, 0.5],
+      [0.875, 0.84375],
+    ],
+  },
+  {
+    name: 'removeOnlyKey(scene of [42]): node and cell 42 and index label 0 fade out as 1 - smoothstep(pos)',
+    start: [42],
+    run: (scene) => removeOnlyKey(scene),
+    ms: layout.FADE_MS,
+    targets: [...nodeAndCell(42), '[data-heap-index="0"]'],
+    want: FADE_OUT,
+  },
+  {
+    name: 'moveLastToRoot(scene of SEVEN, 6): old root node and cell 70 fade out as 1 - smoothstep(pos / 0.25)',
+    start: SEVEN,
+    run: (scene) => moveLastToRoot(scene, 6),
+    ms: layout.SWAP_MS,
+    targets: nodeAndCell(70),
+    want: [
+      [0.0625, 0.84375],
+      [0.125, 0.5],
+      [0.1875, 0.15625],
+      [0.3, 0],
+    ],
+  },
+  {
+    name: 'moveLastToRoot(scene of SEVEN, 6): edge 6 and index label 6 fade out as 1 - smoothstep(pos)',
+    start: SEVEN,
+    run: (scene) => moveLastToRoot(scene, 6),
+    ms: layout.SWAP_MS,
+    targets: ['[data-heap-edge="6"]', '[data-heap-index="6"]'],
+    want: FADE_OUT,
+  },
+  {
+    name: 'clearForRebuild(scene of SEVEN): every old node, cell, edge and index label fades out as 1 - smoothstep(pos)',
+    start: SEVEN,
+    run: (scene) => clearForRebuild(scene),
+    ms: layout.FADE_MS,
+    targets: ['[data-heap-node]', '[data-heap-cell]', '[data-heap-edge]', '[data-heap-index]'],
+    want: FADE_OUT,
+  },
+];
+
+describe('heapCanvasOps fades ease with smoothstep', () => {
+  it.each(FADES)('$name', ({ name, start, run, ms, targets, want }) => {
+    withFrameClock(() => {
+      const producer = new Ops();
+      run(createHeapScene(start)).forEach((runner) => producer.addSequenceAnimation(runner));
+      producer.finishSequence();
+      const controller = play(producer);
+      const fading = targets.flatMap(all);
+      expect(
+        targets.filter((s) => all(s).length === 0),
+        `fixture check: ${name}: selectors with nothing drawn`
+      ).toEqual([]);
+      const problems = want.flatMap(([pos, opacity]) => {
+        controller.seekTime(LEAD + pos * ms);
+        return fading
+          .filter((el) => Math.abs(opacityOf(el) - opacity) > 0.01)
+          .map((el) => `pos ${pos} (t=${LEAD + pos * ms}): ${rowOf(el)}, want opacity ${opacity}`);
+      });
+      expect(problems, `${name}: opacity at each sampled pos`).toEqual([]);
+    });
+  });
 });

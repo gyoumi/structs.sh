@@ -201,11 +201,7 @@ describe('highlightIndex', () => {
       `one step lighting index 0 'compare' and 1 'pointer': child key ${SEVEN[1]}`
     ).toEqual(lit(canvasTheme.pointer, canvasTheme.onAccent));
     controller.seekTime(0);
-    SEVEN.forEach((key, i) =>
-      expect(lookOfKey(key), `seekTime(0): key ${key} at index ${i} back to resting`).toEqual(
-        resting()
-      )
-    );
+    expect(SEVEN.map(lookOfKey), 'seekTime(0): all keys resting').toEqual(SEVEN.map(resting));
   });
 
   it('runners last FADE_MS by default, or the duration given', () => {
@@ -216,9 +212,7 @@ describe('highlightIndex', () => {
       `highlightIndex(view, 0, 'accent') runner durations should all be FADE_MS ${layout.FADE_MS}`
     ).toEqual(Array(4).fill(layout.FADE_MS));
     const custom = highlightIndex(view, 0, 'accent', 120).map((r) => r.duration());
-    expect(custom, "highlightIndex(view, 0, 'accent', 120) runner durations").toEqual(
-      Array(4).fill(120)
-    );
+    expect(custom, "highlightIndex(view, 0, 'accent', 120) durations").toEqual(Array(4).fill(120));
   });
 
   it.each([-1, 7, 1.5])('highlightIndex(view of 7 keys, %s) throws RangeError', (index) => {
@@ -328,32 +322,40 @@ describe('swapIndices', () => {
       const [lo, hi] = [keys[a], keys[b]];
       const [from, to] = [layout.treeNodeCenter(a), layout.treeNodeCenter(b)];
       const [dx, dy, side] = [to.x - from.x, to.y - from.y, to.x < from.x ? -1 : 1];
-      const len = Math.hypot(dx, dy);
+      const [nx, ny] = [-dy / Math.hypot(dx, dy), dx / Math.hypot(dx, dy)];
       const parentChild = Math.floor((b - 1) / 2) === a;
       const curve = b >= 7 && parentChild ? 'Bezier' : 'TREE_SWAP_ARC 30';
-      /** docs/heap.md: where the item starting at `a` (or at `b`) sits `f` of the way through. */
+      const ease = (u: number) => u * u * (3 - 2 * u);
+      /** docs/heap.md: where the item starting at `a` (or `b`) sits `f` through, at t = smoothstep(f). */
       const want = (fromA: boolean, f: number) => {
-        const [p, q] = fromA ? [from, to] : [to, from];
+        const [p, q, t, sign] = [fromA ? from : to, fromA ? to : from, ease(f), fromA ? 1 : -1];
         const k = fromA
           ? { x: from.x + side * 64, y: from.y - 84 }
           : { x: from.x - side * 36, y: from.y - 36 };
-        const bend = (u: 'x' | 'y') => (1 - f) ** 2 * p[u] + 2 * (1 - f) * f * k[u] + f ** 2 * q[u];
-        const [arc, sign] = [ARC * Math.sin(Math.PI * f), fromA ? 1 : -1];
-        return curve === 'Bezier'
-          ? { x: round(bend('x')), y: round(bend('y')) }
-          : {
-              x: round(p.x + sign * (dx * f - (dy / len) * arc)),
-              y: round(p.y + sign * (dy * f + (dx / len) * arc)),
-            };
+        const bend = (u: 'x' | 'y') => (1 - t) ** 2 * p[u] + 2 * (1 - t) * t * k[u] + t ** 2 * q[u];
+        if (curve === 'Bezier') return { x: round(bend('x')), y: round(bend('y')) };
+        const [s, arc] = [sign * t, sign * ARC * Math.sin(Math.PI * t)];
+        return { x: round(p.x + dx * s + nx * arc), y: round(p.y + dy * s + ny * arc) };
       };
       const [rowY, deepBottom] = [layout.arrayTopY(n), layout.treeNodeCenter(n - 1).y + R];
+      /** The cell lifts into its lane over f 0..0.25 at fromX, glides to toX, lands over 0.75..1. */
+      const wantCell = (fromA: boolean, f: number) => {
+        const [x0, x1] = (fromA ? [a, b] : [b, a]).map((i) => layout.arrayCellPos(i, n).x);
+        const lane = fromA ? -44 : -88;
+        if (f <= 0.25) return { x: round(x0), y: round(rowY + lane * ease(4 * f)) };
+        if (f >= 0.75) return { x: round(x1), y: round(rowY + lane * (1 - ease(4 * f - 3))) };
+        return { x: round(x0 + (x1 - x0) * ease(2 * f - 0.5)), y: round(rowY + lane) };
+      };
       const near = (p: number, q: number) => Math.abs(p - q) < 0.02;
       const check = (f: number) => {
         const at = { [lo]: placeOfKey(lo), [hi]: placeOfKey(hi) };
         const problems = [lo, hi].flatMap((key) => {
           const { circle, nodeText, rect, cellText } = at[key];
-          const w = want(key === lo, f);
+          const [w, c] = [want(key === lo, f), wantCell(key === lo, f)];
           return [
+            near(rect.x, c.x) && near(rect.y, c.y)
+              ? ''
+              : `key ${key} rect at ${show(rect)}, want ${show(c)}`,
             near(circle.cx, w.x) && near(circle.cy, w.y)
               ? ''
               : `key ${key} circle at ${show(circle)}, want ${curve} point ${show(w)}`,

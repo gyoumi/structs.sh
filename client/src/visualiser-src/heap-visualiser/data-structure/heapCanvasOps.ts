@@ -99,7 +99,8 @@ export const appendToHeap = (
   scene.items.push({ key, ...node, ...cell });
   scene.indexLabels.push(label);
   scene.slotCount = count;
-  const opacityAt = (pos: number) => Math.max(0, (pos - APPEAR_FROM) / (1 - APPEAR_FROM));
+  const opacityAt = (pos: number) =>
+    smoothstep(Math.max(0, (pos - APPEAR_FROM) / (1 - APPEAR_FROM)));
   return [...shifts, ...appearing.map((element) => fade(element, durationMs, opacityAt))];
 };
 
@@ -114,7 +115,7 @@ export const removeOnlyKey = (scene: HeapScene, durationMs: number = FADE_MS): R
   scene.edgeLines = [];
   scene.indexLabels = [];
   scene.slotCount = 0;
-  return fading.map((element) => fade(element, durationMs, (pos) => 1 - pos));
+  return fading.map((element) => fade(element, durationMs, (pos) => 1 - smoothstep(pos)));
 };
 
 /** Moves the node along `moveLastTreePoint`, in front of every other node while it travels. */
@@ -163,13 +164,13 @@ export const moveLastToRoot = (
   const fromX = arrayCellPos(from, oldCount).x;
   const toX = arrayCellPos(0, from).x;
   const lift: Path = (pos) => arraySwapPoint(fromX, toX, rowY(pos), -ARRAY_SWAP_LANE, pos);
-  const rootOpacity = (pos: number) => 1 - Math.min(pos / ARRAY_LIFT_FRACTION, 1);
+  const rootOpacity = (pos: number) => 1 - smoothstep(Math.min(pos / ARRAY_LIFT_FRACTION, 1));
 
   const runners = [
     fade(root.nodeGroup, durationMs, rootOpacity),
     fade(root.cellGroup, durationMs, rootOpacity),
-    fade(edgeLines[from - 1], durationMs, (pos) => 1 - pos),
-    fade(indexLabels[from], durationMs, (pos) => 1 - pos),
+    fade(edgeLines[from - 1], durationMs, (pos) => 1 - smoothstep(pos)),
+    fade(indexLabels[from], durationMs, (pos) => 1 - smoothstep(pos)),
     ...moveNodeToRoot(scene, last, from, durationMs),
     ...items.slice(1, from).flatMap((item, i) => moveCell(item, closeUp(i + 1), durationMs)),
     ...indexLabels.slice(0, from).map((label, i) => moveLabel(label, closeUp(i), durationMs)),
@@ -190,7 +191,7 @@ export const clearForRebuild = (scene: HeapScene, durationMs: number = FADE_MS):
   const newRoot = layers.rootGroup.opacity(0);
   Object.assign(scene, layers, { slotCount: 0, items: [], edgeLines: [], indexLabels: [] });
   return [
-    fade(oldRoot, durationMs, (pos) => 1 - pos),
+    fade(oldRoot, durationMs, (pos) => 1 - smoothstep(pos)),
     fade(newRoot, durationMs, (pos) => (pos === 0 ? 0 : 1)),
   ];
 };

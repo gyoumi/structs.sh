@@ -436,10 +436,10 @@ The contract:
     - `CELL_SIZE = 38`, `CELL_GAP = 4`, `CELL_PITCH = CELL_SIZE + CELL_GAP` (`42`)
     - `INDEX_OFFSET_Y = 16` (from bottom of array cell to centre of index label)
     - `INDEX_FONT_SIZE = 13`, `NODE_VALUE_FONT_SIZE = 20`, `CELL_VALUE_FONT_SIZE = 17`
-    - `FADE_MS = 350`, `SWAP_MS = 450`
+    - `FADE_MS = 350`, `SWAP_MS = 550`
     - `TREE_SWAP_ARC = 30` (perpendicular arc amplitude in SVG units for tree nodes during a swap; midpoint separation is `2 * TREE_SWAP_ARC = 60` px, clearing `2 * NODE_RADIUS = 52` px)
     - `ARRAY_SWAP_LANE = 44` (`CELL_SIZE + 6`: vertical lane step above the array row for moving array cells; lower index travels in the inner upper lane `y - ARRAY_SWAP_LANE`, higher index travels in the outer upper lane `y - 2 * ARRAY_SWAP_LANE`, keeping both clear of stationary cells, the tree above, and the index labels below)
-    - `ARRAY_LIFT_FRACTION = 0.2` (first 20% lifts out of the slot, middle `0.2..0.8` glides horizontally in the lane, final 20% lands in the destination slot, using smoothstep `u * u * (3 - 2 * u)` on each phase)
+    - `ARRAY_LIFT_FRACTION = 0.25` (first 25% lifts out of the slot, middle `0.25..0.75` glides horizontally in the lane, final 25% lands in the destination slot, using smoothstep `u * u * (3 - 2 * u)` on each phase)
     - `CENTER_X = 340` (keeps every coordinate for 1 to 15 keys positive)
     - `PADDING = 14` (padding added on all sides by `stepBounds` and `stepFocus`)
   - Types: `Point { x: number; y: number }`, `EdgeLine { x1: number; y1: number; x2: number; y2: number }`.
@@ -466,7 +466,7 @@ The contract:
   - `drawHeap(items)`: clears the canvas and draws `items` (`0..HEAP_CAPACITY`, throwing `RangeError` for length > `HEAP_CAPACITY` or a sparse array with holes). For `[]`, clears the canvas and returns `{ slotCount: 0, items: [] }`.
   - `highlightIndex(view, index, tone, durationMs = FADE_MS)`: throws `RangeError` if `index` is not an integer in `0..view.items.length - 1`. Tracks each `HeapItemView`'s previous tone (starting at `null`, keyed by `HeapItemView` via a `WeakMap` so tones stay with items across swaps). Returns 4 `Runner`s (`nodeCircle`, `nodeText`, `cellRect`, `cellText`), each lasting `durationMs` and driven by `.animate(durationMs).during((pos) => ...)`: when `pos === 0`, applies the item's previous theme colour pair; when `pos > 0`, applies the target theme colour pair (`tone !== null` sets shape `{ fill: canvasTheme[tone], stroke: canvasTheme[tone] }` and text `{ fill: canvasTheme.onAccent }`; `tone === null` sets shape `{ fill: canvasTheme.nodeFill, stroke: canvasTheme.ink }` and text `{ fill: canvasTheme.ink }`). Shape and text switch together without low-contrast mid-tone interpolation and rewind cleanly on `seekTime(0)` and `stepBackwards()`.
   - `swapIndices(view, a, b, durationMs = SWAP_MS)`: throws `RangeError` if `a` or `b` is not an integer in `0..view.items.length - 1`. If `a === b`, returns `[]`. Otherwise swaps `view.items[a]` and `view.items[b]` in `view.items` and returns 8 `Runner`s (4 per item: `nodeCircle`, `nodeText`, `cellRect`, `cellText`), each lasting `durationMs` and driven by `.animate(durationMs).during((pos) => ...)` using canonical order `lo = Math.min(a, b)`, `hi = Math.max(a, b)`:
-    - Tree nodes: computed by `treeSwapPoint(lo, hi, startsAtLo, pos)` in `util/layout.ts`. For bottom-level parent-child swaps (`depthOf(hi) === 3 && parentIndex(hi) === lo`, i.e., `lo` in `3..6` and `hi` in `7..14`), let `from = treeNodeCenter(lo)`, `to = treeNodeCenter(hi)`, and `side = to.x < from.x ? -1 : 1`; the item moving `lo -> hi` follows the quadratic Bezier from `from` via `(from.x + side * 64, from.y - 84)` to `to`, and the item moving `hi -> lo` follows the quadratic Bezier from `to` via `(from.x - side * 36, from.y - 36)` to `from`, keeping both moving nodes more than `2 * NODE_RADIUS` (52 px) apart and clear of every stationary node `0..14` inside `stepBounds`. For all other swaps, let `(dx, dy) = (to.x - from.x, to.y - from.y)`, `len = Math.hypot(dx, dy)`, unit normal `(nx, ny) = (-dy / len, dx / len)`, and `arc = TREE_SWAP_ARC * Math.sin(Math.PI * pos)`; the item moving `lo -> hi` sits at `(from.x + dx * pos + nx * arc, from.y + dy * pos + ny * arc)`, and the item moving `hi -> lo` sits at `(to.x - dx * pos - nx * arc, to.y - dy * pos - ny * arc)`. Both `nodeCircle` (`cx`, `cy`) and `nodeText` (`x`, `y`) use that point, and while `0 < pos < 1`, the moving `nodeGroup` is raised to the front of `[data-heap-nodes]` (when `item.nodeGroup.node.nextSibling !== null`).
+    - Tree nodes: computed by `treeSwapPoint(lo, hi, startsAtLo, pos)` in `util/layout.ts`, easing `pos` with `t = smoothstep(pos)` (`pos * pos * (3 - 2 * pos)`) before evaluating the curve so both nodes start and land at zero velocity. For bottom-level parent-child swaps (`depthOf(hi) === 3 && parentIndex(hi) === lo`, i.e., `lo` in `3..6` and `hi` in `7..14`), let `from = treeNodeCenter(lo)`, `to = treeNodeCenter(hi)`, and `side = to.x < from.x ? -1 : 1`; the item moving `lo -> hi` evaluates at parameter `t` the quadratic Bezier from `from` via `(from.x + side * 64, from.y - 84)` to `to`, and the item moving `hi -> lo` evaluates at parameter `t` the quadratic Bezier from `to` via `(from.x - side * 36, from.y - 36)` to `from`, keeping both moving nodes more than `2 * NODE_RADIUS` (52 px) apart and clear of every stationary node `0..14` inside `stepBounds`. For all other swaps, let `(dx, dy) = (to.x - from.x, to.y - from.y)`, `len = Math.hypot(dx, dy)`, unit normal `(nx, ny) = (-dy / len, dx / len)`, and `arc = TREE_SWAP_ARC * Math.sin(Math.PI * t)`; the item moving `lo -> hi` sits at `(from.x + dx * t + nx * arc, from.y + dy * t + ny * arc)`, and the item moving `hi -> lo` sits at `(to.x - dx * t - nx * arc, to.y - dy * t - ny * arc)`. Both `nodeCircle` (`cx`, `cy`) and `nodeText` (`x`, `y`) use that point, and while `0 < pos < 1`, the moving `nodeGroup` is raised to the front of `[data-heap-nodes]` (when `item.nodeGroup.node.nextSibling !== null`).
     - Array cells: 3-phase lift, glide, and land with smoothstep `s(u) = u * u * (3 - 2 * u)`, `lane = -ARRAY_SWAP_LANE` for the item starting at `lo`, and `lane = -2 * ARRAY_SWAP_LANE` for the item starting at `hi`: for `pos <= ARRAY_LIFT_FRACTION`, `x = fromX` and `y = baseY + lane * s(pos / ARRAY_LIFT_FRACTION)`; for `ARRAY_LIFT_FRACTION < pos < 1 - ARRAY_LIFT_FRACTION`, `x = fromX + (toX - fromX) * s((pos - ARRAY_LIFT_FRACTION) / (1 - 2 * ARRAY_LIFT_FRACTION))` and `y = baseY + lane`; for `pos >= 1 - ARRAY_LIFT_FRACTION`, `x = toX` and `y = baseY + lane * (1 - s((pos - (1 - ARRAY_LIFT_FRACTION)) / ARRAY_LIFT_FRACTION))`. `cellRect` sets `{ x, y }` and `cellText` sets `{ x: x + CELL_SIZE / 2, y: y + CELL_SIZE / 2 }`.
 
 **You'll know it's done when** screenshots of 1, 7 and 15 keys, in both
@@ -481,7 +481,7 @@ All Step 2c source files live under `client/src/visualiser-src/heap-visualiser/`
 The contract:
 
 - `util/layout.ts` additions (`treeSwapPoint` and obstacle-free `MoveLastToRoot` tree path and bounds):
-  - `treeSwapPoint(lo, hi, startsAtLo, pos)`: throws `RangeError` if `lo` or `hi` is not an integer in `0..HEAP_CAPACITY - 1` or if `lo === hi` (`lo < hi` enforced via `assertIntegerIn`). Uses the quadratic Bezier curve described under `swapIndices` for bottom-level parent-child swaps (`depthOf(hi) === 3 && parentIndex(hi) === lo`) and the `TREE_SWAP_ARC = 30` perpendicular sine arc for all other pairs.
+  - `treeSwapPoint(lo, hi, startsAtLo, pos)`: throws `RangeError` if `lo` or `hi` is not an integer in `0..HEAP_CAPACITY - 1` or if `lo === hi` (`lo < hi` enforced via `assertIntegerIn`). Evaluates at `t = smoothstep(pos)` (`pos * pos * (3 - 2 * pos)`) using the quadratic Bezier curve described under `swapIndices` for bottom-level parent-child swaps (`depthOf(hi) === 3 && parentIndex(hi) === lo`) and the `TREE_SWAP_ARC = 30` perpendicular sine arc for all other pairs, so both nodes start and land at zero velocity along the clearance-preserving curves.
   - `moveLastTreePoint(from, pos)`: throws `RangeError` if `from` is not an integer
     in `1..HEAP_CAPACITY - 1`. Smoothstep `s(u) = u * u * (3 - 2 * u)`. Moves a
     tree node from `treeNodeCenter(from)` (`pos = 0`) to `treeNodeCenter(0)`
@@ -564,24 +564,26 @@ The contract:
       edge/index label at `opacity: 0`. Over `0..0.5`, smoothly shifts existing
       cells and index labels from `slotCount` to `slotCount + 1` (both `x` and
       `y` when crossing a tree level); over `0.5..1`, fades in the new node,
-      edge, cell, and index label (`opacity: 0 -> 1`). Updates `scene.items`
-      and `scene.slotCount`.
+      edge, cell, and index label with `smoothstep` (`opacity: 0 -> 1`). Updates
+      `scene.items` and `scene.slotCount`.
     - `removeOnlyKey(scene, durationMs = FADE_MS)`: fades out root node/cell
-      and index label 0 (`opacity: 1 -> 0`) and empties `scene.items` /
-      `scene.slotCount = 0`.
+      and index label 0 with `smoothstep` (`opacity: 1 -> 0`) and empties
+      `scene.items` / `scene.slotCount = 0`.
     - `moveLastToRoot(scene, from, durationMs = SWAP_MS)`: fades out old root
-      node/cell over `0..0.2`, fades edge `from` and index label `from` (`1 -> 0`),
-      moves node `from` along `moveLastTreePoint(from, pos)` (raising its
-      `nodeGroup` to the front while `0 < pos < 1`), shifts stationary cells
-      `1..from - 1` and index labels `0..from - 1` along `rowY(pos)` from
-      `from + 1` to `from`, and moves cell `from` to slot `0` above `rowY(pos)`
-      via `-ARRAY_SWAP_LANE` using the 3-phase smoothstep lift/glide/land curve.
+      node/cell with `smoothstep` over `0..ARRAY_LIFT_FRACTION`, fades edge
+      `from` and index label `from` with `smoothstep` (`1 -> 0`), moves node
+      `from` along `moveLastTreePoint(from, pos)` (raising its `nodeGroup` to
+      the front while `0 < pos < 1`), shifts stationary cells `1..from - 1` and
+      index labels `0..from - 1` along `rowY(pos)` from `from + 1` to `from`,
+      and moves cell `from` to slot `0` above `rowY(pos)` via
+      `-ARRAY_SWAP_LANE` using the 3-phase smoothstep lift/glide/land curve.
       Updates `scene.items` (`[last, ...items.slice(1, from)]`) and
       `scene.slotCount = from`.
     - `clearForRebuild(scene, durationMs = FADE_MS)`: fades the current
-      `scene.rootGroup` to `opacity: 0` (or returns a pacing runner if empty) and
-      installs fresh empty layer groups at `opacity: 0` when `pos === 0` and `1`
-      when `pos > 0`, resetting `scene.slotCount = 0` and `scene.items = []`.
+      `scene.rootGroup` to `opacity: 0` with `smoothstep` (or returns a pacing
+      runner if empty) and installs fresh empty layer groups at `opacity: 0`
+      when `pos === 0` and `1` when `pos > 0`, resetting `scene.slotCount = 0`
+      and `scene.items = []`.
     - `paceStep(scene, durationMs = FADE_MS)`: pacing runner on `scene.canvas`
       for terminal steps with no motion (`empty`, `heapFull`, `rebuilt`).
 - `animation-producer/HeapAnimationProducer.ts`:

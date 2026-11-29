@@ -16,10 +16,10 @@ export const INDEX_FONT_SIZE = 13;
 export const NODE_VALUE_FONT_SIZE = 20;
 export const CELL_VALUE_FONT_SIZE = 17;
 export const FADE_MS = 350;
-export const SWAP_MS = 450;
+export const SWAP_MS = 550;
 export const TREE_SWAP_ARC = 30;
 export const ARRAY_SWAP_LANE = 44;
-export const ARRAY_LIFT_FRACTION = 0.2;
+export const ARRAY_LIFT_FRACTION = 0.25;
 export const CENTER_X = 340;
 export const PADDING = 14;
 
@@ -206,21 +206,22 @@ export const treeSwapPoint = (lo: number, hi: number, startsAtLo: boolean, pos: 
   assertIntegerIn(hi, lo + 1, HEAP_CAPACITY - 1, 'hi');
   const from = treeNodeCenter(lo);
   const to = treeNodeCenter(hi);
+  const t = smoothstep(pos);
   if (depthOf(hi) === 3 && parentIndex(hi) === lo) {
     const side = to.x < from.x ? -1 : 1;
     return startsAtLo
-      ? bezierPoint(from, { x: from.x + side * 64, y: from.y - 84 }, to, pos)
-      : bezierPoint(to, { x: from.x - side * 36, y: from.y - 36 }, from, pos);
+      ? bezierPoint(from, { x: from.x + side * 64, y: from.y - 84 }, to, t)
+      : bezierPoint(to, { x: from.x - side * 36, y: from.y - 36 }, from, t);
   }
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const len = Math.hypot(dx, dy);
   const nx = -dy / len;
   const ny = dx / len;
-  const arc = TREE_SWAP_ARC * Math.sin(Math.PI * pos);
+  const arc = TREE_SWAP_ARC * Math.sin(Math.PI * t);
   return startsAtLo
-    ? { x: from.x + dx * pos + nx * arc, y: from.y + dy * pos + ny * arc }
-    : { x: to.x - dx * pos - nx * arc, y: to.y - dy * pos - ny * arc };
+    ? { x: from.x + dx * t + nx * arc, y: from.y + dy * t + ny * arc }
+    : { x: to.x - dx * t - nx * arc, y: to.y - dy * t - ny * arc };
 };
 
 const SLIDE_TO_CENTRE_FRACTION = 0.45;
