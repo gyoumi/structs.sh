@@ -27,29 +27,37 @@ const readBytes = async (url: URL) => {
   return new Uint8Array(await response.arrayBuffer());
 };
 
-let challengesLoad: Promise<ChallengesExports> | null = null;
-let loadedChallenges: ChallengesExports | null = null;
+type LoaderState =
+  | { status: 'unloaded' }
+  | { status: 'loading'; promise: Promise<ChallengesExports> }
+  | { status: 'loaded'; exports: ChallengesExports };
+
+let loader: LoaderState = { status: 'unloaded' };
 
 /** Loads the challenges wasm once (client/src/Services/challenges/generated/challenges.wasm, built by `pnpm run challenges` from the repo root). A failed load can be tried again. */
 export const loadChallenges = (): Promise<unknown> => {
-  challengesLoad ??= readBytes(CHALLENGES_URL)
+  if (loader.status === 'loaded') return Promise.resolve(loader.exports);
+  if (loader.status === 'loading') return loader.promise;
+  const promise = readBytes(CHALLENGES_URL)
     .then((bytes) => WebAssembly.instantiate(bytes, {}))
     .then(({ instance }) => {
-      loadedChallenges = instance.exports as unknown as ChallengesExports;
-      return loadedChallenges;
+      const exports = instance.exports as unknown as ChallengesExports;
+      loader = { status: 'loaded', exports };
+      return exports;
     })
     .catch((error) => {
-      challengesLoad = null;
+      loader = { status: 'unloaded' };
       const reason = error instanceof Error ? error.message : String(error);
       throw new Error(
         `The challenges could not be loaded (run "pnpm run challenges" to build them): ${reason}`
       );
     });
-  return challengesLoad;
+  loader = { status: 'loading', promise };
+  return promise;
 };
 
 /** Whether `loadChallenges()` has resolved, so the wasm build can be called synchronously. */
-export const isChallengesLoaded = (): boolean => loadedChallenges !== null;
+export const isChallengesLoaded = (): boolean => loader.status === 'loaded';
 
 const callWasm = (
   challenges: ChallengesExports,
@@ -76,11 +84,11 @@ const requestReply = async (request: object): Promise<unknown> => {
 
 /** Runs `request.op` on the linear-probing hash table in the wasm build and returns the table and step log. Throws if `loadChallenges()` has not resolved yet. */
 export const runHashTableStepLog = (request: HashTableRequest): HashRunResult => {
-  if (!loadedChallenges) {
+  if (loader.status !== 'loaded') {
     throw new Error('Challenges wasm is not loaded yet; await loadChallenges() first.');
   }
   const { capacity, slots, op } = request;
-  return callWasm(loadedChallenges, 'step_log', {
+  return callWasm(loader.exports, 'step_log', {
     algorithm: 'hash-table-linear',
     capacity,
     slots,
