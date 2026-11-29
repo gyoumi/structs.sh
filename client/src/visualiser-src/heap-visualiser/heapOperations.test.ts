@@ -148,15 +148,16 @@ const LINE: Record<HeapOp['kind'], Partial<Record<HeapStep['kind'], number>>> = 
     swap: 19,
     settled: 25,
   },
-  rebuild: { startRebuild: 3, append: 6, compareParent: 9, swap: 10, rebuilt: 17 },
+  rebuild: { startRebuild: 7, append: 10, compareParent: 13, swap: 14, rebuilt: 21 },
 };
 
-/** The 1-indexed C line docs/heap.md 2c gives `step`: a sift-up stop is `break;` (13) only after a compare that didn't swap. */
+/** Sift-up stop lines: `break;` after a compare that didn't swap, else the loop's closing `}`. */
+const SIFT_STOP = { insert: { brk: 13, end: 16 }, rebuild: { brk: 17, end: 20 } };
+
+/** The 1-indexed C line docs/heap.md 2c gives `step`. */
 const wantLine = (kind: HeapOp['kind'], step: HeapStep, lastSwap: boolean | null) =>
   kind !== 'pop' && (step.kind === 'settled' || step.kind === 'reinserted')
-    ? lastSwap === false
-      ? 13
-      : 16
+    ? SIFT_STOP[kind][lastSwap === false ? 'brk' : 'end']
     : (LINE[kind][step.kind] ?? -1);
 
 /** The array once `step` has played. */

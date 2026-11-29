@@ -501,7 +501,7 @@ The contract:
     when needed so `x + width >= rightX + NODE_RADIUS + PADDING` for `from === 6`
     (`575`) or `11 <= from <= 14` (`610`).
 - `util/codeSnippets.ts`:
-  - `insertCodeSnippet(order: HeapOrder): string`: 16-line, 0-indexed C function
+  - `insertCodeSnippet(order: HeapOrder): string`: 16-line C function using 0-indexed array slots
     `void insert(Heap *h, int key)` using `>` for `'max'` and `<` for `'min'`:
     line 1 `void insert(Heap *h, int key) {`, 2 `    if (h->size == CAPACITY) {`,
     3 `        return;`, 4 `    }`, 5 `    int i = h->size++;`,
@@ -510,7 +510,7 @@ The contract:
     10 `            swap(&h->a[i], &h->a[p]);`, 11 `            i = p;`,
     12 `        } else {`, 13 `            break;`, 14 `        }`, 15 `    }`,
     16 `}`.
-  - `popCodeSnippet(order: HeapOrder): string`: 26-line, 0-indexed C function
+  - `popCodeSnippet(order: HeapOrder): string`: 26-line C function using 0-indexed array slots
     `int pop(Heap *h)` using `>` for `'max'` and `<` for `'min'` on both child
     selection (line 15) and parent comparison (line 18), choosing left on tie:
     line 1 `int pop(Heap *h) {`, 2 `    if (h->size == 0) {`,
@@ -525,16 +525,18 @@ The contract:
     19 `            swap(&h->a[i], &h->a[best]);`, 20 `            i = best;`,
     21 `        } else {`, 22 `            break;`, 23 `        }`, 24 `    }`,
     25 `    return root;`, 26 `}`.
-  - `rebuildCodeSnippet(order: HeapOrder): string`: 17-line, 0-indexed C function
-    `void rebuild(Heap *h)` using `>` for `'max'` and `<` for `'min'`:
+  - `rebuildCodeSnippet(order: HeapOrder): string`: 21-line C function using 0-indexed array slots
+    `void rebuild(Heap *h)` that saves `h->a` into `old[CAPACITY]` before resetting `h->size = 0` and uses `>` for `'max'` and `<` for `'min'`:
     line 1 `void rebuild(Heap *h) {`, 2 `    int n = h->size;`,
-    3 `    h->size = 0;`, 4 `    for (int k = 0; k < n; k++) {`,
-    5 `        int i = h->size++;`, 6 `        h->a[i] = old[k];`,
-    7 `        while (i > 0) {`, 8 `            int p = (i - 1) / 2;`,
-    9 `            if (h->a[i] > h->a[p]) {` (or `<`),
-    10 `                swap(&h->a[i], &h->a[p]);`, 11 `                i = p;`,
-    12 `            } else {`, 13 `                break;`, 14 `            }`, 15 `        }`,
-    16 `    }`, 17 `}`.
+    3 `    int old[CAPACITY];`, 4 `    for (int k = 0; k < n; k++) {`,
+    5 `        old[k] = h->a[k];`, 6 `    }`,
+    7 `    h->size = 0;`, 8 `    for (int k = 0; k < n; k++) {`,
+    9 `        int i = h->size++;`, 10 `        h->a[i] = old[k];`,
+    11 `        while (i > 0) {`, 12 `            int p = (i - 1) / 2;`,
+    13 `            if (h->a[i] > h->a[p]) {` (or `<`),
+    14 `                swap(&h->a[i], &h->a[p]);`, 15 `                i = p;`,
+    16 `            } else {`, 17 `                break;`, 18 `            }`, 19 `        }`,
+    20 `    }`, 21 `}`.
 - `util/stepLines.ts`:
   - `snippetFor(kind: HeapOp['kind'], order: HeapOrder): string`: returns
     `insertCodeSnippet`, `popCodeSnippet`, or `rebuildCodeSnippet`.
@@ -543,9 +545,9 @@ The contract:
     `append` 6, `compareParent` 9, `swap` 10, `settled` 13 when
     `lastCompareSwapped === false` else 16; `pop`: `empty` 3, `takeRoot` 5,
     `poppedLast` 8, `moveLastToRoot` 10, `compareChildren` 18, `swap` 19,
-    `settled` 25; `rebuild`: `startRebuild` 3, `append` 6, `compareParent` 9,
-    `swap` 10, `reinserted` 13 when `lastCompareSwapped === false` else 16,
-    `rebuilt` 17).
+    `settled` 25; `rebuild`: `startRebuild` 7, `append` 10, `compareParent` 13,
+    `swap` 14, `reinserted` 17 when `lastCompareSwapped === false` else 20,
+    `rebuilt` 21).
 - `util/generateKeys.ts`:
   - `INITIAL_HEAP_SIZE = 7`
   - `generateHeapKeys(count = INITIAL_HEAP_SIZE): number[]`: returns `count`

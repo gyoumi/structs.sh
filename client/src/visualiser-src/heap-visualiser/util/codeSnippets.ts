@@ -48,9 +48,13 @@ export const popCodeSnippet = (order: HeapOrder): string => `int pop(Heap *h) {
     return root;
 }`;
 
-/** The C rebuild into a heap of `order`: empty the heap, then insert the old keys again. */
+/** The C rebuild into a heap of `order`: save the keys, empty the heap, then insert them again. */
 export const rebuildCodeSnippet = (order: HeapOrder): string => `void rebuild(Heap *h) {
     int n = h->size;
+    int old[CAPACITY];
+    for (int k = 0; k < n; k++) {
+        old[k] = h->a[k];
+    }
     h->size = 0;
     for (int k = 0; k < n; k++) {
         int i = h->size++;

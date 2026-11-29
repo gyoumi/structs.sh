@@ -60,6 +60,10 @@ const POP_LINES = (cmp: string) => [
 const REBUILD_LINES = (cmp: string) => [
   'void rebuild(Heap *h) {',
   '    int n = h->size;',
+  '    int old[CAPACITY];',
+  '    for (int k = 0; k < n; k++) {',
+  '        old[k] = h->a[k];',
+  '    }',
   '    h->size = 0;',
   '    for (int k = 0; k < n; k++) {',
   '        int i = h->size++;',
@@ -102,6 +106,31 @@ describe('C snippets', () => {
       const got = lines(code(order));
       expect(got.length, `${name}('${order}') line count; got ${show(got)}`).toBe(want.length);
       expect(got, `${name}('${order}') line by line, against docs/heap.md step 2c`).toEqual(want);
+    }
+  );
+
+  it.each(ORDERS)(
+    "rebuildCodeSnippet('$order') declares old[] and copies h->a into it before h->size = 0",
+    ({ order }) => {
+      const got = lines(rebuildCodeSnippet(order)).map((l) => l.trim());
+      const at = (line: string) => got.indexOf(line);
+      const firstUse = got.findIndex((l) => /\bold\[/.test(l) && !l.startsWith('int old['));
+      const where = `rebuildCodeSnippet('${order}') 0-indexed positions in ${show(got)}`;
+      expect(at('int old[CAPACITY];'), `${where}: "int old[CAPACITY];" declared`).toBeGreaterThan(
+        -1
+      );
+      expect(firstUse, `${where}: first use of old[] after its declaration`).toBeGreaterThan(
+        at('int old[CAPACITY];')
+      );
+      expect(at('old[k] = h->a[k];'), `${where}: "old[k] = h->a[k];" copy`).toBeGreaterThan(-1);
+      expect(
+        at('h->size = 0;'),
+        `${where}: "h->size = 0;" comes after the "old[k] = h->a[k];" copy`
+      ).toBeGreaterThan(at('old[k] = h->a[k];'));
+      expect(
+        at('h->a[i] = old[k];'),
+        `${where}: "h->a[i] = old[k];" reads old[] only after "h->size = 0;"`
+      ).toBeGreaterThan(at('h->size = 0;'));
     }
   );
 
@@ -153,14 +182,14 @@ const LINE_CASES: {
   { op: 'pop', step: 'swap', swapped: true, line: 19 },
   { op: 'pop', step: 'settled', swapped: false, line: 25 },
   { op: 'pop', step: 'settled', swapped: true, line: 25 },
-  { op: 'rebuild', step: 'startRebuild', swapped: null, line: 3 },
-  { op: 'rebuild', step: 'append', swapped: null, line: 6 },
-  { op: 'rebuild', step: 'compareParent', swapped: true, line: 9 },
-  { op: 'rebuild', step: 'swap', swapped: true, line: 10 },
-  { op: 'rebuild', step: 'reinserted', swapped: false, line: 13 },
-  { op: 'rebuild', step: 'reinserted', swapped: true, line: 16 },
-  { op: 'rebuild', step: 'reinserted', swapped: null, line: 16 },
-  { op: 'rebuild', step: 'rebuilt', swapped: true, line: 17 },
+  { op: 'rebuild', step: 'startRebuild', swapped: null, line: 7 },
+  { op: 'rebuild', step: 'append', swapped: null, line: 10 },
+  { op: 'rebuild', step: 'compareParent', swapped: true, line: 13 },
+  { op: 'rebuild', step: 'swap', swapped: true, line: 14 },
+  { op: 'rebuild', step: 'reinserted', swapped: false, line: 17 },
+  { op: 'rebuild', step: 'reinserted', swapped: true, line: 20 },
+  { op: 'rebuild', step: 'reinserted', swapped: null, line: 20 },
+  { op: 'rebuild', step: 'rebuilt', swapped: true, line: 21 },
 ];
 
 describe('lineForStep', () => {
