@@ -1,9 +1,14 @@
-import type { Element } from '@svgdotjs/svg.js';
+import { Runner, type Element } from '@svgdotjs/svg.js';
 import type { HashOp, HashSlot, HashStep } from '@/Services/challenges/challenges';
 import AnimationProducer, { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
-import { HashTableView, addBannerText, addValueText } from '../data-structure/HashTableCanvas';
+import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
+import {
+  HashTableView,
+  TOMBSTONE_TEXT_OPACITY,
+  addValueText,
+} from '../data-structure/HashTableCanvas';
 import { isWrapProbe, stepBanner } from '../util/bannerText';
-import { FADE_MS, bannerBounds, slotBounds, tableBounds } from '../util/layout';
+import { FADE_MS, SLIDE_MS, pointerPoints, slotBounds, tableBounds } from '../util/layout';
 import { lineForStep, snippetFor } from '../util/stepLines';
 
 const stepSlotIndex = (step: HashStep): number | null => {
@@ -13,6 +18,20 @@ const stepSlotIndex = (step: HashStep): number | null => {
   return step.index;
 };
 
+const stepHighlightColor = (step: HashStep): string | null => {
+  if (step.kind === 'probe') return canvasTheme.compare;
+  if (step.kind === 'place' || step.kind === 'found' || step.kind === 'alreadyPresent') {
+    return canvasTheme.accent;
+  }
+  if (step.kind === 'markTombstone') return canvasTheme.danger;
+  return null;
+};
+
+const stepTargetIndex = (step: HashStep): number | null =>
+  step.kind === 'probe' && step.firstTombstone !== null && step.firstTombstone !== step.index
+    ? step.firstTombstone
+    : null;
+
 /** Plays one operation's `HashStep` log over a drawn table, one timestamped step per entry. */
 export default class HashTableAnimationProducer extends AnimationProducer {
   private probes = 0;
@@ -21,11 +40,17 @@ export default class HashTableAnimationProducer extends AnimationProducer {
 
   private activeSlot: number | null = null;
 
+  private activeColor: string | null = null;
+
+  private targetSlot: number | null = null;
+
   private wrapShown = false;
 
   private lastProbed: HashSlot | null = null;
 
-  private focusBox: DrawingBounds = bannerBounds();
+  private focusBox: DrawingBounds = tableBounds();
+
+  private currentStatus: string | null = null;
 
   public constructor(
     private readonly view: HashTableView,
@@ -43,8 +68,12 @@ export default class HashTableAnimationProducer extends AnimationProducer {
     return tableBounds();
   }
 
-  protected get stepFocus(): DrawingBounds {
+  protected get stepFocus(): DrawingBounds | null {
     return this.focusBox;
+  }
+
+  protected get stepStatus(): string | null {
+    return this.currentStatus;
   }
 
   /** Adds one timestamped sequence per step in `steps`. */
@@ -55,14 +84,21 @@ export default class HashTableAnimationProducer extends AnimationProducer {
   private playStep(step: HashStep): void {
     if (step.kind === 'computeHash') this.start = step.index;
     if (step.kind === 'probe') this.probes = step.probeNumber;
+    this.currentStatus = stepBanner(this.op.key, this.start, this.probes, step);
     this.highlightCode(lineForStep(this.op.kind, step, this.lastProbed));
-    this.showBanner(stepBanner(this.op.key, this.start, this.probes, step));
+    this.addSequenceAnimation(new Runner(FADE_MS));
     this.showWrap(isWrapProbe(step));
-    const index = stepSlotIndex(step);
-    this.moveHighlight(index);
-    this.changeSlot(step);
+    const nextActive = stepSlotIndex(step);
+    const nextColor = stepHighlightColor(step);
+    const nextTarget = stepTargetIndex(step);
+    const replaced = this.changeSlot(step);
+    this.updateSlots(nextActive, nextColor, nextTarget, replaced);
+    this.movePointer(nextActive, nextColor);
+    this.activeSlot = nextActive;
+    this.activeColor = nextColor;
+    this.targetSlot = nextTarget;
     if (step.kind === 'probe') this.lastProbed = step.slot;
-    this.focusBox = index === null ? bannerBounds() : slotBounds(index);
+    this.focusBox = nextActive === null ? tableBounds() : slotBounds(nextActive);
     this.finishSequence(true);
   }
 
@@ -70,11 +106,8 @@ export default class HashTableAnimationProducer extends AnimationProducer {
     this.addSequenceAnimation(element.animate(FADE_MS).attr({ opacity }));
   }
 
-  private showBanner(content: string): void {
-    const next = addBannerText(this.view.banner, content);
-    this.fade(this.view.bannerText, 0);
-    this.fade(next, 1);
-    this.view.bannerText = next;
+  private hideImmediate(element: Element): void {
+    this.addSequenceAnimation(element.animate(1).attr({ opacity: 0 }));
   }
 
   private showWrap(shown: boolean): void {
@@ -83,29 +116,122 @@ export default class HashTableAnimationProducer extends AnimationProducer {
     this.wrapShown = shown;
   }
 
-  private moveHighlight(index: number | null): void {
-    if (index === this.activeSlot) return;
-    if (this.activeSlot !== null) this.fade(this.view.slots[this.activeSlot].highlight, 0);
-    if (index !== null) this.fade(this.view.slots[index].highlight, 1);
-    this.activeSlot = index;
+  private updateSlots(
+    nextActive: number | null,
+    nextColor: string | null,
+    nextTarget: number | null,
+    replaced: boolean
+  ): void {
+    const affected = new Set(
+      [this.activeSlot, this.targetSlot, nextActive, nextTarget].filter(
+        (i): i is number => i !== null
+      )
+    );
+    affected.forEach((i) => this.syncSlotRole(i, nextActive, nextColor, nextTarget, replaced));
+  }
+
+  private syncSlotRole(
+    i: number,
+    nextActive: number | null,
+    nextColor: string | null,
+    nextTarget: number | null,
+    replaced: boolean
+  ): void {
+    const slot = this.view.slots[i];
+    if (i === nextActive && nextColor !== null) {
+      if (i === this.targetSlot) this.hideImmediate(slot.targetHighlight);
+      if (i !== this.activeSlot || nextColor !== this.activeColor) {
+        this.addSequenceAnimation(slot.highlight.animate(1).attr({ fill: nextColor, opacity: 1 }));
+        this.addSequenceAnimation(
+          slot.indexLabel.animate(1).attr({ fill: nextColor, 'font-weight': 700 })
+        );
+      }
+      if (!(replaced && i === nextActive) && i !== this.activeSlot && i !== this.targetSlot) {
+        this.addSequenceAnimation(
+          slot.value.animate(1).attr({ fill: canvasTheme.onAccent, 'fill-opacity': 1 })
+        );
+      }
+      return;
+    }
+
+    if (i === nextTarget) {
+      if (i === this.activeSlot) this.hideImmediate(slot.highlight);
+      if (i !== this.targetSlot) {
+        this.addSequenceAnimation(slot.targetHighlight.animate(1).attr({ opacity: 1 }));
+        this.addSequenceAnimation(
+          slot.indexLabel.animate(1).attr({ fill: canvasTheme.pointer, 'font-weight': 700 })
+        );
+        if (i !== this.activeSlot) {
+          this.addSequenceAnimation(
+            slot.value.animate(1).attr({ fill: canvasTheme.onAccent, 'fill-opacity': 1 })
+          );
+        }
+      }
+      return;
+    }
+
+    if (i === this.activeSlot) this.hideImmediate(slot.highlight);
+    if (i === this.targetSlot) this.hideImmediate(slot.targetHighlight);
+    this.addSequenceAnimation(
+      slot.indexLabel.animate(1).attr({ fill: canvasTheme.ink, 'font-weight': 400 })
+    );
+    this.addSequenceAnimation(
+      slot.value.animate(1).attr({
+        fill: canvasTheme.ink,
+        'fill-opacity': slot.isTombstone ? TOMBSTONE_TEXT_OPACITY : 1,
+      })
+    );
+  }
+
+  private movePointer(nextActive: number | null, nextColor: string | null): void {
+    const { pointer } = this.view;
+    if (nextActive === null || nextColor === null) {
+      if (this.activeSlot !== null) this.hideImmediate(pointer);
+      return;
+    }
+    if (this.activeSlot === null) {
+      this.addSequenceAnimation(pointer.animate(1).plot(pointerPoints(nextActive)));
+      this.addSequenceAnimation(pointer.animate(1).attr({ fill: nextColor, opacity: 1 }));
+      return;
+    }
+    if (nextActive === this.activeSlot) {
+      if (nextColor !== this.activeColor) {
+        this.addSequenceAnimation(pointer.animate(1).attr({ fill: nextColor }));
+      }
+      return;
+    }
+    if (nextActive === this.activeSlot + 1) {
+      this.addSequenceAnimation(pointer.animate(SLIDE_MS).plot(pointerPoints(nextActive)));
+      if (nextColor !== this.activeColor) {
+        this.addSequenceAnimation(pointer.animate(1).attr({ fill: nextColor }));
+      }
+      return;
+    }
+    this.addSequenceAnimation(pointer.animate(1).plot(pointerPoints(nextActive)));
+    this.addSequenceAnimation(pointer.animate(1).attr({ fill: nextColor, opacity: 1 }));
   }
 
   private replaceValue(index: number, slot: HashSlot): void {
     const view = this.view.slots[index];
-    const next = addValueText(view.group, index, slot);
-    this.fade(view.value, 0);
+    view.isTombstone = slot.kind === 'tombstone';
+    const next = addValueText(view.group, index, slot, true);
+    this.hideImmediate(view.value);
     this.fade(next, 1);
     view.value = next;
   }
 
-  private changeSlot(step: HashStep): void {
+  private changeSlot(step: HashStep): boolean {
     if (step.kind === 'place') {
       this.replaceValue(step.index, { kind: 'occupied', key: step.key });
       if (step.replacedTombstone) this.setTombstoneBorder(step.index, false);
-    } else if (step.kind === 'markTombstone') {
+      return true;
+    }
+    if (step.kind === 'markTombstone') {
       this.replaceValue(step.index, { kind: 'tombstone' });
       this.setTombstoneBorder(step.index, true);
+      return true;
     }
+    return false;
   }
 
   private setTombstoneBorder(index: number, tombstone: boolean): void {
