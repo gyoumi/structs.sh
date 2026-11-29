@@ -4,9 +4,16 @@ import { HASH_TABLE_CAPACITY } from './shareEncoding';
 const SEPARATOR = ' · ';
 
 const describeSlot = (slot: HashSlot, index: number): string => {
-  if (slot.kind === 'empty') return `slot ${index} is empty`;
-  if (slot.kind === 'tombstone') return `slot ${index} is DEL`;
-  return `slot ${index} holds ${slot.key}`;
+  switch (slot.kind) {
+    case 'empty':
+      return `slot ${index} is empty`;
+    case 'tombstone':
+      return `slot ${index} is DEL`;
+    case 'occupied':
+      return `slot ${index} holds ${slot.key}`;
+    default:
+      return slot satisfies never;
+  }
 };
 
 const outcome = (step: HashStep): string => {
@@ -30,7 +37,7 @@ const outcome = (step: HashStep): string => {
     case 'markTombstone':
       return `Deleted: slot ${step.index} marked DEL`;
     default:
-      return '';
+      return step satisfies never;
   }
 };
 

@@ -5,17 +5,31 @@ type OpKind = HashOp['kind'];
 
 /** The C function shown in the code panel for each operation. */
 export const snippetFor = (kind: OpKind): string => {
-  if (kind === 'insert') return insertCodeSnippet;
-  if (kind === 'search') return searchCodeSnippet;
-  return deleteCodeSnippet;
+  switch (kind) {
+    case 'insert':
+      return insertCodeSnippet;
+    case 'search':
+      return searchCodeSnippet;
+    case 'delete':
+      return deleteCodeSnippet;
+    default:
+      return kind satisfies never;
+  }
 };
 
 const HASH_LINE = 2;
 
 const insertProbeLine = (slot: HashSlot, isFirstTombstone: boolean): number => {
-  if (slot.kind === 'empty') return 12;
-  if (slot.kind === 'tombstone') return isFirstTombstone ? 10 : 9;
-  return 6;
+  switch (slot.kind) {
+    case 'empty':
+      return 12;
+    case 'tombstone':
+      return isFirstTombstone ? 10 : 9;
+    case 'occupied':
+      return 6;
+    default:
+      return slot satisfies never;
+  }
 };
 
 const scanProbeLine = (slot: HashSlot): number => (slot.kind === 'empty' ? 5 : 8);
@@ -46,6 +60,6 @@ export const lineForStep = (kind: OpKind, step: HashStep, lastProbed: HashSlot |
       if (lastProbed?.kind === 'empty') return 6;
       return kind === 'search' ? 12 : 13;
     default:
-      return HASH_LINE;
+      return step satisfies never;
   }
 };

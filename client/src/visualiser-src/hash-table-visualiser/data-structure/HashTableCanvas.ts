@@ -29,7 +29,7 @@ export interface SlotView {
   targetHighlight: Rect;
   indexLabel: Text;
   value: Text;
-  isTombstone: boolean;
+  slotKind: HashSlot['kind'];
 }
 
 /** The drawn table: buckets, wrap cue and moving probe pointer. */
@@ -40,9 +40,16 @@ export interface HashTableView {
 }
 
 const slotLabel = (slot: HashSlot): string => {
-  if (slot.kind === 'occupied') return String(slot.key);
-  if (slot.kind === 'tombstone') return 'DEL';
-  return '';
+  switch (slot.kind) {
+    case 'occupied':
+      return String(slot.key);
+    case 'tombstone':
+      return 'DEL';
+    case 'empty':
+      return '';
+    default:
+      return slot satisfies never;
+  }
 };
 
 const centredText = (parent: G, content: string, x: number, y: number, size: number): Text =>
@@ -119,7 +126,7 @@ const drawSlot = (canvas: Svg, slot: HashSlot, index: number): SlotView => {
     targetHighlight,
     indexLabel,
     value,
-    isTombstone,
+    slotKind: slot.kind,
   };
 };
 

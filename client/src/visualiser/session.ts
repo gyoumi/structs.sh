@@ -7,22 +7,22 @@ import {
 } from '@/visualiser-src/common/canvasTarget';
 import { CanvasTheme, setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import {
+  applyInitialContent,
   initialSnapshot,
   sampleChanged,
   sampleOf,
+  type InitialContent,
   type InitialDataSource,
+  type RunStart,
+  type TickerState,
   type VisualiserSnapshot,
 } from './sessionSnapshot';
 import { finishDrawing, positionOf, returnTo } from './runPosition';
 
 export type { StepComparison, StepTrace } from '@/visualiser-src/common/AnimationProducer';
-export type { InitialDataSource, VisualiserSnapshot } from './sessionSnapshot';
+export type { InitialContent, InitialDataSource, VisualiserSnapshot } from './sessionSnapshot';
 
 const IDLE_FRAMES_BEFORE_SLEEP = 20;
-
-type TickerState =
-  | { status: 'sleeping' }
-  | { status: 'running'; frame: number; idleFrames: number };
 
 export class VisualiserSession {
   private controller = new VisualiserController();
@@ -38,7 +38,7 @@ export class VisualiserSession {
   private getInitialData?: InitialDataSource;
 
   /** The state the last run started on, so a theme switch can build it again. */
-  private runStart: unknown = [];
+  private runStart: RunStart = { status: 'none' };
 
   private readonly target: CanvasTarget;
 
@@ -73,18 +73,15 @@ export class VisualiserSession {
   attach(
     topicTitle: string,
     canvasTheme: Partial<CanvasTheme>,
-    data?: number[],
+    initial?: InitialContent | number[],
     getInitialData?: InitialDataSource,
-    immediate = false,
-    initialState?: unknown
+    immediate = false
   ): void {
     setCanvasTheme(canvasTheme);
     this.getInitialData = getInitialData;
     this.draw(() => {
       this.controller.applyTopicTitle(topicTitle);
-      if (initialState !== undefined) this.controller.restoreState(initialState);
-      else if (data) this.controller.loadData(data);
-      else this.loadInitialValues(topicTitle);
+      applyInitialContent(this.controller, topicTitle, initial, this.getInitialData);
       if (immediate) finishDrawing(this.target);
     });
     this.resetPlayback({ topicTitle, documentation: this.controller.documentation });
@@ -100,7 +97,7 @@ export class VisualiserSession {
     const run = this.snapshot.lastRun;
     const { controller } = this;
     setCanvasTheme(canvasTheme);
-    if (!run) {
+    if (!run || this.runStart.status === 'none') {
       const state = controller.snapshotState();
       this.draw(() => {
         controller.restoreState(state);
@@ -108,9 +105,10 @@ export class VisualiserSession {
       });
       return;
     }
+    const { state } = this.runStart;
     const position = positionOf(controller);
     this.draw(() => {
-      controller.restoreState(this.runStart);
+      controller.restoreState(state);
       finishDrawing(this.target);
       controller.doOperation(run.command, () => {}, ...run.args);
     });
@@ -125,7 +123,7 @@ export class VisualiserSession {
     const start = this.controller.snapshotState();
     const error = this.draw(() => this.controller.doOperation(command, () => {}, ...args));
     if (error) return error;
-    this.runStart = start;
+    this.runStart = { status: 'captured', state: start };
     if (!autoPlay) {
       this.controller.pause();
       this.controller.seekTime(0);
@@ -226,15 +224,12 @@ export class VisualiserSession {
   };
 
   generate = (): void => {
-    this.draw(() => this.loadInitialValues(this.snapshot.topicTitle));
+    const { controller, snapshot, getInitialData } = this;
+    this.draw(() =>
+      applyInitialContent(controller, snapshot.topicTitle, undefined, getInitialData)
+    );
     this.resetPlayback();
   };
-
-  private loadInitialValues(topicTitle: string | null): void {
-    const data = topicTitle ? this.getInitialData?.(topicTitle) : undefined;
-    if (data) this.controller.loadData(data);
-    else this.controller.generateDataStructure();
-  }
 
   clear = (): void => {
     this.draw(() => this.controller.resetDataStructure());
@@ -247,6 +242,7 @@ export class VisualiserSession {
   }
 
   private resetPlayback(patch?: Partial<VisualiserSnapshot>): void {
+    this.runStart = { status: 'none' };
     this.update({
       ...initialSnapshot,
       speed: this.snapshot.speed,
