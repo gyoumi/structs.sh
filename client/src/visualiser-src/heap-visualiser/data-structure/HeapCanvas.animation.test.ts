@@ -317,33 +317,46 @@ describe('swapIndices', () => {
     { n: 7, keys: SEVEN, a: 0, b: 1 },
     { n: 15, keys: FIFTEEN, a: 2, b: 6 },
     { n: 15, keys: FIFTEEN, a: 3, b: 7 },
+    { n: 9, keys: FIFTEEN.slice(0, 9), a: 3, b: 8 },
     { n: 15, keys: FIFTEEN, a: 0, b: 14 },
   ])(
-    'mid-swap $a ↔ $b of $n: nodes arc apart in front, cells take two clear upper lanes',
+    'mid-swap $a ↔ $b of $n: nodes move in front (parent-child: clear of every node); cells take two clear upper lanes',
     ({ n, keys, a, b }) => {
       const [S, R, ARC] = [layout.CELL_SIZE, layout.NODE_RADIUS, 30];
       const view = drawHeap(keys);
       const controller = playSteps([swapIndices(view, a, b)]);
       const [lo, hi] = [keys[a], keys[b]];
       const [from, to] = [layout.treeNodeCenter(a), layout.treeNodeCenter(b)];
-      const [dx, dy] = [to.x - from.x, to.y - from.y];
+      const [dx, dy, side] = [to.x - from.x, to.y - from.y, to.x < from.x ? -1 : 1];
       const len = Math.hypot(dx, dy);
+      const parentChild = Math.floor((b - 1) / 2) === a;
+      const curve = b >= 7 && parentChild ? 'Bezier' : 'TREE_SWAP_ARC 30';
+      /** docs/heap.md: where the item starting at `a` (or at `b`) sits `f` of the way through. */
+      const want = (fromA: boolean, f: number) => {
+        const [p, q] = fromA ? [from, to] : [to, from];
+        const k = fromA
+          ? { x: from.x + side * 64, y: from.y - 84 }
+          : { x: from.x - side * 36, y: from.y - 36 };
+        const bend = (u: 'x' | 'y') => (1 - f) ** 2 * p[u] + 2 * (1 - f) * f * k[u] + f ** 2 * q[u];
+        const [arc, sign] = [ARC * Math.sin(Math.PI * f), fromA ? 1 : -1];
+        return curve === 'Bezier'
+          ? { x: round(bend('x')), y: round(bend('y')) }
+          : {
+              x: round(p.x + sign * (dx * f - (dy / len) * arc)),
+              y: round(p.y + sign * (dy * f + (dx / len) * arc)),
+            };
+      };
       const [rowY, deepBottom] = [layout.arrayTopY(n), layout.treeNodeCenter(n - 1).y + R];
       const near = (p: number, q: number) => Math.abs(p - q) < 0.02;
       const check = (f: number) => {
-        const arc = ARC * Math.sin(Math.PI * f);
         const at = { [lo]: placeOfKey(lo), [hi]: placeOfKey(hi) };
         const problems = [lo, hi].flatMap((key) => {
           const { circle, nodeText, rect, cellText } = at[key];
-          const [base, sign] = key === lo ? [from, 1] : [to, -1];
-          const w = {
-            x: round(base.x + sign * (dx * f - (dy / len) * arc)),
-            y: round(base.y + sign * (dy * f + (dx / len) * arc)),
-          };
+          const w = want(key === lo, f);
           return [
             near(circle.cx, w.x) && near(circle.cy, w.y)
               ? ''
-              : `key ${key} circle at ${show(circle)}, want TREE_SWAP_ARC 30 point ${show(w)}`,
+              : `key ${key} circle at ${show(circle)}, want ${curve} point ${show(w)}`,
             near(nodeText.x, circle.cx) && near(nodeText.y, circle.cy)
               ? ''
               : `key ${key} node text at ${show(nodeText)}, want circle centre ${show(circle)}`,
@@ -356,6 +369,16 @@ describe('swapIndices', () => {
         const gap = Math.hypot(c1.cx - c2.cx, c1.cy - c2.cy);
         if (!(gap > 2 * R))
           problems.push(`circles ${lo} and ${hi} ${round(gap)} apart, want > ${2 * R}`);
+        keys.forEach((k, i) => {
+          const s = placeOfKey(k).circle;
+          [lo, hi].forEach((key) => {
+            const d = Math.hypot(at[key].circle.cx - s.cx, at[key].circle.cy - s.cy);
+            if (parentChild && i !== a && i !== b && !(d > 2 * R))
+              problems.push(
+                `circle ${key} ${round(d)} from still node ${k} @${i}, want > ${2 * R}`
+              );
+          });
+        });
         const order = all('[data-heap-node]').map((g) => Number(g.getAttribute('data-heap-key')));
         const still = order.flatMap((k, i) => (k === lo || k === hi ? [] : [i]));
         if (!(Math.min(order.indexOf(lo), order.indexOf(hi)) > Math.max(...still)))
@@ -470,31 +493,5 @@ describe('swapIndices', () => {
         'chain 7→3→1→0, end then seekTime(0): keys away from their original index'
       ).toEqual([]);
     });
-  });
-
-  it('swapIndices(view, i, i) returns no runners and changes nothing', () => {
-    const view = drawHeap(SEVEN);
-    const items = [...view.items];
-    expect(swapIndices(view, 4, 4), 'swapIndices(view of 7, 4, 4) should return []').toEqual([]);
-    expect(view.items, 'view.items after swapIndices(view, 4, 4) should be unchanged').toEqual(
-      items
-    );
-    expect(
-      arrangementProblems(SEVEN, 7),
-      'after swapIndices(view, 4, 4): keys away from their original index'
-    ).toEqual([]);
-  });
-
-  it.each([
-    { a: -1, b: 0 },
-    { a: 0, b: 7 },
-    { a: 1.5, b: 2 },
-    { a: 3, b: 3.5 },
-  ])('swapIndices(view of 7 keys, $a, $b) throws RangeError', ({ a, b }) => {
-    const view = drawHeap(SEVEN);
-    expect(
-      () => swapIndices(view, a, b),
-      `swapIndices(view of 7, ${a}, ${b}) should throw RangeError: index outside 0..6`
-    ).toThrow(RangeError);
   });
 });

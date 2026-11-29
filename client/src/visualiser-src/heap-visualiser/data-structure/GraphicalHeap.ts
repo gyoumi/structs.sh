@@ -5,8 +5,11 @@ import { injectIds } from '@/visualiser-src/common/helpers';
 import { Documentation } from '@/visualiser-src/common/typedefs';
 import HeapAnimationProducer from '../animation-producer/HeapAnimationProducer';
 import { generateHeapKeys } from '../util/generateKeys';
-import { HEAP_CAPACITY, type HeapState, readHeapState } from '../util/heapState';
-import { createHeapScene, drawHeap } from './HeapCanvas';
+import { HEAP_CAPACITY, type HeapState, isHeapKey, readHeapState } from '../util/heapState';
+import { type HeapScene, createHeapScene } from './HeapCanvas';
+
+const keyError = (value: unknown): RangeError =>
+  new RangeError(`A heap key must be a whole number from 0 to 99, got ${String(value)}`);
 
 /** A binary min-heap or max-heap of up to 15 keys whose operations run in challenges.wasm. */
 export default class GraphicalHeap extends GraphicalDataStructure {
@@ -35,9 +38,11 @@ export default class GraphicalHeap extends GraphicalDataStructure {
 
   private _items: number[] = [];
 
+  private _scene: HeapScene;
+
   public constructor() {
     super();
-    drawHeap(this._items);
+    this._scene = createHeapScene(this._items);
   }
 
   public get documentation(): Documentation {
@@ -59,6 +64,10 @@ export default class GraphicalHeap extends GraphicalDataStructure {
 
   /** Inserts `keys` in order into an empty heap of `order` and draws the result. */
   public loadKeys(order: HeapOrder, keys: readonly number[]): void {
+    for (let i = 0; i < keys.length; i++) {
+      if (!(i in keys)) throw new RangeError(`keys has a hole at index ${i}`);
+      if (!isHeapKey(keys[i])) throw keyError(keys[i]);
+    }
     let items: number[] = [];
     keys.forEach((key) => {
       items = runHeapStepLog({
@@ -99,6 +108,7 @@ export default class GraphicalHeap extends GraphicalDataStructure {
   }
 
   public insert(value: number): HeapAnimationProducer {
+    if (!isHeapKey(value)) throw keyError(value);
     return this.run({ kind: 'insert', key: value }, this._order);
   }
 
@@ -109,7 +119,7 @@ export default class GraphicalHeap extends GraphicalDataStructure {
   /** Rebuilds the keys as a heap of `order`, or does nothing when the heap is already one. */
   public rebuild(order: HeapOrder): HeapAnimationProducer {
     if (order === this._order) {
-      return new HeapAnimationProducer(createHeapScene(this._items), order, { kind: 'rebuild' });
+      return new HeapAnimationProducer(this._scene, order, { kind: 'rebuild' });
     }
     return this.run({ kind: 'rebuild' }, order);
   }
@@ -125,7 +135,7 @@ export default class GraphicalHeap extends GraphicalDataStructure {
   private show(order: HeapOrder, items: number[]): void {
     this._order = order;
     this._items = items;
-    drawHeap(items);
+    this._scene = createHeapScene(items);
   }
 
   private run(op: HeapOp, order: HeapOrder): HeapAnimationProducer {
@@ -133,7 +143,8 @@ export default class GraphicalHeap extends GraphicalDataStructure {
     const result = runHeapStepLog({ order, capacity: HEAP_CAPACITY, items: before, op });
     this._order = order;
     this._items = [...result.items];
-    const producer = new HeapAnimationProducer(createHeapScene(before), order, op);
+    this._scene = createHeapScene(before);
+    const producer = new HeapAnimationProducer(this._scene, order, op);
     producer.playSteps(result.steps);
     return producer;
   }

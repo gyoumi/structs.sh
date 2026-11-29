@@ -18,11 +18,12 @@ import {
   show,
 } from '@/test/heapVisualiser';
 import * as layout from '../util/layout';
-import { drawHeap, stepBounds, stepFocus } from './HeapCanvas';
+import { drawHeap, stepBounds, stepFocus, swapIndices } from './HeapCanvas';
 
 /**
- * data-structure/HeapCanvas.ts against docs/heap.md step 2b: re-exports, the static drawing and its
- * theme tokens. highlightIndex and swapIndices are in HeapCanvas.animation.test.ts.
+ * data-structure/HeapCanvas.ts against docs/heap.md step 2b: re-exports, the static drawing, its
+ * theme tokens and swapIndices' arguments. highlightIndex and swapIndices' motion are in
+ * HeapCanvas.animation.test.ts.
  */
 
 setUpHeapCanvasEnvironment();
@@ -204,6 +205,34 @@ describe('drawHeap static drawing', () => {
     expect(
       () => drawHeap(items),
       `drawHeap(${name}) should throw RangeError (over HEAP_CAPACITY 15 or sparse)`
+    ).toThrow(RangeError);
+  });
+});
+
+describe('swapIndices arguments', () => {
+  it('swapIndices(view, i, i) returns no runners and changes nothing', () => {
+    const view = drawHeap(SEVEN);
+    const items = [...view.items];
+    expect(swapIndices(view, 4, 4), 'swapIndices(view of 7, 4, 4) should return []').toEqual([]);
+    expect(view.items, 'view.items after swapIndices(view, 4, 4) should be unchanged').toEqual(
+      items
+    );
+    expect(
+      arrangementProblems(SEVEN, 7),
+      'after swapIndices(view, 4, 4): keys away from their original index'
+    ).toEqual([]);
+  });
+
+  it.each([
+    { a: -1, b: 0 },
+    { a: 0, b: 7 },
+    { a: 1.5, b: 2 },
+    { a: 3, b: 3.5 },
+  ])('swapIndices(view of 7 keys, $a, $b) throws RangeError', ({ a, b }) => {
+    const view = drawHeap(SEVEN);
+    expect(
+      () => swapIndices(view, a, b),
+      `swapIndices(view of 7, ${a}, ${b}) should throw RangeError: index outside 0..6`
     ).toThrow(RangeError);
   });
 });

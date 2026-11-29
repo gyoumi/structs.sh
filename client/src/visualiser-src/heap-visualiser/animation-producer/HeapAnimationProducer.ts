@@ -129,10 +129,16 @@ export default class HeapAnimationProducer extends AnimationProducer {
         this.lastCompareSwapped = step.swap;
         this.light(compareTones(step));
         break;
-      case 'swap':
+      case 'swap': {
         this.swaps += 1;
         this.add(swapIndices(this.scene, step.parent, step.child));
+        const { items } = this.scene;
+        this.light([
+          [step.parent, this.lit.get(items[step.parent]) ?? 'accent'],
+          [step.child, this.lit.get(items[step.child]) ?? 'compare'],
+        ]);
         break;
+      }
       case 'takeRoot':
         this.light([[0, 'danger']]);
         break;

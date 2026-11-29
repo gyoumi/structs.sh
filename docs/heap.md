@@ -466,7 +466,7 @@ The contract:
   - `drawHeap(items)`: clears the canvas and draws `items` (`0..HEAP_CAPACITY`, throwing `RangeError` for length > `HEAP_CAPACITY` or a sparse array with holes). For `[]`, clears the canvas and returns `{ slotCount: 0, items: [] }`.
   - `highlightIndex(view, index, tone, durationMs = FADE_MS)`: throws `RangeError` if `index` is not an integer in `0..view.items.length - 1`. Tracks each `HeapItemView`'s previous tone (starting at `null`, keyed by `HeapItemView` via a `WeakMap` so tones stay with items across swaps). Returns 4 `Runner`s (`nodeCircle`, `nodeText`, `cellRect`, `cellText`), each lasting `durationMs` and driven by `.animate(durationMs).during((pos) => ...)`: when `pos === 0`, applies the item's previous theme colour pair; when `pos > 0`, applies the target theme colour pair (`tone !== null` sets shape `{ fill: canvasTheme[tone], stroke: canvasTheme[tone] }` and text `{ fill: canvasTheme.onAccent }`; `tone === null` sets shape `{ fill: canvasTheme.nodeFill, stroke: canvasTheme.ink }` and text `{ fill: canvasTheme.ink }`). Shape and text switch together without low-contrast mid-tone interpolation and rewind cleanly on `seekTime(0)` and `stepBackwards()`.
   - `swapIndices(view, a, b, durationMs = SWAP_MS)`: throws `RangeError` if `a` or `b` is not an integer in `0..view.items.length - 1`. If `a === b`, returns `[]`. Otherwise swaps `view.items[a]` and `view.items[b]` in `view.items` and returns 8 `Runner`s (4 per item: `nodeCircle`, `nodeText`, `cellRect`, `cellText`), each lasting `durationMs` and driven by `.animate(durationMs).during((pos) => ...)` using canonical order `lo = Math.min(a, b)`, `hi = Math.max(a, b)`:
-    - Tree nodes: let `from = treeNodeCenter(lo)`, `to = treeNodeCenter(hi)`, `(dx, dy) = (to.x - from.x, to.y - from.y)`, `len = Math.hypot(dx, dy)`, unit normal `(nx, ny) = (-dy / len, dx / len)`, and `arc = TREE_SWAP_ARC * Math.sin(Math.PI * pos)`. The item moving `lo -> hi` sits at `(from.x + dx * pos + nx * arc, from.y + dy * pos + ny * arc)`, and the item moving `hi -> lo` sits at `(to.x - dx * pos - nx * arc, to.y - dy * pos - ny * arc)`. Both `nodeCircle` (`cx`, `cy`) and `nodeText` (`x`, `y`) use that point, and while `0 < pos < 1`, the moving `nodeGroup` is raised to the front of `[data-heap-nodes]` (when `item.nodeGroup.node.nextSibling !== null`).
+    - Tree nodes: computed by `treeSwapPoint(lo, hi, startsAtLo, pos)` in `util/layout.ts`. For bottom-level parent-child swaps (`depthOf(hi) === 3 && parentIndex(hi) === lo`, i.e., `lo` in `3..6` and `hi` in `7..14`), let `from = treeNodeCenter(lo)`, `to = treeNodeCenter(hi)`, and `side = to.x < from.x ? -1 : 1`; the item moving `lo -> hi` follows the quadratic Bezier from `from` via `(from.x + side * 64, from.y - 84)` to `to`, and the item moving `hi -> lo` follows the quadratic Bezier from `to` via `(from.x - side * 36, from.y - 36)` to `from`, keeping both moving nodes more than `2 * NODE_RADIUS` (52 px) apart and clear of every stationary node `0..14` inside `stepBounds`. For all other swaps, let `(dx, dy) = (to.x - from.x, to.y - from.y)`, `len = Math.hypot(dx, dy)`, unit normal `(nx, ny) = (-dy / len, dx / len)`, and `arc = TREE_SWAP_ARC * Math.sin(Math.PI * pos)`; the item moving `lo -> hi` sits at `(from.x + dx * pos + nx * arc, from.y + dy * pos + ny * arc)`, and the item moving `hi -> lo` sits at `(to.x - dx * pos - nx * arc, to.y - dy * pos - ny * arc)`. Both `nodeCircle` (`cx`, `cy`) and `nodeText` (`x`, `y`) use that point, and while `0 < pos < 1`, the moving `nodeGroup` is raised to the front of `[data-heap-nodes]` (when `item.nodeGroup.node.nextSibling !== null`).
     - Array cells: 3-phase lift, glide, and land with smoothstep `s(u) = u * u * (3 - 2 * u)`, `lane = -ARRAY_SWAP_LANE` for the item starting at `lo`, and `lane = -2 * ARRAY_SWAP_LANE` for the item starting at `hi`: for `pos <= ARRAY_LIFT_FRACTION`, `x = fromX` and `y = baseY + lane * s(pos / ARRAY_LIFT_FRACTION)`; for `ARRAY_LIFT_FRACTION < pos < 1 - ARRAY_LIFT_FRACTION`, `x = fromX + (toX - fromX) * s((pos - ARRAY_LIFT_FRACTION) / (1 - 2 * ARRAY_LIFT_FRACTION))` and `y = baseY + lane`; for `pos >= 1 - ARRAY_LIFT_FRACTION`, `x = toX` and `y = baseY + lane * (1 - s((pos - (1 - ARRAY_LIFT_FRACTION)) / ARRAY_LIFT_FRACTION))`. `cellRect` sets `{ x, y }` and `cellText` sets `{ x: x + CELL_SIZE / 2, y: y + CELL_SIZE / 2 }`.
 
 **You'll know it's done when** screenshots of 1, 7 and 15 keys, in both
@@ -480,7 +480,8 @@ All Step 2c source files live under `client/src/visualiser-src/heap-visualiser/`
 
 The contract:
 
-- `util/layout.ts` additions (obstacle-free `MoveLastToRoot` tree path and bounds):
+- `util/layout.ts` additions (`treeSwapPoint` and obstacle-free `MoveLastToRoot` tree path and bounds):
+  - `treeSwapPoint(lo, hi, startsAtLo, pos)`: throws `RangeError` if `lo` or `hi` is not an integer in `0..HEAP_CAPACITY - 1` or if `lo === hi` (`lo < hi` enforced via `assertIntegerIn`). Uses the quadratic Bezier curve described under `swapIndices` for bottom-level parent-child swaps (`depthOf(hi) === 3 && parentIndex(hi) === lo`) and the `TREE_SWAP_ARC = 30` perpendicular sine arc for all other pairs.
   - `moveLastTreePoint(from, pos)`: throws `RangeError` if `from` is not an integer
     in `1..HEAP_CAPACITY - 1`. Smoothstep `s(u) = u * u * (3 - 2 * u)`. Moves a
     tree node from `treeNodeCenter(from)` (`pos = 0`) to `treeNodeCenter(0)`
@@ -590,23 +591,29 @@ The contract:
     highlighting the C line for each step, tracking lit `HeapItemView`s so
     highlights restore cleanly via `highlightIndex` without leaking, animating
     comparisons (`accent` vs `compare`, plus `pointer` on the unchosen sibling in
-    `compareChildren`), `swap` (`swapIndices`), `append` (`'accent'`), `takeRoot`
-    (`0` in `'danger'`), `moveLastToRoot`, `poppedLast`, `settled`/`reinserted`
-    (clearing highlights to resting), `startRebuild`, and terminal no-motion steps.
+    `compareChildren`), `swap` (`swapIndices`, keeping only `[step.parent, step.child]`
+    lit in `accent` and `compare` and restoring any `pointer` sibling to rest),
+    `append` (`'accent'`), `takeRoot` (`0` in `'danger'`), `moveLastToRoot`,
+    `poppedLast`, `settled`/`reinserted` (clearing highlights to resting),
+    `startRebuild`, and terminal no-motion steps.
 - `data-structure/GraphicalHeap.ts`:
   - Extends `GraphicalDataStructure` with `documentation` (`insert` `['value']`,
     `pop` `[]`, `switchToMin` `[]` `menu: 'hidden'`, `switchToMax` `[]`
     `menu: 'hidden'`).
   - Starts as an empty max-heap drawn on canvas.
-  - Exposes `order`, `data` (fresh copy), `load(values)` (inserts in order into
-    an empty max-heap via `runHeapStepLog` and draws), `loadKeys(order, keys)`,
-    `loadState(state)` (validates with `readHeapState` and draws), `generate()`
-    (`INITIAL_HEAP_SIZE = 7` distinct random keys in max-heap),
-    `snapshotState(): HeapState`, `restoreState(state)` (restores `HeapState`
-    when valid, or `load` for `number[]`), `insert(value)`, `pop()`,
-    `rebuild(order)` (no-op empty producer when `order === this._order`;
-    otherwise runs `runHeapStepLog` `{ kind: 'rebuild' }` and animates),
-    `switchToMin()`, and `switchToMax()`.
+  - Exposes `order`, `data` (fresh copy), `load(values)` (validates every key
+    with `isHeapKey` and rejects sparse arrays with `RangeError` before mutating
+    or drawing, then inserts in order into an empty max-heap via `runHeapStepLog`
+    and draws), `loadKeys(order, keys)` (same `isHeapKey` / hole validation
+    before mutating or drawing), `loadState(state)` (validates with `readHeapState`
+    and draws), `generate()` (`INITIAL_HEAP_SIZE = 7` distinct random keys in
+    max-heap), `snapshotState(): HeapState`, `restoreState(state)` (restores
+    `HeapState` when valid, or `load` for `number[]`), `insert(value)` (validates
+    `value` with `isHeapKey`, throwing `RangeError` without mutating or drawing
+    when invalid), `pop()`, `rebuild(order)` (no-op empty producer with zero
+    runners that preserves the live canvas scene untouched without calling
+    `canvas.clear()` when `order === this._order`; otherwise runs `runHeapStepLog`
+    `{ kind: 'rebuild' }` and animates), `switchToMin()`, and `switchToMax()`.
 
 **You'll know it's done when** Vitest tests driving `VisualiserController`
 with the real `challenges.wasm` pass for insert, pop and rebuild in both

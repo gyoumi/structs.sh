@@ -7,18 +7,17 @@ import {
   arrayIndexLabelPos,
   arrayTopY,
   depthOf,
-  moveLastBounds,
-  moveLastTreePoint,
   parentIndex,
   stepBounds,
   stepFocus,
   treeEdgeCoords,
   treeNodeCenter,
+  treeSwapPoint,
 } from './layout';
 
 /**
  * util/layout.ts against docs/heap.md step 2b (the tree and array geometry and Stage framing) and
- * step 2c (the MoveLastToRoot path and its bounds).
+ * step 2c (the swapIndices tree path). The MoveLastToRoot path is in layout.moveLast.test.ts.
  */
 
 const show = (value: unknown) => JSON.stringify(value);
@@ -371,107 +370,72 @@ describe('stepFocus', () => {
   });
 });
 
-describe('moveLastTreePoint and moveLastBounds', () => {
-  const FROMS = INDICES.slice(1);
-  /** 0.05, 0.06, … 0.95. */
-  const SAMPLES = Array.from({ length: 91 }, (_, k) => fix(0.05 + k / 100));
-  const rightX = (from: number) => (from === 6 ? 575 : from >= 11 ? 610 : null);
+describe('treeSwapPoint', () => {
+  const SWAPS = INDICES.slice(1).map((c) => ({ p: parentIndex(c), c }));
+  const STEPS = Array.from({ length: 49 }, (_, k) => (k + 1) / 50);
 
-  it.each(FROMS)(
-    'from %i: moveLastTreePoint(from, 0) is that node and moveLastTreePoint(from, 1) is the root',
-    (from) => {
-      expect(
-        fixPoint(moveLastTreePoint(from, 0)),
-        `moveLastTreePoint(${from}, 0) vs treeNodeCenter(${from})`
-      ).toEqual(fixPoint(specCenter(from)));
-      expect(
-        fixPoint(moveLastTreePoint(from, 1)),
-        `moveLastTreePoint(${from}, 1) vs treeNodeCenter(0)`
-      ).toEqual(fixPoint(specCenter(0)));
-    }
-  );
-
-  it.each([
-    { from: 2, pos: 0.5, x: 404, y: 80, why: 'straight line, halfway' },
-    { from: 3, pos: 0.225, x: 244, y: 194, why: 'slide along y = 194, halfway to CENTER_X' },
-    { from: 3, pos: 0.45, x: 340, y: 194, why: 'slide ends at CENTER_X' },
-    { from: 3, pos: 0.725, x: 340, y: 118, why: 'rise along CENTER_X, halfway to TREE_TOP_Y' },
-    { from: 8, pos: 0.45, x: 340, y: 270, why: 'leaf slide ends at CENTER_X' },
-    { from: 6, pos: 0.3, x: 575, y: 194, why: 'slide ends at rightX 575' },
-    { from: 6, pos: 0.65, x: 516.25, y: 80, why: 'Bezier via (575, 42), halfway' },
-    { from: 12, pos: 0.3, x: 610, y: 270, why: 'slide ends at rightX 610' },
-  ])('hand check: moveLastTreePoint($from, $pos) is ($x, $y): $why', ({ from, pos, x, y, why }) => {
+  it.each(SWAPS)('$p ↔ $c: each item starts on its own node and ends on the other', ({ p, c }) => {
+    const ends = [true, false].flatMap((atLo) =>
+      [0, 1].map((pos) => treeSwapPoint(p, c, atLo, pos))
+    );
     expect(
-      fixPoint(moveLastTreePoint(from, pos)),
-      `moveLastTreePoint(${from}, ${pos}): ${why}`
-    ).toEqual({ x, y });
+      ends.map(fixPoint),
+      `treeSwapPoint(${p}, ${c}, startsAtLo true then false, pos 0 then 1) vs treeNodeCenter ${p}, ${c}, ${c}, ${p}`
+    ).toEqual([p, c, c, p].map((i) => fixPoint(specCenter(i))));
   });
 
-  it.each(FROMS)(
-    'from %i: the moving node stays more than 2 * NODE_RADIUS from nodes 1..from - 1',
-    (from) => {
-      const close = SAMPLES.flatMap((pos) => {
-        const p = moveLastTreePoint(from, pos);
-        return INDICES.slice(1, from).flatMap((i) => {
-          const c = specCenter(i);
-          const d = Math.hypot(p.x - c.x, p.y - c.y);
-          return d > 2 * R
-            ? []
-            : [`pos ${pos}: at ${show(fixPoint(p))}, ${fix(d)} px from node ${i} ${show(c)}`];
-        });
-      });
-      expect(
-        close,
-        `moveLastTreePoint(${from}, 0.05..0.95) should clear every stationary node by more than ${2 * R} px`
-      ).toEqual([]);
-    }
-  );
+  it.each([
+    { lo: 3, hi: 7, atLo: true, pos: 0.25, x: 122, y: 167.25, why: 'Bezier via (84, 110)' },
+    { lo: 3, hi: 7, atLo: true, pos: 0.5, x: 108, y: 171, why: 'Bezier via (84, 110)' },
+    { lo: 3, hi: 7, atLo: false, pos: 0.5, x: 158, y: 195, why: 'Bezier via (184, 158)' },
+    { lo: 6, hi: 14, atLo: true, pos: 0.5, x: 572, y: 171, why: 'Bezier via (596, 110)' },
+    { lo: 6, hi: 14, atLo: false, pos: 0.5, x: 522, y: 195, why: 'Bezier via (496, 158)' },
+    { lo: 1, hi: 2, atLo: true, pos: 0.5, x: 340, y: 148, why: 'TREE_SWAP_ARC 30 below the line' },
+    { lo: 7, hi: 8, atLo: false, pos: 0.5, x: 148, y: 240, why: 'TREE_SWAP_ARC 30 above the line' },
+  ])('hand check: treeSwapPoint($lo, $hi, $atLo, $pos) is ($x, $y): $why', (t) => {
+    expect(
+      fixPoint(treeSwapPoint(t.lo, t.hi, t.atLo, t.pos)),
+      `treeSwapPoint(${t.lo}, ${t.hi}, ${t.atLo}, ${t.pos}): ${t.why}, Bezier parameter = pos`
+    ).toEqual({ x: t.x, y: t.y });
+  });
 
-  it.each(FROMS)(
-    'moveLastBounds(%i) encloses stepBounds(from + 1) and the moving circle all the way',
-    (from) => {
-      const box = moveLastBounds(from);
-      const whole = stepBounds(from + 1) as DrawingBounds;
-      const label = `moveLastBounds(${from}) = ${show(box)}`;
-      expect(
-        [box.x, box.y, box.width, box.height].every(Number.isFinite) &&
-          box.width > 0 &&
-          box.height > 0,
-        `${label} should be finite with positive size`
-      ).toBe(true);
-      expect(
-        encloses(box, whole),
-        `${label} should enclose stepBounds(${from + 1}) = ${show(whole)}`
-      ).toBe(true);
-      expect(
-        [box.x, box.y, box.height].map(fix),
-        `${label}: only the right edge may grow past stepBounds(${from + 1}) = ${show(whole)}`
-      ).toEqual([whole.x, whole.y, whole.height].map(fix));
-      const right = rightX(from);
-      if (right !== null)
-        expect(
-          box.x + box.width,
-          `${label}: right edge should reach rightX ${right} + NODE_RADIUS + PADDING`
-        ).toBeGreaterThanOrEqual(right + R + PAD - 1e-9);
-      const outside = [0, ...SAMPLES, 1].flatMap((pos) => {
-        const p = moveLastTreePoint(from, pos);
-        const circle = { x: p.x - R, y: p.y - R, width: 2 * R, height: 2 * R };
-        return encloses(box, circle) ? [] : [`pos ${pos}: circle ${show(circle)}`];
-      });
-      expect(outside, `${label} should hold the moving circle at every sampled pos`).toEqual([]);
-    }
-  );
+  it.each(SWAPS)('$p ↔ $c: movers clear each other and every other node, in stepBounds', (s) => {
+    const box = stepBounds(s.c + 1) as DrawingBounds;
+    const still = INDICES.filter((i) => i !== s.p && i !== s.c);
+    const problems = STEPS.flatMap((pos) => {
+      const movers = [true, false].map((atLo) => treeSwapPoint(s.p, s.c, atLo, pos));
+      const at = `pos ${pos}, movers at ${show(movers.map(fixPoint))}`;
+      const gap = Math.hypot(movers[0].x - movers[1].x, movers[0].y - movers[1].y);
+      return [
+        gap > 2 * R ? '' : `${at}: ${fix(gap)} px apart`,
+        ...movers.flatMap((m) => [
+          ...still.map((i) => {
+            const d = Math.hypot(m.x - specCenter(i).x, m.y - specCenter(i).y);
+            return d > 2 * R ? '' : `${at}: ${show(fixPoint(m))} is ${fix(d)} px from node ${i}`;
+          }),
+          encloses(box, { x: m.x - R, y: m.y - R, width: 2 * R, height: 2 * R })
+            ? ''
+            : `${at}: circle at ${show(fixPoint(m))} leaves stepBounds(${s.c + 1}) ${show(box)}`,
+        ]),
+      ].filter(Boolean);
+    });
+    expect(
+      problems,
+      `treeSwapPoint(${s.p}, ${s.c}, …) at 0.02..0.98: movers more than ${2 * R} px apart and from every stationary node 0..14, inside stepBounds(${s.c + 1})`
+    ).toEqual([]);
+  });
 
-  it.each([0, -1, 15, 1.5, NaN])(
-    'from %s throws RangeError in moveLastTreePoint and moveLastBounds',
-    (from) => {
-      expect(
-        () => moveLastTreePoint(from, 0.5),
-        `moveLastTreePoint(${from}, 0.5): from outside 1..14`
-      ).toThrow(RangeError);
-      expect(() => moveLastBounds(from), `moveLastBounds(${from}): from outside 1..14`).toThrow(
-        RangeError
-      );
-    }
-  );
+  it.each([
+    { lo: -1, hi: 0 },
+    { lo: 0, hi: 15 },
+    { lo: 1.5, hi: 3 },
+    { lo: 3, hi: NaN },
+    { lo: 4, hi: 4 },
+    { lo: 7, hi: 3 },
+  ])('treeSwapPoint($lo, $hi, …) throws RangeError', ({ lo, hi }) => {
+    expect(
+      () => treeSwapPoint(lo, hi, true, 0.5),
+      `treeSwapPoint(${lo}, ${hi}, true, 0.5): want integers 0 <= lo < hi <= 14`
+    ).toThrow(RangeError);
+  });
 });

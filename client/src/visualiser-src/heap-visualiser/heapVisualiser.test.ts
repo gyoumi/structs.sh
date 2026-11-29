@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import type { HeapOp, HeapOrder, HeapStep } from '@/Services/challenges/challenges';
+import type { HeapOrder } from '@/Services/challenges/challenges';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { canvasThemes } from '@/visualiser/canvasThemes';
-import { canvasMarkup, resetCanvases } from '@/test/hashTableVisualiser';
+import { canvasElement, canvasMarkup, resetCanvases } from '@/test/hashTableVisualiser';
 import {
   FIFTEEN,
   THEMES,
+  all,
   setUpHeapWasmEnvironment,
   show,
   shownArrangementProblems,
@@ -15,188 +16,16 @@ import {
   wasmHeapLoad,
 } from '@/test/heapVisualiser';
 import GraphicalHeap from './data-structure/GraphicalHeap';
-import { insertCodeSnippet, popCodeSnippet, rebuildCodeSnippet } from './util/codeSnippets';
 import { INITIAL_HEAP_SIZE, generateHeapKeys } from './util/generateKeys';
-import { isHeap, type HeapState } from './util/heapState';
-import { lineForStep, snippetFor } from './util/stepLines';
+import { isHeap, readHeapState, type HeapState } from './util/heapState';
 
 /**
- * docs/heap.md step 2c: the C snippets and their step lines, the starting keys, and GraphicalHeap's
- * state API and static drawing. Operations played through VisualiserController are in
- * heapOperations.test.ts. Needs `pnpm run challenges` first.
+ * docs/heap.md step 2c: the starting keys, and GraphicalHeap's state API and static drawing. The C
+ * snippets and their step lines are in util/codeSnippets.test.ts; operations played through
+ * VisualiserController are in heapOperations.test.ts. Needs `pnpm run challenges` first.
  */
 
 setUpHeapWasmEnvironment();
-
-const lines = (code: string) => code.replace(/\n+$/, '').split('\n');
-
-const INSERT_LINES = (cmp: string) => [
-  'void insert(Heap *h, int key) {',
-  '    if (h->size == CAPACITY) {',
-  '        return;',
-  '    }',
-  '    int i = h->size++;',
-  '    h->a[i] = key;',
-  '    while (i > 0) {',
-  '        int p = (i - 1) / 2;',
-  `        if (h->a[i] ${cmp} h->a[p]) {`,
-  '            swap(&h->a[i], &h->a[p]);',
-  '            i = p;',
-  '        } else {',
-  '            break;',
-  '        }',
-  '    }',
-  '}',
-];
-
-const POP_LINES = (cmp: string) => [
-  'int pop(Heap *h) {',
-  '    if (h->size == 0) {',
-  '        return -1;',
-  '    }',
-  '    int root = h->a[0];',
-  '    h->size--;',
-  '    if (h->size == 0) {',
-  '        return root;',
-  '    }',
-  '    h->a[0] = h->a[h->size];',
-  '    int i = 0;',
-  '    while (2 * i + 1 < h->size) {',
-  '        int best = 2 * i + 1;',
-  '        int right = best + 1;',
-  `        if (right < h->size && h->a[right] ${cmp} h->a[best]) {`,
-  '            best = right;',
-  '        }',
-  `        if (h->a[best] ${cmp} h->a[i]) {`,
-  '            swap(&h->a[i], &h->a[best]);',
-  '            i = best;',
-  '        } else {',
-  '            break;',
-  '        }',
-  '    }',
-  '    return root;',
-  '}',
-];
-
-const REBUILD_LINES = (cmp: string) => [
-  'void rebuild(Heap *h) {',
-  '    int n = h->size;',
-  '    h->size = 0;',
-  '    for (int k = 0; k < n; k++) {',
-  '        int i = h->size++;',
-  '        h->a[i] = old[k];',
-  '        while (i > 0) {',
-  '            int p = (i - 1) / 2;',
-  `            if (h->a[i] ${cmp} h->a[p]) {`,
-  '                swap(&h->a[i], &h->a[p]);',
-  '                i = p;',
-  '            } else {',
-  '                break;',
-  '            }',
-  '        }',
-  '    }',
-  '}',
-];
-
-const ORDERS = [
-  { order: 'max', cmp: '>' },
-  { order: 'min', cmp: '<' },
-] as const;
-
-const SNIPPETS = ORDERS.flatMap(({ order, cmp }) =>
-  [
-    { kind: 'insert', name: 'insertCodeSnippet', code: insertCodeSnippet, want: INSERT_LINES(cmp) },
-    { kind: 'pop', name: 'popCodeSnippet', code: popCodeSnippet, want: POP_LINES(cmp) },
-    {
-      kind: 'rebuild',
-      name: 'rebuildCodeSnippet',
-      code: rebuildCodeSnippet,
-      want: REBUILD_LINES(cmp),
-    },
-  ].map((s) => ({ ...s, order, cmp, kind: s.kind as HeapOp['kind'] }))
-);
-
-describe('C snippets', () => {
-  it.each(SNIPPETS)(
-    "$name('$order') is the $want.length-line 0-indexed C function from docs/heap.md, comparing with $cmp",
-    ({ name, code, order, want }) => {
-      const got = lines(code(order));
-      expect(got.length, `${name}('${order}') line count; got ${show(got)}`).toBe(want.length);
-      expect(got, `${name}('${order}') line by line, against docs/heap.md step 2c`).toEqual(want);
-    }
-  );
-
-  it.each(SNIPPETS)(
-    "snippetFor('$kind', '$order') is $name('$order')",
-    ({ kind, name, code, order }) => {
-      expect(
-        snippetFor(kind, order),
-        `snippetFor('${kind}', '${order}') vs ${name}('${order}')`
-      ).toBe(code(order));
-    }
-  );
-});
-
-const STEP: { [K in HeapStep['kind']]: Extract<HeapStep, { kind: K }> } = {
-  append: { kind: 'append', key: 5, index: 3 },
-  compareParent: { kind: 'compareParent', index: 3, parent: 1, swap: true },
-  takeRoot: { kind: 'takeRoot', key: 9 },
-  moveLastToRoot: { kind: 'moveLastToRoot', key: 3, from: 4 },
-  compareChildren: { kind: 'compareChildren', index: 0, left: 1, right: 2, best: 1, swap: true },
-  swap: { kind: 'swap', parent: 1, child: 3 },
-  startRebuild: { kind: 'startRebuild', order: 'min' },
-  reinserted: { kind: 'reinserted', key: 5, index: 0 },
-  settled: { kind: 'settled', key: 5, index: 1 },
-  poppedLast: { kind: 'poppedLast', key: 9 },
-  empty: { kind: 'empty' },
-  heapFull: { kind: 'heapFull', key: 5 },
-  rebuilt: { kind: 'rebuilt', order: 'min' },
-};
-
-const LINE_CASES: {
-  op: HeapOp['kind'];
-  step: HeapStep['kind'];
-  swapped: boolean | null;
-  line: number;
-}[] = [
-  { op: 'insert', step: 'heapFull', swapped: null, line: 3 },
-  { op: 'insert', step: 'append', swapped: null, line: 6 },
-  { op: 'insert', step: 'compareParent', swapped: null, line: 9 },
-  { op: 'insert', step: 'swap', swapped: true, line: 10 },
-  { op: 'insert', step: 'settled', swapped: false, line: 13 },
-  { op: 'insert', step: 'settled', swapped: true, line: 16 },
-  { op: 'insert', step: 'settled', swapped: null, line: 16 },
-  { op: 'pop', step: 'empty', swapped: null, line: 3 },
-  { op: 'pop', step: 'takeRoot', swapped: null, line: 5 },
-  { op: 'pop', step: 'poppedLast', swapped: null, line: 8 },
-  { op: 'pop', step: 'moveLastToRoot', swapped: null, line: 10 },
-  { op: 'pop', step: 'compareChildren', swapped: null, line: 18 },
-  { op: 'pop', step: 'swap', swapped: true, line: 19 },
-  { op: 'pop', step: 'settled', swapped: false, line: 25 },
-  { op: 'pop', step: 'settled', swapped: true, line: 25 },
-  { op: 'rebuild', step: 'startRebuild', swapped: null, line: 3 },
-  { op: 'rebuild', step: 'append', swapped: null, line: 6 },
-  { op: 'rebuild', step: 'compareParent', swapped: true, line: 9 },
-  { op: 'rebuild', step: 'swap', swapped: true, line: 10 },
-  { op: 'rebuild', step: 'reinserted', swapped: false, line: 13 },
-  { op: 'rebuild', step: 'reinserted', swapped: true, line: 16 },
-  { op: 'rebuild', step: 'reinserted', swapped: null, line: 16 },
-  { op: 'rebuild', step: 'rebuilt', swapped: true, line: 17 },
-];
-
-describe('lineForStep', () => {
-  it.each(LINE_CASES)(
-    '$op: $step with lastCompareSwapped $swapped is line $line',
-    ({ op, step, swapped, line }) => {
-      const code = lines(snippetFor(op, 'max'));
-      const got = lineForStep(op, STEP[step], swapped);
-      expect(
-        got,
-        `lineForStep('${op}', ${show(STEP[step])}, ${swapped}) should be line ${line} "${code[line - 1]?.trim()}", got line ${got} "${code[got - 1]?.trim()}"`
-      ).toBe(line);
-    }
-  );
-});
 
 const keyProblems = (keys: unknown, n: number) => {
   const list = Array.isArray(keys) ? (keys as unknown[]) : [];
@@ -238,6 +67,31 @@ const MAX_HEAP: HeapState = { order: 'max', items: [9, 4, 7, 1, 3] };
 const MIN_HEAP: HeapState = { order: 'min', items: [1, 3, 7, 4, 9] };
 
 const stateOf = (heap: GraphicalHeap): HeapState => ({ order: heap.order, items: heap.data });
+
+const EMPTY_MAX: HeapState = { order: 'max', items: [] };
+const HOLEY = Object.assign([] as number[], { 0: 1, 2: 2, length: 3 });
+const BAD_KEYS = [
+  ...[-1, 100, 1.5, NaN].map((k) => ({ name: `[${k}]`, keys: [k] })),
+  { name: '[1, <hole>, 2]', keys: HOLEY },
+];
+const BAD_CALLS = BAD_KEYS.flatMap(({ name, keys }) => [
+  ...(keys.length === 1 ? [MIN_HEAP, EMPTY_MAX] : []).map((start) => ({
+    what: `insert(${keys[0]})`,
+    start,
+    call: (h: GraphicalHeap) => h.insert(keys[0]),
+  })),
+  { what: `load(${name})`, start: MIN_HEAP, call: (h: GraphicalHeap) => h.load(keys) },
+  {
+    what: `loadKeys('max', ${name})`,
+    start: MIN_HEAP,
+    call: (h: GraphicalHeap) => h.loadKeys('max', keys),
+  },
+  {
+    what: `loadKeys('min', ${name})`,
+    start: MAX_HEAP,
+    call: (h: GraphicalHeap) => h.loadKeys('min', keys),
+  },
+]);
 
 const expectDrawn = (keys: readonly number[], label: string) => {
   expect(shownArrangementProblems(keys), `${label}: the drawing should show ${show(keys)}`).toEqual(
@@ -416,12 +270,76 @@ describe('GraphicalHeap state API', () => {
     expectDrawn(want, 'restoreState([1, 12, 5])');
   });
 
+  it.each([
+    {
+      what: 'insert(55) on a min-heap',
+      run: (h: GraphicalHeap) => {
+        h.loadState(MIN_HEAP);
+        h.insert(55);
+      },
+    },
+    { what: 'load([30, 10, 50, 20, 40])', run: (h: GraphicalHeap) => h.load([30, 10, 50, 20, 40]) },
+    {
+      what: "loadKeys('min', [30, 10, 50])",
+      run: (h: GraphicalHeap) => h.loadKeys('min', [30, 10, 50]),
+    },
+  ])('snapshotState() after $what is a valid HeapState a fresh heap restores', ({ what, run }) => {
+    const heap = new GraphicalHeap();
+    run(heap);
+    const snapshot = heap.snapshotState();
+    const label = `snapshotState() after ${what} = ${show(snapshot)}`;
+    expect(snapshot, `${label} vs { order, items: data }`).toEqual({
+      order: heap.order,
+      items: heap.data,
+    });
+    expect(readHeapState(snapshot), `${label}: readHeapState accepts it unchanged`).toEqual(
+      snapshot
+    );
+    resetCanvases();
+    const fresh = new GraphicalHeap();
+    fresh.restoreState(snapshot);
+    expect(fresh.snapshotState(), `${label}, restored into a fresh GraphicalHeap`).toEqual(
+      snapshot
+    );
+    expectDrawn(snapshot.items, `${label}, restored into a fresh GraphicalHeap`);
+  });
+
+  it.each(BAD_CALLS)(
+    '$what on the $start.order-heap $start.items throws RangeError and changes nothing',
+    ({ what, start, call }) => {
+      const heap = new GraphicalHeap();
+      heap.loadState(start);
+      const look = () => ({ order: heap.order, data: heap.data, snapshot: heap.snapshotState() });
+      const [before, markup] = [look(), canvasMarkup()];
+      expect(() => call(heap), `${what} on ${show(start)} should throw RangeError`).toThrow(
+        RangeError
+      );
+      expect(look(), `after ${what} on ${show(start)}: order, data and snapshotState()`).toEqual(
+        before
+      );
+      expect(canvasMarkup() === markup, `after ${what}: the drawn SVG markup is unchanged`).toBe(
+        true
+      );
+    }
+  );
+
   it.each([{ state: MAX_HEAP }, { state: MIN_HEAP }])(
     'rebuild($state.order) on a heap already in that order is an empty producer and changes nothing',
     ({ state }) => {
       const heap = new GraphicalHeap();
       heap.loadState(state);
+      const live = () => all('[data-heap], [data-heap-node], [data-heap-cell]');
+      const before = live();
       const producer = heap.rebuild(state.order as HeapOrder);
+      const after = live();
+      expect(
+        before.flatMap((el, i) =>
+          el === after[i] && el.isConnected && canvasElement().contains(el)
+            ? []
+            : [`element ${i} <${el.tagName} ${el.getAttribute('data-heap-key') ?? 'root'}>`]
+        ),
+        `rebuild('${state.order}') on ${show(state)}: the ${before.length} [data-heap], [data-heap-node] and [data-heap-cell] elements should be the very same live elements afterwards (${after.length} now), not cleared and redrawn`
+      ).toEqual([]);
       expect(
         producer.allRunners.length,
         `rebuild('${state.order}') on ${show(state)}: runner steps`

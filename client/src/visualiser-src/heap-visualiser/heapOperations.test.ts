@@ -15,15 +15,15 @@ import {
 import {
   FIFTEEN,
   SEVEN,
-  fillsAtIndex,
+  all,
+  isShown,
+  num,
+  paint,
   restingProblems,
   round,
   setUpHeapWasmEnvironment,
   show,
   shownArrangementProblems,
-  shownCells,
-  shownIndexLabels,
-  shownNodes,
   wasmHeapRun,
 } from '@/test/heapVisualiser';
 import HeapAnimationProducer from './animation-producer/HeapAnimationProducer';
@@ -33,7 +33,8 @@ import * as layout from './util/layout';
 
 /**
  * GraphicalHeap operations played through VisualiserController with the real challenges.wasm
- * (docs/heap.md step 2c). Needs `pnpm run challenges` first.
+ * (docs/heap.md step 2c), checked at each stop. Motion between stops and rewinding are in
+ * heapMotion.test.ts. Needs `pnpm run challenges` first.
  */
 
 setUpHeapWasmEnvironment();
@@ -177,52 +178,71 @@ const itemsAfter = (items: readonly number[], step: HeapStep): number[] => {
   }
 };
 
-type Tone = 'accent' | 'compare' | 'pointer' | 'danger';
-const toneColour = (tone: Tone) => canvasTheme[tone].toLowerCase();
+/** Shape fill and stroke and text fill of the shown tree node and array cell resting at index `i` of `n`. */
+const lookAt = (i: number, n: number) => {
+  const at = (selector: string, [x, y]: string[], want: { x: number; y: number }) =>
+    all(selector).find(
+      (el) =>
+        isShown(el) && round(num(el, x)) === round(want.x) && round(num(el, y)) === round(want.y)
+    );
+  const look = (shape?: Element) =>
+    shape
+      ? {
+          fill: paint(shape, 'fill'),
+          stroke: paint(shape, 'stroke'),
+          text: paint(shape.parentElement?.querySelector('text'), 'fill'),
+        }
+      : '<nothing shown there>';
+  return {
+    node: look(at('[data-heap-node] circle', ['cx', 'cy'], layout.treeNodeCenter(i))),
+    cell: look(at('[data-heap-cell] rect', ['x', 'y'], layout.arrayCellPos(i, n))),
+  };
+};
 
-/** Where the highlight colours at the end of `step` differ from docs/heap.md 2c (n keys shown). */
+const LOOKS = ['resting', 'accent', 'compare', 'pointer', 'danger'] as const;
+/** Which look index `i` of `n` shows in both tree and array: resting, a tone, or what it shows instead. */
+const toneAt = (i: number, n: number): string => {
+  const got = lookAt(i, n);
+  const [ink, onAccent] = [canvasTheme.ink.toLowerCase(), canvasTheme.onAccent.toLowerCase()];
+  const name = LOOKS.find((tone) => {
+    const shape = (tone === 'resting' ? canvasTheme.nodeFill : canvasTheme[tone]).toLowerCase();
+    const want = { fill: shape, stroke: tone === 'resting' ? ink : shape };
+    const one = { ...want, text: tone === 'resting' ? ink : onAccent };
+    return show(got) === show({ node: one, cell: one });
+  });
+  return name ?? show(got);
+};
+
+/**
+ * Where the highlight colours at the end of `step` differ from docs/heap.md 2c (n keys shown): the
+ * compared pair one accent and one compare (also through a swap), append accent, takeRoot danger,
+ * compareChildren's unchosen sibling pointer, and every other shown index resting.
+ */
 const colourProblems = (step: HeapStep, n: number): string[] => {
-  const lit = (i: number, tone: Tone) => {
-    const got = fillsAtIndex(i, n);
-    const want = toneColour(tone);
-    return got.node === want && got.cell === want
-      ? []
-      : [`index ${i} should be lit ${tone} ${want} in tree and array, got ${show(got)}`];
-  };
-  const compared = (a: number, b: number) => {
-    const [fa, fb] = [fillsAtIndex(a, n), fillsAtIndex(b, n)];
-    const got = [fa.node, fb.node].sort();
-    const want = [toneColour('accent'), toneColour('compare')].sort();
-    return [
-      ...[fa, fb].flatMap((f, k) =>
-        f.node === f.cell ? [] : [`index ${[a, b][k]}: tree fill ${f.node} ≠ array fill ${f.cell}`]
-      ),
-      ...(show(got) === show(want)
-        ? []
-        : [`compared indices ${a} and ${b} should be lit ${show(want)}, got ${show(got)}`]),
-    ];
-  };
-  switch (step.kind) {
-    case 'append':
-      return lit(step.index, 'accent');
-    case 'compareParent':
-      return compared(step.index, step.parent);
-    case 'compareChildren': {
-      const sibling = step.right === null ? null : step.best === step.left ? step.right : step.left;
-      return [
-        ...compared(step.index, step.best),
-        ...(sibling === null ? [] : lit(sibling, 'pointer')),
-      ];
-    }
-    case 'takeRoot':
-      return lit(0, 'danger');
-    case 'swap':
-    case 'moveLastToRoot':
-    case 'startRebuild':
-      return [];
-    default:
-      return restingProblems().map((p) => `should be resting: ${p}`);
+  const want = new Map<number, string>();
+  const pair = (a: number, b: number) => [a, b].forEach((i) => want.set(i, 'accent and compare'));
+  if (step.kind === 'append') want.set(step.index, 'accent');
+  if (step.kind === 'takeRoot') want.set(0, 'danger');
+  if (step.kind === 'compareParent') pair(step.index, step.parent);
+  if (step.kind === 'swap') pair(step.parent, step.child);
+  if (step.kind === 'compareChildren') {
+    pair(step.index, step.best);
+    if (step.right !== null) want.set(step.best === step.left ? step.right : step.left, 'pointer');
   }
+  const got = Array.from({ length: n }, (_, i) => toneAt(i, n));
+  const paired = [...want].flatMap(([i, w]) => (w === 'accent and compare' ? [i] : []));
+  const pairLooks = paired.map((i) => got[i]).sort();
+  return [
+    ...got.map((tone, i) => {
+      const w = want.get(i) ?? 'resting';
+      return w === 'accent and compare' || tone === w
+        ? ''
+        : `index ${i} should be ${w}, got ${tone}`;
+    }),
+    paired.length === 0 || show(pairLooks) === show(['accent', 'compare'])
+      ? ''
+      : `indices ${show(paired)} should be one accent and one compare, got ${show(pairLooks)}`,
+  ].filter(Boolean);
 };
 
 const sameCounts = (got: Record<string, number>, want: { comparisons: number; swaps: number }) =>
@@ -378,88 +398,6 @@ it.each(['max', 'min'] as const)('%s-heap: different outcomes end on different l
     pops,
     `${order} pop: last line for an empty heap (return -1;), the only key (return root; in the size check), and a sift down (return root;)`
   ).toEqual([3, 8, 25]);
-});
-
-const SAMPLES = Array.from({ length: 49 }, (_, k) => (k + 1) / 50);
-
-/** Seeks through stop `stop` at each fraction in SAMPLES and gathers `check()`'s problems. */
-const duringStop = (controller: VisualiserController, stop: number, check: () => string[]) => {
-  const from = stop === 0 ? 0 : controller.stepTimes[stop - 1];
-  const to = controller.stepTimes[stop];
-  return SAMPLES.flatMap((f) => {
-    const t = from + f * (to - from);
-    controller.seekTime(t);
-    return check().map((p) => `${f} through stop ${stop} (t=${round(t)}): ${p}`);
-  });
-};
-
-type Box = [x: number, y: number, w: number, h: number];
-const overlap = ([ax, ay, aw, ah]: Box, [bx, by, bw, bh]: Box) =>
-  ax < bx + bw - 0.01 && bx < ax + aw - 0.01 && ay < by + bh - 0.01 && by < ay + ah - 0.01;
-const { CELL_SIZE: CELL, INDEX_FONT_SIZE: FONT } = layout;
-const cellBox = (c: { x: number; y: number }): Box => [c.x, c.y, CELL, CELL];
-/** A two-digit index label: about 16 px wide and INDEX_FONT_SIZE tall around its centre. */
-const labelBox = (l: { x: number; y: number }): Box => [l.x - 8, l.y - FONT / 2, 16, FONT];
-
-/** Where key's moving node comes within 2 * NODE_RADIUS of a shown node, or its cell hits a shown cell or index label. */
-const transitProblems = (key: number) => {
-  const [node, ...extraNodes] = shownNodes().filter((n) => n.key === key);
-  const [cell, ...extraCells] = shownCells().filter((n) => n.key === key);
-  if (!node || !cell || extraNodes.length || extraCells.length)
-    return [`moving key ${key} should have one shown node and one shown cell`];
-  const clear = 2 * layout.NODE_RADIUS;
-  return [
-    ...shownNodes()
-      .filter((n) => n.key !== key && Math.hypot(n.cx - node.cx, n.cy - node.cy) <= clear)
-      .map((n) => `moving node ${show(node)} within ${clear} px of node ${show(n)}`),
-    ...shownCells()
-      .filter((s) => s.key !== key && overlap(cellBox(s), cellBox(cell)))
-      .map((s) => `moving cell ${show(cell)} overlaps cell ${show(s)}`),
-    ...shownIndexLabels()
-      .filter((l) => overlap(labelBox(l), cellBox(cell)))
-      .map((l) => `moving cell ${show(cell)} covers index label ${show(l)}`),
-  ];
-};
-
-describe.each(['max', 'min'] as const)('%s-heap motion between stops', (order) => {
-  it.each(['15 keys', 'level shrink'])(
-    'pop (%s): the last key travels to the root clear of every node, cell and index label',
-    (label) => {
-      const c = caseFor(order, 'pop', label);
-      const { wasm, producer } = runCase(c);
-      const controller = play(producer);
-      const stop = wasm.steps.findIndex((s) => s.kind === 'moveLastToRoot');
-      const moving = c.start[c.start.length - 1];
-      expect(
-        duringStop(controller, stop, () => transitProblems(moving)),
-        `${c.name}: during MoveLastToRoot of key ${moving} from index ${c.start.length - 1}, nodes stay more than 2 * NODE_RADIUS apart and the moving cell covers no stationary cell or index label`
-      ).toEqual([]);
-    }
-  );
-
-  it('insert into 7 keys: the array row moves from arrayTopY(7) to arrayTopY(8) as one row', () => {
-    const c = caseFor(order, 'insert', 'level growth');
-    const { producer } = runCase(c);
-    const controller = play(producer);
-    const [top7, top8] = [layout.arrayTopY(7), layout.arrayTopY(8)];
-    const problems = duringStop(controller, 0, () => {
-      const cells = shownCells();
-      const rows = [...new Set(cells.map((s) => s.y))];
-      return [
-        rows.length === 1 ? '' : `shown cells sit on rows ${show(rows)}, want one row`,
-        rows.every((y) => y >= top7 - 0.01 && y <= top8 + 0.01)
-          ? ''
-          : `row y ${show(rows)} should stay between arrayTopY(7) = ${top7} and arrayTopY(8) = ${top8}`,
-        ...cells.flatMap((a, i) =>
-          cells
-            .slice(i + 1)
-            .filter((b) => overlap(cellBox(a), cellBox(b)))
-            .map((b) => `cell ${show(a)} overlaps cell ${show(b)}`)
-        ),
-      ].filter(Boolean);
-    });
-    expect(problems, `${c.name}: during the Append stop`).toEqual([]);
-  });
 });
 
 it.each([

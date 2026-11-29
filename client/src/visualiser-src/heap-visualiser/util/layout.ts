@@ -192,6 +192,37 @@ export const arraySwapPoint = (
   return { x: toX, y: baseY + lane * (1 - land) };
 };
 
+const bezierPoint = (p0: Point, p1: Point, p2: Point, t: number): Point => {
+  const [a, b, c] = [(1 - t) ** 2, 2 * (1 - t) * t, t ** 2];
+  return { x: a * p0.x + b * p1.x + c * p2.x, y: a * p0.y + b * p1.y + c * p2.y };
+};
+
+/**
+ * Where a tree node swapping between slots `lo` and `hi` sits at `pos`, starting at `lo` when
+ * `startsAtLo`. Bottom-level parent-child swaps curve apart so neither node crosses another.
+ */
+export const treeSwapPoint = (lo: number, hi: number, startsAtLo: boolean, pos: number): Point => {
+  assertIntegerIn(lo, 0, HEAP_CAPACITY - 1, 'lo');
+  assertIntegerIn(hi, lo + 1, HEAP_CAPACITY - 1, 'hi');
+  const from = treeNodeCenter(lo);
+  const to = treeNodeCenter(hi);
+  if (depthOf(hi) === 3 && parentIndex(hi) === lo) {
+    const side = to.x < from.x ? -1 : 1;
+    return startsAtLo
+      ? bezierPoint(from, { x: from.x + side * 64, y: from.y - 84 }, to, pos)
+      : bezierPoint(to, { x: from.x - side * 36, y: from.y - 36 }, from, pos);
+  }
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const len = Math.hypot(dx, dy);
+  const nx = -dy / len;
+  const ny = dx / len;
+  const arc = TREE_SWAP_ARC * Math.sin(Math.PI * pos);
+  return startsAtLo
+    ? { x: from.x + dx * pos + nx * arc, y: from.y + dy * pos + ny * arc }
+    : { x: to.x - dx * pos - nx * arc, y: to.y - dy * pos - ny * arc };
+};
+
 const SLIDE_TO_CENTRE_FRACTION = 0.45;
 const SLIDE_RIGHT_FRACTION = 0.3;
 

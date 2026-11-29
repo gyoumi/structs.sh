@@ -11,14 +11,13 @@ import {
   NODE_DIAMETER,
   NODE_VALUE_FONT_SIZE,
   SWAP_MS,
-  TREE_SWAP_ARC,
-  type Point,
   arrayCellCenter,
   arrayCellPos,
   arrayIndexLabelPos,
   arraySwapPoint,
   treeEdgeCoords,
   treeNodeCenter,
+  treeSwapPoint,
 } from '../util/layout';
 
 export { stepBounds, stepFocus } from '../util/layout';
@@ -207,20 +206,6 @@ export const highlightIndex = (
       item.cellText.attr(textColours(toneAt(pos)));
     }),
   ];
-};
-
-const treeSwapPoint = (lo: number, hi: number, startsAtLo: boolean, pos: number): Point => {
-  const from = treeNodeCenter(lo);
-  const to = treeNodeCenter(hi);
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const len = Math.hypot(dx, dy);
-  const nx = -dy / len;
-  const ny = dx / len;
-  const arc = TREE_SWAP_ARC * Math.sin(Math.PI * pos);
-  return startsAtLo
-    ? { x: from.x + dx * pos + nx * arc, y: from.y + dy * pos + ny * arc }
-    : { x: to.x - dx * pos - nx * arc, y: to.y - dy * pos - ny * arc };
 };
 
 const swapRunners = (

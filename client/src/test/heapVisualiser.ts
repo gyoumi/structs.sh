@@ -195,23 +195,6 @@ export const shownArrangementProblems = (keys: readonly number[]) => {
   );
 };
 
-/** The fills of the visible tree node and array cell resting at index `index` of `n` slots. */
-export const fillsAtIndex = (index: number, n: number) => {
-  const c = layout.treeNodeCenter(index);
-  const p = layout.arrayCellPos(index, n);
-  const circle = all('[data-heap-node] circle').find(
-    (el) =>
-      isShown(el) && round(num(el, 'cx')) === round(c.x) && round(num(el, 'cy')) === round(c.y)
-  );
-  const rect = all('[data-heap-cell] rect').find(
-    (el) => isShown(el) && round(num(el, 'x')) === round(p.x) && round(num(el, 'y')) === round(p.y)
-  );
-  return {
-    node: circle ? paint(circle, 'fill') : '<no shown node there>',
-    cell: rect ? paint(rect, 'fill') : '<no shown cell there>',
-  };
-};
-
 /** Visible nodes and cells not in resting colours: shape nodeFill with ink stroke, text ink. */
 export const restingProblems = () => {
   const want = {
