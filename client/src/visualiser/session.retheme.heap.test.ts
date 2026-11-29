@@ -1,169 +1,99 @@
 // @vitest-environment jsdom
 /**
- * Re-theming keeps a heap's order and items (docs/heap.md, step 2a).
- *
- * `StandInHeap` below stands in for `GraphicalHeap`, which doesn't exist until step 2c. It keeps a
- * `HeapState`, snapshots it as `{order, items}` and restores it through `readHeapState`, as 2c's
- * `GraphicalHeap` will. Its operations run the real engine (`runHeapStepLog` on challenges.wasm,
- * built by `pnpm run challenges`) and animate one step per engine step, so a run can be paused
- * partway. Replace these tests with ones on `GraphicalHeap` once it exists.
+ * Re-theming keeps a heap's order and items (docs/heap.md, steps 2a and 2c), on the real
+ * GraphicalHeap. Only `GraphicalDataStructureFactory.create` is mocked, to hand the session a
+ * GraphicalHeap before step 3b wires up the heap topic. Each heap is wrapped to record what it is
+ * asked to restore, load and run, and in which theme. Operations run the real engine
+ * (challenges.wasm, built by `pnpm run challenges`).
  */
-import { SVG } from '@svgdotjs/svg.js';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  loadChallenges,
-  runHeapStepLog,
-  type HeapOp,
-  type HeapOrder,
-} from '@/Services/challenges/challenges';
-import AnimationProducer from '@/visualiser-src/common/AnimationProducer';
-import { getCanvasTarget } from '@/visualiser-src/common/canvasTarget';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
-import { CODE_CANVAS, CODE_CONTAINER, VISUALISER_CANVAS } from '@/visualiser-src/common/constants';
-import GraphicalDataStructure from '@/visualiser-src/common/GraphicalDataStructure';
 import GraphicalDataStructureFactory from '@/visualiser-src/common/GraphicalDataStructureFactory';
-import type { Documentation } from '@/visualiser-src/common/typedefs';
-import SortsAnimationProducer from '@/visualiser-src/sorting-visualiser/animation-producer/SortsAnimationProducer';
-import { setUpParityEnvironment } from '@/test/sortingParity';
-import {
-  HEAP_CAPACITY,
-  readHeapState,
-  type HeapState,
-} from '@/visualiser-src/heap-visualiser/util/heapState';
+import type { HeapState } from '@/visualiser-src/heap-visualiser/util/heapState';
+import { canvasMarkup } from '@/test/hashTableVisualiser';
+import { setUpHeapWasmEnvironment, show, shownArrangementProblems } from '@/test/heapVisualiser';
+import GraphicalHeap from '@/visualiser-src/heap-visualiser/data-structure/GraphicalHeap';
 import { canvasThemes } from './canvasThemes';
 import { VisualiserSession } from './session';
 
-setUpParityEnvironment();
-
-beforeAll(async () => {
-  await loadChallenges();
-});
-
-beforeEach(() => {
-  const visualiserId = VISUALISER_CANVAS.replace(/^#/, '');
-  const codeId = CODE_CANVAS.replace(/^#/, '');
-  document.body.innerHTML = `<svg id="${visualiserId}"></svg><svg id="${codeId}"></svg><div id="${CODE_CONTAINER}"></div>`;
-});
+setUpHeapWasmEnvironment();
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const show = (value: unknown) => JSON.stringify(value);
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const LIGHT_ACCENT = canvasThemes.light.accent;
 const DARK_ACCENT = canvasThemes.dark.accent;
-const STEP_MS = 400;
-
-const otherOrder = (order: HeapOrder): HeapOrder => (order === 'max' ? 'min' : 'max');
+const OPERATIONS = ['insert', 'pop', 'switchToMin', 'switchToMax'] as const;
 
 type OperationCall = { operation: string; from: HeapState; accent: string };
+type Tracked = {
+  heap: GraphicalHeap;
+  restores: { state: unknown; accent: string }[];
+  loads: number[][];
+  operations: OperationCall[];
+};
 
-class StandInHeap extends GraphicalDataStructure {
-  static instances: StandInHeap[] = [];
+let instances: Tracked[] = [];
+const latest = () => instances[instances.length - 1];
 
-  order: HeapOrder = 'max';
-
-  items: number[] = [];
-
-  loadCalls: number[][] = [];
-
-  restoreCalls: { state: unknown; accent: string }[] = [];
-
-  operationCalls: OperationCall[] = [];
-
-  public constructor() {
-    super();
-    StandInHeap.instances.push(this);
-  }
-
-  public get documentation(): Documentation {
-    return {
-      insert: { args: ['value'], description: 'Insert a key.' },
-      pop: { args: [], description: 'Pop the root.' },
-      switchOrder: { args: [], description: 'Rebuild in the other order.' },
+/** Wraps `heap` so restoreState, load and each operation record their call and the theme accent. */
+const track = (heap: GraphicalHeap): GraphicalHeap => {
+  const entry: Tracked = { heap, restores: [], loads: [], operations: [] };
+  const restore = heap.restoreState.bind(heap);
+  heap.restoreState = (state: unknown) => {
+    entry.restores.push({ state: copy(state), accent: canvasTheme.accent });
+    restore(state);
+  };
+  const load = heap.load.bind(heap);
+  heap.load = (values: number[]) => {
+    entry.loads.push([...values]);
+    load(values);
+  };
+  const methods = heap as unknown as Record<string, (...args: unknown[]) => unknown>;
+  OPERATIONS.forEach((operation) => {
+    const run = methods[operation].bind(heap);
+    methods[operation] = (...args: unknown[]) => {
+      entry.operations.push({ operation, from: heap.snapshotState(), accent: canvasTheme.accent });
+      return run(...args);
     };
-  }
+  });
+  instances.push(entry);
+  return heap;
+};
 
-  public generate(): void {
-    this.order = 'max';
-    this.items = [];
-  }
-
-  public get data(): number[] {
-    return [...this.items];
-  }
-
-  public load(data: number[]): void {
-    this.loadCalls.push([...data]);
-    this.order = 'max';
-    this.items = [];
-    data.forEach((key) => {
-      this.items = this.engine(this.order, { kind: 'insert', key }).items;
-    });
-  }
-
-  public snapshotState(): HeapState {
-    return { order: this.order, items: [...this.items] };
-  }
-
-  public restoreState(state: unknown): void {
-    this.restoreCalls.push({ state: copy(state), accent: canvasTheme.accent });
-    const read = readHeapState(state);
-    if (read) {
-      this.order = read.order;
-      this.items = read.items;
-    }
-  }
-
-  public insert(key: number): AnimationProducer {
-    return this.animate('insert', this.order, { kind: 'insert', key });
-  }
-
-  public pop(): AnimationProducer {
-    return this.animate('pop', this.order, { kind: 'pop' });
-  }
-
-  public switchOrder(): AnimationProducer {
-    return this.animate('switchOrder', otherOrder(this.order), { kind: 'rebuild' });
-  }
-
-  private engine(order: HeapOrder, op: HeapOp) {
-    return runHeapStepLog({ order, capacity: HEAP_CAPACITY, items: this.items, op });
-  }
-
-  private animate(operation: string, order: HeapOrder, op: HeapOp): AnimationProducer {
-    this.operationCalls.push({ operation, from: this.snapshotState(), accent: canvasTheme.accent });
-    const result = this.engine(order, op);
-    const producer = new SortsAnimationProducer();
-    const { canvas } = getCanvasTarget();
-    result.steps.forEach(() => {
-      const cell = SVG().rect(10, 10).fill(canvasTheme.nodeFill).addTo(canvas);
-      producer.addSequenceAnimation(cell.animate(STEP_MS).attr({ fill: canvasTheme.accent }));
-      producer.finishSequence();
-    });
-    this.order = order;
-    this.items = result.items;
-    return producer;
-  }
-}
-
-const latest = () => StandInHeap.instances[StandInHeap.instances.length - 1];
-
-const TITLE = 'Stand-in Heap';
-
-/** A session on a StandInHeap holding `state`, drawn in the light theme. */
+/** A session on a real GraphicalHeap holding `state`, drawn in the light theme. */
 const attachHeap = (state: HeapState) => {
-  StandInHeap.instances = [];
-  vi.spyOn(GraphicalDataStructureFactory, 'create').mockImplementation(() => new StandInHeap());
+  instances = [];
+  vi.spyOn(GraphicalDataStructureFactory, 'create').mockImplementation(() =>
+    track(new GraphicalHeap())
+  );
   const session = new VisualiserSession();
-  session.attach(TITLE, canvasThemes.light, [], undefined, true);
-  latest().order = state.order;
-  latest().items = [...state.items];
+  session.attach('Heaps', canvasThemes.light, [], undefined, true);
+  latest().heap.loadState(state);
   return session;
 };
 
-const stateOf = (heap: StandInHeap): HeapState => ({ order: heap.order, items: [...heap.items] });
+const stateOf = (entry: Tracked): HeapState => entry.heap.snapshotState();
+
+const TOKENS = ['ink', 'nodeFill', 'accent', 'compare', 'pointer', 'danger', 'onAccent'] as const;
+
+/** Theme tokens the visualiser canvas should show but doesn't, and the other theme's tokens it does. */
+const themeProblems = (theme: 'light' | 'dark', drawn: boolean) => {
+  const markup = canvasMarkup();
+  const otherName = theme === 'light' ? 'dark' : 'light';
+  const [want, other] = [canvasThemes[theme], canvasThemes[otherName]];
+  const has = (colour: unknown) => markup.includes(String(colour).toLowerCase());
+  return [
+    ...(['ink', 'nodeFill'] as const)
+      .filter((token) => drawn && !has(want[token]))
+      .map((token) => `${theme} ${token} ${want[token]} is not used`),
+    ...TOKENS.filter((token) => other[token] !== want[token] && has(other[token])).map(
+      (token) => `${otherName} ${token} ${other[token]} leaks into the ${theme} drawing`
+    ),
+  ];
+};
 
 const MAX_HEAP: HeapState = { order: 'max', items: [9, 4, 7, 1, 3] };
 const MIN_HEAP: HeapState = { order: 'min', items: [1, 3, 7, 4, 9] };
@@ -173,33 +103,27 @@ describe('VisualiserSession.retheme() on a heap, idle', () => {
     { label: 'a max-heap', start: MAX_HEAP },
     { label: 'a min-heap', start: MIN_HEAP },
     { label: 'an empty min-heap', start: { order: 'min', items: [] } as HeapState },
-  ])('keeps the order and items of $label', ({ start }) => {
+  ])('keeps the order and items of $label and redraws them dark', ({ start }) => {
     const session = attachHeap(start);
     const original = latest();
     session.retheme(canvasThemes.dark);
     const rebuilt = latest();
+    const what = `idle retheme(dark) on ${show(start)}`;
 
+    expect(rebuilt !== original, `${what} should build a new GraphicalHeap`).toBe(true);
     expect(
-      rebuilt !== original,
-      `idle retheme(dark) on ${show(start)} should rebuild the structure (a new instance from the factory)`
-    ).toBe(true);
-    expect(
-      rebuilt.restoreCalls,
-      `idle retheme(dark) on ${show(start)}: the rebuilt heap should get restoreState({order, items}) once, in the dark theme; restoreState calls were ${show(rebuilt.restoreCalls)}`
+      rebuilt.restores,
+      `${what}: the rebuilt heap should get restoreState({order, items}) once, in the dark theme; calls were ${show(rebuilt.restores)}`
     ).toEqual([{ state: start, accent: DARK_ACCENT }]);
     expect(
-      rebuilt.loadCalls,
-      `idle retheme(dark) on ${show(start)} must not rebuild through load(data), which would lose the order; load calls were ${show(rebuilt.loadCalls)}`
+      rebuilt.loads,
+      `${what} must not rebuild through load(data), which would lose the order; load calls were ${show(rebuilt.loads)}`
     ).toEqual([]);
-    expect(
-      stateOf(rebuilt),
-      `after idle retheme(dark) the heap should still be ${show(start)}, got ${show(stateOf(rebuilt))}`
-    ).toEqual(start);
-    expect(
-      session.data,
-      `session.data after idle retheme(dark) on ${show(start)} should be the items ${show(start.items)}, got ${show(session.data)}`
-    ).toEqual(start.items);
-    expect(session.getSnapshot().lastRun, 'idle retheme must not create a run').toBe(null);
+    expect(stateOf(rebuilt), `${what}: snapshotState() afterwards`).toEqual(start);
+    expect(session.data, `${what}: session.data`).toEqual(start.items);
+    expect(session.getSnapshot().lastRun, `${what} must not create a run`).toBe(null);
+    expect(shownArrangementProblems(start.items), `${what}: the drawing`).toEqual([]);
+    expect(themeProblems('dark', start.items.length > 0), `${what}: canvas colours`).toEqual([]);
     session.dispose();
   });
 });
@@ -212,7 +136,7 @@ describe('VisualiserSession.retheme() on a heap, idle', () => {
 const RUNS: {
   label: string;
   start: HeapState;
-  command: string;
+  command: (typeof OPERATIONS)[number];
   args: string[];
   end: HeapState;
 }[] = [
@@ -247,49 +171,47 @@ const RUNS: {
   {
     label: 'switch a max-heap to min',
     start: MAX_HEAP,
-    command: 'switchOrder',
+    command: 'switchToMin',
     args: [],
     end: { order: 'min', items: [1, 3, 7, 9, 4] },
   },
   {
     label: 'switch a min-heap to max',
     start: MIN_HEAP,
-    command: 'switchOrder',
+    command: 'switchToMax',
     args: [],
     end: { order: 'max', items: [9, 7, 3, 1, 4] },
   },
 ];
 
-const describeRun = (run: (typeof RUNS)[number]) =>
-  `${run.command}(${run.args.join(', ')}) on ${show(run.start)}`;
+type Run = (typeof RUNS)[number];
+
+const describeRun = (run: Run) => `${run.command}(${run.args.join(', ')}) on ${show(run.start)}`;
 
 /** Starts `run`, pauses it at a step in the middle, and returns the session and that position. */
-const pauseMidRun = (run: (typeof RUNS)[number]) => {
+const pauseMidRun = (run: Run) => {
   const session = attachHeap(run.start);
-  expect(
-    session.run(run.command, run.args),
-    `session.run for ${describeRun(run)} should succeed (return '')`
-  ).toBe('');
+  expect(session.run(run.command, run.args), `session.run for ${describeRun(run)}`).toBe('');
   const original = latest();
   expect(
     stateOf(original),
-    `stand-in check: ${describeRun(run)} should end at ${show(run.end)}, got ${show(stateOf(original))}`
+    `${describeRun(run)} should end at ${show(run.end)}, got ${show(stateOf(original))}`
   ).toEqual(run.end);
   session.pause();
   const { stepTimes } = session.getSnapshot();
   expect(
     stepTimes.length,
-    `stand-in check: ${describeRun(run)} should have at least 3 timed steps to pause between; stepTimes were ${show(stepTimes)}`
+    `${describeRun(run)} should have at least 3 timed steps to pause between; stepTimes ${show(stepTimes)}`
   ).toBeGreaterThanOrEqual(3);
   session.seekToTime(stepTimes[Math.floor(stepTimes.length / 2)]);
   const before = session.getSnapshot();
-  expect(before.playback, `stand-in check: ${describeRun(run)} paused mid-way`).toBe('paused');
+  expect(before.playback, `${describeRun(run)} paused mid-way`).toBe('paused');
   return { session, original, before };
 };
 
 describe('VisualiserSession.retheme() on a heap, mid-run', () => {
   it.each(RUNS)(
-    '$label: rebuilds from the pre-run heap, re-runs in the new theme and keeps position',
+    '$label: rebuilds from the pre-run heap, re-runs dark and keeps position',
     (run) => {
       const { session, original, before } = pauseMidRun(run);
       session.retheme(canvasThemes.dark);
@@ -297,105 +219,88 @@ describe('VisualiserSession.retheme() on a heap, mid-run', () => {
       const after = session.getSnapshot();
       const what = `retheme(dark) paused mid-way through ${describeRun(run)}`;
 
-      expect(rebuilt !== original, `${what} should rebuild the structure (a new instance)`).toBe(
-        true
-      );
+      expect(rebuilt !== original, `${what} should build a new GraphicalHeap`).toBe(true);
       expect(
-        rebuilt.restoreCalls,
-        `${what}: restoreState should get the pre-run heap ${show(run.start)} in the dark theme, not the post-run heap ${show(run.end)}; restoreState calls were ${show(rebuilt.restoreCalls)}`
+        rebuilt.restores,
+        `${what}: restoreState should get the pre-run heap ${show(run.start)} in the dark theme, not the post-run heap ${show(run.end)}; calls were ${show(rebuilt.restores)}`
       ).toEqual([{ state: run.start, accent: DARK_ACCENT }]);
       expect(
-        rebuilt.loadCalls,
-        `${what} must not rebuild through load(data), which would lose the order; load calls were ${show(rebuilt.loadCalls)}`
+        rebuilt.loads,
+        `${what} must not rebuild through load(data), which would lose the order; load calls were ${show(rebuilt.loads)}`
       ).toEqual([]);
       expect(
-        rebuilt.operationCalls,
-        `${what} should re-run ${run.command} once, from the pre-run heap, in the dark theme; calls were ${show(rebuilt.operationCalls)}`
+        rebuilt.operations,
+        `${what} should re-run ${run.command} once, from the pre-run heap, in the dark theme; calls were ${show(rebuilt.operations)}`
       ).toEqual([{ operation: run.command, from: run.start, accent: DARK_ACCENT }]);
-      expect(
-        stateOf(rebuilt),
-        `${what}: the re-run should end at ${show(run.end)}, got ${show(stateOf(rebuilt))}`
-      ).toEqual(run.end);
-      expect(after.lastRun, `${what} keeps the same lastRun (id, command, args)`).toEqual(
-        before.lastRun
+      expect(stateOf(rebuilt), `${what}: the re-run should end at ${show(run.end)}`).toEqual(
+        run.end
       );
-      expect(
-        after.duration,
-        `${what} keeps the duration ${before.duration}, got ${after.duration}`
-      ).toBe(before.duration);
-      expect(after.step, `${what} keeps the step ${before.step}, got ${after.step}`).toBe(
-        before.step
+      expect(after.lastRun, `${what} keeps the same lastRun`).toEqual(before.lastRun);
+      expect(after.duration, `${what} keeps the duration ${before.duration}`).toBe(before.duration);
+      expect(after.step, `${what} keeps the step ${before.step}`).toBe(before.step);
+      expect(after.progress, `${what} keeps progress ${before.progress}`).toBeCloseTo(
+        before.progress,
+        6
       );
-      expect(
-        after.progress,
-        `${what} keeps progress ${before.progress}, got ${after.progress}`
-      ).toBeCloseTo(before.progress, 6);
       expect(after.playback, `${what}: a paused run stays paused`).toBe('paused');
+      expect(themeProblems('dark', true), `${what}: canvas colours while paused`).toEqual([]);
 
       session.finish();
-      expect(
-        session.data,
-        `finishing the rethemed ${describeRun(run)} should leave the items ${show(run.end.items)}, got ${show(session.data)}`
-      ).toEqual(run.end.items);
-      expect(
-        latest().order,
-        `finishing the rethemed ${describeRun(run)} should leave the order ${run.end.order}`
-      ).toBe(run.end.order);
+      const done = `finishing after ${what}`;
+      expect(stateOf(latest()), `${done}: snapshotState()`).toEqual(run.end);
+      expect(session.data, `${done}: session.data`).toEqual(run.end.items);
+      expect(shownArrangementProblems(run.end.items), `${done}: the drawing`).toEqual([]);
+      expect(themeProblems('dark', true), `${done}: canvas colours`).toEqual([]);
       session.dispose();
     }
   );
 
-  it('switching order: a second retheme still rebuilds from the same pre-run heap', () => {
-    const run = RUNS.find((r) => r.label === 'switch a max-heap to min');
-    if (!run) throw new Error('The max-to-min switch run is missing.');
-    const { session } = pauseMidRun(run);
-    session.retheme(canvasThemes.dark);
-    session.retheme(canvasThemes.light);
-    const rebuilt = latest();
-    const what = `retheme(dark) then retheme(light) mid-way through ${describeRun(run)}`;
+  it.each(RUNS.filter((run) => run.command.startsWith('switch')))(
+    '$label: a second retheme mid-switch still rebuilds from the same pre-run heap',
+    (run) => {
+      const { session } = pauseMidRun(run);
+      session.retheme(canvasThemes.dark);
+      session.retheme(canvasThemes.light);
+      const rebuilt = latest();
+      const what = `retheme(dark) then retheme(light) mid-way through ${describeRun(run)}`;
 
-    expect(
-      rebuilt.restoreCalls,
-      `${what}: the second rebuild should also get the pre-run max-heap ${show(run.start)}, in the light theme, not the min-heap the first re-run ended on; restoreState calls were ${show(rebuilt.restoreCalls)}`
-    ).toEqual([{ state: run.start, accent: LIGHT_ACCENT }]);
-    expect(
-      rebuilt.operationCalls,
-      `${what} should re-run switchOrder once from the max-heap in the light theme; calls were ${show(rebuilt.operationCalls)}`
-    ).toEqual([{ operation: 'switchOrder', from: run.start, accent: LIGHT_ACCENT }]);
-    expect(
-      stateOf(rebuilt),
-      `${what} should end in the new order at ${show(run.end)}, got ${show(stateOf(rebuilt))}`
-    ).toEqual(run.end);
-    session.dispose();
-  });
+      expect(
+        rebuilt.restores,
+        `${what}: the second rebuild should also get the pre-run heap ${show(run.start)}, in the light theme, not the ${run.end.order}-heap the first re-run ended on; calls were ${show(rebuilt.restores)}`
+      ).toEqual([{ state: run.start, accent: LIGHT_ACCENT }]);
+      expect(
+        rebuilt.operations,
+        `${what} should re-run ${run.command} once from ${show(run.start)} in the light theme; calls were ${show(rebuilt.operations)}`
+      ).toEqual([{ operation: run.command, from: run.start, accent: LIGHT_ACCENT }]);
+      expect(stateOf(rebuilt), `${what} should end in the new order`).toEqual(run.end);
+      expect(themeProblems('light', true), `${what}: canvas colours`).toEqual([]);
+      session.finish();
+      expect(shownArrangementProblems(run.end.items), `${what}, finished: the drawing`).toEqual([]);
+      session.dispose();
+    }
+  );
 });
 
 describe('VisualiserSession.retheme() on a heap after a run has finished', () => {
-  it.each(RUNS.filter((run) => run.command === 'switchOrder'))(
-    '$label, finished: keeps the new order and stays complete',
-    (run) => {
-      const session = attachHeap(run.start);
-      expect(session.run(run.command, run.args), `session.run for ${describeRun(run)}`).toBe('');
-      session.finish();
-      const before = session.getSnapshot();
-      session.retheme(canvasThemes.dark);
-      const after = session.getSnapshot();
-      const rebuilt = latest();
-      const what = `retheme(dark) after ${describeRun(run)} finished`;
+  it.each(RUNS)('$label, finished: keeps the end state, stays complete and redraws dark', (run) => {
+    const session = attachHeap(run.start);
+    expect(session.run(run.command, run.args), `session.run for ${describeRun(run)}`).toBe('');
+    session.finish();
+    const before = session.getSnapshot();
+    session.retheme(canvasThemes.dark);
+    const after = session.getSnapshot();
+    const what = `retheme(dark) after ${describeRun(run)} finished`;
 
-      expect(
-        stateOf(rebuilt),
-        `${what} should show the switched heap ${show(run.end)}, got ${show(stateOf(rebuilt))}`
-      ).toEqual(run.end);
-      expect(
-        after.playback,
-        `${what}: the run was ${before.playback} and should stay so, got ${after.playback}`
-      ).toBe(before.playback);
-      expect(
-        after.progress,
-        `${what} keeps progress ${before.progress}, got ${after.progress}`
-      ).toBeCloseTo(before.progress, 6);
-      session.dispose();
-    }
-  );
+    expect(stateOf(latest()), `${what}: snapshotState()`).toEqual(run.end);
+    expect(after.playback, `${what}: the run was ${before.playback} and should stay so`).toBe(
+      before.playback
+    );
+    expect(after.progress, `${what} keeps progress ${before.progress}`).toBeCloseTo(
+      before.progress,
+      6
+    );
+    expect(shownArrangementProblems(run.end.items), `${what}: the drawing`).toEqual([]);
+    expect(themeProblems('dark', true), `${what}: canvas colours`).toEqual([]);
+    session.dispose();
+  });
 });

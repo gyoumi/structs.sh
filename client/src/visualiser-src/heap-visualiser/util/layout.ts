@@ -143,11 +143,14 @@ const indexBoxes = (index: number, slotCount: number): Box[] => [
   cellBox(index, slotCount),
 ];
 
+const heapBoxes = (count: number): Box[] =>
+  Array.from({ length: count }, (_, i) => indexBoxes(i, count)).flat();
+
 /** Everything a heap of `count` keys draws, or null for an empty heap. */
 export const stepBounds = (count: number): DrawingBounds | null => {
   assertIntegerIn(count, 0, HEAP_CAPACITY, 'count');
   if (count === 0) return null;
-  return paddedBounds(Array.from({ length: count }, (_, i) => indexBoxes(i, count)).flat());
+  return paddedBounds(heapBoxes(count));
 };
 
 /** The tree nodes and array cells for `indices`, or the whole heap when `indices` is empty. */
@@ -160,4 +163,78 @@ export const stepFocus = (count: number, indices: readonly number[]): DrawingBou
   if (count === 0) return null;
   if (indices.length === 0) return stepBounds(count);
   return paddedBounds(indices.flatMap((index) => indexBoxes(index, count)));
+};
+
+/** Eases `u` from 0 to 1 with no speed at either end. */
+export const smoothstep = (u: number): number => u * u * (3 - 2 * u);
+
+const lerp = (from: number, to: number, t: number): number => from + (to - from) * t;
+
+/**
+ * Where an array cell moving from `fromX` to `toX` sits at `pos`: it lifts into `lane` (negative is
+ * up) above `baseY`, glides across, then lands, easing each phase.
+ */
+export const arraySwapPoint = (
+  fromX: number,
+  toX: number,
+  baseY: number,
+  lane: number,
+  pos: number
+): Point => {
+  if (pos <= ARRAY_LIFT_FRACTION) {
+    return { x: fromX, y: baseY + lane * smoothstep(pos / ARRAY_LIFT_FRACTION) };
+  }
+  if (pos < 1 - ARRAY_LIFT_FRACTION) {
+    const glide = smoothstep((pos - ARRAY_LIFT_FRACTION) / (1 - 2 * ARRAY_LIFT_FRACTION));
+    return { x: lerp(fromX, toX, glide), y: baseY + lane };
+  }
+  const land = smoothstep((pos - (1 - ARRAY_LIFT_FRACTION)) / ARRAY_LIFT_FRACTION);
+  return { x: toX, y: baseY + lane * (1 - land) };
+};
+
+const SLIDE_TO_CENTRE_FRACTION = 0.45;
+const SLIDE_RIGHT_FRACTION = 0.3;
+
+/** The `x` a key moving to the root from the right side swings out to, or null when it needs none. */
+const moveLastRightX = (from: number): number | null => {
+  if (from === 6) return 575;
+  return from >= 11 ? 610 : null;
+};
+
+/**
+ * Where the last key, moving from tree slot `from` to the root, sits at `pos`. Its path keeps more
+ * than `2 * NODE_RADIUS` from every node that stays put.
+ */
+export const moveLastTreePoint = (from: number, pos: number): Point => {
+  assertIntegerIn(from, 1, HEAP_CAPACITY - 1, 'from');
+  const start = treeNodeCenter(from);
+  const rightX = moveLastRightX(from);
+  if (rightX !== null) {
+    if (pos <= SLIDE_RIGHT_FRACTION) {
+      return { x: lerp(start.x, rightX, smoothstep(pos / SLIDE_RIGHT_FRACTION)), y: start.y };
+    }
+    const t = smoothstep((pos - SLIDE_RIGHT_FRACTION) / (1 - SLIDE_RIGHT_FRACTION));
+    const [a, b, c] = [(1 - t) ** 2, 2 * (1 - t) * t, t ** 2];
+    return { x: (a + b) * rightX + c * CENTER_X, y: a * start.y + (b + c) * TREE_TOP_Y };
+  }
+  if (from === 3 || from >= 7) {
+    if (pos <= SLIDE_TO_CENTRE_FRACTION) {
+      return { x: lerp(start.x, CENTER_X, smoothstep(pos / SLIDE_TO_CENTRE_FRACTION)), y: start.y };
+    }
+    const rise = smoothstep((pos - SLIDE_TO_CENTRE_FRACTION) / (1 - SLIDE_TO_CENTRE_FRACTION));
+    return { x: CENTER_X, y: lerp(start.y, TREE_TOP_Y, rise) };
+  }
+  const end = treeNodeCenter(0);
+  const t = smoothstep(pos);
+  return { x: lerp(start.x, end.x, t), y: lerp(start.y, end.y, t) };
+};
+
+/** The heap of `from + 1` keys, widened to hold the swing out of `moveLastTreePoint(from, pos)`. */
+export const moveLastBounds = (from: number): DrawingBounds => {
+  assertIntegerIn(from, 1, HEAP_CAPACITY - 1, 'from');
+  const bounds = paddedBounds(heapBoxes(from + 1));
+  const rightX = moveLastRightX(from);
+  if (rightX === null) return bounds;
+  const right = rightX + NODE_RADIUS + PADDING;
+  return { ...bounds, width: Math.max(bounds.width, right - bounds.x) };
 };

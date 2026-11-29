@@ -474,15 +474,139 @@ themes and at both widths, have been looked at and shown to you.
 
 ### 2c. Step player and `GraphicalHeap`
 
-- `util/codeSnippets.ts`: C for `insert` and `pop`, 0-indexed, with the
-  comparison written as `>` for a max-heap and `<` for a min-heap. The snippet
-  changes when the order does.
-- `HeapAnimationProducer`: plays `HeapStep[]` from `runHeapStepLog`, highlights
-  the C line for each step, and animates the comparison and swap in both
-  views.
-- `GraphicalHeap extends GraphicalDataStructure`: `insert(value)`, `pop()`,
-  `rebuild(order)`, `generate()` (7 random keys, max-heap), `load`, and
-  `snapshotState`/`restoreState` keeping the order.
+All Step 2c source files live under `client/src/visualiser-src/heap-visualiser/`
+(within 300 lines per source file and 500 lines per test file) and use only
+`canvasTheme` tokens, with no hardcoded hex colours.
+
+The contract:
+
+- `util/layout.ts` additions (obstacle-free `MoveLastToRoot` tree path and bounds):
+  - `moveLastTreePoint(from, pos)`: throws `RangeError` if `from` is not an integer
+    in `1..HEAP_CAPACITY - 1`. Smoothstep `s(u) = u * u * (3 - 2 * u)`. Moves a
+    tree node from `treeNodeCenter(from)` (`pos = 0`) to `treeNodeCenter(0)`
+    (`pos = 1`) clearing all stationary nodes `1..from - 1` by more than
+    `2 * NODE_RADIUS` (52 px):
+    - `from` in `{1, 2, 4, 5}`: smoothstep straight line from
+      `treeNodeCenter(from)` to `treeNodeCenter(0)`.
+    - `from === 3` or `7 <= from <= 10`: two-phase smoothstep; for
+      `pos <= 0.45`, slides horizontally along `y = fromPos.y` to `CENTER_X`; for
+      `pos > 0.45`, rises vertically along `CENTER_X` to `TREE_TOP_Y`.
+    - `from === 6` or `11 <= from <= 14`: let `rightX = from === 6 ? 575 : 610`.
+      For `pos <= 0.3`, slides horizontally along `y = fromPos.y` to `rightX`;
+      for `pos > 0.3`, follows the smoothstep quadratic Bezier from
+      `(rightX, fromPos.y)` via `(rightX, TREE_TOP_Y)` to `(CENTER_X, TREE_TOP_Y)`.
+  - `moveLastBounds(from)`: throws `RangeError` if `from` is not an integer in
+    `1..HEAP_CAPACITY - 1`. Returns `stepBounds(from + 1)` expanded on the right
+    when needed so `x + width >= rightX + NODE_RADIUS + PADDING` for `from === 6`
+    (`575`) or `11 <= from <= 14` (`610`).
+- `util/codeSnippets.ts`:
+  - `insertCodeSnippet(order: HeapOrder): string`: 16-line, 0-indexed C function
+    `void insert(Heap *h, int key)` using `>` for `'max'` and `<` for `'min'`:
+    line 1 `void insert(Heap *h, int key) {`, 2 `    if (h->size == CAPACITY) {`,
+    3 `        return;`, 4 `    }`, 5 `    int i = h->size++;`,
+    6 `    h->a[i] = key;`, 7 `    while (i > 0) {`, 8 `        int p = (i - 1) / 2;`,
+    9 `        if (h->a[i] > h->a[p]) {` (or `<`),
+    10 `            swap(&h->a[i], &h->a[p]);`, 11 `            i = p;`,
+    12 `        } else {`, 13 `            break;`, 14 `        }`, 15 `    }`,
+    16 `}`.
+  - `popCodeSnippet(order: HeapOrder): string`: 26-line, 0-indexed C function
+    `int pop(Heap *h)` using `>` for `'max'` and `<` for `'min'` on both child
+    selection (line 15) and parent comparison (line 18), choosing left on tie:
+    line 1 `int pop(Heap *h) {`, 2 `    if (h->size == 0) {`,
+    3 `        return -1;`, 4 `    }`, 5 `    int root = h->a[0];`,
+    6 `    h->size--;`, 7 `    if (h->size == 0) {`, 8 `        return root;`,
+    9 `    }`, 10 `    h->a[0] = h->a[h->size];`, 11 `    int i = 0;`,
+    12 `    while (2 * i + 1 < h->size) {`, 13 `        int best = 2 * i + 1;`,
+    14 `        int right = best + 1;`,
+    15 `        if (right < h->size && h->a[right] > h->a[best]) {` (or `<`),
+    16 `            best = right;`, 17 `        }`,
+    18 `        if (h->a[best] > h->a[i]) {` (or `<`),
+    19 `            swap(&h->a[i], &h->a[best]);`, 20 `            i = best;`,
+    21 `        } else {`, 22 `            break;`, 23 `        }`, 24 `    }`,
+    25 `    return root;`, 26 `}`.
+  - `rebuildCodeSnippet(order: HeapOrder): string`: 17-line, 0-indexed C function
+    `void rebuild(Heap *h)` using `>` for `'max'` and `<` for `'min'`:
+    line 1 `void rebuild(Heap *h) {`, 2 `    int n = h->size;`,
+    3 `    h->size = 0;`, 4 `    for (int k = 0; k < n; k++) {`,
+    5 `        int i = h->size++;`, 6 `        h->a[i] = old[k];`,
+    7 `        while (i > 0) {`, 8 `            int p = (i - 1) / 2;`,
+    9 `            if (h->a[i] > h->a[p]) {` (or `<`),
+    10 `                swap(&h->a[i], &h->a[p]);`, 11 `                i = p;`,
+    12 `            } else {`, 13 `                break;`, 14 `            }`, 15 `        }`,
+    16 `    }`, 17 `}`.
+- `util/stepLines.ts`:
+  - `snippetFor(kind: HeapOp['kind'], order: HeapOrder): string`: returns
+    `insertCodeSnippet`, `popCodeSnippet`, or `rebuildCodeSnippet`.
+  - `lineForStep(kind: HeapOp['kind'], step: HeapStep, lastCompareSwapped: boolean | null): number`:
+    maps each `HeapStep` to its 1-indexed C line (`insert`: `heapFull` 3,
+    `append` 6, `compareParent` 9, `swap` 10, `settled` 13 when
+    `lastCompareSwapped === false` else 16; `pop`: `empty` 3, `takeRoot` 5,
+    `poppedLast` 8, `moveLastToRoot` 10, `compareChildren` 18, `swap` 19,
+    `settled` 25; `rebuild`: `startRebuild` 3, `append` 6, `compareParent` 9,
+    `swap` 10, `reinserted` 13 when `lastCompareSwapped === false` else 16,
+    `rebuilt` 17).
+- `util/generateKeys.ts`:
+  - `INITIAL_HEAP_SIZE = 7`
+  - `generateHeapKeys(count = INITIAL_HEAP_SIZE): number[]`: returns `count`
+    distinct random integers in `0..99`.
+- `data-structure/HeapCanvas.ts` & `data-structure/heapCanvasOps.ts`:
+  - `HeapCanvas.ts` keeps all Step 2b exports unchanged, and exports `HeapScene`
+    (extending `HeapView` with mutable `slotCount`, `canvas`, `rootGroup`,
+    `edgesGroup`, `nodesGroup`, `indicesGroup`, `cellsGroup`, `edgeLines`,
+    `indexLabels`), `createHeapScene(items)`, `drawNode`, `drawCell`, and
+    `centredText`. `drawHeap` delegates to `createHeapScene`.
+  - `heapCanvasOps.ts` provides rewindable `.during()`-based structural runners
+    on `HeapScene`:
+    - `appendToHeap(scene, key, durationMs = FADE_MS)`: creates the new item and
+      edge/index label at `opacity: 0`. Over `0..0.5`, smoothly shifts existing
+      cells and index labels from `slotCount` to `slotCount + 1` (both `x` and
+      `y` when crossing a tree level); over `0.5..1`, fades in the new node,
+      edge, cell, and index label (`opacity: 0 -> 1`). Updates `scene.items`
+      and `scene.slotCount`.
+    - `removeOnlyKey(scene, durationMs = FADE_MS)`: fades out root node/cell
+      and index label 0 (`opacity: 1 -> 0`) and empties `scene.items` /
+      `scene.slotCount = 0`.
+    - `moveLastToRoot(scene, from, durationMs = SWAP_MS)`: fades out old root
+      node/cell over `0..0.2`, fades edge `from` and index label `from` (`1 -> 0`),
+      moves node `from` along `moveLastTreePoint(from, pos)` (raising its
+      `nodeGroup` to the front while `0 < pos < 1`), shifts stationary cells
+      `1..from - 1` and index labels `0..from - 1` along `rowY(pos)` from
+      `from + 1` to `from`, and moves cell `from` to slot `0` above `rowY(pos)`
+      via `-ARRAY_SWAP_LANE` using the 3-phase smoothstep lift/glide/land curve.
+      Updates `scene.items` (`[last, ...items.slice(1, from)]`) and
+      `scene.slotCount = from`.
+    - `clearForRebuild(scene, durationMs = FADE_MS)`: fades the current
+      `scene.rootGroup` to `opacity: 0` (or returns a pacing runner if empty) and
+      installs fresh empty layer groups at `opacity: 0` when `pos === 0` and `1`
+      when `pos > 0`, resetting `scene.slotCount = 0` and `scene.items = []`.
+    - `paceStep(scene, durationMs = FADE_MS)`: pacing runner on `scene.canvas`
+      for terminal steps with no motion (`empty`, `heapFull`, `rebuilt`).
+- `animation-producer/HeapAnimationProducer.ts`:
+  - Extends `AnimationProducer`, taking `(scene: HeapScene, order: HeapOrder, op: HeapOp)`,
+    rendering `snippetFor(op.kind, order)`.
+  - Exposes `counter` (`comparisons`), `stepCounters` (`{ comparisons, swaps }`),
+    `stepBounds`, and `stepFocus`.
+  - `playSteps(steps)`: adds one timestamped sequence per `HeapStep`,
+    highlighting the C line for each step, tracking lit `HeapItemView`s so
+    highlights restore cleanly via `highlightIndex` without leaking, animating
+    comparisons (`accent` vs `compare`, plus `pointer` on the unchosen sibling in
+    `compareChildren`), `swap` (`swapIndices`), `append` (`'accent'`), `takeRoot`
+    (`0` in `'danger'`), `moveLastToRoot`, `poppedLast`, `settled`/`reinserted`
+    (clearing highlights to resting), `startRebuild`, and terminal no-motion steps.
+- `data-structure/GraphicalHeap.ts`:
+  - Extends `GraphicalDataStructure` with `documentation` (`insert` `['value']`,
+    `pop` `[]`, `switchToMin` `[]` `menu: 'hidden'`, `switchToMax` `[]`
+    `menu: 'hidden'`).
+  - Starts as an empty max-heap drawn on canvas.
+  - Exposes `order`, `data` (fresh copy), `load(values)` (inserts in order into
+    an empty max-heap via `runHeapStepLog` and draws), `loadKeys(order, keys)`,
+    `loadState(state)` (validates with `readHeapState` and draws), `generate()`
+    (`INITIAL_HEAP_SIZE = 7` distinct random keys in max-heap),
+    `snapshotState(): HeapState`, `restoreState(state)` (restores `HeapState`
+    when valid, or `load` for `number[]`), `insert(value)`, `pop()`,
+    `rebuild(order)` (no-op empty producer when `order === this._order`;
+    otherwise runs `runHeapStepLog` `{ kind: 'rebuild' }` and animates),
+    `switchToMin()`, and `switchToMax()`.
 
 **You'll know it's done when** Vitest tests driving `VisualiserController`
 with the real `challenges.wasm` pass for insert, pop and rebuild in both

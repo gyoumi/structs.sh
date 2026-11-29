@@ -1,9 +1,8 @@
-import { Circle, G, Rect, Runner, SVG, Svg, Text } from '@svgdotjs/svg.js';
+import { Circle, G, Line, Rect, Runner, SVG, Svg, Text } from '@svgdotjs/svg.js';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { getCanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import { HEAP_CAPACITY } from '../util/heapState';
 import {
-  ARRAY_LIFT_FRACTION,
   ARRAY_SWAP_LANE,
   CELL_SIZE,
   CELL_VALUE_FONT_SIZE,
@@ -17,6 +16,7 @@ import {
   arrayCellCenter,
   arrayCellPos,
   arrayIndexLabelPos,
+  arraySwapPoint,
   treeEdgeCoords,
   treeNodeCenter,
 } from '../util/layout';
@@ -42,25 +42,62 @@ export interface HeapView {
   items: HeapItemView[];
 }
 
-const centredText = (parent: G, content: string, x: number, y: number, size: number): Text =>
+/** The layer groups a heap draws into, back to front, all inside `rootGroup`. */
+export interface HeapLayers {
+  rootGroup: G;
+  edgesGroup: G;
+  nodesGroup: G;
+  indicesGroup: G;
+  cellsGroup: G;
+}
+
+/** A drawn heap that operations keep changing, with its edges (child `i` at `i - 1`) and index labels. */
+export interface HeapScene extends HeapView, HeapLayers {
+  slotCount: number;
+  canvas: Svg;
+  edgeLines: Line[];
+  indexLabels: Text[];
+}
+
+/** Text centred on (`x`, `y`) in the canvas font and ink. */
+export const centredText = (parent: G, content: string, x: number, y: number, size: number): Text =>
   parent
     .plain(content)
     .attr({ x, y, 'text-anchor': 'middle', 'dominant-baseline': 'middle' })
     .font({ family: canvasTheme.fontFamily, size })
     .fill(canvasTheme.ink);
 
-const drawEdges = (canvas: Svg, count: number): void => {
-  const edges = canvas.group().attr('data-heap-edges', '');
-  for (let i = 1; i < count; i++) {
-    const { x1, y1, x2, y2 } = treeEdgeCoords(i);
-    edges
-      .line(x1, y1, x2, y2)
-      .attr('data-heap-edge', String(i))
-      .stroke({ color: canvasTheme.ink, width: 2.5, linecap: 'round' });
-  }
+/** Adds empty layer groups to the end of `canvas`. */
+export const addLayers = (canvas: Svg): HeapLayers => {
+  const rootGroup = canvas.group().attr('data-heap', '');
+  const edgesGroup = rootGroup.group().attr('data-heap-edges', '');
+  const nodesGroup = rootGroup.group().attr('data-heap-nodes', '');
+  const array = rootGroup.group().attr('data-heap-array', '');
+  const indicesGroup = array.group().attr('data-heap-indices', '');
+  const cellsGroup = array.group().attr('data-heap-cells', '');
+  return { rootGroup, edgesGroup, nodesGroup, indicesGroup, cellsGroup };
 };
 
-const drawNode = (nodes: G, key: number, index: number) => {
+/** Draws the edge from the parent of `index` to it. */
+export const drawEdge = (edges: G, index: number): Line => {
+  const { x1, y1, x2, y2 } = treeEdgeCoords(index);
+  return edges
+    .line(x1, y1, x2, y2)
+    .attr('data-heap-edge', String(index))
+    .stroke({ color: canvasTheme.ink, width: 2.5, linecap: 'round' });
+};
+
+/** Draws the label under array cell `index` of a strip of `slotCount` cells. */
+export const drawIndexLabel = (indices: G, index: number, slotCount: number): Text => {
+  const { x, y } = arrayIndexLabelPos(index, slotCount);
+  return centredText(indices, String(index), x, y, INDEX_FONT_SIZE).attr(
+    'data-heap-index',
+    String(index)
+  );
+};
+
+/** Draws the tree node for `key` at slot `index`. */
+export const drawNode = (nodes: G, key: number, index: number) => {
   const { x, y } = treeNodeCenter(index);
   const nodeGroup = nodes.group().attr({ 'data-heap-node': '', 'data-heap-key': String(key) });
   const nodeCircle = nodeGroup
@@ -75,7 +112,8 @@ const drawNode = (nodes: G, key: number, index: number) => {
   return { nodeGroup, nodeCircle, nodeText };
 };
 
-const drawCell = (cells: G, key: number, index: number, slotCount: number) => {
+/** Draws the array cell for `key` at `index` of a strip of `slotCount` cells. */
+export const drawCell = (cells: G, key: number, index: number, slotCount: number) => {
   const pos = arrayCellPos(index, slotCount);
   const centre = arrayCellCenter(index, slotCount);
   const cellGroup = cells.group().attr({ 'data-heap-cell': '', 'data-heap-key': String(key) });
@@ -102,8 +140,8 @@ const assertIndex = (view: HeapView, index: number, name: string): void => {
   }
 };
 
-/** Clears the canvas and draws `items` as a complete tree with the array strip under it. */
-export const drawHeap = (items: readonly number[]): HeapView => {
+/** Clears the canvas and draws `items` as a scene that operations can change. */
+export const createHeapScene = (items: readonly number[]): HeapScene => {
   if (items.length > HEAP_CAPACITY) {
     throw new RangeError(`A heap holds at most ${HEAP_CAPACITY} keys, got ${items.length}`);
   }
@@ -112,26 +150,24 @@ export const drawHeap = (items: readonly number[]): HeapView => {
   }
   const canvas = SVG(getCanvasTarget().canvas) as Svg;
   canvas.clear();
+  const layers = addLayers(canvas);
   const slotCount = items.length;
-  if (slotCount === 0) return { slotCount: 0, items: [] };
-
-  drawEdges(canvas, slotCount);
-  const nodes = canvas.group().attr('data-heap-nodes', '');
-  const nodeViews = items.map((key, i) => drawNode(nodes, key, i));
-
-  const array = canvas.group().attr('data-heap-array', '');
-  const indices = array.group().attr('data-heap-indices', '');
-  for (let i = 0; i < slotCount; i++) {
-    const { x, y } = arrayIndexLabelPos(i, slotCount);
-    centredText(indices, String(i), x, y, INDEX_FONT_SIZE).attr('data-heap-index', String(i));
-  }
-  const cells = array.group().attr('data-heap-cells', '');
-  const cellViews = items.map((key, i) => drawCell(cells, key, i, slotCount));
-
+  const nodeViews = items.map((key, i) => drawNode(layers.nodesGroup, key, i));
+  const cellViews = items.map((key, i) => drawCell(layers.cellsGroup, key, i, slotCount));
   return {
+    ...layers,
+    canvas,
     slotCount,
     items: items.map((key, i) => ({ key, ...nodeViews[i], ...cellViews[i] })),
+    edgeLines: items.slice(1).map((_, i) => drawEdge(layers.edgesGroup, i + 1)),
+    indexLabels: items.map((_, i) => drawIndexLabel(layers.indicesGroup, i, slotCount)),
   };
+};
+
+/** Clears the canvas and draws `items` as a complete tree with the array strip under it. */
+export const drawHeap = (items: readonly number[]): HeapView => {
+  const { slotCount, items: drawn } = createHeapScene(items);
+  return { slotCount, items: drawn };
 };
 
 const itemTones = new WeakMap<HeapItemView, HeapHighlightTone | null>();
@@ -173,8 +209,6 @@ export const highlightIndex = (
   ];
 };
 
-const smoothstep = (u: number): number => u * u * (3 - 2 * u);
-
 const treeSwapPoint = (lo: number, hi: number, startsAtLo: boolean, pos: number): Point => {
   const from = treeNodeCenter(lo);
   const to = treeNodeCenter(hi);
@@ -187,18 +221,6 @@ const treeSwapPoint = (lo: number, hi: number, startsAtLo: boolean, pos: number)
   return startsAtLo
     ? { x: from.x + dx * pos + nx * arc, y: from.y + dy * pos + ny * arc }
     : { x: to.x - dx * pos - nx * arc, y: to.y - dy * pos - ny * arc };
-};
-
-const arraySwapPoint = (fromX: number, toX: number, baseY: number, lane: number, pos: number) => {
-  if (pos <= ARRAY_LIFT_FRACTION) {
-    return { x: fromX, y: baseY + lane * smoothstep(pos / ARRAY_LIFT_FRACTION) };
-  }
-  if (pos < 1 - ARRAY_LIFT_FRACTION) {
-    const glide = smoothstep((pos - ARRAY_LIFT_FRACTION) / (1 - 2 * ARRAY_LIFT_FRACTION));
-    return { x: fromX + (toX - fromX) * glide, y: baseY + lane };
-  }
-  const land = smoothstep((pos - (1 - ARRAY_LIFT_FRACTION)) / ARRAY_LIFT_FRACTION);
-  return { x: toX, y: baseY + lane * (1 - land) };
 };
 
 const swapRunners = (
