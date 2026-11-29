@@ -27,9 +27,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/visualiser/session', async () => {
   const { FakeSession } = await import('@/test/FakeSession');
   class RecordingSession extends FakeSession {
-    attach(topicTitle: string, canvasTheme: unknown, data?: number[]) {
-      mocks.attached.push(topicTitle);
-      super.attach(topicTitle, canvasTheme, data);
+    attach(...args: Parameters<InstanceType<typeof FakeSession>['attach']>) {
+      mocks.attached.push(args[0]);
+      super.attach(...args);
     }
   }
   return { VisualiserSession: RecordingSession };

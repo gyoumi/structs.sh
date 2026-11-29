@@ -10,7 +10,12 @@ import {
 import { useShortcut } from '@ui-sdk/react/shortcuts';
 import { CanvasTarget, DEFAULT_CANVAS_TARGET } from '@/visualiser-src/common/canvasTarget';
 import { CanvasTheme } from '@/visualiser-src/common/canvasTheme';
-import { InitialDataSource, VisualiserSession, VisualiserSnapshot } from './session';
+import {
+  InitialContent,
+  InitialDataSource,
+  VisualiserSession,
+  VisualiserSnapshot,
+} from './session';
 import { SharedInitial, Topic } from './topics';
 
 export const SessionContext = createContext<VisualiserSession | null>(null);
@@ -32,6 +37,12 @@ const initialKey = (initial: SharedInitial | undefined): string => {
   return `state:${JSON.stringify(initial.state)}`;
 };
 
+const toInitialContent = (initial: SharedInitial | undefined): InitialContent => {
+  if (initial === undefined) return { kind: 'random' };
+  if (Array.isArray(initial)) return { kind: 'values', values: initial };
+  return { kind: 'state', state: initial.state };
+};
+
 export const useCreateSession = (
   topic: Topic,
   canvasTheme: Partial<CanvasTheme>,
@@ -46,14 +57,7 @@ export const useCreateSession = (
 
   const attach = useEffectEvent(() => {
     drawnTheme.current = canvasTheme;
-    session.attach(
-      topic.title,
-      canvasTheme,
-      Array.isArray(initial) ? initial : undefined,
-      getInitialData,
-      immediate,
-      initial && !Array.isArray(initial) ? initial.state : undefined
-    );
+    session.attach(topic.title, canvasTheme, toInitialContent(initial), getInitialData, immediate);
   });
 
   useEffect(() => attach(), [session, topic.title, dataKey]);

@@ -102,9 +102,16 @@ agent writes the tests from this spec than writes the implementation.
   can hang chains downward from each bucket.)
 - **Tombstone visual label: `DEL`.** Deleted buckets render with a muted/dashed
   style and a `DEL` label, matching the `DELETED` state in the COMP2521 C code.
+- **Semantic bucket highlights, sliding pointer & remembered `DEL` cue.**
+  Buckets take solid semantic fills while active (`compare` amber on probes,
+  `accent` blue on place/found/already present, `danger` coral on delete) with
+  a downward probe pointer above the active bucket that slides smoothly across
+  adjacent probes (`i → i + 1`) and snaps on wraps (`10 → 0`) or tombstone
+  jump-backs. During `insert`, any remembered first `DEL` slot stays outlined/filled
+  with the `pointer` teal cue until the new key lands there or `Already present`.
 - **Wrap-around cue (`10 → 0`).** When probing wraps from slot `10` back to slot
   `0`, animate a wrap indicator/arc back to slot `0` alongside a `"wrap → 0"`
-  cue in the banner so `% 11` wrap-around is unmistakable.
+  cue in the narration card so `% 11` wrap-around is unmistakable.
 - **Step status in `CodePanel`'s narration card (off the canvas).** Keeps the
   drawing canvas clean like the other visualisers (buckets, index labels, and
   wrap arc only) while showing the hash formula, live probe count, and step
@@ -150,10 +157,12 @@ operation and edge case.
 
 ### 2. Drawing & step player
 
-`GraphicalHashTable` draws the horizontal 11-slot bucket array and formula/probe
-banner in SVG, displays COMP2521-style C in the CodePanel, and plays the Rust
-step log through `HashTableAnimationProducer` so `VisualiserController` can
-play, pause, scrub, step forward/back, and re-theme every operation.
+`GraphicalHashTable` draws the horizontal 11-slot bucket array, sliding probe
+pointer, semantic fills, and `10 → 0` wrap arc in SVG, shows the
+formula/probe/outcome narration in `CodePanel` alongside COMP2521-style C, and
+plays the Rust step log through `HashTableAnimationProducer` so
+`VisualiserController` can play, pause, scrub, step forward/back, and re-theme
+every operation.
 
 This proves a step-log visualiser fits cleanly behind `GraphicalDataStructure`
 and `AnimationProducer`, matching the playback feel of existing visualisers.
@@ -163,7 +172,7 @@ and `AnimationProducer`, matching the playback feel of existing visualisers.
 tombstone reuse, theme rebuilds preserving tombstones, and slot-state share
 encoding).
 
-See "Checkpoint 2, step by step".
+**Status:** reached (#105, #106; 2c tidy clean with no PR). See "Checkpoint 2, step by step".
 
 ### 3. App wiring & polish
 
@@ -176,7 +185,7 @@ Playwright e2e tests.
 desktop + `390px` phone screenshots in both light and dark themes have been
 checked.
 
-See "Checkpoint 3, step by step".
+**Status:** reached (#107; 3d tidy & docs PR). See "Checkpoint 3, step by step".
 
 ### Goal: v1 shipped
 
@@ -305,6 +314,8 @@ redundant inline comments, and CI workflows pass unchanged.
 
 ### 2a. Share encoding & `retheme()` state hook
 
+**Done in #105.**
+
 Pure TypeScript foundation needed before the SVG visualiser:
 
 - Add `client/src/visualiser-src/hash-table-visualiser/util/shareEncoding.ts`:
@@ -331,6 +342,8 @@ state both when idle and mid-run, and all client checks pass.
 
 ### 2b. SVG renderer, step player & `GraphicalHashTable`
 
+**Done in #106.**
+
 Build the step-log visualiser under
 `client/src/visualiser-src/hash-table-visualiser/`:
 
@@ -339,11 +352,10 @@ Build the step-log visualiser under
     `canvasTheme` tokens (light and dark).
   - Distinct states for **empty** (blank cell), **occupied** (key value), and
     **tombstone** (muted/dashed cell labelled `DEL`).
-  - Active probe pointer/highlight and a visual wrap-around cue (`10 → 0`)
-    alongside `"wrap → 0"` in the banner when probing wraps past slot `10`.
-  - Compact on-canvas banner above the buckets showing the hash formula, live
-    probe count, and step status/outcome (e.g.
-    `h(23) = 23 % 11 = 1 · Probes: 2 · Placed at slot 2`).
+  - Active semantic fills, sliding probe pointer above the active slot, a
+    remembered `DEL` target highlight (`pointer` teal) during `insert`, and a
+    `10 → 0` wrap arc alongside `"wrap → 0"` in `CodePanel`'s narration card
+    when probing wraps past slot `10`.
   - Compute `stepBounds` / `stepFocus` so `Stage` frames the 11-slot strip
     cleanly on desktop and keeps active probes in view on narrow screens.
 - **COMP2521 C snippets** (`util/codeSnippets.ts`) for `insert`, `search`, and
@@ -368,9 +380,8 @@ guarantee, and mid-run `retheme()`.
 
 ### 2c. Tidy
 
-Check SVG cleanup on `clear` / `reset`, file sizes, stages, comments, and test
-coverage across Checkpoint 2 files. Open a tidy PR into `hash-table` if anything
-changes, or record as done with no PR.
+**Done (no PR needed):** audited Checkpoint 2 files for SVG cleanup, file sizes,
+explicit stages, comments, and Vitest coverage.
 
 ---
 
@@ -379,6 +390,10 @@ changes, or record as done with no PR.
 ```
 3a. Playwright e2e tests ──► 3b. App wiring & WASM preload ──► 3c. Visual & responsive pass ──► 3d. Tidy & docs
 ```
+
+**Steps 3a–3c done in #107.** (Shipped together in PR #107 after Playwright e2e
+tests, route/factory/WASM-preload wiring, and desktop + `390px` light/dark
+visual & animation passes.)
 
 ### 3a. Playwright e2e tests
 
@@ -450,6 +465,10 @@ Fix any spacing, contrast, font-size, or camera-framing issues found.
 
 ## Out of scope for v1 (v2 and later)
 
+- **Set / Map (`key → value`) mode:** supporting both Hash Set (keys only, v1)
+  and Hash Map (`key → value` entries with `put(key, value)` updating existing
+  keys in place, `get(key)`, and `delete(key)`), keeping maps available
+  alongside both Hash Tables and the planned LRU Cache visualiser.
 - **Other collision resolution strategies:** separate chaining (hanging downward
   from each horizontal bucket), quadratic probing, double hashing, and cuckoo
   hashing (the `algorithm` tag on the `step_log` wire request leaves room for

@@ -7,46 +7,37 @@ import {
   TOMBSTONE_TEXT_OPACITY,
   addValueText,
 } from '../data-structure/HashTableCanvas';
-import { isWrapProbe, stepBanner } from '../util/bannerText';
+import { stepBanner } from '../util/bannerText';
 import { FADE_MS, SLIDE_MS, pointerPoints, slotBounds, tableBounds } from '../util/layout';
 import { lineForStep, snippetFor } from '../util/stepLines';
+import {
+  INITIAL_VISUAL_STATE,
+  advanceVisualState,
+  type HighlightRole,
+  type PointerTransition,
+  type SlotVisualRole,
+  type TableVisualState,
+  type WrapTransition,
+} from '../util/visualState';
 
-const stepSlotIndex = (step: HashStep): number | null => {
-  if (step.kind === 'computeHash' || step.kind === 'notFound' || step.kind === 'tableFull') {
-    return null;
+type SlotMutation = { status: 'none' } | { status: 'replaced'; index: number };
+
+const colorForRole = (role: HighlightRole): string => {
+  switch (role) {
+    case 'probe':
+      return canvasTheme.compare;
+    case 'success':
+      return canvasTheme.accent;
+    case 'danger':
+      return canvasTheme.danger;
+    default:
+      return role satisfies never;
   }
-  return step.index;
 };
-
-const stepHighlightColor = (step: HashStep): string | null => {
-  if (step.kind === 'probe') return canvasTheme.compare;
-  if (step.kind === 'place' || step.kind === 'found' || step.kind === 'alreadyPresent') {
-    return canvasTheme.accent;
-  }
-  if (step.kind === 'markTombstone') return canvasTheme.danger;
-  return null;
-};
-
-const stepTargetIndex = (step: HashStep): number | null =>
-  step.kind === 'probe' && step.firstTombstone !== null && step.firstTombstone !== step.index
-    ? step.firstTombstone
-    : null;
 
 /** Plays one operation's `HashStep` log over a drawn table, one timestamped step per entry. */
 export default class HashTableAnimationProducer extends AnimationProducer {
-  private probes = 0;
-
-  private start = 0;
-
-  private activeSlot: number | null = null;
-
-  private activeColor: string | null = null;
-
-  private targetSlot: number | null = null;
-
-  private wrapShown = false;
-
-  private lastProbed: HashSlot | null = null;
+  private visual: TableVisualState = INITIAL_VISUAL_STATE;
 
   private focusBox: DrawingBounds = tableBounds();
 
@@ -61,7 +52,7 @@ export default class HashTableAnimationProducer extends AnimationProducer {
   }
 
   protected get counter(): number {
-    return this.probes;
+    return this.visual.probes;
   }
 
   protected get stepBounds(): DrawingBounds {
@@ -82,23 +73,30 @@ export default class HashTableAnimationProducer extends AnimationProducer {
   }
 
   private playStep(step: HashStep): void {
-    if (step.kind === 'computeHash') this.start = step.index;
-    if (step.kind === 'probe') this.probes = step.probeNumber;
-    this.currentStatus = stepBanner(this.op.key, this.start, this.probes, step);
-    this.highlightCode(lineForStep(this.op.kind, step, this.lastProbed));
+    const prevLastProbed =
+      this.visual.lastProbed.status === 'probed' ? this.visual.lastProbed.slot : null;
+    const { next, pointerTransition, wrapTransition, slotChanges } = advanceVisualState(
+      this.visual,
+      step
+    );
+    this.visual = next;
+
+    this.currentStatus = stepBanner(this.op.key, next.start, next.probes, step);
+    this.highlightCode(lineForStep(this.op.kind, step, prevLastProbed));
     this.addSequenceAnimation(new Runner(FADE_MS));
-    this.showWrap(isWrapProbe(step));
-    const nextActive = stepSlotIndex(step);
-    const nextColor = stepHighlightColor(step);
-    const nextTarget = stepTargetIndex(step);
-    const replaced = this.changeSlot(step);
-    this.updateSlots(nextActive, nextColor, nextTarget, replaced);
-    this.movePointer(nextActive, nextColor);
-    this.activeSlot = nextActive;
-    this.activeColor = nextColor;
-    this.targetSlot = nextTarget;
-    if (step.kind === 'probe') this.lastProbed = step.slot;
-    this.focusBox = nextActive === null ? tableBounds() : slotBounds(nextActive);
+    this.applyWrapTransition(wrapTransition);
+    const mutation = this.changeSlot(step);
+    slotChanges.forEach(({ index, prev, next: nextRole }) =>
+      this.applySlotRole(
+        index,
+        prev,
+        nextRole,
+        mutation.status === 'replaced' && mutation.index === index
+      )
+    );
+    this.applyPointerTransition(pointerTransition);
+    this.focusBox =
+      next.pointer.status === 'shown' ? slotBounds(next.pointer.index) : tableBounds();
     this.finishSequence(true);
   }
 
@@ -110,128 +108,131 @@ export default class HashTableAnimationProducer extends AnimationProducer {
     this.addSequenceAnimation(element.animate(1).attr({ opacity: 0 }));
   }
 
-  private showWrap(shown: boolean): void {
-    if (shown === this.wrapShown) return;
-    this.fade(this.view.wrap, shown ? 1 : 0);
-    this.wrapShown = shown;
-  }
-
-  private updateSlots(
-    nextActive: number | null,
-    nextColor: string | null,
-    nextTarget: number | null,
-    replaced: boolean
-  ): void {
-    const affected = new Set(
-      [this.activeSlot, this.targetSlot, nextActive, nextTarget].filter(
-        (i): i is number => i !== null
-      )
-    );
-    affected.forEach((i) => this.syncSlotRole(i, nextActive, nextColor, nextTarget, replaced));
-  }
-
-  private syncSlotRole(
-    i: number,
-    nextActive: number | null,
-    nextColor: string | null,
-    nextTarget: number | null,
-    replaced: boolean
-  ): void {
-    const slot = this.view.slots[i];
-    if (i === nextActive && nextColor !== null) {
-      if (i === this.targetSlot) this.hideImmediate(slot.targetHighlight);
-      if (i !== this.activeSlot || nextColor !== this.activeColor) {
-        this.addSequenceAnimation(slot.highlight.animate(1).attr({ fill: nextColor, opacity: 1 }));
-        this.addSequenceAnimation(
-          slot.indexLabel.animate(1).attr({ fill: nextColor, 'font-weight': 700 })
-        );
-      }
-      if (!(replaced && i === nextActive) && i !== this.activeSlot && i !== this.targetSlot) {
-        this.addSequenceAnimation(
-          slot.value.animate(1).attr({ fill: canvasTheme.onAccent, 'fill-opacity': 1 })
-        );
-      }
-      return;
+  private applyWrapTransition(transition: WrapTransition): void {
+    switch (transition) {
+      case 'unchanged':
+        return;
+      case 'show':
+        this.fade(this.view.wrap, 1);
+        return;
+      case 'hide':
+        this.fade(this.view.wrap, 0);
+        return;
+      default:
+        transition satisfies never;
     }
+  }
 
-    if (i === nextTarget) {
-      if (i === this.activeSlot) this.hideImmediate(slot.highlight);
-      if (i !== this.targetSlot) {
-        this.addSequenceAnimation(slot.targetHighlight.animate(1).attr({ opacity: 1 }));
-        this.addSequenceAnimation(
-          slot.indexLabel.animate(1).attr({ fill: canvasTheme.pointer, 'font-weight': 700 })
-        );
-        if (i !== this.activeSlot) {
+  private applySlotRole(
+    index: number,
+    prev: SlotVisualRole,
+    next: SlotVisualRole,
+    replacedHere: boolean
+  ): void {
+    const slot = this.view.slots[index];
+    switch (next.kind) {
+      case 'active': {
+        const color = colorForRole(next.role);
+        if (prev.kind === 'target') this.hideImmediate(slot.targetHighlight);
+        if (prev.kind !== 'active' || prev.role !== next.role) {
+          this.addSequenceAnimation(slot.highlight.animate(1).attr({ fill: color, opacity: 1 }));
+          this.addSequenceAnimation(
+            slot.indexLabel.animate(1).attr({ fill: color, 'font-weight': 700 })
+          );
+        }
+        if (!replacedHere && prev.kind === 'idle') {
           this.addSequenceAnimation(
             slot.value.animate(1).attr({ fill: canvasTheme.onAccent, 'fill-opacity': 1 })
           );
         }
+        return;
       }
-      return;
+      case 'target': {
+        if (prev.kind === 'target') return;
+        if (prev.kind === 'active') this.hideImmediate(slot.highlight);
+        this.addSequenceAnimation(slot.targetHighlight.animate(1).attr({ opacity: 1 }));
+        this.addSequenceAnimation(
+          slot.indexLabel.animate(1).attr({ fill: canvasTheme.pointer, 'font-weight': 700 })
+        );
+        if (prev.kind === 'idle') {
+          this.addSequenceAnimation(
+            slot.value.animate(1).attr({ fill: canvasTheme.onAccent, 'fill-opacity': 1 })
+          );
+        }
+        return;
+      }
+      case 'idle': {
+        if (prev.kind === 'idle') return;
+        if (prev.kind === 'active') this.hideImmediate(slot.highlight);
+        if (prev.kind === 'target') this.hideImmediate(slot.targetHighlight);
+        this.addSequenceAnimation(
+          slot.indexLabel.animate(1).attr({ fill: canvasTheme.ink, 'font-weight': 400 })
+        );
+        this.addSequenceAnimation(
+          slot.value.animate(1).attr({
+            fill: canvasTheme.ink,
+            'fill-opacity': slot.slotKind === 'tombstone' ? TOMBSTONE_TEXT_OPACITY : 1,
+          })
+        );
+        return;
+      }
+      default:
+        next satisfies never;
     }
-
-    if (i === this.activeSlot) this.hideImmediate(slot.highlight);
-    if (i === this.targetSlot) this.hideImmediate(slot.targetHighlight);
-    this.addSequenceAnimation(
-      slot.indexLabel.animate(1).attr({ fill: canvasTheme.ink, 'font-weight': 400 })
-    );
-    this.addSequenceAnimation(
-      slot.value.animate(1).attr({
-        fill: canvasTheme.ink,
-        'fill-opacity': slot.isTombstone ? TOMBSTONE_TEXT_OPACITY : 1,
-      })
-    );
   }
 
-  private movePointer(nextActive: number | null, nextColor: string | null): void {
+  private applyPointerTransition(transition: PointerTransition): void {
     const { pointer } = this.view;
-    if (nextActive === null || nextColor === null) {
-      if (this.activeSlot !== null) this.hideImmediate(pointer);
-      return;
+    switch (transition.kind) {
+      case 'none':
+        return;
+      case 'hide':
+        this.hideImmediate(pointer);
+        return;
+      case 'appear':
+      case 'snap':
+        this.addSequenceAnimation(pointer.animate(1).plot(pointerPoints(transition.index)));
+        this.addSequenceAnimation(
+          pointer.animate(1).attr({ fill: colorForRole(transition.role), opacity: 1 })
+        );
+        return;
+      case 'recolor':
+        this.addSequenceAnimation(pointer.animate(1).attr({ fill: colorForRole(transition.role) }));
+        return;
+      case 'slide':
+        this.addSequenceAnimation(pointer.animate(SLIDE_MS).plot(pointerPoints(transition.index)));
+        if (transition.colorChanged) {
+          this.addSequenceAnimation(
+            pointer.animate(1).attr({ fill: colorForRole(transition.role) })
+          );
+        }
+        return;
+      default:
+        transition satisfies never;
     }
-    if (this.activeSlot === null) {
-      this.addSequenceAnimation(pointer.animate(1).plot(pointerPoints(nextActive)));
-      this.addSequenceAnimation(pointer.animate(1).attr({ fill: nextColor, opacity: 1 }));
-      return;
-    }
-    if (nextActive === this.activeSlot) {
-      if (nextColor !== this.activeColor) {
-        this.addSequenceAnimation(pointer.animate(1).attr({ fill: nextColor }));
-      }
-      return;
-    }
-    if (nextActive === this.activeSlot + 1) {
-      this.addSequenceAnimation(pointer.animate(SLIDE_MS).plot(pointerPoints(nextActive)));
-      if (nextColor !== this.activeColor) {
-        this.addSequenceAnimation(pointer.animate(1).attr({ fill: nextColor }));
-      }
-      return;
-    }
-    this.addSequenceAnimation(pointer.animate(1).plot(pointerPoints(nextActive)));
-    this.addSequenceAnimation(pointer.animate(1).attr({ fill: nextColor, opacity: 1 }));
   }
 
   private replaceValue(index: number, slot: HashSlot): void {
     const view = this.view.slots[index];
-    view.isTombstone = slot.kind === 'tombstone';
+    view.slotKind = slot.kind;
     const next = addValueText(view.group, index, slot, true);
     this.hideImmediate(view.value);
     this.fade(next, 1);
     view.value = next;
   }
 
-  private changeSlot(step: HashStep): boolean {
+  private changeSlot(step: HashStep): SlotMutation {
     if (step.kind === 'place') {
       this.replaceValue(step.index, { kind: 'occupied', key: step.key });
       if (step.replacedTombstone) this.setTombstoneBorder(step.index, false);
-      return true;
+      return { status: 'replaced', index: step.index };
     }
     if (step.kind === 'markTombstone') {
       this.replaceValue(step.index, { kind: 'tombstone' });
       this.setTombstoneBorder(step.index, true);
-      return true;
+      return { status: 'replaced', index: step.index };
     }
-    return false;
+    return { status: 'none' };
   }
 
   private setTombstoneBorder(index: number, tombstone: boolean): void {

@@ -65,6 +65,49 @@ export const initialSnapshot: VisualiserSnapshot = {
 /** Picks the random data a topic starts with, or returns undefined to use the engine's own. */
 export type InitialDataSource = (topicTitle: string) => number[] | undefined;
 
+export type InitialContent =
+  | { kind: 'random' }
+  | { kind: 'values'; values: number[] }
+  | { kind: 'state'; state: unknown };
+
+export type RunStart = { status: 'none' } | { status: 'captured'; state: unknown };
+
+export type TickerState =
+  | { status: 'sleeping' }
+  | { status: 'running'; frame: number; idleFrames: number };
+
+export const normalizeInitial = (initial?: InitialContent | number[]): InitialContent => {
+  if (initial === undefined) return { kind: 'random' };
+  if (Array.isArray(initial)) return { kind: 'values', values: initial };
+  return initial;
+};
+
+/** Restores initial state, loads values, or generates random values for `topicTitle`. */
+export const applyInitialContent = (
+  controller: VisualiserController,
+  topicTitle: string | null,
+  initial?: InitialContent | number[],
+  getInitialData?: InitialDataSource
+): void => {
+  const content = normalizeInitial(initial);
+  switch (content.kind) {
+    case 'state':
+      controller.restoreState(content.state);
+      return;
+    case 'values':
+      controller.loadData(content.values);
+      return;
+    case 'random': {
+      const data = topicTitle ? getInitialData?.(topicTitle) : undefined;
+      if (data) controller.loadData(data);
+      else controller.generateDataStructure();
+      return;
+    }
+    default:
+      content satisfies never;
+  }
+};
+
 /** What the snapshot shows of `controller` at its current time. */
 export const sampleOf = (
   controller: VisualiserController,
