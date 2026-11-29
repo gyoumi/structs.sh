@@ -1,4 +1,4 @@
-import type { HashSlot, HashStep } from '@/Services/challenges/challenges';
+import type { HashSlot, HashStep } from '@/Services/crumbs/crumbs';
 import { isWrapProbe } from './bannerText';
 
 export type HighlightRole = 'probe' | 'success' | 'danger';

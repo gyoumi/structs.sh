@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { HashSlot } from '@/Services/challenges/challenges';
+import type { HashSlot } from '@/Services/crumbs/crumbs';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import {
@@ -31,7 +31,7 @@ import GraphicalHashTable from './data-structure/GraphicalHashTable';
 import { deleteCodeSnippet, insertCodeSnippet, searchCodeSnippet } from './util/codeSnippets';
 import { SLIDE_MS, pointerPoints, slotCentreX } from './util/layout';
 
-/** GraphicalHashTable's state API and its static drawing. Needs `pnpm run challenges` first. */
+/** GraphicalHashTable's state API and its static drawing. Needs `pnpm run crumbs` first. */
 
 setUpHashTableEnvironment();
 

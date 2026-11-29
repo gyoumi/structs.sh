@@ -1,5 +1,5 @@
 import { Runner, type Element } from '@svgdotjs/svg.js';
-import type { HashOp, HashSlot, HashStep } from '@/Services/challenges/challenges';
+import type { HashOp, HashSlot, HashStep } from '@/Services/crumbs/crumbs';
 import AnimationProducer, { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import {

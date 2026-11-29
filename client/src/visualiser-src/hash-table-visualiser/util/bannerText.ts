@@ -1,4 +1,4 @@
-import type { HashSlot, HashStep } from '@/Services/challenges/challenges';
+import type { HashSlot, HashStep } from '@/Services/crumbs/crumbs';
 import { HASH_TABLE_CAPACITY } from './shareEncoding';
 
 const SEPARATOR = ' · ';

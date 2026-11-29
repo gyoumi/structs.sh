@@ -33,6 +33,7 @@
   --nav-bg: #ffffff;
   --art-ink: #1f1d5c;
   --art-fill: var(--sky);
+  --tile-fill: var(--sky);
   --art-chosen-fill: #ffffff;
   --art-accent: var(--sand);
   --sponsor-band: #1c1a5e;
@@ -54,6 +55,7 @@
   --nav-bg: #1d1b4a;
   --art-ink: #eef0ff;
   --art-fill: #34318f;
+  --tile-fill: #34318f;
   --art-chosen-fill: #4a46b5;
   --art-accent: var(--sand);
   --sponsor-band: #171538;

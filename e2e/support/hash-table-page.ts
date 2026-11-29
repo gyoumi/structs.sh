@@ -38,7 +38,7 @@ export const describeSlots = (slots: DrawnSlot[]): string =>
 export const keysOf = (slots: DrawnSlot[]): number[] =>
   slots.filter((slot) => slot.kind === 'occupied').map((slot) => Number(slot.value));
 
-const CHALLENGES_WASM = /challenges[^/]*\.wasm(\?.*)?$/;
+const CRUMBS_WASM = /crumbs[^/]*\.wasm(\?.*)?$/;
 
 /**
  * Reads the hash table visualiser's drawing (the `data-hash-*` markup promised in
@@ -203,16 +203,16 @@ export class HashTablePage {
   // ------------------------------------------------------------ wasm loading
 
   /**
-   * Answers the next request for challenges.wasm with a 500, then lets later ones through.
+   * Answers the next request for crumbs.wasm with a 500, then lets later ones through.
    * Returns a reader of how many requests were failed, so a test can check the failure was served.
    */
-  async failChallengesWasmOnce(): Promise<() => number> {
+  async failCrumbsWasmOnce(): Promise<() => number> {
     let failed = 0;
     await this.page.route(
-      CHALLENGES_WASM,
+      CRUMBS_WASM,
       async (route: Route) => {
         failed += 1;
-        await route.fulfill({ status: 500, contentType: 'text/plain', body: 'challenges.wasm unavailable (e2e)' });
+        await route.fulfill({ status: 500, contentType: 'text/plain', body: 'crumbs.wasm unavailable (e2e)' });
       },
       { times: 1 },
     );
@@ -220,11 +220,11 @@ export class HashTablePage {
   }
 
   /**
-   * Holds the next request for challenges.wasm until the returned function is called, so a test
+   * Holds the next request for crumbs.wasm until the returned function is called, so a test
    * can see the page while the wasm build is still loading. Calling the returned function releases
    * the request and resolves once the browser has downloaded and instantiated the wasm module.
    */
-  async holdChallengesWasm(): Promise<() => Promise<void>> {
+  async holdCrumbsWasm(): Promise<() => Promise<void>> {
     let release = () => {};
     const released = new Promise<void>((resolve) => {
       release = resolve;
@@ -240,9 +240,9 @@ export class HashTablePage {
           return result;
         })) as typeof WebAssembly.instantiate;
     });
-    const responsePromise = this.page.waitForResponse(CHALLENGES_WASM);
+    const responsePromise = this.page.waitForResponse(CRUMBS_WASM);
     await this.page.route(
-      CHALLENGES_WASM,
+      CRUMBS_WASM,
       async (route: Route) => {
         await released;
         await route.continue();
@@ -258,7 +258,7 @@ export class HashTablePage {
             this.page.evaluate(
               () => (window as unknown as { __wasmInstantiated?: () => number }).__wasmInstantiated?.() ?? 0,
             ),
-          { message: 'challenges.wasm should finish WebAssembly.instantiate after the held request is released' },
+          { message: 'crumbs.wasm should finish WebAssembly.instantiate after the held request is released' },
         )
         .toBeGreaterThan(0);
     };

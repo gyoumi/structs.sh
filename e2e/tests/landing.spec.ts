@@ -1,4 +1,4 @@
-import { DAILY_12 } from '../support/daily-fixtures';
+import { CRUMBS_12 } from '../support/crumbs-fixtures';
 import type { LandingPage } from '../support/landing-page';
 import { test, expect } from '../support/test';
 import { topicTitles, type TopicSlug } from '../support/topics';
@@ -35,16 +35,16 @@ test.describe('landing page', () => {
       message: 'Clicking Debugger in the landing Main navbar should go to /debugger',
     },
     {
-      name: 'opens the daily challenge from the navbar',
-      open: (landingPage: LandingPage) => landingPage.openDailyFromNav(),
-      url: /\/daily$/,
-      message: 'Clicking "Daily" in the landing Main navbar should go to /daily',
+      name: 'opens crumbs from the navbar',
+      open: (landingPage: LandingPage) => landingPage.openCrumbsFromNav(),
+      url: /\/crumbs$/,
+      message: 'Clicking "Crumbs" in the landing Main navbar should go to /crumbs',
     },
     {
-      name: 'opens the daily challenge from the hero',
-      open: (landingPage: LandingPage) => landingPage.openDailyFromHero(),
-      url: /\/daily$/,
-      message: 'Clicking "Play today\'s challenge" in the landing hero should go to /daily',
+      name: 'opens crumbs from the hero',
+      open: (landingPage: LandingPage) => landingPage.openCrumbsFromHero(),
+      url: /\/crumbs$/,
+      message: 'Clicking "Play today’s crumb" in the landing hero should go to /crumbs',
     },
   ];
   for (const { name, open, url, message } of entryPoints) {
@@ -55,47 +55,68 @@ test.describe('landing page', () => {
     });
   }
 
-  test('introduces the daily challenge, opens it, and returns with Go back', async ({ landingPage, dailyPage, page }) => {
-    await dailyPage.serve(DAILY_12.challenge);
+  test('introduces Structs CRUMBS, opens it, and returns with Go back', async ({ landingPage, crumbsPage, page }) => {
+    await crumbsPage.serve(CRUMBS_12.crumb);
     await landingPage.open();
-    await landingPage.expectDailyPromoInfo();
-    await landingPage.openDailyFromPromo();
+    await landingPage.expectCrumbsPromoInfo();
+    await landingPage.openCrumbsFromPromo();
     await expect(
       page,
-      'Clicking "Play today\'s challenge" in the landing Daily challenge section should go to /daily',
-    ).toHaveURL(/\/daily$/);
-    await dailyPage.goBack();
-    await expect(page, '/daily (opened from /): clicking "Go back" should return to /').toHaveURL(/\/$/);
+      'Clicking "Play today’s crumb" in the landing Structs CRUMBS section should go to /crumbs',
+    ).toHaveURL(/\/crumbs$/);
+    await crumbsPage.goBack();
+    await expect(page, '/crumbs (opened from /): clicking "Go back" should return to /').toHaveURL(/\/$/);
   });
 
-  test('returns from /daily to the previous visualiser page or home on desktop and phone without overflow', async ({
+  test('the Structs CRUMBS heading shows "Structs" then the tiles C R U M B S on one line on desktop', async ({ landingPage, page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await landingPage.open();
+    await landingPage.expectCrumbsPromoInfo();
+    expect(
+      await landingPage.crumbsTileProblems({ sameLine: true }),
+      '/ at 1280x800: problems with the "Structs CRUMBS" h2 tiles (expected none)',
+    ).toEqual([]);
+  });
+
+  test('on a phone the Structs CRUMBS tiles stay inside the viewport and off the text', async ({ landingPage, page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await landingPage.open();
+    await landingPage.expectCrumbsPromoInfo();
+    expect(
+      await landingPage.crumbsTileProblems(),
+      '/ at 390x844: problems with the "Structs CRUMBS" h2 tiles (expected none)',
+    ).toEqual([]);
+    await landingPage.expectNoHorizontalOverflow('/ at 390x844, Structs CRUMBS band');
+  });
+
+  test('returns from /crumbs to the previous visualiser page or home on desktop and phone without overflow', async ({
     landingPage,
     visualiser,
-    dailyPage,
+    crumbsPage,
     page,
   }) => {
-    await dailyPage.serve(DAILY_12.challenge);
+    await crumbsPage.serve(CRUMBS_12.crumb);
     await visualiser.open('avl-trees');
-    await visualiser.openDaily();
-    await dailyPage.goBack();
+    await visualiser.openCrumbs();
+    await crumbsPage.goBack();
     await expect(
       page,
-      '/daily (opened from /visualiser/avl-trees): clicking "Go back" should return to /visualiser/avl-trees',
+      '/crumbs (opened from /visualiser/avl-trees): clicking "Go back" should return to /visualiser/avl-trees',
     ).toHaveURL(/\/visualiser\/avl-trees$/);
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await dailyPage.open();
-    await landingPage.expectNoHorizontalOverflow('/daily at 390x844');
-    await dailyPage.goHome();
-    await expect(page, '/daily (390x844): clicking the structs.sh home logo should go to /').toHaveURL(/\/$/);
+    await crumbsPage.open();
+    await landingPage.expectNoHorizontalOverflow('/crumbs at 390x844');
+    await crumbsPage.goHome();
+    await expect(page, '/crumbs (390x844): clicking the structs.sh home logo should go to /').toHaveURL(/\/$/);
     await landingPage.expectNoHorizontalOverflow('/ at 390x844');
   });
 
-  test('Go back on a direct /daily visit falls back to the landing page', async ({ dailyPage, page }) => {
-    await dailyPage.serve(DAILY_12.challenge);
-    await dailyPage.open();
-    await dailyPage.goBack();
-    await expect(page, '/daily (opened directly with no prior in-app page): clicking "Go back" should go to /').toHaveURL(
+  test('Go back on a direct /crumbs visit falls back to the landing page', async ({ crumbsPage, page }) => {
+    await crumbsPage.serve(CRUMBS_12.crumb);
+    await crumbsPage.open();
+    await crumbsPage.goBack();
+    await expect(page, '/crumbs (opened directly with no prior in-app page): clicking "Go back" should go to /').toHaveURL(
       /\/$/,
     );
   });

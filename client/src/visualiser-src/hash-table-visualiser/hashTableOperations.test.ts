@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HashOp, HashRunResult, HashSlot } from '@/Services/challenges/challenges';
+import type { HashOp, HashRunResult, HashSlot } from '@/Services/crumbs/crumbs';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import { canvasTheme, setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import GraphicalDataStructureFactory from '@/visualiser-src/common/GraphicalDataStructureFactory';
@@ -36,7 +36,7 @@ import GraphicalHashTable from './data-structure/GraphicalHashTable';
 import { FADE_MS } from './util/layout';
 import { deleteCodeSnippet, insertCodeSnippet, searchCodeSnippet } from './util/codeSnippets';
 
-/** GraphicalHashTable operations played through VisualiserController. Needs `pnpm run challenges` first. */
+/** GraphicalHashTable operations played through VisualiserController. Needs `pnpm run crumbs` first. */
 
 setUpHashTableEnvironment();
 
