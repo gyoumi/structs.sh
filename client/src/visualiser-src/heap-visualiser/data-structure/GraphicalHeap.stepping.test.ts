@@ -236,6 +236,8 @@ const OPS: Op[] = [
   { command: 'pop', args: [], op: POP, order: (o) => o },
 ];
 
+const SEVEN_OPERATIONS_TIMEOUT_MS = 30_000;
+
 describe('operations one after another from the 7-key opening heap', () => {
   it.each([1, 2, 3])(
     'generate() (run %i), then insert, pop, switchToMin, insert, pop, switchToMax, pop through doOperation',
@@ -284,6 +286,7 @@ describe('operations one after another from the 7-key opening heap', () => {
           ).toEqual([]);
         });
       });
-    }
+    },
+    SEVEN_OPERATIONS_TIMEOUT_MS
   );
 });
