@@ -15,7 +15,9 @@ export type { StepReading } from './crumbs-stepping';
 
 const ABOUT_BUTTON = 'About Structs CRUMBS';
 const ABOUT_ACRONYM = 'Structs CRUMBS stands for Coding Riddles Using/Manipulating Basic Structures.';
-const ABOUT_DAILY = 'A new crumb every day: set up an algorithm’s input to meet the goal, then watch it run. Three tries, best one counts.';
+const ABOUT_DAILY = 'A new algorithm puzzle every day.';
+/** The start of the tooltip's old, longer second line, which must no longer appear anywhere on the page. */
+const ABOUT_OLD_DAILY = 'A new crumb every day';
 
 const HOME_LINK = 'structs.sh home';
 const HEADER_LABEL = 'CRUMBS';
@@ -765,6 +767,26 @@ export class CrumbsPage {
         `${context}: no element reading exactly "${this.aboutText[which]}" should be visible anywhere on the page until the tooltip opens. ${await this.describeAbout()}`,
       ).toBeHidden();
     }
+  }
+
+  /**
+   * Asserts the old, longer second line (starting "A new crumb every day") is nowhere in the page's
+   * text, visible or hidden, naming the elements that hold it when it is.
+   */
+  async expectOldDailySentenceAbsent(context: string): Promise<void> {
+    const holders = await this.page
+      .getByText(ABOUT_OLD_DAILY)
+      .evaluateAll((els) =>
+        els.map(
+          (el) =>
+            `<${el.tagName.toLowerCase()}> "${(el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 120)}" (${el.checkVisibility() ? 'visible' : 'hidden'})`,
+        ),
+      );
+    expect(
+      holders,
+      `${context}: the tooltip's old second line ("${ABOUT_OLD_DAILY}: set up an algorithm’s input… Three tries, best one counts.") ` +
+        `was replaced by "${ABOUT_DAILY}", so no element on the page should contain "${ABOUT_OLD_DAILY}"; these do`,
+    ).toEqual([]);
   }
 
   /** Which characters of the tooltip's acronym sentence are drawn bold, read from each character's computed font-weight. */

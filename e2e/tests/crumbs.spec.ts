@@ -23,7 +23,7 @@ const ABOUT_DESCRIPTION = (() => {
   const loose = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&').replace(/ /g, '\\s+');
   return new RegExp(
     `${loose('Structs CRUMBS stands for Coding Riddles Using/Manipulating Basic Structures.')}\\s*` +
-      `${loose('A new crumb every day: set up an algorithm’s input to meet the goal, then watch it run. Three tries, best one counts.')}`,
+      `${loose('A new algorithm puzzle every day.')}`,
   );
 })();
 
@@ -159,6 +159,7 @@ test.describe('crumbs game', () => {
 
       await crumbsPage.expectAboutTooltipClosed(ctx);
       await crumbsPage.expectAboutTextNowhere(ctx);
+      await crumbsPage.expectOldDailySentenceAbsent(ctx);
     });
 
     test('resting the pointer on About Structs CRUMBS opens a tooltip with the initials in bold, without moving the title, and moving away closes it', async ({
@@ -178,6 +179,7 @@ test.describe('crumbs game', () => {
       ).toBeLessThan(HOVER_OPEN_LIMIT_MS);
 
       await crumbsPage.expectAboutTooltipOpen(openCtx);
+      await crumbsPage.expectOldDailySentenceAbsent(openCtx);
       const acronym = await crumbsPage.aboutAcronymBold(openCtx);
       expect(
         acronym.bold,
@@ -549,6 +551,7 @@ test.describe('crumbs game', () => {
       await crumbsPage.tapAbout(ctx);
       const openCtx = `${ctx}, after tapping "${ABOUT_NAME}" once`;
       await crumbsPage.expectAboutTooltipOpen(openCtx);
+      await crumbsPage.expectOldDailySentenceAbsent(openCtx);
       await expect(crumbsPage.aboutButton(), `${openCtx}: the button's accessible name should stay`).toHaveAccessibleName(ABOUT_NAME);
       const at = await crumbsPage.aboutTooltipPlacement(openCtx);
       expectTooltipPlacement(at, openCtx);

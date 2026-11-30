@@ -23,10 +23,7 @@ export const AboutCrumbs = () => (
         Structs CRUMBS stands for <b>C</b>oding <b>R</b>iddles <b>U</b>sing/<b>M</b>anipulating{' '}
         <b>B</b>asic <b>S</b>tructures.
       </p>
-      <p>
-        A new crumb every day: set up an algorithm’s input to meet the goal, then watch it run.
-        Three tries, best one counts.
-      </p>
+      <p>A new algorithm puzzle every day.</p>
     </TooltipContent>
   </Tooltip>
 );

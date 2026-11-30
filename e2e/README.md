@@ -135,9 +135,9 @@ row doesn't hold it. It is 14-20px wide and tall, and has no
 `role="tooltip"` that holds one element reading exactly `Structs CRUMBS stands
 for Coding Riddles Using/Manipulating Basic Structures.`, in which only the six
 initials C R U M B S are drawn bold (font-weight 700 or more), and one reading
-exactly `A new crumb every day: set up an algorithm’s input to meet the goal,
-then watch it run. Three tries, best one counts.` The tooltip is closed on
-load. It opens within 450 ms of the mouse pointer resting on the button
+exactly `A new algorithm puzzle every day.` The old second line (`A new crumb
+every day: …`) appears nowhere on the page, on load or with the tooltip open.
+The tooltip is closed on load. It opens within 450 ms of the mouse pointer resting on the button
 (about 150 ms, not ui-sdk's 600 ms default) and closes when the pointer moves
 off the button and the tooltip. It opens when Tab gives the button keyboard
 focus, and closes on Escape (focus stays on the button) or when Tab moves focus
