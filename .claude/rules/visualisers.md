@@ -19,7 +19,7 @@ each element and each motion:
 | Sizes, strokes and text | `common/settings.ts` (`nodeStyle`, `textStyle`, `lineStyle`, `nodeWidth`) and `common/constants.ts` (`strokeWidth`, `nodeDiameter`, `markerLength`) |
 | Colours | `canvasTheme` tokens only |
 | Timing and easing | Whatever the reused part already does: svg.js's default `animate()` (400 ms), 400 ms node moves and edge fades, 500 ms `highlightNode` fades, 300 ms pointer moves, and sorting's instant `highlightItem`. No new duration constants |
-| The page | `Stage`, `Transport`, `Operations`, `DataActions`, `ZoomControls` and `CodePanel` as they are. The code panel's title names the operation ("Insert 23"), as it does for every visualiser |
+| The page | `Stage`, `Transport`, `Operations`, `DataActions`, `ZoomControls` and `CodePanel` as they are. Under the code panel's "Code" heading, the narration line names the operation ("Insert 23"), as it does for every visualiser |
 
 ## When a part doesn't quite fit
 
