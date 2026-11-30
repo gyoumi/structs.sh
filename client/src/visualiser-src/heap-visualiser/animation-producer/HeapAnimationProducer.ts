@@ -2,7 +2,7 @@ import { Ease, Element, Runner } from '@svgdotjs/svg.js';
 import BSTInsertAnimationProducer from '@/visualiser-src/binary-search-tree-visualiser/animation-producer/BSTInsertAnimationProducer';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
-import { unionBounds } from '@/visualiser/stageBounds';
+import { unionBounds } from '@/visualiser-src/common/bounds';
 import {
   addBlockRunners,
   highlightItemRunners,
@@ -64,6 +64,7 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
   public finishSequence(isTimestamped: boolean = true): void {
     super.finishSequence(isTimestamped);
     this.sequenceBounds = null;
+    this.setTargetBounds(null);
   }
 
   /** Adds `runners` to the current sequence. */

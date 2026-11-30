@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
+import { SVG } from '@svgdotjs/svg.js';
 import {
   FIFTEEN,
   SEVEN,
@@ -12,6 +13,7 @@ import {
   show,
 } from '@/test/heapScene';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
+import { getCanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import { barsOffset, stepBounds } from '../util/layout';
 import { drawHeap } from '../data-structure/heapScene';
 import HeapAnimationProducer from './HeapAnimationProducer';
@@ -41,6 +43,12 @@ const swap = (a: number, b: number): Step => ({
   run: (p, s) => p.swapKeys(s, a, b),
 });
 const lastToRoot: Step = { what: 'moveLastToRoot', run: (p, s) => p.moveLastToRoot(s) };
+const clear: Step = { what: 'clearForRebuild', run: (p, s) => p.clearForRebuild(s) };
+/** A step that calls no heap method: one 400 ms hold on the canvas, as a code-only step in 2c. */
+const hold: Step = {
+  what: 'only a hold runner, addSequenceAnimation(canvas.animate())',
+  run: (p) => p.addSequenceAnimation(SVG(getCanvasTarget().canvas).animate()),
+};
 
 /** Draws `start` and plays each group of steps as one sequence, ended by finishSequence(). */
 const sequences = (start: number[], groups: Step[][]) => {
@@ -157,4 +165,46 @@ describe('the next sequence starts afresh', () => {
       ).toEqual(fixed(stepBounds(count)));
     }
   );
+});
+
+describe('a sequence that calls no heap method publishes no bounds', () => {
+  it.each(
+    [
+      { start: SEVEN, first: [lastToRoot] },
+      { start: SEVEN, first: [lastToRoot, light(0, 'accent')] },
+      { start: [50], first: [append(30)] },
+      { start: [] as number[], first: [append(42)] },
+      { start: SEVEN, first: [append(5), light(7, 'accent')] },
+      { start: SEVEN, first: [clear] },
+      { start: SEVEN, first: [light(1, 'accent')] },
+      { start: SEVEN, first: [swap(1, 3)] },
+    ].map((c) => ({ ...c, firstWhat: c.first.map((step) => step.what).join(', ') }))
+  )('a hold-only sequence after [$firstWhat] on $start.length keys', ({ start, first }) => {
+    const { producer, story } = sequences(start, [first, [hold]]);
+    const label = story(1);
+    const bounds = producer.allRunners[1]?.bounds;
+    expect(
+      producer.allRunners.length,
+      `${label}: want 2 published steps (the hold runner makes the second one)`
+    ).toBe(2);
+    expect(
+      bounds ?? null,
+      `${label} = ${boxText(bounds)} should be null: no heap method ran in it, so it must not repeat sequence 1's bounds ${boxText(producer.allRunners[0]?.bounds)}`
+    ).toBeNull();
+  });
+
+  it('a hold-only first sequence publishes null', () => {
+    const { producer, story } = sequences(SEVEN, [[hold]]);
+    const bounds = producer.allRunners[0]?.bounds;
+    expect(bounds ?? null, `${story(0)} = ${boxText(bounds)} should be null`).toBeNull();
+  });
+
+  it('a heap method after a hold-only sequence publishes its own bounds again', () => {
+    const { producer, story } = sequences(SEVEN, [[lastToRoot], [hold], [light(0, 'accent')]]);
+    const bounds = producer.allRunners[2]?.bounds;
+    expect(
+      outsideProblems(story(2), bounds, { 'stepBounds(6)': stepBounds(6) as DrawingBounds }),
+      `${story(2)} = ${boxText(bounds)} should frame the 6-key resting drawing; misses`
+    ).toEqual([]);
+  });
 });
