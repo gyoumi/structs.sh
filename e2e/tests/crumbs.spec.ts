@@ -1,13 +1,85 @@
 import { test, expect } from '../support/test';
 import { CRUMBS_7, CRUMBS_12 } from '../support/crumbs-fixtures';
 import type { DatedCrumb } from '../support/crumbs-history';
-import { showBox, sidewaysOutside } from '../support/page-fit';
+import type { AboutTooltipPlacement, HeaderLayout } from '../support/crumbs-page';
+import { showBox, sidewaysOutside, type Box } from '../support/page-fit';
 
 // Rules, swapping, keyboard and layout checks. Running a try (playback,
 // stepping, scoring, tries and the share text) is in crumbs-run.spec.ts.
 
 const fmt = (values: readonly number[]) => `[${values.join(', ')}]`;
 const RULES_SENTENCE = 'Swap the numbers to make as many comparisons as possible.';
+
+const DESKTOP = { width: 1280, height: 800 };
+const DESKTOP_SIZE = '1280x800';
+const PHONE_SIZE = '390x844';
+const ABOUT_NAME = 'About Structs CRUMBS';
+const CRUMB_12_TITLE = 'Make quicksort sweat';
+/** The tooltip should open about 150ms after the pointer rests; ui-sdk's default is 600ms. */
+const HOVER_OPEN_LIMIT_MS = 450;
+
+/** Matches an accessible description that contains both tooltip sentences, in order, whatever the whitespace. */
+const ABOUT_DESCRIPTION = (() => {
+  const loose = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&').replace(/ /g, '\\s+');
+  return new RegExp(
+    `${loose('Structs CRUMBS stands for Coding Riddles Using/Manipulating Basic Structures.')}\\s*` +
+      `${loose('A new crumb every day: set up an algorithm’s input to meet the goal, then watch it run. Three tries, best one counts.')}`,
+  );
+})();
+
+/** The open tooltip sits below the info button, fully inside the viewport, and is at most about 20rem wide (up to 22rem with padding and border). */
+function expectTooltipPlacement(at: AboutTooltipPlacement, context: string): void {
+  expect(
+    at.tooltip.top,
+    `${context}: the tooltip ${showBox(at.tooltip)} should sit below the info button ${showBox(at.button)}, so its top >= the button's bottom ${Math.round(at.button.bottom)}`,
+  ).toBeGreaterThanOrEqual(at.button.bottom - 1);
+  const outside = [...sidewaysOutside('the tooltip', at.tooltip, at.viewportWidth)];
+  if (at.tooltip.top < -1) outside.push(`the tooltip at ${showBox(at.tooltip)} starts above the viewport (y < 0)`);
+  if (at.tooltip.bottom > at.viewportHeight + 1) {
+    outside.push(`the tooltip at ${showBox(at.tooltip)} ends below the ${at.viewportHeight}px viewport's bottom edge`);
+  }
+  expect(outside, `${context}: parts of the tooltip outside the ${at.viewportWidth}x${at.viewportHeight} viewport; expected none`).toEqual([]);
+  const width = at.tooltip.right - at.tooltip.left;
+  const limit = 22 * at.rem;
+  expect(
+    width,
+    `${context}: the tooltip ${showBox(at.tooltip)} should be narrow enough to read, about 20rem (${20 * at.rem}px) at most; ` +
+      `got ${width.toFixed(1)}px wide including padding and border, allowed up to 22rem (${limit}px)`,
+  ).toBeLessThanOrEqual(limit);
+}
+
+/** What the tooltip's background luminance should be in each theme: light surface or dark surface. */
+const THEME_SURFACE = {
+  light: { rule: '> 0.6', ok: (lum: number) => lum > 0.6 },
+  dark: { rule: '< 0.2', ok: (lum: number) => lum < 0.2 },
+} as const;
+
+/** One sentence per pair of labelled boxes drawn on top of each other (allowing 1px), or []. */
+function overlapping(parts: [string, Box][]): string[] {
+  const overlaps: string[] = [];
+  parts.forEach(([a, boxA], i) => {
+    for (const [b, boxB] of parts.slice(i + 1)) {
+      const apart =
+        boxA.right <= boxB.left + 1 || boxB.right <= boxA.left + 1 || boxA.bottom <= boxB.top + 1 || boxB.bottom <= boxA.top + 1;
+      if (!apart) overlaps.push(`${a} ${showBox(boxA)} overlaps ${b} ${showBox(boxB)}`);
+    }
+  });
+  return overlaps;
+}
+
+/** "CRUMBS" sits right after the home link, on the same row. */
+function expectLabelAfterLink(at: HeaderLayout, context: string): void {
+  const gap = at.label.left - at.link.right;
+  expect(
+    gap >= -1 && gap <= 20,
+    `${context}: "CRUMBS" ${showBox(at.label)} should start right after the structs.sh home link ${showBox(at.link)}, 0-20px to its right; the gap is ${gap.toFixed(1)}px`,
+  ).toBe(true);
+  const labelMiddle = (at.label.top + at.label.bottom) / 2;
+  expect(
+    labelMiddle >= at.link.top && labelMiddle <= at.link.bottom,
+    `${context}: "CRUMBS" ${showBox(at.label)} should be on the same row as the structs.sh home link ${showBox(at.link)} (its vertical middle y ${Math.round(labelMiddle)} inside the link's height)`,
+  ).toBe(true);
+}
 
 test.describe('crumbs game', () => {
   test('/crumbs is titled Structs CRUMBS and its eyebrow names the crumb', async ({ crumbsPage, crumbsHistory, page }) => {
@@ -26,99 +98,206 @@ test.describe('crumbs game', () => {
     expect(await crumbsPage.eyebrowText(ctx), `${ctx}: the line above the page heading`).toBe('Crumb #7 · Quicksort');
   });
 
-  test('the About Structs CRUMBS button opens the explanation under the eyebrow, with the initials in bold, and closes it again', async ({
-    crumbsPage,
-  }) => {
-    await crumbsPage.serve(CRUMBS_12.crumb);
-    await crumbsPage.open();
-    const ctx = `/crumbs at 1280x720 serving ${CRUMBS_12.name}`;
-    await crumbsPage.expectAboutButton(`${ctx}, on load`);
-    await expect(
-      crumbsPage.aboutButton(),
-      `${ctx}, on load: the "About Structs CRUMBS" button should have aria-expanded="false"`,
-    ).toHaveAttribute('aria-expanded', 'false');
-    for (const which of ['acronym', 'daily'] as const) {
-      await expect(
-        crumbsPage.aboutSentence(which),
-        `${ctx}, on load: the explanation "${crumbsPage.aboutText[which]}" should be hidden until the info button is pressed`,
-      ).toBeHidden();
-    }
+  test.describe('the About Structs CRUMBS tooltip', () => {
+    test.use({ viewport: DESKTOP });
 
-    await crumbsPage.toggleAbout('click', ctx);
-    const openCtx = `${ctx}, after clicking "About Structs CRUMBS"`;
-    await expect(crumbsPage.aboutButton(), `${openCtx}: the button should have aria-expanded="true"`).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    for (const which of ['acronym', 'daily'] as const) {
+    test('the About Structs CRUMBS button is a small round button after the eyebrow, not a panel toggle, and its tooltip is closed on load', async ({
+      crumbsPage,
+    }) => {
+      await crumbsPage.serve(CRUMBS_12.crumb);
+      await crumbsPage.open();
+      const ctx = `/crumbs at ${DESKTOP_SIZE} serving ${CRUMBS_12.name}, on load`;
+      await crumbsPage.expectAboutButton(ctx);
+      await expect(crumbsPage.aboutButton(), `${ctx}: the info button's accessible name`).toHaveAccessibleName(ABOUT_NAME);
       await expect(
-        crumbsPage.aboutSentence(which),
-        `${openCtx}: the explanation should show one element whose text reads exactly "${crumbsPage.aboutText[which]}"`,
-      ).toBeVisible();
-    }
-    const acronym = await crumbsPage.aboutAcronymBold(openCtx);
-    expect(
-      acronym.bold,
-      `${openCtx}: in "${crumbsPage.aboutText.acronym}", the characters drawn at font-weight >= 700, in order, should be exactly ` +
-        `"CRUMBS" (the initials of Coding Riddles Using/Manipulating Basic Structures, nothing else); got ${JSON.stringify(acronym.bold)}. ` +
-        `Computed weight per character: ${acronym.weights}`,
-    ).toBe('CRUMBS');
-    const at = await crumbsPage.aboutPlacement(openCtx);
-    expect(
-      at.button.bottom > at.eyebrow.top && at.button.top < at.eyebrow.bottom,
-      `${openCtx}: the info button ${showBox(at.button)} should sit beside the eyebrow line ${showBox(at.eyebrow)} (overlapping it vertically)`,
-    ).toBe(true);
-    expect(
-      at.explanation.top,
-      `${openCtx}: the explanation ${showBox(at.explanation)} should start below the eyebrow row ` +
-        `(eyebrow ${showBox(at.eyebrow)}, info button ${showBox(at.button)}); expected top >= ${Math.round(Math.max(at.eyebrow.bottom, at.button.bottom))}`,
-    ).toBeGreaterThanOrEqual(Math.max(at.eyebrow.bottom, at.button.bottom) - 1);
-    expect(
-      at.explanation.bottom,
-      `${openCtx}: the explanation ${showBox(at.explanation)} should end above the crumb's title ${showBox(at.title)}; expected bottom <= ${Math.round(at.title.top)}`,
-    ).toBeLessThanOrEqual(at.title.top + 1);
+        crumbsPage.aboutButton(),
+        `${ctx}: the info button no longer opens a panel, so it should have no aria-expanded attribute`,
+      ).not.toHaveAttribute('aria-expanded');
+      await expect(
+        crumbsPage.aboutButton(),
+        `${ctx}: the info button no longer opens a panel, so it should have no aria-controls attribute`,
+      ).not.toHaveAttribute('aria-controls');
 
-    await crumbsPage.toggleAbout('click', openCtx);
-    const closedCtx = `${ctx}, after clicking "About Structs CRUMBS" twice`;
-    await expect(crumbsPage.aboutButton(), `${closedCtx}: the button should have aria-expanded="false" again`).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    for (const which of ['acronym', 'daily'] as const) {
+      const at = await crumbsPage.aboutButtonPlacement(ctx);
+      const width = at.button.right - at.button.left;
+      const height = at.button.bottom - at.button.top;
+      expect(
+        width >= 14 && width <= 20 && height >= 14 && height <= 20,
+        `${ctx}: the info button ${showBox(at.button)} should be drawn 14-20px wide and 14-20px tall (an 18x18 circle); got ${width.toFixed(1)}x${height.toFixed(1)}px`,
+      ).toBe(true);
+      expect(
+        at.button.left,
+        `${ctx}: the info button ${showBox(at.button)} should come after the eyebrow line ${showBox(at.eyebrow)}, so its left edge >= the eyebrow's right edge ${Math.round(at.eyebrow.right)}`,
+      ).toBeGreaterThanOrEqual(at.eyebrow.right - 1);
+      const offCentre = Math.abs((at.button.top + at.button.bottom) / 2 - (at.eyebrow.top + at.eyebrow.bottom) / 2);
+      expect(
+        offCentre,
+        `${ctx}: the info button ${showBox(at.button)} should be vertically centred with the eyebrow line ${showBox(at.eyebrow)} on the same row; their centres are ${offCentre.toFixed(1)}px apart, expected <= 3px`,
+      ).toBeLessThanOrEqual(3);
+
+      await crumbsPage.expectAboutTooltipClosed(ctx);
+      await crumbsPage.expectAboutTextNowhere(ctx);
+    });
+
+    test('resting the pointer on About Structs CRUMBS opens a tooltip with the initials in bold, without moving the title, and moving away closes it', async ({
+      crumbsPage,
+    }) => {
+      await crumbsPage.serve(CRUMBS_12.crumb);
+      await crumbsPage.open();
+      const ctx = `/crumbs at ${DESKTOP_SIZE} serving ${CRUMBS_12.name}`;
+      const titleBefore = await crumbsPage.crumbTitleBox(`${ctx}, before hovering "${ABOUT_NAME}"`);
+
+      const openedAfter = await crumbsPage.hoverAboutUntilOpen(ctx);
+      const openCtx = `${ctx}, with the mouse pointer resting on "${ABOUT_NAME}"`;
+      expect(
+        openedAfter,
+        `${openCtx}: the tooltip should open about 150ms after the pointer comes to rest (not ui-sdk's 600ms default); it took ${openedAfter}ms from starting the hover, expected < ${HOVER_OPEN_LIMIT_MS}ms`,
+      ).toBeLessThan(HOVER_OPEN_LIMIT_MS);
+
+      await crumbsPage.expectAboutTooltipOpen(openCtx);
+      const acronym = await crumbsPage.aboutAcronymBold(openCtx);
+      expect(
+        acronym.bold,
+        `${openCtx}: in "${crumbsPage.aboutText.acronym}", the characters drawn at font-weight >= 700, in order, should be exactly ` +
+          `"CRUMBS" (the initials of Coding Riddles Using/Manipulating Basic Structures, nothing else); got ${JSON.stringify(acronym.bold)}. ` +
+          `Computed weight per character: ${acronym.weights}`,
+      ).toBe('CRUMBS');
       await expect(
-        crumbsPage.aboutSentence(which),
-        `${closedCtx}: the explanation "${crumbsPage.aboutText[which]}" should be hidden again`,
-      ).toBeHidden();
-    }
+        crumbsPage.aboutButton(),
+        `${openCtx}: while the tooltip is open, the button's accessible description should contain both of its sentences`,
+      ).toHaveAccessibleDescription(ABOUT_DESCRIPTION);
+      await expect(crumbsPage.aboutButton(), `${openCtx}: the button's accessible name should stay`).toHaveAccessibleName(ABOUT_NAME);
+
+      const titleAfter = await crumbsPage.crumbTitleBox(openCtx);
+      expect(
+        showBox(titleAfter),
+        `${openCtx}: the tooltip floats over the page, so opening it must not move the crumb's level-1 title; it was at ${showBox(titleBefore)} before`,
+      ).toBe(showBox(titleBefore));
+
+      const at = await crumbsPage.aboutTooltipPlacement(openCtx);
+      expectTooltipPlacement(at, openCtx);
+      await crumbsPage.expectNoHorizontalOverflow(openCtx);
+
+      await crumbsPage.moveMouseAwayFromAbout(openCtx);
+      await crumbsPage.expectAboutTooltipClosed(`${ctx}, after moving the mouse pointer off "${ABOUT_NAME}" and its tooltip to the left edge of the page`);
+    });
+
+    test('keyboard focus on About Structs CRUMBS opens its tooltip, Escape closes it, and moving focus away closes it', async ({
+      crumbsPage,
+    }) => {
+      await crumbsPage.serve(CRUMBS_12.crumb);
+      await crumbsPage.open();
+      const ctx = `/crumbs at ${DESKTOP_SIZE} serving ${CRUMBS_12.name}`;
+
+      await crumbsPage.tabToAbout(ctx);
+      const focusCtx = `${ctx}, after pressing Tab until "${ABOUT_NAME}" has keyboard focus`;
+      await crumbsPage.expectAboutTooltipOpen(focusCtx);
+      await expect(
+        crumbsPage.aboutButton(),
+        `${focusCtx}: while the tooltip is open, the button's accessible description should contain both of its sentences`,
+      ).toHaveAccessibleDescription(ABOUT_DESCRIPTION);
+      await expect(crumbsPage.aboutButton(), `${focusCtx}: the button's accessible name should stay`).toHaveAccessibleName(ABOUT_NAME);
+
+      await crumbsPage.pressKey('Escape');
+      const escapeCtx = `${focusCtx}, then pressing Escape`;
+      await crumbsPage.expectAboutTooltipClosed(escapeCtx);
+      await crumbsPage.expectAboutButtonFocused(`${escapeCtx}: Escape closes the tooltip but should leave focus on the button`);
+
+      await crumbsPage.pressKey('Shift+Tab');
+      await crumbsPage.pressKey('Tab');
+      const backCtx = `${escapeCtx}, then Shift+Tab and Tab to focus the button again`;
+      await crumbsPage.expectAboutButtonFocused(backCtx);
+      await crumbsPage.expectAboutTooltipOpen(backCtx);
+
+      await crumbsPage.pressKey('Tab');
+      const awayCtx = `${backCtx}, then Tab to move focus past it`;
+      await crumbsPage.expectAboutButtonNotFocused(awayCtx);
+      await crumbsPage.expectAboutTooltipClosed(awayCtx);
+    });
   });
 
-  test('the About Structs CRUMBS button opens and closes with Enter and with Space', async ({ crumbsPage }) => {
-    await crumbsPage.serve(CRUMBS_12.crumb);
-    await crumbsPage.open();
-    const ctx = `/crumbs at 1280x720 serving ${CRUMBS_12.name}`;
-    for (const key of ['Enter', 'Space'] as const) {
-      const onceCtx = `${ctx}: after focusing "About Structs CRUMBS" and pressing ${key} once`;
-      await crumbsPage.toggleAbout(key, onceCtx);
-      await expect(crumbsPage.aboutButton(), `${onceCtx}, the button should have aria-expanded="true"`).toHaveAttribute(
-        'aria-expanded',
-        'true',
-      );
-      await expect(
-        crumbsPage.aboutSentence('acronym'),
-        `${onceCtx}, the explanation "${crumbsPage.aboutText.acronym}" should be visible`,
-      ).toBeVisible();
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`the About Structs CRUMBS tooltip in ${scheme} mode`, () => {
+      test.use({ viewport: DESKTOP, colorScheme: scheme });
 
-      const twiceCtx = `${ctx}: after focusing "About Structs CRUMBS" and pressing ${key} twice`;
-      await crumbsPage.toggleAbout(key, twiceCtx);
-      await expect(crumbsPage.aboutButton(), `${twiceCtx}, the button should have aria-expanded="false"`).toHaveAttribute(
-        'aria-expanded',
-        'false',
+      test(`the open About Structs CRUMBS tooltip is opaque, readable and drawn in the ${scheme} theme`, async ({ crumbsPage }) => {
+        await crumbsPage.serve(CRUMBS_12.crumb);
+        await crumbsPage.open();
+        const ctx = `/crumbs at ${DESKTOP_SIZE} in ${scheme} mode (prefers-color-scheme: ${scheme}) serving ${CRUMBS_12.name}`;
+        await crumbsPage.hoverAboutUntilOpen(ctx);
+        const openCtx = `${ctx}, with the mouse pointer resting on "${ABOUT_NAME}"`;
+        const look = await crumbsPage.aboutTooltipColours(openCtx);
+        const seen = `background ${look.background}, text ${look.text}`;
+        expect(
+          look.backgroundAlpha,
+          `${openCtx}: the tooltip floats over the crumb title, so its background (the page's surface colour) should be opaque; got ${seen}`,
+        ).toBeGreaterThanOrEqual(0.95);
+        expect(
+          look.contrast,
+          `${openCtx}: the tooltip's text (ink) should contrast with its background (surface) by at least 4.5:1; got ${look.contrast.toFixed(2)}:1 for ${seen}`,
+        ).toBeGreaterThanOrEqual(4.5);
+        const want = THEME_SURFACE[scheme];
+        expect(
+          want.ok(look.backgroundLuminance),
+          `${openCtx}: in ${scheme} mode the tooltip should use the ${scheme} surface colour, so its background luminance should be ${want.rule}; got ${look.backgroundLuminance.toFixed(3)} for ${seen}`,
+        ).toBe(true);
+      });
+    });
+  }
+
+  test.describe('the /crumbs header', () => {
+    test.use({ viewport: DESKTOP });
+
+    test('the /crumbs header shows CRUMBS in bold right after the structs.sh home link, as plain text, with the pair centred', async ({
+      crumbsPage,
+    }) => {
+      await crumbsPage.serve(CRUMBS_12.crumb);
+      await crumbsPage.open();
+      const ctx = `/crumbs at ${DESKTOP_SIZE} serving ${CRUMBS_12.name}`;
+      await crumbsPage.expectHeaderCrumbsLabel(ctx);
+      await expect(crumbsPage.homeLink(), `${ctx}: the header's home link should keep the accessible name "structs.sh home"`).toHaveAccessibleName(
+        'structs.sh home',
       );
-      await expect(
-        crumbsPage.aboutSentence('acronym'),
-        `${twiceCtx}, the explanation "${crumbsPage.aboutText.acronym}" should be hidden`,
-      ).toBeHidden();
-    }
+      await expect(crumbsPage.brandWord(), `${ctx}: the home link should still show the word "structs.sh" at this width`).toBeVisible();
+      expect(
+        await crumbsPage.headerCrumbsLabelControl(ctx),
+        `${ctx}: "CRUMBS" should be plain text, not inside a link, button or other focusable control; it sits inside the control shown`,
+      ).toBeNull();
+
+      const at = await crumbsPage.headerLayout(ctx);
+      expectLabelAfterLink(at, ctx);
+      const pairCentre = (at.link.left + at.label.right) / 2;
+      const headerCentre = (at.header.left + at.header.right) / 2;
+      expect(
+        Math.abs(pairCentre - headerCentre),
+        `${ctx}: the home link and "CRUMBS" together (x ${Math.round(at.link.left)}..${Math.round(at.label.right)}) should be centred in the header ` +
+          `${showBox(at.header)}; their centre x ${Math.round(pairCentre)} is ${Math.abs(pairCentre - headerCentre).toFixed(1)}px from the header's centre x ${Math.round(headerCentre)}, expected <= 12px`,
+      ).toBeLessThanOrEqual(12);
+
+      const look = await crumbsPage.headerCrumbsLabelLook(ctx);
+      expect(
+        look.labelFontSize,
+        `${ctx}: "CRUMBS" should be the same font size as the structs.sh home link (${look.linkFontSize}px); got ${look.labelFontSize}px`,
+      ).toBeCloseTo(look.linkFontSize, 1);
+      expect(look.labelFontWeight, `${ctx}: "CRUMBS" should be bold (computed font-weight >= 700); got ${look.labelFontWeight}`).toBeGreaterThanOrEqual(
+        700,
+      );
+
+      expect(await crumbsPage.headerHeadings(), `${ctx}: "CRUMBS" isn't a heading, so the header should hold no headings`).toEqual([]);
+      expect(
+        await crumbsPage.levelOneHeadings(),
+        `${ctx}: the crumb's title should be the page's only level-1 heading`,
+      ).toEqual([CRUMB_12_TITLE]);
+    });
+
+    test('clicking CRUMBS in the /crumbs header stays on /crumbs', async ({ crumbsPage }) => {
+      await crumbsPage.serve(CRUMBS_12.crumb);
+      await crumbsPage.open();
+      const ctx = `/crumbs at ${DESKTOP_SIZE} serving ${CRUMBS_12.name}, after clicking "CRUMBS" in the header`;
+      await crumbsPage.clickHeaderCrumbsLabel(ctx);
+      expect(crumbsPage.currentPath(), `${ctx}: "CRUMBS" is plain text, so clicking it should leave the URL's path at /crumbs`).toBe('/crumbs');
+      await crumbsPage.expectStillOnCrumb(ctx);
+    });
   });
 
   test('the crumb shows its rules, goal and fixed values', async ({ crumbsPage }) => {
@@ -261,30 +440,59 @@ test.describe('crumbs game', () => {
       await crumbsPage.expectAccessibleStepComparison(ctx);
     });
 
-    test('the open About Structs CRUMBS explanation fits a phone without sideways scrolling', async ({ crumbsPage }) => {
+    test('tapping About Structs CRUMBS on a phone opens its tooltip inside the viewport, and tapping again closes it', async ({
+      crumbsPage,
+    }) => {
       await crumbsPage.serve(CRUMBS_12.crumb);
       await crumbsPage.open();
-      const ctx = `/crumbs at 390x844 touch serving ${CRUMBS_12.name}, after tapping "About Structs CRUMBS"`;
-      await crumbsPage.toggleAbout('click', ctx);
-      await expect(crumbsPage.aboutButton(), `${ctx}: the button should have aria-expanded="true"`).toHaveAttribute(
-        'aria-expanded',
-        'true',
+      const ctx = `/crumbs at ${PHONE_SIZE} touch serving ${CRUMBS_12.name}`;
+      await crumbsPage.expectAboutTooltipClosed(`${ctx}, on load`);
+
+      await crumbsPage.tapAbout(ctx);
+      const openCtx = `${ctx}, after tapping "${ABOUT_NAME}" once`;
+      await crumbsPage.expectAboutTooltipOpen(openCtx);
+      await expect(crumbsPage.aboutButton(), `${openCtx}: the button's accessible name should stay`).toHaveAccessibleName(ABOUT_NAME);
+      const at = await crumbsPage.aboutTooltipPlacement(openCtx);
+      expectTooltipPlacement(at, openCtx);
+      await crumbsPage.expectNoHorizontalOverflow(openCtx);
+
+      await crumbsPage.tapAbout(openCtx);
+      await crumbsPage.expectAboutTooltipClosed(`${ctx}, after tapping "${ABOUT_NAME}" a second time`);
+    });
+
+    test('the /crumbs header on a phone shows the logo and CRUMBS without the structs.sh word, with nothing overlapping', async ({
+      crumbsPage,
+    }) => {
+      await crumbsPage.serve(CRUMBS_12.crumb);
+      await crumbsPage.open();
+      const ctx = `/crumbs at ${PHONE_SIZE} touch serving ${CRUMBS_12.name}`;
+      await crumbsPage.expectHeaderCrumbsLabel(ctx);
+      await expect(
+        crumbsPage.brandWord(),
+        `${ctx}: at 520px wide and narrower the header hides the "structs.sh" word, showing only the logo and "CRUMBS"`,
+      ).toBeHidden();
+      await expect(crumbsPage.homeLink(), `${ctx}: the home link should keep the accessible name "structs.sh home"`).toHaveAccessibleName(
+        'structs.sh home',
       );
-      for (const which of ['acronym', 'daily'] as const) {
-        await expect(
-          crumbsPage.aboutSentence(which),
-          `${ctx}: the explanation should show one element whose text reads exactly "${crumbsPage.aboutText[which]}"`,
-        ).toBeVisible();
-      }
-      await crumbsPage.expectNoHorizontalOverflow(ctx);
-      const at = await crumbsPage.aboutPlacement(ctx);
+
+      const at = await crumbsPage.headerLayout(ctx);
+      expectLabelAfterLink(at, ctx);
+      const parts: [string, Box][] = [
+        ['"Go back"', at.back],
+        ['the logo link and "CRUMBS"', { left: at.link.left, top: Math.min(at.link.top, at.label.top), right: at.label.right, bottom: Math.max(at.link.bottom, at.label.bottom) }],
+        ['the "Dark mode" toggle', at.toggle],
+      ];
+      const overlaps = overlapping(parts);
+      expect(overlaps, `${ctx}: header parts drawn on top of each other; expected none`).toEqual([]);
       expect(
-        [
-          ...sidewaysOutside('the info button', at.button, at.viewportWidth),
-          ...sidewaysOutside('the explanation', at.explanation, at.viewportWidth),
-        ],
-        `${ctx}: parts of the info button and its explanation past the left or right edge of the viewport; expected none`,
+        parts.flatMap(([label, box]) => sidewaysOutside(label, box, at.viewportWidth)),
+        `${ctx}: header parts past the left or right edge of the viewport; expected none`,
       ).toEqual([]);
+      await crumbsPage.expectNoHorizontalOverflow(ctx);
+      expect(
+        await crumbsPage.levelOneHeadings(),
+        `${ctx}: the crumb's title should be the page's only level-1 heading`,
+      ).toEqual([CRUMB_12_TITLE]);
     });
 
     test('swapping works on a phone-sized screen', async ({ crumbsPage }) => {

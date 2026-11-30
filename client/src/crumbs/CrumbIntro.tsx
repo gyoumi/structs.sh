@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/react/tooltip';
 import { InfoIcon } from '@/ui/icons';
 import { Crumb, crumbTitle } from './crumb';
 import styles from './Crumbs.module.css';
@@ -57,8 +57,6 @@ const introFor = (crumb: Crumb): Intro => {
 /** The crumb's heading and rules, with the streak badge when a streak is running. */
 export const CrumbIntro = ({ crumb, streak }: { crumb: Crumb; streak?: number }) => {
   const { title, lede, rule } = introFor(crumb);
-  const [aboutOpen, setAboutOpen] = useState(false);
-  const aboutId = useId();
   return (
     <>
       <div className={styles.introHeader}>
@@ -67,31 +65,30 @@ export const CrumbIntro = ({ crumb, streak }: { crumb: Crumb; streak?: number })
             crumb.template
           )}`}
         </div>
-        <button
-          type="button"
-          className={styles.infoButton}
-          aria-label="About Structs CRUMBS"
-          aria-expanded={aboutOpen}
-          aria-controls={aboutId}
-          onClick={() => setAboutOpen((open) => !open)}
-        >
-          <InfoIcon size={16} />
-        </button>
+        <Tooltip delay={150} toggleable type="description">
+          <TooltipTrigger
+            render={
+              <button type="button" className={styles.infoButton} aria-label="About Structs CRUMBS">
+                <InfoIcon size={12} />
+              </button>
+            }
+          />
+          <TooltipContent className={styles.aboutTip} side="bottom" sideOffset={8}>
+            <p>
+              Structs CRUMBS stands for <b>C</b>oding <b>R</b>iddles <b>U</b>sing/<b>M</b>
+              anipulating <b>B</b>asic <b>S</b>tructures.
+            </p>
+            <p>
+              A new crumb every day: set up an algorithm’s input to meet the goal, then watch it
+              run. Three tries, best one counts.
+            </p>
+          </TooltipContent>
+        </Tooltip>
         {streak !== undefined && streak > 0 && (
           <output aria-label="Streak" className={styles.streakBadge}>
             {streak} {streak === 1 ? 'day' : 'days'} 🔥
           </output>
         )}
-      </div>
-      <div id={aboutId} className={styles.about} hidden={!aboutOpen}>
-        <p>
-          Structs CRUMBS stands for <b>C</b>oding <b>R</b>iddles <b>U</b>sing/<b>M</b>anipulating{' '}
-          <b>B</b>asic <b>S</b>tructures.
-        </p>
-        <p>
-          A new crumb every day: set up an algorithm’s input to meet the goal, then watch it run.
-          Three tries, best one counts.
-        </p>
       </div>
       <h1 className={styles.title}>{title}</h1>
       <section aria-label="Crumb rules" className={styles.rules}>

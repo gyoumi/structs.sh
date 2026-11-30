@@ -17,17 +17,57 @@ const ABOUT_BUTTON = 'About Structs CRUMBS';
 const ABOUT_ACRONYM = 'Structs CRUMBS stands for Coding Riddles Using/Manipulating Basic Structures.';
 const ABOUT_DAILY = 'A new crumb every day: set up an algorithm’s input to meet the goal, then watch it run. Three tries, best one counts.';
 
-/** Where the info button's parts are drawn on /crumbs, in viewport coordinates. */
-export type AboutPlacement = {
+const HOME_LINK = 'structs.sh home';
+const HEADER_LABEL = 'CRUMBS';
+
+/** Where the info button and its open tooltip are drawn on /crumbs, in viewport coordinates. */
+export type AboutTooltipPlacement = {
   viewportWidth: number;
+  viewportHeight: number;
+  /** One CSS rem in px (the root element's font size). */
+  rem: number;
   /** The `Crumb #… · …` line above the title. */
   eyebrow: Box;
   /** The `About Structs CRUMBS` button. */
   button: Box;
-  /** The box around both sentences of the open explanation. */
-  explanation: Box;
-  /** The crumb's level-1 title. */
-  title: Box;
+  /** The open `role="tooltip"` element. */
+  tooltip: Box;
+};
+
+/** The colours a reader sees in the open tooltip, read from computed styles. */
+export type AboutTooltipColours = {
+  /** The first background behind the acronym sentence that isn't fully transparent, inside the tooltip, as `rgb(…)`. */
+  background: string;
+  /** The acronym sentence's text colour, as `rgb(…)`. */
+  text: string;
+  /** The background's alpha, 0 (transparent) to 1 (opaque). */
+  backgroundAlpha: number;
+  /** The background's WCAG relative luminance, 0 (black) to 1 (white). */
+  backgroundLuminance: number;
+  /** The WCAG contrast ratio between the text and the background, 1 to 21. */
+  contrast: number;
+};
+
+/** Where the /crumbs header's parts are drawn, in viewport coordinates. */
+export type HeaderLayout = {
+  viewportWidth: number;
+  /** The whole header (the `banner` landmark). */
+  header: Box;
+  /** The `Go back` button. */
+  back: Box;
+  /** The `structs.sh home` link (logo, and the `structs.sh` word when it shows). */
+  link: Box;
+  /** The plain-text `CRUMBS` label after the link. */
+  label: Box;
+  /** The `Dark mode` theme toggle. */
+  toggle: Box;
+};
+
+/** The `CRUMBS` label's font next to the home link's. */
+export type HeaderLabelLook = {
+  labelFontSize: number;
+  labelFontWeight: number;
+  linkFontSize: number;
 };
 
 /**
@@ -71,8 +111,8 @@ export class CrumbsPage {
 
   /** Clicks the `structs.sh` home brand link in the /crumbs header. */
   async goHome(): Promise<void> {
-    const link = this.page.getByRole('link', { name: 'structs.sh home', exact: true });
-    await expect(link, '/crumbs header should contain a "structs.sh home" link').toBeVisible();
+    const link = this.homeLink();
+    await expect(link, `/crumbs header should contain a "${HOME_LINK}" link`).toBeVisible();
     await link.click();
   }
 
@@ -83,7 +123,7 @@ export class CrumbsPage {
    * `Crumb #<number> · <date> · <template title>`, the date only when the crumb has one).
    */
   async eyebrowText(context: string): Promise<string> {
-    const eyebrow = this.page.getByText(/^\s*(Crumb|Crumbs|Daily) #\d+ · /).first();
+    const eyebrow = this.eyebrow();
     await expect(
       eyebrow,
       `${context}: the line above the page heading should start "Crumb #" followed by the crumb's number and " · "`,
@@ -319,7 +359,7 @@ export class CrumbsPage {
     await this.page.keyboard.press(key);
   }
 
-  async pressKey(key: 'ArrowLeft' | 'ArrowRight' | 'Enter' | 'Space' | 'Escape' | 'Tab'): Promise<void> {
+  async pressKey(key: 'ArrowLeft' | 'ArrowRight' | 'Enter' | 'Space' | 'Escape' | 'Tab' | 'Shift+Tab'): Promise<void> {
     await this.page.keyboard.press(key);
   }
 
@@ -451,76 +491,190 @@ export class CrumbsPage {
 
   // ------------------------------------------------------- about the game
 
-  /** The round info button beside the eyebrow, named exactly `About Structs CRUMBS`. */
+  /** The small round info button after the eyebrow, named exactly `About Structs CRUMBS`. */
   aboutButton(): Locator {
     return this.page.getByRole('button', { name: ABOUT_BUTTON, exact: true });
   }
 
-  /** A sentence of the explanation the info button opens, found by its exact text. */
-  aboutSentence(which: 'acronym' | 'daily'): Locator {
-    return this.page.getByText(which === 'acronym' ? ABOUT_ACRONYM : ABOUT_DAILY, { exact: true });
+  /** The tooltip the info button opens: a `role="tooltip"` element holding the acronym sentence. */
+  aboutTooltip(): Locator {
+    return this.page.getByRole('tooltip').filter({ hasText: 'Structs CRUMBS stands for' });
   }
 
-  /** The two sentences the info button's panel must show, keyed as `aboutSentence` takes them. */
+  /** A sentence of the open tooltip, found inside it by its exact text. */
+  aboutTooltipSentence(which: 'acronym' | 'daily'): Locator {
+    return this.aboutTooltip().getByText(this.aboutText[which], { exact: true });
+  }
+
+  /** The two sentences the tooltip must show, keyed as `aboutTooltipSentence` takes them. */
   readonly aboutText = { acronym: ABOUT_ACRONYM, daily: ABOUT_DAILY } as const;
 
   /** Asserts the info button is shown, failing with the page's buttons when it isn't. */
   async expectAboutButton(context: string): Promise<void> {
     await expect(
       this.aboutButton(),
-      `${context}: /crumbs should show a button named exactly "${ABOUT_BUTTON}" beside the eyebrow line; ` +
+      `${context}: /crumbs should show a button named exactly "${ABOUT_BUTTON}" after the eyebrow line; ` +
         `buttons on the page: ${JSON.stringify(await this.buttonNames())}`,
     ).toBeVisible();
   }
 
-  /** Activates the info button: a click, or focusing it and pressing Enter or Space. */
-  async toggleAbout(how: 'click' | 'Enter' | 'Space', context: string): Promise<void> {
+  /** Where the eyebrow line and the info button are drawn, in viewport coordinates. */
+  async aboutButtonPlacement(context: string): Promise<{ eyebrow: Box; button: Box }> {
     await this.expectAboutButton(context);
-    if (how === 'click') {
-      await this.aboutButton().click();
-      return;
-    }
-    await this.aboutButton().focus();
-    await this.page.keyboard.press(how);
-  }
-
-  /** Which characters of the acronym sentence are drawn bold, read from each character's computed font-weight. */
-  async aboutAcronymBold(context: string): Promise<BoldLook> {
-    const line = this.aboutSentence('acronym');
-    await expect(
-      line,
-      `${context}: the explanation should show one line reading exactly "${ABOUT_ACRONYM}" before its bold letters are read`,
-    ).toBeVisible();
-    return boldLook(line);
+    const eyebrow = this.eyebrow();
+    await expect(eyebrow, `${context}: the eyebrow line "Crumb #… · …" should be visible`).toBeVisible();
+    return { eyebrow: await this.box(eyebrow, context), button: await this.box(this.aboutButton(), context) };
   }
 
   /**
-   * Where the eyebrow line, the info button, the open explanation (both sentences together) and the
-   * level-1 crumb title are drawn, in viewport coordinates.
+   * Rests the mouse pointer on the info button and waits until its tooltip shows. Returns the
+   * milliseconds from starting the hover until the tooltip was visible.
    */
-  async aboutPlacement(context: string): Promise<AboutPlacement> {
-    const eyebrow = this.page.getByText(/^\s*(Crumb|Crumbs|Daily) #\d+ · /).first();
+  async hoverAboutUntilOpen(context: string): Promise<number> {
+    await this.expectAboutButton(context);
+    const started = Date.now();
+    await this.aboutButton().hover();
+    await this.expectAboutTooltipOpen(`${context}, after resting the mouse pointer on "${ABOUT_BUTTON}"`);
+    return Date.now() - started;
+  }
+
+  /**
+   * Moves the mouse pointer to the page's left edge, level with the crumb title: off the info
+   * button and off its tooltip.
+   */
+  async moveMouseAwayFromAbout(context: string): Promise<void> {
+    const title = await this.box(this.page.getByRole('heading', { level: 1 }), context);
+    await this.page.mouse.move(2, (title.top + title.bottom) / 2);
+  }
+
+  /** Presses Tab from wherever focus is until the info button has keyboard focus. */
+  async tabToAbout(context: string, maxTabs = 30): Promise<void> {
+    await this.expectAboutButton(context);
+    let tabs = 0;
+    while (!(await this.aboutButtonFocused()) && tabs < maxTabs) {
+      await this.page.keyboard.press('Tab');
+      tabs += 1;
+    }
+    expect(
+      await this.aboutButtonFocused(),
+      `${context}: pressing Tab up to ${maxTabs} times should reach "${ABOUT_BUTTON}" (pressed ${tabs} time(s); focus is on ${await this.ui.describeActiveElement()})`,
+    ).toBe(true);
+  }
+
+  /** Asserts the info button has keyboard focus, naming the focused element when it doesn't. */
+  async expectAboutButtonFocused(context: string): Promise<void> {
+    expect(
+      await this.aboutButtonFocused(),
+      `${context}: keyboard focus should be on "${ABOUT_BUTTON}"; focus is on ${await this.ui.describeActiveElement()}`,
+    ).toBe(true);
+  }
+
+  /** Asserts the info button doesn't have keyboard focus. */
+  async expectAboutButtonNotFocused(context: string): Promise<void> {
+    expect(
+      await this.aboutButtonFocused(),
+      `${context}: keyboard focus should have left "${ABOUT_BUTTON}"; focus is on ${await this.ui.describeActiveElement()}`,
+    ).toBe(false);
+  }
+
+  /** Taps the info button on a touch screen (the page must be opened with `hasTouch`). */
+  async tapAbout(context: string): Promise<void> {
+    await this.expectAboutButton(context);
+    await this.aboutButton().tap();
+  }
+
+  /** Waits for the tooltip to show both sentences, describing what the page shows instead when it doesn't. */
+  async expectAboutTooltipOpen(context: string): Promise<void> {
+    const opened = await this.aboutTooltip()
+      .waitFor({ state: 'visible', timeout: 5_000 })
+      .then(() => true, () => false);
+    expect(
+      opened,
+      `${context}: a role="tooltip" element holding "${ABOUT_ACRONYM}" should be visible within 5 s. ${await this.describeAbout()}`,
+    ).toBe(true);
+    for (const which of ['acronym', 'daily'] as const) {
+      await expect(
+        this.aboutTooltipSentence(which),
+        `${context}: the open tooltip should hold one element whose text reads exactly "${this.aboutText[which]}". ${await this.describeAbout()}`,
+      ).toBeVisible();
+    }
+  }
+
+  /** Waits for the tooltip to close, describing what the page shows when it stays open. */
+  async expectAboutTooltipClosed(context: string): Promise<void> {
+    const closed = await this.aboutTooltip()
+      .waitFor({ state: 'hidden', timeout: 5_000 })
+      .then(() => true, () => false);
+    expect(
+      closed,
+      `${context}: the "${ABOUT_BUTTON}" tooltip should be closed (no visible role="tooltip" holding "${ABOUT_ACRONYM}") within 5 s. ${await this.describeAbout()}`,
+    ).toBe(true);
+  }
+
+  /**
+   * Asserts neither sentence is visible anywhere on the page, in a tooltip or not. Only meaningful
+   * before the tooltip has opened once: opening it by a press may leave its text in a screen-reader
+   * announcement.
+   */
+  async expectAboutTextNowhere(context: string): Promise<void> {
+    for (const which of ['acronym', 'daily'] as const) {
+      await expect(
+        this.page.getByText(this.aboutText[which], { exact: true }),
+        `${context}: no element reading exactly "${this.aboutText[which]}" should be visible anywhere on the page until the tooltip opens. ${await this.describeAbout()}`,
+      ).toBeHidden();
+    }
+  }
+
+  /** Which characters of the tooltip's acronym sentence are drawn bold, read from each character's computed font-weight. */
+  async aboutAcronymBold(context: string): Promise<BoldLook> {
+    await this.expectAboutTooltipOpen(context);
+    return boldLook(this.aboutTooltipSentence('acronym'));
+  }
+
+  /** Where the eyebrow, the info button and the open tooltip are drawn, and the viewport's size. */
+  async aboutTooltipPlacement(context: string): Promise<AboutTooltipPlacement> {
+    await this.expectAboutTooltipOpen(context);
+    const { eyebrow, button } = await this.aboutButtonPlacement(context);
+    const viewport = await this.page.evaluate(() => ({
+      viewportWidth: document.documentElement.clientWidth,
+      viewportHeight: window.innerHeight,
+      rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+    }));
+    return { ...viewport, eyebrow, button, tooltip: await this.box(this.aboutTooltip(), context) };
+  }
+
+  /** Where the crumb's level-1 title is drawn, in viewport coordinates. */
+  async crumbTitleBox(context: string): Promise<Box> {
     const title = this.page.getByRole('heading', { level: 1 });
-    await expect(eyebrow, `${context}: the eyebrow line "Crumb #… · …" should be visible`).toBeVisible();
     await expect(title, `${context}: the crumb's level-1 title should be visible`).toBeVisible();
-    const box = async (l: Locator): Promise<Box> => {
-      const b = await l.boundingBox();
-      if (!b) throw new Error(`${context}: could not measure ${l.toString()}`);
-      return { left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height };
-    };
-    const acronym = await box(this.aboutSentence('acronym'));
-    const daily = await box(this.aboutSentence('daily'));
+    return this.box(title, context);
+  }
+
+  /** The open tooltip's background and text colours, and the contrast between them. */
+  async aboutTooltipColours(context: string): Promise<AboutTooltipColours> {
+    await this.expectAboutTooltipOpen(context);
+    const look = await this.aboutTooltipSentence('acronym').evaluate((el) => {
+      const tooltip = el.closest('[role="tooltip"]');
+      let background = 'rgba(0, 0, 0, 0)';
+      for (let node: Element | null = el; node; node = node.parentElement) {
+        const colour = getComputedStyle(node).backgroundColor;
+        if (colour !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(colour)) {
+          background = colour;
+          break;
+        }
+        if (node === tooltip) break;
+      }
+      return { background, text: getComputedStyle(el).color };
+    });
+    const bg = parseColour(look.background, `${context}: the tooltip's background`);
+    const ink = parseColour(look.text, `${context}: the tooltip's text colour`);
+    const bgLum = luminance(bg);
+    const inkLum = luminance(ink);
     return {
-      viewportWidth: await this.page.evaluate(() => document.documentElement.clientWidth),
-      eyebrow: await box(eyebrow),
-      button: await box(this.aboutButton()),
-      title: await box(title),
-      explanation: {
-        left: Math.min(acronym.left, daily.left),
-        top: Math.min(acronym.top, daily.top),
-        right: Math.max(acronym.right, daily.right),
-        bottom: Math.max(acronym.bottom, daily.bottom),
-      },
+      ...look,
+      backgroundAlpha: bg.alpha,
+      backgroundLuminance: bgLum,
+      contrast: (Math.max(bgLum, inkLum) + 0.05) / (Math.min(bgLum, inkLum) + 0.05),
     };
   }
 
@@ -529,11 +683,154 @@ export class CrumbsPage {
     await expectNoHorizontalOverflow(this.page, context);
   }
 
+  private async aboutButtonFocused(): Promise<boolean> {
+    if ((await this.aboutButton().count()) !== 1) return false;
+    return this.aboutButton().evaluate((el) => el === document.activeElement);
+  }
+
+  /** What the page shows of the info button and its explanation, for failure messages. */
+  private async describeAbout(): Promise<string> {
+    const tooltips = await this.page
+      .getByRole('tooltip')
+      .evaluateAll((els) =>
+        els.map(
+          (el) =>
+            `"${(el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 90)}" (${el.checkVisibility() ? 'visible' : 'hidden'})`,
+        ),
+      );
+    const button =
+      (await this.aboutButton().count()) === 1
+        ? await this.aboutButton().evaluate((el) =>
+            ['aria-expanded', 'aria-controls', 'aria-describedby']
+              .map((name) => `${name}=${el.getAttribute(name) === null ? '(absent)' : JSON.stringify(el.getAttribute(name))}`)
+              .join(', '),
+          )
+        : `(${await this.aboutButton().count()} buttons named "${ABOUT_BUTTON}")`;
+    const sentences = await this.page.getByText(ABOUT_ACRONYM, { exact: true }).evaluateAll((els) =>
+      els.map(
+        (el) =>
+          `<${el.tagName.toLowerCase()}> ${el.closest('[role="tooltip"]') ? 'inside a role="tooltip"' : 'not inside any role="tooltip"'}, ${el.checkVisibility() ? 'visible' : 'hidden'}`,
+      ),
+    );
+    return (
+      `Seen: role="tooltip" elements on the page: ${tooltips.length ? tooltips.join('; ') : 'none'}. ` +
+      `The "${ABOUT_BUTTON}" button has ${button}. ` +
+      `Elements reading exactly the acronym sentence: ${sentences.length ? sentences.join('; ') : 'none'}.`
+    );
+  }
+
   /** The accessible names of the buttons on the page, for failure messages. */
   private async buttonNames(): Promise<string[]> {
     return this.page.getByRole('button').evaluateAll((els) =>
       els.map((el) => el.getAttribute('aria-label') ?? (el.textContent ?? '').replace(/\s+/g, ' ').trim()),
     );
+  }
+
+  // ---------------------------------------------------------------- header
+
+  /** The header's home link (the logo, and the `structs.sh` word on wider screens). */
+  homeLink(): Locator {
+    return this.page.getByRole('link', { name: HOME_LINK, exact: true });
+  }
+
+  /** The `structs.sh` word inside the home link. */
+  brandWord(): Locator {
+    return this.homeLink().getByText('structs.sh', { exact: true });
+  }
+
+  /** The plain-text `CRUMBS` label in the header, found by its exact text inside the `banner` landmark. */
+  headerCrumbsLabel(): Locator {
+    return this.page.getByRole('banner').getByText(HEADER_LABEL, { exact: true });
+  }
+
+  /** Asserts the header shows the `CRUMBS` label, failing with the header's text when it doesn't. */
+  async expectHeaderCrumbsLabel(context: string): Promise<void> {
+    const banner = this.page.getByRole('banner');
+    const headerText = (await banner.count()) ? ((await banner.first().innerText()) ?? '').replace(/\s+/g, ' ').trim() : '(no banner landmark)';
+    await expect(
+      this.headerCrumbsLabel(),
+      `${context}: the /crumbs header (banner landmark) should show one element whose text is exactly "${HEADER_LABEL}"; the header reads ${JSON.stringify(headerText)}`,
+    ).toBeVisible();
+  }
+
+  /** Where the header and its parts are drawn, in viewport coordinates. */
+  async headerLayout(context: string): Promise<HeaderLayout> {
+    await this.expectHeaderCrumbsLabel(context);
+    const back = this.page.getByRole('button', { name: 'Go back', exact: true });
+    const toggle = this.page.getByRole('button', { name: 'Dark mode', exact: true });
+    await expect(back, `${context}: the header should show a "Go back" button`).toBeVisible();
+    await expect(this.homeLink(), `${context}: the header should show a link named exactly "${HOME_LINK}"`).toBeVisible();
+    await expect(toggle, `${context}: the header should show a "Dark mode" theme toggle`).toBeVisible();
+    return {
+      viewportWidth: await this.page.evaluate(() => document.documentElement.clientWidth),
+      header: await this.box(this.page.getByRole('banner'), context),
+      back: await this.box(back, context),
+      link: await this.box(this.homeLink(), context),
+      label: await this.box(this.headerCrumbsLabel(), context),
+      toggle: await this.box(toggle, context),
+    };
+  }
+
+  /**
+   * The link, button or other control the `CRUMBS` label sits inside (itself included), described
+   * as `<tag role=… aria-label=…>`, or null when it is plain text.
+   */
+  async headerCrumbsLabelControl(context: string): Promise<string | null> {
+    await this.expectHeaderCrumbsLabel(context);
+    return this.headerCrumbsLabel().evaluate((el) => {
+      const control = el.closest('a, button, summary, label, [role="link"], [role="button"], [tabindex]');
+      if (!control) return null;
+      const role = control.getAttribute('role');
+      const name = control.getAttribute('aria-label');
+      return `<${control.tagName.toLowerCase()}${role ? ` role="${role}"` : ''}${name ? ` aria-label="${name}"` : ''}>`;
+    });
+  }
+
+  /** The `CRUMBS` label's computed font size and weight, and the home link's font size. */
+  async headerCrumbsLabelLook(context: string): Promise<HeaderLabelLook> {
+    await this.expectHeaderCrumbsLabel(context);
+    const label = await this.headerCrumbsLabel().evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { size: parseFloat(style.fontSize), weight: parseInt(style.fontWeight, 10) };
+    });
+    const linkFontSize = await this.homeLink().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    return { labelFontSize: label.size, labelFontWeight: label.weight, linkFontSize };
+  }
+
+  /** Clicks the header's `CRUMBS` label. */
+  async clickHeaderCrumbsLabel(context: string): Promise<void> {
+    await this.expectHeaderCrumbsLabel(context);
+    await this.headerCrumbsLabel().click();
+  }
+
+  /** The path of the page's current URL, like `/crumbs`. */
+  currentPath(): string {
+    return new URL(this.page.url()).pathname;
+  }
+
+  /** The text of every level-1 heading on the page, in document order. */
+  async levelOneHeadings(): Promise<string[]> {
+    return (await this.page.getByRole('heading', { level: 1 }).allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim());
+  }
+
+  /** The text of every heading (any level) inside the header. */
+  async headerHeadings(): Promise<string[]> {
+    return (await this.page.getByRole('banner').getByRole('heading').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim());
+  }
+
+  /** Asserts the crumb array is still shown, so the page is still the game. */
+  async expectStillOnCrumb(context: string): Promise<void> {
+    await expect(this.ui.arrayGroup, `${context}: the Crumb array should still be shown`).toBeVisible();
+  }
+
+  private eyebrow(): Locator {
+    return this.page.getByText(/^\s*(Crumb|Crumbs|Daily) #\d+ · /).first();
+  }
+
+  private async box(locator: Locator, context: string): Promise<Box> {
+    const b = await locator.boundingBox();
+    if (!b) throw new Error(`${context}: could not measure ${locator.toString()} (it isn't drawn)`);
+    return { left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height };
   }
 
   // --------------------------------------------------------------- helpers
@@ -554,4 +851,23 @@ export class CrumbsPage {
     if (!box) throw new Error(`Slot ${index} has no bounding box`);
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   }
+}
+
+type Rgba = { r: number; g: number; b: number; alpha: number };
+
+/** Parses a computed `rgb(…)` or `rgba(…)` colour; throws, naming `what`, for any other form. */
+function parseColour(colour: string, what: string): Rgba {
+  const match = colour.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/);
+  if (!match) throw new Error(`${what}: expected a computed rgb()/rgba() colour, got ${JSON.stringify(colour)}`);
+  const alpha = match[4] === undefined ? 1 : match[4].endsWith('%') ? parseFloat(match[4]) / 100 : parseFloat(match[4]);
+  return { r: Number(match[1]), g: Number(match[2]), b: Number(match[3]), alpha };
+}
+
+/** WCAG relative luminance of an sRGB colour, ignoring alpha. */
+function luminance({ r, g, b }: Rgba): number {
+  const channel = (v: number) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 }

@@ -114,15 +114,36 @@ that card spans the whole row, and at 390x844 the cards and the panel stay
 inside the viewport with no sideways scrolling. The tests find the panel as the
 largest box around its heading that doesn't also hold the cards.
 
-On `/crumbs`, a `button` named `About Structs CRUMBS` sits beside the eyebrow
-line, with `aria-expanded="false"` on load. Clicking it, or pressing Enter or
-Space on it, sets `aria-expanded="true"` and shows, between the eyebrow row and
-the level-1 title, one element reading exactly `Structs CRUMBS stands for Coding
-Riddles Using/Manipulating Basic Structures.`, in which only the six initials
-C R U M B S are drawn bold (font-weight 700 or more), and one reading exactly
-`A new crumb every day: set up an algorithm’s input to meet the goal, then
-watch it run. Three tries, best one counts.` Activating it again
-hides both. At 390x844 the open panel causes no sideways scrolling.
+On `/crumbs`, the header (the `banner` landmark) holds a `Go back` button, the
+link named `structs.sh home` (the logo, and the word `structs.sh`), the plain
+text `CRUMBS` right after that link on the same row, and the `Dark mode` theme
+toggle. `CRUMBS` is bold, in the link's font size, and not inside any link,
+button or other focusable control, so clicking it leaves the page on `/crumbs`.
+At 1280x800 the link and `CRUMBS` are centred in the header together. At
+390x844 the `structs.sh` word is hidden, `CRUMBS` still shows, and `Go back`,
+the logo with `CRUMBS`, and the toggle don't overlap. The header holds no
+headings: the crumb's title is the page's only level-1 heading.
+
+A `button` named `About Structs CRUMBS` sits after the eyebrow line, on its
+row and vertically centred with it. It is 14-20px wide and tall, and has no
+`aria-expanded` or `aria-controls`: it doesn't open a panel. It opens a
+`role="tooltip"` that holds one element reading exactly `Structs CRUMBS stands
+for Coding Riddles Using/Manipulating Basic Structures.`, in which only the six
+initials C R U M B S are drawn bold (font-weight 700 or more), and one reading
+exactly `A new crumb every day: set up an algorithm’s input to meet the goal,
+then watch it run. Three tries, best one counts.` The tooltip is closed on
+load. It opens within 450 ms of the mouse pointer resting on the button
+(about 150 ms, not ui-sdk's 600 ms default) and closes when the pointer moves
+off the button and the tooltip. It opens when Tab gives the button keyboard
+focus, and closes on Escape (focus stays on the button) or when Tab moves focus
+on. On a touch screen, tapping the button opens it and tapping again closes
+it. While it's open, the button's accessible description contains both
+sentences and its name stays `About Structs CRUMBS`. The tooltip floats, so
+opening it doesn't move the crumb's title. It sits below the button, inside the
+viewport at 1280x800 and at 390x844 with no sideways scrolling, and is at most
+22rem wide including padding and border. In light and dark mode its background
+is opaque, matches the theme (luminance above 0.6 in light, below 0.2 in dark),
+and its text contrasts with it by at least 4.5:1.
 
 A comparison is every evaluation of a comparison between two array values in
 the C code shown beside the animation

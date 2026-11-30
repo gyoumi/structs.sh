@@ -226,10 +226,13 @@ const Crumbs = () => {
           <ArrowLeftIcon size={17} />
           <span>Go back</span>
         </button>
-        <Link to="/" className={`${hero.brand} ${styles.brand}`} aria-label="structs.sh home">
-          <img src={logo} alt="" width={36} height={36} />
-          <span>structs.sh</span>
-        </Link>
+        <div className={styles.brandRow}>
+          <Link to="/" className={`${hero.brand} ${styles.brand}`} aria-label="structs.sh home">
+            <img src={logo} alt="" width={36} height={36} />
+            <span>structs.sh</span>
+          </Link>
+          <b className={styles.brandWord}>CRUMBS</b>
+        </div>
         <ThemeToggle className={`${hero.themeToggle} ${styles.themeToggle}`} />
       </header>
       <main className={styles.main}>
