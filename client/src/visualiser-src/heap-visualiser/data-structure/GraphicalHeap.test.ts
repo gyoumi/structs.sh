@@ -213,11 +213,17 @@ describe('GraphicalHeap state API', () => {
     );
     resetCanvases();
     const fresh = new GraphicalHeap();
+    const snapshotBefore = structuredClone(snapshot);
     fresh.restoreState(snapshot);
     expect(fresh.snapshotState(), `${label}, restored into a fresh GraphicalHeap`).toEqual(
       snapshot
     );
     expectDrawn(snapshot.items, `${label}, restored into a fresh GraphicalHeap`);
+    fresh.insert(0);
+    expect(
+      snapshot,
+      `${label}, restored into a fresh GraphicalHeap, then insert(0) on that heap: the caller's snapshot must stay ${show(snapshotBefore)}`
+    ).toEqual(snapshotBefore);
   });
 });
 

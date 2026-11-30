@@ -108,17 +108,18 @@ describe('every step lasts long enough to read its code line', () => {
   });
 });
 
-const DRAWS_NOTHING = (['max', 'min'] as const).flatMap((order) => {
-  const rebuildTo = order === 'max' ? 'min' : 'max';
-  return [
-    { c: caseFor(order, 'insert', 'full heap'), kind: 'heapFull' },
-    { c: caseFor(order, 'pop', 'empty heap'), kind: 'empty' },
-    { c: caseFor(order, 'pop', 'two keys'), kind: 'settled' },
-    { c: caseFor(rebuildTo, 'rebuild', 'empty heap'), kind: 'startRebuild' },
-    { c: caseFor(rebuildTo, 'rebuild', 'empty heap'), kind: 'rebuilt' },
-    { c: caseFor(rebuildTo, 'rebuild', '5 keys'), kind: 'rebuilt' },
-  ];
-});
+const DRAWS_NOTHING = [
+  ...(['max', 'min'] as const).flatMap((order) => {
+    const rebuildTo = order === 'max' ? 'min' : 'max';
+    return [
+      { c: caseFor(order, 'insert', 'full heap'), kind: 'heapFull' },
+      { c: caseFor(order, 'pop', 'empty heap'), kind: 'empty' },
+      { c: caseFor(order, 'pop', 'two keys'), kind: 'settled' },
+      { c: caseFor(rebuildTo, 'rebuild', 'empty heap'), kind: 'startRebuild' },
+    ];
+  }),
+  ...CASES.filter((c) => c.op.kind === 'rebuild').map((c) => ({ c, kind: 'rebuilt' })),
+];
 
 describe('a step that draws nothing holds for exactly 400 ms', () => {
   it.each(DRAWS_NOTHING)('$c.name ($c.sig): the $kind step', ({ c, kind }) => {
