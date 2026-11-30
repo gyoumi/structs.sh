@@ -1,6 +1,5 @@
 import { vi } from 'vitest';
-import type { HeapOp, HeapOrder } from '@/Services/challenges/challenges';
-import type AnimationProducer from '@/visualiser-src/common/AnimationProducer';
+import type { HeapOrder } from '@/Services/challenges/challenges';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { defaultSpeed } from '@/visualiser-src/common/constants';
 import GraphicalDataStructureFactory from '@/visualiser-src/common/GraphicalDataStructureFactory';
@@ -25,45 +24,27 @@ import {
   textAnchor,
 } from './heapScene';
 import { type NamedCase, type Stop, type Tone, stopsFor, wasmHeapRun } from './heapRun';
-import { litLook, restLook } from './heapTimeline';
-
-/**
- * Reading a GraphicalHeap's drawing at each stop of a VisualiserController run (docs/heap.md step
- * 2c): which keys are lit and in which tone, read from the DOM by slot and bar position, and the
- * checks every stop gets.
- */
+import { litLook, restLook, seekTo, settle } from './heapTimeline';
 
 const FRAME_MS = 1000 / 60;
 
-/** Lets svg.js run its end-of-frame work after a seek. Call inside withFrameClock. */
-export const settle = () => vi.advanceTimersByTime(50);
-
-/** A paused controller over `producer` at time 0. */
-export const playPaused = (producer: AnimationProducer) => {
-  const controller = new VisualiserController();
-  controller.constructTimeline(producer, () => {});
-  controller.pause();
-  controller.seekTime(0);
-  return controller;
+export const heapHolding = (c: NamedCase) => {
+  const heap = new GraphicalHeap();
+  heap.loadState({ order: c.fromOrder, items: [...c.start] });
+  return heap;
 };
 
-/** Seeks and lets frames settle. Call inside withFrameClock. */
-export const seekTo = (controller: VisualiserController, time: number) => {
-  controller.seekTime(time);
-  settle();
+export const runOn = (heap: GraphicalHeap, c: NamedCase) => {
+  if (c.op.kind === 'insert') return heap.insert(c.op.key);
+  if (c.op.kind === 'pop') return heap.pop();
+  return heap.rebuild(c.order);
 };
 
 /** Runs the case's operation on a fresh GraphicalHeap holding its start, beside the engine's answer. */
 export const runCase = (c: NamedCase) => {
-  const heap = new GraphicalHeap();
-  heap.loadState({ order: c.fromOrder, items: [...c.start] });
+  const heap = heapHolding(c);
   const wasm = wasmHeapRun(c.order, c.start, c.op);
-  const producer =
-    c.op.kind === 'insert'
-      ? heap.insert(c.op.key)
-      : c.op.kind === 'pop'
-        ? heap.pop()
-        : heap.rebuild(c.order);
+  const producer = runOn(heap, c);
   return { heap, wasm, producer, stops: stopsFor(c.op.kind, c.start, wasm.steps) };
 };
 
@@ -84,8 +65,7 @@ export const heapController = () => {
 const lower = (look: Record<string, string>) =>
   Object.fromEntries(Object.entries(look).map(([k, v]) => [k, v.toLowerCase()]));
 
-/** The colours of the node at slot i and the bar at index i, found by where they are drawn. */
-const lookAt = (i: number) => {
+const looksDrawnAtSlot = (i: number) => {
   const groups = barsGroups();
   const inBars = (el: Element) => groups.some((g) => g.contains(el));
   const offset = barsGroupOffset() ?? { x: NaN, y: NaN };
@@ -116,8 +96,8 @@ const lookAt = (i: number) => {
 const TONES: Tone[] = ['accent', 'compare', 'pointer', 'danger'];
 
 /** 'rest', a tone name, or the colours read when they match neither (both views at index i). */
-export const toneAt = (i: number): string => {
-  const got = show(lookAt(i));
+const toneAt = (i: number): string => {
+  const got = show(looksDrawnAtSlot(i));
   if (got === show(lower(restLook(canvasTheme)))) return 'rest';
   const tone = TONES.find(
     (t) => got === show(lower(litLook(canvasTheme[t], canvasTheme.onAccent)))
@@ -125,15 +105,13 @@ export const toneAt = (i: number): string => {
   return tone ?? `colours ${got}`;
 };
 
-/** Indices whose node and bar don't show the tone `tones` gives them (null = rest). */
-export const toneProblems = (tones: readonly (Tone | null)[]): string[] =>
+const toneProblems = (tones: readonly (Tone | null)[]): string[] =>
   tones.flatMap((want, i) => {
     const got = toneAt(i);
     const name = want ?? 'rest';
     return got === name ? [] : [`index ${i}: want node and bar ${name}, got ${got}`];
   });
 
-/** The drawing and lighting docs/heap.md 2c gives a stop, as problems. */
 export const shownProblems = (items: readonly number[], tones: readonly (Tone | null)[]) => [
   ...drawingProblems(items),
   ...toneProblems(tones),
@@ -232,18 +210,13 @@ export const walkProblems = (
   return problems;
 };
 
-/** Every key at rest in both views, for a drawing of `items`. */
 export const restingShownProblems = (items: readonly number[]) =>
   shownProblems(
     items,
     items.map(() => null)
   );
 
-/** `heap.order` and `heap.data` as a HeapState. */
 export const stateOf = (heap: GraphicalHeap): { order: HeapOrder; items: number[] } => ({
   order: heap.order,
   items: heap.data,
 });
-
-export const opName = (op: HeapOp) =>
-  op.kind === 'insert' ? `insert(${op.key})` : op.kind === 'pop' ? 'pop()' : 'rebuild';

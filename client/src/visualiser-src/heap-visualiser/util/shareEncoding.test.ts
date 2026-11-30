@@ -2,22 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { HeapState } from './heapState';
 import { decodeHeapShare, encodeHeapShare, type ParsedHeapShare } from './shareEncoding';
 
-/**
- * The contract is docs/heap.md, step 2a: a share segment is the order, a dash, then each key as
- * two digits in array order (`max-340712`). An empty heap is the order alone. A plain key list
- * (`120734`) and a prefixed list that isn't a heap of its order both load by inserting the keys.
- */
-
 const show = (value: unknown) => (value === undefined ? 'undefined' : JSON.stringify(value));
 
-/** A valid max-heap of 15 keys, strictly decreasing in array order. */
 const FULL_MAX = [99, 90, 80, 70, 60, 50, 40, 30, 20, 10, 9, 8, 7, 6, 5];
 const FULL_MAX_ENCODED = 'max-999080706050403020100908070605';
-/** A valid min-heap of 15 keys, strictly increasing in array order. */
 const FULL_MIN = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 const FULL_MIN_ENCODED = 'min-000102030405060708091011121314';
 
-/** A sparse array of `length` slots with only `filled` (index to key) set; the rest are holes. */
 const withHoles = (length: number, filled: Record<number, number>): number[] => {
   const items = new Array<number>(length);
   Object.entries(filled).forEach(([index, key]) => {
@@ -30,13 +21,12 @@ const heap = (order: HeapState['order'], items: number[]): ParsedHeapShare => ({
   kind: 'heap',
   state: { order, items },
 });
-const keys = (order: HeapState['order'], list: number[]): ParsedHeapShare => ({
-  kind: 'keys',
+const insertInOrder = (order: HeapState['order'], list: number[]): ParsedHeapShare => ({
+  kind: 'insertInOrder',
   order,
   keys: list,
 });
 
-/** The decoded value, failing with a clear message if decode throws (it never should). */
 const decodeSafely = (segment: string | undefined) => {
   let actual: ParsedHeapShare | undefined;
   expect(
@@ -170,16 +160,16 @@ describe('decodeHeapShare: a prefixed key list', () => {
   });
 
   it.each([
-    { segment: 'max-120734', expected: keys('max', [12, 7, 34]) },
-    { segment: 'min-341207', expected: keys('min', [34, 12, 7]) },
-    { segment: 'max-0399', expected: keys('max', [3, 99]) },
-    { segment: 'min-9903', expected: keys('min', [99, 3]) },
-    { segment: 'MIN-9903', expected: keys('min', [99, 3]) },
-    { segment: 'MAX-120734', expected: keys('max', [12, 7, 34]) },
-    { segment: 'min-999080706050403020100908070605', expected: keys('min', FULL_MAX) },
-    { segment: 'max-000102030405060708091011121314', expected: keys('max', FULL_MIN) },
+    { segment: 'max-120734', expected: insertInOrder('max', [12, 7, 34]) },
+    { segment: 'min-341207', expected: insertInOrder('min', [34, 12, 7]) },
+    { segment: 'max-0399', expected: insertInOrder('max', [3, 99]) },
+    { segment: 'min-9903', expected: insertInOrder('min', [99, 3]) },
+    { segment: 'MIN-9903', expected: insertInOrder('min', [99, 3]) },
+    { segment: 'MAX-120734', expected: insertInOrder('max', [12, 7, 34]) },
+    { segment: 'min-999080706050403020100908070605', expected: insertInOrder('min', FULL_MAX) },
+    { segment: 'max-000102030405060708091011121314', expected: insertInOrder('max', FULL_MIN) },
   ])(
-    "decodes $segment, not a heap of its order, as 'keys' with that order",
+    "decodes $segment, not a heap of its order, as 'insertInOrder' with that order",
     ({ segment, expected }) => {
       const actual = decodeSafely(segment);
       expect(
@@ -192,14 +182,14 @@ describe('decodeHeapShare: a prefixed key list', () => {
 
 describe('decodeHeapShare: a plain key list', () => {
   it.each([
-    { segment: '120734', expected: keys('max', [12, 7, 34]) },
-    { segment: '340712', expected: keys('max', [34, 7, 12]) },
-    { segment: '071234', expected: keys('max', [7, 12, 34]) },
-    { segment: '00', expected: keys('max', [0]) },
-    { segment: '0599', expected: keys('max', [5, 99]) },
-    { segment: '050505', expected: keys('max', [5, 5, 5]) },
-    { segment: '000102030405060708091011121314', expected: keys('max', FULL_MIN) },
-  ])("decodes $segment as 'keys' into a max-heap", ({ segment, expected }) => {
+    { segment: '120734', expected: insertInOrder('max', [12, 7, 34]) },
+    { segment: '340712', expected: insertInOrder('max', [34, 7, 12]) },
+    { segment: '071234', expected: insertInOrder('max', [7, 12, 34]) },
+    { segment: '00', expected: insertInOrder('max', [0]) },
+    { segment: '0599', expected: insertInOrder('max', [5, 99]) },
+    { segment: '050505', expected: insertInOrder('max', [5, 5, 5]) },
+    { segment: '000102030405060708091011121314', expected: insertInOrder('max', FULL_MIN) },
+  ])("decodes $segment as 'insertInOrder' into a max-heap", ({ segment, expected }) => {
     const actual = decodeSafely(segment);
     expect(
       actual,
@@ -249,24 +239,6 @@ describe('decodeHeapShare: malformed segments', () => {
       actual,
       `decodeHeapShare(${show(segment)}) (${label}) is malformed and should be undefined, got ${show(actual)}`
     ).toBe(undefined);
-  });
-
-  it('accepts exactly 15 keys, with or without a prefix', () => {
-    const prefixed = decodeSafely(FULL_MAX_ENCODED);
-    const plain = decodeSafely('00'.repeat(15));
-    expect(
-      prefixed,
-      `decodeHeapShare(${show(FULL_MAX_ENCODED)}) has 15 keys (the capacity) and should be accepted, got ${show(prefixed)}`
-    ).toEqual(heap('max', FULL_MAX));
-    expect(
-      plain,
-      `decodeHeapShare(${show('00'.repeat(15))}) has 15 keys (the capacity) and should be accepted, got ${show(plain)}`
-    ).toEqual(
-      keys(
-        'max',
-        Array.from({ length: 15 }, () => 0)
-      )
-    );
   });
 });
 

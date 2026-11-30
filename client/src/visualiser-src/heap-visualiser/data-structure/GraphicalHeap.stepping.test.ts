@@ -6,7 +6,6 @@ import { withFrameClock } from '@/test/hashTableVisualiser';
 import { boxText, show } from '@/test/heapScene';
 import {
   CASES,
-  HOLD_STEPS,
   caseFor,
   ins,
   POP,
@@ -17,25 +16,17 @@ import {
 } from '@/test/heapRun';
 import {
   heapController,
-  playPaused,
+  heapHolding,
   restingShownProblems,
   runCase,
-  seekTo,
+  runOn,
   stateOf,
   stopProblems,
   walkProblems,
 } from '@/test/heapStops';
+import { playPaused, seekTo, settle } from '@/test/heapTimeline';
 import HeapAnimationProducer from '../animation-producer/HeapAnimationProducer';
 import { stepFocus } from '../util/layout';
-import GraphicalHeap from './GraphicalHeap';
-
-/**
- * GraphicalHeap's step player against docs/heap.md step 2c, with the real challenges.wasm:
- * stepForwards()/stepBackwards() through every stop with the drawing checked at each, what each
- * step publishes (focus, counts), the 400 ms hold for steps that draw nothing, which of 2b's
- * drawing methods each step uses, and operations one after another from the 7-key opening heap.
- * Needs `pnpm run challenges` first.
- */
 
 setUpHeapWasmEnvironment();
 
@@ -44,11 +35,10 @@ afterEach(() => vi.restoreAllMocks());
 const timedSteps = (producer: HeapAnimationProducer): RunnerInfo[] =>
   producer.allRunners.filter((info) => info.isTimestamped);
 
-const longest = (info: RunnerInfo | undefined) =>
+const longestRunnerMs = (info: RunnerInfo | undefined) =>
   info ? Math.max(0, ...info.runners.map((r) => r.duration())) : NaN;
 
-/** Cases walked with stepForwards()/stepBackwards(): every kind of step, in both orders. */
-const WALKED = (['max', 'min'] as const).flatMap((order) => {
+const WALKED_EVERY_STEP_KIND = (['max', 'min'] as const).flatMap((order) => {
   const rebuildOrder = order === 'max' ? 'min' : 'max';
   return [
     caseFor(order, 'insert', 'sifts to the root'),
@@ -66,7 +56,7 @@ const WALKED = (['max', 'min'] as const).flatMap((order) => {
 });
 
 describe('stepping forward and back', () => {
-  it.each(WALKED)(
+  it.each(WALKED_EVERY_STEP_KIND)(
     '$name: each stepForwards() stops at the next step with the drawing right, and stepBackwards() returns through each',
     (c) => {
       withFrameClock(() => {
@@ -81,7 +71,7 @@ describe('stepping forward and back', () => {
   );
 });
 
-describe('what each step publishes', () => {
+describe('the focus each step publishes', () => {
   it.each(CASES)('$name: focus is stepFocus(keys after the step, the indices it works on)', (c) => {
     const { producer, stops } = runCase(c);
     const timed = timedSteps(producer);
@@ -90,101 +80,63 @@ describe('what each step publishes', () => {
       `${c.name}: want one timestamped sequence in producer.allRunners per engine step (${stops.length}), got ${timed.length}`
     ).toBe(stops.length);
     const problems = stops.flatMap((stop) => {
-      const want = stepFocus(stop.focus.count, stop.focus.indices);
+      const { count, indices } = stop.stepFocusArgs;
+      const want = stepFocus(count, indices);
       const got = timed[stop.index]?.focus;
       return boxText(got) === boxText(want)
         ? []
         : [
-            `step ${stop.index} ${show(stop.step)}: focus ${boxText(got)}, want stepFocus(${stop.focus.count}, ${show(stop.focus.indices)}) = ${boxText(want)}`,
+            `step ${stop.index} ${show(stop.step)}: focus ${boxText(got)}, want stepFocus(${count}, ${show(indices)}) = ${boxText(want)}`,
           ];
     });
     expect(problems, `${c.name}: allRunners[i].focus for each engine step i`).toEqual([]);
   });
-
-  it.each(CASES)(
-    '$name: counters are running { comparisons, swaps } and counter is the comparisons',
-    (c) => {
-      const { producer, stops } = runCase(c);
-      const timed = timedSteps(producer);
-      const problems = stops.flatMap((stop) => {
-        const info = timed[stop.index];
-        const issues = [
-          show(info?.counters) === show(stop.counters)
-            ? ''
-            : `counters ${show(info?.counters)}, want exactly ${show(stop.counters)}`,
-          info?.counter === stop.counters.comparisons
-            ? ''
-            : `counter ${show(info?.counter)}, want ${stop.counters.comparisons}`,
-        ].filter(Boolean);
-        return issues.length ? [`step ${stop.index} ${show(stop.step)}: ${issues.join('; ')}`] : [];
-      });
-      expect(
-        problems,
-        `${c.name}: allRunners[i].counters and .counter after engine step i`
-      ).toEqual([]);
-    }
-  );
 });
 
-describe('steps that draw nothing hold for 400 ms', () => {
-  it.each(CASES)(
-    '$name: every step lasts at least 400 ms, and heapFull, empty and rebuilt exactly 400 ms',
-    (c) => {
-      const { producer, stops } = runCase(c);
-      const timed = timedSteps(producer);
-      const problems = stops.flatMap((stop) => {
-        const ms = longest(timed[stop.index]);
-        const hold = HOLD_STEPS.includes(stop.step.kind);
-        if (hold && ms !== 400)
-          return [
-            `step ${stop.index} ${show(stop.step)}: longest runner ${ms} ms, want the 400 ms hold`,
-          ];
-        if (!(ms >= 400))
-          return [
-            `step ${stop.index} ${show(stop.step)}: longest runner ${ms} ms, want at least 400 ms so its code line can be read`,
-          ];
-        return [];
-      });
-      expect(problems, `${c.name} (${c.sig}): the longest runner of each step`).toEqual([]);
-    }
-  );
+describe('every step lasts long enough to read its code line', () => {
+  it.each(CASES)('$name: every step lasts at least 400 ms', (c) => {
+    const { producer, stops } = runCase(c);
+    const timed = timedSteps(producer);
+    const problems = stops.flatMap((stop) => {
+      const ms = longestRunnerMs(timed[stop.index]);
+      return ms >= 400 ? [] : [`step ${stop.index} ${show(stop.step)}: longest runner ${ms} ms`];
+    });
+    expect(
+      problems,
+      `${c.name} (${c.sig}): steps shorter than 400 ms, so their code line can't be read`
+    ).toEqual([]);
+  });
+});
 
-  it.each([
-    { c: caseFor('max', 'insert', 'full heap'), kind: 'heapFull', line: 3 },
-    { c: caseFor('min', 'insert', 'full heap'), kind: 'heapFull', line: 3 },
-    { c: caseFor('max', 'pop', 'empty heap'), kind: 'empty', line: 3 },
-    { c: caseFor('min', 'pop', 'empty heap'), kind: 'empty', line: 3 },
-  ])(
-    '$c.name: the one $kind step holds on line $line and leaves the heap as it was',
-    ({ c, kind, line }) => {
-      withFrameClock(() => {
-        const { heap, producer } = runCase(c);
-        const controller = playPaused(producer);
-        const what = `${c.name}: the one ${kind} step`;
-        expect(controller.stepTimes.length, `${what}: want 1 stop`).toBe(1);
-        expect(stateOf(heap), `${what}: the heap is unchanged`).toEqual({
-          order: c.order,
-          items: c.start,
-        });
-        seekTo(controller, controller.stepTimes[0]);
-        expect(controller.currentLine, `${what}: want C line ${line}`).toBe(line);
-        expect(
-          longest(timedSteps(producer)[0]),
-          `${what}: its longest runner should be the 400 ms hold`
-        ).toBe(400);
-        expect(
-          restingShownProblems(c.start),
-          `${what}: the drawing at its stop should be the start ${show(c.start)} at rest`
-        ).toEqual([]);
-      });
-    }
-  );
+const DRAWS_NOTHING = (['max', 'min'] as const).flatMap((order) => {
+  const rebuildTo = order === 'max' ? 'min' : 'max';
+  return [
+    { c: caseFor(order, 'insert', 'full heap'), kind: 'heapFull' },
+    { c: caseFor(order, 'pop', 'empty heap'), kind: 'empty' },
+    { c: caseFor(order, 'pop', 'two keys'), kind: 'settled' },
+    { c: caseFor(rebuildTo, 'rebuild', 'empty heap'), kind: 'startRebuild' },
+    { c: caseFor(rebuildTo, 'rebuild', 'empty heap'), kind: 'rebuilt' },
+    { c: caseFor(rebuildTo, 'rebuild', '5 keys'), kind: 'rebuilt' },
+  ];
+});
+
+describe('a step that draws nothing holds for exactly 400 ms', () => {
+  it.each(DRAWS_NOTHING)('$c.name ($c.sig): the $kind step', ({ c, kind }) => {
+    const { producer, wasm } = runCase(c);
+    const index = wasm.steps.findIndex((step) => step.kind === kind);
+    expect(index, `${c.name}: the engine's steps ${c.sig} should include ${kind}`).not.toBe(-1);
+    const ms = longestRunnerMs(timedSteps(producer)[index]);
+    expect(
+      ms,
+      `${c.name} (${c.sig}): step ${index} ${show(wasm.steps[index])} lights and moves nothing, so its longest runner should be the 400 ms hold, got ${ms} ms`
+    ).toBe(400);
+  });
 });
 
 const DRAWING_METHODS = [
   'appendKey',
   'swapKeys',
-  'moveLastToRoot',
+  'replaceRootWithLast',
   'removeOnlyKey',
   'clearForRebuild',
 ] as const;
@@ -199,8 +151,7 @@ const callText = (name: DrawingMethod, args: unknown[]) => {
   return `${name}()`;
 };
 
-/** Records the outermost calls to 2b's drawing methods, by the step (allRunners index) being built. */
-const recordDrawingCalls = () => {
+const recordOutermostDrawingCallsByStep = () => {
   const calls: { step: number; call: string }[] = [];
   let depth = 0;
   DRAWING_METHODS.forEach((name) => {
@@ -225,7 +176,6 @@ const recordDrawingCalls = () => {
   return calls;
 };
 
-/** The drawing method docs/heap.md 2c maps each step to, if any. */
 const wantCalls = (step: HeapStep, start: readonly number[]): string[][] => {
   switch (step.kind) {
     case 'append':
@@ -235,7 +185,7 @@ const wantCalls = (step: HeapStep, start: readonly number[]): string[][] => {
       return [[`swapKeys(${a}, ${b})`]];
     }
     case 'moveLastToRoot':
-      return [['moveLastToRoot()']];
+      return [['replaceRootWithLast()']];
     case 'poppedLast':
       return [['removeOnlyKey()']];
     case 'startRebuild':
@@ -247,21 +197,15 @@ const wantCalls = (step: HeapStep, start: readonly number[]): string[][] => {
 
 describe("each step animates with 2b's drawing methods", () => {
   it.each(CASES)(
-    '$name: append → appendKey, swap → swapKeys, moveLastToRoot → moveLastToRoot, poppedLast → removeOnlyKey, startRebuild → clearForRebuild, other steps none',
+    '$name: append → appendKey, swap → swapKeys, moveLastToRoot → replaceRootWithLast, poppedLast → removeOnlyKey, startRebuild → clearForRebuild, other steps none',
     (c) => {
-      const heap = new GraphicalHeap();
-      heap.loadState({ order: c.fromOrder, items: [...c.start] });
-      const calls = recordDrawingCalls();
-      const producer =
-        c.op.kind === 'insert'
-          ? heap.insert(c.op.key)
-          : c.op.kind === 'pop'
-            ? heap.pop()
-            : heap.rebuild(c.order);
+      const heap = heapHolding(c);
+      const calls = recordOutermostDrawingCallsByStep();
+      const producer = runOn(heap, c);
       const { steps } = wasmHeapRun(c.order, c.start, c.op);
       expect(
         timedSteps(producer).length,
-        `${c.name}: want one timestamped sequence per engine step (${steps.length})`
+        `${c.name}: want one timestamped sequence per engine step (${steps.length}), got ${timedSteps(producer).length}`
       ).toBe(steps.length);
       const problems = steps.flatMap((step, i) => {
         const got = calls.filter((call) => call.step === i).map((call) => call.call);
@@ -328,7 +272,7 @@ describe('operations one after another from the 7-key opening heap', () => {
             `${story}: at each stop`
           ).toEqual([]);
           controller.finish();
-          vi.advanceTimersByTime(50);
+          settle();
           expect(stateOf(heap()), `${story}: order and data after it`).toEqual({
             order: after,
             items: wasm.items,

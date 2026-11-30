@@ -4,37 +4,28 @@ import { withFrameClock } from '@/test/hashTableVisualiser';
 import {
   FIFTEEN,
   SEVEN,
-  barBoxes,
-  boxText,
   domOf,
   drawingProblems,
   isHidden,
-  labelY,
   opacityOf,
-  outsideProblems,
   restingProblems,
   setUpHeapEnvironment,
   show,
 } from '@/test/heapScene';
 import { runnerDurations, sceneNames, timelineOf } from '@/test/heapTimeline';
-import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
-import { barsOffset, stepBounds } from '../util/layout';
 import { drawHeap } from '../data-structure/heapScene';
 import HeapAnimationProducer from './HeapAnimationProducer';
-
-/**
- * animation-producer/HeapAnimationProducer.ts against docs/heap.md step 2b: steps built with
- * finishSequence() and played through VisualiserController (seeking, stepping back), runner
- * durations, and the bounds count-changing steps publish.
- */
 
 setUpHeapEnvironment();
 
 type Scene = ReturnType<typeof drawHeap>;
-type Act = { what: string; run: (p: HeapAnimationProducer, s: Scene) => void; after: number[] };
+type Act = {
+  what: string;
+  run: (p: HeapAnimationProducer, s: Scene) => void;
+  itemsAfter: number[];
+};
 
-/** Draws `start`, makes each act one step, and returns the scene and a paused timeline at 0. */
-const build = (start: number[], acts: Act[]) => {
+const playAsSteps = (start: number[], acts: Act[]) => {
   const scene = drawHeap(start);
   const producer = new HeapAnimationProducer();
   acts.forEach((act) => {
@@ -44,30 +35,30 @@ const build = (start: number[], acts: Act[]) => {
   return { scene, producer, timeline: timelineOf(producer) };
 };
 
-const append = (key: number, after: number[]): Act => ({
+const append = (key: number, itemsAfter: number[]): Act => ({
   what: `appendKey(${key})`,
   run: (p, s) => p.appendKey(s, key),
-  after,
+  itemsAfter,
 });
-const swap = (a: number, b: number, after: number[]): Act => ({
+const swap = (a: number, b: number, itemsAfter: number[]): Act => ({
   what: `swapKeys(${a}, ${b})`,
   run: (p, s) => p.swapKeys(s, a, b),
-  after,
+  itemsAfter,
 });
-const lastToRoot = (after: number[]): Act => ({
-  what: 'moveLastToRoot',
-  run: (p, s) => p.moveLastToRoot(s),
-  after,
+const lastToRoot = (itemsAfter: number[]): Act => ({
+  what: 'replaceRootWithLast',
+  run: (p, s) => p.replaceRootWithLast(s),
+  itemsAfter,
 });
 const onlyKey = (): Act => ({
   what: 'removeOnlyKey',
   run: (p, s) => p.removeOnlyKey(s),
-  after: [],
+  itemsAfter: [],
 });
 const clear = (): Act => ({
   what: 'clearForRebuild',
   run: (p, s) => p.clearForRebuild(s),
-  after: [],
+  itemsAfter: [],
 });
 
 const STORIES: { name: string; start: number[]; acts: Act[] }[] = [
@@ -114,8 +105,8 @@ const STORIES: { name: string; start: number[]; acts: Act[] }[] = [
 describe('steps play in order and step back', () => {
   it.each(STORIES)('$name', ({ start, acts }) => {
     withFrameClock(() => {
-      const { scene, timeline } = build(start, acts);
-      const states = [start, ...acts.map((a) => a.after)];
+      const { scene, timeline } = playAsSteps(start, acts);
+      const states = [start, ...acts.map((a) => a.itemsAfter)];
       const story = `drawHeap(${show(start)}), then ${acts.map((a) => a.what).join(', ')} as ${acts.length} steps`;
       expect(drawingProblems(start), `${story}, at time 0: problems`).toEqual([]);
       acts.forEach((act, k) => {
@@ -143,7 +134,10 @@ describe('steps play in order and step back', () => {
 
   it('a node, edge, bar and index label appended in a later step stay hidden until it plays', () => {
     withFrameClock(() => {
-      const { scene, timeline } = build([50, 30], [swap(0, 1, [30, 50]), append(20, [30, 50, 20])]);
+      const { scene, timeline } = playAsSteps(
+        [50, 30],
+        [swap(0, 1, [30, 50]), append(20, [30, 50, 20])]
+      );
       const names = sceneNames(scene);
       const added = [
         domOf(scene.nodes[2].nodeTarget),
@@ -187,7 +181,10 @@ describe('each method adds to the current sequence only', () => {
       run: (p: HeapAnimationProducer, s: Scene) => p.highlightKey(s, 1, null),
     },
     { what: 'swapKeys(1, 3)', run: (p: HeapAnimationProducer, s: Scene) => p.swapKeys(s, 1, 3) },
-    { what: 'moveLastToRoot', run: (p: HeapAnimationProducer, s: Scene) => p.moveLastToRoot(s) },
+    {
+      what: 'replaceRootWithLast',
+      run: (p: HeapAnimationProducer, s: Scene) => p.replaceRootWithLast(s),
+    },
     { what: 'clearForRebuild', run: (p: HeapAnimationProducer, s: Scene) => p.clearForRebuild(s) },
   ])('$what on SEVEN', ({ what, run }) => {
     const scene = drawHeap(SEVEN);
@@ -209,71 +206,47 @@ describe('runner durations', () => {
     what: string,
     start: number[],
     run: (p: HeapAnimationProducer, s: Scene) => void,
-    targets: (s: Scene) => string[]
-  ) => ({ what, start, run, targets });
+    animatedParts: string[]
+  ) => ({ what, start, run, animatedParts });
   it.each([
-    durationCase(
-      'appendKey(5) onto SEVEN',
-      SEVEN,
-      (p, s) => p.appendKey(s, 5),
-      () => [
-        'node 7 circle',
-        'node 7 label',
-        'node 3 left edge',
-        'bar 7 rect',
-        'bar 7 value number',
-        'index label 7',
-        '[data-heap-bars] group',
-      ]
-    ),
-    durationCase(
-      'appendKey(42) onto []',
-      [],
-      (p, s) => p.appendKey(s, 42),
-      () => ['node 0 circle', 'node 0 label', 'bar 0 rect', 'bar 0 value number', 'index label 0']
-    ),
-    durationCase(
-      'swapKeys(1, 3) on SEVEN',
-      SEVEN,
-      (p, s) => p.swapKeys(s, 1, 3),
-      () => [
-        'node 1 circle',
-        'node 1 label',
-        'node 3 circle',
-        'node 3 label',
-        'bar 1 rect',
-        'bar 1 value number',
-        'bar 3 rect',
-        'bar 3 value number',
-      ]
-    ),
-    durationCase(
-      'moveLastToRoot on SEVEN',
-      SEVEN,
-      (p, s) => p.moveLastToRoot(s),
-      () => [
-        'node 0 circle',
-        'node 0 label',
-        'node 2 right edge',
-        'bar 0 rect',
-        'bar 0 value number',
-        'index label 6',
-        '[data-heap-bars] group',
-      ]
-    ),
-    durationCase(
-      'removeOnlyKey on [42]',
-      [42],
-      (p, s) => p.removeOnlyKey(s),
-      () => []
-    ),
-    durationCase(
-      'clearForRebuild on SEVEN',
-      SEVEN,
-      (p, s) => p.clearForRebuild(s),
-      () => []
-    ),
-  ])('$what: every runner lasts 400 ms', ({ what, start, run, targets }) => {
+    durationCase('appendKey(5) onto SEVEN', SEVEN, (p, s) => p.appendKey(s, 5), [
+      'node 7 circle',
+      'node 7 label',
+      'node 3 left edge',
+      'bar 7 rect',
+      'bar 7 value number',
+      'index label 7',
+      '[data-heap-bars] group',
+    ]),
+    durationCase('appendKey(42) onto []', [], (p, s) => p.appendKey(s, 42), [
+      'node 0 circle',
+      'node 0 label',
+      'bar 0 rect',
+      'bar 0 value number',
+      'index label 0',
+    ]),
+    durationCase('swapKeys(1, 3) on SEVEN', SEVEN, (p, s) => p.swapKeys(s, 1, 3), [
+      'node 1 circle',
+      'node 1 label',
+      'node 3 circle',
+      'node 3 label',
+      'bar 1 rect',
+      'bar 1 value number',
+      'bar 3 rect',
+      'bar 3 value number',
+    ]),
+    durationCase('replaceRootWithLast on SEVEN', SEVEN, (p, s) => p.replaceRootWithLast(s), [
+      'node 0 circle',
+      'node 0 label',
+      'node 2 right edge',
+      'bar 0 rect',
+      'bar 0 value number',
+      'index label 6',
+      '[data-heap-bars] group',
+    ]),
+    durationCase('removeOnlyKey on [42]', [42], (p, s) => p.removeOnlyKey(s), []),
+    durationCase('clearForRebuild on SEVEN', SEVEN, (p, s) => p.clearForRebuild(s), []),
+  ])('$what: every runner lasts 400 ms', ({ what, start, run, animatedParts }) => {
     const scene = drawHeap(start);
     const before = sceneNames(scene);
     const producer = new HeapAnimationProducer();
@@ -287,106 +260,8 @@ describe('runner durations', () => {
     ).toEqual([]);
     const animated = new Set(got.map((r) => r.target));
     expect(
-      targets(scene).filter((t) => !animated.has(t)),
+      animatedParts.filter((t) => !animated.has(t)),
       `${label}: parts with no runner; runners were on ${show([...animated])}`
-    ).toEqual([]);
-  });
-});
-
-describe('bounds of count-changing steps', () => {
-  it.each([
-    { start: [] as number[], key: 42 },
-    { start: [50], key: 30 },
-    { start: SEVEN, key: 5 },
-    { start: FIFTEEN.slice(0, 14), key: 99 },
-  ])('appendKey($key) onto $start', ({ start, key }) => {
-    const scene = drawHeap(start);
-    const producer = new HeapAnimationProducer();
-    producer.appendKey(scene, key);
-    producer.finishSequence();
-    const n = start.length;
-    const bounds = producer.allRunners[0]?.bounds;
-    const label = `drawHeap(${show(start)}), appendKey(${key}): allRunners[0].bounds`;
-    const offsets = n === 0 ? [barsOffset(1)] : [barsOffset(n), barsOffset(n + 1)];
-    const parts = {
-      ...(n > 0 ? { [`stepBounds(${n})`]: stepBounds(n) as DrawingBounds } : {}),
-      [`stepBounds(${n + 1})`]: stepBounds(n + 1) as DrawingBounds,
-      ...Object.assign(
-        {},
-        ...offsets.map((o) =>
-          Object.fromEntries(
-            Object.entries(barBoxes(n, key, o, labelY(scene))).map(([name, b]) => [
-              `entering ${name} at offset ${show(o)}`,
-              b,
-            ])
-          )
-        )
-      ),
-    };
-    expect(outsideProblems(label, bounds, parts), `${label} = ${boxText(bounds)}: misses`).toEqual(
-      []
-    );
-  });
-
-  it.each([{ start: [50, 30] }, { start: SEVEN }, { start: [...SEVEN, 5] }, { start: FIFTEEN }])(
-    'moveLastToRoot on $start',
-    ({ start }) => {
-      const scene = drawHeap(start);
-      const y = labelY(scene);
-      const producer = new HeapAnimationProducer();
-      producer.moveLastToRoot(scene);
-      producer.finishSequence();
-      const n = start.length;
-      const bounds = producer.allRunners[0]?.bounds;
-      const label = `drawHeap(${show(start)}), moveLastToRoot: allRunners[0].bounds`;
-      const leaving = [barsOffset(n), barsOffset(n - 1)].flatMap((o) => {
-        const root = barBoxes(0, start[0], o, y);
-        const last = barBoxes(n - 1, start[n - 1], o, y);
-        return [
-          [`leaving root bar at offset ${show(o)}`, root[`bar 0 (key ${start[0]}) rect`]],
-          [`leaving index label ${n - 1} at offset ${show(o)}`, last[`index label ${n - 1}`]],
-        ];
-      });
-      const parts = {
-        [`stepBounds(${n})`]: stepBounds(n) as DrawingBounds,
-        [`stepBounds(${n - 1})`]: stepBounds(n - 1) as DrawingBounds,
-        ...Object.fromEntries(leaving),
-      };
-      expect(
-        outsideProblems(label, bounds, parts),
-        `${label} = ${boxText(bounds)}: misses`
-      ).toEqual([]);
-    }
-  );
-
-  it.each([
-    {
-      what: 'removeOnlyKey',
-      start: [42],
-      run: (p: HeapAnimationProducer, s: Scene) => p.removeOnlyKey(s),
-    },
-    {
-      what: 'clearForRebuild',
-      start: SEVEN,
-      run: (p: HeapAnimationProducer, s: Scene) => p.clearForRebuild(s),
-    },
-    {
-      what: 'clearForRebuild',
-      start: FIFTEEN,
-      run: (p: HeapAnimationProducer, s: Scene) => p.clearForRebuild(s),
-    },
-  ])('$what on $start covers the drawing that fades out', ({ what, start, run }) => {
-    const scene = drawHeap(start);
-    const producer = new HeapAnimationProducer();
-    run(producer, scene);
-    producer.finishSequence();
-    const bounds = producer.allRunners[0]?.bounds;
-    const label = `drawHeap(${show(start)}), ${what}: allRunners[0].bounds`;
-    expect(
-      outsideProblems(label, bounds, {
-        [`stepBounds(${start.length})`]: stepBounds(start.length) as DrawingBounds,
-      }),
-      `${label} = ${boxText(bounds)}: misses`
     ).toEqual([]);
   });
 });

@@ -27,13 +27,6 @@ import { barsOffset, treeSlot } from '../util/layout';
 import { drawHeap } from '../data-structure/heapScene';
 import HeapAnimationProducer from './HeapAnimationProducer';
 
-/**
- * animation-producer/HeapAnimationProducer.ts against docs/heap.md step 2b: where everything is
- * once each method's sequence has played, and how things move while it plays. Each test draws a
- * heap with drawHeap, calls one method, ends the step with finishSequence() and plays it through
- * VisualiserController.
- */
-
 setUpHeapEnvironment();
 
 type Scene = ReturnType<typeof drawHeap>;
@@ -45,14 +38,12 @@ const lerp = (p: { x: number; y: number }, q: { x: number; y: number }, t: numbe
   y: p.y + (q.y - p.y) * t,
 });
 
-/** Draws `items`, runs `act` on a fresh producer as one step, and plays it to the end. */
-const playOne = (items: number[], act: (p: HeapAnimationProducer, s: Scene) => void) => {
+const playAsOneStep = (items: number[], act: (p: HeapAnimationProducer, s: Scene) => void) => {
   const scene = drawHeap(items);
   const producer = new HeapAnimationProducer();
   act(producer, scene);
   producer.finishSequence();
-  const timeline = timelineOf(producer);
-  return { scene, producer, timeline };
+  return { scene, timeline: timelineOf(producer) };
 };
 
 const visibleEdges = () => all('line').filter(isVisible).map(lineText).sort();
@@ -70,7 +61,7 @@ describe('after each method has played', () => {
     { items: FIFTEEN.slice(0, 14), key: 5 },
   ])('appendKey($key) onto $items', ({ items, key }) => {
     withFrameClock(() => {
-      const { scene, timeline } = playOne(items, (p, s) => p.appendKey(s, key));
+      const { scene, timeline } = playAsOneStep(items, (p, s) => p.appendKey(s, key));
       timeline.seek(timeline.controller.duration);
       const want = [...items, key];
       const label = `drawHeap(${show(items)}), appendKey(${key}), played to the end`;
@@ -88,7 +79,7 @@ describe('after each method has played', () => {
     { items: FIFTEEN, a: 3, b: 7 },
   ])('swapKeys($a, $b) on $items.length keys', ({ items, a, b }) => {
     withFrameClock(() => {
-      const { scene, timeline } = playOne(items, (p, s) => p.swapKeys(s, a, b));
+      const { scene, timeline } = playAsOneStep(items, (p, s) => p.swapKeys(s, a, b));
       timeline.seek(timeline.controller.duration);
       const label = `drawHeap(${show(items)}), swapKeys(${a}, ${b}), played to the end`;
       expect(restingProblems(scene, swapped(items, a, b)), `${label}: problems`).toEqual([]);
@@ -96,13 +87,13 @@ describe('after each method has played', () => {
   });
 
   it.each([{ items: [50, 30] }, { items: SEVEN }, { items: [...SEVEN, 5] }, { items: FIFTEEN }])(
-    'moveLastToRoot on $items',
+    'replaceRootWithLast on $items',
     ({ items }) => {
       withFrameClock(() => {
-        const { scene, timeline } = playOne(items, (p, s) => p.moveLastToRoot(s));
+        const { scene, timeline } = playAsOneStep(items, (p, s) => p.replaceRootWithLast(s));
         timeline.seek(timeline.controller.duration);
         const want = [items[items.length - 1], ...items.slice(1, -1)];
-        const label = `drawHeap(${show(items)}), moveLastToRoot, played to the end (want ${show(want)})`;
+        const label = `drawHeap(${show(items)}), replaceRootWithLast, played to the end (want ${show(want)})`;
         expect(restingProblems(scene, want), `${label}: problems`).toEqual([]);
         expect(layeringProblems(), `${label}: layering problems`).toEqual([]);
       });
@@ -111,7 +102,7 @@ describe('after each method has played', () => {
 
   it('removeOnlyKey on [42] leaves nothing visible', () => {
     withFrameClock(() => {
-      const { scene, timeline } = playOne([42], (p, s) => p.removeOnlyKey(s));
+      const { scene, timeline } = playAsOneStep([42], (p, s) => p.removeOnlyKey(s));
       timeline.seek(timeline.controller.duration);
       expect(
         restingProblems(scene, []),
@@ -124,7 +115,7 @@ describe('after each method has played', () => {
     'clearForRebuild on $items empties the scene, and appendKey builds on it',
     ({ items }) => {
       withFrameClock(() => {
-        const { scene, timeline } = playOne(items, (p, s) => p.clearForRebuild(s));
+        const { scene, timeline } = playAsOneStep(items, (p, s) => p.clearForRebuild(s));
         timeline.seek(timeline.controller.duration);
         const label = `drawHeap(${show(items)}), clearForRebuild, played to the end`;
         expect(restingProblems(scene, []), `${label}: problems`).toEqual([]);
@@ -196,7 +187,7 @@ describe('while a swap plays', () => {
   );
 });
 
-describe('while moveLastToRoot plays', () => {
+describe('while replaceRootWithLast plays', () => {
   it('on SEVEN: root edges stay, the edge into slot 6 fades where it stands, the last key slides to the root', () => {
     withFrameClock(() => {
       const items = SEVEN;
@@ -205,13 +196,13 @@ describe('while moveLastToRoot plays', () => {
       const intoLast = domOf(scene.nodes[2].rightLineTarget);
       const intoLastAt = lineText(intoLast);
       const producer = new HeapAnimationProducer();
-      producer.moveLastToRoot(scene);
+      producer.replaceRootWithLast(scene);
       producer.finishSequence();
       const timeline = timelineOf(producer);
       const [from, to] = [barsOffset(7), barsOffset(6)];
       FRACTIONS.forEach((f) => {
         timeline.seek(timeline.during(0, f));
-        const label = `drawHeap(SEVEN), moveLastToRoot at ${f * 100}% of the step`;
+        const label = `drawHeap(SEVEN), replaceRootWithLast at ${f * 100}% of the step`;
         const shown = visibleEdges();
         [
           [0, 1],
@@ -255,7 +246,7 @@ describe('while moveLastToRoot plays', () => {
       timeline.seek(timeline.controller.duration);
       expect(
         isHidden(intoLast) && lineText(intoLast) === intoLastAt,
-        `drawHeap(SEVEN), moveLastToRoot at the end: edge into slot 6 opacity ${opacityOf(intoLast)} at ${lineText(intoLast)}, want 0 at ${intoLastAt}`
+        `drawHeap(SEVEN), replaceRootWithLast at the end: edge into slot 6 opacity ${opacityOf(intoLast)} at ${lineText(intoLast)}, want 0 at ${intoLastAt}`
       ).toBe(true);
     });
   });

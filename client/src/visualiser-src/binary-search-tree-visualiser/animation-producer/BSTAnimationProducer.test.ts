@@ -12,11 +12,6 @@ import BSTAnimationProducer from './BSTAnimationProducer';
 import BSTDeleteAnimationProducer from './BSTDeleteAnimationProducer';
 import BSTInsertAnimationProducer from './BSTInsertAnimationProducer';
 
-/**
- * The shared-code changes docs/heap.md step 2b makes to BST's producers: freeNode moves up into
- * BSTAnimationProducer (parent may be null), and highlightNode takes a colour.
- */
-
 setUpParityEnvironment();
 beforeEach(() => {
   setCanvasTheme(canvasThemes.light);
@@ -29,7 +24,6 @@ const opacity = (el: { node: Element }) => {
   return value === null ? 1 : Number(value);
 };
 
-/** A shown node of `key`: circle, label, both edges and arrowheads at opacity 1. */
 const shownNode = (key: number) => {
   const node = GraphicalBSTNode.from(key);
   [node.nodeTarget, node.textTarget, node.leftLineTarget, node.rightLineTarget].forEach((el) =>
@@ -50,7 +44,6 @@ const PARTS = [
 const opacities = (node: GenericGraphicalTreeNode) =>
   Object.fromEntries(PARTS.map((part) => [part, opacity(node[part])]));
 
-/** Plays the producer's sequence to the end through a paused controller. */
 const playToEnd = (producer: BSTAnimationProducer) => {
   producer.finishSequence();
   const controller = new VisualiserController();

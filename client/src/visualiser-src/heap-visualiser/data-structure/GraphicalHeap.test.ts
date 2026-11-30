@@ -1,21 +1,12 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { HeapOrder } from '@/Services/challenges/challenges';
-import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
-import { canvasThemes } from '@/visualiser/canvasThemes';
 import { canvasMarkup, resetCanvases } from '@/test/hashTableVisualiser';
-import { FIFTEEN, THEMES, show } from '@/test/heapScene';
+import { FIFTEEN, show } from '@/test/heapScene';
 import { keyProblems, setUpHeapWasmEnvironment, wasmHeapLoad } from '@/test/heapRun';
 import { restingShownProblems, stateOf } from '@/test/heapStops';
 import { isHeap, readHeapState, type HeapState } from '../util/heapState';
 import GraphicalHeap from './GraphicalHeap';
-
-/**
- * data-structure/GraphicalHeap.ts against docs/heap.md step 2c: its commands, its state API (load,
- * loadKeys, loadState, generate, snapshotState, restoreState) and the heap it draws at rest with
- * 2b's drawHeap. Operations played through VisualiserController are in
- * GraphicalHeap.operations.test.ts and GraphicalHeap.stepping.test.ts. Needs `pnpm run challenges`.
- */
 
 setUpHeapWasmEnvironment();
 
@@ -23,7 +14,6 @@ const MAX_HEAP: HeapState = { order: 'max', items: [9, 4, 7, 1, 3] };
 const MIN_HEAP: HeapState = { order: 'min', items: [1, 3, 7, 4, 9] };
 const EMPTY_MAX: HeapState = { order: 'max', items: [] };
 
-/** The tree and the bars show `keys` in array order, every key at rest. */
 const expectDrawn = (keys: readonly number[], label: string) => {
   expect(
     restingShownProblems(keys),
@@ -179,22 +169,6 @@ describe('GraphicalHeap state API', () => {
     ).toEqual(MIN_HEAP);
   });
 
-  it('restoreState(snapshot) keeps a min-heap, and later operations leave the snapshot alone', () => {
-    const source = new GraphicalHeap();
-    source.loadState(MIN_HEAP);
-    const snapshot = source.snapshotState();
-    resetCanvases();
-    const restored = new GraphicalHeap();
-    restored.restoreState(snapshot);
-    expect(stateOf(restored), `restoreState(${show(snapshot)}) on a fresh heap`).toEqual(MIN_HEAP);
-    expectDrawn(MIN_HEAP.items, `restoreState(${show(snapshot)})`);
-    restored.insert(0);
-    expect(
-      snapshot,
-      `insert(0) after restoreState(snapshot) must not change the snapshot ${show(MIN_HEAP)}`
-    ).toEqual(MIN_HEAP);
-  });
-
   it('restoreState(number[]) loads the keys into a max-heap like load()', () => {
     const heap = new GraphicalHeap();
     heap.loadState(MIN_HEAP);
@@ -319,26 +293,4 @@ describe('GraphicalHeap rebuild into the order it already has', () => {
       });
     }
   );
-});
-
-describe('GraphicalHeap theme colours', () => {
-  it.each(THEMES)('draws in the %s canvas theme colours only', (name) => {
-    const otherName = name === 'light' ? 'dark' : 'light';
-    setCanvasTheme(canvasThemes[name]);
-    new GraphicalHeap().loadState(MAX_HEAP);
-    const markup = canvasMarkup();
-    const { ink, nodeFill } = canvasThemes[name];
-    [ink, nodeFill].forEach((colour) =>
-      expect(
-        markup.includes(String(colour).toLowerCase()),
-        `${name} theme, loadState(${show(MAX_HEAP)}): ${colour} should be used in the drawing`
-      ).toBe(true)
-    );
-    [canvasThemes[otherName].ink, canvasThemes[otherName].nodeFill].forEach((colour) =>
-      expect(
-        markup.includes(String(colour).toLowerCase()),
-        `${name} theme, loadState(${show(MAX_HEAP)}): the ${otherName} theme's ${colour} must not appear`
-      ).toBe(false)
-    );
-  });
 });

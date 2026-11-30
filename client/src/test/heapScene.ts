@@ -12,12 +12,6 @@ import { barsOffset, treeSlot } from '@/visualiser-src/heap-visualiser/util/layo
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import { canvasElement, resetCanvases } from './hashTableVisualiser';
 
-/**
- * Shared helpers for the heap visualiser tests (docs/heap.md step 2b). They read the drawing from
- * the DOM: circles, lines, rects and texts, with `[data-heap-edges]` and `[data-heap-bars]` the
- * only heap-specific attributes, and from the scene `drawHeap` returns.
- */
-
 export const show = (value: unknown) => JSON.stringify(value);
 export const ONE = [42];
 export const SEVEN = [70, 50, 60, 10, 40, 30, 20];
@@ -25,13 +19,11 @@ export const FIFTEEN = [99, 90, 80, 70, 60, 50, 40, 30, 20, 10, 9, 8, 7, 6, 5];
 export const THEMES = ['light', 'dark'] as const;
 /** svg.js 3's default easing, '>' (defaults.timeline.ease), at linear progress f. */
 export const defaultEase = (f: number) => Math.sin((f * Math.PI) / 2);
-/** VisualiserController waits this long before each step's runners start. */
-export const LEAD = 25;
-/** Half the height (and width) assumed for a one- or two-character label around its anchor. */
+export const CONTROLLER_LEAD_MS = 25;
+/** jsdom measures no text, so a one- or two-character label is taken as this far around its anchor. */
 export const TEXT_HALF = 8;
 export const NODE_RADIUS = actualNodeDiameter / 2;
 
-/** What `drawHeap` returns, as far as the tests need it. */
 export interface SceneLike {
   readonly nodes: readonly GenericGraphicalTreeNode[];
   readonly bars: readonly GraphicalSortsElement[];
@@ -55,7 +47,7 @@ const stubLayout = () => {
   proto.getCTM = () => null;
 };
 
-/** Text-aware layout stub, fresh canvases in the light theme before each test, default theme after. */
+/** Fresh canvases in the light theme before each test, the default theme after. */
 export const setUpHeapEnvironment = () => {
   beforeAll(stubLayout);
   beforeEach(() => {
@@ -72,11 +64,9 @@ export const num = (el: Element | null | undefined, name: string) =>
 export const round = (v: number) => Math.round(v * 100) / 100 + 0;
 export const pt = (p: { x: number; y: number }) => `(${round(p.x)}, ${round(p.y)})`;
 
-/** The DOM element behind an svg.js element (or the element itself). */
 export const domOf = (x: unknown): Element =>
   x instanceof Element ? x : (x as { node: Element }).node;
 
-/** A fill or stroke as lowercase text, from the style attribute first, then the attribute. */
 export const paint = (el: Element | null | undefined, prop: 'fill' | 'stroke') => {
   if (!el) return '<missing element>';
   const style = (el.getAttribute('style') ?? '').match(
@@ -106,8 +96,7 @@ export const opacityOf = (el: Element | null | undefined) => {
 export const isVisible = (el: Element | null | undefined) => opacityOf(el) >= 0.99;
 export const isHidden = (el: Element | null | undefined) => opacityOf(el) <= 0.01;
 
-/** (x, y) in an element's own coordinates, mapped through its own and its ancestors' transforms. */
-export const pagePoint = (el: Element, x: number, y: number) => {
+const pagePoint = (el: Element, x: number, y: number) => {
   const canvas = canvasElement();
   let p = new Point(x, y);
   for (let node: Element | null = el; node && node !== canvas; node = node.parentElement) {
@@ -118,7 +107,7 @@ export const pagePoint = (el: Element, x: number, y: number) => {
 
 export const circleCentre = (el: Element) => pagePoint(el, num(el, 'cx'), num(el, 'cy'));
 export const textAnchor = (el: Element) => pagePoint(el, num(el, 'x'), num(el, 'y'));
-export const lineEnds = (el: Element) => ({
+const lineEnds = (el: Element) => ({
   from: pagePoint(el, num(el, 'x1'), num(el, 'y1')),
   to: pagePoint(el, num(el, 'x2'), num(el, 'y2')),
 });
@@ -131,7 +120,6 @@ export const rectBox = (el: Element): DrawingBounds => {
   return { x: p.x, y: p.y, width: num(el, 'width'), height: num(el, 'height') };
 };
 
-/** Where an edge from slot `parent` to slot `child` is drawn, as BST draws edges. */
 export const edgeText = (parent: number, child: number) => {
   const [p, c] = [treeSlot(parent), treeSlot(child)];
   const [[x1, y1], [x2, y2]] = getPointerStartEndCoordinates(p.x, p.y, c.x, c.y);
@@ -139,7 +127,7 @@ export const edgeText = (parent: number, child: number) => {
 };
 
 export const barsGroups = () => all('[data-heap-bars]');
-export const edgesGroups = () => all('[data-heap-edges]');
+const edgesGroups = () => all('[data-heap-edges]');
 
 /** The bars group's translation, or null when there isn't exactly one pure-translate group. */
 export const barsGroupOffset = () => {
@@ -150,7 +138,6 @@ export const barsGroupOffset = () => {
   return { x: m.e, y: m.f };
 };
 
-/** The marker a line's `marker-end` points at, if it is in the canvas. */
 export const markerOf = (line: Element) => {
   const id = /#([^)"'\s]+)/.exec(line.getAttribute('marker-end') ?? '')?.[1];
   return id ? canvasElement().querySelector(`marker[id="${id}"]`) : null;
@@ -264,12 +251,7 @@ export const drawingProblems = (items: readonly number[]): string[] => {
   return problems;
 };
 
-/**
- * The scene's arrays against `items`: lengths, values, links, and each node, edge, bar and label
- * object being the visible one at index i. Node i holds the edges from slot i to its child slots:
- * visible when that slot holds a key, hidden otherwise, and never shown from slots 7..14.
- */
-export const sceneProblems = (scene: SceneLike, items: readonly number[]): string[] => {
+const sceneProblems = (scene: SceneLike, items: readonly number[]): string[] => {
   const n = items.length;
   const problems: string[] = [];
   const lengths = [scene.nodes.length, scene.bars.length, scene.indexLabels.length];
@@ -340,13 +322,12 @@ export const sceneProblems = (scene: SceneLike, items: readonly number[]): strin
   return problems;
 };
 
-/** Both checks, for "after the sequence, everything is where the array says". */
+/** drawingProblems plus the scene's own arrays, links and edges, checked against `items`. */
 export const restingProblems = (scene: SceneLike, items: readonly number[]) => [
   ...drawingProblems(items),
   ...sceneProblems(scene, items),
 ];
 
-/** Edges behind every circle and text, every line in the one edges group. */
 export const layeringProblems = (): string[] => {
   const groups = edgesGroups();
   if (groups.length !== 1)
@@ -364,7 +345,6 @@ export const layeringProblems = (): string[] => {
   return problems;
 };
 
-/** Box helpers for bounds checks. */
 export const pointBox = (p: { x: number; y: number }, half = 0): DrawingBounds => ({
   x: p.x - half,
   y: p.y - half,
@@ -380,7 +360,6 @@ export const contains = (outer: DrawingBounds | null | undefined, inner: Drawing
   inner.x + inner.width <= outer.x + outer.width + 0.5 &&
   inner.y + inner.height <= outer.y + outer.height + 0.5;
 
-/** A bar of `key` at index i with the bars group at `offset`: its rect, number and label anchor boxes. */
 export const barBoxes = (
   i: number,
   key: number,
@@ -406,7 +385,6 @@ export const outsideProblems = (
     .filter(([, box]) => !contains(outer, box))
     .map(([name, box]) => `${what} ${boxText(outer)} does not contain ${name} ${boxText(box)}`);
 
-/** Each visible circle, line, rect and text on the canvas as a named page box. */
 export const drawnBoxes = (): Record<string, DrawingBounds> => {
   const boxes: Record<string, DrawingBounds> = {};
   all('circle')
@@ -438,6 +416,5 @@ export const drawnBoxes = (): Record<string, DrawingBounds> => {
   return boxes;
 };
 
-/** Index label y inside the bars group, read from the first index label drawn. */
-export const labelY = (scene: SceneLike) =>
+export const drawnIndexLabelY = (scene: SceneLike) =>
   scene.indexLabels.length ? num(domOf(scene.indexLabels[0]), 'y') : NaN;

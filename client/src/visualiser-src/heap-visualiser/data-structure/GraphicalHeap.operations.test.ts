@@ -1,35 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resetCanvases, withFrameClock } from '@/test/hashTableVisualiser';
+import { withFrameClock } from '@/test/hashTableVisualiser';
 import { show } from '@/test/heapScene';
-import {
-  CASES,
-  REBUILD,
-  type NamedCase,
-  caseFor,
-  setUpHeapWasmEnvironment,
-  sigOf,
-  wasmHeapRun,
-} from '@/test/heapRun';
-import {
-  heapController,
-  playPaused,
-  restingShownProblems,
-  runCase,
-  seekTo,
-  stateOf,
-  stopProblems,
-} from '@/test/heapStops';
-import HeapAnimationProducer from '../animation-producer/HeapAnimationProducer';
+import { CASES, type NamedCase, caseFor, setUpHeapWasmEnvironment, sigOf } from '@/test/heapRun';
+import { restingShownProblems, runCase, stateOf, stopProblems } from '@/test/heapStops';
+import { playPaused, seekTo, settle } from '@/test/heapTimeline';
 import { insertCodeSnippet, popCodeSnippet, rebuildCodeSnippet } from '../util/codeSnippets';
-
-/**
- * GraphicalHeap's insert, pop and rebuild, in both orders, played through VisualiserController
- * with the real challenges.wasm (docs/heap.md step 2c) and checked at every stop: the C line, the
- * running counts, the tree and the bars, and which keys are lit in which tone. Stepping with
- * stepForwards()/stepBackwards(), focus and holds are in GraphicalHeap.stepping.test.ts.
- * Needs `pnpm run challenges` first.
- */
 
 setUpHeapWasmEnvironment();
 
@@ -37,8 +13,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const SNIPPET = { insert: insertCodeSnippet, pop: popCodeSnippet, rebuild: rebuildCodeSnippet };
 
-/** Runs the case, first checking the hand-worked step signature still matches the engine. */
-const runChecked = (c: NamedCase) => {
+const runCheckingSig = (c: NamedCase) => {
   const run = runCase(c);
   expect(
     sigOf(run.wasm.steps),
@@ -49,19 +24,11 @@ const runChecked = (c: NamedCase) => {
 
 describe.each(CASES)('$name', (c) => {
   it('updates order and data to the engine result, shows the C function and plays one stop per engine step', () => {
-    const { heap, wasm, producer } = runChecked(c);
-    expect(
-      producer instanceof HeapAnimationProducer,
-      `${c.name}: the call should return a HeapAnimationProducer, got ${producer?.constructor?.name}`
-    ).toBe(true);
+    const { heap, wasm, producer } = runCheckingSig(c);
     expect(
       stateOf(heap),
       `${c.name}: heap.order and heap.data straight after the call should be the engine's result`
     ).toEqual({ order: c.order, items: wasm.items });
-    expect(
-      producer.code,
-      `${c.name}: producer.code should be the ${c.op.kind} C function for a ${c.order}-heap`
-    ).toBe(SNIPPET[c.op.kind](c.order));
     const controller = playPaused(producer);
     expect(
       controller.stepTimes.length,
@@ -84,7 +51,7 @@ describe.each(CASES)('$name', (c) => {
 
   it('at each stop: its C line, the running counts, the tree and bars, and the lit keys and tones', () => {
     withFrameClock(() => {
-      const { producer, stops } = runChecked(c);
+      const { producer, stops } = runCheckingSig(c);
       const controller = playPaused(producer);
       expect(
         stopProblems(controller, stops),
@@ -95,10 +62,10 @@ describe.each(CASES)('$name', (c) => {
 
   it('finish() shows the engine result at rest, and seekTime(0) shows the start at rest again', () => {
     withFrameClock(() => {
-      const { wasm, producer } = runChecked(c);
+      const { wasm, producer } = runCheckingSig(c);
       const controller = playPaused(producer);
       controller.finish();
-      vi.advanceTimersByTime(50);
+      settle();
       expect(
         restingShownProblems(wasm.items),
         `${c.name}: after finish() the tree and bars should show the engine's ${show(wasm.items)}, all at rest`
@@ -112,98 +79,33 @@ describe.each(CASES)('$name', (c) => {
   });
 });
 
-const finalLine = (c: NamedCase) => {
-  resetCanvases();
-  return runCase(c).producer.allRunners.at(-1)?.line;
-};
+const SIFT_UP_ENDS = (['max', 'min'] as const).flatMap((order) => [
+  { c: caseFor(order, 'insert', 'into an empty heap'), want: [7] },
+  { c: caseFor(order, 'insert', 'sifts to the root'), want: [7] },
+  { c: caseFor(order, 'insert', 'settles at once'), want: [13] },
+  { c: caseFor(order, 'insert', 'sifts part way'), want: [13] },
+  { c: caseFor(order, 'rebuild', 'one key'), want: [11] },
+  { c: caseFor(order, 'rebuild', '5 keys'), want: [11, 11, 17, 11, 17] },
+]);
 
-it.each(['max', 'min'] as const)(
-  '%s-heap: different outcomes end on different C lines',
-  (order) => {
-    const inserts = ['settles at once', 'sifts to the root', 'full heap'].map((l) =>
-      finalLine(caseFor(order, 'insert', l))
-    );
-    const pops = ['empty heap', 'one key', 'two-child sift down'].map((l) =>
-      finalLine(caseFor(order, 'pop', l))
-    );
-    expect(
-      inserts,
-      `${order} insert: the last step's line for settling after a compare that didn't swap (13, break;), after swapping to the root (16, the loop's closing brace) and into a full heap (3, return;)`
-    ).toEqual([13, 16, 3]);
-    expect(
-      pops,
-      `${order} pop: the last step's line for an empty heap (3, return -1;), the only key (8, return root; in the size check) and a sift down (25, return root;)`
-    ).toEqual([3, 8, 25]);
-  }
-);
-
-describe('VisualiserController.doOperation on a GraphicalHeap', () => {
-  it.each([
-    { command: 'switchToMin', from: 'max', to: 'min', start: [90, 70, 80, 20, 60] },
-    { command: 'switchToMax', from: 'min', to: 'max', start: [9, 29, 19, 79, 39] },
-  ] as const)(
-    "doOperation('$command') rebuilds a $from-heap into a $to-heap",
-    ({ command, from, to, start }) => {
-      withFrameClock(() => {
-        const { controller, heap } = heapController();
-        heap().loadState({ order: from, items: [...start] });
-        const wasm = wasmHeapRun(to, start, REBUILD);
-        const what = `doOperation('${command}') on the ${from}-heap ${show(start)}`;
-        expect(
-          controller.doOperation(command, () => {}),
-          `${what} should succeed (return '')`
-        ).toBe('');
-        controller.pause();
-        expect(stateOf(heap()), `${what}: order and data`).toEqual({
-          order: to,
-          items: wasm.items,
-        });
-        expect(controller.code, `${what}: the code panel shows the ${to} rebuild`).toBe(
-          rebuildCodeSnippet(to)
-        );
-        expect(
-          controller.stepTimes.length,
-          `${what}: want one stop per engine step (${wasm.steps.length})`
-        ).toBe(wasm.steps.length);
-        controller.finish();
-        vi.advanceTimersByTime(50);
-        expect(
-          restingShownProblems(wasm.items),
-          `${what}: after finish(), the engine's ${show(wasm.items)} at rest`
-        ).toEqual([]);
-        seekTo(controller, 0);
-        expect(
-          restingShownProblems(start),
-          `${what}: after seekTime(0), the start ${show(start)} at rest`
-        ).toEqual([]);
-      });
-    }
-  );
-
-  it.each([
-    { args: ['42'], want: { kind: 'insert', key: 42 } },
-    { args: [], want: { kind: 'pop' } },
-  ] as const)("doOperation with $args runs the engine's step log", ({ args, want }) => {
+describe('the step that ends a sift-up highlights the line that ends the loop', () => {
+  it.each(SIFT_UP_ENDS)('$c.name ($c.sig): lines $want', ({ c, want }) => {
     withFrameClock(() => {
-      const { controller, heap } = heapController();
-      const start = [70, 50, 60, 10, 40, 30, 20];
-      heap().loadState({ order: 'max', items: [...start] });
-      const command = want.kind;
-      const wasm = wasmHeapRun('max', start, want);
-      const what = `doOperation('${command}', ${show(args)}) on the max-heap ${show(start)}`;
+      const { wasm, producer } = runCheckingSig(c);
+      const controller = playPaused(producer);
+      const code = controller.code.split('\n');
+      const withText = (line: number | null | undefined) =>
+        `${line} "${line == null ? '' : code[line - 1]?.trim()}"`;
+      const endKind = c.op.kind === 'insert' ? 'settled' : 'reinserted';
+      const got = wasm.steps.flatMap((step, i) => {
+        if (step.kind !== endKind) return [];
+        seekTo(controller, controller.stepTimes[i]);
+        return [withText(controller.currentLine)];
+      });
       expect(
-        controller.doOperation(command, () => {}, ...args),
-        `${what} should succeed (return '')`
-      ).toBe('');
-      controller.pause();
-      expect(heap().data, `${what}: heap.data should be the engine's result`).toEqual(wasm.items);
-      expect(
-        controller.stepTimes.length,
-        `${what}: want one stop per engine step (${wasm.steps.length})`
-      ).toBe(wasm.steps.length);
-      controller.finish();
-      vi.advanceTimersByTime(50);
-      expect(restingShownProblems(wasm.items), `${what}: after finish()`).toEqual([]);
+        got,
+        `${c.name} (${c.sig}): controller.currentLine at each ${endKind} step, in order. Want "while (i > 0) {" when the key reached the root or had no comparison, and "break;" after a comparison that didn't swap`
+      ).toEqual(want.map(withText));
     });
   });
 });

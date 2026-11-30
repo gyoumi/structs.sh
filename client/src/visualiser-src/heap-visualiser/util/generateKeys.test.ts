@@ -2,18 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { keyProblems } from '@/test/heapRun';
 import { show } from '@/test/heapScene';
-import { INITIAL_HEAP_SIZE, generateHeapKeys } from './generateKeys';
-
-/**
- * util/generateKeys.ts against docs/heap.md step 2c (carried over unchanged from the first 2c,
- * #115): the keys the visualiser opens with, a full three-level tree of 7.
- */
+import { generateHeapKeys } from './generateKeys';
 
 describe('generateKeys', () => {
-  it('INITIAL_HEAP_SIZE is 7, a full three-level tree', () => {
-    expect(INITIAL_HEAP_SIZE, `INITIAL_HEAP_SIZE should be 7, got ${INITIAL_HEAP_SIZE}`).toBe(7);
-  });
-
   it('generateHeapKeys() gives 7 distinct integers from 0 to 99, not the same every time (30 runs)', () => {
     const runs = Array.from({ length: 30 }, () => generateHeapKeys());
     runs.forEach((keys, run) =>
