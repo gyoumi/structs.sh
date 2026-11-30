@@ -507,10 +507,13 @@ nothing those visualisers show.
 
 - `initialisePointer`, `movePointer`, `highlightPointer` and `hidePointers` move
   from `SortsQuickAnimationProducer` up into `SortsAnimationProducer`.
-- `highlightItem`, `highlightBoxes` and the pointer methods accept any item
-  with a `boxTarget` rect and a `numberTarget` text, not only a
-  `GraphicalSortsElement`. `highlightItem` takes an optional stroke colour, so a
-  bucket can go back to `nodeStyle`'s fill with an ink border.
+  They keep taking the pointer element (the `Polygon` from
+  `GraphicalSortsElement.pointer`) as they do today; only where they live
+  changes.
+- `highlightItem` and `highlightBoxes` accept any item with a `boxTarget` rect
+  and a `numberTarget` text, not only a `GraphicalSortsElement`.
+  `highlightItem` takes an optional stroke colour, so a bucket can go back to
+  `nodeStyle`'s fill with an ink border.
 - `HashTableAnimationProducer` extends `SortsAnimationProducer`.
 - Share links go through a per-topic codec on `Topic`, with an optional
   `share: { encode, decode }`. Topics without one use today's two-digit codec,
