@@ -1,6 +1,7 @@
 import { test, expect } from '../support/test';
 import { CRUMBS_7, CRUMBS_12 } from '../support/crumbs-fixtures';
 import type { DatedCrumb } from '../support/crumbs-history';
+import { showBox, sidewaysOutside } from '../support/page-fit';
 
 // Rules, swapping, keyboard and layout checks. Running a try (playback,
 // stepping, scoring, tries and the share text) is in crumbs-run.spec.ts.
@@ -23,6 +24,101 @@ test.describe('crumbs game', () => {
     await crumbsPage.open();
     const ctx = `/crumbs serving ${CRUMBS_7.crumb.template} #7 with no date field`;
     expect(await crumbsPage.eyebrowText(ctx), `${ctx}: the line above the page heading`).toBe('Crumb #7 · Quicksort');
+  });
+
+  test('the About Structs CRUMBS button opens the explanation under the eyebrow, with the initials in bold, and closes it again', async ({
+    crumbsPage,
+  }) => {
+    await crumbsPage.serve(CRUMBS_12.crumb);
+    await crumbsPage.open();
+    const ctx = `/crumbs at 1280x720 serving ${CRUMBS_12.name}`;
+    await crumbsPage.expectAboutButton(`${ctx}, on load`);
+    await expect(
+      crumbsPage.aboutButton(),
+      `${ctx}, on load: the "About Structs CRUMBS" button should have aria-expanded="false"`,
+    ).toHaveAttribute('aria-expanded', 'false');
+    for (const which of ['acronym', 'daily'] as const) {
+      await expect(
+        crumbsPage.aboutSentence(which),
+        `${ctx}, on load: the explanation "${crumbsPage.aboutText[which]}" should be hidden until the info button is pressed`,
+      ).toBeHidden();
+    }
+
+    await crumbsPage.toggleAbout('click', ctx);
+    const openCtx = `${ctx}, after clicking "About Structs CRUMBS"`;
+    await expect(crumbsPage.aboutButton(), `${openCtx}: the button should have aria-expanded="true"`).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    for (const which of ['acronym', 'daily'] as const) {
+      await expect(
+        crumbsPage.aboutSentence(which),
+        `${openCtx}: the explanation should show one element whose text reads exactly "${crumbsPage.aboutText[which]}"`,
+      ).toBeVisible();
+    }
+    const acronym = await crumbsPage.aboutAcronymBold(openCtx);
+    expect(
+      acronym.bold,
+      `${openCtx}: in "${crumbsPage.aboutText.acronym}", the characters drawn at font-weight >= 700, in order, should be exactly ` +
+        `"CRUMBS" (the initials of Coding Riddles Using/Manipulating Basic Structures, nothing else); got ${JSON.stringify(acronym.bold)}. ` +
+        `Computed weight per character: ${acronym.weights}`,
+    ).toBe('CRUMBS');
+    const at = await crumbsPage.aboutPlacement(openCtx);
+    expect(
+      at.button.bottom > at.eyebrow.top && at.button.top < at.eyebrow.bottom,
+      `${openCtx}: the info button ${showBox(at.button)} should sit beside the eyebrow line ${showBox(at.eyebrow)} (overlapping it vertically)`,
+    ).toBe(true);
+    expect(
+      at.explanation.top,
+      `${openCtx}: the explanation ${showBox(at.explanation)} should start below the eyebrow row ` +
+        `(eyebrow ${showBox(at.eyebrow)}, info button ${showBox(at.button)}); expected top >= ${Math.round(Math.max(at.eyebrow.bottom, at.button.bottom))}`,
+    ).toBeGreaterThanOrEqual(Math.max(at.eyebrow.bottom, at.button.bottom) - 1);
+    expect(
+      at.explanation.bottom,
+      `${openCtx}: the explanation ${showBox(at.explanation)} should end above the crumb's title ${showBox(at.title)}; expected bottom <= ${Math.round(at.title.top)}`,
+    ).toBeLessThanOrEqual(at.title.top + 1);
+
+    await crumbsPage.toggleAbout('click', openCtx);
+    const closedCtx = `${ctx}, after clicking "About Structs CRUMBS" twice`;
+    await expect(crumbsPage.aboutButton(), `${closedCtx}: the button should have aria-expanded="false" again`).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    for (const which of ['acronym', 'daily'] as const) {
+      await expect(
+        crumbsPage.aboutSentence(which),
+        `${closedCtx}: the explanation "${crumbsPage.aboutText[which]}" should be hidden again`,
+      ).toBeHidden();
+    }
+  });
+
+  test('the About Structs CRUMBS button opens and closes with Enter and with Space', async ({ crumbsPage }) => {
+    await crumbsPage.serve(CRUMBS_12.crumb);
+    await crumbsPage.open();
+    const ctx = `/crumbs at 1280x720 serving ${CRUMBS_12.name}`;
+    for (const key of ['Enter', 'Space'] as const) {
+      const onceCtx = `${ctx}: after focusing "About Structs CRUMBS" and pressing ${key} once`;
+      await crumbsPage.toggleAbout(key, onceCtx);
+      await expect(crumbsPage.aboutButton(), `${onceCtx}, the button should have aria-expanded="true"`).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+      await expect(
+        crumbsPage.aboutSentence('acronym'),
+        `${onceCtx}, the explanation "${crumbsPage.aboutText.acronym}" should be visible`,
+      ).toBeVisible();
+
+      const twiceCtx = `${ctx}: after focusing "About Structs CRUMBS" and pressing ${key} twice`;
+      await crumbsPage.toggleAbout(key, twiceCtx);
+      await expect(crumbsPage.aboutButton(), `${twiceCtx}, the button should have aria-expanded="false"`).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
+      await expect(
+        crumbsPage.aboutSentence('acronym'),
+        `${twiceCtx}, the explanation "${crumbsPage.aboutText.acronym}" should be hidden`,
+      ).toBeHidden();
+    }
   });
 
   test('the crumb shows its rules, goal and fixed values', async ({ crumbsPage }) => {
@@ -163,6 +259,32 @@ test.describe('crumbs game', () => {
       await crumbsPage.transport.pause();
       await crumbsPage.transport.rewind();
       await crumbsPage.expectAccessibleStepComparison(ctx);
+    });
+
+    test('the open About Structs CRUMBS explanation fits a phone without sideways scrolling', async ({ crumbsPage }) => {
+      await crumbsPage.serve(CRUMBS_12.crumb);
+      await crumbsPage.open();
+      const ctx = `/crumbs at 390x844 touch serving ${CRUMBS_12.name}, after tapping "About Structs CRUMBS"`;
+      await crumbsPage.toggleAbout('click', ctx);
+      await expect(crumbsPage.aboutButton(), `${ctx}: the button should have aria-expanded="true"`).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+      for (const which of ['acronym', 'daily'] as const) {
+        await expect(
+          crumbsPage.aboutSentence(which),
+          `${ctx}: the explanation should show one element whose text reads exactly "${crumbsPage.aboutText[which]}"`,
+        ).toBeVisible();
+      }
+      await crumbsPage.expectNoHorizontalOverflow(ctx);
+      const at = await crumbsPage.aboutPlacement(ctx);
+      expect(
+        [
+          ...sidewaysOutside('the info button', at.button, at.viewportWidth),
+          ...sidewaysOutside('the explanation', at.explanation, at.viewportWidth),
+        ],
+        `${ctx}: parts of the info button and its explanation past the left or right edge of the viewport; expected none`,
+      ).toEqual([]);
     });
 
     test('swapping works on a phone-sized screen', async ({ crumbsPage }) => {

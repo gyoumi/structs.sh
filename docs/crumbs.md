@@ -546,6 +546,10 @@ a "Crumbs" button beside "Debugger". On `/crumbs`, "Go back" on the left returns
 to the page the player came from (or `/`), the brand in the centre links home,
 and the theme toggle sits on the right.
 
+Later, that section was dropped. Crumbs became the first card in the structure
+picker, selected when the page loads, with "Play today's crumb" in its panel.
+The acronym moved to an info button beside the crumb's eyebrow on `/crumbs`.
+
 **You'll know it's done when** the landing, visualiser navigation and game
 tests pass, with no sideways scrolling on a 390px phone.
 

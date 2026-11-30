@@ -6,11 +6,29 @@ import {
   expectVisualiserInViewport,
 } from './crumbs-layout';
 import { CrumbsLocators } from './crumbs-locators';
+import { boldLook, expectNoHorizontalOverflow, type BoldLook, type Box } from './page-fit';
 import { stepAndSettle, stepBackUntilCounterDrops, stepToEnd, type StepReading } from './crumbs-stepping';
 import type { TransportControls } from './transport-controls';
 import { readDrawing } from './visualiser-drawing';
 
 export type { StepReading } from './crumbs-stepping';
+
+const ABOUT_BUTTON = 'About Structs CRUMBS';
+const ABOUT_ACRONYM = 'Structs CRUMBS stands for Coding Riddles Using/Manipulating Basic Structures.';
+const ABOUT_DAILY = 'A new crumb every day: set up an algorithm’s input to meet the goal, then watch it run. Three tries, best one counts.';
+
+/** Where the info button's parts are drawn on /crumbs, in viewport coordinates. */
+export type AboutPlacement = {
+  viewportWidth: number;
+  /** The `Crumb #… · …` line above the title. */
+  eyebrow: Box;
+  /** The `About Structs CRUMBS` button. */
+  button: Box;
+  /** The box around both sentences of the open explanation. */
+  explanation: Box;
+  /** The crumb's level-1 title. */
+  title: Box;
+};
 
 /**
  * Drives the /crumbs page using only ARIA roles and accessible names. Locators live in
@@ -429,6 +447,93 @@ export class CrumbsPage {
       })
       .not.toBe('');
     return copied;
+  }
+
+  // ------------------------------------------------------- about the game
+
+  /** The round info button beside the eyebrow, named exactly `About Structs CRUMBS`. */
+  aboutButton(): Locator {
+    return this.page.getByRole('button', { name: ABOUT_BUTTON, exact: true });
+  }
+
+  /** A sentence of the explanation the info button opens, found by its exact text. */
+  aboutSentence(which: 'acronym' | 'daily'): Locator {
+    return this.page.getByText(which === 'acronym' ? ABOUT_ACRONYM : ABOUT_DAILY, { exact: true });
+  }
+
+  /** The two sentences the info button's panel must show, keyed as `aboutSentence` takes them. */
+  readonly aboutText = { acronym: ABOUT_ACRONYM, daily: ABOUT_DAILY } as const;
+
+  /** Asserts the info button is shown, failing with the page's buttons when it isn't. */
+  async expectAboutButton(context: string): Promise<void> {
+    await expect(
+      this.aboutButton(),
+      `${context}: /crumbs should show a button named exactly "${ABOUT_BUTTON}" beside the eyebrow line; ` +
+        `buttons on the page: ${JSON.stringify(await this.buttonNames())}`,
+    ).toBeVisible();
+  }
+
+  /** Activates the info button: a click, or focusing it and pressing Enter or Space. */
+  async toggleAbout(how: 'click' | 'Enter' | 'Space', context: string): Promise<void> {
+    await this.expectAboutButton(context);
+    if (how === 'click') {
+      await this.aboutButton().click();
+      return;
+    }
+    await this.aboutButton().focus();
+    await this.page.keyboard.press(how);
+  }
+
+  /** Which characters of the acronym sentence are drawn bold, read from each character's computed font-weight. */
+  async aboutAcronymBold(context: string): Promise<BoldLook> {
+    const line = this.aboutSentence('acronym');
+    await expect(
+      line,
+      `${context}: the explanation should show one line reading exactly "${ABOUT_ACRONYM}" before its bold letters are read`,
+    ).toBeVisible();
+    return boldLook(line);
+  }
+
+  /**
+   * Where the eyebrow line, the info button, the open explanation (both sentences together) and the
+   * level-1 crumb title are drawn, in viewport coordinates.
+   */
+  async aboutPlacement(context: string): Promise<AboutPlacement> {
+    const eyebrow = this.page.getByText(/^\s*(Crumb|Crumbs|Daily) #\d+ · /).first();
+    const title = this.page.getByRole('heading', { level: 1 });
+    await expect(eyebrow, `${context}: the eyebrow line "Crumb #… · …" should be visible`).toBeVisible();
+    await expect(title, `${context}: the crumb's level-1 title should be visible`).toBeVisible();
+    const box = async (l: Locator): Promise<Box> => {
+      const b = await l.boundingBox();
+      if (!b) throw new Error(`${context}: could not measure ${l.toString()}`);
+      return { left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height };
+    };
+    const acronym = await box(this.aboutSentence('acronym'));
+    const daily = await box(this.aboutSentence('daily'));
+    return {
+      viewportWidth: await this.page.evaluate(() => document.documentElement.clientWidth),
+      eyebrow: await box(eyebrow),
+      button: await box(this.aboutButton()),
+      title: await box(title),
+      explanation: {
+        left: Math.min(acronym.left, daily.left),
+        top: Math.min(acronym.top, daily.top),
+        right: Math.max(acronym.right, daily.right),
+        bottom: Math.max(acronym.bottom, daily.bottom),
+      },
+    };
+  }
+
+  /** Asserts the current document has no horizontal overflow. */
+  async expectNoHorizontalOverflow(context: string): Promise<void> {
+    await expectNoHorizontalOverflow(this.page, context);
+  }
+
+  /** The accessible names of the buttons on the page, for failure messages. */
+  private async buttonNames(): Promise<string[]> {
+    return this.page.getByRole('button').evaluateAll((els) =>
+      els.map((el) => el.getAttribute('aria-label') ?? (el.textContent ?? '').replace(/\s+/g, ' ').trim()),
+    );
   }
 
   // --------------------------------------------------------------- helpers

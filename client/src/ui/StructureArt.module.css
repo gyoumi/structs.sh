@@ -70,6 +70,15 @@
   stroke-dashoffset: calc(1 - var(--art-on));
 }
 
+.digit {
+  stroke-width: calc(var(--art-stroke, 3) * 0.6);
+}
+
+.digitLit {
+  stroke: var(--art-accent-ink, var(--art-ink, currentColor));
+  opacity: var(--art-on);
+}
+
 .cursor {
   fill: var(--art-accent);
   stroke: none;

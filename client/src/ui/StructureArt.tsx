@@ -158,6 +158,42 @@ const HashTableArt = ({ className }: ArtProps) => (
   </Frame>
 );
 
+const crumbs = [
+  { digit: 'M0 0h8L2.8 12', to: 2 },
+  { digit: 'M0.8 3A3.4 3 0 1 1 7.2 4.2L0.5 12h7.5', to: 1 },
+  { digit: 'M1.5 2.5 4.5 0v12', to: 0 },
+];
+
+const CrumbsArt = ({ className }: ArtProps) => (
+  <Frame className={className}>
+    <path className={styles.trace} d="M22 22q38-24 76 0" pathLength={1} />
+    {crumbs.map(({ digit, to }, index) => {
+      const x = 7 + index * 38;
+      const swaps = to !== index;
+      const place = `translate(${x + 9} 36) scale(1.5)`;
+      return (
+        <g key={digit} className={styles.shift} style={shift((to - index) * 38, 0, 120)}>
+          <rect className={styles.node} x={x} y={30} width={30} height={30} rx={3} />
+          {swaps && (
+            <rect
+              className={cx(styles.node, styles.round, styles.lit)}
+              x={x}
+              y={30}
+              width={30}
+              height={30}
+              rx={3}
+            />
+          )}
+          <path className={styles.digit} transform={place} d={digit} />
+          {swaps && (
+            <path className={cx(styles.digit, styles.digitLit)} transform={place} d={digit} />
+          )}
+        </g>
+      );
+    })}
+  </Frame>
+);
+
 const DebuggerArt = ({ className }: ArtProps) => (
   <Frame className={className}>
     <rect className={styles.node} x={8} y={10} width={104} height={60} rx={6} />
@@ -184,10 +220,11 @@ const artById: Record<string, (props: ArtProps) => JSX.Element> = {
   'avl-trees': AvlTreeArt,
   'sorting-algorithms': SortArt,
   'hash-tables': HashTableArt,
+  crumbs: CrumbsArt,
   debugger: DebuggerArt,
 };
 
-/** `id` is a topic's slug, or `debugger`. */
+/** `id` is a topic's slug, `crumbs` or `debugger`. */
 const StructureArt = ({ id, className }: ArtProps & { id: string }) => {
   const Art = artById[id] ?? ListArt;
   return <Art className={className} />;

@@ -100,16 +100,29 @@ when the response has none. Saved tries and streaks live in
 `localStorage['crumbs.history']`; an old `daily.history` entry is ignored, not
 migrated. The old address `/daily` shows the normal 404 page.
 
-On the landing page, the band between the structure picker and About is a
-`region` labelled by a level-2 heading whose visible text and accessible name
-are exactly `Structs CRUMBS`. The heading is plain text with no letter tiles
-(nothing inside it has a border, background or box-shadow), and on a 1280x800
-desktop it fits on one line. Under it is the line
-`Coding Riddles Using/Manipulating Basic Structures`, in which only the six
-initials C R U M B S are drawn bold (font-weight 700 or more), then the lede,
-and a link `Play today’s crumb` to `/crumbs`. At 390x844 the band doesn't
-overflow sideways, and its heading, acronym line and link stay inside the
-viewport.
+On the landing page, Crumbs is the first card in the `Pick a structure`
+picker: a `radio` named `Crumbs` in the `radiogroup` named `Pick a structure`,
+followed by the five structures and then `Debugger`. It is checked when the page
+loads, so the detail panel under the cards shows a heading `Structs CRUMBS`, the
+text `Test your understanding of algorithms each day with a small visualiser
+puzzle.` and a link `Play today’s crumb` to `/crumbs` without a click. The old
+prompt `Select a structure above to see what it does.` never shows, there is no
+landmark named `Structs CRUMBS`, and the acronym isn't spelled out anywhere on
+the landing page. At 1280x800 the seven cards sit in one row with every label
+inside its card. At 960 wide and narrower, no row holds a card on its own unless
+that card spans the whole row, and at 390x844 the cards and the panel stay
+inside the viewport with no sideways scrolling. The tests find the panel as the
+largest box around its heading that doesn't also hold the cards.
+
+On `/crumbs`, a `button` named `About Structs CRUMBS` sits beside the eyebrow
+line, with `aria-expanded="false"` on load. Clicking it, or pressing Enter or
+Space on it, sets `aria-expanded="true"` and shows, between the eyebrow row and
+the level-1 title, one element reading exactly `Structs CRUMBS stands for Coding
+Riddles Using/Manipulating Basic Structures.`, in which only the six initials
+C R U M B S are drawn bold (font-weight 700 or more), and one reading exactly
+`A new crumb every day: set up an algorithm’s input to meet the goal, then
+watch it run. Three tries, best one counts.` Activating it again
+hides both. At 390x844 the open panel causes no sideways scrolling.
 
 A comparison is every evaluation of a comparison between two array values in
 the C code shown beside the animation
