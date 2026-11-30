@@ -40,7 +40,10 @@ owns until checkpoint 3:
 
 - Checkpoints 1 and 2 add new files only. The shared files they touch are one
   `pub mod heap;` line in `lib.rs`, one variant in `step_log_wire.rs` and one
-  function in `challenges.ts`.
+  function in `challenges.ts`. The exception is the reuse in 2b, which makes
+  the small changes listed there to BST's, AVL's and sorting's animation
+  producers and to `common/GenericGraphicalTreeNode.ts`. The hash table
+  doesn't own any of those files.
 - Checkpoint 3's wiring (`typedefs.ts`, the factory, `topics.ts`,
   `VisualiserProvider`, `VisualiserHeader.tsx`, `ui/StructureArt.tsx`) waits
   until hash table step 3b is on `hash-table`. The heap then adds itself to
