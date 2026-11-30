@@ -15,7 +15,7 @@ each element and each motion:
 | Tree nodes and edges | `GraphicalBSTNode.from(key)` (a `GenericGraphicalTreeNode`). Motion from `BSTAnimationProducer` (`highlightNode`, `unhighlightNode`, `updateNode`, `showLine`, `hideLine`), `BSTInsertAnimationProducer.createNode` and `BSTDeleteAnimationProducer.freeNode` |
 | Array bars | `GraphicalSortsElement.from(value)` at sorting's positions (`getX`, `getCx`, `getY` in `sorting-visualiser/util/helpers.ts`). Motion from `SortsAnimationProducer` (`highlightItem`, `highlightBoxes`, `swap`) |
 | A pointer under an array | `GraphicalSortsElement.pointer(index, colour)`, moved with `initialisePointer`, `movePointer` and `highlightPointer` (in `SortsQuickAnimationProducer` today) |
-| List nodes, arrows, `curr` and `prev` | `GraphicalLinkedListNode.from(value)`. Motion from `LinkedListAnimationProducer` (`createNodeAt`, `initialisePointer`, `movePointerToNext`, `highlightRightNode`, `highlightNotRightNode`) |
+| List nodes, arrows, `curr` and `prev` | `GraphicalLinkedListNode.from(value)` for the nodes and arrows. `drawPointerMarkers()` (`linked-list-visualiser/data-structure/pointerMarkers.ts`) draws the `curr` and `prev` markers, and must run before `initialisePointer` uses them, as `GraphicalLinkedList` does. Motion from `LinkedListAnimationProducer` (`createNodeAt`, `initialisePointer`, `movePointerToNext`, `highlightRightNode`, `highlightNotRightNode`) |
 | Sizes, strokes and text | `common/settings.ts` (`nodeStyle`, `textStyle`, `lineStyle`, `nodeWidth`) and `common/constants.ts` (`strokeWidth`, `nodeDiameter`, `markerLength`) |
 | Colours | `canvasTheme` tokens only |
 | Timing and easing | Whatever the reused part already does: svg.js's default `animate()` (400 ms), 400 ms node moves and edge fades, 500 ms `highlightNode` fades, 300 ms pointer moves, and sorting's instant `highlightItem`. No new duration constants |
@@ -28,8 +28,8 @@ each element and each motion:
   place of a class. Every existing test still passes, and nothing an existing
   visualiser shows changes. For example, the heap's plan for its step 2b moves
   `freeNode` from `BSTDeleteAnimationProducer` up into `BSTAnimationProducer`,
-  and the hash table's step R moves sorting's pointer methods up into
-  `SortsAnimationProducer`. Neither has landed yet, so check what's on `dev`
+  and the hash table rebuild planned in #123 moves sorting's pointer methods up
+  into `SortsAnimationProducer`. Neither has landed yet, so check what's on `dev`
   before calling a moved method.
 - Draw something new only when no visualiser has anything like it, such as the
   hash table's tombstone or its `10 → 0` wrap arc. New parts still use the
@@ -64,5 +64,4 @@ each element and each motion:
 The first heap drawing step (#112) and the hash table v1 (#117) each drew and
 animated their structure with code of their own. Neither felt like the other
 visualisers. The heap step was thrown away to be redone on BST's and sorting's
-parts, and the hash table is being rebuilt on sorting's (step R in
-`docs/hash-table.md`).
+parts, and the hash table is being rebuilt on sorting's (planned in #123).
