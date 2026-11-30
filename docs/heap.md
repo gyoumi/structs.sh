@@ -106,8 +106,9 @@ nothing else depends on the layout.
 **Done when** every behaviour in the heap visualiser's Vitest suite passes, and
 screenshots from the test harness have been looked at.
 
-**Status:** in progress. 2a (#111) and 2b (#121, redone on BST's and
-sorting's parts, replacing #112) done. The first 2c, #115, was closed unmerged.
+**Status:** in progress. 2a (#111), 2b (#121, redone on BST's and
+sorting's parts, replacing #112) and 2c (#127, replacing #115, which was
+closed unmerged) done. 2d is next.
 
 ### 3. It's in the app
 
@@ -589,6 +590,10 @@ with source files at most 300 lines and tests at most 500:
 
 ### 2c. Step player and `GraphicalHeap`
 
+**Done in #127.** `playSteps` lives on `HeapStepPlayer`, a subclass of
+`HeapAnimationProducer`, so the drawing methods and the step rules stay in
+separate files.
+
 - `util/codeSnippets.ts`: C for `insert` and `pop`, 0-indexed, with the
   comparison written as `>` for a max-heap and `<` for a min-heap. The snippet
   changes when the order does.
@@ -628,7 +633,17 @@ same speed, has been shown to you.
 
 ### 2d. Tidy
 
-Same rules as 1c, over checkpoint 2's files.
+Same rules as 1c, over checkpoint 2's files. It also fixes two things the
+review of #127 found:
+
+- When an inserted key sifts up to the root, its `settled` step highlights
+  the closing brace of `insert` (line 16 of the snippet). It should highlight
+  `while (i > 0)` (line 7), the check that ends the loop. A rebuild's
+  `reinserted` has the same problem: after a swap it highlights the `for`
+  loop's closing brace (line 20) instead of `while (i > 0)` (line 11). Both
+  are in `util/stepLines.ts`.
+- No test checks that a `startRebuild` on an empty heap, or a `settled` after
+  a two-key pop, holds for exactly 400 ms.
 
 ---
 
