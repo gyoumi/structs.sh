@@ -10,13 +10,13 @@ import {
   useState,
 } from 'react';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
+import { unionBounds } from '@/visualiser-src/common/bounds';
 import { CanvasTarget, DEFAULT_CANVAS_TARGET } from '@/visualiser-src/common/canvasTarget';
 import {
   clamp,
   FitMode,
   fitView,
   insetOf,
-  unionBounds,
   View,
   ViewTransition,
   visibleBounds,
