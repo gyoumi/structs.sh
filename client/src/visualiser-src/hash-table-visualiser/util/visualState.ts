@@ -27,7 +27,6 @@ export type PointerTransition =
 export type WrapTransition = 'unchanged' | 'show' | 'hide';
 
 export interface TableVisualState {
-  readonly start: number;
   readonly probes: number;
   readonly pointer: PointerState;
   readonly target: TargetState;
@@ -49,7 +48,6 @@ export interface VisualStepTransition {
 }
 
 export const INITIAL_VISUAL_STATE: TableVisualState = {
-  start: 0,
   probes: 0,
   pointer: { status: 'hidden' },
   target: { status: 'none' },
@@ -147,14 +145,13 @@ export const advanceVisualState = (
   prev: TableVisualState,
   step: HashStep
 ): VisualStepTransition => {
-  const start = step.kind === 'computeHash' ? step.index : prev.start;
   const probes = step.kind === 'probe' ? step.probeNumber : prev.probes;
   const lastProbed: LastProbedState =
     step.kind === 'probe' ? { status: 'probed', slot: step.slot } : prev.lastProbed;
   const pointer = pointerForStep(step);
   const target = targetForStep(step);
   const wrap: WrapState = isWrapProbe(step) ? 'shown' : 'hidden';
-  const next: TableVisualState = { start, probes, pointer, target, wrap, lastProbed };
+  const next: TableVisualState = { probes, pointer, target, wrap, lastProbed };
 
   const affected = new Set<number>();
   if (prev.pointer.status === 'shown') affected.add(prev.pointer.index);

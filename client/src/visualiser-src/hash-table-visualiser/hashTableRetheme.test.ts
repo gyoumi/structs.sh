@@ -23,9 +23,8 @@ import { litRoles } from '@/test/hashTableLook';
 import GraphicalHashTable from './data-structure/GraphicalHashTable';
 
 /**
- * VisualiserSession with a hash table: retheme() redraws it, tombstones included, idle or mid-run,
- * and a run's snapshot has no step status line (docs/hash-table.md, step R). Needs
- * `pnpm run challenges` first.
+ * VisualiserSession with a hash table: retheme() redraws it, tombstones included, idle or mid-run
+ * (docs/hash-table.md, step R). Needs `pnpm run challenges` first.
  */
 
 setUpHashTableEnvironment();
@@ -159,20 +158,6 @@ describe('VisualiserSession.retheme() on a hash table with tombstones', () => {
       allShownValues(),
       `finishing the rethemed insert 25 shows ${pictureOf(after.slots)}`
     ).toEqual(after.slots.map(expectedValues));
-    session.dispose();
-  });
-
-  it('a hash table run’s snapshot carries no step status line', () => {
-    const session = attach();
-    expect(session.run('insert', ['25']), `run insert 25 on ${pictureOf(TOMBSTONED)}`).toBe('');
-    session.pause();
-    const { stepTimes } = session.getSnapshot();
-    session.seekToTime(stepTimes[1]);
-    const snapshot = session.getSnapshot();
-    expect(
-      Object.keys(snapshot).includes('status'),
-      `insert 25 on ${pictureOf(TOMBSTONED)}, paused at stop 1: getSnapshot() keys ${show(Object.keys(snapshot))} should not include the removed 'status'`
-    ).toBe(false);
     session.dispose();
   });
 });

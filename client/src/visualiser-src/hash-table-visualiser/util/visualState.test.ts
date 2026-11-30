@@ -151,10 +151,6 @@ describe('advanceVisualState sequences', () => {
       hash.slotChanges,
       `insert(45) on [-, 12, DEL, 34, …] (hash 1, probe 1, 2, 3, 4, place in 2): hash.slotChanges`
     ).toEqual([]);
-    expect(
-      hash.next.start,
-      `insert(45) on [-, 12, DEL, 34, …] (hash 1, probe 1, 2, 3, 4, place in 2): hash.next.start`
-    ).toBe(1);
     state = hash.next;
 
     const probe1 = advanceVisualState(state, {

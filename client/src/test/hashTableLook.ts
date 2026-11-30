@@ -300,17 +300,20 @@ export const sampleTimeline = <T>(
   return samples;
 };
 
-/** The opacity bucket `index`'s key text is drawn at: its own times its ancestors' up to the canvas. */
-export const valueOpacity = (index: number) => {
+/** The opacity `el` is drawn at: its own times its ancestors' up to the canvas, or NaN when missing. */
+const opacityOnCanvas = (el: Element | null) => {
+  if (!el) return NaN;
   const canvas = canvasElement();
   let total = 1;
-  for (
-    let node: Element | null = valueElement(index);
-    node && node !== canvas;
-    node = node.parentElement
-  ) {
+  for (let node: Element | null = el; node && node !== canvas; node = node.parentElement) {
     const own = node.getAttribute('opacity') ?? styleValue(node, 'opacity');
     if (own !== null && own !== undefined && own.trim() !== '') total *= Number(own);
   }
-  return valueElement(index) ? total : NaN;
+  return total;
 };
+
+/** The opacity bucket `index`'s key text is drawn at: its own times its ancestors' up to the canvas. */
+export const valueOpacity = (index: number) => opacityOnCanvas(valueElement(index));
+
+/** The opacity the `[data-hash-wrap]` arc is drawn at, or NaN when there is none. */
+export const wrapOpacity = () => opacityOnCanvas(canvasElement().querySelector('[data-hash-wrap]'));

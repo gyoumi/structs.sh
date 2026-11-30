@@ -31,6 +31,7 @@ import {
   sortingPointerUnder,
   textPaintProblems,
   valueOpacity,
+  wrapOpacity,
 } from '@/test/hashTableLook';
 import GraphicalHashTable from './data-structure/GraphicalHashTable';
 
@@ -306,6 +307,53 @@ describe('Sorting’s highlights and pointer', () => {
     expect(
       span >= 360 && span <= 440,
       `${name}: the fade from opacity 0 to 1 should take about 400 ms (svg.js animate() default); it took ${span} ms`
+    ).toBe(true);
+  });
+
+  /** The share link s--1223xx34----------21: 32 % 11 = 10 holds 21, so insert(32) wraps to the empty bucket 0. */
+  const wrappingInsert = () => {
+    const start = table({ 1: K(12), 2: K(23), 3: T, 4: K(34), 10: K(21) });
+    const name = `insert(32) on s--1223xx34----------21 ${pictureOf(start)}`;
+    const { controller, steps } = run(start, 'insert', 32);
+    expect(
+      steps.map((s) =>
+        s.kind === 'probe' || s.kind === 'place' ? `${s.kind}@${s.index}` : s.kind
+      ),
+      `fixture check: wasm ${name} steps`
+    ).toEqual(['computeHash', 'probe@10', 'probe@0', 'place@0']);
+    return { name, controller, stepTimes: controller.stepTimes };
+  };
+
+  it('the wrap arc starts fading in alongside the pointer’s 10 → 0 move, not after it', () => {
+    const { name, controller, stepTimes } = wrappingInsert();
+    const wrapFrom = stepTimes[1];
+    const tenX = sortingPointerUnder(10).x;
+    const zeroX = sortingPointerUnder(0).x;
+    const moving = sampleTimeline(controller, wrapFrom, stepTimes[2], 5, pointerShape).filter(
+      (s) => s.value !== null && s.value.x > zeroX + 0.5 && s.value.x < tenX - 0.5
+    );
+    expect(
+      moving.length > 0,
+      `${name}, stop 2 (probe bucket 0 after 10), playing from t=${wrapFrom} to ${stepTimes[2]} ms: the pointer should pass between bucket 10 (x ${tenX}) and bucket 0 (x ${zeroX})`
+    ).toBe(true);
+    const mid = moving[Math.floor(moving.length / 2)];
+    controller.seekTime(mid.t);
+    const fadingIn = wrapOpacity();
+    expect(
+      fadingIn > 0,
+      `${name}, stop 2 (probe bucket 0 after 10), sampled at t=${mid.t} ms (${mid.t - wrapFrom} ms after stop 1 ended, pointer mid-move at x ${mid.value?.x}): [data-hash-wrap] opacity should already be above 0, fading in alongside the pointer's move from the step's start; got ${fadingIn}`
+    ).toBe(true);
+  });
+
+  it('the wrap arc starts fading out as the step after the wrap starts', () => {
+    const { name, controller, stepTimes } = wrappingInsert();
+    const nextFrom = stepTimes[2];
+    const sampled = Math.min(nextFrom + 25 + 150, stepTimes[3] - 1);
+    controller.seekTime(sampled);
+    const fadingOut = wrapOpacity();
+    expect(
+      fadingOut < 1,
+      `${name}, stop 3 (place 32 in bucket 0, the step after the wrap), sampled at t=${sampled} ms (${sampled - nextFrom} ms after stop 2 ended): [data-hash-wrap] opacity should already be below 1, fading out from the step's start; got ${fadingOut}`
     ).toBe(true);
   });
 });

@@ -45,7 +45,8 @@ const changedSlot = (step: HashStep): { index: number; slot: HashSlot } | null =
 
 /**
  * Plays one operation's `HashStep` log over a drawn table with sorting's highlights and pointer.
- * Each step moves the pointer and changes a key first, then highlights the buckets and holds.
+ * Each step moves the pointer, changes a key and fades the wrap arc first, then highlights the
+ * buckets and holds.
  */
 export default class HashTableAnimationProducer extends SortsAnimationProducer {
   private visual: TableVisualState = INITIAL_VISUAL_STATE;
@@ -93,10 +94,11 @@ export default class HashTableAnimationProducer extends SortsAnimationProducer {
     this.highlightCode(lineForStep(this.op.kind, step, prevLastProbed));
     const changed = changedSlot(step);
     if (changed) this.changeKey(changed.index, changed.slot);
-    this.movePointerFor(pointerTransition);
-    if (changed || pointerTransition.kind !== 'none') this.finishSequence(false);
-
     this.fadeWrap(wrapTransition);
+    this.movePointerFor(pointerTransition);
+    const leads = changed || wrapTransition !== 'unchanged' || pointerTransition.kind !== 'none';
+    if (leads) this.finishSequence(false);
+
     slotChanges.forEach(({ index, prev: before, next: after }) => {
       if (!sameRole(before, after) || changed?.index === index) {
         this.highlightBucket(index, after);
@@ -106,7 +108,7 @@ export default class HashTableAnimationProducer extends SortsAnimationProducer {
     this.finishSequence(true);
   }
 
-  /** The pointer's part of a step, which plays with the key change before the buckets change. */
+  /** The pointer's part of a step, which plays with the key and wrap changes before the buckets change. */
   private movePointerFor(transition: PointerTransition): void {
     const { pointer } = this.view;
     switch (transition.kind) {
