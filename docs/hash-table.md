@@ -508,8 +508,10 @@ nothing those visualisers show.
 - `initialisePointer`, `movePointer`, `highlightPointer` and `hidePointers` move
   from `SortsQuickAnimationProducer` up into `SortsAnimationProducer`.
   They keep taking the pointer element (the `Polygon` from
-  `GraphicalSortsElement.pointer`) as they do today; only where they live
-  changes.
+  `GraphicalSortsElement.pointer`) as they do today. One change:
+  `hidePointers` takes any number of pointers (today it takes exactly two), so
+  quicksort's two-pointer call works unchanged and the hash table can hide its
+  one.
 - `highlightItem` and `highlightBoxes` accept any item with a `boxTarget` rect
   and a `numberTarget` text, not only a `GraphicalSortsElement`.
   `highlightItem` takes an optional stroke colour, so a bucket can go back to
