@@ -6,7 +6,7 @@ import {
   expectVisualiserInViewport,
 } from './crumbs-layout';
 import { CrumbsLocators } from './crumbs-locators';
-import { boldLook, expectNoHorizontalOverflow, type BoldLook, type Box } from './page-fit';
+import { boldLook, expectNoHorizontalOverflow, showBox, type BoldLook, type Box } from './page-fit';
 import { stepAndSettle, stepBackUntilCounterDrops, stepToEnd, type StepReading } from './crumbs-stepping';
 import type { TransportControls } from './transport-controls';
 import { readDrawing } from './visualiser-drawing';
@@ -46,6 +46,16 @@ export type AboutTooltipColours = {
   backgroundLuminance: number;
   /** The WCAG contrast ratio between the text and the background, 1 to 21. */
   contrast: number;
+};
+
+/** What happened when the pointer moved from the info button onto its open tooltip. */
+export type AboutTooltipVisit = {
+  /** The pointer's path, for failure messages. */
+  path: string;
+  /** Whether the page saw the pointer over the tooltip (and resting there for the frames asked for). */
+  pointerOnTooltip: boolean;
+  /** Milliseconds after opening that the tooltip was first seen hidden, or null if it stayed visible. */
+  hidAfterMs: number | null;
 };
 
 /** Where the /crumbs header's parts are drawn, in viewport coordinates. */
@@ -528,14 +538,56 @@ export class CrumbsPage {
 
   /**
    * Rests the mouse pointer on the info button and waits until its tooltip shows. Returns the
-   * milliseconds from starting the hover until the tooltip was visible.
+   * milliseconds, measured inside the page, from the pointer entering the button (`pointerenter`)
+   * to the tooltip first being visible, so Playwright's own waits and round trips don't count.
+   * Also starts the page-side watch that `aboutTooltipHidAfterOpening` reads.
    */
   async hoverAboutUntilOpen(context: string): Promise<number> {
     await this.expectAboutButton(context);
-    const started = Date.now();
+    await this.aboutButton().evaluate(watchAboutTooltip, { key: ABOUT_WATCH_KEY, marker: ABOUT_TOOLTIP_MARKER });
     await this.aboutButton().hover();
-    await this.expectAboutTooltipOpen(`${context}, after resting the mouse pointer on "${ABOUT_BUTTON}"`);
-    return Date.now() - started;
+    const openCtx = `${context}, after resting the mouse pointer on "${ABOUT_BUTTON}"`;
+    await this.expectAboutTooltipOpen(openCtx);
+    await this.waitForAboutWatch('shown');
+    const watch = await this.readAboutWatch();
+    expect(
+      watch.buttonEnteredAt,
+      `${openCtx}: the page should have seen the pointer enter the button (a pointerenter event) before the tooltip opened; none was recorded`,
+    ).not.toBeNull();
+    expect(
+      watch.shownAt,
+      `${openCtx}: the page should have seen a visible role="tooltip" holding "${ABOUT_ACRONYM}" on some animation frame; none was recorded`,
+    ).not.toBeNull();
+    return (watch.shownAt ?? 0) - (watch.buttonEnteredAt ?? 0);
+  }
+
+  /**
+   * Moves the mouse pointer from the info button straight down across the gap onto the open
+   * tooltip, like a reader reaching for its text, then waits (up to 5 s) until the page has seen
+   * the pointer over the tooltip for `frames` animation frames. Call after `hoverAboutUntilOpen`.
+   */
+  async moveMouseOntoAboutTooltip(context: string, frames = 20): Promise<AboutTooltipVisit> {
+    await this.expectAboutTooltipOpen(context);
+    const button = await this.box(this.aboutButton(), context);
+    const tooltip = await this.box(this.aboutTooltip(), context);
+    const x = Math.min(Math.max((button.left + button.right) / 2, tooltip.left + 8), tooltip.right - 8);
+    const y = tooltip.top + Math.min(16, (tooltip.bottom - tooltip.top) / 2);
+    await this.page.mouse.move(x, y, { steps: 12 });
+    const pointerOnTooltip = await this.waitForAboutWatch('onTooltip', frames);
+    return {
+      path: `from the button ${showBox(button)} down to (${Math.round(x)}, ${Math.round(y)}) inside the tooltip ${showBox(tooltip)} in 12 steps`,
+      pointerOnTooltip,
+      hidAfterMs: await this.aboutTooltipHidAfterOpening(),
+    };
+  }
+
+  /**
+   * Milliseconds after first showing that the tooltip was first seen hidden on an animation frame
+   * (the page-side watch `hoverAboutUntilOpen` starts), or null if it has stayed visible since.
+   */
+  async aboutTooltipHidAfterOpening(): Promise<number | null> {
+    const watch = await this.readAboutWatch();
+    return watch.hiddenAt === null || watch.shownAt === null ? null : watch.hiddenAt - watch.shownAt;
   }
 
   /**
@@ -544,7 +596,35 @@ export class CrumbsPage {
    */
   async moveMouseAwayFromAbout(context: string): Promise<void> {
     const title = await this.box(this.page.getByRole('heading', { level: 1 }), context);
-    await this.page.mouse.move(2, (title.top + title.bottom) / 2);
+    await this.page.mouse.move(2, (title.top + title.bottom) / 2, { steps: 12 });
+  }
+
+  /**
+   * Waits (up to 5 s) until the page-side watch has seen the tooltip shown, or the pointer over the
+   * tooltip for at least `frames` animation frames. Resolves false on timeout.
+   */
+  private async waitForAboutWatch(until: 'shown' | 'onTooltip', frames = 0): Promise<boolean> {
+    return this.page
+      .waitForFunction(
+        ({ key, until, frames }) => {
+          const watch = (window as unknown as Record<string, AboutWatch | undefined>)[key];
+          if (!watch) return false;
+          if (until === 'shown') return watch.shownAt !== null;
+          return watch.tooltipEnteredAt !== null && watch.framesOnTooltip >= frames;
+        },
+        { key: ABOUT_WATCH_KEY, until, frames },
+        { timeout: 5_000 },
+      )
+      .then(() => true, () => false);
+  }
+
+  private async readAboutWatch(): Promise<AboutWatch> {
+    const watch = await this.page.evaluate(
+      (key) => (window as unknown as Record<string, AboutWatch | undefined>)[key] ?? null,
+      ABOUT_WATCH_KEY,
+    );
+    if (!watch) throw new Error('The page-side tooltip watch is missing: call hoverAboutUntilOpen first (or the page reloaded)');
+    return watch;
   }
 
   /** Presses Tab from wherever focus is until the info button has keyboard focus. */
@@ -851,6 +931,64 @@ export class CrumbsPage {
     if (!box) throw new Error(`Slot ${index} has no bounding box`);
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   }
+}
+
+/** Text that identifies the About tooltip among any other tooltips on the page. */
+const ABOUT_TOOLTIP_MARKER = 'Structs CRUMBS stands for';
+const ABOUT_WATCH_KEY = '__crumbsAboutWatch';
+
+/** What the page saw of the info button and its tooltip, in `performance.now()` milliseconds. */
+type AboutWatch = {
+  /** When the pointer first entered the button. */
+  buttonEnteredAt: number | null;
+  /** When the tooltip was first visible. */
+  shownAt: number | null;
+  /** When the tooltip was first seen hidden again after `shownAt`. */
+  hiddenAt: number | null;
+  /** When the pointer first went over anything inside the tooltip. */
+  tooltipEnteredAt: number | null;
+  /** Animation frames since `tooltipEnteredAt`. */
+  framesOnTooltip: number;
+};
+
+/**
+ * Runs in the page (via `evaluate` on the info button): records when the pointer enters the
+ * button, and checks on every DOM change and every animation frame whether a visible
+ * role="tooltip" holding `marker` is shown. Self-contained, because Playwright serialises it.
+ */
+function watchAboutTooltip(button: Element, { key, marker }: { key: string; marker: string }): void {
+  const watch: AboutWatch = { buttonEnteredAt: null, shownAt: null, hiddenAt: null, tooltipEnteredAt: null, framesOnTooltip: 0 };
+  (window as unknown as Record<string, AboutWatch>)[key] = watch;
+  const shown = () =>
+    Array.from(document.querySelectorAll('[role="tooltip"]')).some(
+      (el) => (el.textContent ?? '').includes(marker) && el.checkVisibility(),
+    );
+  const check = () => {
+    const now = performance.now();
+    const visible = shown();
+    if (visible && watch.shownAt === null) watch.shownAt = now;
+    if (!visible && watch.shownAt !== null && watch.hiddenAt === null) watch.hiddenAt = now;
+  };
+  button.addEventListener('pointerenter', () => {
+    if (watch.buttonEnteredAt === null) watch.buttonEnteredAt = performance.now();
+  });
+  document.addEventListener(
+    'pointerover',
+    (event) => {
+      const target = event.target instanceof Element ? event.target.closest('[role="tooltip"]') : null;
+      if (target && (target.textContent ?? '').includes(marker) && watch.tooltipEnteredAt === null) {
+        watch.tooltipEnteredAt = performance.now();
+      }
+    },
+    true,
+  );
+  new MutationObserver(check).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+  const frame = () => {
+    check();
+    if (watch.tooltipEnteredAt !== null) watch.framesOnTooltip += 1;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
 }
 
 type Rgba = { r: number; g: number; b: number; alpha: number };

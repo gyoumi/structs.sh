@@ -15,7 +15,7 @@ const DESKTOP_SIZE = '1280x800';
 const PHONE_SIZE = '390x844';
 const ABOUT_NAME = 'About Structs CRUMBS';
 const CRUMB_12_TITLE = 'Make quicksort sweat';
-/** The tooltip should open about 150ms after the pointer rests; ui-sdk's default is 600ms. */
+/** The tooltip should open about 150ms after the pointer enters the button (timed in the page); ui-sdk's default is 600ms. */
 const HOVER_OPEN_LIMIT_MS = 450;
 
 /** Matches an accessible description that contains both tooltip sentences, in order, whatever the whitespace. */
@@ -151,7 +151,8 @@ test.describe('crumbs game', () => {
       const openCtx = `${ctx}, with the mouse pointer resting on "${ABOUT_NAME}"`;
       expect(
         openedAfter,
-        `${openCtx}: the tooltip should open about 150ms after the pointer comes to rest (not ui-sdk's 600ms default); it took ${openedAfter}ms from starting the hover, expected < ${HOVER_OPEN_LIMIT_MS}ms`,
+        `${openCtx}: the tooltip should open about 150ms after the pointer comes to rest (not ui-sdk's 600ms default); ` +
+          `measured in the page from the pointer entering the button (pointerenter) to the tooltip first being visible, it took ${Math.round(openedAfter)}ms, expected < ${HOVER_OPEN_LIMIT_MS}ms`,
       ).toBeLessThan(HOVER_OPEN_LIMIT_MS);
 
       await crumbsPage.expectAboutTooltipOpen(openCtx);
@@ -178,8 +179,21 @@ test.describe('crumbs game', () => {
       expectTooltipPlacement(at, openCtx);
       await crumbsPage.expectNoHorizontalOverflow(openCtx);
 
-      await crumbsPage.moveMouseAwayFromAbout(openCtx);
-      await crumbsPage.expectAboutTooltipClosed(`${ctx}, after moving the mouse pointer off "${ABOUT_NAME}" and its tooltip to the left edge of the page`);
+      const visit = await crumbsPage.moveMouseOntoAboutTooltip(openCtx);
+      const onTooltipCtx = `${ctx}, after moving the mouse pointer ${visit.path} and resting it there for 20 animation frames`;
+      expect(
+        visit.hidAfterMs,
+        `${onTooltipCtx}: the tooltip closes only once the pointer has left both the button and the tooltip, so it should stay visible ` +
+          `while the pointer crosses the gap onto it; expected it never to hide (null), but the page saw it hidden this many ms after it opened`,
+      ).toBeNull();
+      expect(
+        visit.pointerOnTooltip,
+        `${onTooltipCtx}: the page should have seen the pointer over the tooltip (a pointerover inside the role="tooltip") for 20 animation frames; it didn't`,
+      ).toBe(true);
+      await expect(crumbsPage.aboutTooltip(), `${onTooltipCtx}: the tooltip should still be visible`).toBeVisible();
+
+      await crumbsPage.moveMouseAwayFromAbout(onTooltipCtx);
+      await crumbsPage.expectAboutTooltipClosed(`${ctx}, after moving the mouse pointer off the tooltip and the button to the left edge of the page`);
     });
 
     test('keyboard focus on About Structs CRUMBS opens its tooltip, Escape closes it, and moving focus away closes it', async ({
