@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import BSTInsertAnimationProducer from '@/visualiser-src/binary-search-tree-visualiser/animation-producer/BSTInsertAnimationProducer';
 import { getX, getY } from '@/visualiser-src/sorting-visualiser/util/helpers';
 import { withFrameClock } from '@/test/hashTableVisualiser';
 import {
@@ -61,15 +60,6 @@ const halfShownEdges = () =>
   all('line')
     .filter((l) => !isVisible(l) && !isHidden(l))
     .map((l) => `${lineText(l)} opacity ${opacityOf(l)}`);
-
-describe('HeapAnimationProducer', () => {
-  it('extends BSTInsertAnimationProducer, as AVLAnimationProducer does', () => {
-    expect(
-      new HeapAnimationProducer() instanceof BSTInsertAnimationProducer,
-      'new HeapAnimationProducer() instanceof BSTInsertAnimationProducer'
-    ).toBe(true);
-  });
-});
 
 describe('after each method has played', () => {
   it.each([

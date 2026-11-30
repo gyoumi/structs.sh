@@ -1,6 +1,8 @@
 import { Ease, Element, Runner } from '@svgdotjs/svg.js';
 import BSTInsertAnimationProducer from '@/visualiser-src/binary-search-tree-visualiser/animation-producer/BSTInsertAnimationProducer';
+import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
+import { unionBounds } from '@/visualiser/stageBounds';
 import {
   addBlockRunners,
   highlightItemRunners,
@@ -49,6 +51,21 @@ const assertIndex = (scene: HeapScene, index: number): void => {
  * to the current sequence and keeps the scene's nodes, bars and index labels in array order.
  */
 export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
+  /** What every method called in the current sequence needs in view. */
+  private sequenceBounds: DrawingBounds | null = null;
+
+  /** Adds `bounds` to what the current sequence publishes. */
+  private needInView(bounds: DrawingBounds | null): void {
+    this.sequenceBounds = unionBounds(this.sequenceBounds, bounds);
+    this.setTargetBounds(this.sequenceBounds);
+  }
+
+  /** Publishes the sequence, and starts the next one needing nothing in view yet. */
+  public finishSequence(isTimestamped: boolean = true): void {
+    super.finishSequence(isTimestamped);
+    this.sequenceBounds = null;
+  }
+
   /** Adds `runners` to the current sequence. */
   private addRunners(runners: readonly Runner[]): void {
     runners.forEach((runner) => this.addSequenceAnimation(runner));
@@ -101,7 +118,7 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
     const from = parts.barsAt;
     const to = barsOffset(index + 1);
     this.slideBars(scene, to);
-    this.setTargetBounds(countChangeBounds(index, index + 1, index, [from, to]));
+    this.needInView(countChangeBounds(index, index + 1, index, [from, to]));
   }
 
   /** Lights node and bar `index` in `tone`, or puts both back to rest for `null`. */
@@ -112,7 +129,7 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
     if (tone === null) this.unhighlightNode(node);
     else this.highlightNode(node, colour);
     this.addRunners(highlightItemRunners(scene.bars[index], colour));
-    this.setTargetBounds(stepBounds(scene.nodes.length));
+    this.needInView(stepBounds(scene.nodes.length));
   }
 
   /** Swaps the keys at `a` and `b`: the nodes trade slots and edges, and the bars pass each other. */
@@ -128,7 +145,7 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
 
     this.addRunners(swapRunners(bars[a], a, bars[b], b));
     [bars[a], bars[b]] = [bars[b], bars[a]];
-    this.setTargetBounds(stepBounds(nodes.length));
+    this.needInView(stepBounds(nodes.length));
   }
 
   /** Takes the root out and moves the last key into its slot and to the front of the row. */
@@ -158,7 +175,7 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
     const from = parts.barsAt;
     const to = barsOffset(last);
     this.slideBars(scene, to);
-    this.setTargetBounds(countChangeBounds(last + 1, last, last, [from, to]));
+    this.needInView(countChangeBounds(last + 1, last, last, [from, to]));
   }
 
   /** Fades out the only key, leaving the scene empty. */
@@ -176,6 +193,6 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
     scene.nodes.length = 0;
     scene.bars.length = 0;
     scene.indexLabels.length = 0;
-    this.setTargetBounds(stepBounds(count));
+    this.needInView(stepBounds(count));
   }
 }

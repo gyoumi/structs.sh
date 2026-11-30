@@ -1,7 +1,7 @@
 import { G, Line, SVG, Svg, Text } from '@svgdotjs/svg.js';
 import { getCanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import { getPointerStartEndCoordinates } from '@/visualiser-src/common/helpers';
-import { lineDiffY } from '@/visualiser-src/common/settings';
+import BSTAnimationProducer from '@/visualiser-src/binary-search-tree-visualiser/animation-producer/BSTAnimationProducer';
 import GraphicalBSTNode from '@/visualiser-src/binary-search-tree-visualiser/data-structure/GraphicalBSTNode';
 import GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
 import { placeBlock } from '@/visualiser-src/sorting-visualiser/animation-producer/sortsRunners';
@@ -26,9 +26,6 @@ interface SceneGroups {
 
 const groups = new WeakMap<HeapScene, SceneGroups>();
 
-/** How far a bottom-level slot's never-shown stub edges reach, as `createNode` draws them. */
-const STUB_X = 32;
-
 /** The last slot whose node has child slots. */
 const LAST_PARENT_SLOT = (HEAP_CAPACITY - 1 - 1) / 2;
 
@@ -48,13 +45,21 @@ const plot = (line: Line, from: Point, to: Point): void => {
   line.plot(x1, y1, x2, y2);
 };
 
-/** Plots the edges that leave slot `index` to its child slots, or as stubs in the bottom level. */
+/** Plots the edges that leave slot `index` to its child slots. A bottom-level slot has none. */
 export const plotSlotEdges = (node: GraphicalBSTNode, index: number): void => {
+  if (index > LAST_PARENT_SLOT) return;
   const from = treeSlot(index);
-  const hasChildSlots = index <= LAST_PARENT_SLOT;
-  const stub = (side: number): Point => ({ x: from.x + side * STUB_X, y: from.y + lineDiffY });
-  plot(node.leftLineTarget, from, hasChildSlots ? treeSlot(2 * index + 1) : stub(-1));
-  plot(node.rightLineTarget, from, hasChildSlots ? treeSlot(2 * index + 2) : stub(1));
+  plot(node.leftLineTarget, from, treeSlot(2 * index + 1));
+  plot(node.rightLineTarget, from, treeSlot(2 * index + 2));
+};
+
+/** Plots a childless node's edges as the never-shown stubs BST's `createNode` draws. */
+const plotStubs = (node: GraphicalBSTNode): void => {
+  const from = { x: node.x, y: node.y };
+  const [lx, ly] = BSTAnimationProducer.childCoords(node, 'left');
+  const [rx, ry] = BSTAnimationProducer.childCoords(node, 'right');
+  plot(node.leftLineTarget, from, { x: lx, y: ly });
+  plot(node.rightLineTarget, from, { x: rx, y: ry });
 };
 
 /** Sets every node's `left` and `right` to the nodes in its child slots, and its x and y to its slot. */
@@ -108,7 +113,8 @@ export const drawHeap = (items: readonly number[]): HeapScene => {
   nodes.forEach((node, i) => {
     node.nodeTarget.cx(node.x).cy(node.y).attr({ opacity: 1 });
     node.textTarget.cx(node.x).cy(node.y).attr({ opacity: 1 });
-    plotSlotEdges(node, i);
+    if (i > LAST_PARENT_SLOT) plotStubs(node);
+    else plotSlotEdges(node, i);
     node.leftLineTarget.attr({ opacity: node.left === null ? 0 : 1 });
     node.rightLineTarget.attr({ opacity: node.right === null ? 0 : 1 });
   });
