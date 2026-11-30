@@ -14,10 +14,14 @@ import { readDrawing } from './visualiser-drawing';
 export type { StepReading } from './crumbs-stepping';
 
 const ABOUT_BUTTON = 'About Structs CRUMBS';
-const ABOUT_ACRONYM = 'Structs CRUMBS stands for Coding Riddles Using/Manipulating Basic Structures.';
-const ABOUT_DAILY = 'A new algorithm puzzle every day.';
-/** The start of the tooltip's old, longer second line, which must no longer appear anywhere on the page. */
-const ABOUT_OLD_DAILY = 'A new crumb every day';
+const ABOUT_ACRONYM = 'Coding Riddles Using/Manipulating Basic Structures';
+const ABOUT_DAILY = 'A new algorithm puzzle every day. Set up its input to get the best score.';
+/** Earlier tooltip texts that must no longer appear anywhere on the page, and how each is matched. */
+const ABOUT_OLD_TEXTS: { text: string; exact: boolean; was: string }[] = [
+  { text: 'stands for', exact: false, was: 'the old lead-in "Structs CRUMBS stands for …"' },
+  { text: 'A new crumb every day', exact: false, was: 'the old second line "A new crumb every day: set up an algorithm’s input… Three tries, best one counts."' },
+  { text: 'A new algorithm puzzle every day.', exact: true, was: 'the old second line "A new algorithm puzzle every day." as a paragraph on its own' },
+];
 
 const HOME_LINK = 'structs.sh home';
 const HEADER_LABEL = 'CRUMBS';
@@ -525,7 +529,7 @@ export class CrumbsPage {
 
   /** The tooltip the info button opens: a `role="tooltip"` element holding the acronym sentence. */
   aboutTooltip(): Locator {
-    return this.page.getByRole('tooltip').filter({ hasText: 'Structs CRUMBS stands for' });
+    return this.page.getByRole('tooltip').filter({ hasText: ABOUT_TOOLTIP_MARKER });
   }
 
   /** A sentence of the open tooltip, found inside it by its exact text. */
@@ -770,23 +774,26 @@ export class CrumbsPage {
   }
 
   /**
-   * Asserts the old, longer second line (starting "A new crumb every day") is nowhere in the page's
-   * text, visible or hidden, naming the elements that hold it when it is.
+   * Asserts none of the tooltip's earlier texts is in the page, visible or hidden: no "stands for",
+   * nothing containing "A new crumb every day", and no element reading exactly "A new algorithm
+   * puzzle every day.". Names the elements that hold one when it fails.
    */
-  async expectOldDailySentenceAbsent(context: string): Promise<void> {
-    const holders = await this.page
-      .getByText(ABOUT_OLD_DAILY)
-      .evaluateAll((els) =>
-        els.map(
-          (el) =>
-            `<${el.tagName.toLowerCase()}> "${(el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 120)}" (${el.checkVisibility() ? 'visible' : 'hidden'})`,
-        ),
-      );
-    expect(
-      holders,
-      `${context}: the tooltip's old second line ("${ABOUT_OLD_DAILY}: set up an algorithm’s input… Three tries, best one counts.") ` +
-        `was replaced by "${ABOUT_DAILY}", so no element on the page should contain "${ABOUT_OLD_DAILY}"; these do`,
-    ).toEqual([]);
+  async expectOldAboutTextAbsent(context: string): Promise<void> {
+    for (const old of ABOUT_OLD_TEXTS) {
+      const holders = await this.page
+        .getByText(old.text, { exact: old.exact })
+        .evaluateAll((els) =>
+          els.map(
+            (el) =>
+              `<${el.tagName.toLowerCase()}> "${(el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 120)}" (${el.checkVisibility() ? 'visible' : 'hidden'})`,
+          ),
+        );
+      expect(
+        holders,
+        `${context}: ${old.was} was replaced, so no element on the page should ${old.exact ? 'read exactly' : 'contain'} "${old.text}"; ` +
+          `the tooltip should now read "${ABOUT_ACRONYM}" then "${ABOUT_DAILY}". Elements that do`,
+      ).toEqual([]);
+    }
   }
 
   /** Which characters of the tooltip's acronym sentence are drawn bold, read from each character's computed font-weight. */
@@ -1021,7 +1028,7 @@ export class CrumbsPage {
 }
 
 /** Text that identifies the About tooltip among any other tooltips on the page. */
-const ABOUT_TOOLTIP_MARKER = 'Structs CRUMBS stands for';
+const ABOUT_TOOLTIP_MARKER = 'Coding Riddles Using/Manipulating Basic Structures';
 const ABOUT_WATCH_KEY = '__crumbsAboutWatch';
 
 /** What the page saw of the info button and its tooltip, in `performance.now()` milliseconds. */

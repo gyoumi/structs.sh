@@ -18,12 +18,12 @@ const CRUMB_12_TITLE = 'Make quicksort sweat';
 /** The tooltip should open about 150ms after the pointer enters the button (timed in the page); ui-sdk's default is 600ms. */
 const HOVER_OPEN_LIMIT_MS = 450;
 
-/** Matches an accessible description that contains both tooltip sentences, in order, whatever the whitespace. */
+/** Matches an accessible description that is exactly the tooltip's two paragraphs, in order, whatever the whitespace. */
 const ABOUT_DESCRIPTION = (() => {
   const loose = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&').replace(/ /g, '\\s+');
   return new RegExp(
-    `${loose('Structs CRUMBS stands for Coding Riddles Using/Manipulating Basic Structures.')}\\s*` +
-      `${loose('A new algorithm puzzle every day.')}`,
+    `^\\s*${loose('Coding Riddles Using/Manipulating Basic Structures')}\\s*` +
+      `${loose('A new algorithm puzzle every day. Set up its input to get the best score.')}\\s*$`,
   );
 })();
 
@@ -159,7 +159,7 @@ test.describe('crumbs game', () => {
 
       await crumbsPage.expectAboutTooltipClosed(ctx);
       await crumbsPage.expectAboutTextNowhere(ctx);
-      await crumbsPage.expectOldDailySentenceAbsent(ctx);
+      await crumbsPage.expectOldAboutTextAbsent(ctx);
     });
 
     test('resting the pointer on About Structs CRUMBS opens a tooltip with the initials in bold, without moving the title, and moving away closes it', async ({
@@ -179,7 +179,7 @@ test.describe('crumbs game', () => {
       ).toBeLessThan(HOVER_OPEN_LIMIT_MS);
 
       await crumbsPage.expectAboutTooltipOpen(openCtx);
-      await crumbsPage.expectOldDailySentenceAbsent(openCtx);
+      await crumbsPage.expectOldAboutTextAbsent(openCtx);
       const acronym = await crumbsPage.aboutAcronymBold(openCtx);
       expect(
         acronym.bold,
@@ -189,7 +189,7 @@ test.describe('crumbs game', () => {
       ).toBe('CRUMBS');
       await expect(
         crumbsPage.aboutButton(),
-        `${openCtx}: while the tooltip is open, the button's accessible description should contain both of its sentences`,
+        `${openCtx}: while the tooltip is open, the button's accessible description should be exactly its two paragraphs, "Coding Riddles Using/Manipulating Basic Structures" then "A new algorithm puzzle every day. Set up its input to get the best score."`,
       ).toHaveAccessibleDescription(ABOUT_DESCRIPTION);
       await expect(crumbsPage.aboutButton(), `${openCtx}: the button's accessible name should stay`).toHaveAccessibleName(ABOUT_NAME);
 
@@ -232,7 +232,7 @@ test.describe('crumbs game', () => {
       await crumbsPage.expectAboutTooltipOpen(focusCtx);
       await expect(
         crumbsPage.aboutButton(),
-        `${focusCtx}: while the tooltip is open, the button's accessible description should contain both of its sentences`,
+        `${focusCtx}: while the tooltip is open, the button's accessible description should be exactly its two paragraphs, "Coding Riddles Using/Manipulating Basic Structures" then "A new algorithm puzzle every day. Set up its input to get the best score."`,
       ).toHaveAccessibleDescription(ABOUT_DESCRIPTION);
       await expect(crumbsPage.aboutButton(), `${focusCtx}: the button's accessible name should stay`).toHaveAccessibleName(ABOUT_NAME);
 
@@ -551,7 +551,7 @@ test.describe('crumbs game', () => {
       await crumbsPage.tapAbout(ctx);
       const openCtx = `${ctx}, after tapping "${ABOUT_NAME}" once`;
       await crumbsPage.expectAboutTooltipOpen(openCtx);
-      await crumbsPage.expectOldDailySentenceAbsent(openCtx);
+      await crumbsPage.expectOldAboutTextAbsent(openCtx);
       await expect(crumbsPage.aboutButton(), `${openCtx}: the button's accessible name should stay`).toHaveAccessibleName(ABOUT_NAME);
       const at = await crumbsPage.aboutTooltipPlacement(openCtx);
       expectTooltipPlacement(at, openCtx);

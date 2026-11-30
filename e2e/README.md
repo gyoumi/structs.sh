@@ -132,18 +132,20 @@ holds no headings: the crumb's title is the page's only level-1 heading.
 The `About Structs CRUMBS` button is not in the `main` landmark, so the eyebrow
 row doesn't hold it. It is 14-20px wide and tall, and has no
 `aria-expanded` or `aria-controls`: it doesn't open a panel. It opens a
-`role="tooltip"` that holds one element reading exactly `Structs CRUMBS stands
-for Coding Riddles Using/Manipulating Basic Structures.`, in which only the six
-initials C R U M B S are drawn bold (font-weight 700 or more), and one reading
-exactly `A new algorithm puzzle every day.` The old second line (`A new crumb
-every day: …`) appears nowhere on the page, on load or with the tooltip open.
-The tooltip is closed on load. It opens within 450 ms of the mouse pointer resting on the button
+`role="tooltip"` that holds one element reading exactly `Coding Riddles
+Using/Manipulating Basic Structures` (no lead-in, no full stop), in which only
+the six initials C R U M B S are drawn bold (font-weight 700 or more), and one
+reading exactly `A new algorithm puzzle every day. Set up its input to get the
+best score.` None of the earlier texts is on the page, on load or with the
+tooltip open: no `stands for`, nothing containing `A new crumb every day`, and
+no element reading exactly `A new algorithm puzzle every day.` The tooltip is
+closed on load. It opens within 450 ms of the mouse pointer resting on the button
 (about 150 ms, not ui-sdk's 600 ms default) and closes when the pointer moves
 off the button and the tooltip. It opens when Tab gives the button keyboard
 focus, and closes on Escape (focus stays on the button) or when Tab moves focus
 on. On a touch screen, tapping the button opens it and tapping again closes
-it. While it's open, the button's accessible description contains both
-sentences and its name stays `About Structs CRUMBS`. The tooltip floats, so
+it. While it's open, the button's accessible description is exactly the two
+paragraphs and its name stays `About Structs CRUMBS`. The tooltip floats, so
 opening it doesn't move the crumb's title. It opens below the button, over the
 page, inside the viewport at 1280x800 and at 390x844 with no sideways scrolling, and is at most
 22rem wide including padding and border. In light and dark mode its background
