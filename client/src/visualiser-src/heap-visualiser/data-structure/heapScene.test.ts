@@ -139,6 +139,32 @@ describe('drawHeap at rest', () => {
     const sixteen = [...FIFTEEN, 1];
     expect(() => drawHeap(sixteen), `drawHeap of 16 keys: want RangeError`).toThrow(RangeError);
   });
+
+  it.each([
+    { what: '[50, <hole>, 30]', keys: Object.assign(new Array<number>(3), { 0: 50, 2: 30 }) },
+    { what: '[<hole>, 30]', keys: Object.assign(new Array<number>(2), { 1: 30 }) },
+    { what: 'new Array(3), all holes', keys: new Array<number>(3) },
+  ])(
+    'throws RangeError for the sparse array $what, leaving the earlier drawing',
+    ({ what, keys }) => {
+      const earlier = drawHeap(SEVEN);
+      let outcome = 'no error';
+      try {
+        const scene = drawHeap(keys);
+        outcome = `no error; it returned ${scene.nodes.length} nodes, ${scene.bars.length} bars, ${scene.indexLabels.length} index labels`;
+      } catch (error) {
+        outcome = error instanceof RangeError ? 'RangeError' : `${String(error)}`;
+      }
+      expect(
+        outcome,
+        `drawHeap(${what}): a hole is not a key, want RangeError rather than a scene missing a node or bar`
+      ).toBe('RangeError');
+      expect(
+        restingProblems(earlier, SEVEN),
+        `drawHeap(SEVEN), then drawHeap(${what}) throwing: it should throw before clearing or drawing, so the SEVEN drawing is untouched; problems`
+      ).toEqual([]);
+    }
+  );
 });
 
 describe('drawHeap looks like BST and sorting', () => {

@@ -136,7 +136,10 @@ export const stepBounds = (count: number): DrawingBounds | null => {
 /** The nodes, bars and labels at `indices` in a heap of `count` keys, or the whole heap for none. */
 export const stepFocus = (count: number, indices: readonly number[]): DrawingBounds | null => {
   assertIntegerIn(count, 0, HEAP_CAPACITY, 'count');
-  indices.forEach((index) => assertIntegerIn(index, 0, Math.max(count - 1, 0), 'index'));
+  for (let i = 0; i < indices.length; i++) {
+    if (!(i in indices)) throw new RangeError(`indices has a hole at ${i}`);
+    assertIntegerIn(indices[i], 0, Math.max(count - 1, 0), 'index');
+  }
   if (count === 0) return null;
   if (indices.length === 0) return stepBounds(count);
   return boundsOf(indices.flatMap((index) => keyBoxes(index, count)));

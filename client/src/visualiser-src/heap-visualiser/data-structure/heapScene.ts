@@ -101,6 +101,9 @@ export const drawHeap = (items: readonly number[]): HeapScene => {
   if (items.length > HEAP_CAPACITY) {
     throw new RangeError(`A heap holds at most ${HEAP_CAPACITY} keys, got ${items.length}`);
   }
+  for (let i = 0; i < items.length; i++) {
+    if (!(i in items)) throw new RangeError(`items has a hole at index ${i}`);
+  }
   const canvas = SVG(getCanvasTarget().canvas) as Svg;
   canvas.clear();
   const edges = canvas.group().attr('data-heap-edges', '');

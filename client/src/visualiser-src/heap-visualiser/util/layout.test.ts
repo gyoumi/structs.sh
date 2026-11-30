@@ -186,6 +186,23 @@ describe('stepBounds and stepFocus', () => {
     ).toEqual([]);
   });
 
+  it.each([
+    { what: 'new Array(1), one hole', indices: new Array<number>(1) },
+    { what: '[0, <hole>, 2]', indices: Object.assign(new Array<number>(3), { 0: 0, 2: 2 }) },
+    { what: '[<hole>, 3]', indices: Object.assign(new Array<number>(2), { 1: 3 }) },
+  ])('stepFocus(7, $what) throws RangeError', ({ what, indices }) => {
+    let outcome: string;
+    try {
+      outcome = `no error; it returned ${boxText(stepFocus(7, indices))}`;
+    } catch (error) {
+      outcome = error instanceof RangeError ? 'RangeError' : String(error);
+    }
+    expect(
+      outcome,
+      `stepFocus(7, ${what}): a hole is not an index, want RangeError rather than skipping it`
+    ).toBe('RangeError');
+  });
+
   it('stepFocus(15, [14]) is narrower than the whole drawing and leaves the root out', () => {
     setCanvasTheme(canvasThemes.light);
     const focus = stepFocus(15, [14]);
