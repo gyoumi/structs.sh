@@ -103,7 +103,9 @@ nothing else depends on the layout.
 **Done when** every behaviour in the heap visualiser's Vitest suite passes, and
 screenshots from the test harness have been looked at.
 
-**Status:** in progress. 2a (#111) and 2b (#112) done.
+**Status:** in progress. 2a (#111) done. 2b is being redone on BST's and
+sorting's parts (the first 2b, #112, is replaced, and the first 2c, #115, was
+closed unmerged).
 
 ### 3. It's in the app
 
@@ -344,8 +346,14 @@ Agreed on 28 November 2026:
   other operation mid-run.
 - **The array sits under the tree**, on desktop and on phones alike. There's
   one layout to test.
-- **A swap moves both views at once.** The two tree nodes trade places along
-  their edge while the two array cells slide past each other.
+- **The heap reuses the other visualisers' drawing and motion** (agreed 30
+  November 2026, replacing the first 2b). The tree is BST's nodes and
+  animations, and the array is sorting's bars and animations. The heap adds
+  only what a heap needs: where each slot goes, index labels and the step
+  player. See 2b.
+- **A swap moves both views at once.** The two tree nodes trade places in
+  straight lines, with the move BST uses for each node in a rotation, and the two bars slide past
+  each other, as sorting swaps them.
 - **The views are linked by colour, not lines.** The node and cell being
   compared share a highlight colour. Other nodes have no index labels, which
   keeps a heap of 15 keys readable.
@@ -410,76 +418,199 @@ The contract, in `client/src/visualiser-src/heap-visualiser/util/`:
 **You'll know it's done when** Vitest covers round trips, malformed links and
 re-theming with each order.
 
-### 2b. Tree and array renderer
+### 2b. Tree and bars, drawn with BST's and sorting's parts
 
-`HeapCanvas.ts` draws the complete tree with the array strip under it, from
-one array, using only `canvasTheme` tokens. Each array cell is labelled with
-its index, and the tree node and array cell for one index can be highlighted
-together in one colour. A swap animates both pairs at once. It also computes
-`stepBounds` and `stepFocus` so `Stage` frames both views.
+**Redone.** The first 2b (#112) drew and animated the heap with code of its
+own: smoothstep curves, arcing swaps, colours that switched in one frame, and
+its own node sizes. It didn't feel like the other visualisers. On 30 November
+2026 we agreed to throw that away and build the heap from the parts BST, AVL
+and sorting already use. This step deletes `data-structure/HeapCanvas.ts`,
+`util/layout.ts`, their tests and `client/src/test/heapVisualiser.ts`, and
+starts again. The first 2c (#115) was built on them and is closed unmerged.
 
-All files live under `client/src/visualiser-src/heap-visualiser/` and stay
-within the line limits (source at most 300 lines, tests at most 500 lines).
-Styling uses only `canvasTheme` tokens (`nodeFill`, `ink`, `accent`, `compare`,
-`pointer`, `danger`, `onAccent`, `fontFamily`), with no hardcoded hex colours.
+#### Reused as they are
 
-The contract:
+- **Tree nodes** are made with `GraphicalBSTNode.from(key)`, the factory BST
+  uses. It returns a `GenericGraphicalTreeNode` (for BST too), with the 50px
+  circle, the 24px label, 3px edges with arrowheads, and hidden stub edges for
+  missing children. Node `i`'s `left` is node `2i + 1` and its `right` is
+  node `2i + 2`.
+- **Edges stay with their slots.** A heap's shape depends only on how many
+  keys it holds, so an edge never needs to move. Each node's two edges are
+  plotted once, when it's drawn, from its slot to its two child slots, and
+  stay hidden until that child slot holds a key. When two nodes trade slots,
+  they trade their edges too, so every edge stays where it was, with the same
+  visibility. Nothing morphs an edge toward a stub, and no stub is ever
+  visible.
+- **Tree motion** is `BSTAnimationProducer`'s and `BSTInsertAnimationProducer`'s:
+  - a new node appears with `createNode(node)`, fading in over 400 ms. Its
+    parent's edge to it, already plotted, fades in with `showLine` over the
+    same 400 ms. `createNode` plots the new node's own edges as stubs, so the
+    heap calls it first and then plots those edges to the node's child slots,
+    while they're still hidden and before the run plays. A node in the bottom
+    level (slots 7 to 14) has no child slots, so its edges stay as hidden
+    stubs and are never shown. (`createNodeLeft`, `createNodeRight` and
+    `createAndLayoutNode` aren't used: they reveal or re-plot the parent's
+    stub while it's visible.)
+  - a node moves with `updateNode(node, x, y)`, the per-node move inside
+    `updateBST`: a straight line over 400 ms with svg.js's default easing.
+    `updateBST` itself isn't used, because it re-plots every edge;
+  - an edge whose child slot empties fades out with `hideLine` (400 ms)
+    where it stands;
+  - colour changes use `highlightNode` and `unhighlightNode`, a 500 ms fade;
+  - a node leaves with `freeNode`, fading its circle and label, and its own
+    edges (hidden by then), to opacity 0, as a BST delete does.
+- **Bars** are `GraphicalSortsElement`s made with `GraphicalSortsElement.from(key)`:
+  a bar whose height grows with the key (`getBarHeight`, which follows the
+  theme's `sortBarScale`) and the key's number under it, at sorting's
+  positions (`getX`, `getY`, `getCx`, `textCy`).
+- **Bar motion** is sorting's:
+  - a new bar is placed and faded in with the calls `addBlock` makes. Sorting
+    starts those fades straight away, outside any sequence, because adding
+    bars there isn't animated. The heap adds them to its sequence, so a bar
+    stays hidden until its step plays and hides again when stepping back;
+  - two bars swap with the calls `swap` makes: each slides straight along the
+    row to the other's place, passing through the other;
+  - colour changes use the calls `highlightItem` makes. Like sorting's, they
+    switch at once rather than fading.
 
-- `util/layout.ts` (pure geometry and `Stage` framing):
-  - Constants:
-    - `NODE_DIAMETER = nodeDiameter` (`50`, from `@/visualiser-src/common/constants`)
-    - `NODE_RADIUS = actualNodeDiameter / 2` (`26`, from `@/visualiser-src/common/constants`)
-    - `LEAF_STEP_X = 64` (level-3 leaf centre spacing: 12px gap between 52px outer node diameters)
-    - `LEVEL_GAP_Y = 76` (vertical distance between tree levels)
-    - `TREE_TOP_Y = 42` (root node centre `y`)
-    - `TREE_ARRAY_GAP = 96` (vertical gap from bottom of deepest tree level to top of array cells, giving clearance for two stacked upper swap lanes above the array row with 4 px between lanes and above stationary cells while leaving the index labels below the array untouched)
-    - `CELL_SIZE = 38`, `CELL_GAP = 4`, `CELL_PITCH = CELL_SIZE + CELL_GAP` (`42`)
-    - `INDEX_OFFSET_Y = 16` (from bottom of array cell to centre of index label)
-    - `INDEX_FONT_SIZE = 13`, `NODE_VALUE_FONT_SIZE = 20`, `CELL_VALUE_FONT_SIZE = 17`
-    - `FADE_MS = 350`, `SWAP_MS = 450`
-    - `TREE_SWAP_ARC = 30` (perpendicular arc amplitude in SVG units for tree nodes during a swap; midpoint separation is `2 * TREE_SWAP_ARC = 60` px, clearing `2 * NODE_RADIUS = 52` px)
-    - `ARRAY_SWAP_LANE = 44` (`CELL_SIZE + 6`: vertical lane step above the array row for moving array cells; lower index travels in the inner upper lane `y - ARRAY_SWAP_LANE`, higher index travels in the outer upper lane `y - 2 * ARRAY_SWAP_LANE`, keeping both clear of stationary cells, the tree above, and the index labels below)
-    - `ARRAY_LIFT_FRACTION = 0.2` (first 20% lifts out of the slot, middle `0.2..0.8` glides horizontally in the lane, final 20% lands in the destination slot, using smoothstep `u * u * (3 - 2 * u)` on each phase)
-    - `CENTER_X = 340` (keeps every coordinate for 1 to 15 keys positive)
-    - `PADDING = 14` (padding added on all sides by `stepBounds` and `stepFocus`)
-  - Types: `Point { x: number; y: number }`, `EdgeLine { x1: number; y1: number; x2: number; y2: number }`.
-  - `parentIndex(index)`: `Math.floor((index - 1) / 2)`.
-  - `depthOf(index)`: `Math.floor(Math.log2(index + 1))` (0 for root, 3 for indices 7..14).
-  - `treeNodeCenter(index)`: 4-level complete binary tree coordinates for integer `0 <= index < HEAP_CAPACITY` (throws `RangeError` otherwise):
-    - `depth = depthOf(index)`, `offset = index - ((1 << depth) - 1)`, `count = 1 << depth`, `step = LEAF_STEP_X * (1 << (3 - depth))`.
-    - `x = CENTER_X + (offset - (count - 1) / 2) * step`, `y = TREE_TOP_Y + depth * LEVEL_GAP_Y`.
-    - Every parent sits halfway between its left and right child slots, and sibling nodes never overlap.
-  - `treeEdgeCoords(childIndex)`: straight line from `treeNodeCenter(parentIndex(childIndex))` to `treeNodeCenter(childIndex)`, trimmed by `NODE_RADIUS` at both ends so the line meets each node's circumference. Throws `RangeError` if `childIndex` is not an integer in `1..HEAP_CAPACITY - 1`.
-  - `arrayTopY(slotCount)`: for integer `slotCount` in `1..HEAP_CAPACITY` (throws `RangeError` otherwise), `TREE_TOP_Y + depthOf(slotCount - 1) * LEVEL_GAP_Y + NODE_RADIUS + TREE_ARRAY_GAP`.
-  - `arrayCellPos(index, slotCount)`: top-left `{ x, y }` of cell `index` in a horizontally centred strip of `slotCount` cells around `CENTER_X` (`stripWidth = slotCount * CELL_SIZE + (slotCount - 1) * CELL_GAP`, `left = CENTER_X - stripWidth / 2`, `x = left + index * CELL_PITCH`, `y = arrayTopY(slotCount)`). Throws `RangeError` for invalid `slotCount` (`1..HEAP_CAPACITY`) or `index` (`0..slotCount - 1`).
-  - `arrayCellCenter(index, slotCount)`: `{ x: pos.x + CELL_SIZE / 2, y: pos.y + CELL_SIZE / 2 }`.
-  - `arrayIndexLabelPos(index, slotCount)`: `{ x: pos.x + CELL_SIZE / 2, y: pos.y + CELL_SIZE + INDEX_OFFSET_Y }`.
-  - `stepBounds(count)`: returns `null` when `count === 0` (throws `RangeError` if `count` is not an integer in `0..HEAP_CAPACITY`). For `1..HEAP_CAPACITY`, returns the smallest `DrawingBounds` enclosing every tree circle (`± NODE_RADIUS`), every array cell, and every index label down to `arrayTopY(count) + CELL_SIZE + INDEX_OFFSET_Y + INDEX_FONT_SIZE / 2`, padded by `PADDING` on all sides.
-  - `stepFocus(count, indices)`: validates `count` is an integer in `0..HEAP_CAPACITY` and every entry of `indices` (including holes in sparse arrays) is an integer in `0..count - 1` (throwing `RangeError` otherwise). Returns `null` when `count === 0`, `stepBounds(count)` when `indices` is empty, and otherwise the `PADDING`-padded smallest `DrawingBounds` enclosing both the tree circle (`± NODE_RADIUS`) and the array cell plus index label for each index in `indices`.
-- `data-structure/HeapCanvas.ts` (SVG renderer and animation primitives):
-  - Re-exports `stepBounds` and `stepFocus` from `../util/layout`.
-  - Types: `HeapHighlightTone = 'accent' | 'compare' | 'pointer' | 'danger'`, `HeapItemView { key, nodeGroup, nodeCircle, nodeText, cellGroup, cellRect, cellText }`, `HeapView { readonly slotCount: number; items: HeapItemView[] }`.
-  - Draws into `getCanvasTarget().canvas` after `canvas.clear()` in layer order (back to front):
-    1. `<g data-heap-edges="">` with `<line data-heap-edge="${i}">` for `1 <= i < items.length` using `treeEdgeCoords(i)`, `stroke: canvasTheme.ink`, `stroke-width: 2.5`, `stroke-linecap: 'round'`.
-    2. `<g data-heap-nodes="">` with `<g data-heap-node="" data-heap-key="${key}">` per item, holding `<circle data-heap-node-shape="">` at `treeNodeCenter(i)` (diameter `NODE_DIAMETER`, `fill: canvasTheme.nodeFill`, `stroke: canvasTheme.ink`, `stroke-width: 2`) and `<text data-heap-node-value="">` (`.plain(String(key)).attr({ x, y, 'text-anchor': 'middle', 'dominant-baseline': 'middle' })`, font `{ family: canvasTheme.fontFamily, size: NODE_VALUE_FONT_SIZE }`, `fill: canvasTheme.ink`). No index labels on tree nodes.
-    3. `<g data-heap-array="">` holding `<g data-heap-indices="">` with `<text data-heap-index="${i}">` at `arrayIndexLabelPos(i, slotCount)` (`size: INDEX_FONT_SIZE`, `fill: canvasTheme.ink`) and `<g data-heap-cells="">` with `<g data-heap-cell="" data-heap-key="${key}">` per item, holding `<rect data-heap-cell-shape="">` at `arrayCellPos(i, slotCount)` (`width: CELL_SIZE`, `height: CELL_SIZE`, `rx: 5`, `ry: 5`, `fill: canvasTheme.nodeFill`, `stroke: canvasTheme.ink`, `stroke-width: 2`) and `<text data-heap-cell-value="">` at `arrayCellCenter(i, slotCount)` (`size: CELL_VALUE_FONT_SIZE`, `fill: canvasTheme.ink`).
-  - `drawHeap(items)`: clears the canvas and draws `items` (`0..HEAP_CAPACITY`, throwing `RangeError` for length > `HEAP_CAPACITY` or a sparse array with holes). For `[]`, clears the canvas and returns `{ slotCount: 0, items: [] }`.
-  - `highlightIndex(view, index, tone, durationMs = FADE_MS)`: throws `RangeError` if `index` is not an integer in `0..view.items.length - 1`. Tracks each `HeapItemView`'s previous tone (starting at `null`, keyed by `HeapItemView` via a `WeakMap` so tones stay with items across swaps). Returns 4 `Runner`s (`nodeCircle`, `nodeText`, `cellRect`, `cellText`), each lasting `durationMs` and driven by `.animate(durationMs).during((pos) => ...)`: when `pos === 0`, applies the item's previous theme colour pair; when `pos > 0`, applies the target theme colour pair (`tone !== null` sets shape `{ fill: canvasTheme[tone], stroke: canvasTheme[tone] }` and text `{ fill: canvasTheme.onAccent }`; `tone === null` sets shape `{ fill: canvasTheme.nodeFill, stroke: canvasTheme.ink }` and text `{ fill: canvasTheme.ink }`). Shape and text switch together without low-contrast mid-tone interpolation and rewind cleanly on `seekTime(0)` and `stepBackwards()`.
-  - `swapIndices(view, a, b, durationMs = SWAP_MS)`: throws `RangeError` if `a` or `b` is not an integer in `0..view.items.length - 1`. If `a === b`, returns `[]`. Otherwise swaps `view.items[a]` and `view.items[b]` in `view.items` and returns 8 `Runner`s (4 per item: `nodeCircle`, `nodeText`, `cellRect`, `cellText`), each lasting `durationMs` and driven by `.animate(durationMs).during((pos) => ...)` using canonical order `lo = Math.min(a, b)`, `hi = Math.max(a, b)`:
-    - Tree nodes: let `from = treeNodeCenter(lo)`, `to = treeNodeCenter(hi)`, `(dx, dy) = (to.x - from.x, to.y - from.y)`, `len = Math.hypot(dx, dy)`, unit normal `(nx, ny) = (-dy / len, dx / len)`, and `arc = TREE_SWAP_ARC * Math.sin(Math.PI * pos)`. The item moving `lo -> hi` sits at `(from.x + dx * pos + nx * arc, from.y + dy * pos + ny * arc)`, and the item moving `hi -> lo` sits at `(to.x - dx * pos - nx * arc, to.y - dy * pos - ny * arc)`. Both `nodeCircle` (`cx`, `cy`) and `nodeText` (`x`, `y`) use that point, and while `0 < pos < 1`, the moving `nodeGroup` is raised to the front of `[data-heap-nodes]` (when `item.nodeGroup.node.nextSibling !== null`).
-    - Array cells: 3-phase lift, glide, and land with smoothstep `s(u) = u * u * (3 - 2 * u)`, `lane = -ARRAY_SWAP_LANE` for the item starting at `lo`, and `lane = -2 * ARRAY_SWAP_LANE` for the item starting at `hi`: for `pos <= ARRAY_LIFT_FRACTION`, `x = fromX` and `y = baseY + lane * s(pos / ARRAY_LIFT_FRACTION)`; for `ARRAY_LIFT_FRACTION < pos < 1 - ARRAY_LIFT_FRACTION`, `x = fromX + (toX - fromX) * s((pos - ARRAY_LIFT_FRACTION) / (1 - 2 * ARRAY_LIFT_FRACTION))` and `y = baseY + lane`; for `pos >= 1 - ARRAY_LIFT_FRACTION`, `x = toX` and `y = baseY + lane * (1 - s((pos - (1 - ARRAY_LIFT_FRACTION)) / ARRAY_LIFT_FRACTION))`. `cellRect` sets `{ x, y }` and `cellText` sets `{ x: x + CELL_SIZE / 2, y: y + CELL_SIZE / 2 }`.
+#### Small changes to the shared code
 
-**You'll know it's done when** screenshots of 1, 7 and 15 keys, in both
-themes and at both widths, have been looked at and shown to you.
+Each one keeps every BST, AVL and sorting test passing, and changes nothing a
+BST, AVL or sorting user sees.
+
+- `GenericGraphicalTreeNode.swapEdges(other)` trades the two nodes' edge
+  and arrowhead elements, so edges can stay with slots. BST and AVL don't
+  call it.
+- `freeNode` moves from `BSTDeleteAnimationProducer` up into
+  `BSTAnimationProducer`, with its `parent` allowed to be `null`, so a
+  producer that isn't a BST delete can use it. `AVLAnimationProducer` has an
+  identical copy, which is deleted.
+- `BSTAnimationProducer.highlightNode(node, colour = canvasTheme.accent)`,
+  so the heap can light a node in `compare`, `pointer` or `danger` as well as
+  `accent`, with the same 500 ms fade. The text stays `onAccent`.
+- The bodies of sorting's `addBlock`, `swap` and `highlightItem` move into
+  functions in `sorting-visualiser/animation-producer/` that place the
+  elements and return their runners, so a producer that doesn't extend
+  `SortsAnimationProducer` can add them to its sequence. Sorting's `swap` and
+  `highlightItem` add the runners as they do now, and its `addBlock` still
+  starts them without a sequence.
+
+#### The heap's own code
+
+What only a heap needs, under `client/src/visualiser-src/heap-visualiser/`,
+with source files at most 300 lines and tests at most 500:
+
+- `util/layout.ts`:
+  - **Tree slots.** `treeSlot(index)` gives the centre of slot `index`
+    (`0..14`) in a four-level complete tree. Levels are `lineDiffY` (75, from
+    `common/settings`) apart. Leaves are two bar pitches apart
+    (`2 * (boxWidth + whitespace)`, 120), so a full tree is as wide as a full
+    row of 15 bars. Every parent sits halfway between its children.
+  - **Where the bars go.** The bars live in one group, `<g data-heap-bars>`,
+    translated so sorting's coordinates land under the tree. For `count`
+    keys, `barsOffset(count)` centres the row under the root and puts the top
+    of the tallest possible bar (key 99) a fixed gap below the deepest level
+    in use.
+  - **Index labels.** Each bar has its index (`0`, `1`, …) under its number,
+    in sorting's text style, inside the same group. Sorting has no index
+    labels, but a heap needs them to show that `i`'s children are `2i + 1`
+    and `2i + 2`.
+  - **Edges behind nodes.** The BST factory draws each node's edges just
+    before its own circle, so a later node's edge can cross an earlier node
+    while it moves. The heap moves every node's two edges into one group,
+    `<g data-heap-edges>`, behind all circles and labels. Their arrowheads
+    still work.
+  - `stepBounds(count)` and `stepFocus(count, indices)` for `Stage`: the whole
+    drawing for `count` keys, and the nodes, bars and labels at `indices`.
+    Both follow the theme's `sortBarScale`. A step that changes the count
+    (append, pop, rebuild) publishes the union of the resting drawing for the
+    old and the new count, plus every bar and index label that enters or
+    leaves in that step, measured at both the old and the new group offset.
+    So nothing that moves or fades during the step is outside the frame,
+    including a new bar that fades in while the group slides.
+- `data-structure/heapScene.ts`: `drawHeap(items)` clears the canvas and draws
+  a heap of 0 to 15 keys at rest, fully visible, with no animation. It returns
+  the scene: `nodes` (`GraphicalBSTNode[]`, linked as above), `bars`
+  (`GraphicalSortsElement[]`) and `indexLabels`, all in array order.
+- `animation-producer/HeapAnimationProducer.ts`, which extends
+  `BSTInsertAnimationProducer` (as `AVLAnimationProducer` does), with one
+  method per kind of change. Each adds to the current sequence and keeps the scene's arrays in array order:
+  - `appendKey(scene, key)`: the new node and its parent edge fade in at the
+    next slot, the new bar and its index label fade in at the end of the row,
+    and the bars group slides to `barsOffset(count + 1)` over 400 ms with the
+    default easing.
+  - `highlightKey(scene, index, tone)`: lights node `index` with
+    `highlightNode` and bar `index` with the `highlightItem` calls, both in
+    `canvasTheme[tone]`, where `tone` is `accent`, `compare`, `pointer` or
+    `danger`. `null` puts both back to rest with `unhighlightNode` and ink.
+  - `swapKeys(scene, a, b)`: the two nodes trade slots and edges, the links
+    are set again, and `updateNode` moves each to its new slot. Bars `a` and
+    `b` swap with the `swap` calls. A highlight stays with its key.
+  - `moveLastToRoot(scene)`: first the last node and the root trade edges
+    with `swapEdges`, because `freeNode` fades whichever edge elements the
+    node holds when it's called. Then the old root's node fades out with
+    `freeNode`, which now only fades the old last slot's hidden edges, and its
+    bar fades out. The last node, now holding the root's edges, moves to the
+    root's slot with `updateNode`. The edge into the old last slot fades
+    out with `hideLine`. The last bar slides to index 0 along the row. The
+    last index label fades out, and the group slides to the new count's
+    offset.
+  - `removeOnlyKey(scene)`: the only node fades out with `freeNode`, and its
+    bar and index label fade out.
+  - `clearForRebuild(scene)`: everything fades out and the scene is left
+    empty, ready for `appendKey`.
+
+**You'll know it's done when:**
+
+- Vitest shows that:
+  - the heap's nodes and bars are drawn as BST's and sorting's are: the same
+    circle size, label size, edge width and arrowhead marker as a node made
+    by `GraphicalBSTNode.from`, and the same bar size and colours as one made
+    by `GraphicalSortsElement.from`;
+  - after each method's sequence finishes, every node, edge, arrowhead, bar
+    and label is where the array says, and only edges to existing children
+    are visible;
+  - a node, edge, bar or index label added in a later step stays hidden
+    until that step plays, and stepping back hides it again;
+  - halfway through a swap, every visible edge is still where it was before
+    the swap;
+  - runners take the source methods' times: 400 ms for tree moves, node
+    fade-ins, edge show and hide and `freeNode`; 500 ms for node colours;
+    400 ms for bar swaps, fade-ins and the group's slide; and a 1 ms colour
+    change plus a 400 ms hold for a bar highlight. These are runner times.
+    The controller's own 25 ms per sequence isn't counted;
+  - the BST, AVL and sorting suites still pass.
+- Screenshots of 1, 7 and 15 keys in both themes at desktop and 390px have
+  been looked at and shown to you, next to a BST screenshot so the nodes can
+  be compared.
 
 ### 2c. Step player and `GraphicalHeap`
 
 - `util/codeSnippets.ts`: C for `insert` and `pop`, 0-indexed, with the
   comparison written as `>` for a max-heap and `<` for a min-heap. The snippet
   changes when the order does.
-- `HeapAnimationProducer`: plays `HeapStep[]` from `runHeapStepLog`, highlights
-  the C line for each step, and animates the comparison and swap in both
-  views.
+- `util/codeSnippets.ts`, `util/stepLines.ts` and `util/generateKeys.ts`, with
+  their tests, come over unchanged from the first 2c (#115, branch
+  `feat/heap-2c-step-player` at `b1c5486d`). They don't draw anything.
+- `HeapAnimationProducer.playSteps(steps)`: plays `HeapStep[]` from
+  `runHeapStepLog` as one timestamped sequence per step, highlights the C line
+  for each, and animates each step only with 2b's methods. Each step lights
+  exactly the keys below, and every other lit key goes back to rest in the
+  same step. These are the first 2c's rules:
+  - `append`: the new key in `accent`.
+  - `compareParent`: the moving key in `accent`, its parent in `compare`.
+  - `compareChildren`: the moving key in `accent`, the better child in
+    `compare`, the other child (if there is one) in `pointer`.
+  - `swap`: each highlight stays with its key as the keys trade places.
+  - `takeRoot`: the root in `danger`.
+  - `moveLastToRoot`, `poppedLast`, `startRebuild`, `settled` and
+    `reinserted`: nothing lit.
+  - Any step that ends up with no drawing runners (for example `heapFull`,
+    `empty`, `rebuilt`, a `startRebuild` on an empty heap, or a `settled`
+    after the highlights were already cleared) still holds for 400 ms, so its
+    code line can be read. The hold is the same `animate()` hold sorting's
+    `highlightItem` uses.
 - `GraphicalHeap extends GraphicalDataStructure`: `insert(value)`, `pop()`,
   `rebuild(order)`, `generate()` (7 random keys, max-heap), `load`, and
   `snapshotState`/`restoreState` keeping the order.
@@ -488,7 +619,8 @@ themes and at both widths, have been looked at and shown to you.
 with the real `challenges.wasm` pass for insert, pop and rebuild in both
 orders, including code-line highlights, stepping forward and back, a full
 heap, an empty heap, a 7-key starting heap and a re-theme mid-run. A
-screen recording of insert, pop and a rebuild has been shown to you.
+screen recording of insert, pop and a rebuild, next to a BST insert at the
+same speed, has been shown to you.
 
 ### 2d. Tidy
 
