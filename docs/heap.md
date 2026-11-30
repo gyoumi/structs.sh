@@ -106,9 +106,8 @@ nothing else depends on the layout.
 **Done when** every behaviour in the heap visualiser's Vitest suite passes, and
 screenshots from the test harness have been looked at.
 
-**Status:** in progress. 2a (#111) done. 2b is being redone on BST's and
-sorting's parts (the first 2b, #112, is replaced, and the first 2c, #115, was
-closed unmerged).
+**Status:** in progress. 2a (#111) and 2b (#121, redone on BST's and
+sorting's parts, replacing #112) done. The first 2c, #115, was closed unmerged.
 
 ### 3. It's in the app
 
@@ -423,7 +422,7 @@ re-theming with each order.
 
 ### 2b. Tree and bars, drawn with BST's and sorting's parts
 
-**Redone.** The first 2b (#112) drew and animated the heap with code of its
+**Done in #121.** It replaces the first 2b. That one (#112) drew and animated the heap with code of its
 own: smoothstep curves, arcing swaps, colours that switched in one frame, and
 its own node sizes. It didn't feel like the other visualisers. On 30 November
 2026 we agreed to throw that away and build the heap from the parts BST, AVL
