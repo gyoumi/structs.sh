@@ -60,7 +60,7 @@ different agent from the one writing the code.
 | Looks | Screenshots and a video (desktop and `390px` phone, light and dark) | Next to an existing visualiser at the same speed, as the rule asks |
 
 The v2 behaviours, each covered by an e2e test once its checkpoint is built.
-Every run ends with a count such as `9/14 v2 behaviours working`.
+Every run ends with a count such as `9/15 v2 behaviours working`.
 
 | # | Behaviour | Checkpoint |
 |---|---|---|
@@ -78,6 +78,7 @@ Every run ends with a count such as `9/14 v2 behaviours working`.
 | 12 | The picker switches strategy and re-inserts the keys, animated | 3 |
 | 13 | A share link made after switching opens with that strategy | 3 |
 | 14 | Switching theme during a re-insert logs no console errors | 3 |
+| 15 | A switch the keys don't fit (quadratic rejects a key, or a chained table holds more than 11) leaves the table and strategy as they were | 3 |
 
 ## Checkpoints
 
@@ -99,7 +100,7 @@ list's parts have to learn to draw at more than one height, and 11 rows have to
 fit on a phone with zoom. It also adds the strategy everywhere it's needed
 (the wire, share links, code snippets), which checkpoint 2 then reuses.
 
-**Done when:** behaviours 1 to 5 pass. That's 5/14.
+**Done when:** behaviours 1 to 5 pass. That's 5/15.
 
 **Status:** not started.
 
@@ -112,7 +113,7 @@ Links shared before v2 still open as linear probing.
 Mostly a new probe sequence in Rust and new C snippets on top of checkpoint 1's
 plumbing, so it's small.
 
-**Done when:** behaviours 6 to 11 pass, as well as 1 to 5. That's 11/14.
+**Done when:** behaviours 6 to 11 pass, as well as 1 to 5. That's 11/15.
 
 **Status:** not started.
 
@@ -123,7 +124,7 @@ table's keys under the new strategy, animated, and share links keep the choice.
 
 This waits for the shared picker, which may come from the heap's checkpoint 3.
 
-**Done when:** all 14 behaviours pass, and the screenshots and video have been
+**Done when:** all 15 behaviours pass, and the screenshots and video have been
 checked side by side with sorting and the linked list.
 
 **Status:** not started.
@@ -159,6 +160,14 @@ Agreed on 1 December 2026.
   in bucket order (for chaining: bucket by bucket, each chain from its start),
   the way the heap rebuilds when its order changes. Tombstones don't carry
   over.
+- **A switch never loses a key.** Some tables can't be rebuilt under another
+  strategy. Linear probing stores `0, 11, 22, 33, 44, 55, 66` (all hash to 0),
+  but quadratic probing from bucket 0 reaches only 6 buckets, so `66` doesn't
+  fit. A chained table can hold more than the 11 keys any probing table holds.
+  Rust runs the whole rebuild before anything plays. If a key doesn't fit, the
+  table and strategy stay as they were and the picker goes back to the current
+  strategy. How the page says which key didn't fit is one of checkpoint 3's
+  open questions.
 
 Defaults chosen without asking, to change if they turn out wrong:
 
@@ -299,7 +308,7 @@ whether it has built the picker.
 
 ### 3a. e2e spec
 
-The tests for behaviours 12 to 14, written by a separate test writer against
+The tests for behaviours 12 to 15, written by a separate test writer against
 `e2e/support/`.
 
 **You'll know it's done when** they run and fail only because there's no
@@ -319,9 +328,11 @@ heap, if it's merged) and for no other topic.
 
 Changing strategy re-inserts the keys under the new one, as one animated run,
 using each strategy's own insert motions. The step's plan follows how the heap
-built its rebuild, so the two work the same way.
+built its rebuild, so the two work the same way. A rebuild that would drop a
+key changes nothing, as the decisions above say.
 
-**You'll know it's done when** behaviours 12 to 14 pass.
+**You'll know it's done when** behaviours 12 to 15 pass, including the
+quadratic table that can't take `0, 11, …, 66` and a chained table of 12 keys.
 
 ### 3d. Looks and phone pass
 
