@@ -2,7 +2,6 @@ import type { HeapOrder } from '@/Services/challenges/challenges';
 
 const better = (order: HeapOrder): string => (order === 'max' ? '>' : '<');
 
-/** The C insert for a heap of `order`: append the key, then sift it up. */
 export const insertCodeSnippet = (order: HeapOrder): string => `void insert(Heap *h, int key) {
     if (h->size == CAPACITY) {
         return;
@@ -20,7 +19,6 @@ export const insertCodeSnippet = (order: HeapOrder): string => `void insert(Heap
     }
 }`;
 
-/** The C pop for a heap of `order`: take the root, move the last key up, then sift it down. */
 export const popCodeSnippet = (order: HeapOrder): string => `int pop(Heap *h) {
     if (h->size == 0) {
         return -1;
@@ -48,7 +46,6 @@ export const popCodeSnippet = (order: HeapOrder): string => `int pop(Heap *h) {
     return root;
 }`;
 
-/** The C rebuild into a heap of `order`: save the keys, empty the heap, then insert them again. */
 export const rebuildCodeSnippet = (order: HeapOrder): string => `void rebuild(Heap *h) {
     int n = h->size;
     int old[CAPACITY];

@@ -3,14 +3,12 @@ import { insertCodeSnippet, popCodeSnippet, rebuildCodeSnippet } from './codeSni
 
 type OpKind = HeapOp['kind'];
 
-/** The C function shown in the code panel for each operation on a heap of `order`. */
 export const snippetFor = (kind: OpKind, order: HeapOrder): string => {
   if (kind === 'insert') return insertCodeSnippet(order);
   if (kind === 'pop') return popCodeSnippet(order);
   return rebuildCodeSnippet(order);
 };
 
-/** The line a sift-up stops on: the `break` after a failed comparison, otherwise the loop's end. */
 const siftUpEndLine = (lastCompareSwapped: boolean | null): number =>
   lastCompareSwapped === false ? 13 : 16;
 

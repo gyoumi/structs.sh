@@ -59,7 +59,6 @@ export default class BSTAnimationProducer extends AnimationProducer {
 
   public highlightLine(lineTarget: Line, arrowTarget: Marker, create: boolean = false): void {
     if (lineTarget == null) return;
-    // A line that doesn't exist yet is only shown when `create` is set.
     const shown = create ? { opacity: 1 } : {};
     this.addSequenceAnimation(
       lineTarget.animate(500).attr({ stroke: canvasTheme.accent, ...shown })

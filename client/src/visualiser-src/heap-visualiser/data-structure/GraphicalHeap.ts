@@ -11,7 +11,6 @@ import { type HeapScene, drawHeap } from './heapScene';
 const keyError = (value: unknown): RangeError =>
   new RangeError(`A heap key must be a whole number from 0 to 99, got ${String(value)}`);
 
-/** Throws a RangeError for a hole in `keys` or a key that isn't a whole number from 0 to 99. */
 const assertKeys = (keys: readonly number[]): void => {
   for (let i = 0; i < keys.length; i++) {
     if (!(i in keys)) throw new RangeError(`keys has a hole at index ${i}`);
@@ -19,7 +18,6 @@ const assertKeys = (keys: readonly number[]): void => {
   }
 };
 
-/** A binary min-heap or max-heap of up to 15 keys whose operations run in challenges.wasm. */
 export default class GraphicalHeap extends GraphicalDataStructure {
   private static documentation: Documentation = injectIds({
     insert: {
@@ -146,7 +144,6 @@ export default class GraphicalHeap extends GraphicalDataStructure {
     this._items = items;
   }
 
-  /** Runs `op` in the engine, keeps its result, and plays its steps over the heap as it was. */
   private run(op: HeapOp, order: HeapOrder): HeapStepPlayer {
     const before = this.data;
     const result = runHeapStepLog({ order, capacity: HEAP_CAPACITY, items: before, op });

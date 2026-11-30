@@ -1,6 +1,5 @@
 import type { DrawingBounds } from './AnimationProducer';
 
-/** Smallest box enclosing `a` and `b`, or whichever is present. */
 export const unionBounds = (
   a: DrawingBounds | null,
   b: DrawingBounds | null

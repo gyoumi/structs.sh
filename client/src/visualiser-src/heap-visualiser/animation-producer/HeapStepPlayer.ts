@@ -8,7 +8,6 @@ import HeapAnimationProducer, { type HeapTone } from './HeapAnimationProducer';
 
 type Tones = ReadonlyArray<readonly [index: number, tone: HeapTone]>;
 
-/** The indices a step works on, or none when it works on the whole heap. */
 const activeIndices = (step: HeapStep): number[] => {
   switch (step.kind) {
     case 'append':
@@ -28,7 +27,6 @@ const activeIndices = (step: HeapStep): number[] => {
   }
 };
 
-/** The colours a comparison lights: the key moving in accent, the key it is compared with in compare. */
 const compareTones = (step: HeapStep): Tones => {
   if (step.kind === 'compareParent') {
     return [
@@ -83,7 +81,6 @@ export default class HeapStepPlayer extends HeapAnimationProducer {
     return this.focus;
   }
 
-  /** Adds one timestamped sequence per step in `steps`. */
   public playSteps(steps: readonly HeapStep[]): void {
     steps.forEach((step) => this.playStep(step));
   }
@@ -93,7 +90,6 @@ export default class HeapStepPlayer extends HeapAnimationProducer {
     this.highlightCode(lineForStep(this.op.kind, step, this.lastCompareSwapped));
     const before = this.currentSequence.length;
     this.drawStep(step);
-    // A step with nothing to draw still holds, as sorting's highlightItem does, so its line can be read.
     if (this.currentSequence.length === before) {
       this.addSequenceAnimation(sceneGroups(this.scene).bars.animate());
     }
@@ -143,7 +139,6 @@ export default class HeapStepPlayer extends HeapAnimationProducer {
     }
   }
 
-  /** Lights exactly `tones`, putting every other lit key still in the heap back to rest. */
   private light(tones: Tones): void {
     const { nodes } = this.scene;
     const next = new Map(tones.map(([index, tone]) => [nodes[index], tone] as const));

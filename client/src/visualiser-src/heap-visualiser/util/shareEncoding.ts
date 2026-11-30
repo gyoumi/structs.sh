@@ -1,7 +1,6 @@
 import type { HeapOrder } from '@/Services/challenges/challenges';
 import { HEAP_CAPACITY, type HeapState, isHeap, isHeapKey } from './heapState';
 
-/** A shared heap: either the heap as it stands, or keys to insert in order into an empty heap. */
 export type ParsedHeapShare =
   | { kind: 'heap'; state: HeapState }
   | { kind: 'keys'; order: HeapOrder; keys: number[] };
@@ -34,7 +33,6 @@ export const encodeHeapShare = (state: HeapState): string => {
   return `${order}-${items.map((key) => String(key).padStart(2, '0')).join('')}`;
 };
 
-/** Reads a shared URL segment back, or undefined when it is missing or malformed. */
 export const decodeHeapShare = (segment: string | undefined): ParsedHeapShare | undefined => {
   if (!segment) return undefined;
   const prefixed = PREFIXED.exec(segment);

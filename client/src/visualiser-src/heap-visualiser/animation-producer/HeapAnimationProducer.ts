@@ -24,10 +24,8 @@ import {
 
 export type HeapTone = 'accent' | 'compare' | 'pointer' | 'danger';
 
-/** The slot whose node holds the edge into slot `index`. */
 const parentSlot = (index: number): number => Math.floor((index - 1) / 2);
 
-/** The edge that leaves the parent of slot `index` towards it. */
 const edgeInto = (scene: HeapScene, index: number) => {
   const parent = scene.nodes[parentSlot(index)];
   return index % 2 === 1 ? parent.leftLineTarget : parent.rightLineTarget;
@@ -51,36 +49,27 @@ const assertIndex = (scene: HeapScene, index: number): void => {
  * to the current sequence and keeps the scene's nodes, bars and index labels in array order.
  */
 export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
-  /** What every method called in the current sequence needs in view. */
   private sequenceBounds: DrawingBounds | null = null;
 
-  /** Adds `bounds` to what the current sequence publishes. */
   private needInView(bounds: DrawingBounds | null): void {
     this.sequenceBounds = unionBounds(this.sequenceBounds, bounds);
     this.setTargetBounds(this.sequenceBounds);
   }
 
-  /** Publishes the sequence, and starts the next one needing nothing in view yet. */
   public finishSequence(isTimestamped: boolean = true): void {
     super.finishSequence(isTimestamped);
     this.sequenceBounds = null;
     this.setTargetBounds(null);
   }
 
-  /** Adds `runners` to the current sequence. */
   private addRunners(runners: readonly Runner[]): void {
     runners.forEach((runner) => this.addSequenceAnimation(runner));
   }
 
-  /** Fades `targets` to `opacity` over the default 400 ms. */
   private fade(targets: readonly Element[], opacity: number): void {
     targets.forEach((target) => this.addSequenceAnimation(target.animate().attr({ opacity })));
   }
 
-  /**
-   * Slides the bars group to `to` over 400 ms with svg.js's default easing. The runner works out
-   * each frame from fixed ends, so seeking back before it puts the group at its earlier offset.
-   */
   private slideBars(scene: HeapScene, to: Point): void {
     const parts = sceneGroups(scene);
     const from = parts.barsAt;
@@ -97,7 +86,6 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
     parts.barsAt = to;
   }
 
-  /** Adds `key` at the next slot and at the end of the row, and slides the bars under the tree. */
   public appendKey(scene: HeapScene, key: number): void {
     assertCount(scene, 0, HEAP_CAPACITY - 1, 'appendKey');
     const parts = sceneGroups(scene);
@@ -133,7 +121,6 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
     this.needInView(stepBounds(scene.nodes.length));
   }
 
-  /** Swaps the keys at `a` and `b`: the nodes trade slots and edges, and the bars pass each other. */
   public swapKeys(scene: HeapScene, a: number, b: number): void {
     assertIndex(scene, a);
     assertIndex(scene, b);
@@ -149,14 +136,12 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
     this.needInView(stepBounds(nodes.length));
   }
 
-  /** Takes the root out and moves the last key into its slot and to the front of the row. */
   public moveLastToRoot(scene: HeapScene): void {
     assertCount(scene, 2, HEAP_CAPACITY, 'moveLastToRoot');
     const { nodes, bars, indexLabels } = scene;
     const last = nodes.length - 1;
     const root = nodes[0];
     const moving = nodes[last];
-    // freeNode fades the edges the node holds, so the root hands its edges over first.
     root.swapEdges(moving);
     this.freeNode(root, null, false);
     nodes[0] = moving;
@@ -179,13 +164,11 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
     this.needInView(countChangeBounds(last + 1, last, last, [from, to]));
   }
 
-  /** Fades out the only key, leaving the scene empty. */
   public removeOnlyKey(scene: HeapScene): void {
     assertCount(scene, 1, 1, 'removeOnlyKey');
     this.clearForRebuild(scene);
   }
 
-  /** Fades every key out and leaves the scene empty, ready for `appendKey`. */
   public clearForRebuild(scene: HeapScene): void {
     const count = scene.nodes.length;
     scene.nodes.forEach((node) => this.freeNode(node, null, false));
