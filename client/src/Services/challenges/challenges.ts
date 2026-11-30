@@ -94,8 +94,9 @@ const loadedExports = (): ChallengesExports => {
 
 /** Runs `request.op` on the linear-probing hash table in the wasm build and returns the table and step log. Throws if `loadChallenges()` has not resolved yet. */
 export const runHashTableStepLog = (request: HashTableRequest): HashRunResult => {
+  const exports = loadedExports();
   const { capacity, slots, op } = request;
-  return callWasm(loadedExports(), 'step_log', {
+  return callWasm(exports, 'step_log', {
     algorithm: 'hash-table-linear',
     capacity,
     slots,
@@ -105,8 +106,9 @@ export const runHashTableStepLog = (request: HashTableRequest): HashRunResult =>
 
 /** Runs `request.op` on the separate-chaining hash table in the wasm build and returns the chains and step log. Throws if `loadChallenges()` has not resolved yet. */
 export const runHashChainingStepLog = (request: HashChainingRequest): ChainRunResult => {
+  const exports = loadedExports();
   const { capacity, chains, op } = request;
-  return callWasm(loadedExports(), 'step_log', {
+  return callWasm(exports, 'step_log', {
     algorithm: 'hash-table-chaining',
     capacity,
     chains,
