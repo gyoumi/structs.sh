@@ -158,39 +158,43 @@ const HashTableArt = ({ className }: ArtProps) => (
   </Frame>
 );
 
-const crumbs = [
-  { digit: 'M0 0h8L2.8 12', to: 2 },
-  { digit: 'M0.8 3A3.4 3 0 1 1 7.2 4.2L0.5 12h7.5', to: 1 },
-  { digit: 'M1.5 2.5 4.5 0v12', to: 0 },
+const CrumbBox = ({ x, digit, lit }: { x: number; digit: string; lit?: boolean }) => {
+  const place = `translate(${x + 9} 36) scale(1.5)`;
+  return (
+    <>
+      <rect className={styles.node} x={x} y={30} width={30} height={30} rx={3} />
+      {lit && (
+        <rect
+          className={cx(styles.node, styles.round, styles.lit)}
+          x={x}
+          y={30}
+          width={30}
+          height={30}
+          rx={3}
+        />
+      )}
+      <path className={styles.digit} transform={place} d={digit} />
+      {lit && <path className={cx(styles.digit, styles.digitLit)} transform={place} d={digit} />}
+    </>
+  );
+};
+
+const swapped = [
+  { x: 7, digit: 'M0 0h8L2.8 12' },
+  { x: 83, digit: 'M1.5 2.5 4.5 0v12' },
 ];
 
 const CrumbsArt = ({ className }: ArtProps) => (
   <Frame className={className}>
     <path className={styles.trace} d="M22 22q38-24 76 0" pathLength={1} />
-    {crumbs.map(({ digit, to }, index) => {
-      const x = 7 + index * 38;
-      const swaps = to !== index;
-      const place = `translate(${x + 9} 36) scale(1.5)`;
-      return (
-        <g key={digit} className={styles.shift} style={shift((to - index) * 38, 0, 120)}>
-          <rect className={styles.node} x={x} y={30} width={30} height={30} rx={3} />
-          {swaps && (
-            <rect
-              className={cx(styles.node, styles.round, styles.lit)}
-              x={x}
-              y={30}
-              width={30}
-              height={30}
-              rx={3}
-            />
-          )}
-          <path className={styles.digit} transform={place} d={digit} />
-          {swaps && (
-            <path className={cx(styles.digit, styles.digitLit)} transform={place} d={digit} />
-          )}
+    <CrumbBox x={45} digit="M0.8 3A3.4 3 0 1 1 7.2 4.2L0.5 12h7.5" />
+    <g className={styles.orbit} style={{ transformOrigin: '60px 45px', ...after(120) }}>
+      {swapped.map(({ x, digit }) => (
+        <g key={x} className={styles.upright} style={after(120)}>
+          <CrumbBox x={x} digit={digit} lit />
         </g>
-      );
-    })}
+      ))}
+    </g>
   </Frame>
 );
 
