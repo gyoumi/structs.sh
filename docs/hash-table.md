@@ -113,8 +113,8 @@ agent writes the tests from this spec than writes the implementation.
   probed and moves the way sorting moves it.
 - **Wrap-around cue (`10 → 0`).** When probing wraps from slot `10` back to slot
   `0`, an arc from slot `10` back to slot `0` fades in.
-- **No step-by-step status line** (decided 30 November 2026). The code panel's
-  title names the operation ("Insert 23"), as it does for every other
+- **No step-by-step status line** (decided 30 November 2026). Under the code panel's
+  "Code" heading, the narration line names the operation ("Insert 23"), as it does for every other
   visualiser. v1's line in the code panel
   (`h(23) = 23 % 11 = 1 · Probes: 2 · Placed at slot 2`) is removed, with the
   shared code that only it used.
@@ -498,7 +498,7 @@ and implementer.
 | Wrap arc (new) | A path in the theme's `pointer` colour, with `lineStyle`'s width and the linked list's arrowhead (`pathD`, `markerLength`). It fades with the default 400 ms |
 | Step length | Each step lasts as long as its motions. A step whose only change is an instant colour change holds for one default `animate()`, with no constant of its own |
 | Camera | Unchanged: `stepBounds` is the whole row and `stepFocus` is the bucket being worked on |
-| Code panel | `CodePanel` as before v1: the title names the operation, and the body says "Finished…" when the run ends |
+| Code panel | `CodePanel` as before v1: under the "Code" heading, the narration line names the operation, and the body under it says "Finished…" when the run ends |
 
 ### Small changes to shared code
 
