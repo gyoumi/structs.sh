@@ -7,6 +7,7 @@ import landing from '@/landing/Landing.module.css';
 import type { ListOperation } from '@/Services/crumbs/crumbs';
 import { ArrowLeftIcon } from '@/ui/icons';
 import { Theme, ThemeToggle, useTheme } from '@/ui/theme';
+import { AboutCrumbs } from './AboutCrumbs';
 import { OperationBuilder } from './OperationBuilder';
 import { Play } from './Play';
 import CrumbArray from './CrumbArray';
@@ -232,6 +233,7 @@ const Crumbs = () => {
             <span>structs.sh</span>
           </Link>
           <b className={styles.brandWord}>CRUMBS</b>
+          <AboutCrumbs />
         </div>
         <ThemeToggle className={`${hero.themeToggle} ${styles.themeToggle}`} />
       </header>

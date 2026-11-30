@@ -26,8 +26,6 @@ export type AboutTooltipPlacement = {
   viewportHeight: number;
   /** One CSS rem in px (the root element's font size). */
   rem: number;
-  /** The `Crumb #… · …` line above the title. */
-  eyebrow: Box;
   /** The `About Structs CRUMBS` button. */
   button: Box;
   /** The open `role="tooltip"` element. */
@@ -46,6 +44,21 @@ export type AboutTooltipColours = {
   backgroundLuminance: number;
   /** The WCAG contrast ratio between the text and the background, 1 to 21. */
   contrast: number;
+};
+
+/** Where the info button is, in the page's landmarks and in viewport coordinates. */
+export type AboutButtonPlacement = {
+  /** The button's box. */
+  button: Box;
+  /** The `Crumb #… · …` line above the crumb title. */
+  eyebrow: Box;
+  /**
+   * The landmark the button is inside: the header (`banner`), `main` (where the eyebrow row is),
+   * or neither.
+   */
+  landmark: 'banner' | 'main' | 'neither';
+  /** The link the button sits inside, as `<a aria-label=…>`, or null when it's in no link. */
+  insideLink: string | null;
 };
 
 /** What happened when the pointer moved from the info button onto its open tooltip. */
@@ -69,6 +82,8 @@ export type HeaderLayout = {
   link: Box;
   /** The plain-text `CRUMBS` label after the link. */
   label: Box;
+  /** The `About Structs CRUMBS` info button, wherever it is on the page. */
+  about: Box;
   /** The `Dark mode` theme toggle. */
   toggle: Box;
 };
@@ -501,7 +516,7 @@ export class CrumbsPage {
 
   // ------------------------------------------------------- about the game
 
-  /** The small round info button after the eyebrow, named exactly `About Structs CRUMBS`. */
+  /** The small round info button, named exactly `About Structs CRUMBS`, wherever it is on the page. */
   aboutButton(): Locator {
     return this.page.getByRole('button', { name: ABOUT_BUTTON, exact: true });
   }
@@ -523,17 +538,64 @@ export class CrumbsPage {
   async expectAboutButton(context: string): Promise<void> {
     await expect(
       this.aboutButton(),
-      `${context}: /crumbs should show a button named exactly "${ABOUT_BUTTON}" after the eyebrow line; ` +
+      `${context}: /crumbs should show a button named exactly "${ABOUT_BUTTON}"; ` +
         `buttons on the page: ${JSON.stringify(await this.buttonNames())}`,
     ).toBeVisible();
   }
 
-  /** Where the eyebrow line and the info button are drawn, in viewport coordinates. */
-  async aboutButtonPlacement(context: string): Promise<{ eyebrow: Box; button: Box }> {
+  /**
+   * Where the info button is: its box and the eyebrow line's, whether it is inside the header
+   * (`banner`) or the `main` landmark, and which link, if any, it sits inside.
+   */
+  async aboutButtonPlacement(context: string): Promise<AboutButtonPlacement> {
     await this.expectAboutButton(context);
     const eyebrow = this.eyebrow();
     await expect(eyebrow, `${context}: the eyebrow line "Crumb #… · …" should be visible`).toBeVisible();
-    return { eyebrow: await this.box(eyebrow, context), button: await this.box(this.aboutButton(), context) };
+    return {
+      button: await this.box(this.aboutButton(), context),
+      eyebrow: await this.box(eyebrow, context),
+      landmark: await this.aboutButtonLandmark(),
+      insideLink: await this.aboutButton().evaluate((el) => {
+        const link = el.parentElement?.closest('a, [role="link"]');
+        return link ? `<${link.tagName.toLowerCase()} aria-label="${link.getAttribute('aria-label') ?? ''}">` : null;
+      }),
+    };
+  }
+
+  private async aboutButtonLandmark(): Promise<AboutButtonPlacement['landmark']> {
+    const named = { name: ABOUT_BUTTON, exact: true };
+    if ((await this.page.getByRole('banner').getByRole('button', named).count()) > 0) return 'banner';
+    if ((await this.page.getByRole('main').getByRole('button', named).count()) > 0) return 'main';
+    return 'neither';
+  }
+
+  /**
+   * Presses Tab from the top of the page until `Go back` has focus, then Tab `count - 1` more
+   * times, and returns the accessible name of each control focused, starting with `Go back`.
+   */
+  async headerTabOrder(context: string, count = 4, maxTabs = 10): Promise<string[]> {
+    const focusedName = () =>
+      this.page.evaluate(() => {
+        const el = document.activeElement;
+        if (!el || el === document.body) return '(page body)';
+        return (el.getAttribute('aria-label') ?? (el.textContent ?? '').replace(/\s+/g, ' ').trim()) || `<${el.tagName.toLowerCase()}>`;
+      });
+    let tabs = 0;
+    while ((await focusedName()) !== 'Go back' && tabs < maxTabs) {
+      await this.page.keyboard.press('Tab');
+      tabs += 1;
+    }
+    const first = await focusedName();
+    expect(
+      first,
+      `${context}: pressing Tab up to ${maxTabs} times from the top of the page should reach the header's "Go back" button; focus is on ${await this.ui.describeActiveElement()}`,
+    ).toBe('Go back');
+    const order = [first];
+    for (let i = 1; i < count; i += 1) {
+      await this.page.keyboard.press('Tab');
+      order.push(await focusedName());
+    }
+    return order;
   }
 
   /**
@@ -711,16 +773,17 @@ export class CrumbsPage {
     return boldLook(this.aboutTooltipSentence('acronym'));
   }
 
-  /** Where the eyebrow, the info button and the open tooltip are drawn, and the viewport's size. */
+  /** Where the info button and the open tooltip are drawn, and the viewport's size. */
   async aboutTooltipPlacement(context: string): Promise<AboutTooltipPlacement> {
     await this.expectAboutTooltipOpen(context);
-    const { eyebrow, button } = await this.aboutButtonPlacement(context);
+    await this.expectAboutButton(context);
+    const button = await this.box(this.aboutButton(), context);
     const viewport = await this.page.evaluate(() => ({
       viewportWidth: document.documentElement.clientWidth,
       viewportHeight: window.innerHeight,
       rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
     }));
-    return { ...viewport, eyebrow, button, tooltip: await this.box(this.aboutTooltip(), context) };
+    return { ...viewport, button, tooltip: await this.box(this.aboutTooltip(), context) };
   }
 
   /** Where the crumb's level-1 title is drawn, in viewport coordinates. */
@@ -841,12 +904,14 @@ export class CrumbsPage {
     await expect(back, `${context}: the header should show a "Go back" button`).toBeVisible();
     await expect(this.homeLink(), `${context}: the header should show a link named exactly "${HOME_LINK}"`).toBeVisible();
     await expect(toggle, `${context}: the header should show a "Dark mode" theme toggle`).toBeVisible();
+    await this.expectAboutButton(context);
     return {
       viewportWidth: await this.page.evaluate(() => document.documentElement.clientWidth),
       header: await this.box(this.page.getByRole('banner'), context),
       back: await this.box(back, context),
       link: await this.box(this.homeLink(), context),
       label: await this.box(this.headerCrumbsLabel(), context),
+      about: await this.box(this.aboutButton(), context),
       toggle: await this.box(toggle, context),
     };
   }

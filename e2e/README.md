@@ -116,16 +116,21 @@ largest box around its heading that doesn't also hold the cards.
 
 On `/crumbs`, the header (the `banner` landmark) holds a `Go back` button, the
 link named `structs.sh home` (the logo, and the word `structs.sh`), the plain
-text `CRUMBS` right after that link on the same row, and the `Dark mode` theme
-toggle. `CRUMBS` is bold, in the link's font size, and not inside any link,
-button or other focusable control, so clicking it leaves the page on `/crumbs`.
-At 1280x800 the link and `CRUMBS` are centred in the header together. At
-390x844 the `structs.sh` word is hidden, `CRUMBS` still shows, and `Go back`,
-the logo with `CRUMBS`, and the toggle don't overlap. The header holds no
-headings: the crumb's title is the page's only level-1 heading.
+text `CRUMBS` right after that link on the same row, the `About Structs CRUMBS`
+info button right after `CRUMBS`, and the `Dark mode` theme toggle. Tab visits
+them in that order: `Go back`, `structs.sh home`, `About Structs CRUMBS`,
+`Dark mode`. `CRUMBS` is bold, in the link's font size, and not inside any
+link, button or other focusable control, so clicking it leaves the page on
+`/crumbs`. The info button is not inside the home link, sits 0-12px after
+`CRUMBS`, and is vertically centred with it (centres within 3px). At 1280x800
+the brand group (the link, `CRUMBS` and the info button) is centred in the
+header. At 390x844 and 320x700 the `structs.sh` word is hidden, `CRUMBS` and the
+info button still show, `Go back`, the brand group and the toggle don't overlap
+or reach past the viewport, and the page doesn't scroll sideways. The header
+holds no headings: the crumb's title is the page's only level-1 heading.
 
-A `button` named `About Structs CRUMBS` sits after the eyebrow line, on its
-row and vertically centred with it. It is 14-20px wide and tall, and has no
+The `About Structs CRUMBS` button is not in the `main` landmark, so the eyebrow
+row doesn't hold it. It is 14-20px wide and tall, and has no
 `aria-expanded` or `aria-controls`: it doesn't open a panel. It opens a
 `role="tooltip"` that holds one element reading exactly `Structs CRUMBS stands
 for Coding Riddles Using/Manipulating Basic Structures.`, in which only the six
@@ -139,8 +144,8 @@ focus, and closes on Escape (focus stays on the button) or when Tab moves focus
 on. On a touch screen, tapping the button opens it and tapping again closes
 it. While it's open, the button's accessible description contains both
 sentences and its name stays `About Structs CRUMBS`. The tooltip floats, so
-opening it doesn't move the crumb's title. It sits below the button, inside the
-viewport at 1280x800 and at 390x844 with no sideways scrolling, and is at most
+opening it doesn't move the crumb's title. It opens below the button, over the
+page, inside the viewport at 1280x800 and at 390x844 with no sideways scrolling, and is at most
 22rem wide including padding and border. In light and dark mode its background
 is opaque, matches the theme (luminance above 0.6 in light, below 0.2 in dark),
 and its text contrasts with it by at least 4.5:1.

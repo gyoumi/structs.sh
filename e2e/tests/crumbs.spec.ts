@@ -67,6 +67,30 @@ function overlapping(parts: [string, Box][]): string[] {
   return overlaps;
 }
 
+/** The info button sits right after "CRUMBS" in the header, 0-12px to its right, vertically centred with it. */
+function expectAboutAfterLabel(at: HeaderLayout, context: string): void {
+  const gap = at.about.left - at.label.right;
+  expect(
+    gap >= -1 && gap <= 12,
+    `${context}: the "${ABOUT_NAME}" button ${showBox(at.about)} should sit right after "CRUMBS" ${showBox(at.label)} in the header, ` +
+      `0-12px to its right; the gap is ${gap.toFixed(1)}px`,
+  ).toBe(true);
+  const offCentre = Math.abs((at.about.top + at.about.bottom) / 2 - (at.label.top + at.label.bottom) / 2);
+  expect(
+    offCentre,
+    `${context}: the "${ABOUT_NAME}" button ${showBox(at.about)} should be vertically centred with "CRUMBS" ${showBox(at.label)} on its row; ` +
+      `their centres are ${offCentre.toFixed(1)}px apart, expected <= 3px`,
+  ).toBeLessThanOrEqual(3);
+}
+
+/** The box around the header's brand group: the home link (logo and word), "CRUMBS" and the info button. */
+const brandGroup = (at: HeaderLayout): Box => ({
+  left: Math.min(at.link.left, at.label.left, at.about.left),
+  top: Math.min(at.link.top, at.label.top, at.about.top),
+  right: Math.max(at.link.right, at.label.right, at.about.right),
+  bottom: Math.max(at.link.bottom, at.label.bottom, at.about.bottom),
+});
+
 /** "CRUMBS" sits right after the home link, on the same row. */
 function expectLabelAfterLink(at: HeaderLayout, context: string): void {
   const gap = at.label.left - at.link.right;
@@ -101,7 +125,7 @@ test.describe('crumbs game', () => {
   test.describe('the About Structs CRUMBS tooltip', () => {
     test.use({ viewport: DESKTOP });
 
-    test('the About Structs CRUMBS button is a small round button after the eyebrow, not a panel toggle, and its tooltip is closed on load', async ({
+    test('the About Structs CRUMBS button is a small round button in the header after CRUMBS, not in the eyebrow row or a panel toggle, and its tooltip is closed on load', async ({
       crumbsPage,
     }) => {
       await crumbsPage.serve(CRUMBS_12.crumb);
@@ -126,14 +150,12 @@ test.describe('crumbs game', () => {
         `${ctx}: the info button ${showBox(at.button)} should be drawn 14-20px wide and 14-20px tall (an 18x18 circle); got ${width.toFixed(1)}x${height.toFixed(1)}px`,
       ).toBe(true);
       expect(
-        at.button.left,
-        `${ctx}: the info button ${showBox(at.button)} should come after the eyebrow line ${showBox(at.eyebrow)}, so its left edge >= the eyebrow's right edge ${Math.round(at.eyebrow.right)}`,
-      ).toBeGreaterThanOrEqual(at.eyebrow.right - 1);
-      const offCentre = Math.abs((at.button.top + at.button.bottom) / 2 - (at.eyebrow.top + at.eyebrow.bottom) / 2);
-      expect(
-        offCentre,
-        `${ctx}: the info button ${showBox(at.button)} should be vertically centred with the eyebrow line ${showBox(at.eyebrow)} on the same row; their centres are ${offCentre.toFixed(1)}px apart, expected <= 3px`,
-      ).toBeLessThanOrEqual(3);
+        at.landmark,
+        `${ctx}: the info button ${showBox(at.button)} explains the name, so it should be inside the /crumbs header (banner landmark) next to "CRUMBS", ` +
+          `not in the eyebrow row in main (eyebrow line at ${showBox(at.eyebrow)}); the landmark holding it`,
+      ).toBe('banner');
+      expect(at.insideLink, `${ctx}: the info button should not be inside the structs.sh home link or any other link`).toBeNull();
+      expectAboutAfterLabel(await crumbsPage.headerLayout(ctx), ctx);
 
       await crumbsPage.expectAboutTooltipClosed(ctx);
       await crumbsPage.expectAboutTextNowhere(ctx);
@@ -262,7 +284,7 @@ test.describe('crumbs game', () => {
   test.describe('the /crumbs header', () => {
     test.use({ viewport: DESKTOP });
 
-    test('the /crumbs header shows CRUMBS in bold right after the structs.sh home link, as plain text, with the pair centred', async ({
+    test('the /crumbs header shows CRUMBS in bold right after the structs.sh home link, as plain text, then the info button, with the group centred', async ({
       crumbsPage,
     }) => {
       await crumbsPage.serve(CRUMBS_12.crumb);
@@ -280,12 +302,14 @@ test.describe('crumbs game', () => {
 
       const at = await crumbsPage.headerLayout(ctx);
       expectLabelAfterLink(at, ctx);
-      const pairCentre = (at.link.left + at.label.right) / 2;
+      expectAboutAfterLabel(at, ctx);
+      const group = brandGroup(at);
+      const groupCentre = (group.left + group.right) / 2;
       const headerCentre = (at.header.left + at.header.right) / 2;
       expect(
-        Math.abs(pairCentre - headerCentre),
-        `${ctx}: the home link and "CRUMBS" together (x ${Math.round(at.link.left)}..${Math.round(at.label.right)}) should be centred in the header ` +
-          `${showBox(at.header)}; their centre x ${Math.round(pairCentre)} is ${Math.abs(pairCentre - headerCentre).toFixed(1)}px from the header's centre x ${Math.round(headerCentre)}, expected <= 12px`,
+        Math.abs(groupCentre - headerCentre),
+        `${ctx}: the brand group (logo, "structs.sh", "CRUMBS" and the "${ABOUT_NAME}" button) ${showBox(group)} should be centred in the header ` +
+          `${showBox(at.header)}; its centre x ${Math.round(groupCentre)} is ${Math.abs(groupCentre - headerCentre).toFixed(1)}px from the header's centre x ${Math.round(headerCentre)}, expected <= 12px`,
       ).toBeLessThanOrEqual(12);
 
       const look = await crumbsPage.headerCrumbsLabelLook(ctx);
@@ -312,7 +336,67 @@ test.describe('crumbs game', () => {
       expect(crumbsPage.currentPath(), `${ctx}: "CRUMBS" is plain text, so clicking it should leave the URL's path at /crumbs`).toBe('/crumbs');
       await crumbsPage.expectStillOnCrumb(ctx);
     });
+
+    test('Tab moves through the /crumbs header in reading order: Go back, structs.sh home, About Structs CRUMBS, the theme toggle', async ({
+      crumbsPage,
+    }) => {
+      await crumbsPage.serve(CRUMBS_12.crumb);
+      await crumbsPage.open();
+      const ctx = `/crumbs at ${DESKTOP_SIZE} serving ${CRUMBS_12.name}, pressing Tab from the top of the page`;
+      const expected = ['Go back', 'structs.sh home', ABOUT_NAME, 'Dark mode'];
+      const order = await crumbsPage.headerTabOrder(ctx);
+      expect(
+        order,
+        `${ctx}: starting at "Go back", the controls Tab focuses in turn should be ${JSON.stringify(expected)}; got ${JSON.stringify(order)}`,
+      ).toEqual(expected);
+    });
   });
+
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 320, height: 700 },
+  ]) {
+    const sizeName = `${size.width}x${size.height}`;
+
+    test.describe(`the /crumbs header at ${sizeName}`, () => {
+      test.use({ viewport: size, isMobile: true, hasTouch: true });
+
+      test(`the /crumbs header at ${sizeName} shows the logo, CRUMBS and the info button without the structs.sh word, with nothing overlapping`, async ({
+        crumbsPage,
+      }) => {
+        await crumbsPage.serve(CRUMBS_12.crumb);
+        await crumbsPage.open();
+        const ctx = `/crumbs at ${sizeName} touch serving ${CRUMBS_12.name}`;
+        await crumbsPage.expectHeaderCrumbsLabel(ctx);
+        await expect(
+          crumbsPage.brandWord(),
+          `${ctx}: at 520px wide and narrower the header hides the "structs.sh" word, showing only the logo, "CRUMBS" and the info button`,
+        ).toBeHidden();
+        await expect(crumbsPage.homeLink(), `${ctx}: the home link should keep the accessible name "structs.sh home"`).toHaveAccessibleName(
+          'structs.sh home',
+        );
+
+        const at = await crumbsPage.headerLayout(ctx);
+        expectLabelAfterLink(at, ctx);
+        expectAboutAfterLabel(at, ctx);
+        const parts: [string, Box][] = [
+          ['"Go back"', at.back],
+          [`the brand group (logo, "CRUMBS" and the "${ABOUT_NAME}" button)`, brandGroup(at)],
+          ['the "Dark mode" toggle', at.toggle],
+        ];
+        expect(overlapping(parts), `${ctx}: header parts drawn on top of each other; expected none`).toEqual([]);
+        expect(
+          parts.flatMap(([label, box]) => sidewaysOutside(label, box, at.viewportWidth)),
+          `${ctx}: header parts past the left or right edge of the viewport; expected none`,
+        ).toEqual([]);
+        await crumbsPage.expectNoHorizontalOverflow(ctx);
+        expect(
+          await crumbsPage.levelOneHeadings(),
+          `${ctx}: the crumb's title should be the page's only level-1 heading`,
+        ).toEqual([CRUMB_12_TITLE]);
+      });
+    });
+  }
 
   test('the crumb shows its rules, goal and fixed values', async ({ crumbsPage }) => {
     const servedCrumb = { ...CRUMBS_7.crumb, goal: 35 };
@@ -472,41 +556,6 @@ test.describe('crumbs game', () => {
 
       await crumbsPage.tapAbout(openCtx);
       await crumbsPage.expectAboutTooltipClosed(`${ctx}, after tapping "${ABOUT_NAME}" a second time`);
-    });
-
-    test('the /crumbs header on a phone shows the logo and CRUMBS without the structs.sh word, with nothing overlapping', async ({
-      crumbsPage,
-    }) => {
-      await crumbsPage.serve(CRUMBS_12.crumb);
-      await crumbsPage.open();
-      const ctx = `/crumbs at ${PHONE_SIZE} touch serving ${CRUMBS_12.name}`;
-      await crumbsPage.expectHeaderCrumbsLabel(ctx);
-      await expect(
-        crumbsPage.brandWord(),
-        `${ctx}: at 520px wide and narrower the header hides the "structs.sh" word, showing only the logo and "CRUMBS"`,
-      ).toBeHidden();
-      await expect(crumbsPage.homeLink(), `${ctx}: the home link should keep the accessible name "structs.sh home"`).toHaveAccessibleName(
-        'structs.sh home',
-      );
-
-      const at = await crumbsPage.headerLayout(ctx);
-      expectLabelAfterLink(at, ctx);
-      const parts: [string, Box][] = [
-        ['"Go back"', at.back],
-        ['the logo link and "CRUMBS"', { left: at.link.left, top: Math.min(at.link.top, at.label.top), right: at.label.right, bottom: Math.max(at.link.bottom, at.label.bottom) }],
-        ['the "Dark mode" toggle', at.toggle],
-      ];
-      const overlaps = overlapping(parts);
-      expect(overlaps, `${ctx}: header parts drawn on top of each other; expected none`).toEqual([]);
-      expect(
-        parts.flatMap(([label, box]) => sidewaysOutside(label, box, at.viewportWidth)),
-        `${ctx}: header parts past the left or right edge of the viewport; expected none`,
-      ).toEqual([]);
-      await crumbsPage.expectNoHorizontalOverflow(ctx);
-      expect(
-        await crumbsPage.levelOneHeadings(),
-        `${ctx}: the crumb's title should be the page's only level-1 heading`,
-      ).toEqual([CRUMB_12_TITLE]);
     });
 
     test('swapping works on a phone-sized screen', async ({ crumbsPage }) => {

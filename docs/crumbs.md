@@ -548,10 +548,10 @@ and the theme toggle sits on the right.
 
 Later, that section was dropped. Crumbs became the first card in the structure
 picker, selected when the page loads, with "Play today's crumb" in its panel.
-The acronym moved to a small info button beside the crumb's eyebrow on
-`/crumbs`, whose tooltip opens on hover, keyboard focus or a tap. The `/crumbs`
-header reads "structs.sh CRUMBS": only the logo and "structs.sh" link home, and
-on a phone the header shows the logo and "CRUMBS".
+The `/crumbs` header reads "structs.sh CRUMBS" followed by a small info
+button. Only the logo and "structs.sh" link home, and on a phone the header
+shows the logo, "CRUMBS" and the button. The button's tooltip spells out the
+acronym and opens on hover, keyboard focus or a tap.
 
 **You'll know it's done when** the landing, visualiser navigation and game
 tests pass, with no sideways scrolling on a 390px phone.
