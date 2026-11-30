@@ -163,7 +163,11 @@ describe('runHashChainingStepLog — hash-table-chaining through the wasm build'
 
   type Case = { label: string; request: HashChainingRequest; expected: ChainRunResult };
 
-  const long = chains({ 1: [12, 23, 34], 2: [13] });
+  const three = chains({ 1: [12, 23, 34], 2: [13] });
+  // The longest chain keys 0 to 99 can make: 0, 11, ..., 99 all hash to 0.
+  const tenKeys = [0, 11, 22, 33, 44, 55, 66, 77, 88, 99];
+  const ten = chains({ 0: tenKeys, 9: [9] });
+  const walkTen = tenKeys.map((key, position) => visit(0, position, key));
 
   const CASES: Case[] = [
     {
@@ -181,8 +185,8 @@ describe('runHashChainingStepLog — hash-table-chaining through the wasm build'
     },
     {
       label: 'insert(34) finds 34 at the last node of bucket 1: alreadyPresent, chains unchanged',
-      request: { capacity: CAPACITY, chains: long, op: insert(34) },
-      expected: result(long, [
+      request: { capacity: CAPACITY, chains: three, op: insert(34) },
+      expected: result(three, [
         hash(34, 1),
         visit(1, 0, 12),
         visit(1, 1, 23),
@@ -192,8 +196,8 @@ describe('runHashChainingStepLog — hash-table-chaining through the wasm build'
     },
     {
       label: 'search(23) finds 23 at position 1 of bucket 1',
-      request: { capacity: CAPACITY, chains: long, op: search(23) },
-      expected: result(long, [
+      request: { capacity: CAPACITY, chains: three, op: search(23) },
+      expected: result(three, [
         hash(23, 1),
         visit(1, 0, 12),
         visit(1, 1, 23),
@@ -202,8 +206,8 @@ describe('runHashChainingStepLog — hash-table-chaining through the wasm build'
     },
     {
       label: 'search(45) walks all of bucket 1 and reports notFound with bucket 1',
-      request: { capacity: CAPACITY, chains: long, op: search(45) },
-      expected: result(long, [
+      request: { capacity: CAPACITY, chains: three, op: search(45) },
+      expected: result(three, [
         hash(45, 1),
         visit(1, 0, 12),
         visit(1, 1, 23),
@@ -213,7 +217,7 @@ describe('runHashChainingStepLog — hash-table-chaining through the wasm build'
     },
     {
       label: 'delete(12) unlinks the first node of bucket 1, which closes up to [23, 34]',
-      request: { capacity: CAPACITY, chains: long, op: remove(12) },
+      request: { capacity: CAPACITY, chains: three, op: remove(12) },
       expected: result(chains({ 1: [23, 34], 2: [13] }), [
         hash(12, 1),
         visit(1, 0, 12),
@@ -222,8 +226,33 @@ describe('runHashChainingStepLog — hash-table-chaining through the wasm build'
     },
     {
       label: 'delete(9) looks in empty bucket 9: notFound, chains unchanged',
-      request: { capacity: CAPACITY, chains: long, op: remove(9) },
-      expected: result(long, [hash(9, 9), { kind: 'notFound', key: 9, bucket: 9 }]),
+      request: { capacity: CAPACITY, chains: three, op: remove(9) },
+      expected: result(three, [hash(9, 9), { kind: 'notFound', key: 9, bucket: 9 }]),
+    },
+    {
+      label: 'search(16) looks in empty bucket 5: no visit, notFound with bucket 5',
+      request: { capacity: CAPACITY, chains: three, op: search(16) },
+      expected: result(three, [hash(16, 5), { kind: 'notFound', key: 16, bucket: 5 }]),
+    },
+    {
+      label:
+        'search(99) walks all 10 nodes of bucket 0 = [0, 11, ..., 99] and finds 99 at position 9',
+      request: { capacity: CAPACITY, chains: ten, op: search(99) },
+      expected: result(ten, [
+        hash(99, 0),
+        ...walkTen,
+        { kind: 'found', key: 99, bucket: 0, position: 9 },
+      ]),
+    },
+    {
+      label:
+        'delete(99) walks all 10 nodes of bucket 0 and unlinks the last, leaving [0, 11, ..., 88]',
+      request: { capacity: CAPACITY, chains: ten, op: remove(99) },
+      expected: result(chains({ 0: tenKeys.slice(0, 9), 9: [9] }), [
+        hash(99, 0),
+        ...walkTen,
+        { kind: 'unlink', key: 99, bucket: 0, position: 9 },
+      ]),
     },
     {
       label: 'insert(-12): -12 rem_euclid 11 is 10, so it is appended after -1 in bucket 10',

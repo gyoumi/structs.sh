@@ -252,6 +252,8 @@ fn search_found_stops_at_the_node_holding_the_key() {
         "Search 12 | 11 | 1: 12 23 34; 6: 17 | 1: 12 | Found 12 at bucket 1 position 0 | =",
         "Search 23 | 11 | 1: 12 23 34; 6: 17 | 1: 12 23 | Found 23 at bucket 1 position 1 | =",
         "Search 34 | 11 | 1: 12 23 34; 6: 17 | 1: 12 23 34 | Found 34 at bucket 1 position 2 | =",
+        // The tail of the longest chain keys 0 to 99 can make: every node is visited.
+        "Search 99 | 11 | 0: 0 11 22 33 44 55 66 77 88 99; 9: 9 | 0: 0 11 22 33 44 55 66 77 88 99 | Found 99 at bucket 0 position 9 | =",
     ]);
 }
 
@@ -262,6 +264,8 @@ fn search_not_found_walks_the_whole_chain() {
         // Bucket 4 is empty even though other buckets are not.
         "Search 15 | 11 | 1: 12 23; 5: 16 | 4: | NotFound 15 in bucket 4 | =",
         "Search 45 | 11 | 1: 12 23 34; 2: 13 | 1: 12 23 34 | NotFound 45 in bucket 1 | =",
+        // 110 hashes to 0 too, so the miss walks all 10 nodes.
+        "Search 110 | 11 | 0: 0 11 22 33 44 55 66 77 88 99; 9: 9 | 0: 0 11 22 33 44 55 66 77 88 99 | NotFound 110 in bucket 0 | =",
     ]);
 }
 
@@ -271,6 +275,8 @@ fn delete_unlinks_the_node_and_the_chain_closes_up() {
         "Delete 12 | 11 | 1: 12 23 34; 2: 13; 10: 21 | 1: 12 | Unlink 12 at bucket 1 position 0 | 1: 23 34; 2: 13; 10: 21",
         "Delete 23 | 11 | 1: 12 23 34; 2: 13; 10: 21 | 1: 12 23 | Unlink 23 at bucket 1 position 1 | 1: 12 34; 2: 13; 10: 21",
         "Delete 34 | 11 | 1: 12 23 34; 2: 13; 10: 21 | 1: 12 23 34 | Unlink 34 at bucket 1 position 2 | 1: 12 23; 2: 13; 10: 21",
+        // The tail of the longest chain keys 0 to 99 can make, after visiting all 10 nodes.
+        "Delete 99 | 11 | 0: 0 11 22 33 44 55 66 77 88 99; 9: 9 | 0: 0 11 22 33 44 55 66 77 88 99 | Unlink 99 at bucket 0 position 9 | 0: 0 11 22 33 44 55 66 77 88; 9: 9",
         // Deleting the only node leaves an empty chain.
         "Delete 13 | 11 | 1: 12 23 34; 2: 13 | 2: 13 | Unlink 13 at bucket 2 position 0 | 1: 12 23 34",
     ]);
@@ -327,8 +333,9 @@ fn input_is_not_checked_for_misplaced_or_duplicate_keys() {
     ]);
 }
 
+/// Hand-worked states in sequence: each case starts from the chains the previous case ends with.
 #[test]
-fn a_run_of_operations_feeds_each_result_into_the_next() {
+fn a_hand_worked_sequence_each_case_starting_from_the_previous_result() {
     cases(&[
         "Insert 12 | 11 | - | 1: | Append 12 at bucket 1 position 0 | 1: 12",
         "Insert 23 | 11 | 1: 12 | 1: 12 | Append 23 at bucket 1 position 1 | 1: 12 23",
