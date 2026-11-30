@@ -114,7 +114,7 @@ const toBox = (bounds: DrawingBounds): Box => ({
   bottom: bounds.y + bounds.height,
 });
 
-export const stepBounds = (count: number): DrawingBounds | null => {
+export const restingBounds = (count: number): DrawingBounds | null => {
   assertIntegerIn(count, 0, HEAP_CAPACITY, 'count');
   if (count === 0) return null;
   return boundsOf(Array.from({ length: count }, (_, i) => keyBoxes(i, count)).flat());
@@ -128,7 +128,7 @@ export const stepFocus = (count: number, indices: readonly number[]): DrawingBou
     assertIntegerIn(indices[i], 0, Math.max(count - 1, 0), 'index');
   }
   if (count === 0) return null;
-  if (indices.length === 0) return stepBounds(count);
+  if (indices.length === 0) return restingBounds(count);
   return boundsOf(indices.flatMap((index) => keyBoxes(index, count)));
 };
 
@@ -142,7 +142,9 @@ export const countChangeBounds = (
   index: number,
   offsets: readonly Point[]
 ): DrawingBounds | null => {
-  const resting = [stepBounds(from), stepBounds(to)].filter((b): b is DrawingBounds => b !== null);
+  const resting = [restingBounds(from), restingBounds(to)].filter(
+    (b): b is DrawingBounds => b !== null
+  );
   const moving = offsets.flatMap((offset) => [...barBoxes(index, offset), labelBox(index, offset)]);
   return boundsOf([...resting.map(toBox), ...moving]);
 };

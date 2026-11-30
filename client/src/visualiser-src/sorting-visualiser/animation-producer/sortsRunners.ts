@@ -1,4 +1,4 @@
-import { Runner } from '@svgdotjs/svg.js';
+import { Element, Runner } from '@svgdotjs/svg.js';
 import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
 import { textCy } from '../util/constants';
 import { getCx, getX, getY } from '../util/helpers';
@@ -8,7 +8,7 @@ export const placeBlock = (value: number, index: number, block: GraphicalSortsEl
   block.numberTarget.cx(getCx(index)).cy(textCy);
 };
 
-export const addBlockRunners = (
+export const placeAndFadeInRunners = (
   value: number,
   index: number,
   block: GraphicalSortsElement
@@ -19,6 +19,16 @@ export const addBlockRunners = (
     block.numberTarget.animate().attr({ opacity: 1 }),
   ];
 };
+
+export const placeAndFadeInOutsideAnySequence = (
+  value: number,
+  index: number,
+  block: GraphicalSortsElement
+): void => {
+  placeAndFadeInRunners(value, index, block);
+};
+
+export const holdRunner = (element: Element): Runner => element.animate();
 
 export const slideRunners = (item: GraphicalSortsElement, index: number): Runner[] => [
   item.boxTarget.animate().x(getX(index)),
@@ -40,5 +50,5 @@ export const highlightItemRunners = (
   item.boxTarget.animate(1).attr({ stroke: color }),
   item.boxTarget.animate(1).attr({ fill: color }),
   item.numberTarget.animate(1).attr({ fill: labelColor }),
-  item.boxTarget.animate(),
+  holdRunner(item.boxTarget),
 ];

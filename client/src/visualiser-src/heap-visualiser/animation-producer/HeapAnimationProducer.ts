@@ -1,16 +1,17 @@
 import { Ease, Element, Runner } from '@svgdotjs/svg.js';
 import BSTInsertAnimationProducer from '@/visualiser-src/binary-search-tree-visualiser/animation-producer/BSTInsertAnimationProducer';
+import type GraphicalBSTNode from '@/visualiser-src/binary-search-tree-visualiser/data-structure/GraphicalBSTNode';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { unionBounds } from '@/visualiser-src/common/bounds';
 import {
-  addBlockRunners,
+  placeAndFadeInRunners,
   highlightItemRunners,
   slideRunners,
   swapRunners,
 } from '@/visualiser-src/sorting-visualiser/animation-producer/sortsRunners';
 import { HEAP_CAPACITY } from '../util/heapState';
-import { type Point, barsOffset, countChangeBounds, stepBounds } from '../util/layout';
+import { type Point, barsOffset, countChangeBounds, restingBounds } from '../util/layout';
 import {
   type HeapScene,
   makeBar,
@@ -18,7 +19,7 @@ import {
   makeNode,
   placeBars,
   plotSlotEdges,
-  relinkNodes,
+  placeNodesInSlots,
   sceneGroups,
 } from '../data-structure/heapScene';
 
@@ -70,9 +71,9 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
     targets.forEach((target) => this.addSequenceAnimation(target.animate().attr({ opacity })));
   }
 
-  private slideBars(scene: HeapScene, to: Point): void {
+  private seekableSlideBars(scene: HeapScene, to: Point): void {
     const parts = sceneGroups(scene);
-    const from = parts.barsAt;
+    const from = parts.plannedBarsOffset;
     const ease = new Ease();
     const barsGroup = parts.bars;
     this.addSequenceAnimation(
@@ -83,7 +84,7 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
         });
       })
     );
-    parts.barsAt = to;
+    parts.plannedBarsOffset = to;
   }
 
   public appendKey(scene: HeapScene, key: number): void {
@@ -92,7 +93,7 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
     const index = scene.nodes.length;
     const node = makeNode(parts.edges, key);
     scene.nodes.push(node);
-    relinkNodes(scene.nodes);
+    placeNodesInSlots(scene.nodes);
     this.createNode(node);
     plotSlotEdges(node, index);
     if (index > 0) this.showLine(edgeInto(scene, index));
@@ -101,12 +102,12 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
     const label = makeIndexLabel(parts.bars, index);
     scene.bars.push(bar);
     scene.indexLabels.push(label);
-    this.addRunners(addBlockRunners(key, index, bar));
+    this.addRunners(placeAndFadeInRunners(key, index, bar));
     this.fade([label], 1);
 
-    const from = parts.barsAt;
+    const from = parts.plannedBarsOffset;
     const to = barsOffset(index + 1);
-    this.slideBars(scene, to);
+    this.seekableSlideBars(scene, to);
     this.needInView(countChangeBounds(index, index + 1, index, [from, to]));
   }
 
@@ -118,7 +119,7 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
     if (tone === null) this.unhighlightNode(node);
     else this.highlightNode(node, colour);
     this.addRunners(highlightItemRunners(scene.bars[index], colour));
-    this.needInView(stepBounds(scene.nodes.length));
+    this.needInView(restingBounds(scene.nodes.length));
   }
 
   public swapKeys(scene: HeapScene, a: number, b: number): void {
@@ -127,26 +128,29 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
     const { nodes, bars } = scene;
     nodes[a].swapEdges(nodes[b]);
     [nodes[a], nodes[b]] = [nodes[b], nodes[a]];
-    relinkNodes(nodes);
+    placeNodesInSlots(nodes);
     this.updateNode(nodes[a], nodes[a].x, nodes[a].y);
     this.updateNode(nodes[b], nodes[b].x, nodes[b].y);
 
     this.addRunners(swapRunners(bars[a], a, bars[b], b));
     [bars[a], bars[b]] = [bars[b], bars[a]];
-    this.needInView(stepBounds(nodes.length));
+    this.needInView(restingBounds(nodes.length));
   }
 
-  public moveLastToRoot(scene: HeapScene): void {
-    assertCount(scene, 2, HEAP_CAPACITY, 'moveLastToRoot');
+  private handEdgesOverThenFree(leaving: GraphicalBSTNode, staying: GraphicalBSTNode): void {
+    leaving.swapEdges(staying);
+    this.freeNode(leaving, null, false);
+  }
+
+  public replaceRootWithLast(scene: HeapScene): void {
+    assertCount(scene, 2, HEAP_CAPACITY, 'replaceRootWithLast');
     const { nodes, bars, indexLabels } = scene;
     const last = nodes.length - 1;
-    const root = nodes[0];
     const moving = nodes[last];
-    root.swapEdges(moving);
-    this.freeNode(root, null, false);
+    this.handEdgesOverThenFree(nodes[0], moving);
     nodes[0] = moving;
     nodes.pop();
-    relinkNodes(nodes);
+    placeNodesInSlots(nodes);
     this.updateNode(moving, moving.x, moving.y);
     this.hideLine(edgeInto(scene, last));
 
@@ -158,9 +162,9 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
     if (label !== undefined) this.fade([label], 0);
 
     const parts = sceneGroups(scene);
-    const from = parts.barsAt;
+    const from = parts.plannedBarsOffset;
     const to = barsOffset(last);
-    this.slideBars(scene, to);
+    this.seekableSlideBars(scene, to);
     this.needInView(countChangeBounds(last + 1, last, last, [from, to]));
   }
 
@@ -177,6 +181,6 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
     scene.nodes.length = 0;
     scene.bars.length = 0;
     scene.indexLabels.length = 0;
-    this.needInView(stepBounds(count));
+    this.needInView(restingBounds(count));
   }
 }

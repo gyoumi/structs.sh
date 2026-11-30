@@ -20,7 +20,7 @@ export interface HeapScene {
 interface SceneGroups {
   edges: G;
   bars: G;
-  barsAt: Point;
+  plannedBarsOffset: Point;
 }
 
 const groups = new WeakMap<HeapScene, SceneGroups>();
@@ -49,7 +49,7 @@ export const plotSlotEdges = (node: GraphicalBSTNode, index: number): void => {
   plot(node.rightLineTarget, from, treeSlot(2 * index + 2));
 };
 
-const plotStubs = (node: GraphicalBSTNode): void => {
+const plotNeverShownStubsLikeBst = (node: GraphicalBSTNode): void => {
   const from = { x: node.x, y: node.y };
   const [lx, ly] = BSTAnimationProducer.childCoords(node, 'left');
   const [rx, ry] = BSTAnimationProducer.childCoords(node, 'right');
@@ -57,7 +57,7 @@ const plotStubs = (node: GraphicalBSTNode): void => {
   plot(node.rightLineTarget, from, { x: rx, y: ry });
 };
 
-export const relinkNodes = (nodes: readonly GraphicalBSTNode[]): void => {
+export const placeNodesInSlots = (nodes: readonly GraphicalBSTNode[]): void => {
   nodes.forEach((node, i) => {
     const { x, y } = treeSlot(i);
     node.x = x;
@@ -103,11 +103,11 @@ export const drawHeap = (items: readonly number[]): HeapScene => {
   const bars = items.map((key) => makeBar(barsGroup, key));
   const indexLabels = items.map((_, i) => makeIndexLabel(barsGroup, i));
 
-  relinkNodes(nodes);
+  placeNodesInSlots(nodes);
   nodes.forEach((node, i) => {
     node.nodeTarget.cx(node.x).cy(node.y).attr({ opacity: 1 });
     node.textTarget.cx(node.x).cy(node.y).attr({ opacity: 1 });
-    if (i > LAST_PARENT_SLOT) plotStubs(node);
+    if (i > LAST_PARENT_SLOT) plotNeverShownStubsLikeBst(node);
     else plotSlotEdges(node, i);
     node.leftLineTarget.attr({ opacity: node.left === null ? 0 : 1 });
     node.rightLineTarget.attr({ opacity: node.right === null ? 0 : 1 });
@@ -119,9 +119,9 @@ export const drawHeap = (items: readonly number[]): HeapScene => {
   });
   indexLabels.forEach((label) => label.attr({ opacity: 1 }));
 
-  const barsAt = barsOffset(Math.max(items.length, 1));
-  placeBars(barsGroup, barsAt);
+  const restingOffset = barsOffset(Math.max(items.length, 1));
+  placeBars(barsGroup, restingOffset);
   const scene: HeapScene = { nodes, bars, indexLabels };
-  groups.set(scene, { edges, bars: barsGroup, barsAt });
+  groups.set(scene, { edges, bars: barsGroup, plannedBarsOffset: restingOffset });
   return scene;
 };
