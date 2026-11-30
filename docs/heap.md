@@ -602,7 +602,9 @@ with source files at most 300 lines and tests at most 500:
   - `compareParent`: the moving key in `accent`, its parent in `compare`.
   - `compareChildren`: the moving key in `accent`, the better child in
     `compare`, the other child (if there is one) in `pointer`.
-  - `swap`: each highlight stays with its key as the keys trade places.
+  - `swap`: the two swapped keys stay lit in the colours they had (or
+    `accent` and `compare` if they weren't lit) as they trade places. Any
+    other lit key, such as the child that wasn't chosen, goes back to rest.
   - `takeRoot`: the root in `danger`.
   - `moveLastToRoot`, `poppedLast`, `startRebuild`, `settled` and
     `reinserted`: nothing lit.
