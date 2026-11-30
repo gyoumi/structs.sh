@@ -1,6 +1,5 @@
 .promo {
   --section-title-size: clamp(1.5rem, 2.6vw, 2rem);
-  --tile-size: calc(var(--section-title-size) * 0.95);
 
   padding-block: clamp(2.25rem, 6vh, 3.5rem);
   border-top: 2.5px solid var(--edge);
@@ -22,37 +21,14 @@
   max-width: 44rem;
 }
 
-.title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-}
-
-.tiles {
-  display: inline-flex;
-  gap: 5px;
-  padding-bottom: 3px;
-}
-
-.tile {
-  display: grid;
-  place-items: center;
-  width: var(--tile-size);
-  height: var(--tile-size);
-  border: 2px solid var(--edge);
-  border-radius: 8px;
-  background: var(--tile-fill);
-  box-shadow: 0 3px 0 var(--shadow);
-  color: var(--ink);
-  font-size: calc(var(--tile-size) * 0.68);
-  font-weight: 700;
-  line-height: 1;
-}
-
 .acronym {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.acronym b {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .text {

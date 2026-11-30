@@ -68,23 +68,57 @@ test.describe('landing page', () => {
     await expect(page, '/crumbs (opened from /): clicking "Go back" should return to /').toHaveURL(/\/$/);
   });
 
-  test('the Structs CRUMBS heading shows "Structs" then the tiles C R U M B S on one line on desktop', async ({ landingPage, page }) => {
+  test('on desktop the Structs CRUMBS heading is plain text "Structs CRUMBS" on one line, with no letter tiles', async ({
+    landingPage,
+    page,
+  }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await landingPage.open();
     await landingPage.expectCrumbsPromoInfo();
+    const heading = await landingPage.crumbsHeadingLook();
+    const ctx = '/ at 1280x800, the "Structs CRUMBS" h2';
     expect(
-      await landingPage.crumbsTileProblems({ sameLine: true }),
-      '/ at 1280x800: problems with the "Structs CRUMBS" h2 tiles (expected none)',
+      heading.tiled,
+      `${ctx}: no element inside the heading should be drawn as a tile (border, background or box-shadow); expected none, got`,
     ).toEqual([]);
+    expect(heading.text, `${ctx}: visible text should be exactly "Structs CRUMBS", got ${JSON.stringify(heading.text)}`).toBe(
+      'Structs CRUMBS',
+    );
+    expect(heading.name, `${ctx}: accessible name should be exactly "Structs CRUMBS", got ${JSON.stringify(heading.name)}`).toBe(
+      'Structs CRUMBS',
+    );
+    expect(heading.lines, `${ctx}: text should be laid out on 1 line, got ${heading.lines}`).toBe(1);
   });
 
-  test('on a phone the Structs CRUMBS tiles stay inside the viewport and off the text', async ({ landingPage, page }) => {
+  test('the Structs CRUMBS acronym line reads as one sentence with the initials C R U M B S in bold', async ({
+    landingPage,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await landingPage.open();
+    const acronym = await landingPage.crumbsAcronymLook();
+    const ctx = '/ at 1280x800, the line under the "Structs CRUMBS" h2';
+    expect(
+      acronym.text,
+      `${ctx}: visible text should be exactly "Coding Riddles Using/Manipulating Basic Structures", got ${JSON.stringify(acronym.text)}`,
+    ).toBe('Coding Riddles Using/Manipulating Basic Structures');
+    expect(
+      acronym.bold,
+      `${ctx}: the characters drawn at font-weight >= 700, in order, should be exactly "CRUMBS" (the six initials, nothing else); ` +
+        `got ${JSON.stringify(acronym.bold)}. Computed weight per character: ${acronym.weights}`,
+    ).toBe('CRUMBS');
+  });
+
+  test('on a phone the Structs CRUMBS band, heading, acronym line and button stay inside the viewport', async ({
+    landingPage,
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await landingPage.open();
     await landingPage.expectCrumbsPromoInfo();
     expect(
-      await landingPage.crumbsTileProblems(),
-      '/ at 390x844: problems with the "Structs CRUMBS" h2 tiles (expected none)',
+      await landingPage.crumbsBandFitProblems(),
+      '/ at 390x844: parts of the "Structs CRUMBS" section that don\'t fit the viewport (expected none)',
     ).toEqual([]);
     await landingPage.expectNoHorizontalOverflow('/ at 390x844, Structs CRUMBS band');
   });

@@ -101,11 +101,15 @@ when the response has none. Saved tries and streaks live in
 migrated. The old address `/daily` shows the normal 404 page.
 
 On the landing page, the band between the structure picker and About is a
-`region` labelled by a level-2 heading named exactly `Structs CRUMBS`: the word
-"Structs" followed by six letter tiles C R U M B S, which must stay inside the
-viewport and off the text at phone width. Under it are the line
-`Coding Riddles Using/Manipulating Basic Structures`, the lede, and a link
-`Play today’s crumb` to `/crumbs`.
+`region` labelled by a level-2 heading whose visible text and accessible name
+are exactly `Structs CRUMBS`. The heading is plain text with no letter tiles
+(nothing inside it has a border, background or box-shadow), and on a 1280x800
+desktop it fits on one line. Under it is the line
+`Coding Riddles Using/Manipulating Basic Structures`, in which only the six
+initials C R U M B S are drawn bold (font-weight 700 or more), then the lede,
+and a link `Play today’s crumb` to `/crumbs`. At 390x844 the band doesn't
+overflow sideways, and its heading, acronym line and link stay inside the
+viewport.
 
 A comparison is every evaluation of a comparison between two array values in
 the C code shown beside the animation

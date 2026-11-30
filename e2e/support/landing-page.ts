@@ -8,19 +8,30 @@ const CRUMBS_CTA = 'Play today’s crumb';
 
 type Box = { left: number; top: number; right: number; bottom: number };
 
-export type CrumbsTitleLayout = {
-  viewportWidth: number;
-  /** The box of the text "Structs" in the heading, or null if the heading doesn't contain it. */
-  word: Box | null;
-  tiles: { letter: string; box: Box }[];
-  /** The acronym line and the lede, when they are laid out. */
-  below: { text: string; box: Box }[];
-};
-
-/** True when the two boxes share any area (touching edges don't count). */
-const overlaps = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 const showBox = (b: Box) =>
   `(x ${Math.round(b.left)}..${Math.round(b.right)}, y ${Math.round(b.top)}..${Math.round(b.bottom)})`;
+
+/** How the Structs CRUMBS heading is drawn. */
+export type CrumbsHeadingLook = {
+  /** The heading's visible text (innerText), whitespace-normalised. */
+  text: string;
+  /** The heading's accessible name, read from its ARIA snapshot. */
+  name: string;
+  /** How many lines the heading's text is laid out on. */
+  lines: number;
+  /** One description per element inside the h2 that has a border, a background or a box-shadow. */
+  tiled: string[];
+};
+
+/** How the acronym line under the Structs CRUMBS heading is drawn. */
+export type CrumbsAcronymLook = {
+  /** The line's visible text (innerText), whitespace-normalised. */
+  text: string;
+  /** The characters drawn at font-weight 700 or more, in reading order. */
+  bold: string;
+  /** Every non-space character with its computed font-weight, for failure messages. */
+  weights: string;
+};
 
 /**
  * Drives the landing page, the 404 page and the feedback form.
@@ -116,79 +127,126 @@ export class LandingPage {
     await link.click();
   }
 
-  /**
-   * Where the Structs CRUMBS heading draws its word "Structs", its letter tiles, and the text under it.
-   * A tile is any element inside the h2 with no child elements whose text is one capital letter, in
-   * document order, so this reads the tiles without knowing their markup.
-   */
-  async crumbsTitleLayout(): Promise<CrumbsTitleLayout> {
-    await expect(this.crumbsHeading(), `the "${CRUMBS_TITLE}" h2 should be visible before reading its layout`).toBeVisible();
-    await this.crumbsHeading().scrollIntoViewIfNeeded();
-    const heading = await this.crumbsHeading().evaluate((h2): Omit<CrumbsTitleLayout, 'below'> => {
-      const box = (r: DOMRect): Box => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
-      let word: Box | null = null;
-      const walker = document.createTreeWalker(h2, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const at = node.textContent?.indexOf('Structs') ?? -1;
-        if (at < 0) continue;
-        const range = document.createRange();
-        range.setStart(node, at);
-        range.setEnd(node, at + 'Structs'.length);
-        word = box(range.getBoundingClientRect());
-        break;
-      }
-      const tiles = [...h2.querySelectorAll('*')]
-        .filter((el) => el.childElementCount === 0 && /^[A-Z]$/.test((el.textContent ?? '').trim()))
-        .map((el) => ({ letter: (el.textContent ?? '').trim(), box: box(el.getBoundingClientRect()) }));
-      return { viewportWidth: window.innerWidth, word, tiles };
-    });
-    const below: CrumbsTitleLayout['below'] = [];
-    for (const text of [CRUMBS_ACRONYM, CRUMBS_LEDE]) {
-      const rect = await this.crumbsPromoRegion().getByText(text, { exact: true }).boundingBox();
-      if (rect) below.push({ text, box: { left: rect.x, top: rect.y, right: rect.x + rect.width, bottom: rect.y + rect.height } });
-    }
-    return { ...heading, below };
+  /** The line under the heading that spells out the acronym, found by its exact text. */
+  private crumbsAcronym(): Locator {
+    return this.crumbsPromoRegion().getByText(CRUMBS_ACRONYM, { exact: true });
   }
 
   /**
-   * Everything wrong with how the Structs CRUMBS heading lays out "Structs" and its tiles, as one
-   * sentence each, or [] when it is right. Checks: the word "Structs" is there; the tiles read
-   * C R U M B S in order; each tile is visible, inside the viewport horizontally, and overlaps neither
-   * "Structs", the next tile, the acronym line nor the lede; and "Structs" itself doesn't overlap those
-   * lines. With `sameLine`, each tile must also sit to the right of "Structs" on its line.
+   * The Structs CRUMBS heading's visible text, accessible name, how many lines it takes, and every
+   * element inside it drawn as a tile (any border, background colour or image, or box-shadow).
    */
-  async crumbsTileProblems({ sameLine = false } = {}): Promise<string[]> {
-    const layout = await this.crumbsTitleLayout();
+  async crumbsHeadingLook(): Promise<CrumbsHeadingLook> {
+    const heading = this.crumbsHeading();
+    await expect(heading, `the "${CRUMBS_TITLE}" h2 should be visible before reading how it is drawn`).toBeVisible();
+    await heading.scrollIntoViewIfNeeded();
+    const snapshot = (await heading.ariaSnapshot()).split('\n')[0];
+    const name = /heading "(.*)"/.exec(snapshot)?.[1] ?? `(no name in ARIA snapshot ${JSON.stringify(snapshot)})`;
+    const drawn = await heading.evaluate((h2) => {
+      const lineBoxes: { top: number; bottom: number }[] = [];
+      const walker = document.createTreeWalker(h2, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const r of range.getClientRects()) {
+          if (r.width === 0 || r.height === 0) continue;
+          const line = lineBoxes.find((l) => r.top < l.bottom && l.top < r.bottom);
+          if (line) {
+            line.top = Math.min(line.top, r.top);
+            line.bottom = Math.max(line.bottom, r.bottom);
+          } else {
+            lineBoxes.push({ top: r.top, bottom: r.bottom });
+          }
+        }
+      }
+      const tiled: string[] = [];
+      for (const el of h2.querySelectorAll('*')) {
+        const style = getComputedStyle(el);
+        const marks: string[] = [];
+        for (const side of ['top', 'right', 'bottom', 'left']) {
+          const width = style.getPropertyValue(`border-${side}-width`);
+          const kind = style.getPropertyValue(`border-${side}-style`);
+          if (parseFloat(width) > 0 && kind !== 'none' && kind !== 'hidden') marks.push(`border-${side} ${width} ${kind}`);
+        }
+        const bg = style.backgroundColor;
+        if (bg !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(bg)) marks.push(`background-color ${bg}`);
+        if (style.backgroundImage !== 'none') marks.push(`background-image ${style.backgroundImage}`);
+        if (style.boxShadow !== 'none') marks.push(`box-shadow ${style.boxShadow}`);
+        if (marks.length) {
+          tiled.push(`<${el.tagName.toLowerCase()}> "${(el.textContent ?? '').trim()}": ${marks.join(', ')}`);
+        }
+      }
+      return { text: (h2 as HTMLElement).innerText.replace(/\s+/g, ' ').trim(), lines: lineBoxes.length, tiled };
+    });
+    return { ...drawn, name };
+  }
+
+  /**
+   * The acronym line's visible text, and which of its characters are drawn bold. Reads the computed
+   * font-weight of the element holding each character, so it doesn't depend on the markup used.
+   */
+  async crumbsAcronymLook(): Promise<CrumbsAcronymLook> {
+    const line = this.crumbsAcronym();
+    await expect(
+      line,
+      `the ${CRUMBS_TITLE} section should show a line reading exactly "${CRUMBS_ACRONYM}" under the heading; ` +
+        `the section's text is ${JSON.stringify(await this.crumbsPromoRegion().innerText().catch(() => '(section not found)'))}`,
+    ).toBeVisible();
+    return line.evaluate((el) => {
+      let bold = '';
+      const weights: string[] = [];
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const parent = node.parentElement;
+        if (!parent || !parent.checkVisibility()) continue;
+        const weight = parseInt(getComputedStyle(parent).fontWeight, 10);
+        for (const ch of node.textContent ?? '') {
+          if (!ch.trim()) continue;
+          weights.push(`${ch}:${weight}`);
+          if (weight >= 700) bold += ch;
+        }
+      }
+      return { text: (el as HTMLElement).innerText.replace(/\s+/g, ' ').trim(), bold, weights: weights.join(' ') };
+    });
+  }
+
+  /**
+   * Everything about the Structs CRUMBS band that doesn't fit the viewport, as one sentence each, or []
+   * when it fits: the band overflowing sideways, or its heading, acronym line or button (the box or the
+   * text inside it) reaching past the left or right edge of the viewport.
+   */
+  async crumbsBandFitProblems(): Promise<string[]> {
+    const region = this.crumbsPromoRegion();
+    await expect(region, `the "${CRUMBS_TITLE}" section should be visible before checking it fits`).toBeVisible();
+    await region.scrollIntoViewIfNeeded();
+    const parts: [string, Locator][] = [
+      [`the "${CRUMBS_TITLE}" h2`, this.crumbsHeading()],
+      [`the line "${CRUMBS_ACRONYM}"`, this.crumbsAcronym()],
+      [`the "${CRUMBS_CTA}" link`, region.getByRole('link', { name: CRUMBS_CTA, exact: true })],
+    ];
     const problems: string[] = [];
-    if (!layout.word) return [`the h2 does not contain the text "Structs" before the tiles`];
-    const word = layout.word;
-    const letters = layout.tiles.map((t) => t.letter).join(' ');
-    if (letters !== 'C R U M B S') {
-      problems.push(
-        `expected tiles "C R U M B S" (leaf elements in the h2 whose text is one capital letter, in document order), got "${letters}" with boxes ${JSON.stringify(layout.tiles)}`,
-      );
+    const band = await region.evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+    if (band.scrollWidth > band.clientWidth) {
+      problems.push(`the section overflows sideways (scrollWidth ${band.scrollWidth} > clientWidth ${band.clientWidth})`);
     }
-    for (const [i, { letter, box }] of layout.tiles.entries()) {
-      const tile = `tile ${letter} at ${showBox(box)}`;
-      if (box.right - box.left <= 0 || box.bottom - box.top <= 0) problems.push(`${tile} has no visible size`);
-      if (box.left < 0) problems.push(`${tile} starts left of the viewport (x < 0)`);
-      if (box.right > layout.viewportWidth) {
-        problems.push(`${tile} overflows the ${layout.viewportWidth}px viewport on the right (tiles should wrap below "Structs")`);
+    for (const [label, part] of parts) {
+      if (!(await part.isVisible())) {
+        problems.push(`${label} is not visible`);
+        continue;
       }
-      if (overlaps(box, word)) problems.push(`${tile} overlaps the word "Structs" at ${showBox(word)}`);
-      for (const { text, box: line } of layout.below) {
-        if (overlaps(box, line)) problems.push(`${tile} overlaps the line "${text}" at ${showBox(line)}`);
+      const boxes = await part.evaluate((el) => {
+        const box = (r: DOMRect) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return { viewportWidth: document.documentElement.clientWidth, box: box(el.getBoundingClientRect()), text: box(range.getBoundingClientRect()) };
+      });
+      for (const [what, b] of [['box', boxes.box], ['text', boxes.text]] as const) {
+        if (b.left < 0) problems.push(`${label}'s ${what} at ${showBox(b)} starts left of the viewport (x < 0)`);
+        if (b.right > boxes.viewportWidth) {
+          problems.push(`${label}'s ${what} at ${showBox(b)} ends past the ${boxes.viewportWidth}px viewport's right edge`);
+        }
       }
-      const next = layout.tiles[i + 1];
-      if (next && overlaps(box, next.box)) problems.push(`${tile} overlaps tile ${next.letter} at ${showBox(next.box)}`);
-      if (sameLine && (box.left < word.right || !(box.top < word.bottom && box.bottom > word.top))) {
-        problems.push(`${tile} should sit to the right of "Structs" at ${showBox(word)}, on the same line`);
-      }
-    }
-    const laidOut = layout.below.map((l) => l.text);
-    if (laidOut.length !== 2) problems.push(`expected the acronym line and the lede under the heading, found only ${JSON.stringify(laidOut)}`);
-    for (const { text, box: line } of layout.below) {
-      if (overlaps(word, line)) problems.push(`the word "Structs" at ${showBox(word)} overlaps "${text}" at ${showBox(line)}`);
     }
     return problems;
   }
