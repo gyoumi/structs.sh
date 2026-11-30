@@ -60,7 +60,7 @@ different agent from the one writing the code.
 | WASM boundary | Vitest (`client/src/Services/challenges/challenges.heap.test.ts`) | The real `challenges.wasm` `step_log` export with `algorithm: "binary-heap"`, and the decoded replies |
 | Step player | Vitest (`client/src/visualiser-src/heap-visualiser/`) | `GraphicalHeap` driving `VisualiserController`: tree and array in step, code-line highlights, stepping both ways, re-theme mid-run, switching order, share encoding |
 | Browser behaviour | Playwright (`e2e/tests/heap.spec.ts`) | The user-facing spec, written at the start of checkpoint 3 |
-| Visual quality | Screenshots (desktop and `390px` phone, light and dark) | Tree layout, array strip, the comparison and swap highlights, the order toggle |
+| Visual quality | Screenshots (desktop and `390px` phone, light and dark) | Tree layout, array strip, the comparison and swap highlights, the order picker |
 
 Each checkpoint's **Done when** is a count of passing behaviours in one of
 these suites.
@@ -112,8 +112,8 @@ closed unmerged) done. 2d is next.
 
 ### 3. It's in the app
 
-The heap is live at `/visualiser/heaps`, with a min | max toggle in the
-header, a drawing in the landing page's structure picker, the WASM loading and
+The heap is live at `/visualiser/heaps`, with min | max in the header's
+shared variant picker, a drawing in the landing page's structure picker, the WASM loading and
 retry states from hash table 3b, both themes, phone and desktop layouts, and
 share links that keep the heap's order.
 
@@ -144,9 +144,12 @@ Agreed on 28 November 2026:
 
 - **Step log, built from `hash-table`.** The heap uses the hash table's
   step-log path and doesn't edit it.
-- **Min and max with a toggle.** Every operation takes the order as an input.
-  The Rust code has one comparison helper that both orders go through, so no
-  operation is written twice.
+- **Min and max, chosen in the shared variant picker.** Every operation takes
+  the order as an input. The Rust code has one comparison helper that both
+  orders go through, so no operation is written twice. On the page, the order
+  is picked with the same header picker the hash table uses for its collision
+  strategies (see "Shared variant picker" under checkpoint 3), not a control
+  of the heap's own.
 - **Insert and pop, plus the rebuild below.** Pop removes the root. Build
   heap, heapsort and changing a key's priority are follow-ups.
 - **0-indexed array.** The children of `i` are `2i + 1` and `2i + 2`, and its
@@ -662,8 +665,8 @@ has shown what the heap looks like.
 `e2e/tests/heap.spec.ts`, written by a separate test writer against
 `e2e/support/visualiser-page.ts`. It should cover reaching the heap from
 navigation and from the landing page's structure picker, the 7-key max-heap it
-opens with, insert and pop in both orders, switching order with the header
-toggle (which rebuilds the same keys), a full heap and an empty heap, playback
+opens with, insert and pop in both orders, switching order with the header's
+variant picker (which rebuilds the same keys), a full heap and an empty heap, playback
 controls with the code panel, switching theme mid-run with no console errors,
 and share links that keep the order.
 
@@ -675,13 +678,26 @@ and share links that keep the order.
 - `DataStructure.HEAPS` in `typedefs.ts`, `GraphicalHeap` in the factory, and
   a `heaps` topic in `topics.ts`, marked as WASM-backed the way hash table 3b
   marks its topic.
-- A min | max toggle in the visualiser header (`VisualiserHeader.tsx`),
-  shown only for the heap. Changing it runs the rebuild.
-- The share link, with the order prefix.
+- Min and max as the heap's variants in the shared variant picker (below).
+  Changing it runs the rebuild.
+- The share link, with the order prefix, written by the heap's share codec.
 - A small tree-and-array drawing for the heap in the landing page's structure
   picker (`ui/StructureArt.tsx`), like the four existing entries.
 
 **You'll know it's done when** `pnpm run e2e -g "heap"` passes.
+
+#### Shared variant picker
+
+`.claude/rules/visualisers.md` doesn't allow UI in shared code that only one
+topic uses, so the heap doesn't get a header toggle of its own. Instead,
+`Topic` gains optional variants, and `VisualiserHeader.tsx` shows a picker for
+any topic that declares them. The heap declares min and max. Hash table v2
+(`docs/hash-table-v2.md`, step 3b) declares its four collision strategies on
+the same picker. Agreed with the user on 1 December 2026.
+
+Whichever of the heap's 3b and the hash table's 3b comes first builds the
+picker, and the other only declares its variants. The picker shows for no
+topic without variants, so no existing visualiser changes.
 
 ### 3c. Visual and phone pass
 
