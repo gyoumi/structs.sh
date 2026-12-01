@@ -11,13 +11,14 @@ import CodePanel from './CodePanel';
 import { TopicRoute, VisualiserProvider } from './VisualiserProvider';
 import { Topic } from './topics';
 import { canvasThemes } from './canvasThemes';
+import { MIN_READABLE_SCALE } from './stageBounds';
 import styles from './Visualiser.module.css';
 
 const Workspace = ({ topic }: { topic: Topic }) => (
   <div className={styles.main}>
     <Operations topic={topic} />
     <div className={styles.stageWrap}>
-      <Stage label={`${topic.name} drawing`} className={styles.stage}>
+      <Stage label={`${topic.name} drawing`} className={styles.stage} minScale={MIN_READABLE_SCALE}>
         {(view) => (
           <>
             <DataActions topic={topic} />
