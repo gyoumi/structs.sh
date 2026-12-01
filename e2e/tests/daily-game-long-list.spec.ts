@@ -206,11 +206,13 @@ test.describe('daily long linked lists', () => {
 
 /**
  * The visualiser's own linked-list page used to keep shrinking a long list to fit its stage (measured on
- * d6d399f7: a 20-node list drew 6.6px nodes on a 390x844 phone and 15.8px nodes at 1440x900). On 1 December
- * 2026 the user agreed that every visualiser page gets the daily list puzzles' smallest scale
- * (MIN_READABLE_SCALE, nodes never narrower than 24.33px) and pans instead of shrinking further
- * (docs/hash-table-v2.md, "The stage follows the active row"). So a 20-node list is now drawn at 24.33px
- * nodes, starting from its left end, and the stage follows the step's focus.
+ * d6d399f7: a 20-node list drew 6.6px nodes on a 390x844 phone and 15.8px nodes at 1440x900). Visualisers
+ * whose steps report a focus (linked-lists and hash-tables) now get the daily list puzzles' smallest scale
+ * (MIN_READABLE_SCALE, nodes never narrower than 24.33px) and pan instead of shrinking further
+ * (docs/hash-table-v2.md, "The stage follows the active row", agreed 1 and 2 December 2026). So a 20-node
+ * list is now drawn at 24.33px nodes, starting from its left end, and the stage follows the step's focus.
+ * Topics whose steps report no focus (sorting-algorithms, binary-search-trees, avl-trees) keep shrinking to
+ * fit, as the stage couldn't follow them.
  */
 const READABLE_WIDTH = 24.33;
 
@@ -252,4 +254,45 @@ test.describe('visualiser linked list layout', () => {
       });
     });
   }
+});
+
+/** Drawn numbers off the stage, as text; empty when every one is inside. */
+const offStage = (frame: StageFrame): string[] => frame.nodes.filter((node) => !node.inside).map((node) => `${node.value}@${Math.round(node.x)},${Math.round(node.y)}`);
+
+const ascending = (values: readonly number[]) => [...values].sort((a, b) => a - b);
+
+test.describe('visualiser topics without focus shrink to fit', () => {
+  test.use(PHONE);
+
+  test('sorting: a 20-value array is drawn whole on a 390x844 phone, before and after bubble sort', async ({ page, visualiser }) => {
+    const stage = new StageGeometry(page);
+    const VALUES = [42, 7, 93, 15, 68, 3, 81, 29, 56, 11, 74, 38, 90, 22, 61, 5, 87, 34, 49, 18];
+    const ctx = `/visualiser/sorting-algorithms with 20 values [${VALUES.join(', ')}] on a 390x844 phone`;
+    await visualiser.open('sorting-algorithms', VALUES);
+    const open = await stage.settled(ctx);
+    expect(open.nodes.map((node) => node.value), `${ctx}: the drawing should show the 20 values left to right (drawn: ${describeNodes(open.nodes)})`).toEqual(VALUES);
+    expect(offStage(open), `${ctx}: sorting reports no focus, so the array should shrink to fit with every bar inside the stage (drawn: ${describeNodes(open.nodes)})`).toEqual([]);
+
+    const sorted = `${ctx}, bubble sort then Skip to the end`;
+    await visualiser.runToEnd('bubble');
+    const end = await stage.settled(sorted);
+    expect(end.nodes.map((node) => node.value), `${sorted}: the drawing should show the 20 values in ascending order (drawn: ${describeNodes(end.nodes)})`).toEqual(ascending(VALUES));
+    expect(offStage(end), `${sorted}: every bar should still be inside the stage (drawn: ${describeNodes(end.nodes)})`).toEqual([]);
+  });
+
+  test('BST: a 15-node tree is drawn whole on a 390x844 phone, before and after insert(99)', async ({ page, visualiser }) => {
+    const stage = new StageGeometry(page);
+    const VALUES = [50, 25, 75, 12, 37, 62, 87, 6, 18, 31, 43, 56, 68, 81, 93];
+    const ctx = `/visualiser/binary-search-trees with 15 values [${VALUES.join(', ')}] on a 390x844 phone`;
+    await visualiser.open('binary-search-trees', VALUES);
+    const open = await stage.settled(ctx);
+    expect(ascending(open.nodes.map((node) => node.value)), `${ctx}: the drawing should show the 15 nodes (drawn: ${describeNodes(open.nodes)})`).toEqual(ascending(VALUES));
+    expect(offStage(open), `${ctx}: the BST reports no focus, so the tree should shrink to fit with every node inside the stage (drawn: ${describeNodes(open.nodes)})`).toEqual([]);
+
+    const inserted = `${ctx}, insert(99) then Skip to the end`;
+    await visualiser.runToEnd('insert', 99);
+    const end = await stage.settled(inserted);
+    expect(ascending(end.nodes.map((node) => node.value)), `${inserted}: the drawing should show the 16 nodes, 99 included (drawn: ${describeNodes(end.nodes)})`).toEqual(ascending([...VALUES, 99]));
+    expect(offStage(end), `${inserted}: every node, 99 included, should be inside the stage (drawn: ${describeNodes(end.nodes)})`).toEqual([]);
+  });
 });
