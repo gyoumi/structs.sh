@@ -4,7 +4,12 @@ import type GraphicalBSTNode from '@/visualiser-src/binary-search-tree-visualise
 import { holdRunner } from '@/visualiser-src/sorting-visualiser/animation-producer/sortsRunners';
 import { type HeapScene, sceneGroups } from '../data-structure/heapScene';
 import { stepFocus } from '../util/layout';
-import { type LastComparison, lineForStep, snippetFor } from '../util/stepLines';
+import {
+  type LastComparison,
+  lineForStep,
+  nextLastComparison,
+  snippetFor,
+} from '../util/stepLines';
 import HeapAnimationProducer, { type HeapTone } from './HeapAnimationProducer';
 
 type Tones = ReadonlyArray<readonly [index: number, tone: HeapTone]>;
@@ -23,8 +28,15 @@ const activeIndices = (step: HeapStep): number[] => {
       return [step.parent, step.child];
     case 'takeRoot':
       return [0];
-    default:
+    case 'moveLastToRoot':
+    case 'poppedLast':
+    case 'startRebuild':
+    case 'empty':
+    case 'heapFull':
+    case 'rebuilt':
       return [];
+    default:
+      return step satisfies never;
   }
 };
 
@@ -87,7 +99,7 @@ export default class HeapStepPlayer extends HeapAnimationProducer {
   }
 
   private playStep(step: HeapStep): void {
-    if (step.kind === 'append') this.lastComparison = 'none';
+    this.lastComparison = nextLastComparison(this.lastComparison, step);
     this.highlightCode(lineForStep(this.op.kind, step, this.lastComparison));
     const before = this.currentSequence.length;
     this.drawStep(step);
@@ -107,7 +119,6 @@ export default class HeapStepPlayer extends HeapAnimationProducer {
       case 'compareParent':
       case 'compareChildren':
         this.comparisons += 1;
-        this.lastComparison = step.swap ? 'swapped' : 'stopped';
         this.lightOnly(compareTones(step));
         break;
       case 'swap': {
@@ -135,8 +146,15 @@ export default class HeapStepPlayer extends HeapAnimationProducer {
         this.lightOnly([]);
         if (this.scene.nodes.length > 0) this.clearForRebuild(this.scene);
         break;
-      default:
+      case 'settled':
+      case 'reinserted':
+      case 'empty':
+      case 'heapFull':
+      case 'rebuilt':
         this.lightOnly([]);
+        break;
+      default:
+        step satisfies never;
     }
   }
 
