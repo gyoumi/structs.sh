@@ -1,5 +1,13 @@
 import { SVG, Path, Element } from '@svgdotjs/svg.js';
-import { topOffset, nodePathWidth, insertedNodeTopOffset, CURRENT, PREV } from '../util/constants';
+import {
+  topOffset,
+  nodePathWidth,
+  insertedNodeTopOffset,
+  CURRENT,
+  PREV,
+  DEFAULT_LIST_ROW,
+  ListRow,
+} from '../util/constants';
 import { actualNodeDiameter, strokeWidth, nodeDiameter } from '../../common/constants';
 import AnimationProducer, { DrawingBounds } from '../../common/AnimationProducer';
 import { getCanvasTarget } from '../../common/canvasTarget';
@@ -26,11 +34,22 @@ const pointerPosition = (index: number): [number, number] => [
 
 // Class that produces SVG.Runners animating general linked list operations
 export default class LinkedListAnimationProducer extends AnimationProducer {
+  protected row: ListRow = DEFAULT_LIST_ROW;
+
   private pointerIndexes = new Map<string, number>();
 
   private targetBounds: DrawingBounds | null = null;
 
   private focusBounds: DrawingBounds | null = null;
+
+  /** Draws and moves everything from here on on `row` instead of the default row. */
+  public setRow(row: ListRow): void {
+    this.row = row;
+  }
+
+  private onRow([x, y]: [number, number]): [number, number] {
+    return [x + this.row.x, y + (this.row.y - topOffset)];
+  }
 
   /** Records the drawing bounds upcoming steps need visible so the stage can zoom out before a node appears. */
   public setTargetBounds(bounds: DrawingBounds | null): void {
@@ -56,7 +75,7 @@ export default class LinkedListAnimationProducer extends AnimationProducer {
   }
 
   public createNodeAt(index: number, newNode: GraphicalLinkedListNode, length: number) {
-    const [cx, cy] = newNodePosition(index, length);
+    const [cx, cy] = this.onRow(newNodePosition(index, length));
     this.focusOn([cx, cy]);
     newNode.boxTarget.cx(cx).cy(cy);
     newNode.numberTarget.cx(cx).cy(cy);
@@ -88,8 +107,8 @@ export default class LinkedListAnimationProducer extends AnimationProducer {
   public initialisePointer(pointerId: string) {
     const pointerSvg = this.pointer(pointerId);
     this.pointerIndexes.set(pointerId, 0);
-    if (pointerId === CURRENT) this.focusOn(nodePosition(0));
-    const [x, y] = pointerPosition(0);
+    if (pointerId === CURRENT) this.focusOn(this.onRow(nodePosition(0)));
+    const [x, y] = this.onRow(pointerPosition(0));
     this.addSequenceAnimation(pointerSvg.animate(1).move(x, y));
     this.addSequenceAnimation(pointerSvg.animate().attr({ opacity: 1 }));
   }
@@ -97,8 +116,8 @@ export default class LinkedListAnimationProducer extends AnimationProducer {
   public movePointerToNext(pointerId: string) {
     const index = (this.pointerIndexes.get(pointerId) ?? 0) + 1;
     this.pointerIndexes.set(pointerId, index);
-    if (pointerId === CURRENT) this.focusOn(nodePosition(index));
-    const [x, y] = pointerPosition(index);
+    if (pointerId === CURRENT) this.focusOn(this.onRow(nodePosition(index)));
+    const [x, y] = this.onRow(pointerPosition(index));
     this.addSequenceAnimation(this.pointer(pointerId).animate().move(x, y));
   }
 
@@ -120,22 +139,20 @@ export default class LinkedListAnimationProducer extends AnimationProducer {
         .animate()
         .plot(
           getPointerPath(
-            actualNodeDiameter / 2,
-            topOffset,
-            nodePathWidth + actualNodeDiameter / 2,
-            topOffset
+            actualNodeDiameter / 2 + this.row.x,
+            this.row.y,
+            nodePathWidth + actualNodeDiameter / 2 + this.row.x,
+            this.row.y
           ) as any
         )
     );
     while (curr !== null) {
-      const cx = (index + 1) * nodePathWidth + actualNodeDiameter / 2;
-      curr.placeAt(cx, topOffset);
-      this.addSequenceAnimation(curr.boxTarget.animate().cx(cx).cy(topOffset));
-      this.addSequenceAnimation(curr.numberTarget.animate().cx(cx).cy(topOffset));
+      const [cx, cy] = this.onRow(nodePosition(index));
+      curr.placeAt(cx, cy);
+      this.addSequenceAnimation(curr.boxTarget.animate().cx(cx).cy(cy));
+      this.addSequenceAnimation(curr.numberTarget.animate().cx(cx).cy(cy));
       this.addSequenceAnimation(
-        curr.pointerTarget
-          .animate()
-          .plot(getPointerPath(cx, topOffset, cx + nodePathWidth, topOffset) as any)
+        curr.pointerTarget.animate().plot(getPointerPath(cx, cy, cx + nodePathWidth, cy) as any)
       );
       index += 1;
       curr = curr.next;
@@ -169,7 +186,11 @@ export default class LinkedListAnimationProducer extends AnimationProducer {
 
   public pointHeadToPrependedNode(head: Path, newHead: GraphicalLinkedListNode) {
     this.addSequenceAnimation(
-      head.animate().plot(getPointerPath(nodeDiameter / 2, topOffset, newHead.x, newHead.y) as any)
+      head
+        .animate()
+        .plot(
+          getPointerPath(nodeDiameter / 2 + this.row.x, this.row.y, newHead.x, newHead.y) as any
+        )
     );
   }
 

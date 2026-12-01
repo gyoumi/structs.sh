@@ -3,7 +3,6 @@ import LinkedListAnimationProducer from './LinkedListAnimationProducer';
 import GraphicalLinkedListNode from '../data-structure/GraphicalLinkedListNode';
 import { Style, getPointerPath } from '../util/util';
 import { deleteCodeSnippet } from '../util/codeSnippets';
-import { topOffset } from '../util/constants';
 import { canvasTheme } from '../../common/canvasTheme';
 
 // Class that produces SVG.Runners animating linked list operations specific to deleting
@@ -37,7 +36,9 @@ export default class LinkedListDeleteAnimationProducer extends LinkedListAnimati
 
   public pointHeadToNext(headPointer: Path, next: GraphicalLinkedListNode) {
     this.addSequenceAnimation(
-      headPointer.animate().plot(getPointerPath(0, topOffset, next.x, next.y, Style.CURVED) as any)
+      headPointer
+        .animate()
+        .plot(getPointerPath(this.row.x, this.row.y, next.x, next.y, Style.CURVED) as any)
     );
   }
 

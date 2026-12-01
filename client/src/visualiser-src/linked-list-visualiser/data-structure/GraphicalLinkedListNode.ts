@@ -7,6 +7,8 @@ import {
   nodePathWidth,
   LIST_ENVELOPE_TOP,
   LIST_ENVELOPE_BOTTOM,
+  DEFAULT_LIST_ROW,
+  ListRow,
 } from '../util/constants';
 import { getPointerPath, listNodeFontSize } from '../util/util';
 import { actualNodeDiameter, markerLength, pathD } from '../../common/constants';
@@ -75,12 +77,12 @@ export default class GraphicalLinkedListNode {
     return headPointer;
   }
 
-  public static from(input: number) {
+  public static from(input: number, row: ListRow = DEFAULT_LIST_ROW) {
     const canvas = SVG(getCanvasTarget().canvas) as Svg;
     const newPointer = canvas
       .path()
       .attr(pathAttributes)
-      .plot(getPointerPath(0, topOffset, nodePathWidth, topOffset));
+      .plot(getPointerPath(row.x, row.y, nodePathWidth + row.x, row.y));
     const nodeShape = canvas.circle().attr(shapeAttributes);
     const nodeValue = canvas
       .text(String(input))
