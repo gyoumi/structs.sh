@@ -482,6 +482,13 @@ up and down as well as sideways:
   Screenshots of every visualiser's random data on a laptop and a phone check
   which ones that is. The constant moves out of `daily/ChallengeStages.tsx`
   so the visualiser page and the daily share it.
+- Only visualisers whose steps report a focus get the smallest scale (agreed
+  2 December 2026, after review found long sorting arrays and wide trees cut
+  off on a phone). Today that's the linked list and the hash table, which
+  says so as a property of its topic, not with a check on the slug. Sorting,
+  BST and AVL report no focus, so the stage couldn't follow them. They keep
+  shrinking to fit, as before this step. Making them follow is a later step
+  of its own.
 
 **Details the tests pin down**, where the table above leaves room:
 
