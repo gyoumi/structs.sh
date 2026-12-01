@@ -135,10 +135,11 @@ row doesn't hold it. It is 14-20px wide and tall, and has no
 `role="tooltip"` that holds one element reading exactly `Coding Riddles
 Using/Manipulating Basic Structures` (no lead-in, no full stop), in which only
 the six initials C R U M B S are drawn bold (font-weight 700 or more), and one
-reading exactly `A new algorithm puzzle every day. Set up its input to get the
-best score.` None of the earlier texts is on the page, on load or with the
-tooltip open: no `stands for`, nothing containing `A new crumb every day`, and
-no element reading exactly `A new algorithm puzzle every day.` The tooltip is
+reading exactly `A new algorithm puzzle every day. Tweak the input and aim for
+the best score.` None of the earlier texts is on the page, on load or with the
+tooltip open: no `stands for`, nothing containing `A new crumb every day`,
+`Set up its input` or `try for the best score`, and no element reading exactly
+`A new algorithm puzzle every day.` The tooltip is
 closed on load. It opens within 450 ms of the mouse pointer resting on the button
 (about 150 ms, not ui-sdk's 600 ms default) and closes when the pointer moves
 off the button and the tooltip. It opens when Tab gives the button keyboard

@@ -22,7 +22,7 @@ export const AboutCrumbs = () => (
       <p>
         <b>C</b>oding <b>R</b>iddles <b>U</b>sing/<b>M</b>anipulating <b>B</b>asic <b>S</b>tructures
       </p>
-      <p>A new algorithm puzzle every day. Set up its input to get the best score.</p>
+      <p>A new algorithm puzzle every day. Tweak the input and aim for the best score.</p>
     </TooltipContent>
   </Tooltip>
 );

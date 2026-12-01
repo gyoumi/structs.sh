@@ -15,12 +15,14 @@ export type { StepReading } from './crumbs-stepping';
 
 const ABOUT_BUTTON = 'About Structs CRUMBS';
 const ABOUT_ACRONYM = 'Coding Riddles Using/Manipulating Basic Structures';
-const ABOUT_DAILY = 'A new algorithm puzzle every day. Set up its input to get the best score.';
+const ABOUT_DAILY = 'A new algorithm puzzle every day. Tweak the input and aim for the best score.';
 /** Earlier tooltip texts that must no longer appear anywhere on the page, and how each is matched. */
 const ABOUT_OLD_TEXTS: { text: string; exact: boolean; was: string }[] = [
   { text: 'stands for', exact: false, was: 'the old lead-in "Structs CRUMBS stands for …"' },
   { text: 'A new crumb every day', exact: false, was: 'the old second line "A new crumb every day: set up an algorithm’s input… Three tries, best one counts."' },
   { text: 'A new algorithm puzzle every day.', exact: true, was: 'the old second line "A new algorithm puzzle every day." as a paragraph on its own' },
+  { text: 'Set up its input', exact: false, was: 'the old second line "A new algorithm puzzle every day. Set up its input to get the best score."' },
+  { text: 'try for the best score', exact: false, was: 'the old second line "A new algorithm puzzle every day. Tweak the input and try for the best score."' },
 ];
 
 const HOME_LINK = 'structs.sh home';
@@ -775,8 +777,9 @@ export class CrumbsPage {
 
   /**
    * Asserts none of the tooltip's earlier texts is in the page, visible or hidden: no "stands for",
-   * nothing containing "A new crumb every day", and no element reading exactly "A new algorithm
-   * puzzle every day.". Names the elements that hold one when it fails.
+   * nothing containing "A new crumb every day", "Set up its input" or "try for the best score", and
+   * no element reading exactly "A new algorithm puzzle every day.". Names the elements that hold one
+   * when it fails.
    */
   async expectOldAboutTextAbsent(context: string): Promise<void> {
     for (const old of ABOUT_OLD_TEXTS) {

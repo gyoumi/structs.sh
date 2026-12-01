@@ -23,7 +23,7 @@ const ABOUT_DESCRIPTION = (() => {
   const loose = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&').replace(/ /g, '\\s+');
   return new RegExp(
     `^\\s*${loose('Coding Riddles Using/Manipulating Basic Structures')}\\s*` +
-      `${loose('A new algorithm puzzle every day. Set up its input to get the best score.')}\\s*$`,
+      `${loose('A new algorithm puzzle every day. Tweak the input and aim for the best score.')}\\s*$`,
   );
 })();
 
@@ -189,7 +189,7 @@ test.describe('crumbs game', () => {
       ).toBe('CRUMBS');
       await expect(
         crumbsPage.aboutButton(),
-        `${openCtx}: while the tooltip is open, the button's accessible description should be exactly its two paragraphs, "Coding Riddles Using/Manipulating Basic Structures" then "A new algorithm puzzle every day. Set up its input to get the best score."`,
+        `${openCtx}: while the tooltip is open, the button's accessible description should be exactly its two paragraphs, "Coding Riddles Using/Manipulating Basic Structures" then "A new algorithm puzzle every day. Tweak the input and aim for the best score."`,
       ).toHaveAccessibleDescription(ABOUT_DESCRIPTION);
       await expect(crumbsPage.aboutButton(), `${openCtx}: the button's accessible name should stay`).toHaveAccessibleName(ABOUT_NAME);
 
@@ -232,7 +232,7 @@ test.describe('crumbs game', () => {
       await crumbsPage.expectAboutTooltipOpen(focusCtx);
       await expect(
         crumbsPage.aboutButton(),
-        `${focusCtx}: while the tooltip is open, the button's accessible description should be exactly its two paragraphs, "Coding Riddles Using/Manipulating Basic Structures" then "A new algorithm puzzle every day. Set up its input to get the best score."`,
+        `${focusCtx}: while the tooltip is open, the button's accessible description should be exactly its two paragraphs, "Coding Riddles Using/Manipulating Basic Structures" then "A new algorithm puzzle every day. Tweak the input and aim for the best score."`,
       ).toHaveAccessibleDescription(ABOUT_DESCRIPTION);
       await expect(crumbsPage.aboutButton(), `${focusCtx}: the button's accessible name should stay`).toHaveAccessibleName(ABOUT_NAME);
 

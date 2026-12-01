@@ -159,6 +159,8 @@ same time. 1f needs both.
   `best` field, and the page never shows a best score, a "best reached"
   badge, or a "highest possible score" message, not even after the puzzle
   ends. A player who beats the goal can't tell whether more is possible.
+  The info tooltip's "aim for the best score" is a general instruction and
+  shows no value.
 - **The page talks to the player plainly.** Copy is short, friendly, second
   person, and free of jargon: "numbers" and "locked" rather than "free values"
   and "fixed slots", and "goal" rather than golf's "par".
