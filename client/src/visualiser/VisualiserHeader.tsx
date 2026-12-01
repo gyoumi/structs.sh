@@ -1,3 +1,4 @@
+import { Ref } from 'react';
 import { Link } from 'react-router-dom';
 import logo from '@/assets/img/structs.png';
 import { CrumbsIcon, PlusIcon, TerminalIcon } from '@/ui/icons';
@@ -11,7 +12,13 @@ import styles from './VisualiserHeader.module.css';
 
 const HEADER_COLLAPSE_QUERY = '(max-width: 560px)';
 
-const VisualiserHeader = ({ topic }: { topic: Topic }) => {
+interface VisualiserHeaderProps {
+  topic: Topic;
+  /** Receives the element the topic's variant picker is drawn into, when the topic has variants. */
+  variantSlot?: Ref<HTMLDivElement>;
+}
+
+const VisualiserHeader = ({ topic, variantSlot }: VisualiserHeaderProps) => {
   const collapsed = useMediaQuery(HEADER_COLLAPSE_QUERY);
 
   return (
@@ -49,6 +56,7 @@ const VisualiserHeader = ({ topic }: { topic: Topic }) => {
           </>
         }
       />
+      {topic.variants && <div ref={variantSlot} className={styles.variants} />}
       <Link to="/debugger" className={styles.debugger}>
         <TerminalIcon size={18} />
         <span className={styles.actionText}>Debugger</span>

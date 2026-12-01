@@ -696,7 +696,9 @@ nothing. Agreed with the user on 1 December 2026.
   a `heaps` topic in `topics.ts`, marked as WASM-backed the way hash table 3b
   marks its topic.
 - Min and max as the heap's variants in the shared variant picker (below).
-  Changing it runs the rebuild.
+  Changing it runs the rebuild. "New heap" and "Clear" keep the order the
+  picker shows: on a min-heap they give a fresh min-heap or an empty one.
+  Agreed with the user on 2 December 2026.
 - The share link, with the order prefix, written by the heap's share codec.
 - A small tree-and-array drawing for the heap in the landing page's structure
   picker (`ui/StructureArt.tsx`), like the four existing entries.
