@@ -175,6 +175,12 @@ export const drawnChainArrows = (bucket: number) =>
 export const bucketArrowShown = (bucket: number) =>
   drawnIn('data-hash-bucket-arrow', bucket).length > 0;
 
+/** The first point (the `M x,y`) of bucket b's shown bucket arrow, transforms included, or null when none is shown. */
+export const bucketArrowStart = (bucket: number): Point | null => {
+  const [arrow] = drawnIn('data-hash-bucket-arrow', bucket).map(pathPoints);
+  return arrow?.[0] ?? null;
+};
+
 const fmt = (p: Point | null | undefined) => (p ? `(${round(p.x)}, ${round(p.y)})` : 'none');
 
 /**

@@ -18,9 +18,11 @@ import {
   allChainLayoutProblems,
   allInk,
   arrowOverlaps,
+  bucketArrowStart,
   bucketCentre,
   chainColours,
   chained,
+  chains,
   describeChains,
   drawnChains,
   drawnNodes,
@@ -312,4 +314,44 @@ describe('chaining: stepping', () => {
       chained(want)
     );
   });
+});
+
+describe('chaining: deleting a chain’s head', () => {
+  const fmt = (p: { x: number; y: number } | null) =>
+    p
+      ? `(${Math.round(p.x * 100) / 100}, ${Math.round(p.y * 100) / 100})`
+      : 'no shown bucket arrow';
+
+  it.each([
+    { label: 'delete 0, head of bucket 0’s 0 → 11 → 22', table: START, key: 0 },
+    { label: 'delete 12, head of bucket 1’s 12 → 23 → 34', table: START, key: 12 },
+    {
+      label: 'delete 9, head of bucket 9’s 9 → 20 → 31',
+      table: chains({ 9: [9, 20, 31] }),
+      key: 9,
+    },
+  ])(
+    '$label: the bucket arrow curves to the next node from where it starts at rest',
+    ({ table, key }) => {
+      const b = bucketOf(key);
+      const name = `chains ${pictureOfChains(table)}, delete(${key})`;
+      const hashTable = new GraphicalHashTable();
+      hashTable.restoreState(chained(table));
+      const controller = play(hashTable.delete(key));
+      controller.seekTime(0);
+      const rest = bucketArrowStart(b);
+      expect(
+        controller.stepTimes.length,
+        `${name}: stops computeHash, visit at position 0, unlink (relink), unlink (free); stepTimes ${show(controller.stepTimes)}`
+      ).toBe(4);
+      controller.seekTime(controller.stepTimes[2]);
+      const curved = bucketArrowStart(b);
+      const off =
+        !rest || !curved || Math.abs(curved.x - rest.x) > 0.5 || Math.abs(curved.y - rest.y) > 0.5;
+      expect(
+        off ? `starts at ${fmt(curved)}` : 'starts where it does at rest',
+        `${name}, at the end of the first unlink step (pointHeadToNext: bucket ${b}'s arrow curves to node 1): the bucket arrow's first point (its M x,y) should be its at-rest start ${fmt(rest)}, the bucket box's right edge level with its centre, within 0.5; actual start ${fmt(curved)}`
+      ).toBe('starts where it does at rest');
+    }
+  );
 });
