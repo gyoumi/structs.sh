@@ -452,6 +452,23 @@ redraws the table from its keys.
 - Until the picker (3b), Clear and New hash table build a fresh table, which
   is linear probing. Only a `c` link opens chaining in checkpoint 1.
 
+**The stage follows the active row (agreed 1 December 2026).** Fitting all
+11 rows drew the table at about 40% of the linked list's size on a laptop and
+15% on a phone. So every visualiser page now gets a smallest scale, as the
+daily list puzzles already have: nodes are never narrower than the `24.33px`
+they are when a 6-node list fits a `390px` phone (`24.33 / nodeDiameter`). A
+drawing that would need to shrink further is panned instead, and it now pans
+up and down as well as sideways:
+
+- With a step's focus, the stage keeps the focus in view, centring it when it
+  would leave the stage, as it already does sideways.
+- With no focus (at rest, or a drawing that's just opened), the drawing starts
+  from its top-left, so bucket 0 shows first.
+- Nothing changes for a drawing that fits at or above the smallest scale.
+  Screenshots of every visualiser's random data on a laptop and a phone check
+  which ones that is. The constant moves out of `daily/ChallengeStages.tsx`
+  so the visualiser page and the daily share it.
+
 **Details the tests pin down**, where the table above leaves room:
 
 - Only the bucket being worked on is ever lit. It turns `compare` at
