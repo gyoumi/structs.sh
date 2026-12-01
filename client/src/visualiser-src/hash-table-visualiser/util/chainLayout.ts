@@ -7,24 +7,22 @@ import {
   nodePathWidth,
 } from '@/visualiser-src/linked-list-visualiser/util/constants';
 import { leftOffset } from '@/visualiser-src/sorting-visualiser/util/constants';
+import type { BucketLayout } from '../data-structure/HashTableCanvas';
 import { HASH_TABLE_CAPACITY } from './shareEncoding';
 
-/** How far below a node's centre the `curr` and `prev` markers reach. */
-const MARKER_DEPTH = 80;
-/** How far above a row its delete arc reaches. */
-const ARC_RISE = 70;
-const ROW_GAP = MARKER_DEPTH + actualNodeDiameter;
+const MARKER_DEPTH_BELOW_ROW = 80;
+const DELETE_ARC_RISE_ABOVE_ROW = 70;
+const ROW_GAP = MARKER_DEPTH_BELOW_ROW + actualNodeDiameter;
 const BUCKET_X = leftOffset;
 const PADDING = 12;
+const LIST_HEAD_CENTRE_OFFSET = actualNodeDiameter / 2;
 
-/** The centre of bucket `bucket`'s box: buckets stand in a column, bucket 0 on the linked list's row. */
 export const bucketCentre = (bucket: number): [number, number] => [
   BUCKET_X + nodeWidth / 2,
   DEFAULT_LIST_ROW.y + bucket * ROW_GAP,
 ];
 
-/** Where bucket `bucket`'s box and its number, left of the box at the node keys' size, are drawn. */
-export const bucketPlace = (bucket: number) => {
+export const chainedBucketLayout = (bucket: number): BucketLayout => {
   const cy = bucketCentre(bucket)[1];
   return {
     x: BUCKET_X,
@@ -35,30 +33,26 @@ export const bucketPlace = (bucket: number) => {
   };
 };
 
-/** The list row chain `bucket` is drawn on: its head is the bucket, so the bucket arrow leaves the box. */
 export const chainRow = (bucket: number): ListRow => {
   const [cx, cy] = bucketCentre(bucket);
-  return { x: cx - actualNodeDiameter / 2, y: cy };
+  return { x: cx - LIST_HEAD_CENTRE_OFFSET, y: cy };
 };
 
-/** Where bucket `bucket`'s arrow starts at rest: the box's right edge, level with its centre. */
 export const bucketArrowStart = (bucket: number): [number, number] => {
   const [cx, cy] = bucketCentre(bucket);
   return [cx + actualNodeDiameter / 2, cy];
 };
 
-/** The centre of node `position` of chain `bucket`. */
 export const chainNodeCentre = (bucket: number, position: number): [number, number] => {
   const [cx, cy] = bucketCentre(bucket);
   return [cx + (position + 1) * nodePathWidth, cy];
 };
 
-/** Every bucket and number, with room for chains of `longest` nodes, their markers and arcs. */
-export const chainTableBounds = (longest: number): DrawingBounds => {
+export const chainedTableBounds = (maxChainLength: number): DrawingBounds => {
   const left = BUCKET_X - nodeWidth;
-  const right = chainNodeCentre(0, longest - 1)[0] + actualNodeDiameter / 2;
-  const top = bucketCentre(0)[1] - ARC_RISE;
-  const bottom = bucketCentre(HASH_TABLE_CAPACITY - 1)[1] + MARKER_DEPTH;
+  const right = chainNodeCentre(0, maxChainLength - 1)[0] + actualNodeDiameter / 2;
+  const top = bucketCentre(0)[1] - DELETE_ARC_RISE_ABOVE_ROW;
+  const bottom = bucketCentre(HASH_TABLE_CAPACITY - 1)[1] + MARKER_DEPTH_BELOW_ROW;
   return {
     x: left - PADDING,
     y: top - PADDING,

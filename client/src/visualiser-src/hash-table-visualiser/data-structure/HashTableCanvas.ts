@@ -19,7 +19,7 @@ export interface HashBucket {
 }
 
 /** Where a bucket's box (top left) and its number (centre) are drawn. */
-export interface BucketPlace {
+export interface BucketLayout {
   x: number;
   y: number;
   labelCx: number;
@@ -28,8 +28,7 @@ export interface BucketPlace {
   labelFontSize?: string;
 }
 
-/** Bucket `index` in v1's row, where sorting draws bar `index`, with its number under it. */
-const rowPlace = (index: number): BucketPlace => ({
+const linearBucketLayout = (index: number): BucketLayout => ({
   x: getX(index),
   y: bucketTop,
   labelCx: getCx(index),
@@ -68,26 +67,25 @@ export const keyLook = (slot: HashSlot): KeyLook => {
 export const keyOpacity = (kind: HashSlot['kind'], highlighted: boolean): number =>
   kind === 'tombstone' && !highlighted ? TOMBSTONE_TEXT_OPACITY : 1;
 
-/** Draws bucket `index` holding `slot` at `place`, as v1's table does. */
 export const drawBucket = (
   canvas: Svg,
   slot: HashSlot,
   index: number,
-  place: BucketPlace = rowPlace(index)
+  layout: BucketLayout = linearBucketLayout(index)
 ): HashBucket => {
   const group = canvas.group().attr('data-hash-slot', String(index));
   const look = keyLook(slot);
   const boxTarget = group
     .rect(nodeWidth, nodeWidth)
     .attr(nodeStyle)
-    .attr({ x: place.x, y: place.y, opacity: 1, 'data-hash-box': '' });
+    .attr({ x: layout.x, y: layout.y, opacity: 1, 'data-hash-box': '' });
   if (look.dash) boxTarget.attr('stroke-dasharray', look.dash);
   const numberTarget = group
     .plain(look.label)
     .attr(textStyle)
     .attr({
-      x: place.x + nodeWidth / 2,
-      y: place.y + nodeWidth / 2,
+      x: layout.x + nodeWidth / 2,
+      y: layout.y + nodeWidth / 2,
       opacity: 1,
       'fill-opacity': keyOpacity(slot.kind, false),
       'data-hash-value': '',
@@ -97,9 +95,9 @@ export const drawBucket = (
     .text(String(index))
     .attr(textAttributes)
     .attr({ opacity: 1, 'data-hash-index': '' })
-    .attr(place.labelFontSize ? { 'font-size': place.labelFontSize } : {})
-    .cx(place.labelCx)
-    .cy(place.labelCy);
+    .attr(layout.labelFontSize ? { 'font-size': layout.labelFontSize } : {})
+    .cx(layout.labelCx)
+    .cy(layout.labelCy);
   return { boxTarget, numberTarget };
 };
 

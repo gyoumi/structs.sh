@@ -102,9 +102,8 @@ fit on a phone with zoom. It also adds the strategy everywhere it's needed
 
 **Done when:** behaviours 1 to 5 pass. That's 5/15.
 
-**Status:** in progress. 1a (#131) and 1b (#132) are merged. 1c passes
-behaviours 1 to 5 on its branch, so 5/15 v2 behaviours are working. The tidy
-step, 1d, is next.
+**Status:** in progress. 1a (#131), 1b (#132) and 1c (#137) are merged, so 5/15 v2
+behaviours are working. Step 1d (tidy) is in progress.
 
 ### 2. It probes three ways
 
@@ -342,7 +341,7 @@ part a little". Nothing sorting or the linked list shows changes:
   takes the producer, `highlightBoxedItem(producer, item, colour, label?,
   stroke?)`. `SortsAnimationProducer.highlightItem` calls it, and so can a
   producer that extends the linked list's.
-- `GraphicalLinkedListNode.newArrow(row)` draws the arrow a list's head
+- `GraphicalLinkedListNode.newHeadArrow(row)` draws the arrow a list's head
   pointer uses (`pathAttributes`, the `markerLength` marker), hidden, plotted
   where `resetPositioning` puts the head arrow on `row`. `newHeadPointer` keeps
   its `head` label and draws the same arrow.
@@ -518,6 +517,8 @@ up and down as well as sideways:
 table with three chains of different lengths, next to the linked list
 visualiser, look like one app on desktop and on a `390px` phone.
 
+**Done:** merged in #137.
+
 ### 1d. Tidy
 
 The tidy rules (size, stages, comments, tests) over checkpoint 1's files.
@@ -637,3 +638,8 @@ without coverage dropping.
   `docs/puzzle-ideas.md`). They need the daily game launched (#101).
 - **Rename `challenges.wasm` to `algorithms.wasm`.** It touches every step-log
   file the heap is changing, so it waits until the heap has merged.
+- **Stage pan reset and resize while overflowing (from #137 review).** For
+  checkpoint 3, when the picker switches an overflowing drawing or the viewport
+  resizes mid-run, have `stageCamera` start `reset-fit` from a fresh top-left
+  pan and keep `ResizeObserver` centred on the step's `focus` while paused
+  mid-run.

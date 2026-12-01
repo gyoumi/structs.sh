@@ -97,37 +97,31 @@ export interface FitOptions {
   focus?: DrawingBounds | null;
 }
 
-/** A stretch along one axis: where it starts and how long it is. */
 type Span = { start: number; length: number };
 
-type Pan = { prev: View; scale: number; padding: number; stage: Span; drawing: Span };
+type AxisPan = { prev: View; scale: number; padding: number; stage: Span; drawing: Span };
 
-/**
- * Where to put a drawing longer than the stage along one axis at `scale`, given its offset
- * `prevOffset` in `prev`: with `focus` in view (centred when it is near an edge), else with the same
- * point at the centre as before, else from its start. Its ends never move past the stage's padding.
- */
 const panAlong = (
-  { prev, scale, padding, stage, drawing }: Pan,
+  { prev, scale, padding, stage, drawing }: AxisPan,
   prevOffset: number,
   focus: Span | null
 ) => {
-  const first = stage.start + padding - scale * drawing.start;
-  const last = stage.start + stage.length - padding - scale * (drawing.start + drawing.length);
+  const maxOffset = stage.start + padding - scale * drawing.start;
+  const minOffset = stage.start + stage.length - padding - scale * (drawing.start + drawing.length);
   const middle = stage.start + stage.length / 2;
-  const centred = focus ? middle - scale * (focus.start + focus.length / 2) : first;
-  if (prev.status !== 'fitted') return clamp(centred, last, first);
+  const centred = focus ? middle - scale * (focus.start + focus.length / 2) : maxOffset;
+  if (prev.status !== 'fitted') return clamp(centred, minOffset, maxOffset);
   if (!focus) {
     const sameCentre = middle - (scale * (middle - prevOffset)) / prev.scale;
-    return clamp(sameCentre, last, first);
+    return clamp(sameCentre, minOffset, maxOffset);
   }
   const margin = Math.max(padding, focus.length * scale);
-  const near = prevOffset + scale * focus.start - stage.start;
+  const focusStart = prevOffset + scale * focus.start - stage.start;
   const inView =
     Math.abs(prev.scale - scale) < 1e-6 &&
-    near >= margin &&
-    near + scale * focus.length <= stage.length - margin;
-  return clamp(inView ? prevOffset : centred, last, first);
+    focusStart >= margin &&
+    focusStart + scale * focus.length <= stage.length - margin;
+  return clamp(inView ? prevOffset : centred, minOffset, maxOffset);
 };
 
 /** Computes the transform that fits `box` inside a `width`×`height` viewport. */
@@ -166,10 +160,10 @@ export const fitView = (
   );
   const smooth = transition === 'smooth' && prev.status === 'fitted' ? 'smooth' : 'instant';
   if (scale < minScale) {
-    const shared = { prev, scale: minScale };
+    const panBase = { prev, scale: minScale };
     const x = panAlong(
       {
-        ...shared,
+        ...panBase,
         padding: paddingX,
         stage: { start: 0, length: availableWidth },
         drawing: { start: box.x, length: box.width },
@@ -181,7 +175,7 @@ export const fitView = (
     const y = overflowsY
       ? panAlong(
           {
-            ...shared,
+            ...panBase,
             padding: paddingY,
             stage: { start: insetTop, length: availableHeight },
             drawing: { start: box.y, length: box.height },

@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { actualNodeDiameter, markerLength, strokeWidth } from '@/visualiser-src/common/constants';
 import { freshElements } from '@/test/sortingParity';
 import {
-  UNSET,
+  UNSET_ROW,
   boxOf,
   mismatches,
   numbersIn,
   pathEntries,
-  run,
-  shiftOf,
+  rowOffset,
+  runListRow,
   snapshot,
   stubListLayout,
   type Scene,
@@ -191,11 +191,11 @@ const SCENARIOS: { label: string; steps: Step[] }[] = [
 
 describe('a linked list row at any height (docs/hash-table-v2.md step 1b)', () => {
   describe.each(ROWS)('on row ($x, $y)', (row) => {
-    const [dx, dy] = shiftOf(row);
+    const [dx, dy] = rowOffset(row);
     SCENARIOS.forEach(({ label, steps }) =>
       it(`${label}: everything is the default row moved right ${dx} and down ${dy}`, () => {
-        const base = snapshot(run(UNSET, steps), steps);
-        const moved = snapshot(run({ kind: 'set', row }, steps), steps);
+        const base = snapshot(runListRow(UNSET_ROW, steps), steps);
+        const moved = snapshot(runListRow({ kind: 'set', row }, steps), steps);
         expect(
           mismatches(base, moved, [dx, dy]),
           `${label}, with setRow(${JSON.stringify(row)}) and from(value, row) vs the default row: every node centre, label, arrow number, curr/prev marker box and step focus should be the default row's moved right ${dx} and down ${dy} (y − topOffset). Mismatches (name: default, got, want)`
@@ -206,7 +206,7 @@ describe('a linked list row at any height (docs/hash-table-v2.md step 1b)', () =
 
   describe('GraphicalLinkedListNode.from(value, row)', () => {
     it.each(ROWS)('draws its first arrow on row ($x, $y): the default arrow moved', (row) => {
-      const [dx, dy] = shiftOf(row);
+      const [dx, dy] = rowOffset(row);
       freshElements([]);
       const base = pathEntries(
         'from(7) arrow',
@@ -254,8 +254,8 @@ describe('a linked list row at any height (docs/hash-table-v2.md step 1b)', () =
           DEFAULT_LIST_ROW,
           'DEFAULT_LIST_ROW should be exported from linked-list-visualiser/util/constants'
         ).toBeDefined();
-        const unset = snapshot(run(UNSET, steps), steps);
-        const set = snapshot(run({ kind: 'set', row: DEFAULT_LIST_ROW }, steps), steps);
+        const unset = snapshot(runListRow(UNSET_ROW, steps), steps);
+        const set = snapshot(runListRow({ kind: 'set', row: DEFAULT_LIST_ROW }, steps), steps);
         expect(
           mismatches(unset, set, [0, 0]),
           `${label}: setRow(DEFAULT_LIST_ROW) and from(value, DEFAULT_LIST_ROW) vs no setRow and from(value): nothing drawn should differ. Mismatches (name: no setRow, got, want)`
@@ -266,7 +266,7 @@ describe('a linked list row at any height (docs/hash-table-v2.md step 1b)', () =
     const centre = (i: number) => (i + 1) * nodePathWidth + actualNodeDiameter / 2;
 
     it('places node i at ((i + 1)·nodePathWidth + actualNodeDiameter/2, topOffset), as today', () => {
-      const scene = run(UNSET, buildList(4));
+      const scene = runListRow(UNSET_ROW, buildList(4));
       scene.nodes.forEach((node, i) => {
         expect(
           Number(node.boxTarget.attr('cx')),
@@ -288,7 +288,7 @@ describe('a linked list row at any height (docs/hash-table-v2.md step 1b)', () =
     });
 
     it('shows a node inserted mid-list below the row, at (index·nodePathWidth + 3·actualNodeDiameter/2, insertedNodeTopOffset), as today', () => {
-      const scene = run(UNSET, insertMid('createNodeAt'));
+      const scene = runListRow(UNSET_ROW, insertMid('createNodeAt'));
       const inserted = scene.nodes[3];
       expect(
         Number(inserted.boxTarget.attr('cx')),
@@ -314,7 +314,7 @@ describe('a linked list row at any height (docs/hash-table-v2.md step 1b)', () =
         },
         { upTo: 6, index: 3, label: 'then movePointerToNext(CURRENT) three times in all' },
       ].forEach(({ upTo, index, label }) => {
-        run(UNSET, walk.slice(0, walkStart + upTo));
+        runListRow(UNSET_ROW, walk.slice(0, walkStart + upTo));
         const box = boxOf(document.querySelector(CURRENT)!);
         expect(
           box.x,
@@ -330,7 +330,7 @@ describe('a linked list row at any height (docs/hash-table-v2.md step 1b)', () =
     it("draws the head arrow and the curved arc where today's formulas put them", () => {
       const r = actualNodeDiameter / 2;
       const lead = r + markerLength / 2;
-      const reset = run(UNSET, [...buildList(3), resetFrom(0)]);
+      const reset = runListRow(UNSET_ROW, [...buildList(3), resetFrom(0)]);
       const headStart = r + r;
       const headEnd = nodePathWidth + r - lead;
       expect(
@@ -338,7 +338,7 @@ describe('a linked list row at any height (docs/hash-table-v2.md step 1b)', () =
         'default row, [8, 3, 6] then resetPositioning(head, node #0): head arrow d numbers, from the edge of x = actualNodeDiameter/2 to node 0, at topOffset'
       ).toEqual([headStart, topOffset, (headStart + headEnd) / 2, topOffset, headEnd, topOffset]);
 
-      const arc = run(UNSET, deleteMiddle);
+      const arc = runListRow(UNSET_ROW, deleteMiddle);
       const [startX, endX] = [centre(0) + r, centre(2) - lead];
       const c = Math.SQRT1_2;
       const want = [
@@ -365,7 +365,7 @@ describe('a linked list row at any height (docs/hash-table-v2.md step 1b)', () =
 
   describe('the focus each step reports', () => {
     it.each(ROWS)('follows row ($x, $y) for createNodeAt and for curr', (row) => {
-      const [dx, dy] = shiftOf(row);
+      const [dx, dy] = rowOffset(row);
       const r = actualNodeDiameter / 2;
       const nodeBox = (i: number) => ({
         x: (i + 1) * nodePathWidth + r - r + dx,
@@ -374,7 +374,7 @@ describe('a linked list row at any height (docs/hash-table-v2.md step 1b)', () =
         height: 2 * r,
       });
       const steps = walk;
-      const scene = run({ kind: 'set', row }, steps);
+      const scene = runListRow({ kind: 'set', row }, steps);
       const focus = scene.producer.allRunners.map((info) => info.focus);
       [0, 2, 4, 6].forEach((stepIndex, i) => {
         const got = focus[stepIndex];

@@ -73,7 +73,6 @@ pub enum ChainStep {
     },
 }
 
-/// The chains and step log after one operation.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChainRunResult {
@@ -102,22 +101,22 @@ pub fn run(capacity: usize, chains: &[Vec<i32>], op: HashOp) -> Result<ChainRunR
         ));
     }
 
-    let mut table = Table {
+    let mut run = ChainRun {
         chains: chains.to_vec(),
         steps: Vec::new(),
         visits: 0,
     };
     match op {
         HashOp::Insert { key } => {
-            let bucket = table.hash(key);
-            let step = match table.find(bucket, key) {
+            let bucket = run.record_hash(key);
+            let step = match run.visit_until(bucket, key) {
                 Some(position) => ChainStep::AlreadyPresent {
                     key,
                     bucket,
                     position,
                 },
                 None => {
-                    let chain = &mut table.chains[bucket];
+                    let chain = &mut run.chains[bucket];
                     chain.push(key);
                     ChainStep::Append {
                         key,
@@ -126,11 +125,11 @@ pub fn run(capacity: usize, chains: &[Vec<i32>], op: HashOp) -> Result<ChainRunR
                     }
                 }
             };
-            table.steps.push(step);
+            run.steps.push(step);
         }
         HashOp::Search { key } => {
-            let bucket = table.hash(key);
-            let step = match table.find(bucket, key) {
+            let bucket = run.record_hash(key);
+            let step = match run.visit_until(bucket, key) {
                 Some(position) => ChainStep::Found {
                     key,
                     bucket,
@@ -138,13 +137,13 @@ pub fn run(capacity: usize, chains: &[Vec<i32>], op: HashOp) -> Result<ChainRunR
                 },
                 None => ChainStep::NotFound { key, bucket },
             };
-            table.steps.push(step);
+            run.steps.push(step);
         }
         HashOp::Delete { key } => {
-            let bucket = table.hash(key);
-            let step = match table.find(bucket, key) {
+            let bucket = run.record_hash(key);
+            let step = match run.visit_until(bucket, key) {
                 Some(position) => {
-                    table.chains[bucket].remove(position);
+                    run.chains[bucket].remove(position);
                     ChainStep::Unlink {
                         key,
                         bucket,
@@ -153,25 +152,24 @@ pub fn run(capacity: usize, chains: &[Vec<i32>], op: HashOp) -> Result<ChainRunR
                 }
                 None => ChainStep::NotFound { key, bucket },
             };
-            table.steps.push(step);
+            run.steps.push(step);
         }
     }
     Ok(ChainRunResult {
-        chains: table.chains,
-        steps: table.steps,
-        visits: table.visits,
+        chains: run.chains,
+        steps: run.steps,
+        visits: run.visits,
     })
 }
 
-struct Table {
+struct ChainRun {
     chains: Vec<Vec<i32>>,
     steps: Vec<ChainStep>,
     visits: u32,
 }
 
-impl Table {
-    /// Logs the hash of `key` and returns its bucket.
-    fn hash(&mut self, key: i32) -> usize {
+impl ChainRun {
+    fn record_hash(&mut self, key: i32) -> usize {
         let capacity = self.chains.len();
         let index = i128::from(key).rem_euclid(capacity as i128) as usize;
         self.steps.push(ChainStep::ComputeHash {
@@ -182,9 +180,7 @@ impl Table {
         index
     }
 
-    /// Walks `bucket`'s chain, logging each node reached, until `key` turns
-    /// up or the chain ends.
-    fn find(&mut self, bucket: usize, key: i32) -> Option<usize> {
+    fn visit_until(&mut self, bucket: usize, key: i32) -> Option<usize> {
         for (position, &stored) in self.chains[bucket].iter().enumerate() {
             self.visits += 1;
             self.steps.push(ChainStep::Visit {

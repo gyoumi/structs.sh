@@ -5,7 +5,7 @@ import { injectIds } from '@/visualiser-src/common/helpers';
 import { Documentation } from '@/visualiser-src/common/typedefs';
 import ChainingAnimationProducer from '../animation-producer/ChainingAnimationProducer';
 import HashTableAnimationProducer from '../animation-producer/HashTableAnimationProducer';
-import { ChainedTableState, copyChains, isChainedState } from '../util/chainedState';
+import { ChainedTableState, copyChains, isChainedTableState } from '../util/chainedState';
 import { generateCollidingKeys } from '../util/generateKeys';
 import { HASH_TABLE_CAPACITY } from '../util/shareEncoding';
 import { drawChainedTable } from './ChainedTableCanvas';
@@ -28,11 +28,10 @@ const isSlotList = (state: unknown): state is HashSlot[] =>
       SLOT_KINDS.includes((slot as { kind?: unknown }).kind as string)
   );
 
-/** What the table holds: linear probing's buckets, or separate chaining's chains. */
-type Table = { strategy: 'linear'; slots: HashSlot[] } | ChainedTableState;
+type TableState = { strategy: 'linear'; slots: HashSlot[] } | ChainedTableState;
 
-const longestOf = (...tables: number[][][]): number =>
-  Math.max(0, ...tables.flatMap((chains) => chains.map((chain) => chain.length)));
+const maxChainLengthOf = (...chainTables: number[][][]): number =>
+  Math.max(0, ...chainTables.flatMap((chains) => chains.map((chain) => chain.length)));
 
 /** A hash table of 11 buckets, by linear probing or separate chaining, whose operations run in challenges.wasm. */
 export default class GraphicalHashTable extends GraphicalDataStructure {
@@ -51,7 +50,7 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
     },
   });
 
-  private table: Table = { strategy: 'linear', slots: emptySlots() };
+  private table: TableState = { strategy: 'linear', slots: emptySlots() };
 
   public constructor() {
     super();
@@ -108,11 +107,11 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
     if (this.table.strategy === 'chaining') {
       return { strategy: 'chaining', chains: copyChains(this.table.chains) };
     }
-    return this.slots;
+    return copySlots(this.table.slots);
   }
 
   public restoreState(state: unknown): void {
-    if (isChainedState(state)) {
+    if (isChainedTableState(state)) {
       this.loadChains(state.chains);
       return;
     }
@@ -147,20 +146,20 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
   private run(op: HashOp): HashTableAnimationProducer | ChainingAnimationProducer {
     return this.table.strategy === 'chaining'
       ? this.runChaining(op, this.table.chains)
-      : this.runLinear(op, this.slots);
+      : this.runLinear(op, copySlots(this.table.slots));
   }
 
-  private runChaining(op: HashOp, before: number[][]): ChainingAnimationProducer {
+  private runChaining(op: HashOp, beforeChains: number[][]): ChainingAnimationProducer {
     const result = runHashChainingStepLog({
       capacity: HASH_TABLE_CAPACITY,
-      chains: copyChains(before),
+      chains: copyChains(beforeChains),
       op,
     });
     this.table = { strategy: 'chaining', chains: copyChains(result.chains) };
     const producer = new ChainingAnimationProducer(
-      drawChainedTable(before),
+      drawChainedTable(beforeChains),
       op,
-      longestOf(before, result.chains)
+      maxChainLengthOf(beforeChains, result.chains)
     );
     producer.playSteps(result.steps);
     return producer;

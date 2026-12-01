@@ -37,7 +37,7 @@ fn visit(bucket: usize, position: usize, key: i32) -> Value {
     json!({"kind": "visit", "bucket": bucket, "position": position, "key": key})
 }
 
-fn at(kind: &str, key: i32, bucket: usize, position: usize) -> Value {
+fn step_at(kind: &str, key: i32, bucket: usize, position: usize) -> Value {
     json!({"kind": kind, "key": key, "bucket": bucket, "position": position})
 }
 
@@ -84,7 +84,7 @@ fn assert_baseline() {
         compute_hash(34, 1),
         visit(1, 0, 12),
         visit(1, 1, 23),
-        at("append", 34, 1, 2),
+        step_at("append", 34, 1, 2),
     ];
     assert_reply(
         &baseline(),
@@ -117,7 +117,7 @@ fn insert_into_an_empty_chain_has_no_visit() {
         &request(&start, "insert", 16),
         reply(
             chains(&[(1, &[12]), (5, &[16])]),
-            vec![compute_hash(16, 5), at("append", 16, 5, 0)],
+            vec![compute_hash(16, 5), step_at("append", 16, 5, 0)],
         ),
         "insert(16) hashes to empty bucket 5: no visit, append at position 0, visits 0",
     );
@@ -134,7 +134,7 @@ fn insert_of_a_key_already_present_changes_nothing() {
                 compute_hash(23, 1),
                 visit(1, 0, 12),
                 visit(1, 1, 23),
-                at("alreadyPresent", 23, 1, 1),
+                step_at("alreadyPresent", 23, 1, 1),
             ],
         ),
         "insert(23) into bucket 1 = [12, 23, 34] stops at 23 (position 1): alreadyPresent, chains unchanged",
@@ -148,7 +148,11 @@ fn search_found_and_not_found() {
         &request(&start, "search", 12),
         reply(
             start.clone(),
-            vec![compute_hash(12, 1), visit(1, 0, 12), at("found", 12, 1, 0)],
+            vec![
+                compute_hash(12, 1),
+                visit(1, 0, 12),
+                step_at("found", 12, 1, 0),
+            ],
         ),
         "search(12) finds 12 at the first node of bucket 1 = [12, 23, 34]",
     );
@@ -180,7 +184,7 @@ fn delete_unlinks_and_delete_miss_is_not_found() {
                 visit(1, 0, 12),
                 visit(1, 1, 23),
                 visit(1, 2, 34),
-                at("unlink", 34, 1, 2),
+                step_at("unlink", 34, 1, 2),
             ],
         ),
         "delete(34) unlinks the last node of bucket 1 = [12, 23, 34], leaving [12, 23] and bucket 2 alone",
@@ -208,7 +212,7 @@ fn negative_keys_hash_with_rem_euclid() {
             vec![
                 compute_hash(-12, 10),
                 visit(10, 0, -1),
-                at("append", -12, 10, 1),
+                step_at("append", -12, 10, 1),
             ],
         ),
         "insert(-12): -12 rem_euclid 11 is 10, so it visits -1 and appends at position 1 of bucket 10",
@@ -226,7 +230,7 @@ fn capacity_other_than_11() {
         "steps": [
             {"kind": "computeHash", "key": 4, "capacity": 3, "index": 1},
             visit(1, 0, 4),
-            at("found", 4, 1, 0),
+            step_at("found", 4, 1, 0),
         ],
         "visits": 1,
     });

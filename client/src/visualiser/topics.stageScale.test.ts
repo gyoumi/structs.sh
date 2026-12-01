@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { MIN_READABLE_SCALE } from './stageBounds';
-import { findTopic, type Topic, type TopicSlug } from './topics';
+import { findTopic, type TopicSlug } from './topics';
 
 /**
  * Only visualisers whose steps report a focus get the smallest scale (docs/hash-table-v2.md, "The
@@ -12,7 +12,7 @@ import { findTopic, type Topic, type TopicSlug } from './topics';
 const minScaleOf = (slug: TopicSlug) => {
   const topic = findTopic(slug);
   expect(topic, `findTopic('${slug}') should return the topic`).toBeDefined();
-  return (topic as Topic & { minScale?: number }).minScale;
+  return topic?.minScale;
 };
 
 describe('topic minScale', () => {

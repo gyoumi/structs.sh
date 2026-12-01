@@ -7,7 +7,7 @@ export interface ChainedTableState {
 }
 
 /** Whether `state` is a chained table of 11 chains of integer keys. */
-export const isChainedState = (state: unknown): state is ChainedTableState => {
+export const isChainedTableState = (state: unknown): state is ChainedTableState => {
   if (typeof state !== 'object' || state === null) return false;
   const { strategy, chains } = state as { strategy?: unknown; chains?: unknown };
   return (

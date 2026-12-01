@@ -84,7 +84,6 @@ const requestReply = async (request: object): Promise<unknown> => {
   return callWasm(challenges, 'score', request);
 };
 
-/** The loaded wasm's exports, for the synchronous step log calls. */
 const loadedExports = (): ChallengesExports => {
   if (loader.status !== 'loaded') {
     throw new Error('Challenges wasm is not loaded yet; await loadChallenges() first.');

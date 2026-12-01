@@ -20,17 +20,17 @@ import { bucketRole } from '@/test/hashTableLook';
 import {
   allChainLayoutProblems,
   bucketArrowShown,
-  bucketCentre,
   chained,
   chains,
   describeChains,
+  drawnBucketCentre,
   drawnChains,
   drawnNodes,
   indexCentre,
   markerAt,
   pictureOfChains,
   setUpChainingEnvironment,
-  strokeName,
+  themeColourName,
 } from '@/test/hashChains';
 import GraphicalHashTable from './data-structure/GraphicalHashTable';
 
@@ -54,7 +54,7 @@ afterEach(() => setCanvasTheme());
 const THREE_CHAINS = chains({ 0: [11], 1: [12, 23, 34], 2: [13, 24], 5: [16] });
 const LONGEST = chains({ 0: [0, 11, 22, 33, 44, 55, 66, 77, 88, 99] });
 
-const restored = (c: number[][]) => {
+const restoreChainedTable = (c: number[][]) => {
   const hashTable = new GraphicalHashTable();
   hashTable.restoreState(chained(c));
   return hashTable;
@@ -67,7 +67,7 @@ describe('a chained table restored from { strategy: "chaining", chains }', () =>
     { label: 'the longest chain, 0 → 11 → … → 99 in bucket 0', c: LONGEST },
   ])('holds and draws $label', ({ c }) => {
     const name = `restoreState(chaining ${pictureOfChains(c)})`;
-    const hashTable = restored(c);
+    const hashTable = restoreChainedTable(c);
     expect(hashTable.snapshotState(), `${name}: snapshotState()`).toEqual(chained(c));
     expect(
       hashTable.data,
@@ -84,7 +84,7 @@ describe('a chained table restored from { strategy: "chaining", chains }', () =>
   });
 
   it('snapshotState() returns a copy that callers cannot use to change the table', () => {
-    const hashTable = restored(THREE_CHAINS);
+    const hashTable = restoreChainedTable(THREE_CHAINS);
     const snapshot = hashTable.snapshotState() as { chains: number[][] };
     expect(
       hashTable.snapshotState(),
@@ -99,7 +99,7 @@ describe('a chained table restored from { strategy: "chaining", chains }', () =>
   });
 
   it('draws one bucket group per bucket, in a column: same x, y increasing in bucket order, nodeWidth squares', () => {
-    restored(THREE_CHAINS);
+    restoreChainedTable(THREE_CHAINS);
     const indices = slotElements().map((el) => el.getAttribute('data-hash-slot'));
     expect(
       [...indices].sort((a, b) => Number(a) - Number(b)),
@@ -126,11 +126,11 @@ describe('a chained table restored from { strategy: "chaining", chains }', () =>
   });
 
   it('writes each bucket’s number to the left of its box, level with the box’s centre', () => {
-    restored(THREE_CHAINS);
+    restoreChainedTable(THREE_CHAINS);
     const problems = Array.from({ length: CAPACITY }, (_, b) => {
       const label = indexElement(b);
       const box = boxGeometry(b);
-      const centre = bucketCentre(b);
+      const centre = drawnBucketCentre(b);
       const at = indexCentre(b);
       if (!label || !box || !centre || !at)
         return [`bucket ${b}: missing [data-hash-index] or [data-hash-box]`];
@@ -147,13 +147,13 @@ describe('a chained table restored from { strategy: "chaining", chains }', () =>
   });
 
   it('is idle until an operation runs: buckets unlit, nodes in ink, curr and prev hidden', () => {
-    restored(THREE_CHAINS);
+    restoreChainedTable(THREE_CHAINS);
     const looks = Array.from({ length: CAPACITY }, (_, b) => bucketRole(b));
     expect(
       looks,
       'chained table at rest: each bucket painted as (idle = nodeFill box, ink border)'
     ).toEqual(Array.from({ length: CAPACITY }, () => 'idle'));
-    const strokes = THREE_CHAINS.map((_, b) => drawnNodes(b).map((n) => strokeName(n.stroke)));
+    const strokes = THREE_CHAINS.map((_, b) => drawnNodes(b).map((n) => themeColourName(n.stroke)));
     expect(strokes, 'chained table at rest: each node circle stroke, bucket by bucket').toEqual(
       THREE_CHAINS.map((keys) => keys.map(() => 'ink'))
     );
@@ -167,7 +167,7 @@ describe('a chained table restored from { strategy: "chaining", chains }', () =>
   });
 
   it('redraws the same chains in a new theme from its snapshot (a theme switch)', () => {
-    const hashTable = restored(THREE_CHAINS);
+    const hashTable = restoreChainedTable(THREE_CHAINS);
     const state = hashTable.snapshotState();
     setCanvasTheme(canvasThemes.dark);
     resetCanvases();
@@ -186,7 +186,7 @@ describe('linear tables keep working beside chaining', () => {
   const SLOTS = table({ 1: K(12), 2: K(23), 10: K(10) });
 
   it('restoreState(slots) after a chained table draws the linear table again', () => {
-    const hashTable = restored(THREE_CHAINS);
+    const hashTable = restoreChainedTable(THREE_CHAINS);
     hashTable.restoreState(SLOTS);
     const name = `chaining ${pictureOfChains(THREE_CHAINS)}, then restoreState(${pictureOf(SLOTS)})`;
     expect(hashTable.snapshotState(), `${name}: snapshotState() is the slots again`).toEqual(SLOTS);
@@ -195,7 +195,7 @@ describe('linear tables keep working beside chaining', () => {
   });
 
   it('restoreState([]) on a chained table (Clear) gives 11 empty linear buckets', () => {
-    const hashTable = restored(THREE_CHAINS);
+    const hashTable = restoreChainedTable(THREE_CHAINS);
     hashTable.restoreState([]);
     const name = `chaining ${pictureOfChains(THREE_CHAINS)}, then restoreState([])`;
     expect(
@@ -206,7 +206,7 @@ describe('linear tables keep working beside chaining', () => {
   });
 
   it('a chained table’s operations run separate chaining, not linear probing', () => {
-    const hashTable = restored(chains({ 1: [12] }));
+    const hashTable = restoreChainedTable(chains({ 1: [12] }));
     hashTable.insert(23);
     expect(
       hashTable.snapshotState(),
@@ -268,7 +268,7 @@ const PLAN_CODE: Record<HashOp['kind'], string> = {
 
 describe('chaining’s C code', () => {
   it.each(['insert', 'search', 'delete'] as const)('%s shows the plan’s C', (kind) => {
-    const hashTable = restored(THREE_CHAINS);
+    const hashTable = restoreChainedTable(THREE_CHAINS);
     const producer = hashTable[kind](23);
     const lines = (code: string) =>
       code

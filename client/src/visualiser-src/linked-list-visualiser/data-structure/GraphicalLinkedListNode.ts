@@ -58,11 +58,11 @@ export default class GraphicalLinkedListNode {
       .opacity(1)
       .attr({ 'font-size': 16, 'font-family': canvasTheme.fontFamily })
       .addTo(canvas);
-    return GraphicalLinkedListNode.newArrow(DEFAULT_LIST_ROW);
+    return GraphicalLinkedListNode.newHeadArrow(DEFAULT_LIST_ROW);
   }
 
   /** A hidden head arrow for a list on `row`, where `resetPositioning` puts it. */
-  public static newArrow(row: ListRow): Path {
+  public static newHeadArrow(row: ListRow): Path {
     const arrow = SVG()
       .path()
       .attr(pathAttributes)

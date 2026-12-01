@@ -221,7 +221,7 @@ const wrongWidths = (frame: StageFrame, width: number): string[] =>
   frame.nodes.filter((node) => Math.abs(node.width - width) > 1).map((node) => `${node.value} w${node.width} (expected ${width}±1)`);
 
 /** Whether the node holding `value` lies inside the stage, as text. */
-const placeOf = (frame: StageFrame, value: number): string => {
+const visibilityOf = (frame: StageFrame, value: number): string => {
   const node = frame.nodes.find((n) => n.value === value);
   if (!node) return `${value} not drawn`;
   return node.inside ? `${value} inside the stage` : `${value} outside the stage (${describeNodes(frame.nodes)})`;
@@ -240,17 +240,17 @@ test.describe('visualiser linked list layout', () => {
         const stage = new StageGeometry(page);
         const ctx = `/visualiser/linked-lists with 20 nodes [${TWENTY.join(', ')}] on a ${device}`;
         await visualiser.open('linked-lists', TWENTY);
-        const open = await stage.settled(ctx);
-        expect(open.nodes.map((node) => node.value), `${ctx}: the drawing should show the 20 nodes`).toEqual(TWENTY);
-        expect(wrongWidths(open, READABLE_WIDTH), `${ctx}: every node should be ${READABLE_WIDTH}px wide (±1), the smallest readable scale, not shrunk to fit`).toEqual([]);
-        expect(placeOf(open, TWENTY[0]), `${ctx}: the list should start from its left end, its first node in view`).toBe(`${TWENTY[0]} inside the stage`);
+        const start = await stage.settled(ctx);
+        expect(start.nodes.map((node) => node.value), `${ctx}: the drawing should show the 20 nodes`).toEqual(TWENTY);
+        expect(wrongWidths(start, READABLE_WIDTH), `${ctx}: every node should be ${READABLE_WIDTH}px wide (±1), the smallest readable scale, not shrunk to fit`).toEqual([]);
+        expect(visibilityOf(start, TWENTY[0]), `${ctx}: the list should start from its left end, its first node in view`).toBe(`${TWENTY[0]} inside the stage`);
 
         const appended = `${ctx}, append(90) then Skip to the end`;
         await visualiser.runToEnd('append', 90);
         const end = await stage.settled(appended);
         expect(end.nodes.map((node) => node.value), `${appended}: the drawing should show the 21 nodes`).toEqual([...TWENTY, 90]);
         expect(wrongWidths(end, READABLE_WIDTH), `${appended}: every node should still be ${READABLE_WIDTH}px wide (±1)`).toEqual([]);
-        expect(placeOf(end, 90), `${appended}: the stage should pan to the appended node 90, the step's focus`).toBe('90 inside the stage');
+        expect(visibilityOf(end, 90), `${appended}: the stage should pan to the appended node 90, the step's focus`).toBe('90 inside the stage');
       });
     });
   }
@@ -269,9 +269,9 @@ test.describe('visualiser topics without focus shrink to fit', () => {
     const VALUES = [42, 7, 93, 15, 68, 3, 81, 29, 56, 11, 74, 38, 90, 22, 61, 5, 87, 34, 49, 18];
     const ctx = `/visualiser/sorting-algorithms with 20 values [${VALUES.join(', ')}] on a 390x844 phone`;
     await visualiser.open('sorting-algorithms', VALUES);
-    const open = await stage.settled(ctx);
-    expect(open.nodes.map((node) => node.value), `${ctx}: the drawing should show the 20 values left to right (drawn: ${describeNodes(open.nodes)})`).toEqual(VALUES);
-    expect(offStage(open), `${ctx}: sorting reports no focus, so the array should shrink to fit with every bar inside the stage (drawn: ${describeNodes(open.nodes)})`).toEqual([]);
+    const start = await stage.settled(ctx);
+    expect(start.nodes.map((node) => node.value), `${ctx}: the drawing should show the 20 values left to right (drawn: ${describeNodes(start.nodes)})`).toEqual(VALUES);
+    expect(offStage(start), `${ctx}: sorting reports no focus, so the array should shrink to fit with every bar inside the stage (drawn: ${describeNodes(start.nodes)})`).toEqual([]);
 
     const sorted = `${ctx}, bubble sort then Skip to the end`;
     await visualiser.runToEnd('bubble');
@@ -285,9 +285,9 @@ test.describe('visualiser topics without focus shrink to fit', () => {
     const VALUES = [50, 25, 75, 12, 37, 62, 87, 6, 18, 31, 43, 56, 68, 81, 93];
     const ctx = `/visualiser/binary-search-trees with 15 values [${VALUES.join(', ')}] on a 390x844 phone`;
     await visualiser.open('binary-search-trees', VALUES);
-    const open = await stage.settled(ctx);
-    expect(ascending(open.nodes.map((node) => node.value)), `${ctx}: the drawing should show the 15 nodes (drawn: ${describeNodes(open.nodes)})`).toEqual(ascending(VALUES));
-    expect(offStage(open), `${ctx}: the BST reports no focus, so the tree should shrink to fit with every node inside the stage (drawn: ${describeNodes(open.nodes)})`).toEqual([]);
+    const start = await stage.settled(ctx);
+    expect(ascending(start.nodes.map((node) => node.value)), `${ctx}: the drawing should show the 15 nodes (drawn: ${describeNodes(start.nodes)})`).toEqual(ascending(VALUES));
+    expect(offStage(start), `${ctx}: the BST reports no focus, so the tree should shrink to fit with every node inside the stage (drawn: ${describeNodes(start.nodes)})`).toEqual([]);
 
     const inserted = `${ctx}, insert(99) then Skip to the end`;
     await visualiser.runToEnd('insert', 99);

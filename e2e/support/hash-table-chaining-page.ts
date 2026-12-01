@@ -33,7 +33,7 @@ export interface ChainNode {
 }
 
 /** What a chained table shows at one moment. */
-export interface ChainedTableState {
+export interface ChainedTableSnapshot {
   buckets: ChainBucket[];
   /** Each bucket's shown nodes, left to right. */
   chains: ChainNode[][];
@@ -50,9 +50,9 @@ export interface ChainedTableState {
   narration: Narration;
 }
 
-type Drawing = Omit<ChainedTableState, 'codeLine' | 'narration'>;
+type Drawing = Omit<ChainedTableSnapshot, 'codeLine' | 'narration'>;
 
-export class HashChainsPage {
+export class HashTableChainingPage {
   readonly transport: TransportControls;
 
   private readonly hashTable: HashTablePage;
@@ -180,7 +180,7 @@ export class HashChainsPage {
     });
   }
 
-  async state(): Promise<ChainedTableState> {
+  async state(): Promise<ChainedTableSnapshot> {
     return {
       ...(await this.drawing()),
       codeLine: await this.hashTable.codeLine(),
@@ -189,14 +189,14 @@ export class HashChainsPage {
   }
 
   /** Waits for 11 buckets and for the drawing, code panel and playback to stop changing, then returns them. */
-  async settled(context: string): Promise<ChainedTableState> {
+  async settled(context: string): Promise<ChainedTableSnapshot> {
     await expect
       .poll(async () => (await this.drawing()).buckets.length, {
         message: `${context}: the hash table should draw 11 buckets ([data-hash-slot] groups in #visualiser-canvas)`,
       })
       .toBe(11);
     let previous = '';
-    let state: ChainedTableState | undefined;
+    let state: ChainedTableSnapshot | undefined;
     await expect
       .poll(
         async () => {
@@ -213,7 +213,7 @@ export class HashChainsPage {
   }
 
   /** Presses Next step, waits for it to finish, and returns what the table shows. */
-  async nextStep(context: string): Promise<ChainedTableState> {
+  async nextStep(context: string): Promise<ChainedTableSnapshot> {
     const before = await this.transport.progress(context);
     await this.transport.stepForward();
     await expect
@@ -223,14 +223,14 @@ export class HashChainsPage {
   }
 
   /** Waits for the table to stop moving on screen, then returns where it sits against the stage. */
-  async onScreen(context: string): Promise<OnScreen> {
-    return settledOnScreen(this.page, context);
+  async screenGeometry(context: string): Promise<ScreenGeometry> {
+    return settledScreenGeometry(this.page, context);
   }
 
   /** From a run already played, goes Back to the start and presses Next step to the end, returning what each step showed. */
-  async stepThrough(context: string): Promise<ChainedTableState[]> {
+  async stepThrough(context: string): Promise<ChainedTableSnapshot[]> {
     await this.transport.rewind();
-    const steps: ChainedTableState[] = [];
+    const steps: ChainedTableSnapshot[] = [];
     while ((await this.transport.roundedProgress(context)) < 100) {
       if (steps.length > 40) throw new Error(`${context}: more than 40 Next step presses without reaching the end`);
       steps.push(await this.nextStep(`${context}, Next step ${steps.length + 1} from Back to the start`));
@@ -244,7 +244,7 @@ export class HashChainsPage {
 const show = (value: unknown) => JSON.stringify(value);
 
 /** Each bucket as a line: `1: 12 → 23`, or `0: (empty)`. */
-export const describeChains = (state: ChainedTableState): string[] =>
+export const describeChains = (state: ChainedTableSnapshot): string[] =>
   state.chains.map((nodes, b) => `${b}: ${nodes.length === 0 ? '(empty)' : nodes.map((n) => n.key).join(' → ')}`);
 
 /** The same lines for chains written out: `chainLines({ 1: [12, 23] })`. */
@@ -252,7 +252,7 @@ export const chainLines = (filled: Record<number, number[]>): string[] =>
   Array.from({ length: 11 }, (_, b) => `${b}: ${(filled[b] ?? []).length === 0 ? '(empty)' : filled[b].join(' → ')}`);
 
 /** The node a marker sits under, as `b#p` (bucket b, position p), 'hidden', or where it is. */
-export const markerUnder = (state: ChainedTableState, marker: 'curr' | 'prev'): string => {
+export const markerUnder = (state: ChainedTableSnapshot, marker: 'curr' | 'prev'): string => {
   const box = state[marker];
   if (!box) return 'hidden';
   const mid = box.x + box.width / 2;
@@ -269,7 +269,7 @@ export const markerUnder = (state: ChainedTableState, marker: 'curr' | 'prev'): 
  * The shown nodes drawn in anything but ink (circle stroke or key text fill), as
  * `b#p (key): stroke …, text …`, with ink read from an unlit bucket's box. [] when every node is ink.
  */
-export const litNodes = (state: ChainedTableState): string[] =>
+export const litNodes = (state: ChainedTableSnapshot): string[] =>
   state.chains.flatMap((nodes, b) =>
     nodes.flatMap((node, p) =>
       node.stroke === state.ink && node.textFill === state.ink
@@ -287,7 +287,7 @@ const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width 
  * far from the bucket as each next node from the one before), one shown arrow between each pair
  * of nodes, and the bucket arrow shown exactly when the chain has nodes.
  */
-export const layoutProblems = (state: ChainedTableState): string[] => {
+export const layoutProblems = (state: ChainedTableSnapshot): string[] => {
   const issues: string[] = [];
   const first = state.buckets[0]?.box;
   state.buckets.forEach((bucket, b) => {
@@ -319,25 +319,25 @@ export const layoutProblems = (state: ChainedTableState): string[] => {
   return issues;
 };
 
-/** The boxes of every bucket and node not in `row`. */
-const otherRows = (state: ChainedTableState, row: number) =>
-  state.buckets.flatMap((bucket, b) => {
-    if (b === row) return [];
-    const parts = bucket.box ? [{ label: `bucket ${b}'s box`, box: bucket.box }] : [];
+/** The boxes of every bucket and node not in `bucket`. */
+const otherRows = (state: ChainedTableSnapshot, bucket: number) =>
+  state.buckets.flatMap((bucketEntry, b) => {
+    if (b === bucket) return [];
+    const parts = bucketEntry.box ? [{ label: `bucket ${b}'s box`, box: bucketEntry.box }] : [];
     return [...parts, ...(state.chains[b] ?? []).map((node, p) => ({ label: `bucket ${b} node ${p} (${node.key})`, box: node.box }))];
   });
 
-/** What row `row`'s shown curr and prev markers and node arrows (a delete's arc included) overlap in other rows. */
-export const overlapProblems = (state: ChainedTableState, row: number): string[] => {
-  const parts = otherRows(state, row);
+/** What bucket `bucket`'s shown curr and prev markers and node arrows (a delete's arc included) overlap in other rows. */
+export const overlapProblems = (state: ChainedTableSnapshot, bucket: number): string[] => {
+  const parts = otherRows(state, bucket);
   const markers = (['curr', 'prev'] as const).flatMap((name) => {
     const box = state[name];
     return box ? parts.filter((part) => overlaps(box, part.box)).map((part) => `${name} marker ${show(box)} overlaps ${part.label} ${show(part.box)}`) : [];
   });
-  const arrows = (state.chainArrows[row] ?? []).flatMap((points, i) =>
+  const arrows = (state.chainArrows[bucket] ?? []).flatMap((points, i) =>
     parts
       .filter((part) => points.some((pt) => overlaps({ ...pt, width: 0.01, height: 0.01 }, part.box)))
-      .map((part) => `bucket ${row} arrow ${i} passes through ${part.label} ${show(part.box)}`),
+      .map((part) => `bucket ${bucket} arrow ${i} passes through ${part.label} ${show(part.box)}`),
   );
   return [...markers, ...arrows];
 };
@@ -353,7 +353,7 @@ export interface ScreenRect {
 }
 
 /** Where the chained table sits on screen at one moment. */
-export interface OnScreen {
+export interface ScreenGeometry {
   /** The stage's visible area: the drawing's box less the top inset (data actions) and right inset (zoom buttons). */
   visible: ScreenRect;
   /** Each shown chain node's circle: its bucket, key and on-screen width. */
@@ -368,8 +368,8 @@ const within = (inner: ScreenRect, outer: ScreenRect) =>
   inner.left >= outer.left - 1 && inner.right <= outer.right + 1 && inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1;
 
 /** Reads the stage (role="application") and the chained table's on-screen boxes. */
-export const readOnScreen = (page: Page): Promise<OnScreen> =>
-  page.getByRole('application').first().evaluate((app): OnScreen => {
+export const readScreenGeometry = (page: Page): Promise<ScreenGeometry> =>
+  page.getByRole('application').first().evaluate((app): ScreenGeometry => {
     const round = (n: number) => Math.round(n * 10) / 10;
     const rect = (el: Element): ScreenRect => {
       const b = el.getBoundingClientRect();
@@ -406,13 +406,13 @@ export const readOnScreen = (page: Page): Promise<OnScreen> =>
   });
 
 /** Waits for the stage's camera and the drawing to stop moving on screen, then returns where things are. */
-export const settledOnScreen = async (page: Page, context: string): Promise<OnScreen> => {
+export const settledScreenGeometry = async (page: Page, context: string): Promise<ScreenGeometry> => {
   let previous = '';
-  let now: OnScreen | undefined;
+  let now: ScreenGeometry | undefined;
   await expect
     .poll(
       async () => {
-        now = await readOnScreen(page);
+        now = await readScreenGeometry(page);
         const text = JSON.stringify(now);
         const still = text === previous;
         previous = text;
@@ -425,7 +425,7 @@ export const settledOnScreen = async (page: Page, context: string): Promise<OnSc
 };
 
 /** What a moment looks like on screen, as text: the narrowest node and where curr is against the stage's visible area. */
-export const describeOnScreen = (shot: OnScreen, minWidth: number): string => {
+export const describeScreenGeometry = (shot: ScreenGeometry, minWidth: number): string => {
   const narrow = shot.nodes.filter((n) => n.width < minWidth);
   const nodes =
     shot.nodes.length === 0
@@ -446,7 +446,7 @@ export const describeOnScreen = (shot: OnScreen, minWidth: number): string => {
 };
 
 /** Whether bucket 0's box is inside the stage's visible area, as text. */
-export const describeBucket0 = (shot: OnScreen): string =>
+export const describeBucket0 = (shot: ScreenGeometry): string =>
   !shot.bucket0
     ? 'bucket 0 not drawn'
     : within(shot.bucket0, shot.visible)
