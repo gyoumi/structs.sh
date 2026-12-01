@@ -226,7 +226,7 @@ type Stop = { label: string; line: number; position: number | null; kind: Kind; 
 const stopsOf = (c: Case): Stop[] => {
   const { steps } = wasmChainRun(START, c.op);
   return steps
-    .flatMap((step) => {
+    .flatMap((step): Omit<Stop, 'line'>[] => {
       const position = 'position' in step ? step.position : null;
       const at = position === null ? '' : ` at position ${position}`;
       if (step.kind === 'unlink')
