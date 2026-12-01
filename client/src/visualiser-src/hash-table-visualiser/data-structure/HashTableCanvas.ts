@@ -24,6 +24,8 @@ export interface BucketPlace {
   y: number;
   labelCx: number;
   labelCy: number;
+  /** The number's font size, when it isn't sorting's index size. */
+  labelFontSize?: string;
 }
 
 /** Bucket `index` in v1's row, where sorting draws bar `index`, with its number under it. */
@@ -95,6 +97,7 @@ export const drawBucket = (
     .text(String(index))
     .attr(textAttributes)
     .attr({ opacity: 1, 'data-hash-index': '' })
+    .attr(place.labelFontSize ? { 'font-size': place.labelFontSize } : {})
     .cx(place.labelCx)
     .cy(place.labelCy);
   return { boxTarget, numberTarget };

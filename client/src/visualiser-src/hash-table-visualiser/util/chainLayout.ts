@@ -1,6 +1,6 @@
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import { actualNodeDiameter } from '@/visualiser-src/common/constants';
-import { nodeWidth } from '@/visualiser-src/common/settings';
+import { nodeWidth, textStyle } from '@/visualiser-src/common/settings';
 import {
   DEFAULT_LIST_ROW,
   ListRow,
@@ -23,10 +23,16 @@ export const bucketCentre = (bucket: number): [number, number] => [
   DEFAULT_LIST_ROW.y + bucket * ROW_GAP,
 ];
 
-/** Where bucket `bucket`'s box and its number, left of the box, are drawn. */
+/** Where bucket `bucket`'s box and its number, left of the box at the node keys' size, are drawn. */
 export const bucketPlace = (bucket: number) => {
   const cy = bucketCentre(bucket)[1];
-  return { x: BUCKET_X, y: cy - nodeWidth / 2, labelCx: BUCKET_X - nodeWidth / 2, labelCy: cy };
+  return {
+    x: BUCKET_X,
+    y: cy - nodeWidth / 2,
+    labelCx: BUCKET_X - nodeWidth / 2,
+    labelCy: cy,
+    labelFontSize: textStyle['font-size'],
+  };
 };
 
 /** The list row chain `bucket` is drawn on: its head is the bucket, so the bucket arrow leaves the box. */
