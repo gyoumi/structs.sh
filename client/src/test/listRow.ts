@@ -96,7 +96,7 @@ export type Step = { label: string; act: (scene: Scene) => void };
 /** How a run places its row: today's producer with setRow never called, or setRow(row). */
 export type RowSetting = { kind: 'unset' } | { kind: 'set'; row: ListRow };
 
-export const UNSET: RowSetting = { kind: 'unset' };
+export const UNSET_ROW: RowSetting = { kind: 'unset' };
 
 export type Entry = { name: string; axis: 'x' | 'y' | 'size'; value: number };
 
@@ -109,16 +109,16 @@ export const pathEntries = (name: string, d: string): Entry[] =>
     value,
   }));
 
-export const shiftOf = (row: ListRow): [number, number] => [row.x, row.y - topOffset];
+export const rowOffset = (row: ListRow): [number, number] => [row.x, row.y - topOffset];
 
 /** A head arrow the caller draws for its own row (straight, from x 52 to 94.5 on the default row). */
 const headPathFor = (setting: RowSetting) => {
-  const [dx, dy] = setting.kind === 'set' ? shiftOf(setting.row) : [0, 0];
+  const [dx, dy] = setting.kind === 'set' ? rowOffset(setting.row) : [0, 0];
   const y = topOffset + dy;
   return `M ${52 + dx},${y} Q ${73.25 + dx},${y} ${94.5 + dx},${y}`;
 };
 
-export const run = (setting: RowSetting, steps: Step[]) => {
+export const runListRow = (setting: RowSetting, steps: Step[]) => {
   freshElements([]);
   drawPointerMarkers();
   const canvas = SVG(getCanvasTarget().canvas) as Svg;

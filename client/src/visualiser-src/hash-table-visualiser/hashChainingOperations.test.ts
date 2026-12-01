@@ -18,12 +18,12 @@ import {
   allChainLayoutProblems,
   allInk,
   arrowOverlaps,
-  bucketArrowStart,
-  bucketCentre,
   chainColours,
   chained,
   chains,
   describeChains,
+  drawnBucketArrowStart,
+  drawnBucketCentre,
   drawnChains,
   drawnNodes,
   expectedNodeCentre,
@@ -31,7 +31,7 @@ import {
   markerOverlaps,
   pictureOfChains,
   setUpChainingEnvironment,
-  strokeName,
+  themeColourName,
   wasmChainRun,
 } from '@/test/hashChains';
 import {
@@ -43,8 +43,8 @@ import {
   runCase,
   stopsOf,
   withBucket,
-  type Case,
-  type Stop,
+  type ChainCase,
+  type ChainStop,
 } from '@/test/hashChainCases';
 import GraphicalHashTable from './data-structure/GraphicalHashTable';
 
@@ -73,7 +73,14 @@ afterEach(() => setCanvasTheme());
  * the operation has settled), and that no other bucket is lit. Fields the plan leaves open at a
  * stop are left out.
  */
-const describeStop = (c: Case, stop: Stop, read: boolean, code: string, line: number | null) => {
+const describeStop = (
+  c: ChainCase,
+  stop: ChainStop,
+  mode: 'actual' | 'expected',
+  code: string,
+  line: number | null
+) => {
+  const read = mode === 'actual';
   const b = bucketOf(c.op.key);
   const isDelete = c.op.kind === 'delete';
   const statement = read
@@ -91,10 +98,10 @@ const describeStop = (c: Case, stop: Stop, read: boolean, code: string, line: nu
   const node = (position: number, want: string) =>
     field(`node ${position}`, want, () => {
       const drawn = drawnNodes(b)[position];
-      return drawn ? strokeName(drawn.stroke) : '<no shown node there>';
+      return drawn ? themeColourName(drawn.stroke) : '<no shown node there>';
     });
   const everyNodeInk = () =>
-    field(`bucket ${b}'s nodes (key: stroke, text)`, show(allInk(c.end[b])), () =>
+    field(`bucket ${b}'s nodes (key: stroke, text)`, show(allInk(c.expectedChains[b])), () =>
       show(chainColours(b))
     );
   switch (stop.kind) {
@@ -124,7 +131,7 @@ const describeStop = (c: Case, stop: Stop, read: boolean, code: string, line: nu
       bucket('danger');
       break;
     case 'unlink':
-      if (stop.half === 2) {
+      if (stop.unlinkPhase === 'free') {
         curr('hidden');
         prev('hidden');
         everyNodeInk();
@@ -133,7 +140,7 @@ const describeStop = (c: Case, stop: Stop, read: boolean, code: string, line: nu
     case 'settle':
       curr('hidden');
       prev('hidden');
-      bucket(stop.after === 'notFound' ? 'danger' : 'accent');
+      bucket(stop.settledKind === 'notFound' ? 'danger' : 'accent');
       everyNodeInk();
       break;
     default:
@@ -159,7 +166,7 @@ describe.each(CASES)('chaining: $label', (c) => {
       `fixture check: wasm step kinds for ${name}`
     ).toEqual(c.kinds);
     expect(describeChains(wasm.chains), `fixture check: wasm chains after ${name}`).toEqual(
-      describeChains(c.end)
+      describeChains(c.expectedChains)
     );
   });
 
@@ -168,11 +175,11 @@ describe.each(CASES)('chaining: $label', (c) => {
     expect(
       hashTable.snapshotState(),
       `${name}: snapshotState() after the call should be { strategy: 'chaining', chains } with the chains after it`
-    ).toEqual(chained(c.end));
+    ).toEqual(chained(c.expectedChains));
     expect(
       hashTable.data,
       `${name}: data should be the keys bucket by bucket, each chain from its start`
-    ).toEqual(c.end.flat());
+    ).toEqual(c.expectedChains.flat());
   });
 
   it('stops once per step (twice for unlink, plus the settle step after found, alreadyPresent, append or notFound), each on the plan’s line, with curr, prev and colours as the plan says', () => {
@@ -190,9 +197,9 @@ describe.each(CASES)('chaining: $label', (c) => {
     ).toBe(stops.length);
     const got = stops.map((stop, i) => {
       controller.seekTime(controller.stepTimes[i]);
-      return describeStop(c, stop, true, controller.code, controller.currentLine);
+      return describeStop(c, stop, 'actual', controller.code, controller.currentLine);
     });
-    const want = stops.map((stop) => describeStop(c, stop, false, '', null));
+    const want = stops.map((stop) => describeStop(c, stop, 'expected', '', null));
     expect(got, `${name}: what each stop shows`).toEqual(want);
   });
 
@@ -217,7 +224,7 @@ describe.each(CASES)('chaining: $label', (c) => {
     expect(
       drawnChains(),
       `${name}: after finish(), each bucket's shown keys in order by x`
-    ).toEqual(describeChains(c.end));
+    ).toEqual(describeChains(c.expectedChains));
     expect(allChainLayoutProblems(), `${name}: after finish(), where the chains are drawn`).toEqual(
       []
     );
@@ -263,7 +270,7 @@ describe.each(CASES)('chaining: $label', (c) => {
     expect(problems, `${name}: bounds and focus of each RunnerInfo`).toEqual([]);
     const stops = stopsOf(c);
     const timestamped = runners.filter((r) => r.isTimestamped);
-    const centre = bucketCentre(b);
+    const centre = drawnBucketCentre(b);
     const focusProblems = stops.flatMap((stop, i) => {
       const { focus } = timestamped[i] ?? {};
       if (stop.kind === 'computeHash' && centre && !contains(focus, centre.x, centre.y))
@@ -323,29 +330,29 @@ describe('chaining: deleting a chain’s head', () => {
       : 'no shown bucket arrow';
 
   it.each([
-    { label: 'delete 0, head of bucket 0’s 0 → 11 → 22', table: START, key: 0 },
-    { label: 'delete 12, head of bucket 1’s 12 → 23 → 34', table: START, key: 12 },
+    { label: 'delete 0, head of bucket 0’s 0 → 11 → 22', startChains: START, key: 0 },
+    { label: 'delete 12, head of bucket 1’s 12 → 23 → 34', startChains: START, key: 12 },
     {
       label: 'delete 9, head of bucket 9’s 9 → 20 → 31',
-      table: chains({ 9: [9, 20, 31] }),
+      startChains: chains({ 9: [9, 20, 31] }),
       key: 9,
     },
   ])(
     '$label: the bucket arrow curves to the next node from where it starts at rest',
-    ({ table, key }) => {
+    ({ startChains, key }) => {
       const b = bucketOf(key);
-      const name = `chains ${pictureOfChains(table)}, delete(${key})`;
+      const name = `chains ${pictureOfChains(startChains)}, delete(${key})`;
       const hashTable = new GraphicalHashTable();
-      hashTable.restoreState(chained(table));
+      hashTable.restoreState(chained(startChains));
       const controller = play(hashTable.delete(key));
       controller.seekTime(0);
-      const rest = bucketArrowStart(b);
+      const rest = drawnBucketArrowStart(b);
       expect(
         controller.stepTimes.length,
         `${name}: stops computeHash, visit at position 0, unlink (relink), unlink (free); stepTimes ${show(controller.stepTimes)}`
       ).toBe(4);
       controller.seekTime(controller.stepTimes[2]);
-      const curved = bucketArrowStart(b);
+      const curved = drawnBucketArrowStart(b);
       const off =
         !rest || !curved || Math.abs(curved.x - rest.x) > 0.5 || Math.abs(curved.y - rest.y) > 0.5;
       expect(

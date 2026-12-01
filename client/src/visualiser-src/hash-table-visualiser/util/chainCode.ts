@@ -52,7 +52,6 @@ export const chainDeleteCodeSnippet = `void delete(HashTable ht, int key) {
     free(curr);
 }`;
 
-/** The C function shown in the code panel for each chaining operation. */
 export const chainSnippetFor = (kind: OpKind): string => {
   switch (kind) {
     case 'insert':
@@ -66,29 +65,20 @@ export const chainSnippetFor = (kind: OpKind): string => {
   }
 };
 
-/** The line `free(curr)` is on, where an unlink's second step stops. */
-export const CHAIN_FREE_LINE = 17;
+export const chainUnlinkLines = (position: number): { relink: number; free: number } => ({
+  relink: position === 0 ? 13 : 15,
+  free: 17,
+});
 
-const byOp = (kind: OpKind, insert: number, search: number, del: number): number => {
-  switch (kind) {
-    case 'insert':
-      return insert;
-    case 'search':
-      return search;
-    case 'delete':
-      return del;
-    default:
-      return kind satisfies never;
-  }
-};
-
-/** The 1-indexed line of `chainSnippetFor(kind)` that `step` runs; for `unlink`, its first step's line. */
-export const chainLineForStep = (kind: OpKind, step: ChainStep): number => {
+export const chainLineForStep = (
+  kind: OpKind,
+  step: Exclude<ChainStep, { kind: 'unlink' }>
+): number => {
   switch (step.kind) {
     case 'computeHash':
       return 2;
     case 'visit':
-      return byOp(kind, 6, 5, 5);
+      return { insert: 6, search: 5, delete: 5 }[kind];
     case 'alreadyPresent':
       return 7;
     case 'found':
@@ -97,8 +87,6 @@ export const chainLineForStep = (kind: OpKind, step: ChainStep): number => {
       return 10;
     case 'append':
       return step.position === 0 ? 14 : 16;
-    case 'unlink':
-      return step.position === 0 ? 13 : 15;
     default:
       return step satisfies never;
   }

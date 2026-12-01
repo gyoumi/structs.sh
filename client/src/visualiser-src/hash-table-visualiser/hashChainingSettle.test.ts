@@ -14,14 +14,14 @@ import {
 } from '@/test/hashChains';
 import {
   CASES,
-  SETTLES,
-  SETTLING,
+  SETTLING_CASES,
+  SETTLING_STEP_KINDS,
   START,
   bucketOf,
   describeOp,
   lastKind,
   runCase,
-  type Case,
+  type ChainCase,
 } from '@/test/hashChainCases';
 
 /**
@@ -42,10 +42,10 @@ beforeEach(() => {
 
 afterEach(() => setCanvasTheme());
 
-const nameOf = (c: Case) => `chains ${pictureOfChains(START)}, ${describeOp(c.op)}`;
+const nameOf = (c: ChainCase) => `chains ${pictureOfChains(START)}, ${describeOp(c.op)}`;
 
 /** Plays the case; `read(i)` seeks to stop i (from the end when negative) and reads the line, bucket colour, chain colours and marker opacities there. */
-const playCase = (c: Case) => {
+const playCase = (c: ChainCase) => {
   const { producer } = runCase(c);
   const controller = play(producer);
   const { stepTimes } = controller;
@@ -65,7 +65,7 @@ const playCase = (c: Case) => {
   return { controller, stepTimes, read };
 };
 
-describe.each(SETTLING)('chaining, the settle step: $label', (c) => {
+describe.each(SETTLING_CASES)('chaining, the settle step: $label', (c) => {
   const name = nameOf(c);
   const b = bucketOf(c.op.key);
   const last = lastKind(c);
@@ -103,7 +103,7 @@ describe.each(SETTLING)('chaining, the settle step: $label', (c) => {
     expect(
       settle.nodes,
       `${name}: at the settle step after ${last}, bucket ${b}'s shown nodes (key: stroke, text) should all be ink`
-    ).toEqual(allInk(c.end[b]));
+    ).toEqual(allInk(c.expectedChains[b]));
   });
 
   it('fades curr and prev to opacity 0', () => {
@@ -154,7 +154,11 @@ describe.each(DELETES_FOUND)('chaining, no settle step: $label', (c) => {
         markers: end.markers,
       },
       `${name}: at the last stop, the line, bucket ${b}'s shown nodes (key: stroke, text) and the #current and #prev markers' opacity`
-    ).toEqual({ line: '17 "free(curr);"', nodes: allInk(c.end[b]), markers: { curr: 0, prev: 0 } });
+    ).toEqual({
+      line: '17 "free(curr);"',
+      nodes: allInk(c.expectedChains[b]),
+      markers: { curr: 0, prev: 0 },
+    });
   });
 });
 
@@ -164,7 +168,7 @@ describe.each(CASES)('chaining, after the last step: $label', (c) => {
     const b = bucketOf(c.op.key);
     const { controller, stepTimes, read } = playCase(c);
     const before = read(-2);
-    const settles = SETTLES.has(lastKind(c));
+    const settles = SETTLING_STEP_KINDS.has(lastKind(c));
     controller.finish();
     expect(
       {
@@ -174,7 +178,7 @@ describe.each(CASES)('chaining, after the last step: $label', (c) => {
       },
       `${name}: after finish(), bucket ${b}'s shown nodes (key: stroke, text), the #current and #prev markers' opacity, and bucket ${b}'s colour (as at the second last of its ${stepTimes.length} stops, line ${before.line} "${before.statement}"; ${settles ? `with ${c.kinds.length + 1} stops, the second last is the ${lastKind(c)} step and the last the settle step` : 'the second last is the first unlink step'})`
     ).toEqual({
-      nodes: allInk(c.end[b]),
+      nodes: allInk(c.expectedChains[b]),
       markers: { curr: 0, prev: 0 },
       bucket: before.bucket,
     });

@@ -1,5 +1,5 @@
 import type { HashSlot } from '@/Services/challenges/challenges';
-import { isChainedState } from '@/visualiser-src/hash-table-visualiser/util/chainedState';
+import { isChainedTableState } from '@/visualiser-src/hash-table-visualiser/util/chainedState';
 import {
   decodeHashTableShare,
   encodeHashTableChains,
@@ -59,7 +59,7 @@ const isHashSlots = (state: unknown): state is HashSlot[] =>
 
 const hashTableShare: TopicShareCodec = {
   encode: (state) => {
-    if (isChainedState(state)) return encodeHashTableChains(state.chains);
+    if (isChainedTableState(state)) return encodeHashTableChains(state.chains);
     return isHashSlots(state) ? encodeHashTableSlots(state) : undefined;
   },
   decode: (segment) => {

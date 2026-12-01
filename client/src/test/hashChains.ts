@@ -5,6 +5,7 @@ import {
 } from '@/Services/challenges/challenges';
 import { actualNodeDiameter } from '@/visualiser-src/common/constants';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
+import type { ChainedTableState } from '@/visualiser-src/hash-table-visualiser/util/chainedState';
 import {
   CURRENT,
   PREV,
@@ -42,13 +43,11 @@ export const setUpChainingEnvironment = () => {
 
 export type Chains = number[][];
 
-export type ChainedState = { strategy: 'chaining'; chains: Chains };
-
 /** 11 chains, empty except for `filled` (bucket → keys from first node to last). */
 export const chains = (filled: Record<number, number[]> = {}): Chains =>
   Array.from({ length: CAPACITY }, (_, b) => [...(filled[b] ?? [])]);
 
-export const chained = (c: Chains): ChainedState => ({ strategy: 'chaining', chains: c });
+export const chained = (c: Chains): ChainedTableState => ({ strategy: 'chaining', chains: c });
 
 /** Each bucket as a line: `1: 12 → 23`, or `0: (empty)`. */
 export const describeChains = (c: Chains): string[] =>
@@ -99,14 +98,14 @@ const round = (n: number) => Math.round(n * 100) / 100;
 export type Point = { x: number; y: number };
 
 /** Bucket b's `[data-hash-box]` centre on the canvas, or null when it has none. */
-export const bucketCentre = (bucket: number): Point | null => {
+export const drawnBucketCentre = (bucket: number): Point | null => {
   const box = boxGeometry(bucket);
   return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null;
 };
 
 /** Where node `position` of bucket b's chain should be centred: (p + 1) · nodePathWidth right of the bucket's centre, level with it. */
 export const expectedNodeCentre = (bucket: number, position: number): Point | null => {
-  const centre = bucketCentre(bucket);
+  const centre = drawnBucketCentre(bucket);
   return centre ? { x: centre.x + (position + 1) * nodePathWidth, y: centre.y } : null;
 };
 
@@ -176,7 +175,7 @@ export const bucketArrowShown = (bucket: number) =>
   drawnIn('data-hash-bucket-arrow', bucket).length > 0;
 
 /** The first point (the `M x,y`) of bucket b's shown bucket arrow, transforms included, or null when none is shown. */
-export const bucketArrowStart = (bucket: number): Point | null => {
+export const drawnBucketArrowStart = (bucket: number): Point | null => {
   const [arrow] = drawnIn('data-hash-bucket-arrow', bucket).map(pathPoints);
   return arrow?.[0] ?? null;
 };
@@ -192,7 +191,7 @@ const fmt = (p: Point | null | undefined) => (p ? `(${round(p.x)}, ${round(p.y)}
  */
 export const chainLayoutProblems = (bucket: number): string[] => {
   const box = boxGeometry(bucket);
-  const centre = bucketCentre(bucket);
+  const centre = drawnBucketCentre(bucket);
   if (!box || !centre)
     return [`bucket ${bucket}: no [data-hash-box] in [data-hash-slot="${bucket}"]`];
   const issues: string[] = [];
@@ -300,10 +299,10 @@ export const markerOpacity = (id: typeof CURRENT | typeof PREV): number | string
 const overlaps = (a: Box, b: Box) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-/** The bucket boxes and node circles' boxes of every bucket but `except`, labelled. */
-export const otherRowParts = (except: number) =>
+/** The bucket boxes and node circles' boxes of every bucket but `bucket`, labelled. */
+export const otherRowParts = (bucket: number) =>
   Array.from({ length: CAPACITY }, (_, b) => b)
-    .filter((b) => b !== except)
+    .filter((b) => b !== bucket)
     .flatMap((b) => {
       const box = boxGeometry(b);
       const parts: { label: string; box: Box }[] = box
@@ -329,7 +328,7 @@ export const otherRowParts = (except: number) =>
     });
 
 /** What the shown curr and prev markers overlap among other rows' buckets and nodes. */
-export const markerOverlaps = (row: number): string[] =>
+export const markerOverlaps = (bucket: number): string[] =>
   (
     [
       ['curr', CURRENT],
@@ -338,7 +337,7 @@ export const markerOverlaps = (row: number): string[] =>
   ).flatMap(([name, id]) => {
     const box = markerBox(id);
     if (!box) return [];
-    return otherRowParts(row)
+    return otherRowParts(bucket)
       .filter((part) => overlaps(box, part.box))
       .map((part) => `${name} marker ${show(box)} overlaps ${part.label} ${show(part.box)}`);
   });
@@ -359,10 +358,10 @@ export const samplePath = (points: Point[]): Point[] => {
   });
 };
 
-/** Which other rows' buckets and nodes the shown arrows of bucket `row` (an arc included) pass through. */
-export const arrowOverlaps = (row: number): string[] => {
-  const parts = otherRowParts(row);
-  return drawnChainArrows(row).flatMap((points, i) => {
+/** Which other rows' buckets and nodes the shown arrows of `bucket` (an arc included) pass through. */
+export const arrowOverlaps = (bucket: number): string[] => {
+  const parts = otherRowParts(bucket);
+  return drawnChainArrows(bucket).flatMap((points, i) => {
     const curve = samplePath(points);
     return parts
       .filter((part) =>
@@ -370,7 +369,7 @@ export const arrowOverlaps = (row: number): string[] => {
       )
       .map(
         (part) =>
-          `bucket ${row} arrow ${i} (points ${show(points.map((pt) => [round(pt.x), round(pt.y)]))}) passes through ${part.label} ${show(part.box)}`
+          `bucket ${bucket} arrow ${i} (points ${show(points.map((pt) => [round(pt.x), round(pt.y)]))}) passes through ${part.label} ${show(part.box)}`
       );
   });
 };
@@ -378,16 +377,17 @@ export const arrowOverlaps = (row: number): string[] => {
 // ---------------------------------------------------------------------------------------------
 // Colours
 
-/** A node's stroke as a canvasTheme name: ink, accent or danger, or the colour itself. */
-export const strokeName = (stroke: string): string => {
+/** A colour as a canvasTheme name: ink, accent or danger, or the colour itself. */
+export const themeColourName = (colour: string): string => {
   const names = ['ink', 'accent', 'danger', 'compare'] as const;
-  return names.find((name) => normaliseColour(canvasTheme[name]) === stroke) ?? stroke;
+  return names.find((name) => normaliseColour(canvasTheme[name]) === colour) ?? colour;
 };
 
 /** Bucket b's shown nodes, left to right, as `key: stroke <name>, text <name>` in canvasTheme names. */
 export const chainColours = (bucket: number): string[] =>
   drawnNodes(bucket).map(
-    (node) => `${node.key}: stroke ${strokeName(node.stroke)}, text ${strokeName(node.textFill)}`
+    (node) =>
+      `${node.key}: stroke ${themeColourName(node.stroke)}, text ${themeColourName(node.textFill)}`
   );
 
 /** What chainColours shows for `keys` when every node is back to ink. */

@@ -1,4 +1,4 @@
-import type { HashOp } from '@/Services/challenges/challenges';
+import type { ChainStep, HashOp } from '@/Services/challenges/challenges';
 import GraphicalHashTable from '@/visualiser-src/hash-table-visualiser/data-structure/GraphicalHashTable';
 import { chained, chains, wasmChainRun, type Chains } from './hashChains';
 
@@ -40,35 +40,28 @@ export const STATEMENTS: Record<HashOp['kind'], Record<number, string>> = {
   },
 };
 
-export type Kind =
-  | 'computeHash'
-  | 'visit'
-  | 'append'
-  | 'alreadyPresent'
-  | 'found'
-  | 'notFound'
-  | 'unlink';
+export type ChainStepKind = ChainStep['kind'];
 
 /** The ChainStep kinds an operation can end at that the settle step follows. */
-export const SETTLES: ReadonlySet<Kind> = new Set([
+export const SETTLING_STEP_KINDS: ReadonlySet<ChainStepKind> = new Set([
   'found',
   'alreadyPresent',
   'append',
   'notFound',
 ]);
 
-export type Case = {
+export type ChainCase = {
   label: string;
   op: HashOp;
   /** The ChainStep kinds the wasm should log (a fixture check). */
-  kinds: Kind[];
+  kinds: ChainStepKind[];
   /**
    * The line each stop highlights: one per step, two for unlink, and the settle step after
    * found, alreadyPresent, append or notFound, on the line of the step before it.
    */
   lines: number[];
   /** The chains after the operation. */
-  end: Chains;
+  expectedChains: Chains;
 };
 
 const ins = (key: number): HashOp => ({ kind: 'insert', key });
@@ -79,164 +72,173 @@ export const withBucket = (bucket: number, keys: number[]) =>
 
 const V = 'visit' as const;
 
-export const CASES: Case[] = [
+export const CASES: ChainCase[] = [
   {
     label: 'insert 7 into the empty bucket 7',
     op: ins(7),
     kinds: ['computeHash', 'append'],
     lines: [2, 14, 14],
-    end: withBucket(7, [7]),
+    expectedChains: withBucket(7, [7]),
   },
   {
     label: 'insert 27 appends to bucket 5’s one node',
     op: ins(27),
     kinds: ['computeHash', V, 'append'],
     lines: [2, 6, 16, 16],
-    end: withBucket(5, [16, 27]),
+    expectedChains: withBucket(5, [16, 27]),
   },
   {
     label: 'insert 45 appends to bucket 1’s three nodes',
     op: ins(45),
     kinds: ['computeHash', V, V, V, 'append'],
     lines: [2, 6, 6, 6, 16, 16],
-    end: withBucket(1, [12, 23, 34, 45]),
+    expectedChains: withBucket(1, [12, 23, 34, 45]),
   },
   {
     label: 'insert 12, already bucket 1’s first node',
     op: ins(12),
     kinds: ['computeHash', V, 'alreadyPresent'],
     lines: [2, 6, 7, 7],
-    end: START,
+    expectedChains: START,
   },
   {
     label: 'insert 34, already bucket 1’s last node',
     op: ins(34),
     kinds: ['computeHash', V, V, V, 'alreadyPresent'],
     lines: [2, 6, 6, 6, 7, 7],
-    end: START,
+    expectedChains: START,
   },
   {
     label: 'search 12 found at bucket 1’s first node',
     op: find(12),
     kinds: ['computeHash', V, 'found'],
     lines: [2, 5, 6, 6],
-    end: START,
+    expectedChains: START,
   },
   {
     label: 'search 23 found at bucket 1’s middle node',
     op: find(23),
     kinds: ['computeHash', V, V, 'found'],
     lines: [2, 5, 5, 6, 6],
-    end: START,
+    expectedChains: START,
   },
   {
     label: 'search 34 found at bucket 1’s last node',
     op: find(34),
     kinds: ['computeHash', V, V, V, 'found'],
     lines: [2, 5, 5, 5, 6, 6],
-    end: START,
+    expectedChains: START,
   },
   {
     label: 'search 9 misses at the empty bucket 9',
     op: find(9),
     kinds: ['computeHash', 'notFound'],
     lines: [2, 10, 10],
-    end: START,
+    expectedChains: START,
   },
   {
     label: 'search 56 walks bucket 1 to its end and misses',
     op: find(56),
     kinds: ['computeHash', V, V, V, 'notFound'],
     lines: [2, 5, 5, 5, 10, 10],
-    end: START,
+    expectedChains: START,
   },
   {
     label: 'delete 17, bucket 6’s only node',
     op: del(17),
     kinds: ['computeHash', V, 'unlink'],
     lines: [2, 5, 13, 17],
-    end: withBucket(6, []),
+    expectedChains: withBucket(6, []),
   },
   {
     label: 'delete 12, the first of bucket 1’s three',
     op: del(12),
     kinds: ['computeHash', V, 'unlink'],
     lines: [2, 5, 13, 17],
-    end: withBucket(1, [23, 34]),
+    expectedChains: withBucket(1, [23, 34]),
   },
   {
     label: 'delete 23, bucket 1’s middle node',
     op: del(23),
     kinds: ['computeHash', V, V, 'unlink'],
     lines: [2, 5, 5, 15, 17],
-    end: withBucket(1, [12, 34]),
+    expectedChains: withBucket(1, [12, 34]),
   },
   {
     label: 'delete 34, bucket 1’s last node',
     op: del(34),
     kinds: ['computeHash', V, V, V, 'unlink'],
     lines: [2, 5, 5, 5, 15, 17],
-    end: withBucket(1, [12, 23]),
+    expectedChains: withBucket(1, [12, 23]),
   },
   {
     label: 'delete 67 walks bucket 1 to its end and misses',
     op: del(67),
     kinds: ['computeHash', V, V, V, 'notFound'],
     lines: [2, 5, 5, 5, 10, 10],
-    end: START,
+    expectedChains: START,
   },
   {
     label: 'delete 10 misses at the empty bucket 10',
     op: del(10),
     kinds: ['computeHash', 'notFound'],
     lines: [2, 10, 10],
-    end: START,
+    expectedChains: START,
   },
 ];
 
 /** The ChainStep kind a case ends at. */
-export const lastKind = (c: Case): Kind => c.kinds[c.kinds.length - 1];
+export const lastKind = (c: ChainCase): ChainStepKind => c.kinds[c.kinds.length - 1];
 
 /** The cases that end with a settle step. */
-export const SETTLING = CASES.filter((c) => SETTLES.has(lastKind(c)));
+export const SETTLING_CASES = CASES.filter((c) => SETTLING_STEP_KINDS.has(lastKind(c)));
 
 export const bucketOf = (key: number) => key % 11;
 
-export type Stop = {
-  label: string;
-  line: number;
-  position: number | null;
-  kind: Kind | 'settle';
-  half?: 1 | 2;
-  /** For the settle step: the ChainStep it follows. */
-  after?: Kind;
-};
+type ChainStopBody =
+  | { kind: Exclude<ChainStepKind, 'unlink'>; position: number | null }
+  | { kind: 'unlink'; position: number | null; unlinkPhase: 'relink' | 'free' }
+  | { kind: 'settle'; position: null; settledKind: ChainStepKind };
+
+type ChainStopWithoutLine = ChainStopBody & { label: string };
+
+export type ChainStop = ChainStopWithoutLine & { line: number };
 
 /**
  * The stops a case should make, in order: one per wasm step, two for unlink, and the settle step
  * after found, alreadyPresent, append or notFound.
  */
-export const stopsOf = (c: Case): Stop[] => {
+export const stopsOf = (c: ChainCase): ChainStop[] => {
   const { steps } = wasmChainRun(START, c.op);
-  const stops = steps.flatMap((step): Omit<Stop, 'line'>[] => {
+  const stops = steps.flatMap((step): ChainStopWithoutLine[] => {
     const position = 'position' in step ? step.position : null;
     const at = position === null ? '' : ` at position ${position}`;
     if (step.kind === 'unlink')
       return [
-        { label: `unlink${at} (relink)`, kind: step.kind, position, half: 1 as const },
-        { label: `unlink${at} (free)`, kind: step.kind, position, half: 2 as const },
+        {
+          label: `unlink${at} (relink)`,
+          kind: step.kind,
+          position,
+          unlinkPhase: 'relink',
+        },
+        { label: `unlink${at} (free)`, kind: step.kind, position, unlinkPhase: 'free' },
       ];
     return [{ label: `${step.kind}${at}`, kind: step.kind, position }];
   });
   const last = steps[steps.length - 1]?.kind;
-  if (last && SETTLES.has(last))
-    stops.push({ label: `settle (after ${last})`, kind: 'settle', position: null, after: last });
-  return stops.map((stop, i) => ({ ...stop, line: c.lines[i] }));
+  if (last && SETTLING_STEP_KINDS.has(last))
+    stops.push({
+      label: `settle (after ${last})`,
+      kind: 'settle',
+      position: null,
+      settledKind: last,
+    });
+  return stops.map((stop, i): ChainStop => ({ ...stop, line: c.lines[i] }));
 };
 
 export const describeOp = ({ kind, key }: HashOp) => `${kind}(${key})`;
 
-export const runCase = (c: Case) => {
+export const runCase = (c: ChainCase) => {
   const hashTable = new GraphicalHashTable();
   hashTable.restoreState(chained(START));
   const producer = hashTable[c.op.kind](c.op.key);

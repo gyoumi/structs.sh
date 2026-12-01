@@ -38,10 +38,7 @@ const CASES = [
 
 describe('encodeHashTableChains', () => {
   it.each(CASES)('writes $label as $segment', ({ c, segment }) => {
-    const encoded =
-      typeof encodeHashTableChains === 'function'
-        ? encodeHashTableChains(c)
-        : '<encodeHashTableChains is not exported>';
+    const encoded = encodeHashTableChains(c);
     expect(
       encoded,
       `encodeHashTableChains(${show(c)}): 'c', then each bucket's keys as two digits, buckets joined by '-'`
@@ -58,10 +55,7 @@ describe('decodeHashTableShare reads a c segment', () => {
   });
 
   it.each(CASES)('round trips $label through encode then decode', ({ c }) => {
-    const encoded =
-      typeof encodeHashTableChains === 'function'
-        ? encodeHashTableChains(c)
-        : '<encodeHashTableChains is not exported>';
+    const encoded = encodeHashTableChains(c);
     expect(
       decodeHashTableShare(encoded),
       `decodeHashTableShare(encodeHashTableChains(${show(c)}) = '${encoded}')`

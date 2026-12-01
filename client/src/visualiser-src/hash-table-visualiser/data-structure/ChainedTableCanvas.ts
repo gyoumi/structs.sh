@@ -4,17 +4,15 @@ import GraphicalLinkedListNode from '@/visualiser-src/linked-list-visualiser/dat
 import { drawPointerMarkers } from '@/visualiser-src/linked-list-visualiser/data-structure/pointerMarkers';
 import { nodePathWidth } from '@/visualiser-src/linked-list-visualiser/util/constants';
 import { getPointerPath } from '@/visualiser-src/linked-list-visualiser/util/util';
-import { bucketPlace, chainNodeCentre, chainRow } from '../util/chainLayout';
+import { chainedBucketLayout, chainNodeCentre, chainRow } from '../util/chainLayout';
 import { drawBucket, HashBucket } from './HashTableCanvas';
 
-/** The drawn chained table: a bucket, the arrow from it and the chain's nodes, per bucket. */
 export interface ChainedTableView {
   buckets: HashBucket[];
   bucketArrows: Path[];
   chains: GraphicalLinkedListNode[][];
 }
 
-/** A linked list node for a key of chain `bucket`, hidden, marked so the chain's parts can be told apart. */
 export const newChainNode = (key: number, bucket: number): GraphicalLinkedListNode => {
   const node = GraphicalLinkedListNode.from(key, chainRow(bucket));
   node.boxTarget.attr('data-hash-chain-node', String(bucket));
@@ -38,19 +36,18 @@ const drawChain = (keys: readonly number[], bucket: number): GraphicalLinkedList
   return nodes;
 };
 
-/** Clears the canvas and draws `chains` as a still table: buckets in a column, each chain running right. */
 export const drawChainedTable = (chains: readonly (readonly number[])[]): ChainedTableView => {
   const canvas = SVG(getCanvasTarget().canvas) as Svg;
   canvas.clear();
   const buckets = chains.map((_, bucket) =>
-    drawBucket(canvas, { kind: 'empty' }, bucket, bucketPlace(bucket))
+    drawBucket(canvas, { kind: 'empty' }, bucket, chainedBucketLayout(bucket))
   );
   const bucketArrows = chains.map((chain, bucket) =>
-    GraphicalLinkedListNode.newArrow(chainRow(bucket))
+    GraphicalLinkedListNode.newHeadArrow(chainRow(bucket))
       .attr('data-hash-bucket-arrow', String(bucket))
       .opacity(chain.length > 0 ? 1 : 0)
   );
-  const drawn = chains.map((chain, bucket) => drawChain(chain, bucket));
+  const drawnChains = chains.map((chain, bucket) => drawChain(chain, bucket));
   drawPointerMarkers();
-  return { buckets, bucketArrows, chains: drawn };
+  return { buckets, bucketArrows, chains: drawnChains };
 };

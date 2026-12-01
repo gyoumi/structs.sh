@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { nodeDiameter } from '@/visualiser-src/common/constants';
-import * as stageBounds from './stageBounds';
-import { fitView, type FitOptions, type View } from './stageBounds';
+import { fitView, MIN_READABLE_SCALE, type FitOptions, type View } from './stageBounds';
 
 /**
  * fitView at a smallest scale (docs/hash-table-v2.md, step 1c, "The stage follows the active
@@ -18,18 +17,18 @@ const show = (value: unknown) => JSON.stringify(value);
 
 const VIEWPORT = { width: 1000, height: 800 };
 const UNFITTED: View = { status: 'unfitted' };
-const MIN = 0.5;
+const MIN_SCALE = 0.5;
 
 const options = (extra: Partial<FitOptions> = {}): FitOptions => ({
   mode: 'always',
   transition: 'instant',
   insetTop: 0,
   insetRight: 0,
-  minScale: MIN,
+  minScale: MIN_SCALE,
   ...extra,
 });
 
-const fitted = (x: number, y: number, scale = MIN): View => ({
+const fitted = (x: number, y: number, scale = MIN_SCALE): View => ({
   status: 'fitted',
   x,
   y,
@@ -37,10 +36,10 @@ const fitted = (x: number, y: number, scale = MIN): View => ({
   transition: 'instant',
 });
 
-const node = (x: number, y: number) => ({ x, y, width: 52, height: 52 });
+const focusBox = (x: number, y: number) => ({ x, y, width: 52, height: 52 });
 
 /** x, y and scale rounded to 0.01, for comparing whole views. */
-const where = (view: View) =>
+const roundedView = (view: View) =>
   view.status === 'fitted'
     ? {
         x: Math.round(view.x * 100) / 100,
@@ -51,7 +50,6 @@ const where = (view: View) =>
 
 describe('MIN_READABLE_SCALE', () => {
   it('is 24.33 / nodeDiameter: a node as wide as in a 6-node list on a 390px phone', () => {
-    const { MIN_READABLE_SCALE } = stageBounds as unknown as { MIN_READABLE_SCALE?: number };
     expect(
       MIN_READABLE_SCALE,
       `stageBounds.MIN_READABLE_SCALE should be exported as 24.33 / nodeDiameter (${24.33 / nodeDiameter})`
@@ -70,12 +68,12 @@ describe('fitView: a drawing that fits at or above minScale', () => {
     const withMin = fitView(UNFITTED, box, VIEWPORT, options());
     const without = fitView(UNFITTED, box, VIEWPORT, options({ minScale: 0 }));
     expect(
-      where(withMin),
+      roundedView(withMin),
       `fitView(unfitted, ${show(box)}, 1000 × 800, minScale 0.5) should equal the fit with no minScale`
-    ).toEqual(where(without));
+    ).toEqual(roundedView(without));
     expect(
-      withMin.status === 'fitted' && withMin.scale >= MIN,
-      `fitView(${show(box)}) scale ${show(where(withMin))} should be at least minScale`
+      withMin.status === 'fitted' && withMin.scale >= MIN_SCALE,
+      `fitView(${show(box)}) scale ${show(roundedView(withMin))} should be at least minScale`
     ).toBe(true);
   });
 });
@@ -89,7 +87,7 @@ describe('fitView: a wide, short drawing pans sideways (as before)', () => {
   const cases: {
     label: string;
     prev: View;
-    focus?: ReturnType<typeof node>;
+    focus?: ReturnType<typeof focusBox>;
     want: { x: number; y: number };
   }[] = [
     {
@@ -100,31 +98,31 @@ describe('fitView: a wide, short drawing pans sideways (as before)', () => {
     {
       label: 'a focus at x 2000, not fitted yet: focus centred',
       prev: UNFITTED,
-      focus: node(2000, 100),
+      focus: focusBox(2000, 100),
       want: { x: -513, y: 275 },
     },
     {
       label: 'a focus near the right end: stops at the right end',
       prev: UNFITTED,
-      focus: node(4000, 100),
+      focus: focusBox(4000, 100),
       want: { x: -1100, y: 275 },
     },
     {
       label: 'a focus near the left end: stops at the left end',
       prev: UNFITTED,
-      focus: node(120, 100),
+      focus: focusBox(120, 100),
       want: { x: 0, y: 275 },
     },
     {
       label: 'a focus still in view: stays put',
       prev: fitted(-513, 275),
-      focus: node(2200, 100),
+      focus: focusBox(2200, 100),
       want: { x: -513, y: 275 },
     },
     {
       label: 'a focus leaving the right edge: centred on it',
       prev: fitted(-513, 275),
-      focus: node(3000, 100),
+      focus: focusBox(3000, 100),
       want: { x: -1013, y: 275 },
     },
     {
@@ -136,9 +134,9 @@ describe('fitView: a wide, short drawing pans sideways (as before)', () => {
   it.each(cases)('$label', ({ prev, focus, want }) => {
     const view = fitView(prev, WIDE, VIEWPORT, options({ focus }));
     expect(
-      where(view),
+      roundedView(view),
       `fitView(${show(prev)}, ${show(WIDE)}, 1000 × 800, minScale 0.5, focus ${show(focus ?? null)})`
-    ).toEqual({ ...want, scale: MIN });
+    ).toEqual({ ...want, scale: MIN_SCALE });
   });
 });
 
@@ -154,7 +152,7 @@ describe('fitView: a tall, narrow drawing pans up and down', () => {
   const cases: {
     label: string;
     prev: View;
-    focus?: ReturnType<typeof node>;
+    focus?: ReturnType<typeof focusBox>;
     want: { x: number; y: number };
   }[] = [
     {
@@ -165,43 +163,43 @@ describe('fitView: a tall, narrow drawing pans up and down', () => {
     {
       label: 'a focus at y 1500, not fitted yet: focus centred',
       prev: UNFITTED,
-      focus: node(20, 1500),
+      focus: focusBox(20, 1500),
       want: { x: 40, y: -313 },
     },
     {
       label: 'a focus near the bottom end: stops at the bottom end',
       prev: UNFITTED,
-      focus: node(20, 3000),
+      focus: focusBox(20, 3000),
       want: { x: 40, y: -776 },
     },
     {
       label: 'a focus near the top end: stops at the top end',
       prev: UNFITTED,
-      focus: node(20, 40),
+      focus: focusBox(20, 40),
       want: { x: 40, y: 136 },
     },
     {
       label: 'a focus still in view: stays put',
       prev: fitted(40, -313),
-      focus: node(20, 1700),
+      focus: focusBox(20, 1700),
       want: { x: 40, y: -313 },
     },
     {
       label: 'a focus leaving the bottom edge: centred on it',
       prev: fitted(40, -313),
-      focus: node(20, 2400),
+      focus: focusBox(20, 2400),
       want: { x: 40, y: -763 },
     },
     {
       label: 'a focus above the top edge: centred on it',
       prev: fitted(40, -763),
-      focus: node(20, 1500),
+      focus: focusBox(20, 1500),
       want: { x: 40, y: -313 },
     },
     {
       label: 'a focus in view at another scale: centred on it',
       prev: fitted(40, 0, 0.3),
-      focus: node(20, 1500),
+      focus: focusBox(20, 1500),
       want: { x: 40, y: -313 },
     },
     {
@@ -213,9 +211,9 @@ describe('fitView: a tall, narrow drawing pans up and down', () => {
   it.each(cases)('$label', ({ prev, focus, want }) => {
     const view = fitView(prev, TALL, VIEWPORT, options({ ...INSET, focus }));
     expect(
-      where(view),
+      roundedView(view),
       `fitView(${show(prev)}, ${show(TALL)}, 1000 × 800 with insetTop 100, minScale 0.5, focus ${show(focus ?? null)})`
-    ).toEqual({ ...want, scale: MIN });
+    ).toEqual({ ...want, scale: MIN_SCALE });
   });
 });
 
@@ -231,20 +229,20 @@ describe('fitView: a drawing too big both ways pans both ways', () => {
     },
     {
       label: 'a focus at the far corner: stops at the bottom-right ends',
-      focus: node(2500, 2500),
+      focus: focusBox(2500, 2500),
       want: { x: -550, y: -756 },
     },
     {
       label: 'a focus in the middle: centred on it',
-      focus: node(1500, 1500),
+      focus: focusBox(1500, 1500),
       want: { x: -263, y: -363 },
     },
   ])('$label', ({ focus, want }) => {
     const view = fitView(UNFITTED, BIG, VIEWPORT, options({ focus }));
     expect(
-      where(view),
+      roundedView(view),
       `fitView(unfitted, ${show(BIG)}, 1000 × 800, minScale 0.5, focus ${show(focus ?? null)})`
-    ).toEqual({ ...want, scale: MIN });
+    ).toEqual({ ...want, scale: MIN_SCALE });
   });
 
   it('moves smoothly from a fitted view when asked to, and at once from an unfitted one', () => {
@@ -252,13 +250,13 @@ describe('fitView: a drawing too big both ways pans both ways', () => {
       fitted(50, 56),
       BIG,
       VIEWPORT,
-      options({ transition: 'smooth', focus: node(2500, 2500) })
+      options({ transition: 'smooth', focus: focusBox(2500, 2500) })
     );
     const first = fitView(
       UNFITTED,
       BIG,
       VIEWPORT,
-      options({ transition: 'smooth', focus: node(2500, 2500) })
+      options({ transition: 'smooth', focus: focusBox(2500, 2500) })
     );
     expect(
       [

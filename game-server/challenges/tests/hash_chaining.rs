@@ -96,7 +96,7 @@ fn describe(step: &ChainStep) -> String {
 
 /// Runs every case (see the format at the top of the file): the step-log rules, the exact step
 /// log, `visits`, and the returned chains.
-fn cases(list: &[&str]) {
+fn run_cases(list: &[&str]) {
     for case in list {
         let fields: Vec<&str> = case.split(" | ").collect();
         let [op_spec, capacity, before, walked, end, after] = fields[..] else {
@@ -125,29 +125,29 @@ fn check(
     before: &[Vec<i32>],
     (kind, key): (&str, i32),
     want: &[String],
-    n: usize,
+    expected_visits: usize,
     after: &[Vec<i32>],
 ) {
-    let m = before.len();
+    let capacity = before.len();
     let ctx = format!(
-        "run(capacity {m}, chains {}, {kind} {{ key: {key} }})",
+        "run(capacity {capacity}, chains {}, {kind} {{ key: {key} }})",
         show(before)
     );
-    let result = match run(m, before, op(kind, key)) {
+    let result = match run(capacity, before, op(kind, key)) {
         Ok(result) => result,
         Err(e) => panic!("{ctx}: expected Ok, got Err({e:?})"),
     };
     let got: Vec<String> = result.steps.iter().map(describe).collect();
     let (want_log, got_log) = (want.join("\n  "), got.join("\n  "));
-    rules(&ctx, before, key, &result, &got_log);
+    assert_log_rules(&ctx, before, key, &result, &got_log);
     assert_eq!(
         got, want,
         "{ctx}: wrong step log ({LEGEND})\nexpected:\n  {want_log}\nactual:\n  {got_log}"
     );
     let visits = result.visits as usize;
     assert_eq!(
-        visits, n,
-        "{ctx}: ChainRunResult.visits should be {n} (the Visit steps expected), got {visits}"
+        visits, expected_visits,
+        "{ctx}: ChainRunResult.visits should be {expected_visits} (the Visit steps expected), got {visits}"
     );
     let (want, actual) = (show(after), show(&result.chains));
     assert_eq!(
@@ -157,11 +157,11 @@ fn check(
 }
 
 /// The rules every log follows, checked apart from the exact log so a failure says which broke.
-fn rules(ctx: &str, before: &[Vec<i32>], key: i32, result: &ChainRunResult, log: &str) {
-    let m = before.len();
-    let b = i128::from(key).rem_euclid(m as i128) as usize;
+fn assert_log_rules(ctx: &str, before: &[Vec<i32>], key: i32, result: &ChainRunResult, log: &str) {
+    let capacity = before.len();
+    let b = i128::from(key).rem_euclid(capacity as i128) as usize;
     let mut problems = Vec::new();
-    let first = hash(key, m, b);
+    let first = hash(key, capacity, b);
     if result.steps.first().map(describe).as_deref() != Some(first.as_str()) {
         problems.push(format!(
             "the first step should be {first} (key rem_euclid capacity)"
@@ -198,13 +198,13 @@ fn rules(ctx: &str, before: &[Vec<i32>], key: i32, result: &ChainRunResult, log:
     if result.steps.len() != count + 2 {
         problems.push("the log should be ComputeHash, only Visit steps, then one last step".into());
     }
-    let last =
+    let is_terminal =
         |s: &ChainStep| !matches!(s, ChainStep::ComputeHash { .. } | ChainStep::Visit { .. });
-    let lasts = result.steps.iter().filter(|s| last(s)).count();
-    if lasts != 1 || !result.steps.last().is_some_and(last) {
+    let terminal_count = result.steps.iter().filter(|s| is_terminal(s)).count();
+    if terminal_count != 1 || !result.steps.last().is_some_and(is_terminal) {
         problems.push(format!(
             "the log should end with exactly one Append, AlreadyPresent, Found, NotFound or \
-             Unlink step, found {lasts}"
+             Unlink step, found {terminal_count}"
         ));
     }
     let problems = problems.join("\n  - ");
@@ -216,7 +216,7 @@ fn rules(ctx: &str, before: &[Vec<i32>], key: i32, result: &ChainRunResult, log:
 
 #[test]
 fn insert_into_an_empty_chain_appends_at_position_0_without_visiting() {
-    cases(&[
+    run_cases(&[
         "Insert 23 | 11 | - | 1: | Append 23 at bucket 1 position 0 | 1: 23",
         // Other buckets are left alone.
         "Insert 16 | 11 | 1: 12 23; 4: 15 | 5: | Append 16 at bucket 5 position 0 | 1: 12 23; 4: 15; 5: 16",
@@ -226,7 +226,7 @@ fn insert_into_an_empty_chain_appends_at_position_0_without_visiting() {
 
 #[test]
 fn insert_of_a_new_key_visits_every_node_and_appends_at_the_old_length() {
-    cases(&[
+    run_cases(&[
         "Insert 34 | 11 | 1: 12 23 | 1: 12 23 | Append 34 at bucket 1 position 2 | 1: 12 23 34",
         "Insert 67 | 11 | 1: 12 23 34 45 56; 3: 3 | 1: 12 23 34 45 56 | Append 67 at bucket 1 position 5 | 1: 12 23 34 45 56 67; 3: 3",
         // The longest chain keys 0 to 99 can make: 0, 11, ..., 99 all hash to 0.
@@ -238,7 +238,7 @@ fn insert_of_a_new_key_visits_every_node_and_appends_at_the_old_length() {
 
 #[test]
 fn insert_of_a_key_already_present_stops_there_and_changes_nothing() {
-    cases(&[
+    run_cases(&[
         "Insert 12 | 11 | 1: 12 23 34; 2: 13 | 1: 12 | AlreadyPresent 12 at bucket 1 position 0 | =",
         "Insert 23 | 11 | 1: 12 23 34; 2: 13 | 1: 12 23 | AlreadyPresent 23 at bucket 1 position 1 | =",
         "Insert 34 | 11 | 1: 12 23 34; 2: 13 | 1: 12 23 34 | AlreadyPresent 34 at bucket 1 position 2 | =",
@@ -248,7 +248,7 @@ fn insert_of_a_key_already_present_stops_there_and_changes_nothing() {
 
 #[test]
 fn search_found_stops_at_the_node_holding_the_key() {
-    cases(&[
+    run_cases(&[
         "Search 12 | 11 | 1: 12 23 34; 6: 17 | 1: 12 | Found 12 at bucket 1 position 0 | =",
         "Search 23 | 11 | 1: 12 23 34; 6: 17 | 1: 12 23 | Found 23 at bucket 1 position 1 | =",
         "Search 34 | 11 | 1: 12 23 34; 6: 17 | 1: 12 23 34 | Found 34 at bucket 1 position 2 | =",
@@ -259,7 +259,7 @@ fn search_found_stops_at_the_node_holding_the_key() {
 
 #[test]
 fn search_not_found_walks_the_whole_chain() {
-    cases(&[
+    run_cases(&[
         "Search 23 | 11 | - | 1: | NotFound 23 in bucket 1 | =",
         // Bucket 4 is empty even though other buckets are not.
         "Search 15 | 11 | 1: 12 23; 5: 16 | 4: | NotFound 15 in bucket 4 | =",
@@ -271,7 +271,7 @@ fn search_not_found_walks_the_whole_chain() {
 
 #[test]
 fn delete_unlinks_the_node_and_the_chain_closes_up() {
-    cases(&[
+    run_cases(&[
         "Delete 12 | 11 | 1: 12 23 34; 2: 13; 10: 21 | 1: 12 | Unlink 12 at bucket 1 position 0 | 1: 23 34; 2: 13; 10: 21",
         "Delete 23 | 11 | 1: 12 23 34; 2: 13; 10: 21 | 1: 12 23 | Unlink 23 at bucket 1 position 1 | 1: 12 34; 2: 13; 10: 21",
         "Delete 34 | 11 | 1: 12 23 34; 2: 13; 10: 21 | 1: 12 23 34 | Unlink 34 at bucket 1 position 2 | 1: 12 23; 2: 13; 10: 21",
@@ -284,7 +284,7 @@ fn delete_unlinks_the_node_and_the_chain_closes_up() {
 
 #[test]
 fn delete_not_found_walks_the_whole_chain_and_changes_nothing() {
-    cases(&[
+    run_cases(&[
         "Delete 9 | 11 | - | 9: | NotFound 9 in bucket 9 | =",
         "Delete 20 | 11 | 1: 12; 9: 31 | 9: 31 | NotFound 20 in bucket 9 | =",
         "Delete 45 | 11 | 1: 12 23 34; 2: 13 | 1: 12 23 34 | NotFound 45 in bucket 1 | =",
@@ -293,7 +293,7 @@ fn delete_not_found_walks_the_whole_chain_and_changes_nothing() {
 
 #[test]
 fn negative_and_extreme_keys_hash_with_rem_euclid() {
-    cases(&[
+    run_cases(&[
         // -1 and -12 both hash to 10.
         "Insert -1 | 11 | - | 10: | Append -1 at bucket 10 position 0 | 10: -1",
         "Insert -12 | 11 | 10: -1 | 10: -1 | Append -12 at bucket 10 position 1 | 10: -1 -12",
@@ -310,7 +310,7 @@ fn negative_and_extreme_keys_hash_with_rem_euclid() {
 
 #[test]
 fn capacity_other_than_11_is_honoured() {
-    cases(&[
+    run_cases(&[
         // Capacity 7: 15 hashes to 1, so it collides with 1 and 8.
         "Insert 15 | 7 | 1: 1 8; 4: 11 | 1: 1 8 | Append 15 at bucket 1 position 2 | 1: 1 8 15; 4: 11",
         "Delete 8 | 7 | 1: 1 8 15 | 1: 1 8 | Unlink 8 at bucket 1 position 1 | 1: 1 15",
@@ -325,7 +325,7 @@ fn capacity_other_than_11_is_honoured() {
 
 #[test]
 fn input_is_not_checked_for_misplaced_or_duplicate_keys() {
-    cases(&[
+    run_cases(&[
         // 5 sits in bucket 1, but search looks only in bucket h(5) = 5.
         "Search 5 | 11 | 1: 5 | 5: | NotFound 5 in bucket 5 | =",
         // A duplicate: the walk stops at the first 12, and delete unlinks only that node.
@@ -336,7 +336,7 @@ fn input_is_not_checked_for_misplaced_or_duplicate_keys() {
 /// Hand-worked states in sequence: each case starts from the chains the previous case ends with.
 #[test]
 fn a_hand_worked_sequence_each_case_starting_from_the_previous_result() {
-    cases(&[
+    run_cases(&[
         "Insert 12 | 11 | - | 1: | Append 12 at bucket 1 position 0 | 1: 12",
         "Insert 23 | 11 | 1: 12 | 1: 12 | Append 23 at bucket 1 position 1 | 1: 12 23",
         "Insert 5 | 11 | 1: 12 23 | 5: | Append 5 at bucket 5 position 0 | 1: 12 23; 5: 5",
