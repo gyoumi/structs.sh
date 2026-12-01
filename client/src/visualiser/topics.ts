@@ -7,6 +7,7 @@ import {
   HASH_TABLE_CAPACITY,
   isValidLinearProbingSlots,
 } from '@/visualiser-src/hash-table-visualiser/util/shareEncoding';
+import { MIN_READABLE_SCALE } from './stageBounds';
 
 export type TopicSlug =
   | 'linked-lists'
@@ -26,6 +27,11 @@ export interface Topic {
   operations: Record<string, string>;
   /** Whether the topic runs its operations in the challenges wasm, which must load before drawing. */
   requiresWasm?: boolean;
+  /**
+   * The smallest scale the stage draws at, panning to follow the step's focus past it. Only topics
+   * whose steps report a focus set it; the rest shrink to fit.
+   */
+  minScale?: number;
   /** How a share link writes and reads the structure, when not as two-digit values. */
   share?: TopicShareCodec;
 }
@@ -80,6 +86,7 @@ export const topics: Topic[] = [
     noun: 'linked list',
     description:
       'A chain of nodes where each one points to the next. Every insert, search and delete starts at the head and follows the pointers one node at a time.',
+    minScale: MIN_READABLE_SCALE,
     operations: {
       append: 'Append',
       prepend: 'Prepend',
@@ -145,6 +152,7 @@ export const topics: Topic[] = [
     description:
       'Eleven buckets where each key goes to bucket key % 11, probing to the next bucket past collisions and leaving a DEL tombstone behind when a key is deleted.',
     requiresWasm: true,
+    minScale: MIN_READABLE_SCALE,
     share: hashTableShare,
     operations: {
       insert: 'Insert',
