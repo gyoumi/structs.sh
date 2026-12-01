@@ -327,6 +327,131 @@ producers call), under the rule's "when a part doesn't quite fit".
 Also: chaining's C snippets for insert, search and delete, written in COMP2521
 style, and its share format (prefix `c`, then each bucket's keys).
 
+#### The plan
+
+**Two small changes to shared parts**, under the rule's "change the shared
+part a little". Nothing sorting or the linked list shows changes:
+
+- The body of sorting's `highlightItem` moves into an exported function that
+  takes the producer, `highlightBoxedItem(producer, item, colour, label?,
+  stroke?)`. `SortsAnimationProducer.highlightItem` calls it, and so can a
+  producer that extends the linked list's.
+- `GraphicalLinkedListNode.newArrow(row)` draws the arrow a list's head
+  pointer uses (`pathAttributes`, the `markerLength` marker), hidden, plotted
+  where `resetPositioning` puts the head arrow on `row`. `newHeadPointer` keeps
+  its `head` label and draws the same arrow.
+
+**The producer.** `ChainingAnimationProducer` extends
+`LinkedListDeleteAnimationProducer`, so it has every list motion, and calls
+`highlightBoxedItem` for the buckets. It calls `setRow` with the bucket's row
+before anything moves. Its step bounds are the whole table; its focus is the
+bucket, then whichever node `curr` is on.
+
+**Layout.**
+
+- Bucket `i` is v1's bucket (a `nodeStyle` box `nodeWidth` square, with an
+  empty key text so `highlightItem` can colour it), in a column. Its number
+  sits to its left in sorting's `textAttributes`, centred on the box.
+- Chain `i` is a list row with `x` set so the row's head is the bucket
+  (`x = bucket centre − actualNodeDiameter / 2`) and `y` the bucket's centre.
+  The bucket arrow then leaves the bucket's right edge, and node `p` sits
+  `(p + 1) · nodePathWidth` right of the bucket's centre.
+- Rows are far enough apart that the active row's `curr` and `prev` markers
+  and its delete arc never overlap another row's bucket or nodes.
+- Markup for tests: bucket groups keep v1's `data-hash-slot`, `data-hash-box`
+  and `data-hash-index`. A chain node's circle has
+  `data-hash-chain-node="<bucket>"` and its key text
+  `data-hash-chain-key="<bucket>"`. Node arrows have
+  `data-hash-chain-arrow="<bucket>"` and bucket arrows
+  `data-hash-bucket-arrow="<bucket>"`. A drawn thing counts as shown when its
+  opacity is above 0.
+
+**Code.** Line numbers are the 1-indexed lines the step highlights.
+
+```c
+void insert(HashTable ht, int key) {
+    int i = key % ht->size;
+    struct node *curr = ht->chains[i];
+    struct node *last = NULL;
+    while (curr != NULL) {
+        if (curr->key == key) {
+            return;
+        }
+        last = curr;
+        curr = curr->next;
+    }
+    struct node *new = newNode(key);
+    if (last == NULL) {
+        ht->chains[i] = new;
+    } else {
+        last->next = new;
+    }
+}
+```
+
+```c
+bool search(HashTable ht, int key) {
+    int i = key % ht->size;
+    struct node *curr = ht->chains[i];
+    while (curr != NULL) {
+        if (curr->key == key) {
+            return true;
+        }
+        curr = curr->next;
+    }
+    return false;
+}
+```
+
+```c
+void delete(HashTable ht, int key) {
+    int i = key % ht->size;
+    struct node *prev = NULL;
+    struct node *curr = ht->chains[i];
+    while (curr != NULL && curr->key != key) {
+        prev = curr;
+        curr = curr->next;
+    }
+    if (curr == NULL) {
+        return;
+    }
+    if (prev == NULL) {
+        ht->chains[i] = curr->next;
+    } else {
+        prev->next = curr->next;
+    }
+    free(curr);
+}
+```
+
+**Each step.** Every `ChainStep` is one timestamped step, except `unlink`,
+which is two. Nothing resets after the last step, as in v1: the next operation
+redraws the table from its keys.
+
+| Step | Line (insert, search, delete) | Motion |
+|---|---|---|
+| `computeHash` | 2, 2, 2 | Bucket `index` in `compare`, label `onAccent` (v1's probe colours). Focus on the bucket |
+| `visit` | 6, 5, 5 | Position 0: `initialisePointer(CURRENT)`, then `movePointerToNext` for each later one. In delete, `prev` follows a node behind: `initialisePointer(PREV)` at position 1, `movePointerToNext(PREV)` after. The node turns `highlightRightNode` when its key is the operation's, else `highlightNotRightNode` |
+| `alreadyPresent`, `found` | 7, 6, – | Bucket in `accent` (v1's success colours) |
+| `notFound` | –, 10, 10 | Bucket in `danger`; `curr` and `prev` fade (`resetPointers`) |
+| `append` | 14 at position 0, else 16 | `createNodeAt(position, node, position + 1)`. Position 0: the bucket arrow fades in (`initialiseHead`); otherwise `linkLastToNew(last)`. Then `highlightRightNode(node)` and the bucket in `accent` |
+| `unlink`, first step | 13 at position 0, else 15 | Position 0: `pointHeadToNext(bucketArrow, next)`, or `setHeadToNull` when it was the only node. Otherwise `morphNextPointerToArc(prev)`, or `setNextToNull(prev)` when it was the last |
+| `unlink`, second step | 17 | `deleteNode(node)`, then `resetListAndColor(bucketArrow, head)`, which hides `curr` and `prev` and closes the chain up |
+
+**State and share links.**
+
+- A chained table's state is `{ strategy: 'chaining', chains: number[][] }`,
+  11 chains. A linear table's stays `HashSlot[]`. `GraphicalHashTable`
+  restores either and runs, snapshots and redraws in whichever it holds;
+  `data` is the keys bucket by bucket, each chain from its start.
+- The share segment is `c`, then the 11 buckets joined by `-`, each bucket
+  its keys as two digits in chain order: `c-1223---------` has 12 and 23 in
+  bucket 1. An empty chained table is `c----------`. A segment with the wrong
+  number of buckets, a key outside 0–99, a key in the wrong bucket, or a key
+  twice is ignored, as a malformed link is today.
+- Until the picker (3b), Clear and New hash table build a fresh table, which
+  is linear probing. Only a `c` link opens chaining in checkpoint 1.
+
 **You'll know it's done when** behaviours 1 to 5 pass, and screenshots of a
 table with three chains of different lengths, next to the linked list
 visualiser, look like one app on desktop and on a `390px` phone.
