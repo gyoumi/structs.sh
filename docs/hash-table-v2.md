@@ -265,6 +265,38 @@ with its bucket.
 Nothing the linked list visualiser shows changes, and every existing test
 passes unchanged. That's the rule's "change the shared part a little".
 
+The interface:
+
+```ts
+// linked-list-visualiser/util/constants.ts
+/** Where a list row starts: its head arrow's left end, and the height its nodes' centres sit at. */
+export type ListRow = { x: number; y: number };
+export const DEFAULT_LIST_ROW: ListRow = { x: 0, y: topOffset }; // today's row
+
+// LinkedListAnimationProducer (and so every producer that extends it)
+public setRow(row: ListRow): void; // until it's called, the row is DEFAULT_LIST_ROW
+
+// GraphicalLinkedListNode
+public static from(value: number, row?: ListRow): GraphicalLinkedListNode;
+```
+
+On a row at `(x, y)`, everything the producer draws or moves is where it
+would be on the default row, moved right by `x` and down by `y − topOffset`:
+
+- node `i`'s centre, from `createNodeAt`, `addNodeAt` and `resetPositioning`,
+  including a node inserted mid-list, which first appears below the row;
+- the `curr` and `prev` markers, from `initialisePointer` and
+  `movePointerToNext`, and the focus they set;
+- each node's arrow, straight or curved (`morphNextPointerToArc`), so the
+  curved arc's control point moves with the row instead of staying at
+  `CURVED_ARC_CONTROL_Y`;
+- the head arrow, from `resetPositioning`, `pointHeadToPrependedNode` and
+  `pointHeadToNext`;
+- the arrow a node is first drawn with by `GraphicalLinkedListNode.from`.
+
+`newHeadPointer` and the debugger's `linkedListRun` stay on the default row,
+since only the linked list visualiser uses them.
+
 **You'll know it's done when** the linked list's tests and e2e pass with no
 edits, and a new test draws a list at a second height.
 
