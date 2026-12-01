@@ -102,7 +102,9 @@ fit on a phone with zoom. It also adds the strategy everywhere it's needed
 
 **Done when:** behaviours 1 to 5 pass. That's 5/15.
 
-**Status:** not started.
+**Status:** in progress. 1a (#131) and 1b (#132) are merged. 1c passes
+behaviours 1 to 5 on its branch, so 5/15 v2 behaviours are working. The tidy
+step, 1d, is next.
 
 ### 2. It probes three ways
 
@@ -254,6 +256,8 @@ resolved.
 for insert, search and delete on empty chains, long chains, the first and last
 node, and keys already present.
 
+**Done:** merged in #131.
+
 ### 1b. Linked list rows at any height
 
 The linked list's nodes, arrows, `curr` marker and motions all assume one list
@@ -299,6 +303,8 @@ since only the linked list visualiser uses them.
 
 **You'll know it's done when** the linked list's tests and e2e pass with no
 edits, and a new test draws a list at a second height.
+
+**Done:** merged in #132.
 
 ### 1c. Chaining drawing and step player
 
