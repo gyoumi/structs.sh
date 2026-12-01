@@ -1,5 +1,6 @@
 .picker {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 2px 0 5px;
 }

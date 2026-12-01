@@ -39,6 +39,15 @@ export interface HeapState extends HeapDrawing {
   narration: Narration;
 }
 
+/** How the page header fits the viewport, from `HeapPage.headerLayout`. */
+export interface HeaderLayout {
+  headerOverflowPx: number;
+  pageOverflowPx: number;
+  pickerRight: number;
+  viewportWidth: number;
+  overflowing: string[];
+}
+
 /** The names the header's variant picker uses for each order. */
 export const ORDER_NAMES: Record<HeapOrder, string> = { max: 'Max-heap', min: 'Min-heap' };
 
@@ -326,6 +335,48 @@ export class HeapPage {
     const radio = this.orderPicker.getByRole('radio', { name: ORDER_NAMES[order], exact: true });
     await expect(radio, `${context}: the "${ORDER_PICKER_NAME}" picker should offer a radio named "${ORDER_NAMES[order]}"`).toBeVisible();
     await radio.click();
+  }
+
+  /**
+   * How far the page header and the page stick out sideways once the variant picker shows, in whole pixels
+   * (0 or less when nothing does), the picker's right edge, the viewport's width, and the outermost visible,
+   * unclipped header elements whose right edge passes the viewport, as `tag.class "text" right=…`.
+   */
+  async headerLayout(context: string): Promise<HeaderLayout> {
+    await this.expectOrderPicker(context);
+    for (const order of ['max', 'min'] as const) {
+      await expect(
+        this.orderPicker.getByRole('radio', { name: ORDER_NAMES[order], exact: true }),
+        `${context}: the "${ORDER_PICKER_NAME}" picker's "${ORDER_NAMES[order]}" radio should be visible`,
+      ).toBeVisible();
+    }
+    const picker = await this.orderPicker.elementHandle();
+    return this.header.evaluate((header, pickerEl): HeaderLayout => {
+      const viewportWidth = window.innerWidth;
+      const right = header.getBoundingClientRect().right;
+      const page = document.documentElement;
+      const past = (el: Element) => el.getBoundingClientRect().right > viewportWidth + 0.5;
+      const clipped = (el: Element) => {
+        for (let up = el.parentElement; up && up !== header; up = up.parentElement) {
+          if (getComputedStyle(up).overflowX !== 'visible' && !past(up)) return true;
+        }
+        return false;
+      };
+      const overflowing = Array.from(header.querySelectorAll<HTMLElement>('*'))
+        .filter((el) => el instanceof HTMLElement && past(el) && el.checkVisibility() && !clipped(el))
+        .filter((el, _, all) => !all.includes(el.parentElement as HTMLElement))
+        .map((el) => {
+          const text = (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 30);
+          return `${el.tagName.toLowerCase()}${el.classList[0] ? `.${el.classList[0]}` : ''} "${text}" right=${Math.round(el.getBoundingClientRect().right)}`;
+        });
+      return {
+        headerOverflowPx: Math.ceil(Math.max(header.scrollWidth - header.clientWidth, right - viewportWidth)),
+        pageOverflowPx: page.scrollWidth - page.clientWidth,
+        pickerRight: pickerEl ? pickerEl.getBoundingClientRect().right : Infinity,
+        viewportWidth,
+        overflowing,
+      };
+    }, picker);
   }
 
   /** Each radio group or combobox in the page header, as `role "name"`: the variant pickers it shows. */

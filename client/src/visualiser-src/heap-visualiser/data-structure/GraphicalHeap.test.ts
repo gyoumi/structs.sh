@@ -17,13 +17,6 @@ const MAX_HEAP: HeapState = { order: 'max', items: [9, 4, 7, 1, 3] };
 const MIN_HEAP: HeapState = { order: 'min', items: [1, 3, 7, 4, 9] };
 const EMPTY_MAX: HeapState = { order: 'max', items: [] };
 
-/** Optional in the type so this file still compiles, and the client still builds, before emptyState() exists. */
-const emptyStateOf = (heap: GraphicalHeap) => {
-  const { emptyState } = heap as GraphicalHeap & { emptyState?: () => HeapState };
-  expect(typeof emptyState, 'GraphicalHeap should have an emptyState() method').toBe('function');
-  return emptyState?.call(heap);
-};
-
 const expectDrawn = (keys: readonly number[], label: string) => {
   expect(
     restingShownProblems(keys),
@@ -175,7 +168,7 @@ describe('GraphicalHeap state API', () => {
     (state) => {
       const heap = new GraphicalHeap();
       heap.loadState(state);
-      const empty = emptyStateOf(heap);
+      const empty = heap.emptyState();
       const label = `loadState(${show(state)}) then emptyState()`;
       expect(empty, `${label}: the order kept, no keys`).toEqual({ order: state.order, items: [] });
       expect(stateOf(heap), `${label}: the heap itself should be unchanged`).toEqual(state);

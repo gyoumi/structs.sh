@@ -448,6 +448,20 @@ test.describe('heap', () => {
     });
   });
 
+  test('the header fits the viewport with the Heap order picker at 600 and 390 pixels wide', async ({ page, visualiser, heap }) => {
+    for (const { width, height } of [{ width: 600, height: 900 }, { width: 390, height: 844 }]) {
+      const ctx = `/visualiser/heaps at ${width}x${height}`;
+      await page.setViewportSize({ width, height });
+      await visualiser.open('heaps');
+      await heap.settled(ctx);
+      const layout = await heap.headerLayout(ctx);
+      const past = `header elements past the ${layout.viewportWidth}px viewport: ${show(layout.overflowing)}`;
+      expect(layout.headerOverflowPx, `${ctx}: how far the page header (brand, Data structures navigation, "Heap order" picker, buttons) sticks out sideways; ${past}`).toBeLessThanOrEqual(0);
+      expect(layout.pageOverflowPx, `${ctx}: how far the page scrolls sideways; ${past}`).toBeLessThanOrEqual(0);
+      expect(layout.pickerRight, `${ctx}: the "Heap order" picker's right edge should be inside the ${layout.viewportWidth}px viewport; ${past}`).toBeLessThanOrEqual(layout.viewportWidth);
+    }
+  });
+
   test('the other visualisers’ headers show no variant picker', async ({ visualiser, heap }) => {
     for (const topic of OTHER_TOPICS) {
       await visualiser.open(topic);
