@@ -3,7 +3,6 @@ import {
   shapeAttributes,
   textAttributes,
   pathAttributes,
-  topOffset,
   nodePathWidth,
   LIST_ENVELOPE_TOP,
   LIST_ENVELOPE_BOTTOM,
@@ -59,22 +58,26 @@ export default class GraphicalLinkedListNode {
       .opacity(1)
       .attr({ 'font-size': 16, 'font-family': canvasTheme.fontFamily })
       .addTo(canvas);
-    const headPointer = SVG()
+    return GraphicalLinkedListNode.newArrow(DEFAULT_LIST_ROW);
+  }
+
+  /** A hidden head arrow for a list on `row`, where `resetPositioning` puts it. */
+  public static newArrow(row: ListRow): Path {
+    const arrow = SVG()
       .path()
       .attr(pathAttributes)
       .opacity(0)
       .plot(
         getPointerPath(
-          actualNodeDiameter / 2,
-          topOffset,
-          actualNodeDiameter / 2 + nodePathWidth,
-          topOffset
+          actualNodeDiameter / 2 + row.x,
+          row.y,
+          actualNodeDiameter / 2 + nodePathWidth + row.x,
+          row.y
         )
       )
-      .addTo(canvas);
-
-    headPointer.marker('end', markerLength, markerLength, addMarker);
-    return headPointer;
+      .addTo(getCanvasTarget().canvas);
+    arrow.marker('end', markerLength, markerLength, addMarker);
+    return arrow;
   }
 
   public static from(input: number, row: ListRow = DEFAULT_LIST_ROW) {

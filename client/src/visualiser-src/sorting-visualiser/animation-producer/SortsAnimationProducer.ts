@@ -10,6 +10,20 @@ export interface BoxedItem {
   numberTarget: Text;
 }
 
+/** Adds `producer`'s instant recolour of `item`: its box filled `color`, its label and border as given. */
+export const highlightBoxedItem = (
+  producer: AnimationProducer,
+  item: BoxedItem,
+  color: string,
+  labelColor: string = color,
+  strokeColor: string = color
+): void => {
+  producer.addSequenceAnimation(item.boxTarget.animate(1).attr({ stroke: strokeColor }));
+  producer.addSequenceAnimation(item.boxTarget.animate(1).attr({ fill: color }));
+  producer.addSequenceAnimation(item.numberTarget.animate(1).attr({ fill: labelColor }));
+  producer.addSequenceAnimation(item.boxTarget.animate());
+};
+
 export default class SortsAnimationProducer extends AnimationProducer {
   public highlightItem(
     item: BoxedItem,
@@ -17,10 +31,7 @@ export default class SortsAnimationProducer extends AnimationProducer {
     labelColor: string = color,
     strokeColor: string = color
   ) {
-    this.addSequenceAnimation(item.boxTarget.animate(1).attr({ stroke: strokeColor }));
-    this.addSequenceAnimation(item.boxTarget.animate(1).attr({ fill: color }));
-    this.addSequenceAnimation(item.numberTarget.animate(1).attr({ fill: labelColor }));
-    this.addSequenceAnimation(item.boxTarget.animate());
+    highlightBoxedItem(this, item, color, labelColor, strokeColor);
   }
 
   public highlightBoxes(array: BoxedItem[], colour: string, labelColour: string = colour) {
