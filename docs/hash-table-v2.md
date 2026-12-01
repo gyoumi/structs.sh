@@ -269,7 +269,7 @@ The interface:
 
 ```ts
 // linked-list-visualiser/util/constants.ts
-/** Where a list row starts: its head arrow's left end, and the height its nodes' centres sit at. */
+/** A list row: everything the default row draws, moved right by x, with the nodes' centres at height y. */
 export type ListRow = { x: number; y: number };
 export const DEFAULT_LIST_ROW: ListRow = { x: 0, y: topOffset }; // today's row
 
