@@ -431,8 +431,10 @@ void delete(HashTable ht, int key) {
 ```
 
 **Each step.** Every `ChainStep` is one timestamped step, except `unlink`,
-which is two. Nothing resets after the last step, as in v1: the next operation
-redraws the table from its keys.
+which is two. An operation that ends at `found`, `alreadyPresent`, `append` or
+`notFound` then gets one more step, which settles the chain the way the linked
+list ends every operation (agreed 1 December 2026). Delete's second `unlink`
+step already does this.
 
 | Step | Line (insert, search, delete) | Motion |
 |---|---|---|
@@ -443,6 +445,7 @@ redraws the table from its keys.
 | `append` | 14 at position 0, else 16 | `createNodeAt(position, node, position + 1)`. Position 0: the bucket arrow fades in (`initialiseHead`); otherwise `linkLastToNew(last)`. Then `highlightRightNode(node)` and the bucket in `accent` |
 | `unlink`, first step | 13 at position 0, else 15 | Position 0: `pointHeadToNext(bucketArrow, next)`, or `setHeadToNull` when it was the only node. Otherwise `morphNextPointerToArc(prev)`, or `setNextToNull(prev)` when it was the last |
 | `unlink`, second step | 17 | `deleteNode(node)`, then `resetListAndColor(bucketArrow, head)`, which hides `curr` and `prev` and closes the chain up |
+| Settle, after `found`, `alreadyPresent`, `append` or `notFound` | The same line as the step before | Every node in the chain goes back to `ink` (`resetColorNode`), and `curr` and `prev` fade (`resetPointers`), as `resetPointersAndColor` does for one node. The bucket keeps its colour, as v1's last bucket does |
 
 **State and share links.**
 
@@ -484,6 +487,8 @@ up and down as well as sideways:
 
 - Only the bucket being worked on is ever lit. It turns `compare` at
   `computeHash`, and `accent` at `found`, `alreadyPresent` and `append`.
+- After the last step of every operation, every node is `ink` and `curr`
+  and `prev` are hidden. The bucket stays lit as the step before left it.
 - `curr` is hidden until the first `visit`, and stays under the node at
   `found` and `alreadyPresent`. "Under node `p`" means as the linked list
   places it: centred on the node, its top between the node's centre and one
