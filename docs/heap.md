@@ -666,8 +666,8 @@ review of #127 found:
 3a. e2e spec ──► 3b. App wiring ──► 3c. Visual & phone pass ──► 3d. Tidy
 ```
 
-It started once `dev`, which has hash table 3b, was merged into `heap`. That
-merge also brought the daily game's rename to Structs CRUMBS (#118), so the
+Merging `dev`, which has hash table 3b, into `heap` unblocked it. That merge
+also brought the daily game's rename to Structs CRUMBS (#118), so the
 heap's Rust module is in `game-server/crumbs` and its TypeScript bridge is
 `runHeapStepLog` in `client/src/Services/crumbs/crumbs.ts`.
 
