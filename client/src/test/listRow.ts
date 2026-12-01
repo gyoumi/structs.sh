@@ -201,7 +201,11 @@ export const mismatches = (base: Entry[], got: Entry[], [dx, dy]: [number, numbe
     const want = b.value + (b.axis === 'x' ? dx : b.axis === 'y' ? dy : 0);
     if (g === undefined) {
       found.push(`${b.name}: default ${fmt(b.value)}, missing on this run, want ${fmt(want)}`);
-    } else if (Math.abs(g.value - want) > 1e-6) {
+    } else if (
+      !Number.isFinite(g.value) ||
+      !Number.isFinite(want) ||
+      Math.abs(g.value - want) > 1e-6
+    ) {
       found.push(`${b.name}: default ${fmt(b.value)}, got ${fmt(g.value)}, want ${fmt(want)}`);
     }
   });
