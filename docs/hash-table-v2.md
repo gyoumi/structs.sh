@@ -464,6 +464,11 @@ up and down as well as sideways:
   would leave the stage, as it already does sideways.
 - With no focus (at rest, or a drawing that's just opened), the drawing starts
   from its top-left, so bucket 0 shows first.
+- Each direction pans only when the drawing overflows it at the smallest
+  scale. A drawing that fits up and down stays centred up and down, as the
+  daily's wide lists are today, and one that fits sideways stays at its left
+  end, as now. The focus counts as in view up and down by the same margin as
+  sideways.
 - Nothing changes for a drawing that fits at or above the smallest scale.
   Screenshots of every visualiser's random data on a laptop and a phone check
   which ones that is. The constant moves out of `daily/ChallengeStages.tsx`
