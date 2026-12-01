@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { HeapOp, HeapOrder, HeapStep } from '@/Services/challenges/challenges';
+import type { HeapOp, HeapOrder, HeapStep } from '@/Services/crumbs/crumbs';
 import type { RunnerInfo } from '@/visualiser-src/common/AnimationProducer';
 import { withFrameClock } from '@/test/hashTableVisualiser';
 import { boxText, show } from '@/test/heapScene';

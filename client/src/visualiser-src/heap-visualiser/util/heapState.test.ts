@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HeapOrder } from '@/Services/challenges/heapTypes';
+import type { HeapOrder } from '@/Services/crumbs/heapTypes';
 import { HEAP_CAPACITY, isHeap, readHeapState, type HeapState } from './heapState';
 
 const nonFiniteAsText = (v: unknown) =>

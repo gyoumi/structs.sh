@@ -1,111 +1,109 @@
-import { G, Rect, SVG, Svg, Text } from '@svgdotjs/svg.js';
-import type { HashSlot } from '@/Services/challenges/challenges';
+import { G, Marker, Path, Polygon, Rect, SVG, Svg, Text } from '@svgdotjs/svg.js';
+import type { HashSlot } from '@/Services/crumbs/crumbs';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { getCanvasTarget } from '@/visualiser-src/common/canvasTarget';
-import {
-  BANNER_FONT_SIZE,
-  BANNER_Y,
-  HIGHLIGHT_INSET,
-  INDEX_FONT_SIZE,
-  INDEX_Y,
-  ROW_CENTRE_X,
-  ROW_Y,
-  SLOT_SIZE,
-  TOMBSTONE_DASH,
-  VALUE_FONT_SIZE,
-  slotCentreX,
-  slotX,
-  wrapArrowPoints,
-  wrapPath,
-} from '../util/layout';
+import { markerLength, pathD } from '@/visualiser-src/common/constants';
+import { lineStyle, nodeStyle, nodeWidth, textStyle } from '@/visualiser-src/common/settings';
+import GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
+import { textAttributes, textCy } from '@/visualiser-src/sorting-visualiser/util/constants';
+import { getCx, getX } from '@/visualiser-src/sorting-visualiser/util/helpers';
+import { bucketTop, wrapPath } from '../util/layout';
 
-/** The drawn parts of one bucket that an animation changes. */
-export interface SlotView {
-  group: G;
-  solidBorder: Rect;
-  dashedBorder: Rect;
-  highlight: Rect;
-  value: Text;
+const TOMBSTONE_DASH = '6 4';
+const TOMBSTONE_TEXT_OPACITY = 0.75;
+
+/** One drawn bucket: its box and the key inside it, as sorting's producers highlight them. */
+interface HashBucket {
+  boxTarget: Rect;
+  numberTarget: Text;
 }
 
-/** The drawn table: buckets, banner and wrap cue. */
+/** The drawn table: buckets, wrap cue and probe pointer. */
 export interface HashTableView {
-  slots: SlotView[];
-  banner: G;
-  bannerText: Text;
+  buckets: HashBucket[];
   wrap: G;
+  pointer: Polygon;
 }
 
-const slotLabel = (slot: HashSlot): string => {
-  if (slot.kind === 'occupied') return String(slot.key);
-  if (slot.kind === 'tombstone') return 'DEL';
-  return '';
+/** What a bucket's key text says for a slot, its font size, and the bucket's border dash. */
+export interface KeyLook {
+  label: string;
+  fontSize: string | null;
+  dash: string | null;
+}
+
+/** `DEL` takes the bucket number's text attributes, which leave the font size alone, so it fits. */
+export const keyLook = (slot: HashSlot): KeyLook => {
+  switch (slot.kind) {
+    case 'occupied':
+      return { label: String(slot.key), fontSize: textStyle['font-size'], dash: null };
+    case 'tombstone':
+      return { label: 'DEL', fontSize: null, dash: TOMBSTONE_DASH };
+    case 'empty':
+      return { label: '', fontSize: textStyle['font-size'], dash: null };
+    default:
+      return slot satisfies never;
+  }
 };
 
-const centredText = (parent: G, content: string, x: number, y: number, size: number): Text =>
-  parent
-    .plain(content)
-    .attr({ x, y, 'text-anchor': 'middle', 'dominant-baseline': 'middle' })
-    .font({ family: canvasTheme.fontFamily, size })
-    .fill(canvasTheme.ink);
+/** The key text's fill opacity: a `DEL` at rest is muted, anything highlighted is full. */
+export const keyOpacity = (kind: HashSlot['kind'], highlighted: boolean): number =>
+  kind === 'tombstone' && !highlighted ? TOMBSTONE_TEXT_OPACITY : 1;
 
-/** Adds a hidden value label to bucket `index`, for an animation to fade in. */
-export const addValueText = (group: G, index: number, slot: HashSlot): Text =>
-  centredText(group, slotLabel(slot), slotCentreX(index), ROW_Y + SLOT_SIZE / 2, VALUE_FONT_SIZE)
-    .attr('data-hash-value', '')
-    .opacity(0);
-
-/** Adds a hidden banner line, for an animation to fade in. */
-export const addBannerText = (banner: G, content: string): Text =>
-  centredText(banner, content, ROW_CENTRE_X, BANNER_Y, BANNER_FONT_SIZE).opacity(0);
-
-const border = (group: G, index: number): Rect =>
-  group
-    .rect(SLOT_SIZE, SLOT_SIZE)
-    .attr({ x: slotX(index), y: ROW_Y })
-    .fill('none')
-    .stroke({ color: canvasTheme.ink, width: 2 });
-
-const drawSlot = (canvas: Svg, slot: HashSlot, index: number): SlotView => {
+const drawBucket = (canvas: Svg, slot: HashSlot, index: number): HashBucket => {
   const group = canvas.group().attr('data-hash-slot', String(index));
+  const look = keyLook(slot);
+  const boxTarget = group
+    .rect(nodeWidth, nodeWidth)
+    .attr(nodeStyle)
+    .attr({ x: getX(index), y: bucketTop, opacity: 1, 'data-hash-box': '' });
+  if (look.dash) boxTarget.attr('stroke-dasharray', look.dash);
+  const numberTarget = group
+    .plain(look.label)
+    .attr(textStyle)
+    .attr({
+      x: getCx(index),
+      y: bucketTop + nodeWidth / 2,
+      opacity: 1,
+      'fill-opacity': keyOpacity(slot.kind, false),
+      'data-hash-value': '',
+    })
+    .attr('font-size', look.fontSize);
   group
-    .rect(SLOT_SIZE, SLOT_SIZE)
-    .attr({ x: slotX(index), y: ROW_Y })
-    .fill(canvasTheme.nodeFill)
-    .stroke('none');
-  const isTombstone = slot.kind === 'tombstone';
-  const solidBorder = border(group, index).opacity(isTombstone ? 0 : 1);
-  const dashedBorder = border(group, index)
-    .attr('stroke-dasharray', TOMBSTONE_DASH)
-    .opacity(isTombstone ? 1 : 0);
-  const highlight = group
-    .rect(SLOT_SIZE - 2 * HIGHLIGHT_INSET, SLOT_SIZE - 2 * HIGHLIGHT_INSET)
-    .attr({ x: slotX(index) + HIGHLIGHT_INSET, y: ROW_Y + HIGHLIGHT_INSET })
-    .attr('data-hash-highlight', '')
-    .fill('none')
-    .stroke({ color: canvasTheme.accent, width: 3 })
-    .opacity(0);
-  centredText(group, String(index), slotCentreX(index), INDEX_Y, INDEX_FONT_SIZE).attr(
-    'data-hash-index',
-    ''
-  );
-  const value = addValueText(group, index, slot).opacity(1);
-  return { group, solidBorder, dashedBorder, highlight, value };
+    .text(String(index))
+    .attr(textAttributes)
+    .attr({ opacity: 1, 'data-hash-index': '' })
+    .cx(getCx(index))
+    .cy(textCy);
+  return { boxTarget, numberTarget };
 };
+
+function addArrowhead(this: Path, add: Marker) {
+  add.path(pathD);
+  add.fill(canvasTheme.pointer);
+  this.attr('markerUnits', 'userSpaceOnUse');
+}
 
 const drawWrap = (canvas: Svg): G => {
   const wrap = canvas.group().attr('data-hash-wrap', '').opacity(0);
-  wrap.path(wrapPath()).fill('none').stroke({ color: canvasTheme.pointer, width: 2 });
-  wrap.polygon(wrapArrowPoints()).fill(canvasTheme.pointer).stroke('none');
+  wrap
+    .path(wrapPath())
+    .attr(lineStyle)
+    .attr({ opacity: 1, stroke: canvasTheme.pointer })
+    .fill('none')
+    .marker('end', markerLength, markerLength, addArrowhead);
   return wrap;
 };
 
-/** Clears the canvas and draws `slots` as a still table with `banner` above it. */
-export const drawHashTable = (slots: readonly HashSlot[], banner: string): HashTableView => {
+/** Clears the canvas and draws `slots` as a still table, with the hidden pointer under `pointerAt`. */
+export const drawHashTable = (slots: readonly HashSlot[], pointerAt = 0): HashTableView => {
   const canvas = SVG(getCanvasTarget().canvas) as Svg;
   canvas.clear();
-  const slotViews = slots.map((slot, index) => drawSlot(canvas, slot, index));
-  const bannerGroup = canvas.group().attr('data-hash-banner', '');
-  const bannerText = addBannerText(bannerGroup, banner).opacity(1);
-  return { slots: slotViews, banner: bannerGroup, bannerText, wrap: drawWrap(canvas) };
+  const buckets = slots.map((slot, index) => drawBucket(canvas, slot, index));
+  const wrap = drawWrap(canvas);
+  const pointer = GraphicalSortsElement.pointer(pointerAt, canvasTheme.compare).attr(
+    'data-hash-pointer',
+    ''
+  );
+  return { buckets, wrap, pointer };
 };

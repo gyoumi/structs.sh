@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import type { HeapOrder } from '@/Services/challenges/challenges';
+import type { HeapOrder } from '@/Services/crumbs/crumbs';
 import { canvasMarkup, resetCanvases } from '@/test/hashTableVisualiser';
 import { FIFTEEN, show } from '@/test/heapScene';
 import { keyProblems, setUpHeapWasmEnvironment, wasmHeapLoad } from '@/test/heapRun';

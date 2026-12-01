@@ -1,68 +1,39 @@
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
+import { markerLength } from '@/visualiser-src/common/constants';
+import { nodeWidth } from '@/visualiser-src/common/settings';
+import { textCy } from '@/visualiser-src/sorting-visualiser/util/constants';
+import { getCx, getX } from '@/visualiser-src/sorting-visualiser/util/helpers';
 import { HASH_TABLE_CAPACITY } from './shareEncoding';
 
-export const SLOT_SIZE = 52;
-export const SLOT_GAP = 6;
-export const ORIGIN_X = 24;
-export const BANNER_Y = 28;
-export const ROW_Y = 64;
-export const INDEX_Y = ROW_Y + SLOT_SIZE + 18;
-export const WRAP_DEPTH = INDEX_Y + 34;
-export const BANNER_FONT_SIZE = 15;
-export const VALUE_FONT_SIZE = 20;
-export const INDEX_FONT_SIZE = 13;
-export const TOMBSTONE_DASH = '6 4';
-export const HIGHLIGHT_INSET = 4;
-export const FADE_MS = 400;
+/** The top of every bucket: buckets sit where sorting's bars sit, with their bottom at `textCy - 10`. */
+export const bucketTop = textCy - 10 - nodeWidth;
 
+const POINTER_BOTTOM = textCy + 30;
+const WRAP_TOP = POINTER_BOTTOM + 10;
+const WRAP_CONTROL = WRAP_TOP + 50;
+const WRAP_BOTTOM = WRAP_TOP + 0.75 * (WRAP_CONTROL - WRAP_TOP);
 const PADDING = 12;
 
-/** The left edge of bucket `index`. */
-export const slotX = (index: number): number => ORIGIN_X + index * (SLOT_SIZE + SLOT_GAP);
-
-/** The horizontal centre of bucket `index`. */
-export const slotCentreX = (index: number): number => slotX(index) + SLOT_SIZE / 2;
-
-const rowRight = slotX(HASH_TABLE_CAPACITY - 1) + SLOT_SIZE;
-
-/** The horizontal centre of the whole bucket row. */
-export const ROW_CENTRE_X = (ORIGIN_X + rowRight) / 2;
-
-/** Everything the table draws: banner, buckets, indexes and the wrap arc. */
-export const tableBounds = (): DrawingBounds => ({
-  x: ORIGIN_X - PADDING,
-  y: BANNER_Y - BANNER_FONT_SIZE - PADDING,
-  width: rowRight - ORIGIN_X + 2 * PADDING,
-  height: WRAP_DEPTH - BANNER_Y + BANNER_FONT_SIZE + 2 * PADDING,
-});
-
-/** The bucket at `index` with its index label. */
-export const slotBounds = (index: number): DrawingBounds => ({
-  x: slotX(index) - PADDING,
-  y: ROW_Y - PADDING,
-  width: SLOT_SIZE + 2 * PADDING,
-  height: INDEX_Y - ROW_Y + 2 * PADDING,
-});
-
-/** The banner line above the buckets. */
-export const bannerBounds = (): DrawingBounds => ({
-  x: ORIGIN_X - PADDING,
-  y: BANNER_Y - BANNER_FONT_SIZE - PADDING,
-  width: rowRight - ORIGIN_X + 2 * PADDING,
-  height: BANNER_FONT_SIZE + 2 * PADDING,
-});
-
-/** The arc from the bottom of bucket 10 back to the bottom of bucket 0. */
+/** The arc under the row from bucket 10 back to bucket 0; its arrowhead points up at bucket 0. */
 export const wrapPath = (): string => {
-  const startX = slotCentreX(HASH_TABLE_CAPACITY - 1);
-  const endX = slotCentreX(0);
-  const top = INDEX_Y + 8;
-  return `M ${startX} ${top} C ${startX} ${WRAP_DEPTH + 10}, ${endX} ${WRAP_DEPTH + 10}, ${endX} ${top}`;
+  const startX = getCx(HASH_TABLE_CAPACITY - 1);
+  const endX = getCx(0);
+  const endY = WRAP_TOP + markerLength / 2;
+  return `M ${startX} ${WRAP_TOP} C ${startX} ${WRAP_CONTROL}, ${endX} ${WRAP_CONTROL}, ${endX} ${endY}`;
 };
 
-/** The arrowhead at the end of the wrap arc, pointing up into bucket 0. */
-export const wrapArrowPoints = (): string => {
-  const x = slotCentreX(0);
-  const tip = INDEX_Y + 6;
-  return `${x},${tip} ${x - 6},${tip + 10} ${x + 6},${tip + 10}`;
-};
+/** Everything the table draws: buckets, their numbers, the probe pointer and the wrap arc. */
+export const tableBounds = (): DrawingBounds => ({
+  x: getX(0) - PADDING,
+  y: bucketTop - PADDING,
+  width: getX(HASH_TABLE_CAPACITY - 1) + nodeWidth - getX(0) + 2 * PADDING,
+  height: WRAP_BOTTOM - bucketTop + 2 * PADDING,
+});
+
+/** Bucket `index` with its number and the probe pointer under it. */
+export const bucketBounds = (index: number): DrawingBounds => ({
+  x: getX(index) - PADDING,
+  y: bucketTop - PADDING,
+  width: nodeWidth + 2 * PADDING,
+  height: POINTER_BOTTOM - bucketTop + 2 * PADDING,
+});

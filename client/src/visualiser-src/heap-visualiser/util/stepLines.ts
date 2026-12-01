@@ -1,4 +1,4 @@
-import type { HeapOp, HeapOrder, HeapStep } from '@/Services/challenges/challenges';
+import type { HeapOp, HeapOrder, HeapStep } from '@/Services/crumbs/crumbs';
 import { insertCodeSnippet, popCodeSnippet, rebuildCodeSnippet } from './codeSnippets';
 
 type OpKind = HeapOp['kind'];

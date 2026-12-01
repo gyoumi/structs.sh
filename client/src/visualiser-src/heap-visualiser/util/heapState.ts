@@ -1,4 +1,4 @@
-import type { HeapOrder } from '@/Services/challenges/challenges';
+import type { HeapOrder } from '@/Services/crumbs/crumbs';
 
 export const HEAP_CAPACITY = 15;
 

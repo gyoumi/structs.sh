@@ -1,4 +1,4 @@
-import type { HeapOp, HeapOrder, HeapStep } from '@/Services/challenges/challenges';
+import type { HeapOp, HeapOrder, HeapStep } from '@/Services/crumbs/crumbs';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import type GraphicalBSTNode from '@/visualiser-src/binary-search-tree-visualiser/data-structure/GraphicalBSTNode';
 import { holdRunner } from '@/visualiser-src/sorting-visualiser/animation-producer/sortsRunners';

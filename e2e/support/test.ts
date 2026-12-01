@@ -1,11 +1,14 @@
 import { test as base, expect } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
-import { DailyHistoryPage } from './daily-history';
-import { DailyPage } from './daily-page';
-import { DailyStackPage } from './daily-stack';
-import { DailyStageView } from './daily-stage-view';
-import { DailyTemplatePage } from './daily-template-page';
+import { CrumbsAboutPage } from './crumbs-about';
+import { CrumbsHeaderPage } from './crumbs-header';
+import { CrumbsHistoryPage } from './crumbs-history';
+import { CrumbsPage } from './crumbs-page';
+import { CrumbsStackPage } from './crumbs-stack';
+import { CrumbsStageView } from './crumbs-stage-view';
+import { CrumbsTemplatePage } from './crumbs-template-page';
 import { DebuggerPage } from './debugger-page';
+import { HashTablePage } from './hash-table-page';
 import { LandingPage } from './landing-page';
 import { DetailedVisualiserPage } from './visualiser-details';
 
@@ -31,12 +34,15 @@ const knownFailures: Record<string, string> = Object.assign(
 export const testKey = (titlePath: string[]) => titlePath.slice(1).join(' › ');
 
 export const test = base.extend<{
-  dailyPage: DailyPage;
-  dailyHistory: DailyHistoryPage;
-  dailyStack: DailyStackPage;
-  dailyStage: DailyStageView;
-  dailyTemplate: DailyTemplatePage;
+  crumbsPage: CrumbsPage;
+  crumbsAbout: CrumbsAboutPage;
+  crumbsHeader: CrumbsHeaderPage;
+  crumbsHistory: CrumbsHistoryPage;
+  crumbsStack: CrumbsStackPage;
+  crumbsStage: CrumbsStageView;
+  crumbsTemplate: CrumbsTemplatePage;
   debuggerPage: DebuggerPage;
+  hashTable: HashTablePage;
   landingPage: LandingPage;
   visualiser: DetailedVisualiserPage;
   knownFailure: void;
@@ -49,23 +55,32 @@ export const test = base.extend<{
     },
     { auto: true },
   ],
-  dailyPage: async ({ page }, use) => {
-    await use(new DailyPage(page));
+  crumbsPage: async ({ page }, use) => {
+    await use(new CrumbsPage(page));
   },
-  dailyHistory: async ({ page }, use) => {
-    await use(new DailyHistoryPage(page));
+  crumbsAbout: async ({ page }, use) => {
+    await use(new CrumbsAboutPage(page));
   },
-  dailyStack: async ({ page }, use) => {
-    await use(new DailyStackPage(page));
+  crumbsHeader: async ({ page }, use) => {
+    await use(new CrumbsHeaderPage(page));
   },
-  dailyStage: async ({ page }, use) => {
-    await use(new DailyStageView(page));
+  crumbsHistory: async ({ page }, use) => {
+    await use(new CrumbsHistoryPage(page));
   },
-  dailyTemplate: async ({ page }, use) => {
-    await use(new DailyTemplatePage(page));
+  crumbsStack: async ({ page }, use) => {
+    await use(new CrumbsStackPage(page));
+  },
+  crumbsStage: async ({ page }, use) => {
+    await use(new CrumbsStageView(page));
+  },
+  crumbsTemplate: async ({ page }, use) => {
+    await use(new CrumbsTemplatePage(page));
   },
   debuggerPage: async ({ page }, use) => {
     await use(new DebuggerPage(page));
+  },
+  hashTable: async ({ page }, use) => {
+    await use(new HashTablePage(page));
   },
   landingPage: async ({ page }, use) => {
     await use(new LandingPage(page));

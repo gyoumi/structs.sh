@@ -1,4 +1,4 @@
-import type { HeapOrder } from '@/Services/challenges/challenges';
+import type { HeapOrder } from '@/Services/crumbs/crumbs';
 import { HEAP_CAPACITY, type HeapState, isHeap, isHeapKey } from './heapState';
 
 export type ParsedHeapShare =

@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { HeapOrder } from '@/Services/challenges/challenges';
+import type { HeapOrder } from '@/Services/crumbs/crumbs';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { defaultSpeed } from '@/visualiser-src/common/constants';
 import GraphicalDataStructureFactory from '@/visualiser-src/common/GraphicalDataStructureFactory';

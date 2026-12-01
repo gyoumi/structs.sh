@@ -2,6 +2,7 @@ import { Element, Runner } from '@svgdotjs/svg.js';
 import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
 import { textCy } from '../util/constants';
 import { getCx, getX, getY } from '../util/helpers';
+import type { BoxedItem } from './SortsAnimationProducer';
 
 export const placeBlock = (value: number, index: number, block: GraphicalSortsElement): void => {
   block.boxTarget.x(getX(index)).y(getY(value));
@@ -43,11 +44,12 @@ export const swapRunners = (
 ): Runner[] => [...slideRunners(from, toIndex), ...slideRunners(to, fromIndex)];
 
 export const highlightItemRunners = (
-  item: GraphicalSortsElement,
+  item: BoxedItem,
   color: string,
-  labelColor: string = color
+  labelColor: string = color,
+  strokeColor: string = color
 ): Runner[] => [
-  item.boxTarget.animate(1).attr({ stroke: color }),
+  item.boxTarget.animate(1).attr({ stroke: strokeColor }),
   item.boxTarget.animate(1).attr({ fill: color }),
   item.numberTarget.animate(1).attr({ fill: labelColor }),
   holdRunner(item.boxTarget),

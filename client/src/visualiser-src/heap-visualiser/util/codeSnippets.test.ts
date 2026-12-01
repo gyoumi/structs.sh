@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HeapOp, HeapStep } from '@/Services/challenges/challenges';
+import type { HeapOp, HeapStep } from '@/Services/crumbs/crumbs';
 import { insertCodeSnippet, popCodeSnippet, rebuildCodeSnippet } from './codeSnippets';
 import { type LastComparison, lineForStep, snippetFor } from './stepLines';
 

@@ -1,5 +1,5 @@
-import { runHeapStepLog } from '@/Services/challenges/challenges';
-import type { HeapOp, HeapOrder } from '@/Services/challenges/challenges';
+import { runHeapStepLog } from '@/Services/crumbs/crumbs';
+import type { HeapOp, HeapOrder } from '@/Services/crumbs/crumbs';
 import GraphicalDataStructure from '@/visualiser-src/common/GraphicalDataStructure';
 import { injectIds } from '@/visualiser-src/common/helpers';
 import { Documentation } from '@/visualiser-src/common/typedefs';

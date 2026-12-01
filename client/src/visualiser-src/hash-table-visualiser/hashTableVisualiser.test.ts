@@ -1,34 +1,45 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { HashSlot } from '@/Services/challenges/challenges';
-import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
+import type { HashSlot } from '@/Services/crumbs/crumbs';
+import { setCanvasTheme, canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import {
-  CAPACITY,
-  K,
-  T,
   allShownValues,
-  bannerText,
+  boxGeometry,
   canvasMarkup,
+  CAPACITY,
   expectedValues,
+  indexElement,
   isDashed,
   isShown,
+  K,
+  normaliseColour,
   pictureOf,
-  positionOf,
   resetCanvases,
   setUpHashTableEnvironment,
   show,
-  slotElement,
   slotElements,
+  sortingRowBox,
+  T,
   table,
+  valueElement,
   wasmLoad,
   wasmRun,
   wrapShown,
 } from '@/test/hashTableVisualiser';
+import {
+  litRoles,
+  pointerProblem,
+  retiredPartsFound,
+  textPaintProblems,
+} from '@/test/hashTableLook';
 import GraphicalHashTable from './data-structure/GraphicalHashTable';
 import { deleteCodeSnippet, insertCodeSnippet, searchCodeSnippet } from './util/codeSnippets';
 
-/** GraphicalHashTable's state API and its static drawing. Needs `pnpm run challenges` first. */
+/**
+ * GraphicalHashTable's state API and its drawing on sorting's row (docs/hash-table.md, step R).
+ * Its highlights and pointer are in hashTableHighlights.test.ts. Needs `pnpm run crumbs` first.
+ */
 
 setUpHashTableEnvironment();
 
@@ -231,59 +242,72 @@ describe('GraphicalHashTable state API', () => {
   });
 });
 
-describe('GraphicalHashTable static drawing', () => {
-  it('draws the 11 buckets left to right on one row, each labelled with its index', () => {
+describe('GraphicalHashTable drawing on sorting’s row', () => {
+  const LOADED = `loadSlots(${pictureOf(MIXED)})`;
+
+  it('puts bucket i’s [data-hash-box] where sorting puts bar i: x = getX(i), bottom on textCy - 10, a 50 × 50 square with stroke-width 2', () => {
     new GraphicalHashTable().loadSlots(MIXED);
-    const points = Array.from({ length: CAPACITY }, (_, i) => {
-      const slot = slotElement(i);
-      if (!slot) throw new Error(`loadSlots(MIXED): no [data-hash-slot="${i}"] in the canvas`);
-      const index = slot.querySelector('[data-hash-index]');
+    for (let i = 0; i < CAPACITY; i += 1) {
+      const got = boxGeometry(i);
+      const want = sortingRowBox(i);
       expect(
-        isShown(index) ? index?.textContent?.trim() : '<hidden or missing>',
-        `[data-hash-slot="${i}"] should hold a shown [data-hash-index] reading "${i}"`
-      ).toBe(String(i));
-      return positionOf(slot);
-    });
-    points.slice(1).forEach((point, i) => {
-      expect(
-        point.x > points[i].x,
-        `slot ${i + 1} x (${point.x}) should be right of slot ${i} x (${points[i].x}); positions ${show(points)}`
-      ).toBe(true);
-      expect(
-        Math.abs(point.y - points[0].y) < 0.5,
-        `slot ${i + 1} y (${point.y}) should equal slot 0 y (${points[0].y}): one horizontal row`
-      ).toBe(true);
-    });
+        got,
+        `${LOADED}: bucket ${i}'s [data-hash-box] (x, y, width, height, stroke-width) should be ${show(want)}; got ${show(got)}`
+      ).toEqual(want);
+    }
   });
 
-  it('draws tombstones dashed and labelled DEL, other buckets solid', () => {
+  it('each [data-hash-slot="i"] holds its number text "i" under the bucket and a [data-hash-value] key text', () => {
+    new GraphicalHashTable().loadSlots(MIXED);
+    for (let i = 0; i < CAPACITY; i += 1) {
+      const label = indexElement(i);
+      expect(
+        isShown(label) ? label?.textContent?.trim() : '<hidden or missing>',
+        `${LOADED}: [data-hash-slot="${i}"] should hold a shown [data-hash-index] reading "${i}"`
+      ).toBe(String(i));
+      expect(
+        valueElement(i) !== null,
+        `${LOADED}: [data-hash-slot="${i}"] should hold a [data-hash-value] key text (empty for an empty bucket)`
+      ).toBe(true);
+    }
+    expect(allShownValues(), `${LOADED}: shown key text per bucket (blank, key or "DEL")`).toEqual(
+      MIXED.map(expectedValues)
+    );
+  });
+
+  it('draws tombstones with a dashed [data-hash-box] and every other bucket solid', () => {
     new GraphicalHashTable().loadSlots(MIXED);
     MIXED.forEach((slot, i) => {
       expect(
         isDashed(i),
-        `loadSlots(${pictureOf(MIXED)}): slot ${i} (${slot.kind}) ${slot.kind === 'tombstone' ? 'should' : 'should not'} have a shown element with stroke-dasharray`
+        `${LOADED}: bucket ${i} (${slot.kind}) [data-hash-box] ${slot.kind === 'tombstone' ? 'should' : 'should not'} have a stroke-dasharray`
       ).toBe(slot.kind === 'tombstone');
     });
   });
 
-  it('puts the banner above the bucket row and hides the wrap cue when idle', () => {
+  it('paints an idle table like sorting’s nodes: nodeFill boxes with an ink border, key and number text in ink', () => {
+    new GraphicalHashTable().loadSlots(MIXED);
+    expect(
+      litRoles(),
+      `${LOADED}, before any operation: buckets not painted idle (fill nodeFill ${normaliseColour(canvasTheme.nodeFill)}, stroke ink ${normaliseColour(canvasTheme.ink)})`
+    ).toEqual({});
+    expect(
+      textPaintProblems(),
+      `${LOADED}, before any operation: key and number text colours`
+    ).toEqual([]);
+  });
+
+  it('draws none of v1’s parts, and no pointer or wrap arc while idle', () => {
     new GraphicalHashTable().load([1, 12]);
-    const banner = document.querySelector('[data-hash-banner]');
     expect(
-      isShown(banner),
-      'load([1, 12]): a shown [data-hash-banner] should be in the canvas'
-    ).toBe(true);
-    const slotY = positionOf(slotElement(0) as Element).y;
-    const bannerY = positionOf(banner as Element).y;
-    expect(
-      bannerY < slotY,
-      `banner y (${bannerY}) should be above the bucket row y (${slotY})`
-    ).toBe(true);
+      retiredPartsFound(),
+      'load([1, 12]): v1 selectors still in the document (separate highlight/target rects, banners, the status line)'
+    ).toEqual([]);
+    expect(pointerProblem(null), 'load([1, 12]): the probe pointer before any probe').toBe('');
     expect(
       wrapShown(),
       'load([1, 12]): [data-hash-wrap] should be absent or hidden before any probe'
     ).toBe(false);
-    expect(typeof bannerText(), 'banner text readable').toBe('string');
   });
 
   it.each([

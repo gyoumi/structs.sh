@@ -1,21 +1,21 @@
 import { beforeAll } from 'vitest';
 import {
-  loadChallenges,
+  loadCrumbs,
   runHeapStepLog,
   type HeapOp,
   type HeapOrder,
   type HeapRunResult,
   type HeapStep,
-} from '@/Services/challenges/challenges';
+} from '@/Services/crumbs/crumbs';
 import { HEAP_CAPACITY } from '@/visualiser-src/heap-visualiser/util/heapState';
 import { FIFTEEN, SEVEN, setUpHeapEnvironment, show } from './heapScene';
 import { setUpParityEnvironment } from './sortingParity';
 
-/** Loads the real challenges.wasm, which `pnpm run challenges` builds. */
+/** Loads the real crumbs.wasm, which `pnpm run crumbs` builds. */
 export const setUpHeapWasmEnvironment = () => {
   setUpParityEnvironment();
   beforeAll(async () => {
-    await loadChallenges();
+    await loadCrumbs();
   });
   setUpHeapEnvironment();
 };

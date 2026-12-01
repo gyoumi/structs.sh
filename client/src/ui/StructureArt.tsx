@@ -131,6 +131,73 @@ const SortArt = ({ className }: ArtProps) => (
   </Frame>
 );
 
+const buckets = [20, 40, 60, 80, 100];
+
+const HashTableArt = ({ className }: ArtProps) => (
+  <Frame className={className}>
+    <path d={buckets.map((x) => `M${x} 60v5`).join('')} />
+    {buckets.map((x) => (
+      <rect key={x} className={styles.node} x={x - 9} y={36} width={18} height={18} rx={2} />
+    ))}
+    <rect
+      className={cx(styles.node, styles.round, styles.lit)}
+      x={71}
+      y={36}
+      width={18}
+      height={18}
+      rx={2}
+      style={after(260)}
+    />
+    <Node x={40} y={45} r={4} />
+    <Node x={60} y={45} r={4} />
+    <path className={styles.vanish} d="M60 23v7m-3-3 3 3 3-3" />
+    <path className={styles.trace} d="M60 30q10-9 20 0" pathLength={1} style={after(120)} />
+    <g className={styles.shift} style={shift(20, 31)}>
+      <Node x={60} y={14} r={6} highlightDelay={0} />
+    </g>
+  </Frame>
+);
+
+const CrumbBox = ({ x, digit, lit }: { x: number; digit: string; lit?: boolean }) => {
+  const place = `translate(${x + 9} 36) scale(1.5)`;
+  return (
+    <>
+      <rect className={styles.node} x={x} y={30} width={30} height={30} rx={3} />
+      {lit && (
+        <rect
+          className={cx(styles.node, styles.round, styles.lit)}
+          x={x}
+          y={30}
+          width={30}
+          height={30}
+          rx={3}
+        />
+      )}
+      <path className={styles.digit} transform={place} d={digit} />
+      {lit && <path className={cx(styles.digit, styles.digitLit)} transform={place} d={digit} />}
+    </>
+  );
+};
+
+const swapped = [
+  { x: 7, digit: 'M0 0h8L2.8 12' },
+  { x: 83, digit: 'M1.5 2.5 4.5 0v12' },
+];
+
+const CrumbsArt = ({ className }: ArtProps) => (
+  <Frame className={className}>
+    <path className={styles.trace} d="M22 22q38-24 76 0" pathLength={1} />
+    <CrumbBox x={45} digit="M0.8 3A3.4 3 0 1 1 7.2 4.2L0.5 12h7.5" />
+    <g className={styles.orbit} style={{ transformOrigin: '60px 45px', ...after(120) }}>
+      {swapped.map(({ x, digit }) => (
+        <g key={x} className={styles.upright} style={after(120)}>
+          <CrumbBox x={x} digit={digit} lit />
+        </g>
+      ))}
+    </g>
+  </Frame>
+);
+
 const DebuggerArt = ({ className }: ArtProps) => (
   <Frame className={className}>
     <rect className={styles.node} x={8} y={10} width={104} height={60} rx={6} />
@@ -156,10 +223,12 @@ const artById: Record<string, (props: ArtProps) => JSX.Element> = {
   'binary-search-trees': TreeArt,
   'avl-trees': AvlTreeArt,
   'sorting-algorithms': SortArt,
+  'hash-tables': HashTableArt,
+  crumbs: CrumbsArt,
   debugger: DebuggerArt,
 };
 
-/** `id` is a topic's slug, or `debugger`. */
+/** `id` is a topic's slug, `crumbs` or `debugger`. */
 const StructureArt = ({ id, className }: ArtProps & { id: string }) => {
   const Art = artById[id] ?? ListArt;
   return <Art className={className} />;

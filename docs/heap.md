@@ -4,7 +4,7 @@ This is the plan for the second step-log visualiser in `structs.sh`: a
 **binary heap** that can be switched between a min-heap and a max-heap. It
 shows insert, pop and switching between the two orders, drawing the heap as a
 tree and as the array underneath it at the same time. Its operations run in
-Rust, compiled into the existing `challenges.wasm`, through the step-log path
+Rust, compiled into the existing `crumbs.wasm`, through the step-log path
 the hash table built (`docs/hash-table.md`).
 
 The hash table proved that a step log can drive a visualiser. The heap is the
@@ -29,7 +29,9 @@ None of the decisions below are final. Change this document when they change.
 - After each hash table PR merges into `hash-table`, merge `hash-table` into
   `heap`. Once `hash-table` has merged into `dev`, merge `dev` into `heap`
   instead, and from then on `heap` merges into `dev`.
-- `heap` can't merge into `dev` before `hash-table` does.
+- `heap` can't merge into `dev` before `hash-table` does. `hash-table` merged
+  into `dev` with #117, and `dev` was merged into `heap` before checkpoint 3,
+  so from now on `heap` takes `dev` and merges into it.
 - Pushes to `heap` don't deploy. `pre-merge` and `e2e` run on PRs into it as
   usual.
 
@@ -40,14 +42,15 @@ owns until checkpoint 3:
 
 - Checkpoints 1 and 2 add new files only. The shared files they touch are one
   `pub mod heap;` line in `lib.rs`, one variant in `step_log_wire.rs` and one
-  function in `challenges.ts`. The exception is the reuse in 2b, which makes
+  function in `crumbs.ts`. The exception is the reuse in 2b, which makes
   the small changes listed there to BST's, AVL's and sorting's animation
   producers and to `common/GenericGraphicalTreeNode.ts`. The hash table
   doesn't own any of those files.
 - Checkpoint 3's wiring (`typedefs.ts`, the factory, `topics.ts`,
-  `VisualiserProvider`, `VisualiserHeader.tsx`, `ui/StructureArt.tsx`) waits
-  until hash table step 3b is on `hash-table`. The heap then adds itself to
-  the WASM-backed topic path that 3b builds, and doesn't build a second one.
+  `VisualiserProvider`, `VisualiserHeader.tsx`, `ui/StructureArt.tsx`) waited
+  for hash table step 3b, which is now in `dev` and merged into `heap`. The
+  heap adds itself to the WASM-backed topic path that 3b built
+  (`requiresWasm` in `topics.ts`), and doesn't build a second one.
 
 ## How progress is measured
 
@@ -56,8 +59,8 @@ different agent from the one writing the code.
 
 | Layer | Runner | What it checks |
 |---|---|---|
-| Rust heap and step log | `cargo test` (`game-server/challenges/tests/heap_*.rs`) | Sift up, sift down, ties, min and max order, a full heap, an empty heap, the exact step sequence |
-| WASM boundary | Vitest (`client/src/Services/challenges/challenges.heap.test.ts`) | The real `challenges.wasm` `step_log` export with `algorithm: "binary-heap"`, and the decoded replies |
+| Rust heap and step log | `cargo test` (`game-server/crumbs/tests/heap_*.rs`) | Sift up, sift down, ties, min and max order, a full heap, an empty heap, the exact step sequence |
+| WASM boundary | Vitest (`client/src/Services/crumbs/crumbs.heap.test.ts`) | The real `crumbs.wasm` `step_log` export with `algorithm: "binary-heap"`, and the decoded replies |
 | Step player | Vitest (`client/src/visualiser-src/heap-visualiser/`) | `GraphicalHeap` driving `VisualiserController`: tree and array in step, code-line highlights, stepping both ways, re-theme mid-run, switching order, share encoding |
 | Browser behaviour | Playwright (`e2e/tests/heap.spec.ts`) | The user-facing spec, written at the start of checkpoint 3 |
 | Visual quality | Screenshots (desktop and `390px` phone, light and dark) | Tree layout, array strip, the comparison and swap highlights, the order picker |
@@ -74,7 +77,7 @@ Today ──► 1. The engine answers ──► 2. It plays ──► 3. It's in
 
 ### 1. The engine answers
 
-A TypeScript call into `challenges.wasm` inserts into, pops from or rebuilds a
+A TypeScript call into `crumbs.wasm` inserts into, pops from or rebuilds a
 min-heap or max-heap and gets back the new array and the step log that
 produced it.
 
@@ -85,7 +88,7 @@ second algorithm cleanly. If adding the heap means reshaping the wire format,
 that change goes to the hash table thread before more is built on it.
 
 **Done when** every behaviour in `tests/heap_*.rs` and
-`challenges.heap.test.ts` passes, with `cargo clippy` clean for
+`crumbs.heap.test.ts` passes, with `cargo clippy` clean for
 `wasm32-unknown-unknown`.
 
 **Status:** done. 1a (#108), 1b (#109) and the tidy 1c (#110).
@@ -123,7 +126,8 @@ reuses what hash table 3b adds.
 **Done when** every behaviour in `e2e/tests/heap.spec.ts` passes in CI, and
 desktop and `390px` phone screenshots in both themes have been checked.
 
-**Status:** not started. Blocked on hash table step 3b.
+**Status:** not started. Hash table 3b (app wiring and WASM preload) reached
+`dev` with #117, and `dev` was merged into `heap` before 3a, so nothing blocks it.
 
 ### Goal: into dev
 
@@ -178,8 +182,8 @@ Agreed on 28 November 2026:
 
 **Done in #108.**
 
-Add `game-server/challenges/src/heap.rs` (`pub mod heap;` in `lib.rs`) and
-its tests in `game-server/challenges/tests/heap_*.rs`. The test writer writes
+Add `game-server/crumbs/src/heap.rs` (`pub mod heap;` in `lib.rs`) and
+its tests in `game-server/crumbs/tests/heap_*.rs`. The test writer writes
 the tests from the contract below. The implementer writes `src/heap.rs`
 without reading them.
 
@@ -310,18 +314,18 @@ in `tests/common/`, to stay under the 500-line limit for test files:
 
 - Add a `BinaryHeap { order, capacity, items, op }` variant, tagged
   `"binary-heap"`, to `StepLogRequest` in
-  `game-server/challenges/src/step_log_wire.rs`, and dispatch it to
+  `game-server/crumbs/src/step_log_wire.rs`, and dispatch it to
   `heap::run`. Update the request list in `wire.rs`'s module docs.
-- Add `client/src/Services/challenges/heapTypes.ts`, with types matching the
-  Rust ones, and `runHeapStepLog(request)` in `challenges.ts`. It's synchronous
-  once `loadChallenges()` has resolved, like `runHashTableStepLog`.
+- Add `client/src/Services/crumbs/heapTypes.ts`, with types matching the
+  Rust ones, and `runHeapStepLog(request)` in `crumbs.ts`. It's synchronous
+  once `loadCrumbs()` has resolved, like `runHashTableStepLog`.
 - Add Rust wire tests and Vitest contract tests
-  (`challenges.heap.test.ts`) against the real `challenges.wasm`, covering
+  (`crumbs.heap.test.ts`) against the real `crumbs.wasm`, covering
   both orders, all three operations, a full heap, an empty heap and every
   rejected request.
 
-**You'll know it's done when** `pnpm run challenges`,
-`cargo clippy -p daily-challenges --release --target wasm32-unknown-unknown -- -D warnings`,
+**You'll know it's done when** `pnpm run crumbs`,
+`cargo clippy -p crumbs --release --target wasm32-unknown-unknown -- -D warnings`,
 `cargo test` and `cd client && pnpm test` all pass, and PR 1b merges into
 `heap`.
 
@@ -628,7 +632,7 @@ separate files.
   `snapshotState`/`restoreState` keeping the order.
 
 **You'll know it's done when** Vitest tests driving `VisualiserController`
-with the real `challenges.wasm` pass for insert, pop and rebuild in both
+with the real `crumbs.wasm` pass for insert, pop and rebuild in both
 orders, including code-line highlights, stepping forward and back, a full
 heap, an empty heap, a 7-key starting heap and a re-theme mid-run. A
 screen recording of insert, pop and a rebuild, next to a BST insert at the
@@ -662,9 +666,10 @@ review of #127 found:
 3a. e2e spec ──► 3b. App wiring ──► 3c. Visual & phone pass ──► 3d. Tidy
 ```
 
-This checkpoint starts once hash table 3b is on `hash-table` and has been
-merged into `heap`. Its open questions get asked before 3a, once checkpoint 2
-has shown what the heap looks like.
+It started once `dev`, which has hash table 3b, was merged into `heap`. That
+merge also brought the daily game's rename to Structs CRUMBS (#118), so the
+heap's Rust module is in `game-server/crumbs` and its TypeScript bridge is
+`runHeapStepLog` in `client/src/Services/crumbs/crumbs.ts`.
 
 ### 3a. e2e spec
 
@@ -675,6 +680,12 @@ opens with, insert and pop in both orders, switching order with the header's
 variant picker (which rebuilds the same keys), a full heap and an empty heap, playback
 controls with the code panel, switching theme mid-run with no console errors,
 and share links that keep the order.
+
+An insert into a full heap (15 keys) or a pop from an empty heap plays as
+usual: the code panel lights the early return (`return;` or `return -1;`) and
+the heap stays as it was. Neither button is disabled. This matches the hash
+table, where inserting a key that's already there plays its steps and changes
+nothing. Agreed with the user on 1 December 2026.
 
 **You'll know it's done when** the tests run and fail only because
 `/visualiser/heaps` isn't wired yet.

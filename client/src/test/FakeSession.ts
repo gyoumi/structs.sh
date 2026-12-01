@@ -1,5 +1,5 @@
 import type { Documentation } from '@/visualiser-src/common/typedefs';
-import type { VisualiserSession, VisualiserSnapshot } from '@/visualiser/session';
+import type { InitialContent, VisualiserSession, VisualiserSnapshot } from '@/visualiser/session';
 
 export const linkedListDocs: Documentation = {
   append: { args: ['value'], description: 'Append a node' },
@@ -74,8 +74,9 @@ export class FakeSession implements SessionApi {
 
   data = [10, 20, 30];
 
-  attach(topicTitle: string, _canvasTheme: unknown, data?: number[]) {
-    if (data) this.data = data;
+  attach(topicTitle: string, _canvasTheme: unknown, content?: InitialContent | number[]) {
+    if (Array.isArray(content)) this.data = content;
+    else if (content && 'kind' in content && content.kind === 'values') this.data = content.values;
     this.update({ topicTitle, documentation: linkedListDocs });
   }
 

@@ -1,4 +1,4 @@
-import type { HeapOrder } from '@/Services/challenges/challenges';
+import type { HeapOrder } from '@/Services/crumbs/crumbs';
 
 const better = (order: HeapOrder): string => (order === 'max' ? '>' : '<');
 
