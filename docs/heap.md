@@ -106,9 +106,9 @@ nothing else depends on the layout.
 **Done when** every behaviour in the heap visualiser's Vitest suite passes, and
 screenshots from the test harness have been looked at.
 
-**Status:** in progress. 2a (#111), 2b (#121, redone on BST's and
-sorting's parts, replacing #112) and 2c (#127, replacing #115, which was
-closed unmerged) done. 2d is next.
+**Status:** done. 2a (#111), 2b (#121, redone on BST's and sorting's parts,
+replacing #112), 2c (#127, replacing #115, which was closed unmerged) and the
+2d tidy (#130).
 
 ### 3. It's in the app
 
@@ -635,6 +635,12 @@ screen recording of insert, pop and a rebuild, next to a BST insert at the
 same speed, has been shown to you.
 
 ### 2d. Tidy
+
+**Done in #130.** Both fixes below are in, and a sift-up that reaches the root
+now highlights `while (i > 0)`. Every switch over a step's kind names every
+kind and ends in `satisfies never`, so a new kind from the engine won't
+compile until each one handles it. The tests went from 2152 to 2057 with no
+loss of coverage.
 
 Same rules as 1c, over checkpoint 2's files. It also fixes two things the
 review of #127 found:
