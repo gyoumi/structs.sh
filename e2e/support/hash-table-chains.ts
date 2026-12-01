@@ -206,6 +206,11 @@ export class HashChainsPage {
     return this.settled(`${context}, after Next step`);
   }
 
+  /** Waits for the table to stop moving on screen, then returns where it sits against the stage. */
+  async onScreen(context: string): Promise<OnScreen> {
+    return settledOnScreen(this.page, context);
+  }
+
   /** From a run already played, goes Back to the start and presses Next step to the end, returning what each step showed. */
   async stepThrough(context: string): Promise<ChainedTableState[]> {
     await this.transport.rewind();
@@ -307,3 +312,114 @@ export const overlapProblems = (state: ChainedTableState, row: number): string[]
   );
   return [...markers, ...arrows];
 };
+
+// ---------------------------------------------------------------- on screen
+
+/** A rectangle on screen, in CSS pixels from the page's top-left. */
+export interface ScreenRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** Where the chained table sits on screen at one moment. */
+export interface OnScreen {
+  /** The stage's visible area: the drawing's box less the top inset (data actions) and right inset (zoom buttons). */
+  visible: ScreenRect;
+  /** Each shown chain node's circle: its bucket, key and on-screen width. */
+  nodes: { bucket: number; key: string; width: number }[];
+  /** The shown curr marker's rect, or null when hidden. */
+  curr: ScreenRect | null;
+  /** Bucket 0's box. */
+  bucket0: ScreenRect | null;
+}
+
+const within = (inner: ScreenRect, outer: ScreenRect) =>
+  inner.left >= outer.left - 1 && inner.right <= outer.right + 1 && inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1;
+
+/** Reads the stage (role="application") and the chained table's on-screen boxes. */
+export const readOnScreen = (page: Page): Promise<OnScreen> =>
+  page.getByRole('application').first().evaluate((app): OnScreen => {
+    const round = (n: number) => Math.round(n * 10) / 10;
+    const rect = (el: Element): ScreenRect => {
+      const b = el.getBoundingClientRect();
+      return { left: round(b.left), top: round(b.top), right: round(b.right), bottom: round(b.bottom) };
+    };
+    const shown = (el: Element | null) => {
+      if (!el) return false;
+      for (let node: Element | null = el; node && node !== app; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
+      }
+      return true;
+    };
+    const inset = (side: 'top' | 'right') => parseFloat(getComputedStyle(app).getPropertyValue(`--fit-inset-${side}`)) || 0;
+    const box = rect(app);
+    const visible = { ...box, top: round(box.top + inset('top')), right: round(box.right - inset('right')) };
+    const svg = app.querySelector('#visualiser-canvas') ?? app.querySelector('svg');
+    const keys = Array.from(svg?.querySelectorAll('[data-hash-chain-key]') ?? []).filter(shown);
+    const nodes = Array.from(svg?.querySelectorAll('[data-hash-chain-node]') ?? [])
+      .filter(shown)
+      .map((circle) => {
+        const r = circle.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const key = keys.find((text) => {
+          const t = text.getBoundingClientRect();
+          return Math.hypot(t.left + t.width / 2 - cx, t.top + t.height / 2 - cy) <= r.width / 2;
+        });
+        return { bucket: Number(circle.getAttribute('data-hash-chain-node')), key: (key?.textContent ?? '?').trim(), width: round(r.width) };
+      });
+    const curr = svg?.querySelector('#current') ?? null;
+    const bucket0 = svg?.querySelector('[data-hash-slot="0"] [data-hash-box]') ?? null;
+    return { visible, nodes, curr: curr && shown(curr) ? rect(curr) : null, bucket0: bucket0 ? rect(bucket0) : null };
+  });
+
+/** Waits for the stage's camera and the drawing to stop moving on screen, then returns where things are. */
+export const settledOnScreen = async (page: Page, context: string): Promise<OnScreen> => {
+  let previous = '';
+  let now: OnScreen | undefined;
+  await expect
+    .poll(
+      async () => {
+        now = await readOnScreen(page);
+        const text = JSON.stringify(now);
+        const still = text === previous;
+        previous = text;
+        return still;
+      },
+      { intervals: [250], message: `${context}: the chained table should stop moving on screen` },
+    )
+    .toBe(true);
+  return now!;
+};
+
+/** What a moment looks like on screen, as text: the narrowest node and where curr is against the stage's visible area. */
+export const describeOnScreen = (shot: OnScreen, minWidth: number): string => {
+  const narrow = shot.nodes.filter((n) => n.width < minWidth);
+  const nodes =
+    shot.nodes.length === 0
+      ? 'no nodes shown'
+      : narrow.length === 0
+        ? `nodes at least ${minWidth}px wide`
+        : `${narrow.length} of ${shot.nodes.length} nodes narrower than ${minWidth}px (narrowest: ${[...narrow]
+            .sort((a, b) => a.width - b.width)
+            .slice(0, 1)
+            .map((n) => `${n.key} in bucket ${n.bucket}, ${n.width}px`)
+            .join('')})`;
+  const curr = !shot.curr
+    ? 'curr hidden'
+    : within(shot.curr, shot.visible)
+      ? 'curr inside the stage'
+      : `curr outside the stage: curr ${JSON.stringify(shot.curr)}, visible area ${JSON.stringify(shot.visible)}`;
+  return `${nodes}; ${curr}`;
+};
+
+/** Whether bucket 0's box is inside the stage's visible area, as text. */
+export const describeBucket0 = (shot: OnScreen): string =>
+  !shot.bucket0
+    ? 'bucket 0 not drawn'
+    : within(shot.bucket0, shot.visible)
+      ? 'bucket 0 in view'
+      : `bucket 0 out of view: box ${JSON.stringify(shot.bucket0)}, visible area ${JSON.stringify(shot.visible)}`;

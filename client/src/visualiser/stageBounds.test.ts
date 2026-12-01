@@ -1,0 +1,271 @@
+import { describe, expect, it } from 'vitest';
+import { nodeDiameter } from '@/visualiser-src/common/constants';
+import * as stageBounds from './stageBounds';
+import { fitView, type FitOptions, type View } from './stageBounds';
+
+/**
+ * fitView at a smallest scale (docs/hash-table-v2.md, step 1c, "The stage follows the active
+ * row"). A drawing that fits at or above `minScale` is fitted as before. A bigger one is drawn at
+ * `minScale` and panned: sideways as before, and now up and down by the same rules. With a focus,
+ * the focus stays in view and is centred when it would leave; with no focus and no fitted view
+ * yet, the drawing starts from its top-left; it never pans past the drawing's ends.
+ *
+ * The stage here is 1000 × 800 with no insets unless a test says so, so the side padding is
+ * min(56, 5% of 1000) = 50 and the top and bottom padding min(56, 8% of 800) = 56.
+ */
+
+const show = (value: unknown) => JSON.stringify(value);
+
+const VIEWPORT = { width: 1000, height: 800 };
+const UNFITTED: View = { status: 'unfitted' };
+const MIN = 0.5;
+
+const options = (extra: Partial<FitOptions> = {}): FitOptions => ({
+  mode: 'always',
+  transition: 'instant',
+  insetTop: 0,
+  insetRight: 0,
+  minScale: MIN,
+  ...extra,
+});
+
+const fitted = (x: number, y: number, scale = MIN): View => ({
+  status: 'fitted',
+  x,
+  y,
+  scale,
+  transition: 'instant',
+});
+
+const node = (x: number, y: number) => ({ x, y, width: 52, height: 52 });
+
+/** x, y and scale rounded to 0.01, for comparing whole views. */
+const where = (view: View) =>
+  view.status === 'fitted'
+    ? {
+        x: Math.round(view.x * 100) / 100,
+        y: Math.round(view.y * 100) / 100,
+        scale: Math.round(view.scale * 1000) / 1000,
+      }
+    : view;
+
+describe('MIN_READABLE_SCALE', () => {
+  it('is 24.33 / nodeDiameter: a node as wide as in a 6-node list on a 390px phone', () => {
+    const { MIN_READABLE_SCALE } = stageBounds as unknown as { MIN_READABLE_SCALE?: number };
+    expect(
+      MIN_READABLE_SCALE,
+      `stageBounds.MIN_READABLE_SCALE should be exported as 24.33 / nodeDiameter (${24.33 / nodeDiameter})`
+    ).toBe(24.33 / nodeDiameter);
+  });
+});
+
+describe('fitView: a drawing that fits at or above minScale', () => {
+  it.each([
+    {
+      label: 'a small drawing (drawn at the 1.25 cap)',
+      box: { x: 0, y: 0, width: 400, height: 300 },
+    },
+    { label: 'a drawing that fits at 0.5625', box: { x: 10, y: 20, width: 1600, height: 1000 } },
+  ])('is fitted and centred as with no minScale: $label', ({ box }) => {
+    const withMin = fitView(UNFITTED, box, VIEWPORT, options());
+    const without = fitView(UNFITTED, box, VIEWPORT, options({ minScale: 0 }));
+    expect(
+      where(withMin),
+      `fitView(unfitted, ${show(box)}, 1000 × 800, minScale 0.5) should equal the fit with no minScale`
+    ).toEqual(where(without));
+    expect(
+      withMin.status === 'fitted' && withMin.scale >= MIN,
+      `fitView(${show(box)}) scale ${show(where(withMin))} should be at least minScale`
+    ).toBe(true);
+  });
+});
+
+describe('fitView: a wide, short drawing pans sideways (as before)', () => {
+  // 4000 × 400 at (100, 50) would fit at 0.225, so it's drawn at 0.5: 2000 wide, 200 tall.
+  // Sideways it can go from x = 50 − 0.5·100 = 0 (left end at the padding) to
+  // x = 1000 − 50 − 0.5·4100 = −1100 (right end at the padding). It fits up and down, so it's
+  // centred: y = 400 − 0.5·(50 + 200) = 275.
+  const WIDE = { x: 100, y: 50, width: 4000, height: 400 };
+  const cases: {
+    label: string;
+    prev: View;
+    focus?: ReturnType<typeof node>;
+    want: { x: number; y: number };
+  }[] = [
+    {
+      label: 'no focus, not fitted yet: from its left end',
+      prev: UNFITTED,
+      want: { x: 0, y: 275 },
+    },
+    {
+      label: 'a focus at x 2000, not fitted yet: focus centred',
+      prev: UNFITTED,
+      focus: node(2000, 100),
+      want: { x: -513, y: 275 },
+    },
+    {
+      label: 'a focus near the right end: stops at the right end',
+      prev: UNFITTED,
+      focus: node(4000, 100),
+      want: { x: -1100, y: 275 },
+    },
+    {
+      label: 'a focus near the left end: stops at the left end',
+      prev: UNFITTED,
+      focus: node(120, 100),
+      want: { x: 0, y: 275 },
+    },
+    {
+      label: 'a focus still in view: stays put',
+      prev: fitted(-513, 275),
+      focus: node(2200, 100),
+      want: { x: -513, y: 275 },
+    },
+    {
+      label: 'a focus leaving the right edge: centred on it',
+      prev: fitted(-513, 275),
+      focus: node(3000, 100),
+      want: { x: -1013, y: 275 },
+    },
+    {
+      label: 'no focus, already fitted: keeps the same centre',
+      prev: fitted(-513, 275),
+      want: { x: -513, y: 275 },
+    },
+  ];
+  it.each(cases)('$label', ({ prev, focus, want }) => {
+    const view = fitView(prev, WIDE, VIEWPORT, options({ focus }));
+    expect(
+      where(view),
+      `fitView(${show(prev)}, ${show(WIDE)}, 1000 × 800, minScale 0.5, focus ${show(focus ?? null)})`
+    ).toEqual({ ...want, scale: MIN });
+  });
+});
+
+describe('fitView: a tall, narrow drawing pans up and down', () => {
+  // 300 × 3000 at (20, 40) would fit at about 0.233, so it's drawn at 0.5: 150 wide, 1500 tall.
+  // The stage has a 100px inset at the top (the data actions), so the visible part is 700 tall
+  // with its middle at y 450, and the top and bottom padding is min(56, 8% of 700) = 56.
+  // Up and down it can go from y = 100 + 56 − 0.5·40 = 136 (top end at the padding below the
+  // inset) to y = 800 − 56 − 0.5·3040 = −776 (bottom end at the padding). Sideways it fits, and
+  // keeps today's left end: x = 50 − 0.5·20 = 40.
+  const TALL = { x: 20, y: 40, width: 300, height: 3000 };
+  const INSET = { insetTop: 100 };
+  const cases: {
+    label: string;
+    prev: View;
+    focus?: ReturnType<typeof node>;
+    want: { x: number; y: number };
+  }[] = [
+    {
+      label: 'no focus, not fitted yet (just opened): from its top end',
+      prev: UNFITTED,
+      want: { x: 40, y: 136 },
+    },
+    {
+      label: 'a focus at y 1500, not fitted yet: focus centred',
+      prev: UNFITTED,
+      focus: node(20, 1500),
+      want: { x: 40, y: -313 },
+    },
+    {
+      label: 'a focus near the bottom end: stops at the bottom end',
+      prev: UNFITTED,
+      focus: node(20, 3000),
+      want: { x: 40, y: -776 },
+    },
+    {
+      label: 'a focus near the top end: stops at the top end',
+      prev: UNFITTED,
+      focus: node(20, 40),
+      want: { x: 40, y: 136 },
+    },
+    {
+      label: 'a focus still in view: stays put',
+      prev: fitted(40, -313),
+      focus: node(20, 1700),
+      want: { x: 40, y: -313 },
+    },
+    {
+      label: 'a focus leaving the bottom edge: centred on it',
+      prev: fitted(40, -313),
+      focus: node(20, 2400),
+      want: { x: 40, y: -763 },
+    },
+    {
+      label: 'a focus above the top edge: centred on it',
+      prev: fitted(40, -763),
+      focus: node(20, 1500),
+      want: { x: 40, y: -313 },
+    },
+    {
+      label: 'a focus in view at another scale: centred on it',
+      prev: fitted(40, 0, 0.3),
+      focus: node(20, 1500),
+      want: { x: 40, y: -313 },
+    },
+    {
+      label: 'no focus, already fitted: keeps the same centre',
+      prev: fitted(40, -313),
+      want: { x: 40, y: -313 },
+    },
+  ];
+  it.each(cases)('$label', ({ prev, focus, want }) => {
+    const view = fitView(prev, TALL, VIEWPORT, options({ ...INSET, focus }));
+    expect(
+      where(view),
+      `fitView(${show(prev)}, ${show(TALL)}, 1000 × 800 with insetTop 100, minScale 0.5, focus ${show(focus ?? null)})`
+    ).toEqual({ ...want, scale: MIN });
+  });
+});
+
+describe('fitView: a drawing too big both ways pans both ways', () => {
+  // 3000 × 3000 at (0, 0), drawn at 0.5: x from 50 to 950 − 1500 = −550, y from 56 to
+  // 744 − 1500 = −756.
+  const BIG = { x: 0, y: 0, width: 3000, height: 3000 };
+  it.each([
+    {
+      label: 'no focus, not fitted yet: from its top-left',
+      focus: undefined,
+      want: { x: 50, y: 56 },
+    },
+    {
+      label: 'a focus at the far corner: stops at the bottom-right ends',
+      focus: node(2500, 2500),
+      want: { x: -550, y: -756 },
+    },
+    {
+      label: 'a focus in the middle: centred on it',
+      focus: node(1500, 1500),
+      want: { x: -263, y: -363 },
+    },
+  ])('$label', ({ focus, want }) => {
+    const view = fitView(UNFITTED, BIG, VIEWPORT, options({ focus }));
+    expect(
+      where(view),
+      `fitView(unfitted, ${show(BIG)}, 1000 × 800, minScale 0.5, focus ${show(focus ?? null)})`
+    ).toEqual({ ...want, scale: MIN });
+  });
+
+  it('moves smoothly from a fitted view when asked to, and at once from an unfitted one', () => {
+    const smooth = fitView(
+      fitted(50, 56),
+      BIG,
+      VIEWPORT,
+      options({ transition: 'smooth', focus: node(2500, 2500) })
+    );
+    const first = fitView(
+      UNFITTED,
+      BIG,
+      VIEWPORT,
+      options({ transition: 'smooth', focus: node(2500, 2500) })
+    );
+    expect(
+      [
+        smooth.status === 'fitted' && smooth.transition,
+        first.status === 'fitted' && first.transition,
+      ],
+      'fitView(…, transition smooth) from a fitted view, then from an unfitted one'
+    ).toEqual(['smooth', 'instant']);
+  });
+});

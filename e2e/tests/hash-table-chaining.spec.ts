@@ -2,7 +2,9 @@ import { test, expect } from '../support/test';
 import { FINISHED } from '../support/hash-table-checks';
 import {
   chainLines,
+  describeBucket0,
   describeChains,
+  describeOnScreen,
   layoutProblems,
   markerUnder,
   overlapProblems,
@@ -21,12 +23,22 @@ import { watchPageErrors } from '../support/page-errors';
  * - BUSY, c001122-122334-1324--------: 0 → 11 → 22 in bucket 0, 12 → 23 → 34 in bucket 1 and
  *   13 → 24 in bucket 2, so bucket 1's markers and delete arc have full rows above and below.
  * - THREE, c-122334-02--041526------: 12 → 23 → 34 in bucket 1, 2 in bucket 2, 4 → 15 → 26 in 4.
+ * - TALL, c001122-122334-1324-------09203142-1021: BUSY, plus 9 → 20 → 31 → 42 in bucket 9 and
+ *   10 → 21 in bucket 10.
+ *
+ * The stage follows the active row (step 1c): nodes are never drawn narrower than 24.33px, and a
+ * table too big for the stage at that size pans up and down to keep curr in view, starting from
+ * bucket 0.
  */
 
 const PAIR = 'c-1223---------';
 const BUSY = 'c001122-122334-1324--------';
 const THREE = 'c-122334-02--041526------';
 const BUSY_CHAINS = { 0: [0, 11, 22], 1: [12, 23, 34], 2: [13, 24] };
+/** BUSY plus 9 → 20 → 31 → 42 in bucket 9 and 10 → 21 in bucket 10, so a search walks a low row. */
+const TALL = 'c001122-122334-1324-------09203142-1021';
+/** The narrowest a node may be drawn on screen: 24.33px, as in a 6-node list on a 390px phone. */
+const READABLE = 24;
 
 const HASH = 'int i = key % ht->size;';
 
@@ -198,4 +210,37 @@ test.describe('hash table with separate chaining', () => {
       chainLines({ 0: [0, 11, 22], 1: [23, 34, 45], 2: [13, 24] }),
     );
   });
+
+  for (const { name, viewport } of [
+    { name: 'a 390x844 phone', viewport: { width: 390, height: 844 } },
+    { name: 'a 1440x900 laptop', viewport: { width: 1440, height: 900 } },
+  ]) {
+    test.describe(`on ${name}`, () => {
+      test.use({ viewport });
+
+      test('Chaining: the stage follows the active row, with nodes at least 24px wide', async ({ hashChains: chains, visualiser }) => {
+        const ctx = `/visualiser/hash-tables/${TALL} on ${name}`;
+        await visualiser.open('hash-tables', TALL);
+        await chains.settled(ctx);
+        const rest = await chains.onScreen(`${ctx}, at rest`);
+        expect(
+          [describeBucket0(rest), describeOnScreen(rest, READABLE)],
+          `${ctx}, at rest just after opening: the table starts from its top (bucket 0 in view), drawn no smaller than ${READABLE}px nodes`,
+        ).toEqual(['bucket 0 in view', `nodes at least ${READABLE}px wide; curr hidden`]);
+
+        const run = `${ctx}, search(42): 42 % 11 = 9, walks 9, 20, 31, then finds 42`;
+        await visualiser.runToEnd('search', 42);
+        await chains.transport.rewind();
+        const seen: string[] = [];
+        for (let i = 1; i <= 6; i += 1) {
+          await chains.nextStep(`${run}, Next step ${i} from Back to the start`);
+          seen.push(`step ${i}: ${describeOnScreen(await chains.onScreen(`${run}, Next step ${i}`), READABLE)}`);
+        }
+        expect(seen, `${run}: after each Next step, the nodes' on-screen width and whether curr is inside the stage's visible area`).toEqual([
+          `step 1: nodes at least ${READABLE}px wide; curr hidden`,
+          ...[2, 3, 4, 5, 6].map((i) => `step ${i}: nodes at least ${READABLE}px wide; curr inside the stage`),
+        ]);
+      });
+    });
+  }
 });
