@@ -11,6 +11,13 @@ export type Box = { left: number; top: number; right: number; bottom: number };
 export const showBox = (b: Box) =>
   `(x ${Math.round(b.left)}..${Math.round(b.right)}, y ${Math.round(b.top)}..${Math.round(b.bottom)})`;
 
+/** Where `locator` is drawn, in viewport coordinates; throws, naming `context`, when it isn't drawn. */
+export async function boxOf(locator: Locator, context: string): Promise<Box> {
+  const b = await locator.boundingBox();
+  if (!b) throw new Error(`${context}: could not measure ${locator.toString()} (it isn't drawn)`);
+  return { left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height };
+}
+
 /** Asserts the current document has no horizontal overflow. */
 export async function expectNoHorizontalOverflow(page: Page, context: string): Promise<void> {
   const { scrollWidth, clientWidth } = await page.evaluate(() => ({
