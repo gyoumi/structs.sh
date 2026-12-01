@@ -452,6 +452,28 @@ redraws the table from its keys.
 - Until the picker (3b), Clear and New hash table build a fresh table, which
   is linear probing. Only a `c` link opens chaining in checkpoint 1.
 
+**Details the tests pin down**, where the table above leaves room:
+
+- Only the bucket being worked on is ever lit. It turns `compare` at
+  `computeHash`, and `accent` at `found`, `alreadyPresent` and `append`.
+- `curr` is hidden until the first `visit`, and stays under the node at
+  `found` and `alreadyPresent`. "Under node `p`" means as the linked list
+  places it: centred on the node, its top between the node's centre and one
+  diameter below. In delete, `prev` is hidden at position 0 and one node
+  behind `curr` after that.
+- At rest every node is `ink`. Each chain shows `n − 1` node arrows (the last
+  node's is hidden), straight and level with the row. The bucket arrow shows
+  only when the chain has nodes; it starts at the box's right edge.
+- The `data-hash-chain-node` and `data-hash-chain-key` attributes sit on the
+  `<circle>` and `<text>` themselves.
+- A bucket's number is centred level with the box, left of its left edge.
+- Every step's bounds hold all 11 buckets. The focus holds the bucket at
+  `computeHash` and node `p` at a `visit`.
+- The C shown matches the snippets above exactly.
+- The narration title is "Insert 34" (and so on) on every step, with v1's
+  "Finished…" text at the end.
+- A theme switch redraws the same chains in the new colours.
+
 **You'll know it's done when** behaviours 1 to 5 pass, and screenshots of a
 table with three chains of different lengths, next to the linked list
 visualiser, look like one app on desktop and on a `390px` phone.
