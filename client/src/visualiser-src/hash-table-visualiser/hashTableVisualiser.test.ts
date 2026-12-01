@@ -157,7 +157,7 @@ describe('GraphicalHashTable state API', () => {
       hashTable.slots,
       'after editing the array from .slots, the table should be unchanged'
     ).toEqual(MIXED);
-    const snapshot = hashTable.snapshotState();
+    const snapshot = hashTable.snapshotState() as HashSlot[];
     expect(snapshot, `snapshotState() of ${pictureOf(MIXED)} keeps tombstones`).toEqual(MIXED);
     snapshot[2] = K(97);
     expect(

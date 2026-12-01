@@ -102,7 +102,9 @@ fit on a phone with zoom. It also adds the strategy everywhere it's needed
 
 **Done when:** behaviours 1 to 5 pass. That's 5/15.
 
-**Status:** not started.
+**Status:** in progress. 1a (#131) and 1b (#132) are merged. 1c passes
+behaviours 1 to 5 on its branch, so 5/15 v2 behaviours are working. The tidy
+step, 1d, is next.
 
 ### 2. It probes three ways
 
@@ -254,6 +256,8 @@ resolved.
 for insert, search and delete on empty chains, long chains, the first and last
 node, and keys already present.
 
+**Done:** merged in #131.
+
 ### 1b. Linked list rows at any height
 
 The linked list's nodes, arrows, `curr` marker and motions all assume one list
@@ -300,6 +304,8 @@ since only the linked list visualiser uses them.
 **You'll know it's done when** the linked list's tests and e2e pass with no
 edits, and a new test draws a list at a second height.
 
+**Done:** merged in #132.
+
 ### 1c. Chaining drawing and step player
 
 Every element and motion, and where it comes from:
@@ -326,6 +332,187 @@ producers call), under the rule's "when a part doesn't quite fit".
 
 Also: chaining's C snippets for insert, search and delete, written in COMP2521
 style, and its share format (prefix `c`, then each bucket's keys).
+
+#### The plan
+
+**Two small changes to shared parts**, under the rule's "change the shared
+part a little". Nothing sorting or the linked list shows changes:
+
+- The body of sorting's `highlightItem` moves into an exported function that
+  takes the producer, `highlightBoxedItem(producer, item, colour, label?,
+  stroke?)`. `SortsAnimationProducer.highlightItem` calls it, and so can a
+  producer that extends the linked list's.
+- `GraphicalLinkedListNode.newArrow(row)` draws the arrow a list's head
+  pointer uses (`pathAttributes`, the `markerLength` marker), hidden, plotted
+  where `resetPositioning` puts the head arrow on `row`. `newHeadPointer` keeps
+  its `head` label and draws the same arrow.
+
+**The producer.** `ChainingAnimationProducer` extends
+`LinkedListDeleteAnimationProducer`, so it has every list motion, and calls
+`highlightBoxedItem` for the buckets. It calls `setRow` with the bucket's row
+before anything moves. Its step bounds are the whole table; its focus is the
+bucket, then whichever node `curr` is on.
+
+**Layout.**
+
+- Bucket `i` is v1's bucket (a `nodeStyle` box `nodeWidth` square, with an
+  empty key text so `highlightItem` can colour it), in a column. Its number
+  sits to its left in sorting's `textAttributes`, centred on the box.
+- Chain `i` is a list row with `x` set so the row's head is the bucket
+  (`x = bucket centre − actualNodeDiameter / 2`) and `y` the bucket's centre.
+  The bucket arrow then leaves the bucket's right edge, and node `p` sits
+  `(p + 1) · nodePathWidth` right of the bucket's centre.
+- Rows are far enough apart that the active row's `curr` and `prev` markers
+  and its delete arc never overlap another row's bucket or nodes.
+- Markup for tests: bucket groups keep v1's `data-hash-slot`, `data-hash-box`
+  and `data-hash-index`. A chain node's circle has
+  `data-hash-chain-node="<bucket>"` and its key text
+  `data-hash-chain-key="<bucket>"`. Node arrows have
+  `data-hash-chain-arrow="<bucket>"` and bucket arrows
+  `data-hash-bucket-arrow="<bucket>"`. A drawn thing counts as shown when its
+  opacity is above 0.
+
+**Code.** Line numbers are the 1-indexed lines the step highlights.
+
+```c
+void insert(HashTable ht, int key) {
+    int i = key % ht->size;
+    struct node *curr = ht->chains[i];
+    struct node *last = NULL;
+    while (curr != NULL) {
+        if (curr->key == key) {
+            return;
+        }
+        last = curr;
+        curr = curr->next;
+    }
+    struct node *new = newNode(key);
+    if (last == NULL) {
+        ht->chains[i] = new;
+    } else {
+        last->next = new;
+    }
+}
+```
+
+```c
+bool search(HashTable ht, int key) {
+    int i = key % ht->size;
+    struct node *curr = ht->chains[i];
+    while (curr != NULL) {
+        if (curr->key == key) {
+            return true;
+        }
+        curr = curr->next;
+    }
+    return false;
+}
+```
+
+```c
+void delete(HashTable ht, int key) {
+    int i = key % ht->size;
+    struct node *prev = NULL;
+    struct node *curr = ht->chains[i];
+    while (curr != NULL && curr->key != key) {
+        prev = curr;
+        curr = curr->next;
+    }
+    if (curr == NULL) {
+        return;
+    }
+    if (prev == NULL) {
+        ht->chains[i] = curr->next;
+    } else {
+        prev->next = curr->next;
+    }
+    free(curr);
+}
+```
+
+**Each step.** Every `ChainStep` is one timestamped step, except `unlink`,
+which is two. An operation that ends at `found`, `alreadyPresent`, `append` or
+`notFound` then gets one more step, which settles the chain the way the linked
+list ends every operation (agreed 1 December 2026). Delete's second `unlink`
+step already does this.
+
+| Step | Line (insert, search, delete) | Motion |
+|---|---|---|
+| `computeHash` | 2, 2, 2 | Bucket `index` in `compare`, label `onAccent` (v1's probe colours). Focus on the bucket |
+| `visit` | 6, 5, 5 | Position 0: `initialisePointer(CURRENT)`, then `movePointerToNext` for each later one. In delete, `prev` follows a node behind: `initialisePointer(PREV)` at position 1, `movePointerToNext(PREV)` after. The node turns `highlightRightNode` when its key is the operation's, else `highlightNotRightNode` |
+| `alreadyPresent`, `found` | 7, 6, – | Bucket in `accent` (v1's success colours) |
+| `notFound` | –, 10, 10 | Bucket in `danger`; `curr` and `prev` fade (`resetPointers`) |
+| `append` | 14 at position 0, else 16 | `createNodeAt(position, node, position + 1)`. Position 0: the bucket arrow fades in (`initialiseHead`); otherwise `linkLastToNew(last)`. Then `highlightRightNode(node)` and the bucket in `accent` |
+| `unlink`, first step | 13 at position 0, else 15 | Position 0: `pointHeadToNext(bucketArrow, next)`, or `setHeadToNull` when it was the only node. Otherwise `morphNextPointerToArc(prev)`, or `setNextToNull(prev)` when it was the last |
+| `unlink`, second step | 17 | `deleteNode(node)`, then `resetListAndColor(bucketArrow, head)`, which hides `curr` and `prev` and closes the chain up |
+| Settle, after `found`, `alreadyPresent`, `append` or `notFound` | The same line as the step before | Every node in the chain goes back to `ink` (`resetColorNode`), and `curr` and `prev` fade (`resetPointers`), as `resetPointersAndColor` does for one node. The bucket keeps its colour, as v1's last bucket does |
+
+**State and share links.**
+
+- A chained table's state is `{ strategy: 'chaining', chains: number[][] }`,
+  11 chains. A linear table's stays `HashSlot[]`. `GraphicalHashTable`
+  restores either and runs, snapshots and redraws in whichever it holds;
+  `data` is the keys bucket by bucket, each chain from its start.
+- The share segment is `c`, then the 11 buckets joined by `-`, each bucket
+  its keys as two digits in chain order: `c-1223---------` has 12 and 23 in
+  bucket 1. An empty chained table is `c----------`. A segment with the wrong
+  number of buckets, a key outside 0–99, a key in the wrong bucket, or a key
+  twice is ignored, as a malformed link is today.
+- Until the picker (3b), Clear and New hash table build a fresh table, which
+  is linear probing. Only a `c` link opens chaining in checkpoint 1.
+
+**The stage follows the active row (agreed 1 December 2026).** Fitting all
+11 rows drew the table at about 40% of the linked list's size on a laptop and
+15% on a phone. So every visualiser page now gets a smallest scale, as the
+daily list puzzles already have: nodes are never narrower than the `24.33px`
+they are when a 6-node list fits a `390px` phone (`24.33 / nodeDiameter`). A
+drawing that would need to shrink further is panned instead, and it now pans
+up and down as well as sideways:
+
+- With a step's focus, the stage keeps the focus in view, centring it when it
+  would leave the stage, as it already does sideways.
+- With no focus (at rest, or a drawing that's just opened), the drawing starts
+  from its top-left, so bucket 0 shows first.
+- Each direction pans only when the drawing overflows it at the smallest
+  scale. A drawing that fits up and down stays centred up and down, as the
+  daily's wide lists are today, and one that fits sideways stays at its left
+  end, as now. The focus counts as in view up and down by the same margin as
+  sideways.
+- Nothing changes for a drawing that fits at or above the smallest scale.
+  Screenshots of every visualiser's random data on a laptop and a phone check
+  which ones that is. The constant moves out of `daily/ChallengeStages.tsx`
+  so the visualiser page and the daily share it.
+- Only visualisers whose steps report a focus get the smallest scale (agreed
+  2 December 2026, after review found long sorting arrays and wide trees cut
+  off on a phone). Today that's the linked list and the hash table, which
+  says so as a property of its topic, not with a check on the slug. Sorting,
+  BST and AVL report no focus, so the stage couldn't follow them. They keep
+  shrinking to fit, as before this step. Making them follow is a later step
+  of its own.
+
+**Details the tests pin down**, where the table above leaves room:
+
+- Only the bucket being worked on is ever lit. It turns `compare` at
+  `computeHash`, and `accent` at `found`, `alreadyPresent` and `append`.
+- After the last step of every operation, every node is `ink` and `curr`
+  and `prev` are hidden. The bucket stays lit as the step before left it.
+- `curr` is hidden until the first `visit`, and stays under the node at
+  `found` and `alreadyPresent`. "Under node `p`" means as the linked list
+  places it: centred on the node, its top between the node's centre and one
+  diameter below. In delete, `prev` is hidden at position 0 and one node
+  behind `curr` after that.
+- At rest every node is `ink`. Each chain shows `n − 1` node arrows (the last
+  node's is hidden), straight and level with the row. The bucket arrow shows
+  only when the chain has nodes; it starts at the box's right edge.
+- The `data-hash-chain-node` and `data-hash-chain-key` attributes sit on the
+  `<circle>` and `<text>` themselves.
+- A bucket's number is centred level with the box, left of its left edge.
+- Every step's bounds hold all 11 buckets. The focus holds the bucket at
+  `computeHash` and node `p` at a `visit`.
+- The C shown matches the snippets above exactly.
+- The narration title is "Insert 34" (and so on) on every step, with v1's
+  "Finished…" text at the end.
+- A theme switch redraws the same chains in the new colours.
 
 **You'll know it's done when** behaviours 1 to 5 pass, and screenshots of a
 table with three chains of different lengths, next to the linked list

@@ -1,4 +1,11 @@
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
+import { nodeDiameter } from '@/visualiser-src/common/constants';
+
+/**
+ * The smallest scale a visualiser draws at: nodes are never narrower than the 24.33px they have when
+ * a 6-node list fits a 390px phone. A bigger drawing is panned to follow the step instead.
+ */
+export const MIN_READABLE_SCALE = 24.33 / nodeDiameter;
 
 const SHAPES = 'circle, ellipse, line, path, polygon, polyline, rect, text, image';
 
@@ -90,29 +97,37 @@ export interface FitOptions {
   focus?: DrawingBounds | null;
 }
 
-type Pan = { prev: View; box: DrawingBounds; scale: number; width: number; padding: number };
+/** A stretch along one axis: where it starts and how long it is. */
+type Span = { start: number; length: number };
+
+type Pan = { prev: View; scale: number; padding: number; stage: Span; drawing: Span };
 
 /**
- * Where to put a drawing wider than the stage at `scale`: with `focus` in view (centred when it is
- * near an edge), else with the same point at the centre as before, else from its left end. The
- * drawing's ends never move past the stage's padding.
+ * Where to put a drawing longer than the stage along one axis at `scale`, given its offset
+ * `prevOffset` in `prev`: with `focus` in view (centred when it is near an edge), else with the same
+ * point at the centre as before, else from its start. Its ends never move past the stage's padding.
  */
-const panX = ({ prev, box, scale, width, padding }: Pan, focus?: DrawingBounds | null) => {
-  const leftmost = padding - scale * box.x;
-  const rightmost = width - padding - scale * (box.x + box.width);
-  const centred = focus ? width / 2 - scale * (focus.x + focus.width / 2) : leftmost;
-  if (prev.status !== 'fitted') return clamp(centred, rightmost, leftmost);
+const panAlong = (
+  { prev, scale, padding, stage, drawing }: Pan,
+  prevOffset: number,
+  focus: Span | null
+) => {
+  const first = stage.start + padding - scale * drawing.start;
+  const last = stage.start + stage.length - padding - scale * (drawing.start + drawing.length);
+  const middle = stage.start + stage.length / 2;
+  const centred = focus ? middle - scale * (focus.start + focus.length / 2) : first;
+  if (prev.status !== 'fitted') return clamp(centred, last, first);
   if (!focus) {
-    const sameCentre = width / 2 - (scale * (width / 2 - prev.x)) / prev.scale;
-    return clamp(sameCentre, rightmost, leftmost);
+    const sameCentre = middle - (scale * (middle - prevOffset)) / prev.scale;
+    return clamp(sameCentre, last, first);
   }
-  const margin = Math.max(padding, focus.width * scale);
-  const left = prev.x + scale * focus.x;
+  const margin = Math.max(padding, focus.length * scale);
+  const near = prevOffset + scale * focus.start - stage.start;
   const inView =
     Math.abs(prev.scale - scale) < 1e-6 &&
-    left >= margin &&
-    left + scale * focus.width <= width - margin;
-  return clamp(inView ? prev.x : centred, rightmost, leftmost);
+    near >= margin &&
+    near + scale * focus.length <= stage.length - margin;
+  return clamp(inView ? prevOffset : centred, last, first);
 };
 
 /** Computes the transform that fits `box` inside a `width`×`height` viewport. */
@@ -151,9 +166,31 @@ export const fitView = (
   );
   const smooth = transition === 'smooth' && prev.status === 'fitted' ? 'smooth' : 'instant';
   if (scale < minScale) {
-    const pan = { prev, box, scale: minScale, width: availableWidth, padding: paddingX };
-    const y = insetTop + availableHeight / 2 - minScale * (box.y + box.height / 2);
-    return { status: 'fitted', scale: minScale, x: panX(pan, focus), y, transition: smooth };
+    const shared = { prev, scale: minScale };
+    const x = panAlong(
+      {
+        ...shared,
+        padding: paddingX,
+        stage: { start: 0, length: availableWidth },
+        drawing: { start: box.x, length: box.width },
+      },
+      prev.status === 'fitted' ? prev.x : 0,
+      focus ? { start: focus.x, length: focus.width } : null
+    );
+    const overflowsY = minScale * box.height > availableHeight - 2 * paddingY;
+    const y = overflowsY
+      ? panAlong(
+          {
+            ...shared,
+            padding: paddingY,
+            stage: { start: insetTop, length: availableHeight },
+            drawing: { start: box.y, length: box.height },
+          },
+          prev.status === 'fitted' ? prev.y : 0,
+          focus ? { start: focus.y, length: focus.height } : null
+        )
+      : insetTop + availableHeight / 2 - minScale * (box.y + box.height / 2);
+    return { status: 'fitted', scale: minScale, x, y, transition: smooth };
   }
   return {
     status: 'fitted',

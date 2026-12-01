@@ -17,7 +17,7 @@ const Workspace = ({ topic }: { topic: Topic }) => (
   <div className={styles.main}>
     <Operations topic={topic} />
     <div className={styles.stageWrap}>
-      <Stage label={`${topic.name} drawing`} className={styles.stage}>
+      <Stage label={`${topic.name} drawing`} className={styles.stage} minScale={topic.minScale}>
         {(view) => (
           <>
             <DataActions topic={topic} />

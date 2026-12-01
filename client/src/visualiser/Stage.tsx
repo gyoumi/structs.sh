@@ -82,7 +82,8 @@ const Stage = ({
       const svg = svgRef.current;
       const container = containerRef.current;
       if (!svg || !container) return;
-      const box = unionBounds(visibleBounds(svg), ahead?.bounds ?? null);
+      const upcoming = unionBounds(ahead?.bounds ?? null, ahead?.focus ?? null);
+      const box = unionBounds(visibleBounds(svg), upcoming);
       const { width, height } = container.getBoundingClientRect();
       dispatchCamera({
         type,

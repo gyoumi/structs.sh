@@ -13,10 +13,28 @@ const TOMBSTONE_DASH = '6 4';
 const TOMBSTONE_TEXT_OPACITY = 0.75;
 
 /** One drawn bucket: its box and the key inside it, as sorting's producers highlight them. */
-interface HashBucket {
+export interface HashBucket {
   boxTarget: Rect;
   numberTarget: Text;
 }
+
+/** Where a bucket's box (top left) and its number (centre) are drawn. */
+export interface BucketPlace {
+  x: number;
+  y: number;
+  labelCx: number;
+  labelCy: number;
+  /** The number's font size, when it isn't sorting's index size. */
+  labelFontSize?: string;
+}
+
+/** Bucket `index` in v1's row, where sorting draws bar `index`, with its number under it. */
+const rowPlace = (index: number): BucketPlace => ({
+  x: getX(index),
+  y: bucketTop,
+  labelCx: getCx(index),
+  labelCy: textCy,
+});
 
 /** The drawn table: buckets, wrap cue and probe pointer. */
 export interface HashTableView {
@@ -50,20 +68,26 @@ export const keyLook = (slot: HashSlot): KeyLook => {
 export const keyOpacity = (kind: HashSlot['kind'], highlighted: boolean): number =>
   kind === 'tombstone' && !highlighted ? TOMBSTONE_TEXT_OPACITY : 1;
 
-const drawBucket = (canvas: Svg, slot: HashSlot, index: number): HashBucket => {
+/** Draws bucket `index` holding `slot` at `place`, as v1's table does. */
+export const drawBucket = (
+  canvas: Svg,
+  slot: HashSlot,
+  index: number,
+  place: BucketPlace = rowPlace(index)
+): HashBucket => {
   const group = canvas.group().attr('data-hash-slot', String(index));
   const look = keyLook(slot);
   const boxTarget = group
     .rect(nodeWidth, nodeWidth)
     .attr(nodeStyle)
-    .attr({ x: getX(index), y: bucketTop, opacity: 1, 'data-hash-box': '' });
+    .attr({ x: place.x, y: place.y, opacity: 1, 'data-hash-box': '' });
   if (look.dash) boxTarget.attr('stroke-dasharray', look.dash);
   const numberTarget = group
     .plain(look.label)
     .attr(textStyle)
     .attr({
-      x: getCx(index),
-      y: bucketTop + nodeWidth / 2,
+      x: place.x + nodeWidth / 2,
+      y: place.y + nodeWidth / 2,
       opacity: 1,
       'fill-opacity': keyOpacity(slot.kind, false),
       'data-hash-value': '',
@@ -73,8 +97,9 @@ const drawBucket = (canvas: Svg, slot: HashSlot, index: number): HashBucket => {
     .text(String(index))
     .attr(textAttributes)
     .attr({ opacity: 1, 'data-hash-index': '' })
-    .cx(getCx(index))
-    .cy(textCy);
+    .attr(place.labelFontSize ? { 'font-size': place.labelFontSize } : {})
+    .cx(place.labelCx)
+    .cy(place.labelCy);
   return { boxTarget, numberTarget };
 };
 
