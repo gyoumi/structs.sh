@@ -1,10 +1,9 @@
 import type { HeapOrder } from '@/Services/challenges/challenges';
 import { HEAP_CAPACITY, type HeapState, isHeap, isHeapKey } from './heapState';
 
-/** A shared heap: either the heap as it stands, or keys to insert in order into an empty heap. */
 export type ParsedHeapShare =
   | { kind: 'heap'; state: HeapState }
-  | { kind: 'keys'; order: HeapOrder; keys: number[] };
+  | { kind: 'insertInOrder'; order: HeapOrder; keys: number[] };
 
 const KEY_LIST = /^(?:[0-9]{2})+$/;
 const PREFIXED = /^(min|max)(?:-(.*))?$/i;
@@ -34,7 +33,6 @@ export const encodeHeapShare = (state: HeapState): string => {
   return `${order}-${items.map((key) => String(key).padStart(2, '0')).join('')}`;
 };
 
-/** Reads a shared URL segment back, or undefined when it is missing or malformed. */
 export const decodeHeapShare = (segment: string | undefined): ParsedHeapShare | undefined => {
   if (!segment) return undefined;
   const prefixed = PREFIXED.exec(segment);
@@ -45,8 +43,8 @@ export const decodeHeapShare = (segment: string | undefined): ParsedHeapShare | 
     if (!keys) return undefined;
     return isHeap(order, keys)
       ? { kind: 'heap', state: { order, items: keys } }
-      : { kind: 'keys', order, keys };
+      : { kind: 'insertInOrder', order, keys };
   }
   const keys = parseKeys(segment);
-  return keys ? { kind: 'keys', order: 'max', keys } : undefined;
+  return keys ? { kind: 'insertInOrder', order: 'max', keys } : undefined;
 };

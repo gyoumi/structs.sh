@@ -15,11 +15,6 @@ import {
 import { drawHeap } from '../data-structure/heapScene';
 import HeapAnimationProducer from './HeapAnimationProducer';
 
-/**
- * animation-producer/HeapAnimationProducer.ts against docs/heap.md step 2b: highlightKey lights a
- * node with BST's 500 ms fade and its bar with sorting's instant colour change, in one tone.
- */
-
 setUpHeapEnvironment();
 
 const TONES = ['accent', 'compare', 'pointer', 'danger'] as const;

@@ -401,15 +401,15 @@ The contract, in `client/src/visualiser-src/heap-visualiser/util/`:
     alone (`max`, `min`). It throws for more than 15 keys, a key outside 0 to
     99, or items that aren't a heap of the order, since none of these can come
     from the visualiser.
-  - `type ParsedHeapShare = { kind: 'heap'; state: HeapState } | { kind: 'keys'; order: HeapOrder; keys: number[] }`.
-    `'heap'` loads as it stands. `'keys'` loads by inserting the keys in order
+  - `type ParsedHeapShare = { kind: 'heap'; state: HeapState } | { kind: 'insertInOrder'; order: HeapOrder; keys: number[] }`.
+    `'heap'` loads as it stands. `'insertInOrder'` loads by inserting the keys in order
     into an empty heap of that order.
   - `decodeHeapShare(segment: string | undefined): ParsedHeapShare | undefined`:
     - `max` or `min` alone gives an empty `'heap'`.
     - `max-` or `min-` followed by 1 to 15 two-digit keys gives `'heap'` when
-      the keys are a heap of that order, and `'keys'` with that order when they
+      the keys are a heap of that order, and `'insertInOrder'` with that order when they
       aren't.
-    - 1 to 15 two-digit keys with no prefix (`120734`) give `'keys'` with order
+    - 1 to 15 two-digit keys with no prefix (`120734`) give `'insertInOrder'` with order
       max.
     - The prefix isn't case-sensitive (`MAX-12`), like the hash table's `S`.
     - Anything else gives `undefined`: a missing or empty segment, an unknown
@@ -527,7 +527,7 @@ with source files at most 300 lines and tests at most 500:
     while it moves. The heap moves every node's two edges into one group,
     `<g data-heap-edges>`, behind all circles and labels. Their arrowheads
     still work.
-  - `stepBounds(count)` and `stepFocus(count, indices)` for `Stage`: the whole
+  - `restingBounds(count)` and `stepFocus(count, indices)` for `Stage`: the whole
     drawing for `count` keys, and the nodes, bars and labels at `indices`.
     Both follow the theme's `sortBarScale`. A step that changes the count
     (append, pop, rebuild) publishes the union of the resting drawing for the
@@ -553,7 +553,7 @@ with source files at most 300 lines and tests at most 500:
   - `swapKeys(scene, a, b)`: the two nodes trade slots and edges, the links
     are set again, and `updateNode` moves each to its new slot. Bars `a` and
     `b` swap with the `swap` calls. A highlight stays with its key.
-  - `moveLastToRoot(scene)`: first the last node and the root trade edges
+  - `replaceRootWithLast(scene)`: first the last node and the root trade edges
     with `swapEdges`, because `freeNode` fades whichever edge elements the
     node holds when it's called. Then the old root's node fades out with
     `freeNode`, which now only fades the old last slot's hidden edges, and its

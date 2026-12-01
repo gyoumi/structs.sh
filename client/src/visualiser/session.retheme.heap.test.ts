@@ -1,11 +1,4 @@
 // @vitest-environment jsdom
-/**
- * Re-theming keeps a heap's order and items (docs/heap.md, steps 2a and 2c), on the real
- * GraphicalHeap. This replaces 2a's stand-in heap. Only `GraphicalDataStructureFactory.create` is
- * stubbed, to hand the session a GraphicalHeap before step 3b wires up the heap topic. Each heap is
- * wrapped to record what it is asked to restore, load and run, and in which theme. Operations run
- * the real engine (challenges.wasm, built by `pnpm run challenges`).
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HeapOp } from '@/Services/challenges/challenges';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
@@ -14,7 +7,8 @@ import type { HeapState } from '@/visualiser-src/heap-visualiser/util/heapState'
 import { canvasMarkup, withFrameClock } from '@/test/hashTableVisualiser';
 import { show } from '@/test/heapScene';
 import { POP, REBUILD, ins, setUpHeapWasmEnvironment, stopsFor, wasmHeapRun } from '@/test/heapRun';
-import { restingShownProblems, settle, shownProblems } from '@/test/heapStops';
+import { restingShownProblems, shownProblems } from '@/test/heapStops';
+import { settle } from '@/test/heapTimeline';
 import GraphicalHeap from '@/visualiser-src/heap-visualiser/data-structure/GraphicalHeap';
 import { canvasThemes } from './canvasThemes';
 import { VisualiserSession } from './session';
@@ -41,8 +35,7 @@ type Tracked = {
 let instances: Tracked[] = [];
 const latest = () => instances[instances.length - 1];
 
-/** Wraps `heap` so restoreState, load and each operation record their call and the theme accent. */
-const track = (heap: GraphicalHeap): GraphicalHeap => {
+const recordCallsAndThemeAccent = (heap: GraphicalHeap): GraphicalHeap => {
   const entry: Tracked = { heap, restores: [], loads: [], operations: [] };
   const restore = heap.restoreState.bind(heap);
   heap.restoreState = (state: unknown) => {
@@ -66,11 +59,11 @@ const track = (heap: GraphicalHeap): GraphicalHeap => {
   return heap;
 };
 
-/** A session on a real GraphicalHeap holding `state`, drawn in the light theme. */
-const attachHeap = (state: HeapState) => {
+/** Stubs only the factory, until step 3b wires the heap topic into it. */
+const attachHeapInLightTheme = (state: HeapState) => {
   instances = [];
   vi.spyOn(GraphicalDataStructureFactory, 'create').mockImplementation(() =>
-    track(new GraphicalHeap())
+    recordCallsAndThemeAccent(new GraphicalHeap())
   );
   const session = new VisualiserSession();
   session.attach('Heaps', canvasThemes.light, [], undefined, true);
@@ -82,7 +75,6 @@ const stateOf = (entry: Tracked): HeapState => entry.heap.snapshotState();
 
 const TOKENS = ['ink', 'nodeFill', 'accent', 'compare', 'pointer', 'danger', 'onAccent'] as const;
 
-/** Theme tokens the visualiser canvas should show but doesn't, and the other theme's tokens it does. */
 const themeProblems = (theme: 'light' | 'dark', drawn: boolean) => {
   const markup = canvasMarkup();
   const otherName = theme === 'light' ? 'dark' : 'light';
@@ -108,7 +100,7 @@ describe('VisualiserSession.retheme() on a heap, idle', () => {
     { label: 'an empty min-heap', start: { order: 'min', items: [] } as HeapState },
   ])('keeps the order and items of $label and redraws them dark', ({ start }) => {
     withFrameClock(() => {
-      const session = attachHeap(start);
+      const session = attachHeapInLightTheme(start);
       const original = latest();
       session.retheme(canvasThemes.dark);
       settle();
@@ -203,16 +195,14 @@ type Run = (typeof RUNS)[number];
 
 const describeRun = (run: Run) => `${run.command}(${run.args.join(', ')}) on ${show(run.start)}`;
 
-/** What the paused stop in the middle of `run` should show: its array and lit keys. */
 const middleStop = (run: Run) => {
   const { steps } = wasmHeapRun(run.end.order, run.start.items, run.op);
   const stops = stopsFor(run.op.kind, run.start.items, steps);
   return stops[Math.floor(stops.length / 2)];
 };
 
-/** Starts `run`, pauses it at the stop in the middle, and returns the session and that position. */
-const pauseMidRun = (run: Run) => {
-  const session = attachHeap(run.start);
+const pauseAtMiddleStop = (run: Run) => {
+  const session = attachHeapInLightTheme(run.start);
   expect(session.run(run.command, run.args), `session.run for ${describeRun(run)}`).toBe('');
   const original = latest();
   expect(
@@ -237,7 +227,7 @@ describe('VisualiserSession.retheme() on a heap, mid-run', () => {
     '$label: rebuilds from the pre-run heap, re-runs dark and keeps position and the drawing',
     (run) => {
       withFrameClock(() => {
-        const { session, original, before } = pauseMidRun(run);
+        const { session, original, before } = pauseAtMiddleStop(run);
         const stop = middleStop(run);
         const what = `retheme(dark) paused at stop ${stop.index} ${show(stop.step)} of ${describeRun(run)}`;
         expect(
@@ -297,7 +287,7 @@ describe('VisualiserSession.retheme() on a heap, mid-run', () => {
     '$label: a second retheme mid-switch still rebuilds from the same pre-run heap',
     (run) => {
       withFrameClock(() => {
-        const { session } = pauseMidRun(run);
+        const { session } = pauseAtMiddleStop(run);
         session.retheme(canvasThemes.dark);
         session.retheme(canvasThemes.light);
         settle();
@@ -334,7 +324,7 @@ describe('VisualiserSession.retheme() on a heap, mid-run', () => {
 describe('VisualiserSession.retheme() on a heap after a run has finished', () => {
   it.each(RUNS)('$label, finished: keeps the end state, stays complete and redraws dark', (run) => {
     withFrameClock(() => {
-      const session = attachHeap(run.start);
+      const session = attachHeapInLightTheme(run.start);
       expect(session.run(run.command, run.args), `session.run for ${describeRun(run)}`).toBe('');
       session.finish();
       settle();

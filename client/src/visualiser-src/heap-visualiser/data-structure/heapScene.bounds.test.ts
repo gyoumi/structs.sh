@@ -6,6 +6,7 @@ import {
   FIFTEEN,
   NODE_RADIUS,
   TEXT_HALF,
+  circleCentre,
   domOf,
   drawnBoxes,
   outsideProblems,
@@ -14,35 +15,39 @@ import {
   setUpHeapEnvironment,
   show,
   textAnchor,
-  circleCentre,
 } from '@/test/heapScene';
-import { stepBounds, stepFocus } from '../util/layout';
+import { restingBounds, stepFocus } from '../util/layout';
 import { drawHeap } from './heapScene';
-
-/**
- * util/layout.ts's stepBounds and stepFocus against a real drawHeap drawing (docs/heap.md step
- * 2b): every circle, edge, bar, value number and index label drawn must be inside the frame.
- */
 
 setUpHeapEnvironment();
 
-const THEMES = [
+const SCALES = [
   { name: 'default canvas theme (sortBarScale 1)', theme: {} },
   { name: 'light theme (sortBarScale 2.2)', theme: canvasThemes.light },
 ];
-const KEYSETS = [1, 2, 3, 4, 7, 8, 12, 15].flatMap((n) => [
+const KEYSETS = Array.from({ length: 15 }, (_, i) => i + 1).flatMap((n) => [
   { n, keys: Array(n).fill(99) as number[], what: `${n} keys of 99` },
   { n, keys: FIFTEEN.slice(0, n), what: `FIFTEEN.slice(0, ${n})` },
 ]);
-const CASES = THEMES.flatMap(({ name, theme }) => KEYSETS.map((k) => ({ ...k, name, theme })));
+const CASES = SCALES.flatMap(({ name, theme }) => KEYSETS.map((k) => ({ ...k, name, theme })));
 
-describe('stepBounds and stepFocus frame the drawing', () => {
-  it.each(CASES)('$name: stepBounds($n) encloses drawHeap($what)', ({ theme, n, keys }) => {
+type Scene = ReturnType<typeof drawHeap>;
+
+const partsOfIndex = (scene: Scene, i: number, key: number) => ({
+  [`node ${i} circle`]: pointBox(circleCentre(domOf(scene.nodes[i].nodeTarget)), NODE_RADIUS),
+  [`node ${i} label`]: pointBox(textAnchor(domOf(scene.nodes[i].textTarget)), TEXT_HALF),
+  [`bar ${i} rect (key ${key})`]: rectBox(domOf(scene.bars[i].boxTarget)),
+  [`bar ${i} value number`]: pointBox(textAnchor(domOf(scene.bars[i].numberTarget)), TEXT_HALF),
+  [`index label ${i}`]: pointBox(textAnchor(domOf(scene.indexLabels[i])), TEXT_HALF),
+});
+
+describe('restingBounds and stepFocus frame the drawing', () => {
+  it.each(CASES)('$name: restingBounds($n) encloses drawHeap($what)', ({ theme, n, keys }) => {
     setCanvasTheme(theme);
     drawHeap(keys);
     expect(
-      outsideProblems(`stepBounds(${n})`, stepBounds(n), drawnBoxes()),
-      `drawHeap(${show(keys)}): visible parts outside stepBounds(${n})`
+      outsideProblems(`restingBounds(${n})`, restingBounds(n), drawnBoxes()),
+      `drawHeap(${show(keys)}): visible parts outside restingBounds(${n})`
     ).toEqual([]);
     expect(
       outsideProblems(`stepFocus(${n}, [])`, stepFocus(n, []), drawnBoxes()),
@@ -56,22 +61,25 @@ describe('stepBounds and stepFocus frame the drawing', () => {
       setCanvasTheme(theme);
       const scene = drawHeap(keys);
       keys.forEach((key, i) => {
-        const node = domOf(scene.nodes[i].nodeTarget);
-        const parts = {
-          [`node ${i} circle`]: pointBox(circleCentre(node), NODE_RADIUS),
-          [`node ${i} label`]: pointBox(textAnchor(domOf(scene.nodes[i].textTarget)), TEXT_HALF),
-          [`bar ${i} rect (key ${key})`]: rectBox(domOf(scene.bars[i].boxTarget)),
-          [`bar ${i} value number`]: pointBox(
-            textAnchor(domOf(scene.bars[i].numberTarget)),
-            TEXT_HALF
-          ),
-          [`index label ${i}`]: pointBox(textAnchor(domOf(scene.indexLabels[i])), TEXT_HALF),
-        };
         expect(
-          outsideProblems(`stepFocus(${n}, [${i}])`, stepFocus(n, [i]), parts),
+          outsideProblems(
+            `stepFocus(${n}, [${i}])`,
+            stepFocus(n, [i]),
+            partsOfIndex(scene, i, key)
+          ),
           `drawHeap(${show(keys)}): index ${i}'s parts outside stepFocus(${n}, [${i}])`
         ).toEqual([]);
       });
     }
   );
+
+  it('light theme: stepFocus(15, [1, 3]) encloses both indices of drawHeap(FIFTEEN)', () => {
+    setCanvasTheme(canvasThemes.light);
+    const scene = drawHeap(FIFTEEN);
+    const parts = { ...partsOfIndex(scene, 1, FIFTEEN[1]), ...partsOfIndex(scene, 3, FIFTEEN[3]) };
+    expect(
+      outsideProblems('stepFocus(15, [1, 3])', stepFocus(15, [1, 3]), parts),
+      'drawHeap(FIFTEEN): parts of indices 1 and 3 outside stepFocus(15, [1, 3])'
+    ).toEqual([]);
+  });
 });

@@ -1,16 +1,14 @@
-import { Runner } from '@svgdotjs/svg.js';
+import { Element, Runner } from '@svgdotjs/svg.js';
 import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
 import { textCy } from '../util/constants';
 import { getCx, getX, getY } from '../util/helpers';
 
-/** Puts `block` at `index` in the row, its bar as tall as `value` needs. */
 export const placeBlock = (value: number, index: number, block: GraphicalSortsElement): void => {
   block.boxTarget.x(getX(index)).y(getY(value));
   block.numberTarget.cx(getCx(index)).cy(textCy);
 };
 
-/** Places `block` at `index` for its `value` and returns the runners that fade it in. */
-export const addBlockRunners = (
+export const placeAndFadeInRunners = (
   value: number,
   index: number,
   block: GraphicalSortsElement
@@ -22,13 +20,21 @@ export const addBlockRunners = (
   ];
 };
 
-/** The runners that slide `item` straight along the row to `index`. */
+export const placeAndFadeInOutsideAnySequence = (
+  value: number,
+  index: number,
+  block: GraphicalSortsElement
+): void => {
+  placeAndFadeInRunners(value, index, block);
+};
+
+export const holdRunner = (element: Element): Runner => element.animate();
+
 export const slideRunners = (item: GraphicalSortsElement, index: number): Runner[] => [
   item.boxTarget.animate().x(getX(index)),
   item.numberTarget.animate().cx(getCx(index)),
 ];
 
-/** The runners that slide `from` to `toIndex` and `to` to `fromIndex`, passing each other. */
 export const swapRunners = (
   from: GraphicalSortsElement,
   fromIndex: number,
@@ -36,7 +42,6 @@ export const swapRunners = (
   toIndex: number
 ): Runner[] => [...slideRunners(from, toIndex), ...slideRunners(to, fromIndex)];
 
-/** The runners that colour `item` at once and then hold it for the default duration. */
 export const highlightItemRunners = (
   item: GraphicalSortsElement,
   color: string,
@@ -45,5 +50,5 @@ export const highlightItemRunners = (
   item.boxTarget.animate(1).attr({ stroke: color }),
   item.boxTarget.animate(1).attr({ fill: color }),
   item.numberTarget.animate(1).attr({ fill: labelColor }),
-  item.boxTarget.animate(),
+  holdRunner(item.boxTarget),
 ];

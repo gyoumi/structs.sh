@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HeapOp, HeapStep } from '@/Services/challenges/challenges';
 import { insertCodeSnippet, popCodeSnippet, rebuildCodeSnippet } from './codeSnippets';
-import { lineForStep, snippetFor } from './stepLines';
-
-/** util/codeSnippets.ts and util/stepLines.ts against docs/heap.md step 2c: the C snippets and their step lines. */
+import { type LastComparison, lineForStep, snippetFor } from './stepLines';
 
 const show = (value: unknown) => JSON.stringify(value);
 
@@ -102,46 +100,11 @@ const SNIPPETS = ORDERS.flatMap(({ order, cmp }) =>
 describe('C snippets', () => {
   it.each(SNIPPETS)(
     "$name('$order') is the $want.length-line 0-indexed C function from docs/heap.md, comparing with $cmp",
-    ({ name, code, order, want }) => {
-      const got = lines(code(order));
+    ({ name, code, order, cmp, want }) => {
       expect(
-        got.length,
-        `${name}('${order}') line count, want ${want.length}; got ${show(got)}`
-      ).toBe(want.length);
-      expect(
-        got,
-        `${name}('${order}') line by line, want the ${want.length}-line C from docs/heap.md step 2c comparing with ${order === 'max' ? '>' : '<'}`
+        lines(code(order)),
+        `${name}('${order}') line by line, want the ${want.length}-line C from docs/heap.md step 2c comparing with ${cmp}`
       ).toEqual(want);
-    }
-  );
-
-  it.each(ORDERS)(
-    "rebuildCodeSnippet('$order') declares old[] and copies h->a into it before h->size = 0",
-    ({ order }) => {
-      const got = lines(rebuildCodeSnippet(order)).map((l) => l.trim());
-      const at = (line: string) => got.indexOf(line);
-      const firstUse = got.findIndex((l) => /\bold\[/.test(l) && !l.startsWith('int old['));
-      const where = `rebuildCodeSnippet('${order}') 0-indexed positions in ${show(got)}`;
-      expect(
-        at('int old[CAPACITY];'),
-        `${where}: "int old[CAPACITY];" should be declared (index > -1)`
-      ).toBeGreaterThan(-1);
-      expect(
-        firstUse,
-        `${where}: first use of old[] (index ${firstUse}) should come after its declaration (index ${at('int old[CAPACITY];')})`
-      ).toBeGreaterThan(at('int old[CAPACITY];'));
-      expect(
-        at('old[k] = h->a[k];'),
-        `${where}: the "old[k] = h->a[k];" copy should be there (index > -1)`
-      ).toBeGreaterThan(-1);
-      expect(
-        at('h->size = 0;'),
-        `${where}: "h->size = 0;" (index ${at('h->size = 0;')}) should come after the "old[k] = h->a[k];" copy (index ${at('old[k] = h->a[k];')})`
-      ).toBeGreaterThan(at('old[k] = h->a[k];'));
-      expect(
-        at('h->a[i] = old[k];'),
-        `${where}: "h->a[i] = old[k];" (index ${at('h->a[i] = old[k];')}) should read old[] only after "h->size = 0;" (index ${at('h->size = 0;')})`
-      ).toBeGreaterThan(at('h->size = 0;'));
     }
   );
 
@@ -175,43 +138,44 @@ const STEP: { [K in HeapStep['kind']]: Extract<HeapStep, { kind: K }> } = {
 const LINE_CASES: {
   op: HeapOp['kind'];
   step: HeapStep['kind'];
-  swapped: boolean | null;
+  lastComparison: LastComparison;
   line: number;
 }[] = [
-  { op: 'insert', step: 'heapFull', swapped: null, line: 3 },
-  { op: 'insert', step: 'append', swapped: null, line: 6 },
-  { op: 'insert', step: 'compareParent', swapped: null, line: 9 },
-  { op: 'insert', step: 'swap', swapped: true, line: 10 },
-  { op: 'insert', step: 'settled', swapped: false, line: 13 },
-  { op: 'insert', step: 'settled', swapped: true, line: 16 },
-  { op: 'insert', step: 'settled', swapped: null, line: 16 },
-  { op: 'pop', step: 'empty', swapped: null, line: 3 },
-  { op: 'pop', step: 'takeRoot', swapped: null, line: 5 },
-  { op: 'pop', step: 'poppedLast', swapped: null, line: 8 },
-  { op: 'pop', step: 'moveLastToRoot', swapped: null, line: 10 },
-  { op: 'pop', step: 'compareChildren', swapped: null, line: 18 },
-  { op: 'pop', step: 'swap', swapped: true, line: 19 },
-  { op: 'pop', step: 'settled', swapped: false, line: 25 },
-  { op: 'pop', step: 'settled', swapped: true, line: 25 },
-  { op: 'rebuild', step: 'startRebuild', swapped: null, line: 7 },
-  { op: 'rebuild', step: 'append', swapped: null, line: 10 },
-  { op: 'rebuild', step: 'compareParent', swapped: true, line: 13 },
-  { op: 'rebuild', step: 'swap', swapped: true, line: 14 },
-  { op: 'rebuild', step: 'reinserted', swapped: false, line: 17 },
-  { op: 'rebuild', step: 'reinserted', swapped: true, line: 20 },
-  { op: 'rebuild', step: 'reinserted', swapped: null, line: 20 },
-  { op: 'rebuild', step: 'rebuilt', swapped: true, line: 21 },
+  { op: 'insert', step: 'heapFull', lastComparison: 'none', line: 3 },
+  { op: 'insert', step: 'append', lastComparison: 'none', line: 6 },
+  { op: 'insert', step: 'compareParent', lastComparison: 'none', line: 9 },
+  { op: 'insert', step: 'swap', lastComparison: 'swapped', line: 10 },
+  { op: 'insert', step: 'settled', lastComparison: 'stopped', line: 13 },
+  { op: 'insert', step: 'settled', lastComparison: 'swapped', line: 7 },
+  { op: 'insert', step: 'settled', lastComparison: 'none', line: 7 },
+  { op: 'pop', step: 'empty', lastComparison: 'none', line: 3 },
+  { op: 'pop', step: 'takeRoot', lastComparison: 'none', line: 5 },
+  { op: 'pop', step: 'poppedLast', lastComparison: 'none', line: 8 },
+  { op: 'pop', step: 'moveLastToRoot', lastComparison: 'none', line: 10 },
+  { op: 'pop', step: 'compareChildren', lastComparison: 'none', line: 18 },
+  { op: 'pop', step: 'swap', lastComparison: 'swapped', line: 19 },
+  { op: 'pop', step: 'settled', lastComparison: 'stopped', line: 25 },
+  { op: 'pop', step: 'settled', lastComparison: 'swapped', line: 25 },
+  { op: 'pop', step: 'settled', lastComparison: 'none', line: 25 },
+  { op: 'rebuild', step: 'startRebuild', lastComparison: 'none', line: 7 },
+  { op: 'rebuild', step: 'append', lastComparison: 'none', line: 10 },
+  { op: 'rebuild', step: 'compareParent', lastComparison: 'swapped', line: 13 },
+  { op: 'rebuild', step: 'swap', lastComparison: 'swapped', line: 14 },
+  { op: 'rebuild', step: 'reinserted', lastComparison: 'stopped', line: 17 },
+  { op: 'rebuild', step: 'reinserted', lastComparison: 'swapped', line: 11 },
+  { op: 'rebuild', step: 'reinserted', lastComparison: 'none', line: 11 },
+  { op: 'rebuild', step: 'rebuilt', lastComparison: 'swapped', line: 21 },
 ];
 
 describe('lineForStep', () => {
   it.each(LINE_CASES)(
-    '$op: $step with lastCompareSwapped $swapped is line $line',
-    ({ op, step, swapped, line }) => {
+    "$op: $step with lastComparison '$lastComparison' is line $line",
+    ({ op, step, lastComparison, line }) => {
       const code = lines(snippetFor(op, 'max'));
-      const got = lineForStep(op, STEP[step], swapped);
+      const got = lineForStep(op, STEP[step], lastComparison);
       expect(
         got,
-        `lineForStep('${op}', ${show(STEP[step])}, ${swapped}) should be line ${line} "${code[line - 1]?.trim()}", got line ${got} "${code[got - 1]?.trim()}"`
+        `lineForStep('${op}', ${show(STEP[step])}, '${lastComparison}') should be line ${line} "${code[line - 1]?.trim()}", got line ${got} "${code[got - 1]?.trim()}"`
       ).toBe(line);
     }
   );

@@ -2,27 +2,18 @@ import { describe, expect, it } from 'vitest';
 import type { HeapOrder } from '@/Services/challenges/heapTypes';
 import { HEAP_CAPACITY, isHeap, readHeapState, type HeapState } from './heapState';
 
-/**
- * The contract is docs/heap.md, step 2a. A 0-indexed array: the parent of i is (i - 1) / 2.
- * "Better" is strictly greater for max and strictly smaller for min, so equal keys are a heap.
- */
-
-/** JSON shows NaN and Infinity as null; keep them readable in failure messages. */
-const fixNumbers = (v: unknown) =>
+const nonFiniteAsText = (v: unknown) =>
   typeof v === 'number' && !Number.isFinite(v) ? `<${String(v)}>` : v;
 
 const show = (value: unknown) =>
-  value === undefined ? 'undefined' : JSON.stringify(value, (_, v: unknown) => fixNumbers(v));
+  value === undefined ? 'undefined' : JSON.stringify(value, (_, v: unknown) => nonFiniteAsText(v));
 
-/** A valid max-heap of 15 keys, strictly decreasing in array order. */
 const FULL_MAX = [99, 90, 80, 70, 60, 50, 40, 30, 20, 10, 9, 8, 7, 6, 5];
-/** A valid min-heap of 15 keys, strictly increasing in array order. */
 const FULL_MIN = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 
 const withKey = (items: number[], index: number, key: number) =>
   items.map((k, i) => (i === index ? key : k));
 
-/** A sparse array of `length` slots with only `filled` (index to key) set; the rest are holes. */
 const withHoles = (length: number, filled: Record<number, number>): number[] => {
   const items = new Array<number>(length);
   Object.entries(filled).forEach(([index, key]) => {

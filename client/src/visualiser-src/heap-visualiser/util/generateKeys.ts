@@ -1,4 +1,3 @@
-/** How many keys a generated heap starts with. */
 export const INITIAL_HEAP_SIZE = 7;
 
 const KEY_COUNT = 100;

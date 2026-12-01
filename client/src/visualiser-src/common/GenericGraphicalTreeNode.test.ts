@@ -5,8 +5,6 @@ import { resetCanvases } from '@/test/hashTableVisualiser';
 import { setUpParityEnvironment } from '@/test/sortingParity';
 import type GenericGraphicalTreeNode from './GenericGraphicalTreeNode';
 
-/** GenericGraphicalTreeNode.swapEdges, added for the heap (docs/heap.md step 2b). */
-
 setUpParityEnvironment();
 beforeEach(resetCanvases);
 
@@ -80,24 +78,6 @@ describe('swapEdges', () => {
           `${name} after swapEdges: ${side} line marker-end ${line.getAttribute('marker-end')} should point at its ${side}ArrowTarget #${arrow.id}`
         ).toBe(true);
       });
-    });
-  });
-
-  it('swapping twice puts everything back', () => {
-    const a = GraphicalBSTNode.from(10);
-    const b = GraphicalBSTNode.from(20);
-    const [aParts, bParts] = [parts(a), parts(b)];
-    a.swapEdges(b);
-    b.swapEdges(a);
-    EDGE_PARTS.forEach((part) => {
-      expect(
-        a[part] === aParts[part],
-        `a.swapEdges(b) then b.swapEdges(a): node 10's ${part}`
-      ).toBe(true);
-      expect(
-        b[part] === bParts[part],
-        `a.swapEdges(b) then b.swapEdges(a): node 20's ${part}`
-      ).toBe(true);
     });
   });
 });

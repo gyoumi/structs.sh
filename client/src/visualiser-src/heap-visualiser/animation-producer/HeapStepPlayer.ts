@@ -1,14 +1,19 @@
 import type { HeapOp, HeapOrder, HeapStep } from '@/Services/challenges/challenges';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import type GraphicalBSTNode from '@/visualiser-src/binary-search-tree-visualiser/data-structure/GraphicalBSTNode';
+import { holdRunner } from '@/visualiser-src/sorting-visualiser/animation-producer/sortsRunners';
 import { type HeapScene, sceneGroups } from '../data-structure/heapScene';
 import { stepFocus } from '../util/layout';
-import { lineForStep, snippetFor } from '../util/stepLines';
+import {
+  type LastComparison,
+  lineForStep,
+  nextLastComparison,
+  snippetFor,
+} from '../util/stepLines';
 import HeapAnimationProducer, { type HeapTone } from './HeapAnimationProducer';
 
 type Tones = ReadonlyArray<readonly [index: number, tone: HeapTone]>;
 
-/** The indices a step works on, or none when it works on the whole heap. */
 const activeIndices = (step: HeapStep): number[] => {
   switch (step.kind) {
     case 'append':
@@ -23,12 +28,18 @@ const activeIndices = (step: HeapStep): number[] => {
       return [step.parent, step.child];
     case 'takeRoot':
       return [0];
-    default:
+    case 'moveLastToRoot':
+    case 'poppedLast':
+    case 'startRebuild':
+    case 'empty':
+    case 'heapFull':
+    case 'rebuilt':
       return [];
+    default:
+      return step satisfies never;
   }
 };
 
-/** The colours a comparison lights: the key moving in accent, the key it is compared with in compare. */
 const compareTones = (step: HeapStep): Tones => {
   if (step.kind === 'compareParent') {
     return [
@@ -56,7 +67,7 @@ export default class HeapStepPlayer extends HeapAnimationProducer {
 
   private swaps = 0;
 
-  private lastCompareSwapped: boolean | null = null;
+  private lastComparison: LastComparison = 'none';
 
   private lit = new Map<GraphicalBSTNode, HeapTone>();
 
@@ -83,19 +94,17 @@ export default class HeapStepPlayer extends HeapAnimationProducer {
     return this.focus;
   }
 
-  /** Adds one timestamped sequence per step in `steps`. */
   public playSteps(steps: readonly HeapStep[]): void {
     steps.forEach((step) => this.playStep(step));
   }
 
   private playStep(step: HeapStep): void {
-    if (step.kind === 'append') this.lastCompareSwapped = null;
-    this.highlightCode(lineForStep(this.op.kind, step, this.lastCompareSwapped));
+    this.lastComparison = nextLastComparison(this.lastComparison, step);
+    this.highlightCode(lineForStep(this.op.kind, step, this.lastComparison));
     const before = this.currentSequence.length;
     this.drawStep(step);
-    // A step with nothing to draw still holds, as sorting's highlightItem does, so its line can be read.
     if (this.currentSequence.length === before) {
-      this.addSequenceAnimation(sceneGroups(this.scene).bars.animate());
+      this.addSequenceAnimation(holdRunner(sceneGroups(this.scene).bars));
     }
     this.focus = stepFocus(this.scene.nodes.length, activeIndices(step));
     this.finishSequence(true);
@@ -105,46 +114,51 @@ export default class HeapStepPlayer extends HeapAnimationProducer {
     switch (step.kind) {
       case 'append':
         this.appendKey(this.scene, step.key);
-        this.light([[step.index, 'accent']]);
+        this.lightOnly([[step.index, 'accent']]);
         break;
       case 'compareParent':
       case 'compareChildren':
         this.comparisons += 1;
-        this.lastCompareSwapped = step.swap;
-        this.light(compareTones(step));
+        this.lightOnly(compareTones(step));
         break;
       case 'swap': {
         this.swaps += 1;
         this.swapKeys(this.scene, step.parent, step.child);
         const { nodes } = this.scene;
-        this.light([
+        this.lightOnly([
           [step.parent, this.lit.get(nodes[step.parent]) ?? 'accent'],
           [step.child, this.lit.get(nodes[step.child]) ?? 'compare'],
         ]);
         break;
       }
       case 'takeRoot':
-        this.light([[0, 'danger']]);
+        this.lightOnly([[0, 'danger']]);
         break;
       case 'moveLastToRoot':
-        this.moveLastToRoot(this.scene);
-        this.light([]);
+        this.replaceRootWithLast(this.scene);
+        this.lightOnly([]);
         break;
       case 'poppedLast':
         this.removeOnlyKey(this.scene);
-        this.light([]);
+        this.lightOnly([]);
         break;
       case 'startRebuild':
-        this.light([]);
+        this.lightOnly([]);
         if (this.scene.nodes.length > 0) this.clearForRebuild(this.scene);
         break;
+      case 'settled':
+      case 'reinserted':
+      case 'empty':
+      case 'heapFull':
+      case 'rebuilt':
+        this.lightOnly([]);
+        break;
       default:
-        this.light([]);
+        step satisfies never;
     }
   }
 
-  /** Lights exactly `tones`, putting every other lit key still in the heap back to rest. */
-  private light(tones: Tones): void {
+  private lightOnly(tones: Tones): void {
     const { nodes } = this.scene;
     const next = new Map(tones.map(([index, tone]) => [nodes[index], tone] as const));
     this.lit.forEach((_, node) => {

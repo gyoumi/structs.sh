@@ -10,27 +10,20 @@ export interface Point {
   y: number;
 }
 
-/** The deepest level a heap of 15 keys uses: slots 7 to 14. */
 const LEAF_DEPTH = 3;
 
-/** Two bar pitches, so eight leaves span the same width as fifteen bars. */
 const LEAF_PITCH = 2 * (boxWidth + whitespace);
 
-/** The tallest bar a heap can hold, since keys run from 0 to 99. */
 const TALLEST_KEY = 99;
 
-/** The gap between the deepest used level's circles and the top of a key-99 bar. */
 const TREE_BARS_GAP = 40;
 
 const NODE_RADIUS = actualNodeDiameter / 2;
 
-/** Half the height and width counted for a value number or index label around its anchor. */
 const TEXT_HALF = 8;
 
-/** Where index labels sit in the bars group, under the value numbers. */
 export const indexLabelY = textCy + 22;
 
-/** The root sits over the middle of a full row of 15 bars. */
 const ROOT: Point = {
   x: (getX(0) + getX(HEAP_CAPACITY - 1) + boxWidth) / 2,
   y: canvasPadding,
@@ -45,10 +38,8 @@ const assertIntegerIn = (value: number, min: number, max: number, name: string):
   }
 };
 
-/** The tree level of slot `index`: 0 for the root, 3 for slots 7 to 14. */
 const depthOf = (index: number): number => Math.floor(Math.log2(index + 1));
 
-/** The centre of slot `index` (0 to 14) in a four-level complete tree. */
 export const treeSlot = (index: number): Point => {
   assertIntegerIn(index, 0, HEAP_CAPACITY - 1, 'slot');
   const depth = depthOf(index);
@@ -61,7 +52,6 @@ export const treeSlot = (index: number): Point => {
   };
 };
 
-/** The translate of the bars group that puts a row of `count` bars under the tree. */
 export const barsOffset = (count: number): Point => {
   assertIntegerIn(count, 1, HEAP_CAPACITY, 'count');
   const rowMiddle = (getX(0) + getX(count - 1) + boxWidth) / 2;
@@ -91,7 +81,6 @@ const nodeBox = (index: number): Box => {
   return around(x, y, NODE_RADIUS);
 };
 
-/** The bar at `index`, as tall as a key-99 bar, and its value number, with the group at `offset`. */
 const barBoxes = (index: number, offset: Point): Box[] => [
   {
     left: getX(index) + offset.x,
@@ -105,7 +94,6 @@ const barBoxes = (index: number, offset: Point): Box[] => [
 const labelBox = (index: number, offset: Point): Box =>
   around(getCx(index) + offset.x, indexLabelY + offset.y, TEXT_HALF);
 
-/** The node, bar, number and index label at `index` in a heap of `count` keys. */
 const keyBoxes = (index: number, count: number): Box[] => {
   const offset = barsOffset(count);
   return [nodeBox(index), ...barBoxes(index, offset), labelBox(index, offset)];
@@ -126,8 +114,7 @@ const toBox = (bounds: DrawingBounds): Box => ({
   bottom: bounds.y + bounds.height,
 });
 
-/** The whole drawing of a heap of `count` keys at rest, or null for an empty heap. */
-export const stepBounds = (count: number): DrawingBounds | null => {
+export const restingBounds = (count: number): DrawingBounds | null => {
   assertIntegerIn(count, 0, HEAP_CAPACITY, 'count');
   if (count === 0) return null;
   return boundsOf(Array.from({ length: count }, (_, i) => keyBoxes(i, count)).flat());
@@ -141,7 +128,7 @@ export const stepFocus = (count: number, indices: readonly number[]): DrawingBou
     assertIntegerIn(indices[i], 0, Math.max(count - 1, 0), 'index');
   }
   if (count === 0) return null;
-  if (indices.length === 0) return stepBounds(count);
+  if (indices.length === 0) return restingBounds(count);
   return boundsOf(indices.flatMap((index) => keyBoxes(index, count)));
 };
 
@@ -155,7 +142,9 @@ export const countChangeBounds = (
   index: number,
   offsets: readonly Point[]
 ): DrawingBounds | null => {
-  const resting = [stepBounds(from), stepBounds(to)].filter((b): b is DrawingBounds => b !== null);
+  const resting = [restingBounds(from), restingBounds(to)].filter(
+    (b): b is DrawingBounds => b !== null
+  );
   const moving = offsets.flatMap((offset) => [...barBoxes(index, offset), labelBox(index, offset)]);
   return boundsOf([...resting.map(toBox), ...moving]);
 };

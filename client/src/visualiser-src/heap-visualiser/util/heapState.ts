@@ -1,14 +1,11 @@
 import type { HeapOrder } from '@/Services/challenges/challenges';
 
-/** The most keys a heap holds, the same as the engine's `DEFAULT_CAPACITY`. */
 export const HEAP_CAPACITY = 15;
 
-/** The whole heap: its order and its keys in array order. */
 export type HeapState = { order: HeapOrder; items: number[] };
 
 const isOrder = (value: unknown): value is HeapOrder => value === 'min' || value === 'max';
 
-/** True for a whole number from 0 to 99, the keys a heap can hold. */
 export const isHeapKey = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 99;
 
