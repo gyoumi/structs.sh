@@ -6,6 +6,7 @@ import { DailyStackPage } from './daily-stack';
 import { DailyStageView } from './daily-stage-view';
 import { DailyTemplatePage } from './daily-template-page';
 import { DebuggerPage } from './debugger-page';
+import { HashChainsPage } from './hash-table-chains';
 import { HashTablePage } from './hash-table-page';
 import { LandingPage } from './landing-page';
 import { DetailedVisualiserPage } from './visualiser-details';
@@ -39,6 +40,7 @@ export const test = base.extend<{
   dailyTemplate: DailyTemplatePage;
   debuggerPage: DebuggerPage;
   hashTable: HashTablePage;
+  hashChains: HashChainsPage;
   landingPage: LandingPage;
   visualiser: DetailedVisualiserPage;
   knownFailure: void;
@@ -71,6 +73,9 @@ export const test = base.extend<{
   },
   hashTable: async ({ page }, use) => {
     await use(new HashTablePage(page));
+  },
+  hashChains: async ({ page }, use) => {
+    await use(new HashChainsPage(page));
   },
   landingPage: async ({ page }, use) => {
     await use(new LandingPage(page));
