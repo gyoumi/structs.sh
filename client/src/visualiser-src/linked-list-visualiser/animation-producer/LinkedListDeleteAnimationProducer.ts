@@ -34,12 +34,15 @@ export default class LinkedListDeleteAnimationProducer extends LinkedListAnimati
     this.addSequenceAnimation(node.boxTarget.animate().attr({ opacity: 0 }));
   }
 
-  public pointHeadToNext(headPointer: Path, next: GraphicalLinkedListNode) {
-    this.addSequenceAnimation(
-      headPointer
-        .animate()
-        .plot(getPointerPath(this.row.x, this.row.y, next.x, next.y, Style.CURVED) as any)
-    );
+  /** Curves the head arrow over to `next`, from the row's origin or, when given, from `start`. */
+  public pointHeadToNext(
+    headPointer: Path,
+    next: GraphicalLinkedListNode,
+    start?: [number, number]
+  ) {
+    const arc = getPointerPath(this.row.x, this.row.y, next.x, next.y, Style.CURVED);
+    const path = start ? arc.replace(/^M [^ ]+/, `M ${start[0]},${start[1]}`) : arc;
+    this.addSequenceAnimation(headPointer.animate().plot(path as any));
   }
 
   public movePointerToNextAndHighlight(pointerId: string, node: GraphicalLinkedListNode): void {

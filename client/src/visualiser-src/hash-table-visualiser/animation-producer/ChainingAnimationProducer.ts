@@ -6,7 +6,7 @@ import { CURRENT, PREV } from '@/visualiser-src/linked-list-visualiser/util/cons
 import { highlightBoxedItem } from '@/visualiser-src/sorting-visualiser/animation-producer/SortsAnimationProducer';
 import { ChainedTableView, newChainNode } from '../data-structure/ChainedTableCanvas';
 import { CHAIN_FREE_LINE, chainLineForStep, chainSnippetFor } from '../util/chainCode';
-import { bucketCentre, chainRow, chainTableBounds } from '../util/chainLayout';
+import { bucketArrowStart, bucketCentre, chainRow, chainTableBounds } from '../util/chainLayout';
 
 type EndingStep = Extract<ChainStep, { kind: 'found' | 'alreadyPresent' | 'append' | 'notFound' }>;
 
@@ -111,7 +111,7 @@ export default class ChainingAnimationProducer extends LinkedListDeleteAnimation
     const [node] = chain.splice(position, 1);
     const { next } = node;
     if (position === 0) {
-      if (next) this.pointHeadToNext(arrow, next);
+      if (next) this.pointHeadToNext(arrow, next, bucketArrowStart(bucket));
       else this.setHeadToNull(arrow);
     } else {
       const prev: GraphicalLinkedListNode = chain[position - 1];

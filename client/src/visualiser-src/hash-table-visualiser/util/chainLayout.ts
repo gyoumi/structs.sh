@@ -41,6 +41,12 @@ export const chainRow = (bucket: number): ListRow => {
   return { x: cx - actualNodeDiameter / 2, y: cy };
 };
 
+/** Where bucket `bucket`'s arrow starts at rest: the box's right edge, level with its centre. */
+export const bucketArrowStart = (bucket: number): [number, number] => {
+  const [cx, cy] = bucketCentre(bucket);
+  return [cx + actualNodeDiameter / 2, cy];
+};
+
 /** The centre of node `position` of chain `bucket`. */
 export const chainNodeCentre = (bucket: number, position: number): [number, number] => {
   const [cx, cy] = bucketCentre(bucket);
