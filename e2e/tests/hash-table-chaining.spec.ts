@@ -6,6 +6,7 @@ import {
   describeChains,
   describeOnScreen,
   layoutProblems,
+  litNodes,
   markerUnder,
   overlapProblems,
   type ChainedTableState,
@@ -25,6 +26,11 @@ import { watchPageErrors } from '../support/page-errors';
  * - THREE, c-122334-02--041526------: 12 → 23 → 34 in bucket 1, 2 in bucket 2, 4 → 15 → 26 in 4.
  * - TALL, c001122-122334-1324-------09203142-1021: BUSY, plus 9 → 20 → 31 → 42 in bucket 9 and
  *   10 → 21 in bucket 10.
+ *
+ * An operation that ends at found, alreadyPresent, append or notFound gets one more step after it,
+ * the settle step: every node goes back to ink, curr and prev fade, and the code line and the
+ * bucket's colour stay as the step before left them. A delete that finds its key settles in its
+ * last step (free), so it gets no extra one.
  *
  * The stage follows the active row (step 1c): nodes are never drawn narrower than 24.33px, and a
  * table too big for the stage at that size pans up and down to keep curr in view, starting from
@@ -64,12 +70,18 @@ test.describe('hash table with separate chaining', () => {
     expect(end.narration, `${run}, at the end: the code panel's narration`).toEqual({ title: 'Insert 34', body: FINISHED });
 
     const steps = await chains.stepThrough(run);
-    expect(lines(steps), `${run}: the C line after each Next step`).toEqual([HASH, 'if (curr->key == key) {', 'if (curr->key == key) {', 'last->next = new;']);
+    expect(lines(steps), `${run}: the C line after each Next step (the last is the settle step, on the append's line)`).toEqual([
+      HASH,
+      'if (curr->key == key) {',
+      'if (curr->key == key) {',
+      'last->next = new;',
+      'last->next = new;',
+    ]);
     expect(currs(steps).slice(0, 3), `${run}: the node curr sits under after steps 1 to 3 (bucket#position)`).toEqual(['hidden', '1#0', '1#1']);
     expect(
       steps.map((step) => describeChains(step)[1]),
-      `${run}: bucket 1's chain after each Next step (34 appears only at the last)`,
-    ).toEqual(['1: 12 → 23', '1: 12 → 23', '1: 12 → 23', '1: 12 → 23 → 34']);
+      `${run}: bucket 1's chain after each Next step (34 appears at the append, step 4, and stays through the settle step)`,
+    ).toEqual(['1: 12 → 23', '1: 12 → 23', '1: 12 → 23', '1: 12 → 23 → 34', '1: 12 → 23 → 34']);
 
     const empty = `${ctx}, insert(34), insert(5): 5 goes into the empty bucket 5`;
     await visualiser.runToEnd('insert', 5);
@@ -92,9 +104,15 @@ test.describe('hash table with separate chaining', () => {
       expect(describeChains(end), `${run}, at the end: the chains should be unchanged`).toEqual(chainLines({ 1: [12, 23] }));
       expect(layoutProblems(end), `${run}, at the end: where the chains are drawn`).toEqual([]);
       expect(end.codeLine, `${run}, at the end: the C line`).toBe('return;');
-      expect(markerUnder(end, 'curr'), `${run}, at the end: curr should stay under the node holding ${key}`).toBe(`1#${position}`);
+      expect(markerUnder(end, 'curr'), `${run}, at the end (after the settle step): curr should be hidden`).toBe('hidden');
       expect(end.buckets.filter((b) => b.lit).map((b) => b.index), `${run}, at the end: the lit bucket`).toEqual([1]);
       expect(end.narration, `${run}, at the end: the code panel's narration`).toEqual({ title: `Insert ${key}`, body: FINISHED });
+      const steps = await chains.stepThrough(run);
+      const found = steps[steps.length - 2];
+      expect(
+        { steps: steps.length, codeLine: found?.codeLine, curr: found && markerUnder(found, 'curr') },
+        `${run}: Next step count (hash, ${position + 1} visit${position ? 's' : ''}, already present, settle), and at the already-present step (second last) the C line and the node curr sits under`,
+      ).toEqual({ steps: position + 4, codeLine: 'return;', curr: `1#${position}` });
     }
   });
 
@@ -107,17 +125,64 @@ test.describe('hash table with separate chaining', () => {
     const found = `${ctx}, search(34): walks 12, 23, then finds 34`;
     await visualiser.runToEnd('search', 34);
     const steps = await chains.stepThrough(found);
-    expect(currs(steps), `${found}: the node curr sits under after each Next step (bucket#position)`).toEqual(['hidden', '1#0', '1#1', '1#2', '1#2']);
-    expect(lines(steps), `${found}: the C line after each Next step`).toEqual([HASH, 'if (curr->key == key) {', 'if (curr->key == key) {', 'if (curr->key == key) {', 'return true;']);
+    expect(currs(steps), `${found}: the node curr sits under after each Next step (bucket#position; hidden again at the last, the settle step)`).toEqual([
+      'hidden',
+      '1#0',
+      '1#1',
+      '1#2',
+      '1#2',
+      'hidden',
+    ]);
+    expect(lines(steps), `${found}: the C line after each Next step (the settle step keeps the found step's line)`).toEqual([
+      HASH,
+      'if (curr->key == key) {',
+      'if (curr->key == key) {',
+      'if (curr->key == key) {',
+      'return true;',
+      'return true;',
+    ]);
     expect(overlapsAt(steps, 1), `${found}: curr overlapping buckets 0 and 2's rows at any step`).toEqual([]);
     expect(describeChains(steps[steps.length - 1]), `${found}, at the end: the chains should be unchanged`).toEqual(chainLines(BUSY_CHAINS));
 
     const missed = `${ctx}, search(45): 45 % 11 = 1, walks 12, 23 and 34, then reaches the end`;
     await visualiser.runToEnd('search', 45);
     const missing = await chains.stepThrough(missed);
-    expect(currs(missing), `${missed}: the node curr sits under after each Next step (hidden once it passes the end)`).toEqual(['hidden', '1#0', '1#1', '1#2', 'hidden']);
-    expect(lines(missing), `${missed}: the C line after each Next step`).toEqual([HASH, 'if (curr->key == key) {', 'if (curr->key == key) {', 'if (curr->key == key) {', 'return false;']);
+    expect(currs(missing), `${missed}: the node curr sits under after each Next step (hidden once it passes the end, and at the settle step)`).toEqual([
+      'hidden',
+      '1#0',
+      '1#1',
+      '1#2',
+      'hidden',
+      'hidden',
+    ]);
+    expect(lines(missing), `${missed}: the C line after each Next step (the settle step keeps the not-found step's line)`).toEqual([
+      HASH,
+      'if (curr->key == key) {',
+      'if (curr->key == key) {',
+      'if (curr->key == key) {',
+      'return false;',
+      'return false;',
+    ]);
     expect(overlapsAt(missing, 1), `${missed}: curr overlapping buckets 0 and 2's rows at any step`).toEqual([]);
+  });
+
+  test('Chaining: a search that finds its key ends with the chain settled', async ({ hashChains: chains, visualiser }) => {
+    const ctx = `/visualiser/hash-tables/${BUSY}`;
+    await visualiser.open('hash-tables', BUSY);
+    const run = `${ctx}, search(23): walks 12, finds 23, then settles`;
+    await visualiser.runToEnd('search', 23);
+    const end = await chains.settled(`${run}, at the end`);
+    expect(
+      { litNodes: litNodes(end), curr: markerUnder(end, 'curr'), litBuckets: end.buckets.filter((b) => b.lit).map((b) => b.index), codeLine: end.codeLine },
+      `${run}, at the end: nodes drawn in anything but ink, where curr is, the lit buckets and the C line`,
+    ).toEqual({ litNodes: [], curr: 'hidden', litBuckets: [1], codeLine: 'return true;' });
+
+    const steps = await chains.stepThrough(run);
+    const found = steps[steps.length - 2];
+    expect(
+      { steps: steps.length, litNodes: found && litNodes(found).map((node) => node.split(':')[0]), curr: found && markerUnder(found, 'curr') },
+      `${run}: Next step count (hash, 2 visits, found, settle), and at the found step (second last) the nodes not drawn in ink and where curr is`,
+    ).toEqual({ steps: 5, litNodes: ['1#0 (12)', '1#1 (23)'], curr: '1#1' });
   });
 
   test('Chaining: delete unlinks the key\'s node, and the chain closes up', async ({ hashChains: chains, visualiser }) => {
@@ -181,10 +246,11 @@ test.describe('hash table with separate chaining', () => {
     expect(describeChains(reopened), `opening ${link.pathname}: the chains`).toEqual(chainLines({ ...three, 4: [4, 15, 26, 37] }));
     expect(layoutProblems(reopened), `opening ${link.pathname}: where the chains are drawn`).toEqual([]);
     await visualiser.runToEnd('search', 37);
-    const found = await chains.settled(`opening ${link.pathname}, search(37)`);
+    const searched = await chains.stepThrough(`opening ${link.pathname}, search(37)`);
+    const found = searched[searched.length - 2];
     expect(
-      { codeLine: found.codeLine, curr: markerUnder(found, 'curr') },
-      `opening ${link.pathname}, search(37): the restored table chains, so 37 is found as bucket 4's last node`,
+      { codeLine: found?.codeLine, curr: found && markerUnder(found, 'curr') },
+      `opening ${link.pathname}, search(37): at the found step (second last, before the settle step), the restored table chains, so 37 is found as bucket 4's last node`,
     ).toEqual({ codeLine: 'return true;', curr: '4#3' });
   });
 
@@ -232,13 +298,14 @@ test.describe('hash table with separate chaining', () => {
         await visualiser.runToEnd('search', 42);
         await chains.transport.rewind();
         const seen: string[] = [];
-        for (let i = 1; i <= 6; i += 1) {
+        for (let i = 1; i <= 7; i += 1) {
           await chains.nextStep(`${run}, Next step ${i} from Back to the start`);
           seen.push(`step ${i}: ${describeOnScreen(await chains.onScreen(`${run}, Next step ${i}`), READABLE)}`);
         }
-        expect(seen, `${run}: after each Next step, the nodes' on-screen width and whether curr is inside the stage's visible area`).toEqual([
+        expect(seen, `${run}: after each Next step (hash, 4 visits, found, settle), the nodes' on-screen width and whether curr is inside the stage's visible area`).toEqual([
           `step 1: nodes at least ${READABLE}px wide; curr hidden`,
           ...[2, 3, 4, 5, 6].map((i) => `step ${i}: nodes at least ${READABLE}px wide; curr inside the stage`),
+          `step 7: nodes at least ${READABLE}px wide; curr hidden`,
         ]);
       });
     });

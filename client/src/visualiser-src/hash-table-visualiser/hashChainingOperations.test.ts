@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { HashOp } from '@/Services/challenges/challenges';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { CURRENT, PREV } from '@/visualiser-src/linked-list-visualiser/util/constants';
@@ -17,10 +16,11 @@ import {
 import { bucketRole, litRoles } from '@/test/hashTableLook';
 import {
   allChainLayoutProblems,
+  allInk,
   arrowOverlaps,
   bucketCentre,
+  chainColours,
   chained,
-  chains,
   describeChains,
   drawnChains,
   drawnNodes,
@@ -31,19 +31,29 @@ import {
   setUpChainingEnvironment,
   strokeName,
   wasmChainRun,
-  type Chains,
 } from '@/test/hashChains';
+import {
+  CASES,
+  START,
+  STATEMENTS,
+  bucketOf,
+  describeOp,
+  runCase,
+  stopsOf,
+  withBucket,
+  type Case,
+  type Stop,
+} from '@/test/hashChainCases';
 import GraphicalHashTable from './data-structure/GraphicalHashTable';
 
 /**
  * Separate chaining's step player (docs/hash-table-v2.md, step 1c, "The plan", "Each step"):
  * GraphicalHashTable restored from `{ strategy: 'chaining', chains }`, each operation played
  * through VisualiserController and read back from the drawing at every stop. Every ChainStep is
- * one timestamped step except unlink, which is two. Needs `pnpm run challenges` first.
- *
- * The table every case starts from: bucket 0 holds 0 → 11 → 22, bucket 1 holds 12 → 23 → 34,
- * bucket 2 holds 13 → 24, bucket 5 holds 16 and bucket 6 holds 17, so bucket 1's markers and
- * delete arc have full rows above and below them.
+ * one timestamped step except unlink, which is two, and an operation that ends at found,
+ * alreadyPresent, append or notFound gets one more, the settle step. The cases and the table they
+ * start from are in @/test/hashChainCases; the settle step's own checks are in
+ * hashChainingSettle.test.ts. Needs `pnpm run challenges` first.
  */
 
 setUpChainingEnvironment();
@@ -55,194 +65,11 @@ beforeEach(() => {
 
 afterEach(() => setCanvasTheme());
 
-const START = chains({ 0: [0, 11, 22], 1: [12, 23, 34], 2: [13, 24], 5: [16], 6: [17] });
-
-/** The C statement on each line a step highlights, from the plan's code. */
-const STATEMENTS: Record<HashOp['kind'], Record<number, string>> = {
-  insert: {
-    2: 'int i = key % ht->size;',
-    6: 'if (curr->key == key) {',
-    7: 'return;',
-    14: 'ht->chains[i] = new;',
-    16: 'last->next = new;',
-  },
-  search: {
-    2: 'int i = key % ht->size;',
-    5: 'if (curr->key == key) {',
-    6: 'return true;',
-    10: 'return false;',
-  },
-  delete: {
-    2: 'int i = key % ht->size;',
-    5: 'while (curr != NULL && curr->key != key) {',
-    10: 'return;',
-    13: 'ht->chains[i] = curr->next;',
-    15: 'prev->next = curr->next;',
-    17: 'free(curr);',
-  },
-};
-
-type Kind = 'computeHash' | 'visit' | 'append' | 'alreadyPresent' | 'found' | 'notFound' | 'unlink';
-
-type Case = {
-  label: string;
-  op: HashOp;
-  /** The ChainStep kinds the wasm should log (a fixture check). */
-  kinds: Kind[];
-  /** The line each stop highlights: one per step, two for unlink. */
-  lines: number[];
-  /** The chains after the operation. */
-  end: Chains;
-};
-
-const ins = (key: number): HashOp => ({ kind: 'insert', key });
-const find = (key: number): HashOp => ({ kind: 'search', key });
-const del = (key: number): HashOp => ({ kind: 'delete', key });
-const withBucket = (bucket: number, keys: number[]) =>
-  START.map((chain, b) => (b === bucket ? keys : [...chain]));
-
-const V = 'visit' as const;
-
-const CASES: Case[] = [
-  {
-    label: 'insert 7 into the empty bucket 7',
-    op: ins(7),
-    kinds: ['computeHash', 'append'],
-    lines: [2, 14],
-    end: withBucket(7, [7]),
-  },
-  {
-    label: 'insert 27 appends to bucket 5’s one node',
-    op: ins(27),
-    kinds: ['computeHash', V, 'append'],
-    lines: [2, 6, 16],
-    end: withBucket(5, [16, 27]),
-  },
-  {
-    label: 'insert 45 appends to bucket 1’s three nodes',
-    op: ins(45),
-    kinds: ['computeHash', V, V, V, 'append'],
-    lines: [2, 6, 6, 6, 16],
-    end: withBucket(1, [12, 23, 34, 45]),
-  },
-  {
-    label: 'insert 12, already bucket 1’s first node',
-    op: ins(12),
-    kinds: ['computeHash', V, 'alreadyPresent'],
-    lines: [2, 6, 7],
-    end: START,
-  },
-  {
-    label: 'insert 34, already bucket 1’s last node',
-    op: ins(34),
-    kinds: ['computeHash', V, V, V, 'alreadyPresent'],
-    lines: [2, 6, 6, 6, 7],
-    end: START,
-  },
-  {
-    label: 'search 12 found at bucket 1’s first node',
-    op: find(12),
-    kinds: ['computeHash', V, 'found'],
-    lines: [2, 5, 6],
-    end: START,
-  },
-  {
-    label: 'search 23 found at bucket 1’s middle node',
-    op: find(23),
-    kinds: ['computeHash', V, V, 'found'],
-    lines: [2, 5, 5, 6],
-    end: START,
-  },
-  {
-    label: 'search 34 found at bucket 1’s last node',
-    op: find(34),
-    kinds: ['computeHash', V, V, V, 'found'],
-    lines: [2, 5, 5, 5, 6],
-    end: START,
-  },
-  {
-    label: 'search 9 misses at the empty bucket 9',
-    op: find(9),
-    kinds: ['computeHash', 'notFound'],
-    lines: [2, 10],
-    end: START,
-  },
-  {
-    label: 'search 56 walks bucket 1 to its end and misses',
-    op: find(56),
-    kinds: ['computeHash', V, V, V, 'notFound'],
-    lines: [2, 5, 5, 5, 10],
-    end: START,
-  },
-  {
-    label: 'delete 17, bucket 6’s only node',
-    op: del(17),
-    kinds: ['computeHash', V, 'unlink'],
-    lines: [2, 5, 13, 17],
-    end: withBucket(6, []),
-  },
-  {
-    label: 'delete 12, the first of bucket 1’s three',
-    op: del(12),
-    kinds: ['computeHash', V, 'unlink'],
-    lines: [2, 5, 13, 17],
-    end: withBucket(1, [23, 34]),
-  },
-  {
-    label: 'delete 23, bucket 1’s middle node',
-    op: del(23),
-    kinds: ['computeHash', V, V, 'unlink'],
-    lines: [2, 5, 5, 15, 17],
-    end: withBucket(1, [12, 34]),
-  },
-  {
-    label: 'delete 34, bucket 1’s last node',
-    op: del(34),
-    kinds: ['computeHash', V, V, V, 'unlink'],
-    lines: [2, 5, 5, 5, 15, 17],
-    end: withBucket(1, [12, 23]),
-  },
-  {
-    label: 'delete 67 walks bucket 1 to its end and misses',
-    op: del(67),
-    kinds: ['computeHash', V, V, V, 'notFound'],
-    lines: [2, 5, 5, 5, 10],
-    end: START,
-  },
-  {
-    label: 'delete 10 misses at the empty bucket 10',
-    op: del(10),
-    kinds: ['computeHash', 'notFound'],
-    lines: [2, 10],
-    end: START,
-  },
-];
-
-const bucketOf = (key: number) => key % 11;
-
-type Stop = { label: string; line: number; position: number | null; kind: Kind; half?: 1 | 2 };
-
-/** The stops a case should make, in order: one per wasm step, and two for unlink. */
-const stopsOf = (c: Case): Stop[] => {
-  const { steps } = wasmChainRun(START, c.op);
-  return steps
-    .flatMap((step): Omit<Stop, 'line'>[] => {
-      const position = 'position' in step ? step.position : null;
-      const at = position === null ? '' : ` at position ${position}`;
-      if (step.kind === 'unlink')
-        return [
-          { label: `unlink${at} (relink)`, kind: step.kind, position, half: 1 as const },
-          { label: `unlink${at} (free)`, kind: step.kind, position, half: 2 as const },
-        ];
-      return [{ label: `${step.kind}${at}`, kind: step.kind, position }];
-    })
-    .map((stop, i) => ({ ...stop, line: c.lines[i] }));
-};
-
 /**
  * What a stop should show, as text: the line and its statement, where curr (and in delete, prev)
- * is, the operation's bucket's colour, the colour of the node the step is on, and that no other
- * bucket is lit. Fields the plan leaves open at a stop are left out.
+ * is, the operation's bucket's colour, the colour of the node the step is on (every node's, once
+ * the operation has settled), and that no other bucket is lit. Fields the plan leaves open at a
+ * stop are left out.
  */
 const describeStop = (c: Case, stop: Stop, read: boolean, code: string, line: number | null) => {
   const b = bucketOf(c.op.key);
@@ -264,6 +91,10 @@ const describeStop = (c: Case, stop: Stop, read: boolean, code: string, line: nu
       const drawn = drawnNodes(b)[position];
       return drawn ? strokeName(drawn.stroke) : '<no shown node there>';
     });
+  const everyNodeInk = () =>
+    field(`bucket ${b}'s nodes (key: stroke, text)`, show(allInk(c.end[b])), () =>
+      show(chainColours(b))
+    );
   switch (stop.kind) {
     case 'computeHash':
       curr('hidden');
@@ -294,7 +125,14 @@ const describeStop = (c: Case, stop: Stop, read: boolean, code: string, line: nu
       if (stop.half === 2) {
         curr('hidden');
         prev('hidden');
+        everyNodeInk();
       }
+      break;
+    case 'settle':
+      curr('hidden');
+      prev('hidden');
+      bucket(stop.after === 'notFound' ? 'danger' : 'accent');
+      everyNodeInk();
       break;
     default:
       break;
@@ -304,15 +142,6 @@ const describeStop = (c: Case, stop: Stop, read: boolean, code: string, line: nu
     return show(Object.fromEntries(others));
   });
   return `stop ${stop.label}: ${parts.join('; ')}`;
-};
-
-const describeOp = ({ kind, key }: HashOp) => `${kind}(${key})`;
-
-const runCase = (c: Case) => {
-  const hashTable = new GraphicalHashTable();
-  hashTable.restoreState(chained(START));
-  const producer = hashTable[c.op.kind](c.op.key);
-  return { hashTable, producer };
 };
 
 const contains = (box: DrawingBounds | null | undefined, x: number, y: number) =>
@@ -344,7 +173,7 @@ describe.each(CASES)('chaining: $label', (c) => {
     ).toEqual(c.end.flat());
   });
 
-  it('stops once per step (twice for unlink), each on the plan’s line, with curr, prev and colours as the plan says', () => {
+  it('stops once per step (twice for unlink, plus the settle step after found, alreadyPresent, append or notFound), each on the plan’s line, with curr, prev and colours as the plan says', () => {
     const { producer } = runCase(c);
     const stops = stopsOf(c);
     const timestamped = producer.allRunners.filter((r) => r.isTimestamped).map((r) => r.line);
@@ -355,7 +184,7 @@ describe.each(CASES)('chaining: $label', (c) => {
     const controller = play(producer);
     expect(
       controller.stepTimes.length,
-      `${name}: controller.stepTimes (one stop per step, two for unlink): ${show(controller.stepTimes)}`
+      `${name}: controller.stepTimes (one stop per step, two for unlink, one more to settle after found, alreadyPresent, append or notFound; want ${stops.map((s) => s.label).join(', ')}): ${show(controller.stepTimes)}`
     ).toBe(stops.length);
     const got = stops.map((stop, i) => {
       controller.seekTime(controller.stepTimes[i]);

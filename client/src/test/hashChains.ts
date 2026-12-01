@@ -76,16 +76,20 @@ const ownOpacity = (el: Element) => {
   return opacity;
 };
 
-/** Whether `el` is on the canvas with an opacity above 0, its ancestors' included. */
-export const isDrawn = (el: Element | null | undefined): el is Element => {
+/** `el`'s opacity times its ancestors' up to the canvas (0 when hidden), or null when it is not on the canvas. */
+export const drawnOpacity = (el: Element | null | undefined): number | null => {
   const canvas = canvasElement();
-  if (!el || !canvas.contains(el)) return false;
+  if (!el || !canvas.contains(el)) return null;
   let total = 1;
   for (let node: Element | null = el; node && node !== canvas; node = node.parentElement) {
     total *= ownOpacity(node);
   }
-  return total > 0;
+  return total;
 };
+
+/** Whether `el` is on the canvas with an opacity above 0, its ancestors' included. */
+export const isDrawn = (el: Element | null | undefined): el is Element =>
+  (drawnOpacity(el) ?? 0) > 0;
 
 const drawnIn = (attribute: string, bucket: number) =>
   Array.from(canvasElement().querySelectorAll(`[${attribute}="${bucket}"]`)).filter(isDrawn);
@@ -106,9 +110,9 @@ export const expectedNodeCentre = (bucket: number, position: number): Point | nu
   return centre ? { x: centre.x + (position + 1) * nodePathWidth, y: centre.y } : null;
 };
 
-export type DrawnNode = { key: string; cx: number; cy: number; stroke: string };
+export type DrawnNode = { key: string; cx: number; cy: number; stroke: string; textFill: string };
 
-/** Bucket b's shown node circles, left to right, each with the shown key text nearest it. */
+/** Bucket b's shown node circles, left to right, each with the shown key text nearest it and that text's fill. */
 export const drawnNodes = (bucket: number): DrawnNode[] => {
   const keys = drawnIn('data-hash-chain-key', bucket).map((el) => {
     const shift = shiftOf(el);
@@ -116,6 +120,7 @@ export const drawnNodes = (bucket: number): DrawnNode[] => {
       text: (el.textContent ?? '').trim(),
       x: Number(el.getAttribute('x')) + shift.x,
       y: Number(el.getAttribute('y')) + shift.y,
+      fill: paintOf(el, 'fill'),
     };
   });
   return drawnIn('data-hash-chain-node', bucket)
@@ -126,7 +131,13 @@ export const drawnNodes = (bucket: number): DrawnNode[] => {
       const nearest = keys
         .filter((k) => Math.hypot(k.x - cx, k.y - cy) <= actualNodeDiameter / 2)
         .sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))[0];
-      return { key: nearest?.text ?? '<no key text on it>', cx, cy, stroke: paintOf(el, 'stroke') };
+      return {
+        key: nearest?.text ?? '<no key text on it>',
+        cx,
+        cy,
+        stroke: paintOf(el, 'stroke'),
+        textFill: nearest?.fill ?? '<no key text on it>',
+      };
     })
     .sort((a, b) => a.cx - b.cx);
 };
@@ -276,6 +287,10 @@ export const markerAt = (id: typeof CURRENT | typeof PREV): string => {
   return `shown under no node: box ${show({ x: round(box.x), y: round(box.y), width: round(box.width), height: round(box.height) })}`;
 };
 
+/** A marker's opacity on the canvas, its ancestors' included (0 when hidden), or a note when it is missing. */
+export const markerOpacity = (id: typeof CURRENT | typeof PREV): number | string =>
+  drawnOpacity(canvasElement().querySelector(id)) ?? `<no ${id} on the canvas>`;
+
 const overlaps = (a: Box, b: Box) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
@@ -362,6 +377,16 @@ export const strokeName = (stroke: string): string => {
   const names = ['ink', 'accent', 'danger', 'compare'] as const;
   return names.find((name) => normaliseColour(canvasTheme[name]) === stroke) ?? stroke;
 };
+
+/** Bucket b's shown nodes, left to right, as `key: stroke <name>, text <name>` in canvasTheme names. */
+export const chainColours = (bucket: number): string[] =>
+  drawnNodes(bucket).map(
+    (node) => `${node.key}: stroke ${strokeName(node.stroke)}, text ${strokeName(node.textFill)}`
+  );
+
+/** What chainColours shows for `keys` when every node is back to ink. */
+export const allInk = (keys: number[]): string[] =>
+  keys.map((key) => `${key}: stroke ink, text ink`);
 
 /** Where bucket b's number is: its text's x/y (centred text) plus transforms. */
 export const indexCentre = (bucket: number): Point | null => {

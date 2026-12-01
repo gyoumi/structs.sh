@@ -23,11 +23,13 @@ export interface ChainBucket {
   lit: boolean;
 }
 
-/** One shown chain node: its key text and circle. */
+/** One shown chain node: its key text and circle, with the circle's stroke and the key text's fill. */
 export interface ChainNode {
   key: string;
   centre: Point;
   box: Box;
+  stroke: string;
+  textFill: string;
 }
 
 /** What a chained table shows at one moment. */
@@ -42,6 +44,8 @@ export interface ChainedTableState {
   /** The curr and prev markers' boxes, or null when hidden. */
   curr: Box | null;
   prev: Box | null;
+  /** The theme's ink: the stroke of an unlit bucket's box, or '' when every bucket is lit. */
+  ink: string;
   codeLine: string | null;
   narration: Narration;
 }
@@ -61,7 +65,7 @@ export class HashChainsPage {
   private async drawing(): Promise<Drawing> {
     const canvas = this.page.locator('#visualiser-canvas');
     if ((await canvas.count()) === 0)
-      return { buckets: [], chains: [], chainArrows: [], bucketArrows: [], curr: null, prev: null };
+      return { buckets: [], chains: [], chainArrows: [], bucketArrows: [], curr: null, prev: null, ink: '' };
     return canvas.evaluate((svg): Drawing => {
       const round = (n: number) => Math.round(n * 100) / 100;
       const shown = (el: Element | null) => {
@@ -141,6 +145,7 @@ export class HashChainsPage {
         const keys = inBucket('data-hash-chain-key', index).map((el) => ({
           text: (el.textContent ?? '').trim(),
           centre: centreOf(boxOf(el)!),
+          fill: getComputedStyle(el).fill,
         }));
         return inBucket('data-hash-chain-node', index)
           .map((el) => {
@@ -150,7 +155,13 @@ export class HashChainsPage {
               .map((key) => ({ key, d: Math.hypot(key.centre.x - centre.x, key.centre.y - centre.y) }))
               .filter(({ d }) => d <= box.width / 2)
               .sort((a, b) => a.d - b.d)[0];
-            return { key: near?.key.text ?? '<no key text on it>', centre, box };
+            return {
+              key: near?.key.text ?? '<no key text on it>',
+              centre,
+              box,
+              stroke: getComputedStyle(el).stroke,
+              textFill: near?.key.fill ?? '<no key text on it>',
+            };
           })
           .sort((a, b) => a.centre.x - b.centre.x);
       });
@@ -160,7 +171,12 @@ export class HashChainsPage {
         const el = svg.querySelector(id);
         return el && shown(el) ? boxOf(el) : null;
       };
-      return { buckets, chains, chainArrows, bucketArrows, curr: marker('#current'), prev: marker('#prev') };
+      const idle = groups.map((group) => group.querySelector('[data-hash-box]')).find((rect) => {
+        const style = rect ? getComputedStyle(rect) : null;
+        return !!style && style.fill !== style.stroke;
+      });
+      const ink = idle ? getComputedStyle(idle).stroke : '';
+      return { buckets, chains, chainArrows, bucketArrows, curr: marker('#current'), prev: marker('#prev'), ink };
     });
   }
 
@@ -248,6 +264,19 @@ export const markerUnder = (state: ChainedTableState, marker: 'curr' | 'prev'): 
   }
   return `under no node, at ${show(box)}`;
 };
+
+/**
+ * The shown nodes drawn in anything but ink (circle stroke or key text fill), as
+ * `b#p (key): stroke …, text …`, with ink read from an unlit bucket's box. [] when every node is ink.
+ */
+export const litNodes = (state: ChainedTableState): string[] =>
+  state.chains.flatMap((nodes, b) =>
+    nodes.flatMap((node, p) =>
+      node.stroke === state.ink && node.textFill === state.ink
+        ? []
+        : [`${b}#${p} (${node.key}): stroke ${node.stroke}, text ${node.textFill}, ink ${state.ink || '<no unlit bucket to read it from>'}`],
+    ),
+  );
 
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
