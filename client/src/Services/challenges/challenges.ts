@@ -1,6 +1,8 @@
+import type { ChainRunResult, HashChainingRequest } from './hashChainingTypes';
 import type { HashRunResult, HashTableRequest } from './hashTableTypes';
 
 export type { HashOp, HashRunResult, HashSlot, HashStep, HashTableRequest } from './hashTableTypes';
+export type { ChainRunResult, ChainStep, HashChainingRequest } from './hashChainingTypes';
 
 const CHALLENGES_URL = new URL('./generated/challenges.wasm', import.meta.url);
 
@@ -82,18 +84,36 @@ const requestReply = async (request: object): Promise<unknown> => {
   return callWasm(challenges, 'score', request);
 };
 
-/** Runs `request.op` on the linear-probing hash table in the wasm build and returns the table and step log. Throws if `loadChallenges()` has not resolved yet. */
-export const runHashTableStepLog = (request: HashTableRequest): HashRunResult => {
+/** The loaded wasm's exports, for the synchronous step log calls. */
+const loadedExports = (): ChallengesExports => {
   if (loader.status !== 'loaded') {
     throw new Error('Challenges wasm is not loaded yet; await loadChallenges() first.');
   }
+  return loader.exports;
+};
+
+/** Runs `request.op` on the linear-probing hash table in the wasm build and returns the table and step log. Throws if `loadChallenges()` has not resolved yet. */
+export const runHashTableStepLog = (request: HashTableRequest): HashRunResult => {
+  const exports = loadedExports();
   const { capacity, slots, op } = request;
-  return callWasm(loader.exports, 'step_log', {
+  return callWasm(exports, 'step_log', {
     algorithm: 'hash-table-linear',
     capacity,
     slots,
     op,
   }) as HashRunResult;
+};
+
+/** Runs `request.op` on the separate-chaining hash table in the wasm build and returns the chains and step log. Throws if `loadChallenges()` has not resolved yet. */
+export const runHashChainingStepLog = (request: HashChainingRequest): ChainRunResult => {
+  const exports = loadedExports();
+  const { capacity, chains, op } = request;
+  return callWasm(exports, 'step_log', {
+    algorithm: 'hash-table-chaining',
+    capacity,
+    chains,
+    op,
+  }) as ChainRunResult;
 };
 
 const MULTI_OUTCOME_TEMPLATES = new Set([

@@ -31,7 +31,11 @@
 //! `{"algorithm": "hash-table-linear", "capacity": 11, "slots": [{"kind": "empty"}, ..],
 //! "op": {"kind": "insert", "key": 23}}`, and its reply is the
 //! [`HashRunResult`](crate::hash_table::HashRunResult) as JSON:
-//! `{"slots": [..], "steps": [..], "probes": 1}`.
+//! `{"slots": [..], "steps": [..], "probes": 1}`. A `hash-table-chaining`
+//! request is `{"algorithm": "hash-table-chaining", "capacity": 11,
+//! "chains": [[], [12, 23], ..], "op": {"kind": "insert", "key": 34}}`, and
+//! its reply is the [`ChainRunResult`](crate::hash_chaining::ChainRunResult)
+//! as JSON: `{"chains": [..], "steps": [..], "visits": 2}`.
 
 use crate::avl_rotations::{self, AvlRotations};
 use crate::bst_forced_order::{self, BstForcedOrder};

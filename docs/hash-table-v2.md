@@ -193,15 +193,62 @@ Defaults chosen without asking, to change if they turn out wrong:
 
 ### 1a. Rust chaining
 
-- A `strategy` for the hash table in `game-server/challenges`, with chaining as
-  its own module next to `hash_table.rs` (which keeps the probing strategies).
-- Chaining's state is one list of keys per bucket. Its steps, like v1's, say
-  only what the algorithm did: the hash, each node `curr` visits, the append,
-  the unlink, and how the operation ended (placed, already present, found, not
-  found).
-- A new `algorithm` tag on the wire, `hash-table-chaining`, next to
-  `hash-table-linear` in `step_log_wire.rs`, and its decoder in
-  `client/src/Services/challenges/`.
+Chaining gets its own module, `game-server/challenges/src/hash_chaining.rs`,
+next to `hash_table.rs` (which keeps the probing strategies). Like v1 it keeps
+no state between calls: the caller passes the chains and one operation, and
+gets back the chains after it and the step log.
+
+```rust
+pub fn run(capacity: usize, chains: &[Vec<i32>], op: HashOp) -> Result<ChainRunResult, String>
+
+pub struct ChainRunResult {
+    pub chains: Vec<Vec<i32>>, // the chains after the operation
+    pub steps: Vec<ChainStep>, // everything the operation did, in order
+    pub visits: u32,           // how many `Visit` steps `steps` holds
+}
+```
+
+- `chains[b]` is bucket `b`'s chain, from its first node to its last. `op` is
+  v1's `HashOp` (`insert`, `search` or `delete` of one key).
+- A key hashes to `key.rem_euclid(capacity)`, as in v1. Negative keys work.
+- `run` returns an error when `capacity` is 0 (`capacity must be at least 1`)
+  or `chains.len()` differs from `capacity` (`capacity is 11 but 3 chains were
+  given`). Like v1, it doesn't check which bucket each stored key is in, or
+  look for duplicates.
+
+`ChainStep` is serialised the way `HashStep` is: tagged by `kind`, camelCase
+names and fields, unknown fields rejected. Bucket `b`'s nodes are numbered by
+`position`, from 0 at the first node.
+
+| Step | Meaning |
+|---|---|
+| `ComputeHash { key, capacity, index }` | `key` hashed to bucket `index`. Always the first step |
+| `Visit { bucket, position, key }` | `curr` reached the node at `position`, which holds `key` |
+| `Append { key, bucket, position }` | Insert added `key` at the end of the chain, at `position` (the chain's old length) |
+| `AlreadyPresent { key, bucket, position }` | Insert found `key` already at `position`. Nothing changes |
+| `Found { key, bucket, position }` | Search found `key` at `position` |
+| `NotFound { key, bucket }` | Search or delete reached the end of the chain without finding `key` |
+| `Unlink { key, bucket, position }` | Delete removed the node holding `key` at `position` |
+
+Every log is `ComputeHash`, then one `Visit` per node `curr` reaches, from
+position 0 and in order, then exactly one of the last five steps. A walk stops
+at the node holding the key, so its `Visit` is the last before `AlreadyPresent`,
+`Found` or `Unlink`. An insert of a new key and a failed search or delete visit
+every node in the chain, so an empty chain has no `Visit` at all.
+
+On the wire, `step_log_wire.rs` gains a second `algorithm` tag:
+
+```json
+{"algorithm": "hash-table-chaining", "capacity": 11, "chains": [[], [12, 23], ...],
+ "op": {"kind": "insert", "key": 34}}
+```
+
+Its reply is `ChainRunResult` as JSON (`{"chains": [...], "steps": [...],
+"visits": 2}`), and a bad field is named in the error, as for
+`hash-table-linear`. In TypeScript, `client/src/Services/challenges/` gains the
+matching types and `runHashChainingStepLog(request)`, which works like
+`runHashTableStepLog`: synchronous, and it throws if `loadChallenges()` hasn't
+resolved.
 
 **You'll know it's done when** `cargo test` and the Vitest boundary tests pass
 for insert, search and delete on empty chains, long chains, the first and last
