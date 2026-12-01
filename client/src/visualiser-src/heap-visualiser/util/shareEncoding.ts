@@ -1,5 +1,5 @@
 import type { HeapOrder } from '@/Services/crumbs/crumbs';
-import { HEAP_CAPACITY, type HeapState, isHeap, isHeapKey } from './heapState';
+import { HEAP_CAPACITY, type HeapState, isHeap, isHeapKey, readHeapState } from './heapState';
 
 export type ParsedHeapShare =
   | { kind: 'heap'; state: HeapState }
@@ -47,4 +47,27 @@ export const decodeHeapShare = (segment: string | undefined): ParsedHeapShare | 
   }
   const keys = parseKeys(segment);
   return keys ? { kind: 'insertInOrder', order: 'max', keys } : undefined;
+};
+
+/** Reads a decoded share link back, or undefined when it isn't one `decodeHeapShare` could give. */
+export const readParsedHeapShare = (value: unknown): ParsedHeapShare | undefined => {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const share = value as { kind?: unknown; state?: unknown; order?: unknown; keys?: unknown };
+  switch (share.kind) {
+    case 'heap': {
+      const state = readHeapState(share.state);
+      return state && { kind: 'heap', state };
+    }
+    case 'insertInOrder': {
+      const { order, keys } = share;
+      if (order !== 'min' && order !== 'max') return undefined;
+      if (!Array.isArray(keys) || keys.length === 0 || keys.length > HEAP_CAPACITY) {
+        return undefined;
+      }
+      const copy: unknown[] = Array.from(keys);
+      return copy.every(isHeapKey) ? { kind: 'insertInOrder', order, keys: copy } : undefined;
+    }
+    default:
+      return undefined;
+  }
 };

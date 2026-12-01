@@ -159,6 +159,11 @@
   margin-left: auto;
 }
 
+.variants {
+  display: flex;
+  flex: none;
+}
+
 .debugger,
 .crumbs {
   display: inline-flex;
@@ -214,6 +219,15 @@
 @media (max-width: 560px) {
   .header {
     gap: 10px;
+  }
+
+  .header:has(> .variants) {
+    flex-wrap: wrap;
+  }
+
+  .variants {
+    order: 1;
+    flex-basis: 100%;
   }
 
   .brandText,

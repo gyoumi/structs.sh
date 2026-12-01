@@ -11,7 +11,7 @@ import {
   shape,
   summary,
 } from '../support/heap-checks';
-import { ORDER_NAMES, type HeapOrder } from '../support/heap-page';
+import { ORDER_NAMES, type HeapOrder, type HeapPage } from '../support/heap-page';
 import { watchPageErrors } from '../support/page-errors';
 import { viewVisualiserInFreshPage, VisualiserStageView, WIDE } from '../support/stage-playback';
 import type { TopicSlug } from '../support/topics';
@@ -392,6 +392,59 @@ test.describe('heap', () => {
       expectHeap(await heap.settled(ctx), [], ctx);
       const link = new URL(await visualiser.copyLink());
       expect(link.pathname, `${ctx}: the copied path`).toBe('/visualiser/heaps/min');
+    });
+  });
+
+  test.describe('New heap and Clear keep the order the picker shows (docs/heap.md 3b, 2 December 2026)', () => {
+    /** Checks the page settled on 7 distinct random keys in an idle heap of `order`, with `order` picked. */
+    const expectNewHeap = async (heap: HeapPage, order: HeapOrder, ctx: string) => {
+      const state = await heap.settled(ctx);
+      expect(state.array, `${ctx}: the number of keys (${describeHeap(state)})`).toHaveLength(7);
+      expect(new Set(state.array).size, `${ctx}: the keys should be distinct (${describeHeap(state)})`).toBe(7);
+      expect(state.array.every((key) => key >= 0 && key <= 99), `${ctx}: every key should be from 0 to 99 (${describeHeap(state)})`).toBe(true);
+      expectValidHeap(state, order, state.array, `${ctx}: New heap should keep the ${order} order`);
+      expectNothingLit(state, ctx);
+      expect(state.narration, `${ctx}: the code panel should show no narration, as no operation ran`).toEqual({ title: '', body: '' });
+      expect(await heap.pickedOrder(ctx), `${ctx}: the order checked in the header's "Heap order" picker`).toBe(order);
+      return state;
+    };
+
+    for (const order of ORDERS) {
+      test(`New heap on a ${order}-heap gives 7 distinct random keys in a ${order}-heap, idle`, async ({ visualiser, heap }) => {
+        const link = heapLink(order, CASES[order].start);
+        const ctx = `/visualiser/heaps/${link}, New heap`;
+        await visualiser.open('heaps', link);
+        await visualiser.createNew();
+        const state = await expectNewHeap(heap, order, ctx);
+        const copied = new URL(await visualiser.copyLink());
+        expect(copied.pathname, `${ctx}, Copy link: the copied path should carry the ${order} prefix`).toBe(`/visualiser/heaps/${heapLink(order, state.array)}`);
+      });
+    }
+
+    test('Clear after choosing Min-heap leaves an empty min-heap that inserts and refills as a min-heap', async ({ visualiser, heap }) => {
+      const link = heapLink('max', MAX6);
+      const switched = `/visualiser/heaps/${link}, Min-heap in the picker`;
+      const ctx = `${switched}, Clear`;
+      await visualiser.open('heaps', link);
+      await heap.chooseOrder('min', switched);
+      await heap.transport.skipToEnd(switched);
+      expectHeap(await heap.settled(switched), MAX6_AS_MIN, `${switched}: rebuilt as a min-heap before Clear`);
+
+      await visualiser.clear();
+      const cleared = await heap.settled(ctx);
+      expectHeap(cleared, [], `${ctx}: the heap should be empty`);
+      expect(cleared.narration, `${ctx}: the code panel should show no narration, as no operation ran`).toEqual({ title: '', body: '' });
+      expect(await heap.pickedOrder(ctx), `${ctx}: Clear should keep Min-heap checked in the header's "Heap order" picker`).toBe('min');
+      const copied = new URL(await visualiser.copyLink());
+      expect(copied.pathname, `${ctx}, Copy link: an empty min-heap is the order alone`).toBe('/visualiser/heaps/min');
+
+      const inserted = `${ctx}, then insert(30) and insert(10)`;
+      await visualiser.runToEnd('insert', 30);
+      await visualiser.runToEnd('insert', 10);
+      expectHeap(await heap.settled(inserted), [10, 30], `${inserted}: 10 sifts above 30 only if the cleared heap kept the min order`);
+
+      await visualiser.createNew();
+      await expectNewHeap(heap, 'min', `${inserted}, then New heap`);
     });
   });
 

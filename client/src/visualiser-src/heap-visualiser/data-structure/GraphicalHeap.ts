@@ -6,6 +6,7 @@ import { Documentation } from '@/visualiser-src/common/typedefs';
 import HeapStepPlayer from '../animation-producer/HeapStepPlayer';
 import { generateHeapKeys } from '../util/generateKeys';
 import { HEAP_CAPACITY, type HeapState, isHeap, isHeapKey, readHeapState } from '../util/heapState';
+import { readParsedHeapShare } from '../util/shareEncoding';
 import { type HeapScene, drawHeap } from './heapScene';
 
 const keyError = (value: unknown): RangeError =>
@@ -100,19 +101,38 @@ export default class GraphicalHeap extends GraphicalDataStructure {
   }
 
   public generate(): void {
-    this.loadKeys('max', generateHeapKeys());
+    this.loadKeys(this._order, generateHeapKeys());
   }
 
   public snapshotState(): HeapState {
     return { order: this._order, items: this.data };
   }
 
+  public emptyState(): HeapState {
+    return { order: this._order, items: [] };
+  }
+
+  /** Rebuilds from `snapshotState`, or from a share link that `decodeHeapShare` read. */
   public restoreState(state: unknown): void {
     if (readHeapState(state) !== undefined) {
       this.loadState(state);
       return;
     }
-    super.restoreState(state);
+    const share = readParsedHeapShare(state);
+    if (share === undefined) {
+      super.restoreState(state);
+      return;
+    }
+    switch (share.kind) {
+      case 'heap':
+        this.loadState(share.state);
+        return;
+      case 'insertInOrder':
+        this.loadKeys(share.order, share.keys);
+        return;
+      default:
+        share satisfies never;
+    }
   }
 
   public insert(value: number): HeapStepPlayer {
