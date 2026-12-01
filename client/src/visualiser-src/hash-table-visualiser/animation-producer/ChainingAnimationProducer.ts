@@ -8,6 +8,15 @@ import { ChainedTableView, newChainNode } from '../data-structure/ChainedTableCa
 import { CHAIN_FREE_LINE, chainLineForStep, chainSnippetFor } from '../util/chainCode';
 import { bucketCentre, chainRow, chainTableBounds } from '../util/chainLayout';
 
+type EndingStep = Extract<ChainStep, { kind: 'found' | 'alreadyPresent' | 'append' | 'notFound' }>;
+
+/** Whether `step` ends an operation without unlinking, so the chain settles after it. */
+const endsOperation = (step: ChainStep): step is EndingStep =>
+  step.kind === 'found' ||
+  step.kind === 'alreadyPresent' ||
+  step.kind === 'append' ||
+  step.kind === 'notFound';
+
 /**
  * Plays one separate-chaining operation's `ChainStep` log over a drawn chained table, with v1's
  * bucket highlights and the linked list's nodes, arrows, `curr` and `prev` and motions.
@@ -56,6 +65,14 @@ export default class ChainingAnimationProducer extends LinkedListDeleteAnimation
       default:
         step satisfies never;
     }
+    this.finishSequence(true);
+    if (endsOperation(step)) this.settle(step.bucket);
+  }
+
+  /** Ends the operation as the linked list does: the chain back in ink, `curr` and `prev` hidden. */
+  private settle(bucket: number): void {
+    this.resetPointers();
+    this.view.chains[bucket].forEach((node) => this.resetColorNode(node));
     this.finishSequence(true);
   }
 
