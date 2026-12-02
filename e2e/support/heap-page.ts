@@ -46,6 +46,10 @@ export interface HeaderLayout {
   pickerRight: number;
   viewportWidth: number;
   overflowing: string[];
+  /** How far the picker's content (its radios, a checked one included) sticks out of the picker's own box. */
+  pickerOverflowPx: number;
+  /** Each place where Tab moves from one header control to one drawn on an earlier row above it. */
+  tabOrderProblems: string[];
 }
 
 /** The names the header's variant picker uses for each order. */
@@ -340,7 +344,8 @@ export class HeapPage {
   /**
    * How far the page header and the page stick out sideways once the variant picker shows, in whole pixels
    * (0 or less when nothing does), the picker's right edge, the viewport's width, and the outermost visible,
-   * unclipped header elements whose right edge passes the viewport, as `tag.class "text" right=…`.
+   * unclipped header elements whose right edge passes the viewport, as `tag.class "text" right=…`. Also how
+   * far the picker's radios stick out of the picker, and where the header's Tab order jumps up a row.
    */
   async headerLayout(context: string): Promise<HeaderLayout> {
     await this.expectOrderPicker(context);
@@ -369,12 +374,28 @@ export class HeapPage {
           const text = (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 30);
           return `${el.tagName.toLowerCase()}${el.classList[0] ? `.${el.classList[0]}` : ''} "${text}" right=${Math.round(el.getBoundingClientRect().right)}`;
         });
+      const label = (el: HTMLElement) => (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const tabbable = Array.from(header.querySelectorAll<HTMLElement>('a, button, [role="radio"]')).filter(
+        (el) => el.tabIndex >= 0 && el.checkVisibility(),
+      );
+      const tabOrderProblems: string[] = [];
+      tabbable.slice(1).forEach((next, i) => {
+        const prev = tabbable[i];
+        const prevTop = prev.getBoundingClientRect().top;
+        const nextBox = next.getBoundingClientRect();
+        if (nextBox.bottom <= prevTop + 2)
+          tabOrderProblems.push(
+            `Tab from "${label(prev)}" (top=${Math.round(prevTop)}px) jumps up to "${label(next)}" (top=${Math.round(nextBox.top)}px, bottom=${Math.round(nextBox.bottom)}px), a row above it`,
+          );
+      });
       return {
         headerOverflowPx: Math.ceil(Math.max(header.scrollWidth - header.clientWidth, right - viewportWidth)),
         pageOverflowPx: page.scrollWidth - page.clientWidth,
         pickerRight: pickerEl ? pickerEl.getBoundingClientRect().right : Infinity,
         viewportWidth,
         overflowing,
+        pickerOverflowPx: pickerEl ? Math.ceil(pickerEl.scrollWidth - pickerEl.clientWidth) : Infinity,
+        tabOrderProblems,
       };
     }, picker);
   }

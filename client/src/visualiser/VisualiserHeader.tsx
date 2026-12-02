@@ -11,6 +11,7 @@ import { Topic } from './topics';
 import styles from './VisualiserHeader.module.css';
 
 const HEADER_COLLAPSE_QUERY = '(max-width: 560px)';
+const HEADER_WRAP_QUERY = '(max-width: 1120px)';
 
 interface VisualiserHeaderProps {
   topic: Topic;
@@ -20,6 +21,8 @@ interface VisualiserHeaderProps {
 
 const VisualiserHeader = ({ topic, variantSlot }: VisualiserHeaderProps) => {
   const collapsed = useMediaQuery(HEADER_COLLAPSE_QUERY);
+  const wrapped = useMediaQuery(HEADER_WRAP_QUERY);
+  const variants = topic.variants && <div ref={variantSlot} className={styles.variants} />;
 
   return (
     <header className={styles.header}>
@@ -56,7 +59,7 @@ const VisualiserHeader = ({ topic, variantSlot }: VisualiserHeaderProps) => {
           </>
         }
       />
-      {topic.variants && <div ref={variantSlot} className={styles.variants} />}
+      {!wrapped && variants}
       <Link to="/debugger" className={styles.debugger}>
         <TerminalIcon size={18} />
         <span className={styles.actionText}>Debugger</span>
@@ -67,6 +70,7 @@ const VisualiserHeader = ({ topic, variantSlot }: VisualiserHeaderProps) => {
       </Link>
       <Shortcuts triggerClassName={`${styles.iconButton} ${styles.shortcuts}`} />
       {!collapsed && <ThemeToggle className={styles.iconButton} />}
+      {wrapped && variants}
     </header>
   );
 };

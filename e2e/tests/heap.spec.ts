@@ -448,17 +448,27 @@ test.describe('heap', () => {
     });
   });
 
-  test('the header fits the viewport with the Heap order picker at 600 and 390 pixels wide', async ({ page, visualiser, heap }) => {
-    for (const { width, height } of [{ width: 600, height: 900 }, { width: 390, height: 844 }]) {
-      const ctx = `/visualiser/heaps at ${width}x${height}`;
+  test('the header fits the viewport with Min-heap checked in the Heap order picker at 1440, 600 and 390 pixels wide', async ({ page, visualiser, heap }) => {
+    const link = heapLink('min', [10, 20, 30]);
+    for (const { width, height } of [{ width: 1440, height: 900 }, { width: 600, height: 900 }, { width: 390, height: 844 }]) {
+      const ctx = `/visualiser/heaps/${link} (Min-heap, the rightmost "Heap order" radio, checked) at ${width}x${height}`;
       await page.setViewportSize({ width, height });
-      await visualiser.open('heaps');
+      await visualiser.open('heaps', link);
       await heap.settled(ctx);
+      expect(await heap.pickedOrder(ctx), `${ctx}: the share link's min order should check Min-heap in the "Heap order" picker`).toBe('min');
       const layout = await heap.headerLayout(ctx);
-      const past = `header elements past the ${layout.viewportWidth}px viewport: ${show(layout.overflowing)}`;
-      expect(layout.headerOverflowPx, `${ctx}: how far the page header (brand, Data structures navigation, "Heap order" picker, buttons) sticks out sideways; ${past}`).toBeLessThanOrEqual(0);
-      expect(layout.pageOverflowPx, `${ctx}: how far the page scrolls sideways; ${past}`).toBeLessThanOrEqual(0);
-      expect(layout.pickerRight, `${ctx}: the "Heap order" picker's right edge should be inside the ${layout.viewportWidth}px viewport; ${past}`).toBeLessThanOrEqual(layout.viewportWidth);
+      const past = `header elements past the ${layout.viewportWidth}px viewport: ${show(layout.overflowing)}; layout reported ${show(layout)}`;
+      expect.soft(layout.headerOverflowPx, `${ctx}: how far the page header (brand, Data structures navigation, "Heap order" picker, buttons) sticks out sideways; ${past}`).toBeLessThanOrEqual(0);
+      expect.soft(layout.pageOverflowPx, `${ctx}: how far the page scrolls sideways; ${past}`).toBeLessThanOrEqual(0);
+      expect.soft(layout.pickerRight, `${ctx}: the "Heap order" picker's right edge should be inside the ${layout.viewportWidth}px viewport; ${past}`).toBeLessThanOrEqual(layout.viewportWidth);
+      expect.soft(
+        layout.pickerOverflowPx,
+        `${ctx}: how far the "Heap order" picker's radios (the checked Min-heap radio shifts when checked) stick out of the picker's own box (scrollWidth - clientWidth); ${past}`,
+      ).toBeLessThanOrEqual(0);
+      expect.soft(
+        layout.tabOrderProblems,
+        `${ctx}: pressing Tab through the header's links, buttons and radios in page order should never jump up to a row drawn above the current control; layout reported ${show(layout)}`,
+      ).toEqual([]);
     }
   });
 

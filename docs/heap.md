@@ -673,6 +673,8 @@ heap's Rust module is in `game-server/crumbs` and its TypeScript bridge is
 
 ### 3a. e2e spec
 
+**Done in #138.** `e2e/tests/heap.spec.ts` covers the heap flow and `New heap` / `Clear` order preservation.
+
 `e2e/tests/heap.spec.ts`, written by a separate test writer against
 `e2e/support/visualiser-page.ts`. It should cover reaching the heap from
 navigation and from the landing page's structure picker, the 7-key max-heap it
@@ -691,6 +693,8 @@ nothing. Agreed with the user on 1 December 2026.
 `/visualiser/heaps` isn't wired yet.
 
 ### 3b. App wiring
+
+**Done in #138.** Wired `GraphicalHeap`, `heaps`, `StructureArt` and the shared `VariantPicker`.
 
 - `DataStructure.HEAPS` in `typedefs.ts`, `GraphicalHeap` in the factory, and
   a `heaps` topic in `topics.ts`, marked as WASM-backed the way hash table 3b
@@ -720,8 +724,11 @@ topic without variants, so no existing visualiser changes.
 
 ### 3c. Visual and phone pass
 
-Screenshots of `/visualiser/heaps` on desktop and a `390px` phone, in light
-and dark, with a heap of 15 keys mid-swap. Fix whatever they show.
+Screenshots of `/visualiser/heaps` on desktop (`1440x900` and `1280x800`) and a `390px` phone (`390x844`), in light and dark, with a heap of 15 keys mid-swap, plus desktop and phone recordings alongside BST and sorting. Fix whatever they show:
+
+- Added `3px` right padding on `VariantPicker.module.css` `.picker` so a checked rightmost radio's `translate(3px, 3px)` shift stays inside its box (was overflowing by `3px`).
+- Rendered the `VisualiserHeader.tsx` variant slot at the end of `<header>` below `1120px` and removed `order: 1` in `VisualiserHeader.module.css`, so keyboard Tab order follows row 1 then row 2 instead of jumping back up to `Debugger`.
+- Kept straight-line mid-swap overlap (step 2b) and whole-heap fitting on `390px` (`0.307` scale at 15 keys) unchanged; adding a phone `minScale` would apply to all visualisers in `Visualiser.tsx`.
 
 ### 3d. Tidy
 
