@@ -67,6 +67,20 @@ export const expectNothingLit = (state: HeapState, context: string) => {
   expect({ tree: state.treeLit, array: state.arrayLit }, `${context}: lit keys and their colours (${describeHeap(state)})`).toEqual({ tree: {}, array: {} });
 };
 
+/**
+ * Checks an idle heap of 7 distinct random keys from 0 to 99 in `order`, drawn the same in both views, with
+ * nothing lit and no narration: what a link with no data, or New heap, opens. `orderWhy` says why it's `order`.
+ */
+export const expectIdleRandomHeap = (state: HeapState, order: HeapOrder, context: string, orderWhy: string) => {
+  const drawn = describeHeap(state);
+  expect(state.array, `${context}: the number of keys (${drawn})`).toHaveLength(7);
+  expect(new Set(state.array).size, `${context}: the keys should be distinct (${drawn})`).toBe(7);
+  expect(state.array.every((key) => key >= 0 && key <= 99), `${context}: every key should be from 0 to 99 (${drawn})`).toBe(true);
+  expectValidHeap(state, order, state.array, `${context}: ${orderWhy}`);
+  expectNothingLit(state, context);
+  expect(state.narration, `${context}: the code panel should show no narration, as no operation ran`).toEqual({ title: '', body: '' });
+};
+
 /** Checks exactly `keys` are lit, each in the same colour in the tree and in the array. */
 export const expectLit = (state: HeapState, keys: number[], context: string) => {
   const sorted = [...keys].sort((a, b) => a - b);

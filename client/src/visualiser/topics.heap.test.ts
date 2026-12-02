@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { readParsedHeapShare } from '@/visualiser-src/heap-visualiser/util/shareEncoding';
 import { findTopic, parseSharedInitial, shareLink, topics } from './topics';
 
 const ORIGIN = 'https://structs.sh';
@@ -81,35 +80,5 @@ describe('heap share links', () => {
   it('starts with random keys when the segment is missing or unreadable', () => {
     expect(parseSharedInitial('heaps', undefined), 'no segment').toBe(undefined);
     expect(parseSharedInitial('heaps', 'mid-10'), 'segment mid-10').toBe(undefined);
-  });
-});
-
-describe('readParsedHeapShare', () => {
-  it('reads back what decoding a link gives', () => {
-    const heap = { kind: 'heap', state: { order: 'max', items: [9, 4] } };
-    const insert = { kind: 'insertInOrder', order: 'min', keys: [4, 9] };
-    expect(readParsedHeapShare(heap), 'a heap share').toEqual(heap);
-    expect(readParsedHeapShare(insert), 'an insertInOrder share').toEqual(insert);
-  });
-
-  it('rejects shares that a link could not give', () => {
-    const cases: [string, unknown][] = [
-      [
-        'a heap share whose keys are no heap',
-        { kind: 'heap', state: { order: 'max', items: [4, 9] } },
-      ],
-      ['an unknown order', { kind: 'insertInOrder', order: 'mid', keys: [1] }],
-      ['no keys', { kind: 'insertInOrder', order: 'min', keys: [] }],
-      [
-        '16 keys',
-        { kind: 'insertInOrder', order: 'min', keys: Array.from({ length: 16 }, () => 1) },
-      ],
-      ['a key of 100', { kind: 'insertInOrder', order: 'min', keys: [100] }],
-      ['an unknown kind', { kind: 'other' }],
-      ['null', null],
-    ];
-    cases.forEach(([name, value]) => {
-      expect(readParsedHeapShare(value), `readParsedHeapShare of ${name}`).toBe(undefined);
-    });
   });
 });

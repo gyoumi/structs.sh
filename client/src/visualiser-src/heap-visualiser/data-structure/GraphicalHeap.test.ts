@@ -9,6 +9,7 @@ import { settle } from '@/test/heapTimeline';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import { VisualiserSession } from '@/visualiser/session';
 import { isHeap, readHeapState, type HeapState } from '../util/heapState';
+import type { ParsedHeapShare } from '../util/shareEncoding';
 import GraphicalHeap from './GraphicalHeap';
 
 setUpHeapWasmEnvironment();
@@ -214,6 +215,25 @@ describe('GraphicalHeap state API', () => {
     ).toEqual({ order: 'max', items: want });
     expectDrawn(want, 'restoreState([1, 12, 5])');
   });
+
+  it.each<{ share: ParsedHeapShare; want: HeapState; why: string }>([
+    { share: { kind: 'heap', state: MIN_HEAP }, want: MIN_HEAP, why: 'the heap exactly as shared' },
+    {
+      share: { kind: 'insertInOrder', order: 'min', keys: [50, 30, 40] },
+      want: { order: 'min', items: [30, 50, 40] },
+      why: '50, 30, 40 inserted in that order into an empty min-heap',
+    },
+  ])(
+    'restoreState($share.kind share) from a link rebuilds and draws it',
+    ({ share, want, why }) => {
+      const heap = new GraphicalHeap();
+      heap.loadState(MAX_HEAP);
+      heap.restoreState(share);
+      const label = `loadState(${show(MAX_HEAP)}) then restoreState(${show(share)})`;
+      expect(stateOf(heap), `${label}: want ${why}`).toEqual(want);
+      expectDrawn(want.items, label);
+    }
+  );
 
   it.each([
     {
@@ -430,9 +450,7 @@ describe('VisualiserSession on a heap keeps the order the picker shows (docs/hea
           items: [],
         });
         expect(session.getSnapshot().lastRun, `${what}: lastRun (Clear starts no run)`).toBe(null);
-        expect(restingShownProblems([]), `${what}: the drawing should be an empty heap`).toEqual(
-          []
-        );
+        expectDrawn([], `${what}: the drawing should be an empty heap`);
 
         const want = start.order === 'min' ? [10, 30] : [30, 10];
         const then = `${what}, then insert 30 and insert 10`;
@@ -446,7 +464,7 @@ describe('VisualiserSession on a heap keeps the order the picker shows (docs/hea
           session.state,
           `${then}: the inserts should run in the ${start.order} order the cleared heap kept`
         ).toEqual({ order: start.order, items: want });
-        expect(restingShownProblems(want), `${then}, finished: the drawing at rest`).toEqual([]);
+        expectDrawn(want, `${then}, finished`);
         session.dispose();
       });
     }
@@ -466,7 +484,7 @@ describe('VisualiserSession on a heap keeps the order the picker shows (docs/hea
         state.items
       );
       expect(session.getSnapshot().lastRun, `${what}: lastRun (New starts no run)`).toBe(null);
-      expect(restingShownProblems(state.items), `${what}: the drawing at rest`).toEqual([]);
+      expectDrawn(state.items, what);
       session.dispose();
     });
   });
