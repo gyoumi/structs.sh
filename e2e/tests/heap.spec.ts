@@ -448,18 +448,43 @@ test.describe('heap', () => {
     });
   });
 
-  test('the header fits the viewport with the Heap order picker at 600 and 390 pixels wide', async ({ page, visualiser, heap }) => {
-    for (const { width, height } of [{ width: 600, height: 900 }, { width: 390, height: 844 }]) {
-      const ctx = `/visualiser/heaps at ${width}x${height}`;
+  test('the header fits the viewport with Min-heap checked in the Heap order picker at 1440, 600 and 390 pixels wide, keeping Tab order and focus as it resizes', async ({ page, visualiser, heap }) => {
+    const [link, min] = [heapLink('min', [10, 20, 30]), ORDER_NAMES.min];
+    const opened = `/visualiser/heaps/${link} (${min}, the rightmost "Heap order" radio, checked) opened once at 1440x900`;
+    const resize = async (width: number, height: number, pickerRow: 'inline' | 'below') => {
+      const ctx = `${opened}, then resized to ${width}x${height} without reloading`;
       await page.setViewportSize({ width, height });
-      await visualiser.open('heaps');
-      await heap.settled(ctx);
+      await heap.waitForPickerRow(pickerRow, ctx);
+      return ctx;
+    };
+    const expectHeaderFits = async (ctx: string) => {
       const layout = await heap.headerLayout(ctx);
-      const past = `header elements past the ${layout.viewportWidth}px viewport: ${show(layout.overflowing)}`;
-      expect(layout.headerOverflowPx, `${ctx}: how far the page header (brand, Data structures navigation, "Heap order" picker, buttons) sticks out sideways; ${past}`).toBeLessThanOrEqual(0);
-      expect(layout.pageOverflowPx, `${ctx}: how far the page scrolls sideways; ${past}`).toBeLessThanOrEqual(0);
-      expect(layout.pickerRight, `${ctx}: the "Heap order" picker's right edge should be inside the ${layout.viewportWidth}px viewport; ${past}`).toBeLessThanOrEqual(layout.viewportWidth);
-    }
+      const past = `header elements past the ${layout.viewportWidth}px viewport: ${show(layout.overflowing)}; layout reported ${show(layout)}`;
+      expect.soft(layout.headerOverflowPx, `${ctx}: how far the page header (brand, Data structures navigation, "Heap order" picker, buttons) sticks out sideways; ${past}`).toBeLessThanOrEqual(0);
+      expect.soft(layout.pageOverflowPx, `${ctx}: how far the page scrolls sideways; ${past}`).toBeLessThanOrEqual(0);
+      expect.soft(layout.pickerRight, `${ctx}: the "Heap order" picker's right edge should be inside the ${layout.viewportWidth}px viewport; ${past}`).toBeLessThanOrEqual(layout.viewportWidth);
+      expect.soft(layout.pickerOverflowPx, `${ctx}: how far the "Heap order" picker's radios (the checked ${min} radio shifts when checked) stick out of the picker's own box (scrollWidth - clientWidth); ${past}`).toBeLessThanOrEqual(0);
+      const tabs = await heap.headerTabOrder(ctx);
+      const pressed = `Tab from "structs.sh home" focused ${show(tabs.labels)}`;
+      expect.soft(tabs.problems, `${ctx}: pressing Tab through the header should never move focus up to a row drawn above the control it left; ${pressed}`).toEqual([]);
+      expect.soft(tabs.labels, `${ctx}: pressing Tab through the header should reach the checked "${min}" radio; ${pressed}`).toContain(min);
+    };
+    const expectFocusKept = async (ctx: string, from: string) =>
+      expect.soft(await heap.focusedHeaderControl(), `${ctx}: with the checked "${min}" radio focused by Tab at ${from}, moving the "Heap order" picker to its new row should keep focus on it (null: focus left the header, dropped to <body>)`).toBe(min);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await visualiser.open('heaps', link);
+    await heap.settled(opened);
+    expect(await heap.pickedOrder(opened), `${opened}: the share link's min order should check ${min} in the "Heap order" picker`).toBe('min');
+    await expectHeaderFits(opened);
+    await heap.tabToCheckedOrder(opened);
+    const narrow = await resize(600, 900, 'below');
+    await expectFocusKept(narrow, '1440x900');
+    await expectHeaderFits(narrow);
+    const phone = await resize(390, 844, 'below');
+    await expectHeaderFits(phone);
+    await heap.tabToCheckedOrder(phone);
+    await expectFocusKept(await resize(1440, 900, 'inline'), '390x844');
   });
 
   test('the other visualisers’ headers show no variant picker', async ({ visualiser, heap }) => {
