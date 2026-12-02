@@ -23,9 +23,10 @@ const TOMB: HashSlot = { kind: 'tombstone' };
 const occ = (key: number): HashSlot => ({ kind: 'occupied', key });
 
 describe('visualState helpers', () => {
-  test('pointerForStep maps all 8 HashStep variants', () => {
+  test('pointerForStep maps all 9 HashStep variants', () => {
     const cases: [HashStep, ReturnType<typeof pointerForStep>][] = [
       [{ kind: 'computeHash', key: 21, capacity: 11, index: 10 }, { status: 'hidden' }],
+      [{ kind: 'computeSecondHash', key: 23, modulus: 7, step: 5 }, { status: 'hidden' }],
       [{ kind: 'notFound', key: 21 }, { status: 'hidden' }],
       [{ kind: 'tableFull', key: 21 }, { status: 'hidden' }],
       [
@@ -359,5 +360,66 @@ describe('advanceVisualState sequences', () => {
       miss.slotChanges,
       `search(99) on an empty bucket 0 (hash 0, probe 0, not found): miss.slotChanges`
     ).toEqual([{ index: 0, prev: { kind: 'active', role: 'probe' }, next: { kind: 'idle' } }]);
+  });
+
+  test('computeSecondHash leaves the table untouched and the next probe shows the pointer', () => {
+    const run = `double-hash insert(23) (hash 1, second hash 7 - 23 % 7 = 5, probe 1)`;
+    const hashed = advanceVisualState(INITIAL_VISUAL_STATE, {
+      kind: 'computeHash',
+      key: 23,
+      capacity: 11,
+      index: 1,
+    }).next;
+
+    const second = advanceVisualState(hashed, {
+      kind: 'computeSecondHash',
+      key: 23,
+      modulus: 7,
+      step: 5,
+    });
+    expect(
+      second.next.pointer,
+      `${run}: computeSecondHash should keep the pointer hidden, got ${show(second.next.pointer)}`
+    ).toEqual({ status: 'hidden' });
+    expect(
+      second.pointerTransition,
+      `${run}: computeSecondHash should not move the pointer, got ${show(second.pointerTransition)}`
+    ).toEqual({ kind: 'none' });
+    expect(
+      second.next.probes,
+      `${run}: computeSecondHash is not a probe, so probes should stay 0, got ${second.next.probes}`
+    ).toBe(0);
+    expect(
+      second.next.wrap,
+      `${run}: computeSecondHash should keep the wrap arc hidden, got ${second.next.wrap}`
+    ).toBe('hidden');
+    expect(
+      second.wrapTransition,
+      `${run}: computeSecondHash should not change the wrap arc, got ${second.wrapTransition}`
+    ).toBe('unchanged');
+    expect(
+      second.slotChanges,
+      `${run}: computeSecondHash should change no bucket roles, got ${show(second.slotChanges)}`
+    ).toEqual([]);
+    expect(
+      second.next.lastProbed,
+      `${run}: nothing has been probed yet, so lastProbed should be none, got ${show(second.next.lastProbed)}`
+    ).toEqual({ status: 'none' });
+
+    const probe1 = advanceVisualState(second.next, {
+      kind: 'probe',
+      index: 1,
+      slot: EMPTY,
+      probeNumber: 1,
+      firstTombstone: null,
+    });
+    expect(
+      probe1.pointerTransition,
+      `${run}: the first probe after computeSecondHash should make the pointer appear at bucket 1, got ${show(probe1.pointerTransition)}`
+    ).toEqual({ kind: 'appear', index: 1, role: 'probe' });
+    expect(
+      probe1.next.probes,
+      `${run}: the first probe should advance probes to 1, got ${probe1.next.probes}`
+    ).toBe(1);
   });
 });
