@@ -22,7 +22,9 @@ interface VisualiserHeaderProps {
 const VisualiserHeader = ({ topic, variantSlot }: VisualiserHeaderProps) => {
   const collapsed = useMediaQuery(HEADER_COLLAPSE_QUERY);
   const wrapped = useMediaQuery(HEADER_WRAP_QUERY);
-  const variants = topic.variants && <div ref={variantSlot} className={styles.variants} />;
+  const variants = topic.variants && (
+    <div key="variants" ref={variantSlot} className={styles.variants} />
+  );
 
   return (
     <header className={styles.header}>

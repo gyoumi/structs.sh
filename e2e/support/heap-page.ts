@@ -48,9 +48,21 @@ export interface HeaderLayout {
   overflowing: string[];
   /** How far the picker's content (its radios, a checked one included) sticks out of the picker's own box. */
   pickerOverflowPx: number;
-  /** Each place where Tab moves from one header control to one drawn on an earlier row above it. */
-  tabOrderProblems: string[];
 }
+
+/** Where real Tab presses from the brand link go in the page header, from `HeapPage.headerTabOrder`. */
+export interface HeaderTabOrder {
+  /** The label of each header control Tab focused, in order, starting with the brand link. */
+  labels: string[];
+  /** Each Tab press that moved focus up to a control drawn on a row above the one it left, one sentence each. */
+  problems: string[];
+}
+
+/** The focused header control's label and how high it's drawn. */
+type FocusedControl = { label: string; top: number; bottom: number };
+
+const BRAND_NAME = 'structs.sh home';
+const MAX_HEADER_TABS = 25;
 
 /** The names the header's variant picker uses for each order. */
 export const ORDER_NAMES: Record<HeapOrder, string> = { max: 'Max-heap', min: 'Min-heap' };
@@ -345,7 +357,7 @@ export class HeapPage {
    * How far the page header and the page stick out sideways once the variant picker shows, in whole pixels
    * (0 or less when nothing does), the picker's right edge, the viewport's width, and the outermost visible,
    * unclipped header elements whose right edge passes the viewport, as `tag.class "text" right=…`. Also how
-   * far the picker's radios stick out of the picker, and where the header's Tab order jumps up a row.
+   * far the picker's radios stick out of the picker.
    */
   async headerLayout(context: string): Promise<HeaderLayout> {
     await this.expectOrderPicker(context);
@@ -374,20 +386,6 @@ export class HeapPage {
           const text = (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 30);
           return `${el.tagName.toLowerCase()}${el.classList[0] ? `.${el.classList[0]}` : ''} "${text}" right=${Math.round(el.getBoundingClientRect().right)}`;
         });
-      const label = (el: HTMLElement) => (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim();
-      const tabbable = Array.from(header.querySelectorAll<HTMLElement>('a, button, [role="radio"]')).filter(
-        (el) => el.tabIndex >= 0 && el.checkVisibility(),
-      );
-      const tabOrderProblems: string[] = [];
-      tabbable.slice(1).forEach((next, i) => {
-        const prev = tabbable[i];
-        const prevTop = prev.getBoundingClientRect().top;
-        const nextBox = next.getBoundingClientRect();
-        if (nextBox.bottom <= prevTop + 2)
-          tabOrderProblems.push(
-            `Tab from "${label(prev)}" (top=${Math.round(prevTop)}px) jumps up to "${label(next)}" (top=${Math.round(nextBox.top)}px, bottom=${Math.round(nextBox.bottom)}px), a row above it`,
-          );
-      });
       return {
         headerOverflowPx: Math.ceil(Math.max(header.scrollWidth - header.clientWidth, right - viewportWidth)),
         pageOverflowPx: page.scrollWidth - page.clientWidth,
@@ -395,9 +393,97 @@ export class HeapPage {
         viewportWidth,
         overflowing,
         pickerOverflowPx: pickerEl ? Math.ceil(pickerEl.scrollWidth - pickerEl.clientWidth) : Infinity,
-        tabOrderProblems,
       };
     }, picker);
+  }
+
+  // ---------------------------------------------------------- header keyboard
+
+  private get brand(): Locator {
+    return this.header.getByRole('link', { name: BRAND_NAME, exact: true });
+  }
+
+  /** The focused element's label and box when it's inside the page header, or null when focus is outside it. */
+  private async focusedControl(): Promise<FocusedControl | null> {
+    return this.header.evaluate((header): FocusedControl | null => {
+      const active = document.activeElement;
+      if (!(active instanceof HTMLElement) || !header.contains(active)) return null;
+      const box = active.getBoundingClientRect();
+      const label = active.getAttribute('aria-label') ?? active.textContent ?? '';
+      return { label: label.replace(/\s+/g, ' ').trim(), top: box.top, bottom: box.bottom };
+    });
+  }
+
+  /** The label of the focused header control, or null when focus is outside the header (dropped to <body>, say). */
+  async focusedHeaderControl(): Promise<string | null> {
+    return (await this.focusedControl())?.label ?? null;
+  }
+
+  private async focusBrand(context: string): Promise<FocusedControl> {
+    await expect(this.brand, `${context}: the page header should show the "${BRAND_NAME}" link`).toBeVisible();
+    await this.brand.focus();
+    const focused = await this.focusedControl();
+    if (!focused) throw new Error(`${context}: focusing the "${BRAND_NAME}" link should put focus inside the page header, but it's outside`);
+    return focused;
+  }
+
+  /**
+   * Focuses the "structs.sh home" link and presses Tab (at most 25 times) until focus leaves the page header,
+   * recording each control focused and each press that moved focus up to a row drawn above the one it left.
+   */
+  async headerTabOrder(context: string): Promise<HeaderTabOrder> {
+    let prev = await this.focusBrand(context);
+    const labels = [prev.label];
+    const problems: string[] = [];
+    for (let presses = 1; presses <= MAX_HEADER_TABS; presses++) {
+      await this.page.keyboard.press('Tab');
+      const next = await this.focusedControl();
+      if (!next) return { labels, problems };
+      labels.push(next.label);
+      if (next.bottom <= prev.top + 2)
+        problems.push(
+          `Tab from "${prev.label}" (top=${Math.round(prev.top)}px) moved up to "${next.label}" (top=${Math.round(next.top)}px, bottom=${Math.round(next.bottom)}px), a row above it`,
+        );
+      prev = next;
+    }
+    problems.push(`after ${MAX_HEADER_TABS} Tab presses from "${BRAND_NAME}" focus was still inside the page header (on "${prev.label}")`);
+    return { labels, problems };
+  }
+
+  /** Focuses the "structs.sh home" link and presses Tab until the checked radio in the "Heap order" picker has focus. */
+  async tabToCheckedOrder(context: string): Promise<void> {
+    await this.expectOrderPicker(context);
+    const labels = [(await this.focusBrand(context)).label];
+    const onChecked = () =>
+      this.orderPicker.evaluate((group) => {
+        const active = document.activeElement;
+        return !!active && group.contains(active) && (active.getAttribute('aria-checked') === 'true' || (active as HTMLInputElement).checked === true);
+      });
+    for (let presses = 1; presses <= MAX_HEADER_TABS; presses++) {
+      await this.page.keyboard.press('Tab');
+      if (await onChecked()) return;
+      const focused = await this.focusedHeaderControl();
+      if (focused === null)
+        throw new Error(`${context}: Tab from "${BRAND_NAME}" left the page header without reaching the checked radio in "${ORDER_PICKER_NAME}"; it focused ${JSON.stringify(labels)}`);
+      labels.push(focused);
+    }
+    throw new Error(`${context}: ${MAX_HEADER_TABS} Tab presses from "${BRAND_NAME}" never reached the checked radio in "${ORDER_PICKER_NAME}"; they focused ${JSON.stringify(labels)}`);
+  }
+
+  /**
+   * After a resize, waits for the "Heap order" picker to sit on the brand link's row (`inline`: its top above the
+   * brand's bottom - 2px) or on a row below it (`below`: its top at or under the brand's bottom - 2px).
+   */
+  async waitForPickerRow(position: 'inline' | 'below', context: string): Promise<void> {
+    await this.expectOrderPicker(context);
+    const where = position === 'below' ? `on a row below the "${BRAND_NAME}" link` : `on the "${BRAND_NAME}" link's row`;
+    const row = async () => {
+      const [picker, brand] = [await this.orderPicker.boundingBox(), await this.brand.boundingBox()];
+      if (!picker || !brand) return { row: 'not drawn', pickerTop: picker?.y ?? null, brandBottom: brand ? brand.y + brand.height : null };
+      const brandBottom = brand.y + brand.height;
+      return { row: picker.y >= brandBottom - 2 ? 'below' : 'inline', pickerTop: Math.round(picker.y), brandBottom: Math.round(brandBottom) };
+    };
+    await expect.poll(row, { message: `${context}: the "${ORDER_PICKER_NAME}" picker should sit ${where}` }).toMatchObject({ row: position });
   }
 
   /** Each radio group or combobox in the page header, as `role "name"`: the variant pickers it shows. */
