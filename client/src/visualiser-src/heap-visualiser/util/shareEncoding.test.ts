@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { HeapState } from './heapState';
-import { decodeHeapShare, encodeHeapShare, type ParsedHeapShare } from './shareEncoding';
+import {
+  decodeHeapShare,
+  encodeHeapShare,
+  readParsedHeapShare,
+  type ParsedHeapShare,
+} from './shareEncoding';
 
 const show = (value: unknown) => (value === undefined ? 'undefined' : JSON.stringify(value));
 
@@ -270,5 +275,35 @@ describe('encode then decode round trip', () => {
       actual,
       `decodeHeapShare(encodeHeapShare(${label} ${show(state)})) via ${show(encoded)} should give back the same heap: expected ${show({ kind: 'heap', state })}, got ${show(actual)}`
     ).toEqual({ kind: 'heap', state });
+  });
+});
+
+describe('readParsedHeapShare', () => {
+  it('reads back what decoding a link gives', () => {
+    const asHeap = heap('max', [9, 4]);
+    const asInsert = insertInOrder('min', [4, 9]);
+    expect(readParsedHeapShare(asHeap), 'a heap share').toEqual(asHeap);
+    expect(readParsedHeapShare(asInsert), 'an insertInOrder share').toEqual(asInsert);
+  });
+
+  it('rejects shares that a link could not give', () => {
+    const cases: [string, unknown][] = [
+      [
+        'a heap share whose keys are no heap',
+        { kind: 'heap', state: { order: 'max', items: [4, 9] } },
+      ],
+      ['an unknown order', { kind: 'insertInOrder', order: 'mid', keys: [1] }],
+      ['no keys', { kind: 'insertInOrder', order: 'min', keys: [] }],
+      [
+        '16 keys',
+        { kind: 'insertInOrder', order: 'min', keys: Array.from({ length: 16 }, () => 1) },
+      ],
+      ['a key of 100', { kind: 'insertInOrder', order: 'min', keys: [100] }],
+      ['an unknown kind', { kind: 'other' }],
+      ['null', null],
+    ];
+    cases.forEach(([name, value]) => {
+      expect(readParsedHeapShare(value), `readParsedHeapShare of ${name}`).toBe(undefined);
+    });
   });
 });

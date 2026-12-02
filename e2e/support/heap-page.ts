@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { HeaderVariantPicker, type HeaderLayout, type HeaderTabOrder } from './header-picker';
 import { topicLabels } from './topics';
 import { TransportControls } from './transport-controls';
 
@@ -39,73 +40,40 @@ export interface HeapState extends HeapDrawing {
   narration: Narration;
 }
 
-/** How the page header fits the viewport, from `HeapPage.headerLayout`. */
-export interface HeaderLayout {
-  headerOverflowPx: number;
-  pageOverflowPx: number;
-  pickerRight: number;
-  viewportWidth: number;
-  overflowing: string[];
-  /** How far the picker's content (its radios, a checked one included) sticks out of the picker's own box. */
-  pickerOverflowPx: number;
-}
-
-/** Where real Tab presses from the brand link go in the page header, from `HeapPage.headerTabOrder`. */
-export interface HeaderTabOrder {
-  /** The label of each header control Tab focused, in order, starting with the brand link. */
-  labels: string[];
-  /** Each Tab press that moved focus up to a control drawn on a row above the one it left, one sentence each. */
-  problems: string[];
-}
-
-/** The focused header control's label and how high it's drawn. */
-type FocusedControl = { label: string; top: number; bottom: number };
-
-const BRAND_NAME = 'structs.sh home';
-const MAX_HEADER_TABS = 25;
-
 /** The names the header's variant picker uses for each order. */
 export const ORDER_NAMES: Record<HeapOrder, string> = { max: 'Max-heap', min: 'Min-heap' };
 
 /** The accessible name of the header's variant picker on /visualiser/heaps. */
-export const ORDER_PICKER_NAME = 'Heap order';
+const ORDER_PICKER_NAME = 'Heap order';
+const ORDERS: readonly HeapOrder[] = ['max', 'min'];
 
 const heapLabels = topicLabels.heaps ?? {};
 
 /**
- * Drives /visualiser/heaps (docs/heap.md, checkpoint 3) and reads what it shows. Only this file knows the
- * heap's markup.
- *
- * The drawing (checkpoint 2, `heapScene.ts`) is read from #visualiser-canvas:
- * - The tree: every visible number outside `[data-heap-bars]`, each in a circle. Its keys are read level by
- *   level (by height on screen), left to right, which is the array order of a complete binary tree.
- *   A node is lit when its circle's fill and stroke are the same colour (BST's `highlightNode`).
- * - The edges: visible `<line>`s inside `[data-heap-edges]`.
- * - The array: inside `[data-heap-bars]`, the upper row of numbers is the keys on sorting's bars, and the
- *   lower row is the index under each bar. A bar is lit when its fill isn't the ink colour the index
- *   numbers are written in (sorting's `highlightItem`).
- *
- * The header's **variant picker** (docs/heap.md, "Shared variant picker"), the contract 3b builds to:
- * - It sits in the visualiser's page header (the `<header>` landmark, role `banner`, beside the
- *   "Data structures" navigation).
- * - It's a radio group (`role="radiogroup"`, like the Operations list) whose accessible name is the topic's
- *   variant label: `Heap order` for heaps. A generic picker takes the label and the options from the topic's
- *   declared variants, so hash table v2 can declare, say, `Collision strategy` with its four strategies.
- * - Its options are radios named exactly `Max-heap` and `Min-heap`. The current order's radio is checked
- *   (`aria-checked="true"`), including when the order came from a share link.
- * - Choosing the other radio starts the animated rebuild at once (no Run button), as an operation: the code
- *   panel's title reads `Switch to min-heap` or `Switch to max-heap`, and the playback controls drive it.
- * - Topics that declare no variants show no picker: their header holds no radio group or combobox.
+ * Drives /visualiser/heaps (docs/heap.md) and reads what it shows. Only this file knows the heap's markup; the
+ * header's "Heap order" picker is read through `HeaderVariantPicker` (header-picker.ts).
  */
 export class HeapPage {
   readonly transport: TransportControls;
+  private readonly picker: HeaderVariantPicker;
 
   constructor(readonly page: Page) {
     this.transport = new TransportControls(page);
+    this.picker = new HeaderVariantPicker(page, ORDER_PICKER_NAME, ORDERS.map((order) => ORDER_NAMES[order]));
   }
 
   // ---------------------------------------------------------------- drawing
 
+  /**
+   * Reads the drawing (`heapScene.ts`) from #visualiser-canvas:
+   * - The tree: every visible number outside `[data-heap-bars]`, each in a circle. Its keys are read level by
+   *   level (by height on screen), left to right, which is the array order of a complete binary tree.
+   *   A node is lit when its circle's fill and stroke are the same colour (BST's `highlightNode`).
+   * - The edges: visible `<line>`s inside `[data-heap-edges]`.
+   * - The array: inside `[data-heap-bars]`, the upper row of numbers is the keys on sorting's bars, and the
+   *   lower row is the index under each bar. A bar is lit when its fill isn't the ink colour the index
+   *   numbers are written in (sorting's `highlightItem`).
+   */
   async drawing(): Promise<HeapDrawing> {
     const canvas = this.page.locator('#visualiser-canvas');
     const empty: HeapDrawing = { tree: [], treeProblems: [], edges: 0, array: [], indexLabels: [], treeLit: {}, arrayLit: {} };
@@ -312,189 +280,51 @@ export class HeapPage {
 
   // ---------------------------------------------------------- variant picker
 
-  private get header(): Locator {
-    return this.page.getByRole('banner');
-  }
-
-  private get orderPicker(): Locator {
-    return this.header.getByRole('radiogroup', { name: ORDER_PICKER_NAME, exact: true });
-  }
-
-  private async expectOrderPicker(context: string): Promise<void> {
-    await expect(
-      this.orderPicker,
-      `${context}: the page header (the <header> landmark) should show the shared variant picker: a radio group named "${ORDER_PICKER_NAME}" with the radios "${ORDER_NAMES.max}" and "${ORDER_NAMES.min}". Header pickers found: ${JSON.stringify(await this.headerPickers())}`,
-    ).toBeVisible();
-  }
-
   /** The names of the variant picker's options, in page order. */
   async orderOptions(context: string): Promise<string[]> {
-    await this.expectOrderPicker(context);
-    return (await this.orderPicker.getByRole('radio').evaluateAll((radios) =>
-      radios.map((radio) => (radio.getAttribute('aria-label') ?? radio.textContent ?? '').replace(/\s+/g, ' ').trim()),
-    ));
+    return this.picker.options(context);
   }
 
   /** The order whose radio is checked in the variant picker, or null when none is. */
   async pickedOrder(context: string): Promise<HeapOrder | null> {
-    await this.expectOrderPicker(context);
-    for (const order of ['max', 'min'] as const) {
-      const radio = this.orderPicker.getByRole('radio', { name: ORDER_NAMES[order], exact: true });
-      if ((await radio.count()) > 0 && (await radio.isChecked())) return order;
-    }
-    return null;
+    const picked = await this.picker.pickedOption(context);
+    return ORDERS.find((order) => ORDER_NAMES[order] === picked) ?? null;
   }
 
   /** Chooses `order` in the header's variant picker, which starts the rebuild. */
   async chooseOrder(order: HeapOrder, context: string): Promise<void> {
-    await this.expectOrderPicker(context);
-    const radio = this.orderPicker.getByRole('radio', { name: ORDER_NAMES[order], exact: true });
-    await expect(radio, `${context}: the "${ORDER_PICKER_NAME}" picker should offer a radio named "${ORDER_NAMES[order]}"`).toBeVisible();
-    await radio.click();
+    await this.picker.chooseOption(ORDER_NAMES[order], context);
   }
 
-  /**
-   * How far the page header and the page stick out sideways once the variant picker shows, in whole pixels
-   * (0 or less when nothing does), the picker's right edge, the viewport's width, and the outermost visible,
-   * unclipped header elements whose right edge passes the viewport, as `tag.class "text" right=…`. Also how
-   * far the picker's radios stick out of the picker.
-   */
+  /** How the page header fits the viewport with the "Heap order" picker showing (see `HeaderVariantPicker.headerLayout`). */
   async headerLayout(context: string): Promise<HeaderLayout> {
-    await this.expectOrderPicker(context);
-    for (const order of ['max', 'min'] as const) {
-      await expect(
-        this.orderPicker.getByRole('radio', { name: ORDER_NAMES[order], exact: true }),
-        `${context}: the "${ORDER_PICKER_NAME}" picker's "${ORDER_NAMES[order]}" radio should be visible`,
-      ).toBeVisible();
-    }
-    const picker = await this.orderPicker.elementHandle();
-    return this.header.evaluate((header, pickerEl): HeaderLayout => {
-      const viewportWidth = window.innerWidth;
-      const right = header.getBoundingClientRect().right;
-      const page = document.documentElement;
-      const past = (el: Element) => el.getBoundingClientRect().right > viewportWidth + 0.5;
-      const clipped = (el: Element) => {
-        for (let up = el.parentElement; up && up !== header; up = up.parentElement) {
-          if (getComputedStyle(up).overflowX !== 'visible' && !past(up)) return true;
-        }
-        return false;
-      };
-      const overflowing = Array.from(header.querySelectorAll<HTMLElement>('*'))
-        .filter((el) => el instanceof HTMLElement && past(el) && el.checkVisibility() && !clipped(el))
-        .filter((el, _, all) => !all.includes(el.parentElement as HTMLElement))
-        .map((el) => {
-          const text = (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 30);
-          return `${el.tagName.toLowerCase()}${el.classList[0] ? `.${el.classList[0]}` : ''} "${text}" right=${Math.round(el.getBoundingClientRect().right)}`;
-        });
-      return {
-        headerOverflowPx: Math.ceil(Math.max(header.scrollWidth - header.clientWidth, right - viewportWidth)),
-        pageOverflowPx: page.scrollWidth - page.clientWidth,
-        pickerRight: pickerEl ? pickerEl.getBoundingClientRect().right : Infinity,
-        viewportWidth,
-        overflowing,
-        pickerOverflowPx: pickerEl ? Math.ceil(pickerEl.scrollWidth - pickerEl.clientWidth) : Infinity,
-      };
-    }, picker);
+    return this.picker.headerLayout(context);
   }
 
   // ---------------------------------------------------------- header keyboard
 
-  private get brand(): Locator {
-    return this.header.getByRole('link', { name: BRAND_NAME, exact: true });
-  }
-
-  /** The focused element's label and box when it's inside the page header, or null when focus is outside it. */
-  private async focusedControl(): Promise<FocusedControl | null> {
-    return this.header.evaluate((header): FocusedControl | null => {
-      const active = document.activeElement;
-      if (!(active instanceof HTMLElement) || !header.contains(active)) return null;
-      const box = active.getBoundingClientRect();
-      const label = active.getAttribute('aria-label') ?? active.textContent ?? '';
-      return { label: label.replace(/\s+/g, ' ').trim(), top: box.top, bottom: box.bottom };
-    });
-  }
-
   /** The label of the focused header control, or null when focus is outside the header (dropped to <body>, say). */
   async focusedHeaderControl(): Promise<string | null> {
-    return (await this.focusedControl())?.label ?? null;
+    return this.picker.focusedHeaderControl();
   }
 
-  private async focusBrand(context: string): Promise<FocusedControl> {
-    await expect(this.brand, `${context}: the page header should show the "${BRAND_NAME}" link`).toBeVisible();
-    await this.brand.focus();
-    const focused = await this.focusedControl();
-    if (!focused) throw new Error(`${context}: focusing the "${BRAND_NAME}" link should put focus inside the page header, but it's outside`);
-    return focused;
-  }
-
-  /**
-   * Focuses the "structs.sh home" link and presses Tab (at most 25 times) until focus leaves the page header,
-   * recording each control focused and each press that moved focus up to a row drawn above the one it left.
-   */
+  /** Where Tab presses from the "structs.sh home" link go in the page header (see `HeaderVariantPicker.headerTabOrder`). */
   async headerTabOrder(context: string): Promise<HeaderTabOrder> {
-    let prev = await this.focusBrand(context);
-    const labels = [prev.label];
-    const problems: string[] = [];
-    for (let presses = 1; presses <= MAX_HEADER_TABS; presses++) {
-      await this.page.keyboard.press('Tab');
-      const next = await this.focusedControl();
-      if (!next) return { labels, problems };
-      labels.push(next.label);
-      if (next.bottom <= prev.top + 2)
-        problems.push(
-          `Tab from "${prev.label}" (top=${Math.round(prev.top)}px) moved up to "${next.label}" (top=${Math.round(next.top)}px, bottom=${Math.round(next.bottom)}px), a row above it`,
-        );
-      prev = next;
-    }
-    problems.push(`after ${MAX_HEADER_TABS} Tab presses from "${BRAND_NAME}" focus was still inside the page header (on "${prev.label}")`);
-    return { labels, problems };
+    return this.picker.headerTabOrder(context);
   }
 
   /** Focuses the "structs.sh home" link and presses Tab until the checked radio in the "Heap order" picker has focus. */
   async tabToCheckedOrder(context: string): Promise<void> {
-    await this.expectOrderPicker(context);
-    const labels = [(await this.focusBrand(context)).label];
-    const onChecked = () =>
-      this.orderPicker.evaluate((group) => {
-        const active = document.activeElement;
-        return !!active && group.contains(active) && (active.getAttribute('aria-checked') === 'true' || (active as HTMLInputElement).checked === true);
-      });
-    for (let presses = 1; presses <= MAX_HEADER_TABS; presses++) {
-      await this.page.keyboard.press('Tab');
-      if (await onChecked()) return;
-      const focused = await this.focusedHeaderControl();
-      if (focused === null)
-        throw new Error(`${context}: Tab from "${BRAND_NAME}" left the page header without reaching the checked radio in "${ORDER_PICKER_NAME}"; it focused ${JSON.stringify(labels)}`);
-      labels.push(focused);
-    }
-    throw new Error(`${context}: ${MAX_HEADER_TABS} Tab presses from "${BRAND_NAME}" never reached the checked radio in "${ORDER_PICKER_NAME}"; they focused ${JSON.stringify(labels)}`);
+    await this.picker.tabToCheckedOption(context);
   }
 
-  /**
-   * After a resize, waits for the "Heap order" picker to sit on the brand link's row (`inline`: its top above the
-   * brand's bottom - 2px) or on a row below it (`below`: its top at or under the brand's bottom - 2px).
-   */
+  /** After a resize, waits for the "Heap order" picker to sit on the brand link's row (`inline`) or below it (`below`). */
   async waitForPickerRow(position: 'inline' | 'below', context: string): Promise<void> {
-    await this.expectOrderPicker(context);
-    const where = position === 'below' ? `on a row below the "${BRAND_NAME}" link` : `on the "${BRAND_NAME}" link's row`;
-    const row = async () => {
-      const [picker, brand] = [await this.orderPicker.boundingBox(), await this.brand.boundingBox()];
-      if (!picker || !brand) return { row: 'not drawn', pickerTop: picker?.y ?? null, brandBottom: brand ? brand.y + brand.height : null };
-      const brandBottom = brand.y + brand.height;
-      return { row: picker.y >= brandBottom - 2 ? 'below' : 'inline', pickerTop: Math.round(picker.y), brandBottom: Math.round(brandBottom) };
-    };
-    await expect.poll(row, { message: `${context}: the "${ORDER_PICKER_NAME}" picker should sit ${where}` }).toMatchObject({ row: position });
+    await this.picker.waitForPickerRow(position, context);
   }
 
   /** Each radio group or combobox in the page header, as `role "name"`: the variant pickers it shows. */
   async headerPickers(): Promise<string[]> {
-    const found: string[] = [];
-    for (const role of ['radiogroup', 'combobox'] as const) {
-      for (const picker of await this.header.getByRole(role).all()) {
-        const snapshot = await picker.ariaSnapshot();
-        found.push(`${role} ${snapshot.match(/"([^"]*)"/)?.[0] ?? '(unnamed)'}`);
-      }
-    }
-    return found;
+    return this.picker.headerPickers();
   }
 }

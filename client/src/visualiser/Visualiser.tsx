@@ -44,7 +44,6 @@ const Workspace = ({ topic, variantSlot }: WorkspaceProps) => (
 interface PageProps {
   topic: Topic;
   theme: Theme;
-  /** The page's body, given the header element a variant picker is drawn into. */
   children: (variantSlot: HTMLElement | null) => ReactNode;
 }
 
