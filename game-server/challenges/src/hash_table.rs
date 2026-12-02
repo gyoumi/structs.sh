@@ -1,11 +1,11 @@
-//! Linear-probing hash table with tombstones, run one operation at a time.
+//! Open-addressing hash table with tombstones, run one operation at a time.
 //!
 //! # Algorithm
 //!
-//! [`run`] takes the table's current slots and one [`HashOp`], and returns the
-//! updated slots and the [`HashStep`] log. Keys hash to
-//! `key.rem_euclid(capacity)`, and every operation probes
-//! `start, start + 1, ...` (mod `capacity`) for at most `capacity` slots.
+//! [`run_probing`] takes the table's slots, one [`HashOp`] and a [`Probing`]
+//! strategy, and returns the updated slots and the [`HashStep`] log; [`run`]
+//! probes linearly. Keys hash to `start = key.rem_euclid(capacity)`, and every
+//! operation probes at most `capacity` slots (mod `capacity`) from it.
 //!
 //! - `insert(key)` keeps set semantics. It remembers the first tombstone but
 //!   keeps probing until an empty slot, so it never stores `key` twice. It
@@ -17,7 +17,8 @@
 //!
 //! # Step log
 //!
-//! Every log starts with [`HashStep::ComputeHash`], has one
+//! Every log starts with [`HashStep::ComputeHash`] (followed by
+//! [`HashStep::ComputeSecondHash`] for double hashing), has one
 //! [`HashStep::Probe`] per inspected slot, and ends with exactly one terminal
 //! step. Steps describe only what the algorithm did; callers map them to code
 //! lines.
@@ -26,6 +27,20 @@ use serde::{Deserialize, Serialize};
 
 /// The table size the visualiser uses.
 pub const DEFAULT_CAPACITY: usize = 11;
+
+/// The modulus of double hashing's second hash, `7 - key.rem_euclid(7)`.
+pub const DOUBLE_HASH_MODULUS: usize = 7;
+
+/// How an operation picks the next slot after a collision.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Probing {
+    /// Probe `i` is `start + i`.
+    Linear,
+    /// Probe `i` is `start + i²`.
+    Quadratic,
+    /// Probe `i` is `start + i · step`, with `step` the second hash.
+    Double,
+}
 
 /// The state of one bucket.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -76,6 +91,12 @@ pub enum HashStep {
         capacity: usize,
         index: usize,
     },
+    /// Double hashing's second hash: `step = modulus - key.rem_euclid(modulus)`.
+    ComputeSecondHash {
+        key: i32,
+        modulus: usize,
+        step: usize,
+    },
     /// The probe numbered `probe_number` (from 1) inspected `slot` at `index`.
     ///
     /// During an insert, `first_tombstone` is the first tombstone index seen
@@ -117,11 +138,22 @@ pub struct HashRunResult {
     pub probes: u32,
 }
 
-/// Runs `op` on a table of `capacity` buckets holding `slots`.
+/// Runs `op` with linear probing on a table of `capacity` buckets holding
+/// `slots`. See [`run_probing`].
+pub fn run(capacity: usize, slots: &[HashSlot], op: HashOp) -> Result<HashRunResult, String> {
+    run_probing(capacity, slots, op, Probing::Linear)
+}
+
+/// Runs `op` with `probing` on a table of `capacity` buckets holding `slots`.
 ///
 /// Returns an error when `capacity` is 0 or `slots.len()` differs from
 /// `capacity`.
-pub fn run(capacity: usize, slots: &[HashSlot], op: HashOp) -> Result<HashRunResult, String> {
+pub fn run_probing(
+    capacity: usize,
+    slots: &[HashSlot],
+    op: HashOp,
+    probing: Probing,
+) -> Result<HashRunResult, String> {
     if capacity == 0 {
         return Err("capacity must be at least 1".to_string());
     }
@@ -136,6 +168,7 @@ pub fn run(capacity: usize, slots: &[HashSlot], op: HashOp) -> Result<HashRunRes
         slots: slots.to_vec(),
         steps: Vec::new(),
         probes: 0,
+        probing,
     };
     match op {
         HashOp::Insert { key } => table.insert(key),
@@ -168,10 +201,11 @@ struct Table {
     slots: Vec<HashSlot>,
     steps: Vec<HashStep>,
     probes: u32,
+    probing: Probing,
 }
 
 impl Table {
-    /// Logs the hash of `key` and returns the probe order from it.
+    /// Logs the hashes of `key` and returns the probe order from them.
     fn probe_order(&mut self, key: i32) -> impl Iterator<Item = usize> + use<> {
         let capacity = self.slots.len();
         let start = i128::from(key).rem_euclid(capacity as i128) as usize;
@@ -180,7 +214,28 @@ impl Table {
             capacity,
             index: start,
         });
-        (0..capacity).map(move |offset| (start + offset) % capacity)
+        let stride = match self.probing {
+            Probing::Linear => Some(1),
+            Probing::Quadratic => None,
+            Probing::Double => {
+                let step = DOUBLE_HASH_MODULUS
+                    - i128::from(key).rem_euclid(DOUBLE_HASH_MODULUS as i128) as usize;
+                self.steps.push(HashStep::ComputeSecondHash {
+                    key,
+                    modulus: DOUBLE_HASH_MODULUS,
+                    step,
+                });
+                Some(step as u128)
+            }
+        };
+        (0..capacity).map(move |i| {
+            let i = i as u128;
+            let offset = match stride {
+                Some(stride) => i * stride,
+                None => i * i,
+            };
+            ((start as u128 + offset) % capacity as u128) as usize
+        })
     }
 
     fn probe(&mut self, index: usize, first_tombstone: Option<usize>) -> HashSlot {

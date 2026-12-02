@@ -18,6 +18,7 @@ export const snippetFor = (kind: OpKind): string => {
 };
 
 const HASH_LINE = 2;
+const SECOND_HASH_LINE = 3;
 
 const insertProbeLine = (slot: HashSlot, isFirstTombstone: boolean): number => {
   switch (slot.kind) {
@@ -43,6 +44,8 @@ export const lineForStep = (kind: OpKind, step: HashStep, lastProbed: HashSlot |
   switch (step.kind) {
     case 'computeHash':
       return HASH_LINE;
+    case 'computeSecondHash':
+      return SECOND_HASH_LINE;
     case 'probe':
       return kind === 'insert'
         ? insertProbeLine(step.slot, step.firstTombstone === step.index)

@@ -74,6 +74,9 @@ fn describe(step: &HashStep) -> String {
             capacity,
             index,
         } => hash(*key, *capacity, *index),
+        HashStep::ComputeSecondHash { key, modulus, step } => {
+            format!("ComputeSecondHash key {key}, modulus {modulus}, step {step}")
+        }
         HashStep::Probe {
             index,
             slot,
