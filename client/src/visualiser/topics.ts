@@ -1,11 +1,13 @@
-import type { HashSlot } from '@/Services/challenges/challenges';
 import { isChainedTableState } from '@/visualiser-src/hash-table-visualiser/util/chainedState';
+import {
+  isHashSlotList,
+  isProbingTableState,
+} from '@/visualiser-src/hash-table-visualiser/util/probingState';
 import {
   decodeHashTableShare,
   encodeHashTableChains,
   encodeHashTableSlots,
-  HASH_TABLE_CAPACITY,
-  isValidLinearProbingSlots,
+  isValidProbingSlots,
 } from '@/visualiser-src/hash-table-visualiser/util/shareEncoding';
 import { MIN_READABLE_SCALE } from './stageBounds';
 
@@ -45,29 +47,22 @@ interface TopicShareCodec {
   decode(segment: string | undefined): SharedInitial | undefined;
 }
 
-const SLOT_KINDS = ['empty', 'tombstone', 'occupied'];
-
-const isHashSlots = (state: unknown): state is HashSlot[] =>
-  Array.isArray(state) &&
-  state.length === HASH_TABLE_CAPACITY &&
-  state.every(
-    (slot: unknown) =>
-      typeof slot === 'object' &&
-      slot !== null &&
-      SLOT_KINDS.includes((slot as { kind?: unknown }).kind as string)
-  );
-
 const hashTableShare: TopicShareCodec = {
   encode: (state) => {
     if (isChainedTableState(state)) return encodeHashTableChains(state.chains);
-    return isHashSlots(state) ? encodeHashTableSlots(state) : undefined;
+    if (isProbingTableState(state)) return encodeHashTableSlots(state.slots, state.strategy);
+    return isHashSlotList(state) ? encodeHashTableSlots(state) : undefined;
   },
   decode: (segment) => {
     const share = decodeHashTableShare(segment);
     if (!share) return undefined;
     switch (share.kind) {
       case 'slots':
-        return isValidLinearProbingSlots(share.slots) ? { state: share.slots } : undefined;
+        return isValidProbingSlots(share.slots, 'linear') ? { state: share.slots } : undefined;
+      case 'probing':
+        return isValidProbingSlots(share.slots, share.strategy)
+          ? { state: { strategy: share.strategy, slots: share.slots } }
+          : undefined;
       case 'chains':
         return { state: { strategy: 'chaining', chains: share.chains } };
       case 'keys':

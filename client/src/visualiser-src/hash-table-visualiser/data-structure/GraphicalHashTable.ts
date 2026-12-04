@@ -1,5 +1,5 @@
 import { runHashChainingStepLog, runHashTableStepLog } from '@/Services/challenges/challenges';
-import type { HashOp, HashSlot } from '@/Services/challenges/challenges';
+import type { HashOp, HashSlot, ProbingStrategy } from '@/Services/challenges/challenges';
 import GraphicalDataStructure from '@/visualiser-src/common/GraphicalDataStructure';
 import { injectIds } from '@/visualiser-src/common/helpers';
 import { Documentation } from '@/visualiser-src/common/typedefs';
@@ -7,33 +7,22 @@ import ChainingAnimationProducer from '../animation-producer/ChainingAnimationPr
 import HashTableAnimationProducer from '../animation-producer/HashTableAnimationProducer';
 import { ChainedTableState, copyChains, isChainedTableState } from '../util/chainedState';
 import { generateCollidingKeys } from '../util/generateKeys';
+import { isHashSlotList, isProbingTableState, type ProbingTableState } from '../util/probingState';
 import { HASH_TABLE_CAPACITY } from '../util/shareEncoding';
 import { drawChainedTable } from './ChainedTableCanvas';
 import { drawHashTable } from './HashTableCanvas';
-
-const SLOT_KINDS = ['empty', 'tombstone', 'occupied'];
 
 const emptySlots = (): HashSlot[] =>
   Array.from({ length: HASH_TABLE_CAPACITY }, () => ({ kind: 'empty' }));
 
 const copySlots = (slots: readonly HashSlot[]): HashSlot[] => slots.map((slot) => ({ ...slot }));
 
-const isSlotList = (state: unknown): state is HashSlot[] =>
-  Array.isArray(state) &&
-  state.length > 0 &&
-  state.every(
-    (slot: unknown) =>
-      typeof slot === 'object' &&
-      slot !== null &&
-      SLOT_KINDS.includes((slot as { kind?: unknown }).kind as string)
-  );
-
-type TableState = { strategy: 'linear'; slots: HashSlot[] } | ChainedTableState;
+type TableState = { strategy: ProbingStrategy; slots: HashSlot[] } | ChainedTableState;
 
 const maxChainLengthOf = (...chainTables: number[][][]): number =>
   Math.max(0, ...chainTables.flatMap((chains) => chains.map((chain) => chain.length)));
 
-/** A hash table of 11 buckets, by linear probing or separate chaining, whose operations run in challenges.wasm. */
+/** A hash table of 11 buckets, by open addressing or separate chaining, whose operations run in challenges.wasm. */
 export default class GraphicalHashTable extends GraphicalDataStructure {
   private static documentation: Documentation = injectIds({
     insert: {
@@ -61,9 +50,9 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
     return GraphicalHashTable.documentation;
   }
 
-  /** Linear probing's buckets; every bucket is empty while the table is chained. */
+  /** The open-addressing buckets; every bucket is empty while the table is chained. */
   public get slots(): HashSlot[] {
-    return this.table.strategy === 'linear' ? copySlots(this.table.slots) : emptySlots();
+    return this.table.strategy === 'chaining' ? emptySlots() : copySlots(this.table.slots);
   }
 
   public get data(): number[] {
@@ -85,12 +74,12 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
     this.draw();
   }
 
-  /** Draws exactly `slots`, keeping tombstones. */
-  public loadSlots(slots: readonly HashSlot[]): void {
+  /** Draws exactly `slots`, keeping tombstones, as a table probed by `strategy`. */
+  public loadSlots(slots: readonly HashSlot[], strategy: ProbingStrategy = 'linear'): void {
     if (slots.length !== HASH_TABLE_CAPACITY) {
       throw new Error(`A hash table has ${HASH_TABLE_CAPACITY} slots, got ${slots.length}.`);
     }
-    this.table = { strategy: 'linear', slots: copySlots(slots) };
+    this.table = { strategy, slots: copySlots(slots) };
     this.draw();
   }
 
@@ -103,11 +92,17 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
     this.draw();
   }
 
-  public snapshotState(): HashSlot[] | ChainedTableState {
-    if (this.table.strategy === 'chaining') {
-      return { strategy: 'chaining', chains: copyChains(this.table.chains) };
+  /** A linear table snapshots as its bare buckets, as v1 did; the others name their strategy. */
+  public snapshotState(): HashSlot[] | ProbingTableState | ChainedTableState {
+    const { table } = this;
+    switch (table.strategy) {
+      case 'chaining':
+        return { strategy: 'chaining', chains: copyChains(table.chains) };
+      case 'linear':
+        return copySlots(table.slots);
+      default:
+        return { strategy: table.strategy, slots: copySlots(table.slots) };
     }
-    return copySlots(this.table.slots);
   }
 
   public restoreState(state: unknown): void {
@@ -115,7 +110,11 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
       this.loadChains(state.chains);
       return;
     }
-    if (isSlotList(state)) {
+    if (isProbingTableState(state)) {
+      this.loadSlots(state.slots, state.strategy);
+      return;
+    }
+    if (isHashSlotList(state)) {
       this.loadSlots(state);
       return;
     }
@@ -146,7 +145,7 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
   private run(op: HashOp): HashTableAnimationProducer | ChainingAnimationProducer {
     return this.table.strategy === 'chaining'
       ? this.runChaining(op, this.table.chains)
-      : this.runLinear(op, copySlots(this.table.slots));
+      : this.runProbing(op, this.table.strategy, copySlots(this.table.slots));
   }
 
   private runChaining(op: HashOp, beforeChains: number[][]): ChainingAnimationProducer {
@@ -165,14 +164,22 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
     return producer;
   }
 
-  private runLinear(op: HashOp, beforeSlots: HashSlot[]): HashTableAnimationProducer {
-    const result = runHashTableStepLog({ capacity: HASH_TABLE_CAPACITY, slots: beforeSlots, op });
-    this.table = { strategy: 'linear', slots: copySlots(result.slots) };
+  private runProbing(
+    op: HashOp,
+    strategy: ProbingStrategy,
+    beforeSlots: HashSlot[]
+  ): HashTableAnimationProducer {
+    const result = runHashTableStepLog(
+      { capacity: HASH_TABLE_CAPACITY, slots: beforeSlots, op },
+      strategy
+    );
+    this.table = { strategy, slots: copySlots(result.slots) };
     const home = ((op.key % HASH_TABLE_CAPACITY) + HASH_TABLE_CAPACITY) % HASH_TABLE_CAPACITY;
     const producer = new HashTableAnimationProducer(
       drawHashTable(beforeSlots, home),
       op,
-      beforeSlots
+      beforeSlots,
+      strategy
     );
     producer.playSteps(result.steps);
     return producer;

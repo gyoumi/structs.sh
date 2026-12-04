@@ -116,7 +116,7 @@ plumbing, so it's small.
 
 **Done when:** behaviours 6 to 11 pass, as well as 1 to 5. That's 11/15.
 
-**Status:** in progress (step 2a).
+**Status:** in progress (step 2b).
 
 ### 3. Pick a strategy
 
@@ -601,16 +601,23 @@ validation errors) stay unchanged.
 (including quadratic's repeats and "Table full" with empty buckets) alongside
 the WASM boundary tests, and v1's linear tests pass unchanged.
 
+**Done:** merged in #142.
+
 ### 2b. Their code, share links and step player
 
-- C snippets for each strategy.
-- Share prefixes `q` and `d`, with the same 22 characters after them as v1's
-  `s`. Empty quadratic and double tables share as `q----------------------` and
-  `d----------------------`. Links with `s`, `empty` or a list of keys open as
-  linear probing.
-- The wrap arc fades in whenever `nextIndex < prevIndex` (not only on
-  `10 → 0`), staying hidden on quadratic full-lap probes that stay put or slide
-  right. Its drawing doesn't change.
+- **C snippets and line mapping (`codeSnippets.ts`, `stepLines.ts`):**
+  - Keep `insertCodeSnippet`, `searchCodeSnippet`, `deleteCodeSnippet` exported unchanged for linear probing.
+  - Add quadratic probing snippets (identical line numbers; probe expression changes to `(start + i * i) % ht->size`) and double hashing snippets (inserts `int step = 7 - (key % 7);` at line 3 and uses `(start + i * step) % ht->size`, shifting every line below line 2 by `+1`).
+  - `snippetFor(kind, strategy = 'linear')` and `lineForStep(kind, step, lastProbed, strategy = 'linear')` default to `'linear'` so v1 callers and Step 2a's `computeSecondHash` test stay compatible.
+- **Wrap arc (`visualState.ts`):**
+  - The wrap arc fades in on a `probe` step iff `prev.pointer.status === 'shown' && step.index < prev.pointer.index`, and hides on all other steps (so linear keeps `10 → 0`, quadratic shows on `9 → 5`, `5 → 3`, `9 → 4`, `4 → 1` and hides on `3 → 3`, `3 → 5`, `5 → 9` and non-probe steps, and double hashing shows whenever `nextIndex < prevIndex`).
+- **Producer, state, and share links (`HashTableAnimationProducer.ts`, `probingState.ts`, `shareEncoding.ts`, `GraphicalHashTable.ts`, `topics.ts`):**
+  - `HashTableAnimationProducer` takes an optional 4th argument `strategy: ProbingStrategy = 'linear'` and passes it to `snippetFor` and `lineForStep`.
+  - `probingState.ts` exports `ProbingTableState` (`{ strategy: Exclude<ProbingStrategy, 'linear'>; slots: HashSlot[] }`), `isHashSlotList`, and `isProbingTableState`.
+  - `GraphicalHashTable` stores `{ strategy: ProbingStrategy; slots: HashSlot[] } | ChainedTableState`. `loadSlots(slots, strategy = 'linear')` accepts any probing strategy; `snapshotState()` returns bare `HashSlot[]` for `'linear'`, `{ strategy, slots }` for `'quadratic' | 'double'`, and `{ strategy: 'chaining', chains }` for `'chaining'`. `restoreState` accepts all three. `load()` and `generate()` stay linear until Checkpoint 3's picker.
+  - `encodeHashTableSlots(slots, strategy = 'linear')` keeps `empty`/`s…` for linear and writes `q…`/`d…` (always 23 chars, including `q----------------------` and `d----------------------` when all 11 buckets are empty).
+  - `decodeHashTableShare(segment)` keeps `{ kind: 'slots', slots }` for `empty`/`s`/`S`, adds `{ kind: 'probing', strategy: 'quadratic' | 'double', slots }` for `q`/`Q`/`d`/`D`, and keeps `c`/`C` and plain two-digit key lists unchanged.
+  - `isValidProbingSlots(slots, strategy)` checks distinct keys and verifies each occupied key is reachable along `strategy`'s 11-probe sequence from `key.rem_euclid(11)` with no `empty` bucket encountered before its index (`isValidLinearProbingSlots` delegates to `isValidProbingSlots(slots, 'linear')`).
 
 | Element or motion | From |
 |---|---|

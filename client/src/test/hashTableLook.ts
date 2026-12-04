@@ -247,27 +247,40 @@ export const expectedRoles = (step: HashStep, isInsert: boolean): Record<number,
   }
 };
 
-/** Indices of the steps that probe bucket 0 straight after probing bucket 10. */
+/**
+ * Indices of the probe steps that move the pointer left of the bucket the probe before looked at
+ * (docs/hash-table-v2.md, step 2b): linear's 10 → 0, quadratic's 9 → 5 or 4 → 1, double hashing's
+ * 6 → 0. The wrap arc shows at exactly these steps.
+ */
 export const wrapStepIndices = (steps: readonly HashStep[]) =>
   steps.flatMap((step, i) => {
     const prev = steps[i - 1];
-    const wraps = step.kind === 'probe' && step.index === 0 && prev?.kind === 'probe';
-    return wraps && prev.index === 10 ? [i] : [];
+    return step.kind === 'probe' && prev?.kind === 'probe' && step.index < prev.index ? [i] : [];
   });
 
 /**
  * Seeks to each `controller.stepTimes[i]` and lists where the drawing disagrees with `steps[i]`:
  * the highlighted C statement, which buckets are lit in which canvasTheme colour, the key and
  * number text colours, the pointer under the step's bucket (hidden when there is none), and the
- * wrap arc hidden before the 10 → 0 probe and shown on it.
+ * wrap arc, shown exactly at the wrapStepIndices steps and hidden at every other stop.
  */
 export const stopProblems = (controller: VisualiserController, steps: readonly HashStep[]) => {
   const codeLines = controller.code.split('\n');
   const isInsert = /void insert\(/.test(controller.code);
   const wrapAt = wrapStepIndices(steps);
-  const firstWrap = wrapAt[0] ?? Infinity;
   return steps.flatMap((step, i) => {
     controller.seekTime(controller.stepTimes[i]);
+    const prev = steps[i - 1];
+    const prevIndex = prev?.kind === 'probe' ? prev.index : null;
+    const wantWrap = wrapAt.includes(i);
+    const wrapIssue =
+      wrapShown() === wantWrap
+        ? ''
+        : `[data-hash-wrap] is ${wrapShown() ? 'shown' : 'hidden'}, want ${
+            wantWrap
+              ? `shown (this probe moves left, from bucket ${prevIndex})`
+              : 'hidden (only a probe that moves left of the probe before shows it)'
+          }; wrap steps ${show(wrapAt)}`;
     const line = controller.currentLine;
     const statement = line === null ? '<no line>' : (codeLines[line - 1] ?? '<past the end>');
     const wantStatement = statementFor(step, isInsert);
@@ -280,12 +293,7 @@ export const stopProblems = (controller: VisualiserController, steps: readonly H
       lit === wantLit ? '' : `lit buckets (index: role) ${lit}, want ${wantLit}`,
       ...textPaintProblems(),
       pointerProblem(pointerIndexOf(step)),
-      i < firstWrap && wrapShown()
-        ? `[data-hash-wrap] shown before any 10 → 0 probe (the wrap is at step ${show(wrapAt)})`
-        : '',
-      wrapAt.includes(i) && !wrapShown()
-        ? '10 → 0 probe: [data-hash-wrap] should be shown (opacity 1)'
-        : '',
+      wrapIssue,
     ].filter(Boolean);
     return issues.length ? [`stop ${i} ${show(step)}: ${issues.join('; ')}`] : [];
   });

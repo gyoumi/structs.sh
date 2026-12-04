@@ -1,4 +1,4 @@
-import type { HashOp, HashSlot, HashStep } from '@/Services/challenges/challenges';
+import type { HashOp, HashSlot, HashStep, ProbingStrategy } from '@/Services/challenges/challenges';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import SortsAnimationProducer from '@/visualiser-src/sorting-visualiser/animation-producer/SortsAnimationProducer';
@@ -58,11 +58,12 @@ export default class HashTableAnimationProducer extends SortsAnimationProducer {
   public constructor(
     private readonly view: HashTableView,
     private readonly op: HashOp,
-    slots: readonly HashSlot[]
+    slots: readonly HashSlot[],
+    private readonly strategy: ProbingStrategy = 'linear'
   ) {
     super();
     this.slots = slots.map((slot) => ({ ...slot }));
-    this.renderCode(snippetFor(op.kind));
+    this.renderCode(snippetFor(op.kind, strategy));
   }
 
   protected get counter(): number {
@@ -91,7 +92,7 @@ export default class HashTableAnimationProducer extends SortsAnimationProducer {
     this.focusBox =
       next.pointer.status === 'shown' ? bucketBounds(next.pointer.index) : tableBounds();
 
-    this.highlightCode(lineForStep(this.op.kind, step, prevLastProbed));
+    this.highlightCode(lineForStep(this.op.kind, step, prevLastProbed, this.strategy));
     const changed = changedSlot(step);
     if (changed) this.changeKey(changed.index, changed.slot);
     this.fadeWrap(wrapTransition);

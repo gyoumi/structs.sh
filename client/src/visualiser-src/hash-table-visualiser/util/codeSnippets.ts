@@ -50,3 +50,22 @@ export const deleteCodeSnippet = `void delete(HashTable ht, int key) {
     }
     printf("Not found\\n");
 }`;
+
+const LINEAR_PROBE = 'int idx = (start + i) % ht->size;';
+const START_LINE = '    int start = key % ht->size;\n';
+
+const toQuadratic = (snippet: string): string =>
+  snippet.replace(LINEAR_PROBE, 'int idx = (start + i * i) % ht->size;');
+
+const toDouble = (snippet: string): string =>
+  snippet
+    .replace(START_LINE, `${START_LINE}    int step = 7 - (key % 7);\n`)
+    .replace(LINEAR_PROBE, 'int idx = (start + i * step) % ht->size;');
+
+export const quadraticInsertCodeSnippet = toQuadratic(insertCodeSnippet);
+export const quadraticSearchCodeSnippet = toQuadratic(searchCodeSnippet);
+export const quadraticDeleteCodeSnippet = toQuadratic(deleteCodeSnippet);
+
+export const doubleInsertCodeSnippet = toDouble(insertCodeSnippet);
+export const doubleSearchCodeSnippet = toDouble(searchCodeSnippet);
+export const doubleDeleteCodeSnippet = toDouble(deleteCodeSnippet);
