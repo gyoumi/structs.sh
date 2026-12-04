@@ -4,7 +4,8 @@
 //! `ffi.rs`; the JSON they take and return is described in [`wire`]):
 //! 1. `alloc(len)` for the request, which the caller copies in.
 //! 2. `score(ptr, len)` to score a try, or `step_log(ptr, len)` to run an
-//!    algorithm's step log (`hash-table-linear` or `hash-table-chaining`).
+//!    algorithm's step log (`hash-table-linear`, `hash-table-quadratic`,
+//!    `hash-table-double` or `hash-table-chaining`).
 //!    Each frees the request and returns 0 on success or 1 on failure.
 //! 3. `result_ptr()` and `result_len()` to read the reply, or the error
 //!    message, as UTF-8.

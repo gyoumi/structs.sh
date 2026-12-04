@@ -1,7 +1,14 @@
 import type { ChainRunResult, HashChainingRequest } from './hashChainingTypes';
-import type { HashRunResult, HashTableRequest } from './hashTableTypes';
+import type { HashRunResult, HashTableRequest, ProbingStrategy } from './hashTableTypes';
 
-export type { HashOp, HashRunResult, HashSlot, HashStep, HashTableRequest } from './hashTableTypes';
+export type {
+  HashOp,
+  HashRunResult,
+  HashSlot,
+  HashStep,
+  HashTableRequest,
+  ProbingStrategy,
+} from './hashTableTypes';
 export type { ChainRunResult, ChainStep, HashChainingRequest } from './hashChainingTypes';
 
 const CHALLENGES_URL = new URL('./generated/challenges.wasm', import.meta.url);
@@ -91,12 +98,21 @@ const loadedExports = (): ChallengesExports => {
   return loader.exports;
 };
 
-/** Runs `request.op` on the linear-probing hash table in the wasm build and returns the table and step log. Throws if `loadChallenges()` has not resolved yet. */
-export const runHashTableStepLog = (request: HashTableRequest): HashRunResult => {
+const PROBING_ALGORITHMS = {
+  linear: 'hash-table-linear',
+  quadratic: 'hash-table-quadratic',
+  double: 'hash-table-double',
+} as const satisfies Record<ProbingStrategy, string>;
+
+/** Runs `request.op` on the open-addressing hash table in the wasm build, probing with `strategy`, and returns the table and step log. Throws if `loadChallenges()` has not resolved yet. */
+export const runHashTableStepLog = (
+  request: HashTableRequest,
+  strategy: ProbingStrategy = 'linear'
+): HashRunResult => {
   const exports = loadedExports();
   const { capacity, slots, op } = request;
   return callWasm(exports, 'step_log', {
-    algorithm: 'hash-table-linear',
+    algorithm: PROBING_ALGORITHMS[strategy],
     capacity,
     slots,
     op,

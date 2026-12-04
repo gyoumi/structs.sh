@@ -10,9 +10,13 @@ export type HashOp =
   | { kind: 'search'; key: number }
   | { kind: 'delete'; key: number };
 
+/** How an open-addressing table picks the next bucket after a collision. */
+export type ProbingStrategy = 'linear' | 'quadratic' | 'double';
+
 /** One recorded event while a hash table operation runs. */
 export type HashStep =
   | { kind: 'computeHash'; key: number; capacity: number; index: number }
+  | { kind: 'computeSecondHash'; key: number; modulus: number; step: number }
   | {
       kind: 'probe';
       index: number;

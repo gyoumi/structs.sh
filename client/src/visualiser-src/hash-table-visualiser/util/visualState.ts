@@ -59,6 +59,7 @@ export const INITIAL_VISUAL_STATE: TableVisualState = {
 export const pointerForStep = (step: HashStep): PointerState => {
   switch (step.kind) {
     case 'computeHash':
+    case 'computeSecondHash':
     case 'notFound':
     case 'tableFull':
       return { status: 'hidden' };

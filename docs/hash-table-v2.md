@@ -102,8 +102,8 @@ fit on a phone with zoom. It also adds the strategy everywhere it's needed
 
 **Done when:** behaviours 1 to 5 pass. That's 5/15.
 
-**Status:** in progress. 1a (#131), 1b (#132) and 1c (#137) are merged, so 5/15 v2
-behaviours are working. Step 1d (tidy) is in progress.
+**Status:** reached. 1a (#131), 1b (#132), 1c (#137) and 1d (#139) are merged, so 5/15 v2
+behaviours are working.
 
 ### 2. It probes three ways
 
@@ -116,7 +116,7 @@ plumbing, so it's small.
 
 **Done when:** behaviours 6 to 11 pass, as well as 1 to 5. That's 11/15.
 
-**Status:** not started.
+**Status:** in progress (step 2a).
 
 ### 3. Pick a strategy
 
@@ -523,6 +523,8 @@ visualiser, look like one app on desktop and on a `390px` phone.
 
 The tidy rules (size, stages, comments, tests) over checkpoint 1's files.
 
+**Done:** merged in #139.
+
 ---
 
 ## Checkpoint 2, step by step
@@ -531,26 +533,84 @@ The tidy rules (size, stages, comments, tests) over checkpoint 1's files.
 2a. Rust quadratic & double hashing ──► 2b. Their code, share links & step player ──► 2c. Tidy
 ```
 
+### Decisions
+
+Agreed on 2 December 2026:
+
+- **Dedicated `ComputeSecondHash` step for double hashing:** right after
+  `ComputeHash`, double hashing emits `ComputeSecondHash { key, modulus: 7, step }`,
+  so `int step = 7 - (key % 7);` highlights as its own step in Step 2b.
+  `probes` still counts only `Probe` steps.
+- **Wrap arc only when `nextIndex < prevIndex`:** the `10 → 0` wrap arc fades
+  in only when the pointer moves back toward the left end of the row (linear,
+  quadratic, and double hashing alike), staying hidden on quadratic full-lap
+  probes that stay put (`3 → 3`) or slide right (`3 → 5 → 9`).
+- **Negative keys and non-11 capacities in double hashing:**
+  `h₂(k) = 7 - key.rem_euclid(7)` with constant `DOUBLE_HASH_MODULUS = 7`,
+  matching `rem_euclid` for `h₁` (including `i32::MIN`) and accepting any
+  `capacity >= 1`.
+- **Empty `q`/`d` share links and validation:** empty quadratic and double
+  tables share as `q----------------------` and `d----------------------` (bare
+  `empty` stays linear), and `q…`/`d…` validation checks each occupied key along
+  that strategy's probe sequence.
+
 ### 2a. Rust quadratic probing and double hashing
 
-- Linear, quadratic and double hashing share one probing loop in
-  `hash_table.rs`, differing only in the offset of probe `i`: `i`, `i²` or
-  `i · h₂(k)`. v1's insert, search and delete rules (tombstones, set semantics,
-  at most 11 probes) stay the same.
-- Double hashing's log also records `h₂(k)`.
-- Wire tags `hash-table-quadratic` and `hash-table-double`.
+Linear, quadratic and double hashing share one probing loop in
+`game-server/challenges/src/hash_table.rs`, differing only in the offset of
+probe `i` (`0..capacity`): `i`, `i²` or `i · h₂(k)`. v1's insert, search and
+delete rules (tombstones, set semantics, at most `capacity` probes, same
+validation errors) stay unchanged.
+
+- **Rust public interface (`game-server/challenges/src/hash_table.rs`):**
+  - `pub const DOUBLE_HASH_MODULUS: usize = 7;`
+  - `#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub enum Probing { Linear, Quadratic, Double }`
+  - New `HashStep` variant: `ComputeSecondHash { key: i32, modulus: usize, step: usize }`
+    (camelCase wire tag `"computeSecondHash"`, `deny_unknown_fields`), emitted by
+    `Probing::Double` immediately after `ComputeHash`. `HashRunResult.probes`
+    still counts only `HashStep::Probe` steps.
+  - `pub fn run_probing(capacity: usize, slots: &[HashSlot], op: HashOp, probing: Probing) -> Result<HashRunResult, String>`
+  - `pub fn run(capacity: usize, slots: &[HashSlot], op: HashOp) -> Result<HashRunResult, String>`
+    stays unchanged (linear probing).
+  - Offsets for `i = 0..capacity` (1-based `probe_number = i + 1`), with
+    `start = i128::from(key).rem_euclid(capacity as i128) as usize`:
+    - `Linear`: `(start + i) % capacity`
+    - `Quadratic`: `((start as u128 + (i as u128) * (i as u128)) % (capacity as u128)) as usize`
+    - `Double`: `step = DOUBLE_HASH_MODULUS - i128::from(key).rem_euclid(DOUBLE_HASH_MODULUS as i128) as usize`,
+      `((start as u128 + (i as u128) * (step as u128)) % (capacity as u128)) as usize`
+  - Validation errors stay identical to v1: `capacity == 0` returns
+    `"capacity must be at least 1"`, and `slots.len() != capacity` returns
+    `"capacity is {capacity} but {} slots were given"`.
+- **Wire (`game-server/challenges/src/step_log_wire.rs`):**
+  - New `algorithm` tags `"hash-table-quadratic"` and `"hash-table-double"`,
+    taking `{ algorithm, capacity, slots, op }` with `deny_unknown_fields` and
+    field-naming errors, returning `HashRunResult` JSON.
+- **TypeScript (`client/src/Services/challenges/`):**
+  - `hashTableTypes.ts`: `export type ProbingStrategy = 'linear' | 'quadratic' | 'double';`
+    and add `| { kind: 'computeSecondHash'; key: number; modulus: number; step: number }`
+    to `HashStep`.
+  - `challenges.ts`: re-export `ProbingStrategy`, and extend
+    `runHashTableStepLog(request: HashTableRequest, strategy?: ProbingStrategy): HashRunResult`
+    (defaults to `'linear'`, ignores extra properties and any `request.algorithm`,
+    throws synchronously before `loadChallenges()`).
+  - Update the two exhaustive TypeScript switches on `HashStep`
+    (`visualState.ts`'s `pointerForStep` and `stepLines.ts`'s `lineForStep`) to
+    handle `'computeSecondHash'` so `tsc` stays green.
 
 **You'll know it's done when** `cargo test` passes for each probe sequence
-(including quadratic's repeats and "Table full" with empty buckets), and v1's
-linear tests pass unchanged.
+(including quadratic's repeats and "Table full" with empty buckets) alongside
+the WASM boundary tests, and v1's linear tests pass unchanged.
 
 ### 2b. Their code, share links and step player
 
 - C snippets for each strategy.
 - Share prefixes `q` and `d`, with the same 22 characters after them as v1's
-  `s`. Links with `s`, `empty` or a list of keys open as linear probing.
-- The wrap arc fades in whenever a probe passes the end of the table, not only
-  on `10 → 0`. Its drawing doesn't change.
+  `s`. Empty quadratic and double tables share as `q----------------------` and
+  `d----------------------`. Links with `s`, `empty` or a list of keys open as
+  linear probing.
+- The wrap arc fades in whenever `nextIndex < prevIndex` (not only on
+  `10 → 0`), staying hidden on quadratic full-lap probes that stay put or slide
+  right. Its drawing doesn't change.
 
 | Element or motion | From |
 |---|---|

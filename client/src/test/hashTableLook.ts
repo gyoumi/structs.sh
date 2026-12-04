@@ -191,6 +191,7 @@ export const pointerProblem = (index: number | null): string => {
 /** A C statement each non-probe step may highlight, matched against `codeLines[line - 1]`. */
 const STATEMENT: Record<Exclude<HashStep['kind'], 'probe'>, RegExp> = {
   computeHash: /key % ht->size/,
+  computeSecondHash: /7 - \(key % 7\)/,
   place: /ht->(keys|state)\[target\]/,
   alreadyPresent: /^\s*return;/,
   tableFull: /Table is full/,
@@ -210,9 +211,15 @@ const statementFor = (step: HashStep, isInsert: boolean): RegExp => {
   return /state\[idx\]\s*==\s*OCCUPIED/;
 };
 
-/** The bucket the pointer sits under at a step: none for computeHash, notFound and tableFull. */
+/**
+ * The bucket the pointer sits under at a step: none for computeHash, computeSecondHash, notFound
+ * and tableFull.
+ */
 export const pointerIndexOf = (step: HashStep): number | null =>
-  step.kind === 'computeHash' || step.kind === 'notFound' || step.kind === 'tableFull'
+  step.kind === 'computeHash' ||
+  step.kind === 'computeSecondHash' ||
+  step.kind === 'notFound' ||
+  step.kind === 'tableFull'
     ? null
     : step.index;
 
