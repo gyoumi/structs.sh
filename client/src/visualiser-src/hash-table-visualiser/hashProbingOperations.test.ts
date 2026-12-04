@@ -62,6 +62,10 @@ const PROBE_LINE: Record<Probing, string> = {
 const Q_COLLIDE = table({ 0: K(0), 1: K(11), 4: K(22), 5: K(44), 9: K(33) });
 /** Q_COLLIDE plus 55 in 3: every bucket 0 + i² reaches is full, 2, 6, 7, 8 and 10 are empty. */
 const Q_FULL = table({ 0: K(0), 1: K(11), 3: K(55), 4: K(22), 5: K(44), 9: K(33) });
+/** Q_FULL with a DEL in 3 for 55: 0 + i² reaches 3 on probes 6 and 7, back to back. */
+const Q_REVISIT_NEXT = table({ 0: K(0), 1: K(11), 3: T, 4: K(22), 5: K(44), 9: K(33) });
+/** Q_FULL with a DEL in 1 for 11: 0 + i² reaches 1 on probes 2 and 11. */
+const Q_REVISIT_LATER = table({ 0: K(0), 1: T, 3: K(55), 4: K(22), 5: K(44), 9: K(33) });
 const Q_DEL = table({ 0: K(0), 1: T, 4: K(22) });
 const Q_TWO_DEL = table({ 0: K(0), 1: T, 4: T });
 /** 12 in 1 and 6 in 6; 23 hashes to 1 with step 7 - 23 % 7 = 5. */
@@ -180,6 +184,24 @@ const CASES: Case[] = [
     order: [1, 6, 0, 5, 10, 4, 9, 3, 8, 2, 7],
     terminal: 'tableFull',
     wraps: ['6 → 0', '10 → 4', '9 → 3', '8 → 2'],
+  },
+  {
+    label: 'quadratic insert 66 visits the DEL in 3 twice in a row, then places it there',
+    strategy: 'quadratic',
+    start: Q_REVISIT_NEXT,
+    op: ins(66),
+    order: [0, 1, 4, 9, 5, 3, 3, 5, 9, 4, 1],
+    terminal: 'place',
+    wraps: ['9 → 5', '5 → 3', '9 → 4', '4 → 1'],
+  },
+  {
+    label: 'quadratic insert 66 visits the DEL in 1 on probes 2 and 11, then places it there',
+    strategy: 'quadratic',
+    start: Q_REVISIT_LATER,
+    op: ins(66),
+    order: [0, 1, 4, 9, 5, 3, 3, 5, 9, 4, 1],
+    terminal: 'place',
+    wraps: ['9 → 5', '5 → 3', '9 → 4', '4 → 1'],
   },
 ];
 
@@ -329,6 +351,44 @@ it('quadratic insert 66: ends on "Table is full" with the 5 empty buckets still 
     slots: Q_FULL,
   });
 });
+
+it.each([
+  { when: 'back to back', start: Q_REVISIT_NEXT, del: 3, probes: [6, 7] },
+  { when: 'nine probes apart', start: Q_REVISIT_LATER, del: 1, probes: [2, 11] },
+])(
+  'quadratic insert 66 reaches the DEL in $del twice, $when: line 10 (target = idx;) the first time, line 9 the second',
+  ({ start, del: tomb, probes }) => {
+    const name = `quadratic ${pictureOf(start)} insert(66)`;
+    const hashTable = new GraphicalHashTable();
+    hashTable.loadSlots(start, 'quadratic');
+    const wasm = wasmRun(start, ins(66), 'quadratic');
+    const visits = wasm.steps.flatMap((s, i) =>
+      s.kind === 'probe' && s.index === tomb ? [{ stop: i, probeNumber: s.probeNumber }] : []
+    );
+    expect(
+      visits.map((v) => v.probeNumber),
+      `fixture check: wasm ${name} probes the DEL in ${tomb} on probes ${show(probes)}`
+    ).toEqual(probes);
+    expect(
+      wasm.steps.at(-1),
+      `fixture check: wasm ${name} places 66 in the DEL in ${tomb}`
+    ).toEqual({ kind: 'place', key: 66, index: tomb, replacedTombstone: true });
+    const controller = play(hashTable.insert(66));
+    const lines = controller.code.split('\n');
+    const highlighted = visits.map(({ stop }) => {
+      controller.seekTime(controller.stepTimes[stop]);
+      const line = controller.currentLine;
+      return { line, text: lines[(line ?? 0) - 1]?.trim() };
+    });
+    expect(
+      highlighted,
+      `${name}: highlighted line at stops ${show(visits.map((v) => v.stop))} (probes ${show(probes)} of the DEL in ${tomb}). The first visit sets target, so the revisit fails target == -1 and stays on line 9`
+    ).toEqual([
+      { line: 10, text: 'target = idx;' },
+      { line: 9, text: 'if (ht->state[idx] == DELETED && target == -1) {' },
+    ]);
+  }
+);
 
 describe('snapshotState and restoreState', () => {
   it('loadSlots(slots) and loadSlots(slots, "linear") snapshot as bare slots, as in v1', () => {

@@ -200,16 +200,24 @@ const STATEMENT: Record<Exclude<HashStep['kind'], 'probe'>, RegExp> = {
   notFound: /return false;|^\s*return;|Not found/,
 };
 
-const statementFor = (step: HashStep, isInsert: boolean): RegExp => {
+/**
+ * In an insert, `target = idx;` runs only the first time a DEL is reached. Once `target` is set,
+ * any DEL, including a second visit to the same one, stops at the `== DELETED && target == -1` test.
+ */
+const statementFor = (step: HashStep, isInsert: boolean, hadTombstone = false): RegExp => {
   if (step.kind !== 'probe') return STATEMENT[step.kind];
   if (step.slot.kind === 'empty') return /state\[idx\]\s*==\s*EMPTY/;
   if (step.slot.kind === 'tombstone' && isInsert) {
-    return step.firstTombstone === step.index
+    return !hadTombstone && step.firstTombstone === step.index
       ? /^\s*target = idx;$/
       : /state\[idx\]\s*==\s*DELETED/;
   }
   return /state\[idx\]\s*==\s*OCCUPIED/;
 };
+
+/** Whether a probe before `steps[i]` already found a DEL, so `target` is set when `steps[i]` runs. */
+const tombstoneSeenBefore = (steps: readonly HashStep[], i: number) =>
+  steps.slice(0, i).some((s) => s.kind === 'probe' && s.firstTombstone !== null);
 
 /**
  * The bucket the pointer sits under at a step: none for computeHash, computeSecondHash, notFound
@@ -283,13 +291,20 @@ export const stopProblems = (controller: VisualiserController, steps: readonly H
           }; wrap steps ${show(wrapAt)}`;
     const line = controller.currentLine;
     const statement = line === null ? '<no line>' : (codeLines[line - 1] ?? '<past the end>');
-    const wantStatement = statementFor(step, isInsert);
+    const hadTombstone = tombstoneSeenBefore(steps, i);
+    const wantStatement = statementFor(step, isInsert, hadTombstone);
     const lit = show(litRoles());
     const wantLit = show(expectedRoles(step, isInsert));
+    const tombstoneNote =
+      isInsert && step.kind === 'probe' && step.slot.kind === 'tombstone'
+        ? hadTombstone
+          ? ` (a DEL was already found by an earlier probe, so target is set: target = idx; must not run again)`
+          : ' (first DEL this insert reaches, so target == -1 and target = idx; runs)'
+        : '';
     const issues = [
       wantStatement.test(statement)
         ? ''
-        : `highlights line ${line} "${statement.trim()}", want a line matching ${wantStatement}`,
+        : `highlights line ${line} "${statement.trim()}", want a line matching ${wantStatement}${tombstoneNote}`,
       lit === wantLit ? '' : `lit buckets (index: role) ${lit}, want ${wantLit}`,
       ...textPaintProblems(),
       pointerProblem(pointerIndexOf(step)),

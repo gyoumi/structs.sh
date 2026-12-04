@@ -8,7 +8,7 @@ export interface ProbingTableState {
 }
 
 const SLOT_KINDS: readonly unknown[] = ['empty', 'tombstone', 'occupied'];
-const STRATEGIES: readonly unknown[] = ['linear', 'quadratic', 'double'];
+const STRATEGIES: readonly unknown[] = ['quadratic', 'double'];
 
 /** Whether `state` is all 11 buckets of an open-addressing table. */
 export const isHashSlotList = (state: unknown): state is HashSlot[] =>
@@ -19,10 +19,8 @@ export const isHashSlotList = (state: unknown): state is HashSlot[] =>
       typeof slot === 'object' && slot !== null && SLOT_KINDS.includes((slot as HashSlot).kind)
   );
 
-/** Whether `state` is an open-addressing table that names its probing strategy. */
-export const isProbingTableState = (
-  state: unknown
-): state is { strategy: ProbingStrategy; slots: HashSlot[] } => {
+/** Whether `state` is a quadratic-probing or double-hashing table. Linear tables are bare slot lists. */
+export const isProbingTableState = (state: unknown): state is ProbingTableState => {
   if (typeof state !== 'object' || state === null) return false;
   const { strategy, slots } = state as { strategy?: unknown; slots?: unknown };
   return STRATEGIES.includes(strategy) && isHashSlotList(slots);

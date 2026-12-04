@@ -53,6 +53,8 @@ export default class HashTableAnimationProducer extends SortsAnimationProducer {
 
   private focusBox: DrawingBounds = tableBounds();
 
+  private seenTombstone = false;
+
   private readonly slots: HashSlot[];
 
   public constructor(
@@ -92,7 +94,12 @@ export default class HashTableAnimationProducer extends SortsAnimationProducer {
     this.focusBox =
       next.pointer.status === 'shown' ? bucketBounds(next.pointer.index) : tableBounds();
 
-    this.highlightCode(lineForStep(this.op.kind, step, prevLastProbed, this.strategy));
+    const hadTombstone = this.seenTombstone;
+    if (step.kind === 'probe' && step.firstTombstone !== null) this.seenTombstone = true;
+
+    this.highlightCode(
+      lineForStep(this.op.kind, step, prevLastProbed, this.strategy, hadTombstone)
+    );
     const changed = changedSlot(step);
     if (changed) this.changeKey(changed.index, changed.slot);
     this.fadeWrap(wrapTransition);

@@ -295,6 +295,48 @@ describe('lineForStep', () => {
     });
   });
 
+  describe.each(STRATEGIES)(
+    "insert: a DEL whose index is firstTombstone, strategy '%s' (hadTombstone, the 5th argument)",
+    (strategy) => {
+      const shift = strategy === 'double' ? 1 : 0;
+      const step = probe(TOMB, 3, 3);
+      const cases = [
+        {
+          hadTombstone: false,
+          line: 10 + shift,
+          statement: /^\s*target = idx;$/,
+          why: 'first DEL reached, target == -1, so target = idx; runs',
+        },
+        {
+          hadTombstone: true,
+          line: 9 + shift,
+          statement: /^\s*if \(ht->state\[idx\] == DELETED && target == -1\) \{$/,
+          why: 'an earlier probe already set target (quadratic probing can revisit the same DEL), so the test fails and target = idx; does not run',
+        },
+      ];
+      test.each(cases)('hadTombstone $hadTombstone', ({ hadTombstone, line, statement, why }) => {
+        const actual = lineForStep('insert', step, null, strategy, hadTombstone);
+        const code = snippetFor('insert', strategy).split('\n');
+        const call = `lineForStep('insert', ${show(step)}, null, '${strategy}', ${hadTombstone})`;
+        expect(
+          actual,
+          `${call} should be line ${line} (${why}); got ${actual}, which is ${show(code[actual - 1])}`
+        ).toBe(line);
+        expect(
+          code[actual - 1] ?? '<past the end>',
+          `${call} = ${actual}: that line of snippetFor('insert', '${strategy}') should match ${statement}`
+        ).toMatch(statement);
+      });
+
+      test('hadTombstone defaults to false', () => {
+        expect(
+          lineForStep('insert', step, null, strategy),
+          `lineForStep('insert', ${show(step)}, null, '${strategy}') with no 5th argument should equal hadTombstone false (line ${10 + shift}, target = idx;)`
+        ).toBe(lineForStep('insert', step, null, strategy, false));
+      });
+    }
+  );
+
   test.each(ROWS)('$op: $what is the same line with no strategy as with linear', (row) => {
     const { op, step, lastProbed } = row;
     expect(

@@ -53,12 +53,13 @@ const scanProbeLine = (slot: HashSlot): number => (slot.kind === 'empty' ? 5 : 8
 const probingLine = (
   kind: OpKind,
   step: Exclude<HashStep, { kind: 'computeHash' | 'computeSecondHash' }>,
-  lastProbed: HashSlot | null
+  lastProbed: HashSlot | null,
+  hadTombstone: boolean
 ): number => {
   switch (step.kind) {
     case 'probe':
       return kind === 'insert'
-        ? insertProbeLine(step.slot, step.firstTombstone === step.index)
+        ? insertProbeLine(step.slot, !hadTombstone && step.firstTombstone === step.index)
         : scanProbeLine(step.slot);
     case 'alreadyPresent':
       return 7;
@@ -80,14 +81,16 @@ const probingLine = (
 /**
  * The 1-indexed line of `snippetFor(kind, strategy)` that `step` runs.
  * `lastProbed` is the slot the previous probe looked at, so a miss highlights
- * the line that stopped the loop. Double hashing's `int step` line pushes
- * every line after the hash down by one.
+ * the line that stopped the loop. `hadTombstone` says an earlier probe already
+ * set `target`, so revisiting that tombstone does not assign it again. Double
+ * hashing's `int step` line pushes every line after the hash down by one.
  */
 export const lineForStep = (
   kind: OpKind,
   step: HashStep,
   lastProbed: HashSlot | null,
-  strategy: ProbingStrategy = 'linear'
+  strategy: ProbingStrategy = 'linear',
+  hadTombstone = false
 ): number => {
   switch (step.kind) {
     case 'computeHash':
@@ -95,6 +98,6 @@ export const lineForStep = (
     case 'computeSecondHash':
       return SECOND_HASH_LINE;
     default:
-      return probingLine(kind, step, lastProbed) + (strategy === 'double' ? 1 : 0);
+      return probingLine(kind, step, lastProbed, hadTombstone) + (strategy === 'double' ? 1 : 0);
   }
 };
