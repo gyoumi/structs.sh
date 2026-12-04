@@ -6,6 +6,7 @@ import {
   type HashOp,
   type HashRunResult,
   type HashSlot,
+  type ProbingStrategy,
 } from '@/Services/challenges/challenges';
 import { getCanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import { nodeWidth } from '@/visualiser-src/common/settings';
@@ -63,9 +64,12 @@ export const table = (filled: Record<number, HashSlot> = {}): HashSlot[] =>
 export const pictureOf = (slots: readonly HashSlot[]) =>
   `[${slots.map((s) => (s.kind === 'empty' ? '-' : s.kind === 'tombstone' ? 'DEL' : s.key)).join(', ')}]`;
 
-/** The wasm's answer for one operation on `slots`: the reference every visualiser check uses. */
-export const wasmRun = (slots: readonly HashSlot[], op: HashOp): HashRunResult =>
-  runHashTableStepLog({ capacity: CAPACITY, slots: [...slots], op });
+/** The wasm's answer for one operation on `slots`, probing with `strategy`: the reference every visualiser check uses. */
+export const wasmRun = (
+  slots: readonly HashSlot[],
+  op: HashOp,
+  strategy: ProbingStrategy = 'linear'
+): HashRunResult => runHashTableStepLog({ capacity: CAPACITY, slots: [...slots], op }, strategy);
 
 /** Inserts `keys` in order into an empty table through the wasm. */
 export const wasmLoad = (keys: readonly number[]): HashSlot[] =>

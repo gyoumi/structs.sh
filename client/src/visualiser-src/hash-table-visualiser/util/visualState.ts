@@ -132,9 +132,9 @@ export const transitionPointer = (prev: PointerState, next: PointerState): Point
   }
 };
 
-/** Whether this probe moved from the last bucket back to bucket 0. */
-const isWrapProbe = (step: HashStep): boolean =>
-  step.kind === 'probe' && step.index === 0 && step.probeNumber > 1;
+/** Whether this probe moved the pointer back toward the left end of the row. */
+const isWrapProbe = (prev: TableVisualState, step: HashStep): boolean =>
+  step.kind === 'probe' && prev.pointer.status === 'shown' && step.index < prev.pointer.index;
 
 const transitionWrap = (prev: WrapState, next: WrapState): WrapTransition => {
   if (prev === next) return 'unchanged';
@@ -151,7 +151,7 @@ export const advanceVisualState = (
     step.kind === 'probe' ? { status: 'probed', slot: step.slot } : prev.lastProbed;
   const pointer = pointerForStep(step);
   const target = targetForStep(step);
-  const wrap: WrapState = isWrapProbe(step) ? 'shown' : 'hidden';
+  const wrap: WrapState = isWrapProbe(prev, step) ? 'shown' : 'hidden';
   const next: TableVisualState = { probes, pointer, target, wrap, lastProbed };
 
   const affected = new Set<number>();
