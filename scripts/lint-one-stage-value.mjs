@@ -1,6 +1,14 @@
 const NULLISH = new Set(['TSUndefinedKeyword', 'TSNullKeyword']);
 const STAGE_KEY = /^(stage|status|phase|state)$/i;
-const EXHAUSTIVE_DEPS_DISABLE = /\beslint-disable(?:-next-line|-line)?\b[\s\S]*\breact-hooks\/exhaustive-deps\b/;
+const UNRESOLVED_STAGE_TYPE = /(?:Stage|Status|Phase)$/i;
+const ESLINT_DISABLE_DIRECTIVE = /^\s*eslint-disable(?:-next-line|-line)?(?:\s+([\s\S]*))?$/;
+
+function disablesExhaustiveDeps(commentValue) {
+  const match = ESLINT_DISABLE_DIRECTIVE.exec(commentValue);
+  if (!match?.[1]) return false;
+  const rulesPart = match[1].split(/(?:^|\s)--(?:\s|$)/)[0];
+  return rulesPart.split(',').some((rule) => rule.trim() === 'react-hooks/exhaustive-deps');
+}
 
 function unwrapType(type) {
   let current = type;
@@ -32,12 +40,27 @@ function isStringLiteralType(type) {
   return unwrapped?.type === 'TSLiteralType' && unwrapped.literal?.type === 'Literal' && typeof unwrapped.literal.value === 'string';
 }
 
-function isStageTypeNode(type) {
+function typeRefName(typeName) {
+  if (typeName?.type === 'Identifier') return typeName.name;
+  if (typeName?.type === 'TSQualifiedName') return typeName.right?.name;
+  return undefined;
+}
+
+function isStageTypeNode(type, localTypes, seen = new Set()) {
   const unwrapped = unwrapType(type);
   if (!unwrapped) return false;
-  if (unwrapped.type === 'TSTypeReference') return true;
   if (unwrapped.type === 'TSUnionType') return unwrapped.types.length >= 2 && unwrapped.types.every(isStringLiteralType);
-  return false;
+  if (unwrapped.type !== 'TSTypeReference') return false;
+  const name = typeRefName(unwrapped.typeName);
+  if (!name) return false;
+  if (localTypes.enums.has(name)) return true;
+  if (localTypes.interfaces.has(name)) return false;
+  if (localTypes.aliases.has(name)) {
+    if (seen.has(name)) return false;
+    seen.add(name);
+    return isStageTypeNode(localTypes.aliases.get(name), localTypes, seen);
+  }
+  return UNRESOLVED_STAGE_TYPE.test(name);
 }
 
 const isBooleanType = (annotation) => isBooleanTypeNode(annotation?.typeAnnotation);
@@ -80,10 +103,21 @@ function hookName(callee) {
   return undefined;
 }
 
+function isSyncFunction(node) {
+  return (node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression') && !node.async;
+}
+
 function returnsBoolean(node) {
-  if (node?.type !== 'ArrowFunctionExpression' || node.async) return false;
+  if (!isSyncFunction(node)) return false;
   if (node.returnType) return isBooleanType(node.returnType);
   return node.expression && isBooleanLiteral(node.body);
+}
+
+function returnsNullable(node) {
+  if (!isSyncFunction(node)) return false;
+  if (node.returnType) return isNullableTypeNode(node.returnType.typeAnnotation);
+  if (node.body?.type !== 'BlockStatement') return isNullishInit(node.body);
+  return node.body.body.some((stmt) => stmt.type === 'ReturnStatement' && isNullishInit(stmt.argument));
 }
 
 function isBooleanHookCall(init) {
@@ -102,7 +136,8 @@ function isNullableUseStateCall(init) {
     const unwrapped = unwrapType(typeArgument);
     return unwrapped?.type === 'TSUnionType' && unwrapped.types.some((t) => NULLISH.has(unwrapType(t)?.type));
   }
-  return isNullishInit(init.arguments[0]);
+  const [initial] = init.arguments;
+  return isNullishInit(initial) || returnsNullable(initial);
 }
 
 function hookBindingName(declarator, allowArrayPattern) {
@@ -132,10 +167,11 @@ function flagName(declarator, kind) {
 }
 
 const SCOPES = new Set(['Program', 'BlockStatement', 'StaticBlock', 'SwitchStatement', 'ForStatement', 'ForInStatement', 'ForOfStatement', 'TSModuleBlock']);
+const FUNCTION_SCOPES = new Set(['Program', 'FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
 
-function scopeOf(node) {
+function enclosingNode(node, types) {
   let scope = node.parent;
-  while (scope && !SCOPES.has(scope.type)) scope = scope.parent;
+  while (scope && !types.has(scope.type)) scope = scope.parent;
   return scope;
 }
 
@@ -144,17 +180,14 @@ export const noExhaustiveDepsDisable = {
     type: 'problem',
     schema: [],
     messages: {
-      noExhaustiveDepsDisable:
-        'Do not suppress react-hooks/exhaustive-deps; model the lifecycle explicitly with a state machine instead.',
+      noExhaustiveDepsDisable: 'Do not suppress react-hooks/exhaustive-deps; model the lifecycle explicitly with a state machine instead.',
     },
   },
   create(context) {
     return {
       Program() {
         for (const comment of context.sourceCode.getAllComments()) {
-          if (EXHAUSTIVE_DEPS_DISABLE.test(comment.value)) {
-            context.report({ loc: comment.loc, messageId: 'noExhaustiveDepsDisable' });
-          }
+          if (disablesExhaustiveDeps(comment.value)) context.report({ loc: comment.loc, messageId: 'noExhaustiveDepsDisable' });
         }
       },
     };
@@ -164,23 +197,13 @@ export const noExhaustiveDepsDisable = {
 export default {
   meta: {
     type: 'suggestion',
-    docs: {
-      description: 'A thing that moves through stages keeps its stage in one value with a named type, not in several booleans that have to agree.',
-    },
+    docs: { description: 'A thing that moves through stages keeps its stage in one value with a named type, not in several booleans that have to agree.' },
     messages: {
       looseFlags: '{{names}} are separate boolean flags that have to agree. Give the stage one value with a named type (for example a union of string literals).',
-      flatStageWithNullables:
-        '{{stage}} is paired with nullable/optional fields ({{fields}}). Move stage-specific fields into a discriminated union keyed on {{stage}} so impossible states cannot be represented.',
-      mixedLifecycleHooks:
-        '{{names}} are separate lifecycle useState hooks in the same scope. Combine them into one discriminated-union state machine with useReducer or useMachine.',
+      flatStageWithNullables: '{{stage}} is paired with nullable/optional fields ({{fields}}). Move stage-specific fields into a discriminated union keyed on {{stage}} so impossible states cannot be represented.',
+      mixedLifecycleHooks: '{{names}} are separate lifecycle useState hooks in the same scope. Combine them into one discriminated-union state machine with useReducer or useMachine.',
     },
-    schema: [
-      {
-        type: 'object',
-        properties: { checkMultipleNullableStates: { type: 'boolean' } },
-        additionalProperties: false,
-      },
-    ],
+    schema: [{ type: 'object', properties: { checkMultipleNullableStates: { type: 'boolean' } }, additionalProperties: false }],
   },
   create(context) {
     const { sourceCode } = context;
@@ -188,44 +211,44 @@ export default {
     const reportFlags = (node, names) => {
       if (names.length >= 2) context.report({ node, messageId: 'looseFlags', data: { names: names.join(', ') } });
     };
-    const checkFlatStage = (node, members, isProperty) => {
+    const localTypes = { aliases: new Map(), enums: new Set(), interfaces: new Set() };
+    const flatStageCandidates = [];
+    const checkFlatStage = ({ node, members, isProperty }) => {
       const properties = members.filter(isProperty);
       const stageMember = properties.find(
-        (member) => STAGE_KEY.test(keyName(member.key, sourceCode)) && isStageTypeNode(member.typeAnnotation?.typeAnnotation),
+        (member) => STAGE_KEY.test(keyName(member.key, sourceCode)) && isStageTypeNode(member.typeAnnotation?.typeAnnotation, localTypes),
       );
       if (!stageMember) return;
       const nullableNames = properties
         .filter((member) => member !== stageMember && isNullableOrOptionalMember(member))
         .map((member) => keyName(member.key, sourceCode));
       if (nullableNames.length >= 2) {
-        context.report({
-          node,
-          messageId: 'flatStageWithNullables',
-          data: { stage: keyName(stageMember.key, sourceCode), fields: nullableNames.join(', ') },
-        });
+        context.report({ node, messageId: 'flatStageWithNullables', data: { stage: keyName(stageMember.key, sourceCode), fields: nullableNames.join(', ') } });
       }
     };
     const checkMembers = (node, members, isBoolean, isProperty) => {
-      reportFlags(
-        node,
-        members.filter(isBoolean).map((member) => keyName(member.key, sourceCode)),
-      );
-      checkFlatStage(node, members, isProperty);
+      reportFlags(node, members.filter(isBoolean).map((member) => keyName(member.key, sourceCode)));
+      flatStageCandidates.push({ node, members, isProperty });
     };
     const checkClass = (node) => checkMembers(node, node.body.body, isBooleanClassProperty, isClassProperty);
-
     const flagsByScope = new Map();
-    const lifecycleByScope = new Map();
+    const lifecycleByFunction = new Map();
     return {
-      TSInterfaceDeclaration: (node) => checkMembers(node, node.body.body, isBooleanSignature, isPropertySignature),
+      TSTypeAliasDeclaration: (node) => localTypes.aliases.set(node.id.name, node.typeAnnotation),
+      TSEnumDeclaration: (node) => localTypes.enums.add(node.id.name),
+      TSInterfaceDeclaration(node) {
+        localTypes.interfaces.add(node.id.name);
+        checkMembers(node, node.body.body, isBooleanSignature, isPropertySignature);
+      },
       TSTypeLiteral: (node) => checkMembers(node, node.members, isBooleanSignature, isPropertySignature),
       ClassDeclaration: checkClass,
       ClassExpression: checkClass,
       VariableDeclaration(node) {
         if (node.kind !== 'let' && node.kind !== 'const') return;
-        const scope = scopeOf(node);
+        const scope = enclosingNode(node, SCOPES);
+        const fnScope = enclosingNode(node, FUNCTION_SCOPES);
         const flags = flagsByScope.get(scope) ?? [];
-        const hooks = lifecycleByScope.get(scope) ?? [];
+        const hooks = lifecycleByFunction.get(fnScope) ?? [];
         for (const declarator of node.declarations) {
           const name = flagName(declarator, node.kind);
           if (name !== undefined) flags.push({ name, declaration: node });
@@ -233,9 +256,10 @@ export default {
           if (hook !== undefined) hooks.push({ ...hook, declaration: node });
         }
         flagsByScope.set(scope, flags);
-        lifecycleByScope.set(scope, hooks);
+        lifecycleByFunction.set(fnScope, hooks);
       },
       'Program:exit'() {
+        for (const candidate of flatStageCandidates) checkFlatStage(candidate);
         const reportedLooseScopes = new Set();
         for (const [scope, flags] of flagsByScope.entries()) {
           if (flags.length >= 2) {
@@ -243,16 +267,12 @@ export default {
             reportedLooseScopes.add(scope);
           }
         }
-        for (const [scope, hooks] of lifecycleByScope.entries()) {
-          if (reportedLooseScopes.has(scope)) continue;
+        for (const [fnScope, hooks] of lifecycleByFunction.entries()) {
+          if (reportedLooseScopes.has(fnScope) || (fnScope?.body && reportedLooseScopes.has(fnScope.body))) continue;
           const boolCount = hooks.filter(({ kind }) => kind === 'boolean').length;
           const nullCount = hooks.filter(({ kind }) => kind === 'nullable').length;
           if ((boolCount >= 1 && nullCount >= 1) || (checkMultipleNullableStates && nullCount >= 2)) {
-            context.report({
-              node: hooks[1].declaration,
-              messageId: 'mixedLifecycleHooks',
-              data: { names: hooks.map(({ name }) => name).join(', ') },
-            });
+            context.report({ node: hooks[1].declaration, messageId: 'mixedLifecycleHooks', data: { names: hooks.map(({ name }) => name).join(', ') } });
           }
         }
       },

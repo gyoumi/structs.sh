@@ -14,18 +14,20 @@ export interface RequestGate {
   readonly invalidate: () => void;
 }
 
+type GateState = { readonly status: 'idle' } | { readonly status: 'active'; readonly id: number };
+
 export const createRequestGate = (): RequestGate => {
   let current = 0;
-  let active: number | null = null;
+  let state: GateState = { status: 'idle' };
   return {
     next: () => {
       current += 1;
-      active = current;
+      state = { status: 'active', id: current };
       return current;
     },
-    isCurrent: (id: number) => active !== null && id === active,
+    isCurrent: (id: number) => state.status === 'active' && id === state.id,
     invalidate: () => {
-      active = null;
+      state = { status: 'idle' };
     },
   };
 };
