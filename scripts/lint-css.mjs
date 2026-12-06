@@ -24,6 +24,7 @@ export const LEGACY_HEX_CEILINGS = {
 
 const VISUALISER_PATH = /(^|\/)client\/src\/visualiser\//;
 const TRANSITION_DECL = /(?:^|[;{}])\s*(transition(?:-property)?)\s*:\s*([^;{}]+)/gi;
+const TRANSITION_ALL = /(?<![a-zA-Z0-9_-])all(?![a-zA-Z0-9_-])/i;
 const TIMING_DECL = /(?:^|[;{}])\s*((?:transition|animation)(?:-timing-function)?)\s*:\s*([^;{}]+)/gi;
 const SCALE_ZERO = /(?<![a-zA-Z0-9_-])scale\(\s*0\s*\)/gi;
 const BARE_EASE_IN = /(?<![a-zA-Z0-9_-])ease-in(?!-out)(?![a-zA-Z0-9_-])/i;
@@ -42,8 +43,7 @@ function stripCssComments(content) {
   return content.replace(/\/\*[\s\S]*?\*\//g, blankPreservingLines);
 }
 
-function findHexColoursInValues(stripped) {
-  const masked = stripped.replace(URL_OR_STRING, blankPreservingLines);
+function findHexColoursInValues(masked) {
   const matches = [];
   for (const decl of masked.matchAll(DECL_VALUE)) {
     const value = decl[1];
@@ -64,39 +64,39 @@ function lineAt(text, index) {
 }
 
 export function checkCssText(filePath, content) {
-  const stripped = stripCssComments(content);
+  const masked = stripCssComments(content).replace(URL_OR_STRING, blankPreservingLines);
   const findings = [];
 
-  for (const match of stripped.matchAll(TRANSITION_DECL)) {
+  for (const match of masked.matchAll(TRANSITION_DECL)) {
     const value = match[2];
-    const allMatch = /\ball\b/i.exec(value);
+    const allMatch = TRANSITION_ALL.exec(value);
     if (!allMatch) continue;
     const valueOffset = match[0].length - value.length;
     findings.push({
       path: filePath,
-      line: lineAt(stripped, match.index + valueOffset + allMatch.index),
+      line: lineAt(masked, match.index + valueOffset + allMatch.index),
       rule: 'no-transition-all',
       message: `Avoid \`${match[1]}: ... all\`; transition specific properties instead.`,
     });
   }
 
-  for (const match of stripped.matchAll(SCALE_ZERO)) {
+  for (const match of masked.matchAll(SCALE_ZERO)) {
     findings.push({
       path: filePath,
-      line: lineAt(stripped, match.index),
+      line: lineAt(masked, match.index),
       rule: 'no-scale-zero',
       message: 'Avoid `scale(0)`; scale from a non-zero resting size instead.',
     });
   }
 
-  for (const match of stripped.matchAll(TIMING_DECL)) {
+  for (const match of masked.matchAll(TIMING_DECL)) {
     const value = match[2];
     const easeMatch = BARE_EASE_IN.exec(value);
     if (!easeMatch) continue;
     const valueOffset = match[0].length - value.length;
     findings.push({
       path: filePath,
-      line: lineAt(stripped, match.index + valueOffset + easeMatch.index),
+      line: lineAt(masked, match.index + valueOffset + easeMatch.index),
       rule: 'no-ease-in',
       message: `Avoid bare \`ease-in\` in \`${match[1]}\`; use ease-out or ease-in-out instead.`,
     });
@@ -104,17 +104,17 @@ export function checkCssText(filePath, content) {
 
   const normalizedPath = filePath.replace(/\\/g, '/').replace(/^(\.\/)+/, '');
   if (VISUALISER_PATH.test(normalizedPath)) {
-    for (const match of stripped.matchAll(TOPIC_CLASS)) {
+    for (const match of masked.matchAll(TOPIC_CLASS)) {
       findings.push({
         path: filePath,
-        line: lineAt(stripped, match.index),
+        line: lineAt(masked, match.index),
         rule: 'no-topic-css-class',
         message: `Avoid topic-specific CSS class \`${match[0]}\` in shared visualiser styles.`,
       });
     }
   }
 
-  const hexMatches = findHexColoursInValues(stripped);
+  const hexMatches = findHexColoursInValues(masked);
   const ceiling = Object.hasOwn(LEGACY_HEX_CEILINGS, normalizedPath)
     ? LEGACY_HEX_CEILINGS[normalizedPath]
     : undefined;
@@ -123,7 +123,7 @@ export function checkCssText(filePath, content) {
     for (const match of hexMatches) {
       findings.push({
         path: filePath,
-        line: lineAt(stripped, match.index),
+        line: lineAt(masked, match.index),
         rule: 'no-hardcoded-css-colour',
         message: `Avoid hardcoded colour \`${match.text}\`; use a CSS custom property from the theme instead.`,
       });
@@ -132,7 +132,7 @@ export function checkCssText(filePath, content) {
     for (const match of hexMatches.slice(ceiling)) {
       findings.push({
         path: filePath,
-        line: lineAt(stripped, match.index),
+        line: lineAt(masked, match.index),
         rule: 'no-hardcoded-css-colour',
         message: `Hardcoded colour \`${match.text}\` exceeds legacy ceiling of ${ceiling} (${hexMatches.length} found); use a CSS custom property from the theme instead.`,
       });

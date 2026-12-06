@@ -243,7 +243,8 @@ const uiWidgetRoleConfig = defineConfig([
         'error',
         ...airbnbRestrictedSyntax,
         {
-          selector: "JSXAttribute[name.name='role'][value.type='Literal'][value.value=/^(dialog|alertdialog|menu|listbox|combobox)$/]",
+          selector:
+            "JSXAttribute[name.name='role'][value.type='Literal'][value.value=/^(dialog|alertdialog|menu|listbox|combobox)$/], JSXAttribute[name.name='role'] > JSXExpressionContainer > Literal[value=/^(dialog|alertdialog|menu|listbox|combobox)$/], JSXAttribute[name.name='role'] > JSXExpressionContainer > TemplateLiteral[expressions.length=0][quasis.0.value.cooked=/^(dialog|alertdialog|menu|listbox|combobox)$/]",
           message: 'Use the @ui-sdk/react primitive (e.g. @ui-sdk/react/dialog, menu, select, combobox) instead of hand-rolling a raw ARIA widget role.',
         },
       ],

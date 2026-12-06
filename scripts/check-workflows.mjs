@@ -4,7 +4,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const BLOCK_USES = /^\s*(?:-\s+)?(['"]?)uses\1\s*:\s*(.+)$/;
-const FLOW_USES = /\{[^#\n]*(?:^|[{,\s])(['"]?)uses\1\s*:\s*([^,}#\n]+)[^}\n]*\}(.*)$/;
+const FLOW_USES = /(?:[{,]\s*)(['"]?)uses\1\s*:\s*([^,}\n]+)/g;
 const PINNED_REF = /^(['"]?)[^\s#'"]+@[0-9a-f]{40}\1$/;
 const TRAILING_COMMENT = /\s+#\s*\S/;
 
@@ -13,22 +13,37 @@ function isLocalOrDocker(value) {
   return unquoted.startsWith('./') || unquoted.startsWith('docker://');
 }
 
-function extractUses(rawLine) {
-  const blockMatch = BLOCK_USES.exec(rawLine);
-  if (blockMatch) {
-    const rest = blockMatch[2].trim();
-    const commentIdx = rest.search(/\s+#/);
-    if (commentIdx >= 0) {
-      return { ref: rest.slice(0, commentIdx).trim(), trailing: rest.slice(commentIdx), raw: rest };
+function splitYamlComment(line) {
+  let quote = null;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (quote) {
+      if (ch === '\\' && quote === '"') i += 1;
+      else if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === '#' && (i === 0 || /\s/.test(line[i - 1]))) {
+      return { code: line.slice(0, i), trailing: line.slice(i - (i > 0 ? 1 : 0)) };
     }
-    return { ref: rest, trailing: '', raw: rest };
   }
-  const flowMatch = FLOW_USES.exec(rawLine);
-  if (flowMatch) {
-    const ref = flowMatch[2].trim();
-    return { ref, trailing: flowMatch[3] ?? '', raw: rawLine.trim() };
+  return { code: line, trailing: '' };
+}
+
+function extractUsesEntries(rawLine) {
+  const { code, trailing } = splitYamlComment(rawLine);
+  const trimmedCode = code.trimEnd();
+  if (!trimmedCode) return [];
+  const blockMatch = BLOCK_USES.exec(trimmedCode);
+  if (blockMatch) {
+    const raw = rawLine.slice(rawLine.indexOf(':') + 1).trim();
+    return [{ ref: blockMatch[2].trim(), trailing, raw }];
   }
-  return null;
+  if (!trimmedCode.includes('{')) return [];
+  const entries = [];
+  for (const match of trimmedCode.matchAll(FLOW_USES)) {
+    entries.push({ ref: match[2].trim(), trailing, raw: rawLine.trim() });
+  }
+  return entries;
 }
 
 export function checkWorkflowText(filePath, content) {
@@ -38,16 +53,16 @@ export function checkWorkflowText(filePath, content) {
   for (let i = 0; i < lines.length; i += 1) {
     const rawLine = lines[i];
     if (/^\s*#/.test(rawLine)) continue;
-    const extracted = extractUses(rawLine);
-    if (!extracted) continue;
-    if (isLocalOrDocker(extracted.ref)) continue;
-    if (!PINNED_REF.test(extracted.ref) || !TRAILING_COMMENT.test(extracted.trailing)) {
-      findings.push({
-        path: filePath,
-        line: i + 1,
-        rule: 'pin-action-sha',
-        message: `Pin GitHub Action to a 40-char lowercase commit SHA with a version comment: \`${extracted.raw}\``,
-      });
+    for (const extracted of extractUsesEntries(rawLine)) {
+      if (isLocalOrDocker(extracted.ref)) continue;
+      if (!PINNED_REF.test(extracted.ref) || !TRAILING_COMMENT.test(extracted.trailing)) {
+        findings.push({
+          path: filePath,
+          line: i + 1,
+          rule: 'pin-action-sha',
+          message: `Pin GitHub Action to a 40-char lowercase commit SHA with a version comment: \`${extracted.raw}\``,
+        });
+      }
     }
   }
 

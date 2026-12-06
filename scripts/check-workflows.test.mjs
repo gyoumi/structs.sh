@@ -106,6 +106,20 @@ describe('check-workflows: pin-action-sha valid uses', () => {
     );
   });
 
+  it('accepts a multi-entry flow sequence when the external action is pinned with a comment alongside a local action', () => {
+    const yaml = lines(
+      'jobs:',
+      '  ci:',
+      '    steps: [{ uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd }, { uses: ./.github/actions/setup }] # v6',
+    );
+    const findings = runCheck(WORKFLOW, yaml);
+    assert.deepEqual(
+      findings,
+      [],
+      `multi-entry flow sequence with pinned external action + inline comment and local action in ${WORKFLOW} should pass, got ${show(findings)}`,
+    );
+  });
+
   it('ignores local actions (./.github/actions/...), docker:// images, and commented # uses: lines', () => {
     const yaml = lines(
       'steps:',
@@ -134,6 +148,7 @@ describe('check-workflows: pin-action-sha invalid uses', () => {
     ['40-char lowercase SHA missing inline comment', `      - uses: actions/checkout@${SHA}`],
     ['40-char lowercase SHA with empty inline comment (# only)', `      - uses: actions/checkout@${SHA} #   `],
     ['flow-mapping step with unpinned tag', '      - { uses: actions/checkout@v4 }'],
+    ['flow-mapping step with no space after opening brace', '      - {uses: actions/checkout@v4}'],
     ['flow-mapping step with 40-char SHA missing comment', `      - { uses: actions/checkout@${SHA} }`],
     ['double-quoted uses key with unpinned tag', '      - "uses": actions/checkout@v4'],
     ['single-quoted uses key with unpinned tag', "      - 'uses': actions/checkout@v4"],
@@ -145,6 +160,20 @@ describe('check-workflows: pin-action-sha invalid uses', () => {
       assertSingleFinding(WORKFLOW, yaml, 4, `${label}: ${usesLine.trim()}`);
     });
   }
+
+  it('flags an unpinned external action before a local action in a multi-entry flow sequence', () => {
+    const yaml = lines(
+      'jobs:',
+      '  build:',
+      '    steps: [{ uses: actions/checkout@v4 }, { uses: ./.github/actions/setup }]',
+    );
+    assertSingleFinding(
+      WORKFLOW,
+      yaml,
+      3,
+      'multi-entry flow sequence with unpinned actions/checkout@v4 before local ./.github/actions/setup',
+    );
+  });
 
   it('reports every unpinned or uncommented uses: line in a workflow with exact line numbers', () => {
     const yaml = lines(
