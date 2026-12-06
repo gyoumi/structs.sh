@@ -23,7 +23,6 @@ None of the decisions below are final. Change this document when they change.
 ### 0. Finish the debugger rewrite
 
 The debugger moves entirely into the browser, and the GDB server is deleted.
-`docs/debugger-rewrite.md` has the plan.
 
 **Status (21 November 2026):** the rewrite is merged into the fork's `dev`
 ([#35](https://github.com/gyoumi/structs.sh/pull/35)), and the GDB server is
@@ -42,7 +41,7 @@ The game uses the visualisers that exist today: linked lists, BSTs, AVL
 trees and the five sorts. There are no accounts and no leaderboard yet.
 Streaks and history are kept in the browser.
 
-`docs/crumbs.md` has the plan, in three checkpoints:
+The MVP ships in three checkpoints:
 
 ```
 1. One puzzle plays ──► 2. Every day is new ──► 3. It runs daily ──► Goal: launched
@@ -70,7 +69,7 @@ The visualiser track, in order:
 5. The existing visualisers move onto the step log.
 6. The rest of COMP2521's core: hash tables, union-find and tries, plus an
    LRU cache.
-   - **[Hash tables (v1)](hash-table.md)** (linear probing with tombstones) are
+   - **Hash tables (v1)** (linear probing with tombstones) are
      the first step-log visualiser, proving the `step_log` WASM boundary inside
      `crumbs` / `crumbs.wasm` behind `AnimationProducer` before
      existing visualisers move over.
@@ -102,7 +101,7 @@ from the step log `crumbs` produces.
   reload or a second device sending the same try records it once. The
   animation starts only once the server has recorded the try, so a reload
   before then hasn't seen any of the run and one after it can't get the try
-  back. That closes the reload gap `docs/crumbs.md` 3f leaves open. If
+  back. That closes the local-storage reload gap from stage 1. If
   the reply is lost, the client sends the same key again, and the server
   answers with the try it already recorded.
 - **Every device on the account plays the same run.** Each open client
@@ -120,8 +119,7 @@ from the step log `crumbs` produces.
   at, plus the time since then at that speed while playing), and starts
   playing from there, in step with the others. If the run has ended by
   then, it shows the finished try as a reload does. Without an account,
-  tabs of one browser do the same through `BroadcastChannel`
-  (`docs/crumbs.md` 3f).
+  tabs of one browser do the same through `BroadcastChannel`.
 - Friends boards need only a sign-in.
 - The global board needs one of these on the account:
   - a verified university email address, such as `@unsw.edu.au` or another
