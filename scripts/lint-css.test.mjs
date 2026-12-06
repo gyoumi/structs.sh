@@ -430,6 +430,43 @@ describe('lint-css: no-hardcoded-css-colour', () => {
 });
 
 describe('lint-css: multiple findings in one file', () => {
+  it('flags plural registered topic slugs in shared visualiser CSS', () => {
+    const file = 'client/src/visualiser/Panel.module.css';
+    const css = lines(
+      '.hash-tables-panel { display: block; }',
+      '.linked-lists { gap: 8px; }',
+      '.binary-search-trees { padding: 4px; }',
+      '.avl-trees-bar { display: flex; }',
+    );
+    const findings = runCheck(file, css);
+    assert.deepEqual(
+      findings.map((f) => `${f.rule}@${f.line}`),
+      ['no-topic-css-class@1', 'no-topic-css-class@2', 'no-topic-css-class@3', 'no-topic-css-class@4'],
+      `plural registered topic slug classes in ${file} should all be flagged, got ${show(findings)}`,
+    );
+  });
+
+  it('ignores CSS ID selectors and quoted string literals that look like hex codes', () => {
+    const file = 'client/src/visualiser/LoadDialog.module.css';
+    const css = lines(
+      '#abc { color: var(--ink); }',
+      '#deadbeef .title { background: var(--surface); }',
+      '.badge::before { content: "#fff"; color: var(--ink); }',
+    );
+    const findings = runCheck(file, css);
+    assert.deepEqual(
+      findings,
+      [],
+      `ID selectors and quoted string hex-like text in ${file} should not be flagged as hardcoded colours, got ${show(findings)}`,
+    );
+  });
+
+  it('flags a hardcoded hex colour in a declaration even when the selector is a hex-like ID', () => {
+    const file = 'client/src/visualiser/LoadDialog.module.css';
+    const css = '#abc {\n  color: #fff;\n}';
+    assertSingleFinding(file, css, 'no-hardcoded-css-colour', 2, 'declaration colour #fff under #abc selector');
+  });
+
   it('reports every violation with its rule name and line number', () => {
     const file = 'client/src/visualiser/Stage.module.css';
     const css = lines(

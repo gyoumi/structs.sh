@@ -89,6 +89,23 @@ describe('check-workflows: pin-action-sha valid uses', () => {
     );
   });
 
+  it('accepts pinned external actions in flow-mapping steps and with quoted uses keys', () => {
+    const yaml = lines(
+      'jobs:',
+      '  ci:',
+      '    steps:',
+      `      - { uses: actions/checkout@${SHA} } # v7.0.1`,
+      `      - "uses": actions/checkout@${SHA} # v7.0.1`,
+      `      - 'uses': actions/setup-node@${SHA} # v4.0.0`,
+    );
+    const findings = runCheck(WORKFLOW, yaml);
+    assert.deepEqual(
+      findings,
+      [],
+      `pinned flow-mapping and quoted uses keys in ${WORKFLOW} should pass, got ${show(findings)}`,
+    );
+  });
+
   it('ignores local actions (./.github/actions/...), docker:// images, and commented # uses: lines', () => {
     const yaml = lines(
       'steps:',
@@ -116,6 +133,10 @@ describe('check-workflows: pin-action-sha invalid uses', () => {
     ['uppercase hex SHA with comment', `      - uses: actions/checkout@${SHA.toUpperCase()} # v7.0.1`],
     ['40-char lowercase SHA missing inline comment', `      - uses: actions/checkout@${SHA}`],
     ['40-char lowercase SHA with empty inline comment (# only)', `      - uses: actions/checkout@${SHA} #   `],
+    ['flow-mapping step with unpinned tag', '      - { uses: actions/checkout@v4 }'],
+    ['flow-mapping step with 40-char SHA missing comment', `      - { uses: actions/checkout@${SHA} }`],
+    ['double-quoted uses key with unpinned tag', '      - "uses": actions/checkout@v4'],
+    ['single-quoted uses key with unpinned tag', "      - 'uses': actions/checkout@v4"],
   ];
 
   for (const [label, usesLine] of invalidCases) {

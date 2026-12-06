@@ -3,12 +3,32 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const USES_LINE = /^\s*(?:-\s+)?uses:\s*(.+)$/;
-const PINNED_SHA_WITH_COMMENT = /^(['"]?)[^\s#'"]+@[0-9a-f]{40}\1\s+#\s*\S/;
+const BLOCK_USES = /^\s*(?:-\s+)?(['"]?)uses\1\s*:\s*(.+)$/;
+const FLOW_USES = /\{[^#\n]*(?:^|[{,\s])(['"]?)uses\1\s*:\s*([^,}#\n]+)[^}\n]*\}(.*)$/;
+const PINNED_REF = /^(['"]?)[^\s#'"]+@[0-9a-f]{40}\1$/;
+const TRAILING_COMMENT = /\s+#\s*\S/;
 
 function isLocalOrDocker(value) {
   const unquoted = value.replace(/^['"]|['"]$/g, '');
   return unquoted.startsWith('./') || unquoted.startsWith('docker://');
+}
+
+function extractUses(rawLine) {
+  const blockMatch = BLOCK_USES.exec(rawLine);
+  if (blockMatch) {
+    const rest = blockMatch[2].trim();
+    const commentIdx = rest.search(/\s+#/);
+    if (commentIdx >= 0) {
+      return { ref: rest.slice(0, commentIdx).trim(), trailing: rest.slice(commentIdx), raw: rest };
+    }
+    return { ref: rest, trailing: '', raw: rest };
+  }
+  const flowMatch = FLOW_USES.exec(rawLine);
+  if (flowMatch) {
+    const ref = flowMatch[2].trim();
+    return { ref, trailing: flowMatch[3] ?? '', raw: rawLine.trim() };
+  }
+  return null;
 }
 
 export function checkWorkflowText(filePath, content) {
@@ -18,16 +38,15 @@ export function checkWorkflowText(filePath, content) {
   for (let i = 0; i < lines.length; i += 1) {
     const rawLine = lines[i];
     if (/^\s*#/.test(rawLine)) continue;
-    const match = USES_LINE.exec(rawLine);
-    if (!match) continue;
-    const value = match[1].trim();
-    if (isLocalOrDocker(value)) continue;
-    if (!PINNED_SHA_WITH_COMMENT.test(value)) {
+    const extracted = extractUses(rawLine);
+    if (!extracted) continue;
+    if (isLocalOrDocker(extracted.ref)) continue;
+    if (!PINNED_REF.test(extracted.ref) || !TRAILING_COMMENT.test(extracted.trailing)) {
       findings.push({
         path: filePath,
         line: i + 1,
         rule: 'pin-action-sha',
-        message: `Pin GitHub Action to a 40-char lowercase commit SHA with a version comment: \`${value}\``,
+        message: `Pin GitHub Action to a 40-char lowercase commit SHA with a version comment: \`${extracted.raw}\``,
       });
     }
   }

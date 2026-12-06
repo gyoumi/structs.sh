@@ -28,12 +28,31 @@ const TIMING_DECL = /(?:^|[;{}])\s*((?:transition|animation)(?:-timing-function)
 const SCALE_ZERO = /(?<![a-zA-Z0-9_-])scale\(\s*0\s*\)/gi;
 const BARE_EASE_IN = /(?<![a-zA-Z0-9_-])ease-in(?!-out)(?![a-zA-Z0-9_-])/i;
 const TOPIC_CLASS =
-  /\.(hash-table|hashTable|linked-list|linkedList|binary-search-tree|binarySearchTree|bst|avl|sorting|heap)(?=[-_A-Z]|(?![a-zA-Z0-9_-]))/g;
-const URL_FUNC = /url\(\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^)]*)\s*\)/gi;
+  /\.(hash-tables?|hashTables?|linked-lists?|linkedLists?|binary-search-trees?|binarySearchTrees?|avl-trees?|avlTrees?|bsts?|avls?|sorting|heaps?)(?=[-_A-Z]|(?![a-zA-Z0-9_-]))/g;
+const URL_OR_STRING =
+  /url\(\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^)]*)\s*\)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/gi;
+const DECL_VALUE = /(?:^|[;{}])\s*[a-zA-Z_-][a-zA-Z0-9_-]*\s*:\s*([^;{}]+)(?=[;}])/g;
 const HEX_COLOUR = /(?<![a-zA-Z0-9_-])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![a-zA-Z0-9_-])/g;
 
+function blankPreservingLines(text) {
+  return text.replace(/[^\n]/g, ' ');
+}
+
 function stripCssComments(content) {
-  return content.replace(/\/\*[\s\S]*?\*\//g, (match) => match.replace(/[^\n]/g, ' '));
+  return content.replace(/\/\*[\s\S]*?\*\//g, blankPreservingLines);
+}
+
+function findHexColoursInValues(stripped) {
+  const masked = stripped.replace(URL_OR_STRING, blankPreservingLines);
+  const matches = [];
+  for (const decl of masked.matchAll(DECL_VALUE)) {
+    const value = decl[1];
+    const valueOffset = decl.index + decl[0].length - value.length;
+    for (const hex of value.matchAll(HEX_COLOUR)) {
+      matches.push({ text: hex[0], index: valueOffset + hex.index });
+    }
+  }
+  return matches;
 }
 
 function lineAt(text, index) {
@@ -95,8 +114,7 @@ export function checkCssText(filePath, content) {
     }
   }
 
-  const withoutUrls = stripped.replace(URL_FUNC, (match) => match.replace(/[^\n]/g, ' '));
-  const hexMatches = [...withoutUrls.matchAll(HEX_COLOUR)];
+  const hexMatches = findHexColoursInValues(stripped);
   const ceiling = Object.hasOwn(LEGACY_HEX_CEILINGS, normalizedPath)
     ? LEGACY_HEX_CEILINGS[normalizedPath]
     : undefined;
@@ -107,7 +125,7 @@ export function checkCssText(filePath, content) {
         path: filePath,
         line: lineAt(stripped, match.index),
         rule: 'no-hardcoded-css-colour',
-        message: `Avoid hardcoded colour \`${match[0]}\`; use a CSS custom property from the theme instead.`,
+        message: `Avoid hardcoded colour \`${match.text}\`; use a CSS custom property from the theme instead.`,
       });
     }
   } else if (hexMatches.length > ceiling) {
@@ -116,7 +134,7 @@ export function checkCssText(filePath, content) {
         path: filePath,
         line: lineAt(stripped, match.index),
         rule: 'no-hardcoded-css-colour',
-        message: `Hardcoded colour \`${match[0]}\` exceeds legacy ceiling of ${ceiling} (${hexMatches.length} found); use a CSS custom property from the theme instead.`,
+        message: `Hardcoded colour \`${match.text}\` exceeds legacy ceiling of ${ceiling} (${hexMatches.length} found); use a CSS custom property from the theme instead.`,
       });
     }
   }

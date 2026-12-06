@@ -114,6 +114,16 @@ const topicSlugInvalid = [
     code: "const other = topicName != 'sorting-algorithms';",
     errors: [{ messageId: 'topicSlugBranch', line: 1 }],
   },
+  {
+    name: "switch (slug) with aliased discriminant and known topic slug case 'hash-tables' branches on topic slug",
+    code: "switch (slug) { case 'hash-tables': render(); break; default: break; }",
+    errors: [{ messageId: 'topicSlugBranch', line: 1 }],
+  },
+  {
+    name: "switch (currentTopic) with aliased discriminant and known topic slugs 'linked-lists' and 'avl-trees'",
+    code: "switch (currentTopic) { case 'linked-lists': break; case 'avl-trees': break; }",
+    errors: [{ messageId: 'topicSlugBranch', line: 1 }],
+  },
 ];
 
 const durationValid = [
@@ -211,6 +221,21 @@ const durationInvalid = [
   {
     name: 'var moveDuration = 300 (var declaration with Duration suffix) defines a duration constant',
     code: 'var moveDuration = 300;',
+    errors: [{ messageId: 'durationConstant', line: 1 }],
+  },
+  {
+    name: 'const DURATION = 400 (bare uppercase DURATION) defines a duration constant',
+    code: 'const DURATION = 400;',
+    errors: [{ messageId: 'durationConstant', line: 1 }],
+  },
+  {
+    name: 'const FADE_DURATION_SECONDS = 1 (DURATION segment in middle of snake_case) defines a duration constant',
+    code: 'const FADE_DURATION_SECONDS = 1;',
+    errors: [{ messageId: 'durationConstant', line: 1 }],
+  },
+  {
+    name: 'const fadeDurationSeconds = 1 (Duration segment in middle of camelCase) defines a duration constant',
+    code: 'const fadeDurationSeconds = 1;',
     errors: [{ messageId: 'durationConstant', line: 1 }],
   },
 ];

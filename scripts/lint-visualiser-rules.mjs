@@ -8,9 +8,9 @@ const KNOWN_TOPIC_SLUGS = new Set([
 
 const EQUALITY_OPS = new Set(['===', '!==', '==', '!=']);
 
-const SNAKE_DURATION_NAME = /(?:_ms|_duration|duration_ms)$/i;
+const SNAKE_DURATION_NAME = /(?:^|_)duration(?:$|_)|_ms$/i;
 const CAMEL_DURATION_NAME =
-  /^(?:duration|fade|slide|move|step|animation|transition)Ms$|(?:Duration|(?:Duration|Fade|Slide|Move|Step|Animation|Transition)Ms)$/;
+  /^(?:duration|fade|slide|move|step|animation|transition)Ms$|Duration|(?:Fade|Slide|Move|Step|Animation|Transition)Ms$/;
 
 function staticStringValue(node) {
   if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
@@ -75,11 +75,14 @@ export const noTopicSlugBranch = {
         }
       },
       SwitchStatement(node) {
-        if (!isSlugMember(node.discriminant)) return;
         const hasLiteralCase = node.cases.some(
           (switchCase) => switchCase.test !== null && staticStringValue(switchCase.test) !== null,
         );
-        if (hasLiteralCase) {
+        const hasKnownSlugCase = node.cases.some((switchCase) => {
+          const value = switchCase.test !== null ? staticStringValue(switchCase.test) : null;
+          return value !== null && KNOWN_TOPIC_SLUGS.has(value);
+        });
+        if ((isSlugMember(node.discriminant) && hasLiteralCase) || hasKnownSlugCase) {
           context.report({ node, messageId: 'topicSlugBranch' });
         }
       },
