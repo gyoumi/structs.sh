@@ -10,4 +10,10 @@ From the repo root:
 
 ## Docker
 
-From the repo root, run `docker compose up --build` (see `docs/docs/contributing.md` for full setup details).
+From the repo root:
+
+1. `pnpm install`
+2. `pnpm run wasm` (builds `instrumenter.wasm` and `crumbs.wasm`; required because the dev container mounts host `client/src`)
+3. `docker compose up --build`
+
+See `docs/docs/contributing.md` for full setup details.
