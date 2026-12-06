@@ -272,7 +272,7 @@ const stateMachineConfig = defineConfig([
     rules: {
       'structs/one-stage-value': ['error', { checkMultipleNullableStates: true }],
       'structs/no-exhaustive-deps-disable': 'error',
-      '@typescript-eslint/switch-exhaustiveness-check': ['error', { considerDefaultExhaustiveForUnions: true }],
+      '@typescript-eslint/switch-exhaustiveness-check': ['error', { considerDefaultExhaustiveForUnions: false }],
     },
   },
 ]);
