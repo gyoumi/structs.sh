@@ -2,12 +2,18 @@ const NULLISH = new Set(['TSUndefinedKeyword', 'TSNullKeyword']);
 const STAGE_KEY = /^(stage|status|phase|state)$/i;
 const UNRESOLVED_STAGE_TYPE = /(?:Stage|Status|Phase)$/i;
 const ESLINT_DISABLE_DIRECTIVE = /^\s*eslint-disable(?:-next-line|-line)?(?:\s+([\s\S]*))?$/;
+const NO_EXHAUSTIVE_DEPS_MSG =
+  'Do not suppress react-hooks/exhaustive-deps (or use a blanket eslint-disable); model the lifecycle explicitly with a state machine instead.';
 
 function disablesExhaustiveDeps(commentValue) {
   const match = ESLINT_DISABLE_DIRECTIVE.exec(commentValue);
-  if (!match?.[1]) return false;
-  const rulesPart = match[1].split(/(?:^|\s)--(?:\s|$)/)[0];
-  return rulesPart.split(',').some((rule) => rule.trim() === 'react-hooks/exhaustive-deps');
+  if (!match) return false;
+  const rulesPart = (match[1] ?? '').split(/(?:^|\s)--(?:\s|$)/)[0].trim();
+  if (!rulesPart) return true;
+  return rulesPart.split(',').some((rule) => {
+    const name = rule.trim();
+    return name === 'react-hooks/exhaustive-deps' || name.endsWith('/no-exhaustive-deps-disable');
+  });
 }
 
 function unwrapType(type) {
@@ -46,19 +52,23 @@ function typeRefName(typeName) {
   return undefined;
 }
 
-function isStageTypeNode(type, localTypes, seen = new Set()) {
+function isStageTypeNode(type, scope, typesByScope, seen = new Set()) {
   const unwrapped = unwrapType(type);
   if (!unwrapped) return false;
   if (unwrapped.type === 'TSUnionType') return unwrapped.types.length >= 2 && unwrapped.types.every(isStringLiteralType);
   if (unwrapped.type !== 'TSTypeReference') return false;
   const name = typeRefName(unwrapped.typeName);
   if (!name) return false;
-  if (localTypes.enums.has(name)) return true;
-  if (localTypes.interfaces.has(name)) return false;
-  if (localTypes.aliases.has(name)) {
-    if (seen.has(name)) return false;
-    seen.add(name);
-    return isStageTypeNode(localTypes.aliases.get(name), localTypes, seen);
+  for (let cur = scope; cur; cur = enclosingNode(cur, SCOPES)) {
+    const table = typesByScope.get(cur);
+    if (table?.enums.has(name)) return true;
+    if (table?.interfaces.has(name)) return false;
+    if (table?.aliases.has(name)) {
+      const target = table.aliases.get(name);
+      if (seen.has(target)) return false;
+      seen.add(target);
+      return isStageTypeNode(target, cur, typesByScope, seen);
+    }
   }
   return UNRESOLVED_STAGE_TYPE.test(name);
 }
@@ -176,13 +186,7 @@ function enclosingNode(node, types) {
 }
 
 export const noExhaustiveDepsDisable = {
-  meta: {
-    type: 'problem',
-    schema: [],
-    messages: {
-      noExhaustiveDepsDisable: 'Do not suppress react-hooks/exhaustive-deps; model the lifecycle explicitly with a state machine instead.',
-    },
-  },
+  meta: { type: 'problem', schema: [], messages: { noExhaustiveDepsDisable: NO_EXHAUSTIVE_DEPS_MSG } },
   create(context) {
     return {
       Program() {
@@ -211,12 +215,19 @@ export default {
     const reportFlags = (node, names) => {
       if (names.length >= 2) context.report({ node, messageId: 'looseFlags', data: { names: names.join(', ') } });
     };
-    const localTypes = { aliases: new Map(), enums: new Set(), interfaces: new Set() };
+    const typesByScope = new Map();
+    const scopeTable = (node) => {
+      const scope = enclosingNode(node, SCOPES);
+      let table = typesByScope.get(scope);
+      if (!table) typesByScope.set(scope, (table = { aliases: new Map(), enums: new Set(), interfaces: new Set() }));
+      return table;
+    };
     const flatStageCandidates = [];
     const checkFlatStage = ({ node, members, isProperty }) => {
       const properties = members.filter(isProperty);
+      const scope = enclosingNode(node, SCOPES);
       const stageMember = properties.find(
-        (member) => STAGE_KEY.test(keyName(member.key, sourceCode)) && isStageTypeNode(member.typeAnnotation?.typeAnnotation, localTypes),
+        (member) => STAGE_KEY.test(keyName(member.key, sourceCode)) && isStageTypeNode(member.typeAnnotation?.typeAnnotation, scope, typesByScope),
       );
       if (!stageMember) return;
       const nullableNames = properties
@@ -234,10 +245,10 @@ export default {
     const flagsByScope = new Map();
     const lifecycleByFunction = new Map();
     return {
-      TSTypeAliasDeclaration: (node) => localTypes.aliases.set(node.id.name, node.typeAnnotation),
-      TSEnumDeclaration: (node) => localTypes.enums.add(node.id.name),
+      TSTypeAliasDeclaration: (node) => scopeTable(node).aliases.set(node.id.name, node.typeAnnotation),
+      TSEnumDeclaration: (node) => scopeTable(node).enums.add(node.id.name),
       TSInterfaceDeclaration(node) {
-        localTypes.interfaces.add(node.id.name);
+        scopeTable(node).interfaces.add(node.id.name);
         checkMembers(node, node.body.body, isBooleanSignature, isPropertySignature);
       },
       TSTypeLiteral: (node) => checkMembers(node, node.members, isBooleanSignature, isPropertySignature),

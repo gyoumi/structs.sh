@@ -11,6 +11,7 @@ import { rules as prettierConfigRules } from 'eslint-config-prettier';
 import prettierPlugin from 'eslint-plugin-prettier';
 import vitestPlugin from '@vitest/eslint-plugin';
 
+import { STRICT_STATE_MACHINE_FILES } from '../scripts/check-exhaustive-deps-disables.mjs';
 import { inScope, kindOf } from '../scripts/check-file-sizes.mjs';
 import conciseUiCopy from '../scripts/lint-concise-ui-copy.mjs';
 import oneStageValue, { noExhaustiveDepsDisable } from '../scripts/lint-one-stage-value.mjs';
@@ -252,15 +253,6 @@ const uiWidgetRoleConfig = defineConfig([
     },
   },
 ]);
-
-const STRICT_STATE_MACHINE_FILES = [
-  'src/crumbs/**/*.{ts,tsx}',
-  'src/landing/**/*.{ts,tsx}',
-  'src/visualiser/**/*.{ts,tsx}',
-  'src/ui/**/*.{ts,tsx}',
-  'src/Services/debugger/**/*.{ts,tsx}',
-  'src/Services/crumbs/**/*.{ts,tsx}',
-];
 
 const stateMachineConfig = defineConfig([
   {

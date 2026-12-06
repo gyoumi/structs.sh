@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { RuleTester } from 'eslint';
+import { Linter, RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
 
 RuleTester.describe = describe;
@@ -33,6 +33,10 @@ const noExhaustiveDepsValid = [
     name: 'noExhaustiveDepsDisable: /* eslint-disable-next-line no-console -- keep react-hooks/exhaustive-deps active */ (rule name only in -- explanation) must pass with 0 errors',
     code: lines('/* eslint-disable-next-line no-console -- keep react-hooks/exhaustive-deps active */', "console.log('ok');"),
   },
+  {
+    name: 'noExhaustiveDepsDisable: specific unrelated disable // eslint-disable-next-line no-console -- temporary must pass with 0 errors',
+    code: lines('// eslint-disable-next-line no-console -- temporary', 'const x = 1;'),
+  },
 ];
 
 const noExhaustiveDepsInvalid = [
@@ -49,6 +53,26 @@ const noExhaustiveDepsInvalid = [
   {
     name: 'noExhaustiveDepsDisable: // eslint-disable-line react-hooks/exhaustive-deps trailing line directive must report noExhaustiveDepsDisable',
     code: 'const x = 1; // eslint-disable-line react-hooks/exhaustive-deps',
+    errors: [{ messageId: 'noExhaustiveDepsDisable' }],
+  },
+  {
+    name: 'noExhaustiveDepsDisable: blanket /* eslint-disable */ without rule list disables exhaustive-deps and must report noExhaustiveDepsDisable',
+    code: lines('/* eslint-disable */', 'const x = 1;'),
+    errors: [{ messageId: 'noExhaustiveDepsDisable' }],
+  },
+  {
+    name: 'noExhaustiveDepsDisable: blanket // eslint-disable-next-line without rule list disables exhaustive-deps and must report noExhaustiveDepsDisable',
+    code: lines('// eslint-disable-next-line', 'const x = 1;'),
+    errors: [{ messageId: 'noExhaustiveDepsDisable' }],
+  },
+  {
+    name: 'noExhaustiveDepsDisable: blanket // eslint-disable-next-line -- temporary (only description, no rule list) must report noExhaustiveDepsDisable',
+    code: lines('// eslint-disable-next-line -- temporary', 'const x = 1;'),
+    errors: [{ messageId: 'noExhaustiveDepsDisable' }],
+  },
+  {
+    name: 'noExhaustiveDepsDisable: blanket // eslint-disable-line without rule list must report noExhaustiveDepsDisable',
+    code: 'const x = 1; // eslint-disable-line',
     errors: [{ messageId: 'noExhaustiveDepsDisable' }],
   },
 ];
@@ -75,6 +99,25 @@ const flatStageEdgeValid = [
       'interface Props { state: EditorState; className?: string; onSave?: () => void; }',
     ),
   },
+  {
+    name: 'flatStageWithNullables: outer discriminated-union object alias DialogState must NOT be poisoned by unrelated inner function string-literal alias',
+    code: lines(
+      "type DialogState = { status: 'closed' } | { status: 'open'; draft: string };",
+      'interface DialogProps { state: DialogState; className?: string; onClose?: () => void; }',
+      "function helper() { type DialogState = 'closed' | 'open'; return null; }",
+    ),
+  },
+  {
+    name: 'flatStageWithNullables: inner object-union alias FetchState genuinely shadowing outer scalar alias inside helper() must pass with 0 errors',
+    code: lines(
+      "type FetchState = 'idle' | 'ready';",
+      'function helper() {',
+      "  type FetchState = { status: 'idle' } | { status: 'ready'; data: string };",
+      '  interface Props { state: FetchState; className?: string; onClose?: () => void; }',
+      '  return null as unknown as Props;',
+      '}',
+    ),
+  },
 ];
 
 const flatStageEdgeInvalid = [
@@ -83,6 +126,27 @@ const flatStageEdgeInvalid = [
     code: lines(
       "type FetchState = 'idle' | 'loading' | 'done';",
       'interface Bad { state: FetchState; data?: string; error?: string; }',
+    ),
+    errors: [{ messageId: 'flatStageWithNullables' }],
+  },
+  {
+    name: 'flatStageWithNullables: outer scalar alias FetchState must NOT be shadowed by unrelated inner function alias type FetchState = string',
+    code: lines(
+      "type FetchState = 'idle' | 'ready';",
+      'interface Bad { state: FetchState; data?: string; error?: string; }',
+      'function helper() { type FetchState = string; return null; }',
+    ),
+    errors: [{ messageId: 'flatStageWithNullables' }],
+  },
+  {
+    name: 'flatStageWithNullables: inner scalar alias FetchState genuinely shadowing outer object-union alias inside helper() must report flatStageWithNullables',
+    code: lines(
+      "type FetchState = { status: 'idle' } | { status: 'ready'; data: string };",
+      'function helper() {',
+      "  type FetchState = 'idle' | 'ready';",
+      '  interface Bad { state: FetchState; data?: string; error?: string; }',
+      '  return null as unknown as Bad;',
+      '}',
     ),
     errors: [{ messageId: 'flatStageWithNullables' }],
   },
@@ -225,15 +289,16 @@ const ruleTester = new RuleTester({
   linterOptions: { reportUnusedDisableDirectives: 'off' },
 });
 
-const noopRule = { create: () => ({}) };
-const noExhaustiveDepsRuleTester = new RuleTester({
-  languageOptions: { parser: tseslint.parser },
-  linterOptions: { reportUnusedDisableDirectives: 'off' },
-  plugins: {
-    'react-hooks': { rules: { 'exhaustive-deps': noopRule } },
-    structs: { rules: { 'one-stage-value': noopRule } },
-  },
-});
+const guardLinter = new Linter();
+const guardConfig = noExhaustiveDepsDisable
+  ? [
+      {
+        languageOptions: { parser: tseslint.parser },
+        plugins: { structs: { rules: { 'no-exhaustive-deps-disable': noExhaustiveDepsDisable } } },
+        rules: { 'structs/no-exhaustive-deps-disable': 'error' },
+      },
+    ]
+  : [];
 
 if (loadError || !oneStageValue) {
   describe('one-stage-value (edge regressions)', () => {
@@ -263,8 +328,31 @@ if (loadError || !noExhaustiveDepsDisable) {
     }
   });
 } else {
-  noExhaustiveDepsRuleTester.run('no-exhaustive-deps-disable (edge regressions)', noExhaustiveDepsDisable, {
-    valid: noExhaustiveDepsValid,
-    invalid: noExhaustiveDepsInvalid,
+  describe('no-exhaustive-deps-disable (edge regressions)', () => {
+    for (const { name, code } of noExhaustiveDepsValid) {
+      it(name, () => {
+        const messages = guardLinter.verify(code, guardConfig, { allowInlineConfig: false });
+        assert.equal(
+          messages.length,
+          0,
+          `${name}\n  expected 0 messages, got ${messages.length}: ${JSON.stringify(messages)}`,
+        );
+      });
+    }
+    for (const { name, code, errors } of noExhaustiveDepsInvalid) {
+      it(name, () => {
+        const messages = guardLinter.verify(code, guardConfig, { allowInlineConfig: false });
+        assert.equal(
+          messages.length,
+          errors.length,
+          `${name}\n  expected ${errors.length} error(s), got ${messages.length}: ${JSON.stringify(messages)}`,
+        );
+        assert.deepEqual(
+          messages.map((message) => ({ messageId: message.messageId })),
+          errors,
+          `${name}\n  expected messageIds ${JSON.stringify(errors)}, got ${JSON.stringify(messages)}`,
+        );
+      });
+    }
   });
 }
