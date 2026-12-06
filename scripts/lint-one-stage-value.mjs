@@ -2,18 +2,24 @@ const NULLISH = new Set(['TSUndefinedKeyword', 'TSNullKeyword']);
 const STAGE_KEY = /^(stage|status|phase|state)$/i;
 const UNRESOLVED_STAGE_TYPE = /(?:Stage|Status|Phase)$/i;
 const ESLINT_DISABLE_DIRECTIVE = /^\s*eslint-disable(?:-next-line|-line)?(?:\s+([\s\S]*))?$/;
+const ESLINT_INLINE_CONFIG = /^\s*eslint\s+([\s\S]*)$/;
+const INLINE_RULE_OFF =
+  /(?:^|[,{])\s*['"]?(react-hooks\/exhaustive-deps|[^'",\s:]+\/no-exhaustive-deps-disable)['"]?\s*:\s*(?:\[\s*)?(?:['"]?off['"]?|0)(?=\s*(?:[,\]}]|$))/i;
 const NO_EXHAUSTIVE_DEPS_MSG =
   'Do not suppress react-hooks/exhaustive-deps (or use a blanket eslint-disable); model the lifecycle explicitly with a state machine instead.';
 
 function disablesExhaustiveDeps(commentValue) {
   const match = ESLINT_DISABLE_DIRECTIVE.exec(commentValue);
-  if (!match) return false;
-  const rulesPart = (match[1] ?? '').split(/(?:^|\s)--(?:\s|$)/)[0].trim();
-  if (!rulesPart) return true;
-  return rulesPart.split(',').some((rule) => {
-    const name = rule.trim();
-    return name === 'react-hooks/exhaustive-deps' || name.endsWith('/no-exhaustive-deps-disable');
-  });
+  if (match) {
+    const rulesPart = (match[1] ?? '').split(/(?:^|\s)--(?:\s|$)/)[0].trim();
+    if (!rulesPart) return true;
+    return rulesPart.split(',').some((rule) => {
+      const name = rule.trim();
+      return name === 'react-hooks/exhaustive-deps' || name.endsWith('/no-exhaustive-deps-disable');
+    });
+  }
+  const configMatch = ESLINT_INLINE_CONFIG.exec(commentValue);
+  return Boolean(configMatch && INLINE_RULE_OFF.test(configMatch[1]));
 }
 
 function unwrapType(type) {
@@ -46,10 +52,42 @@ function isStringLiteralType(type) {
   return unwrapped?.type === 'TSLiteralType' && unwrapped.literal?.type === 'Literal' && typeof unwrapped.literal.value === 'string';
 }
 
-function typeRefName(typeName) {
-  if (typeName?.type === 'Identifier') return typeName.name;
-  if (typeName?.type === 'TSQualifiedName') return typeName.right?.name;
-  return undefined;
+function qualifiedNames(typeName) {
+  if (typeName?.type === 'Identifier') return [typeName.name];
+  if (typeName?.type === 'TSQualifiedName') {
+    const left = qualifiedNames(typeName.left);
+    return left && typeName.right?.type === 'Identifier' ? [...left, typeName.right.name] : null;
+  }
+  return null;
+}
+
+function resolveInTable(name, table, scope, typesByScope, seen) {
+  if (!table) return undefined;
+  if (table.enums.has(name)) return true;
+  if (table.interfaces.has(name)) return false;
+  if (!table.aliases.has(name)) return undefined;
+  const target = table.aliases.get(name);
+  if (seen.has(target)) return false;
+  seen.add(target);
+  return isStageTypeNode(target, scope, typesByScope, seen);
+}
+
+function findNamespaceBlocks(segments, scope, typesByScope) {
+  let bodies = null;
+  for (let cur = scope; cur && !bodies; cur = enclosingNode(cur, SCOPES)) {
+    bodies = typesByScope.get(cur)?.namespaces.get(segments[0]) ?? null;
+  }
+  if (!bodies) return null;
+  for (let i = 1; i < segments.length - 1; i += 1) {
+    const seg = segments[i];
+    bodies = bodies.flatMap((body) =>
+      body.type === 'TSModuleBlock'
+        ? (typesByScope.get(body)?.namespaces.get(seg) ?? [])
+        : body.type === 'TSModuleDeclaration' && body.id?.name === seg && body.body ? [body.body] : [],
+    );
+    if (bodies.length === 0) return [];
+  }
+  return bodies.filter((body) => body.type === 'TSModuleBlock');
 }
 
 function isStageTypeNode(type, scope, typesByScope, seen = new Set()) {
@@ -57,78 +95,40 @@ function isStageTypeNode(type, scope, typesByScope, seen = new Set()) {
   if (!unwrapped) return false;
   if (unwrapped.type === 'TSUnionType') return unwrapped.types.length >= 2 && unwrapped.types.every(isStringLiteralType);
   if (unwrapped.type !== 'TSTypeReference') return false;
-  const name = typeRefName(unwrapped.typeName);
-  if (!name) return false;
-  for (let cur = scope; cur; cur = enclosingNode(cur, SCOPES)) {
-    const table = typesByScope.get(cur);
-    if (table?.enums.has(name)) return true;
-    if (table?.interfaces.has(name)) return false;
-    if (table?.aliases.has(name)) {
-      const target = table.aliases.get(name);
-      if (seen.has(target)) return false;
-      seen.add(target);
-      return isStageTypeNode(target, cur, typesByScope, seen);
+  const segments = qualifiedNames(unwrapped.typeName);
+  if (!segments) return false;
+  if (segments.length === 1) {
+    for (let cur = scope; cur; cur = enclosingNode(cur, SCOPES)) {
+      const found = resolveInTable(segments[0], typesByScope.get(cur), cur, typesByScope, seen);
+      if (found !== undefined) return found;
     }
+    return UNRESOLVED_STAGE_TYPE.test(segments[0]);
   }
-  return UNRESOLVED_STAGE_TYPE.test(name);
+  const blocks = findNamespaceBlocks(segments, scope, typesByScope);
+  if (blocks === null) return UNRESOLVED_STAGE_TYPE.test(segments.at(-1));
+  for (const block of blocks) {
+    const found = resolveInTable(segments.at(-1), typesByScope.get(block), block, typesByScope, seen);
+    if (found !== undefined) return found;
+  }
+  return false;
 }
 
 const isBooleanType = (annotation) => isBooleanTypeNode(annotation?.typeAnnotation);
-
 const isBooleanLiteral = (node) => node?.type === 'Literal' && typeof node.value === 'boolean';
-
-const isNullishInit = (node) =>
-  (node?.type === 'Literal' && node.value === null) || (node?.type === 'Identifier' && node.name === 'undefined');
-
-function keyName(key, sourceCode) {
-  if (key.type === 'Identifier' || key.type === 'PrivateIdentifier') return key.name;
-  if (key.type === 'Literal') return String(key.value);
-  return sourceCode.getText(key);
-}
-
+const isNullishInit = (node) => (node?.type === 'Literal' && node.value === null) || (node?.type === 'Identifier' && node.name === 'undefined');
+const keyName = (key, sourceCode) => (key.type === 'Identifier' || key.type === 'PrivateIdentifier' ? key.name : key.type === 'Literal' ? String(key.value) : sourceCode.getText(key));
 const isPropertySignature = (member) => member.type === 'TSPropertySignature';
 const isClassProperty = (member) => member.type === 'PropertyDefinition' || member.type === 'TSAbstractPropertyDefinition';
-
 const isBooleanSignature = (member) => isPropertySignature(member) && isBooleanType(member.typeAnnotation);
-
-function isBooleanClassProperty(member) {
-  if (!isClassProperty(member)) return false;
-  return member.typeAnnotation ? isBooleanType(member.typeAnnotation) : isBooleanLiteral(member.value);
-}
-
-function isNullableOrOptionalMember(member) {
-  if (member.optional === true) return true;
-  if (member.typeAnnotation) return isNullableTypeNode(member.typeAnnotation.typeAnnotation);
-  return isClassProperty(member) && isNullishInit(member.value);
-}
-
-const isBooleanDeclarator = (declarator) =>
-  declarator.id.type === 'Identifier' && (isBooleanType(declarator.id.typeAnnotation) || isBooleanLiteral(declarator.init));
-
+const isBooleanClassProperty = (member) => isClassProperty(member) && (member.typeAnnotation ? isBooleanType(member.typeAnnotation) : isBooleanLiteral(member.value));
+const isNullableOrOptionalMember = (member) => member.optional === true || (member.typeAnnotation ? isNullableTypeNode(member.typeAnnotation.typeAnnotation) : isClassProperty(member) && isNullishInit(member.value));
+const isBooleanDeclarator = (declarator) => declarator.id.type === 'Identifier' && (isBooleanType(declarator.id.typeAnnotation) || isBooleanLiteral(declarator.init));
 const BOOLEAN_HOOKS = new Set(['useState', 'useRef']);
-
-function hookName(callee) {
-  if (callee.type === 'Identifier') return callee.name;
-  if (callee.type === 'MemberExpression' && !callee.computed && callee.object.type === 'Identifier' && callee.object.name === 'React') return callee.property.name;
-  return undefined;
-}
-
-function isSyncFunction(node) {
-  return (node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression') && !node.async;
-}
-
-function returnsBoolean(node) {
-  if (!isSyncFunction(node)) return false;
-  if (node.returnType) return isBooleanType(node.returnType);
-  return node.expression && isBooleanLiteral(node.body);
-}
-
-function returnsNullable(node) {
-  if (!isSyncFunction(node)) return false;
-  if (node.returnType) return isNullableTypeNode(node.returnType.typeAnnotation);
-  if (node.body?.type !== 'BlockStatement') return isNullishInit(node.body);
-  return node.body.body.some((stmt) => stmt.type === 'ReturnStatement' && isNullishInit(stmt.argument));
-}
+const hookName = (callee) => (callee.type === 'Identifier' ? callee.name : callee.type === 'MemberExpression' && !callee.computed && callee.object.type === 'Identifier' && callee.object.name === 'React' ? callee.property.name : undefined);
+const isSyncFunction = (node) => (node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression') && !node.async;
+const returnsBoolean = (node) => isSyncFunction(node) && (node.returnType ? isBooleanType(node.returnType) : node.expression && isBooleanLiteral(node.body));
+const returnsNullable = (node) =>
+  isSyncFunction(node) && (node.returnType ? isNullableTypeNode(node.returnType.typeAnnotation) : node.body?.type !== 'BlockStatement' ? isNullishInit(node.body) : node.body.body.some((stmt) => stmt.type === 'ReturnStatement' && isNullishInit(stmt.argument)));
 
 function isBooleanHookCall(init) {
   if (init?.type !== 'CallExpression' || !BOOLEAN_HOOKS.has(hookName(init.callee))) return false;
@@ -219,7 +219,7 @@ export default {
     const scopeTable = (node) => {
       const scope = enclosingNode(node, SCOPES);
       let table = typesByScope.get(scope);
-      if (!table) typesByScope.set(scope, (table = { aliases: new Map(), enums: new Set(), interfaces: new Set() }));
+      if (!table) typesByScope.set(scope, (table = { aliases: new Map(), enums: new Set(), interfaces: new Set(), namespaces: new Map() }));
       return table;
     };
     const flatStageCandidates = [];
@@ -247,6 +247,13 @@ export default {
     return {
       TSTypeAliasDeclaration: (node) => scopeTable(node).aliases.set(node.id.name, node.typeAnnotation),
       TSEnumDeclaration: (node) => scopeTable(node).enums.add(node.id.name),
+      TSModuleDeclaration(node) {
+        if (node.id?.type !== 'Identifier' || !node.body) return;
+        const { namespaces } = scopeTable(node);
+        const bodies = namespaces.get(node.id.name) ?? [];
+        bodies.push(node.body);
+        namespaces.set(node.id.name, bodies);
+      },
       TSInterfaceDeclaration(node) {
         scopeTable(node).interfaces.add(node.id.name);
         checkMembers(node, node.body.body, isBooleanSignature, isPropertySignature);

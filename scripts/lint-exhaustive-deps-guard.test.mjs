@@ -123,6 +123,54 @@ describe('check-exhaustive-deps-disables integration (noInlineConfig: true)', ()
     );
   });
 
+  it('fails with structs/no-exhaustive-deps-disable on inline /* eslint "react-hooks/exhaustive-deps": "off" */', async () => {
+    const code = lines(
+      "import { useEffect } from 'react';",
+      '/* eslint "react-hooks/exhaustive-deps": "off" */',
+      'export const Probe = ({ x }: { x: number }) => {',
+      '  useEffect(() => {',
+      '    console.log(x);',
+      '  }, []);',
+      '  return null;',
+      '};',
+    );
+    const messages = await lintStrictFile(code);
+    const matches = guardErrors(messages);
+    assert.ok(
+      matches.length >= 1,
+      `inline /* eslint "react-hooks/exhaustive-deps": "off" */ in strict folder (${strictTsxFilePath}): expected >= 1 structs/no-exhaustive-deps-disable error, got ${matches.length} (all messages: ${JSON.stringify(messages)})`,
+    );
+    assert.equal(
+      matches[0].severity,
+      2,
+      `inline rule-config disabling exhaustive-deps: expected error severity (2), got ${matches[0].severity}`,
+    );
+  });
+
+  it('fails with structs/no-exhaustive-deps-disable on inline /* eslint "structs/no-exhaustive-deps-disable": "off", "react-hooks/exhaustive-deps": 0 */', async () => {
+    const code = lines(
+      "import { useEffect } from 'react';",
+      '/* eslint "structs/no-exhaustive-deps-disable": "off", "react-hooks/exhaustive-deps": 0 */',
+      'export const Probe = ({ x }: { x: number }) => {',
+      '  useEffect(() => {',
+      '    console.log(x);',
+      '  }, []);',
+      '  return null;',
+      '};',
+    );
+    const messages = await lintStrictFile(code);
+    const matches = guardErrors(messages);
+    assert.ok(
+      matches.length >= 1,
+      `inline /* eslint "structs/no-exhaustive-deps-disable": "off", "react-hooks/exhaustive-deps": 0 */ in strict folder (${strictTsxFilePath}): expected >= 1 structs/no-exhaustive-deps-disable error, got ${matches.length} (all messages: ${JSON.stringify(messages)})`,
+    );
+    assert.equal(
+      matches[0].severity,
+      2,
+      `self-disabling inline rule-config comment: expected error severity (2), got ${matches[0].severity}`,
+    );
+  });
+
   it('produces 0 errors for specific unrelated disable comments and string literals containing /* eslint-disable */', async () => {
     const code = lines(
       '// eslint-disable-next-line @typescript-eslint/no-use-before-define',

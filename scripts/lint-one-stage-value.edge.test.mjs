@@ -37,6 +37,14 @@ const noExhaustiveDepsValid = [
     name: 'noExhaustiveDepsDisable: specific unrelated disable // eslint-disable-next-line no-console -- temporary must pass with 0 errors',
     code: lines('// eslint-disable-next-line no-console -- temporary', 'const x = 1;'),
   },
+  {
+    name: 'noExhaustiveDepsDisable: inline /* eslint "react-hooks/exhaustive-deps": "error" */ enabling the rule must pass with 0 errors',
+    code: lines('/* eslint "react-hooks/exhaustive-deps": "error" */', 'const x = 1;'),
+  },
+  {
+    name: 'noExhaustiveDepsDisable: inline /* eslint "no-console": "off" */ disabling an unrelated rule must pass with 0 errors',
+    code: lines('/* eslint "no-console": "off" */', "console.log('ok');"),
+  },
 ];
 
 const noExhaustiveDepsInvalid = [
@@ -73,6 +81,26 @@ const noExhaustiveDepsInvalid = [
   {
     name: 'noExhaustiveDepsDisable: blanket // eslint-disable-line without rule list must report noExhaustiveDepsDisable',
     code: 'const x = 1; // eslint-disable-line',
+    errors: [{ messageId: 'noExhaustiveDepsDisable' }],
+  },
+  {
+    name: 'noExhaustiveDepsDisable: inline /* eslint "react-hooks/exhaustive-deps": "off" */ rule-config comment must report noExhaustiveDepsDisable',
+    code: lines('/* eslint "react-hooks/exhaustive-deps": "off" */', 'const x = 1;'),
+    errors: [{ messageId: 'noExhaustiveDepsDisable' }],
+  },
+  {
+    name: 'noExhaustiveDepsDisable: inline /* eslint react-hooks/exhaustive-deps: 0 */ numeric-off rule-config comment must report noExhaustiveDepsDisable',
+    code: lines('/* eslint react-hooks/exhaustive-deps: 0 */', 'const x = 1;'),
+    errors: [{ messageId: 'noExhaustiveDepsDisable' }],
+  },
+  {
+    name: 'noExhaustiveDepsDisable: inline /* eslint "react-hooks/exhaustive-deps": ["off"] */ array-off rule-config comment must report noExhaustiveDepsDisable',
+    code: lines('/* eslint "react-hooks/exhaustive-deps": ["off"] */', 'const x = 1;'),
+    errors: [{ messageId: 'noExhaustiveDepsDisable' }],
+  },
+  {
+    name: 'noExhaustiveDepsDisable: inline /* eslint "structs/no-exhaustive-deps-disable": "off", "react-hooks/exhaustive-deps": 0 */ must report noExhaustiveDepsDisable',
+    code: lines('/* eslint "structs/no-exhaustive-deps-disable": "off", "react-hooks/exhaustive-deps": 0 */', 'const x = 1;'),
     errors: [{ messageId: 'noExhaustiveDepsDisable' }],
   },
 ];
@@ -116,6 +144,21 @@ const flatStageEdgeValid = [
       '  interface Props { state: FetchState; className?: string; onClose?: () => void; }',
       '  return null as unknown as Props;',
       '}',
+    ),
+  },
+  {
+    name: 'flatStageWithNullables: qualified Flow.State resolves namespace object union (NOT outer type State = "a" | "b") and must pass with 0 errors',
+    code: lines(
+      "namespace Flow { export type State = { status: 'closed' } | { status: 'open'; draft: string }; }",
+      "type State = 'a' | 'b';",
+      'interface Props { state: Flow.State; className?: string; onClose?: () => void; }',
+    ),
+  },
+  {
+    name: 'flatStageWithNullables: imported unresolved qualified Api.DialogState (*State suffix) must pass with 0 errors',
+    code: lines(
+      "import type * as Api from './api';",
+      'interface Props { state: Api.DialogState; className?: string; onClose?: () => void; }',
     ),
   },
 ];
@@ -187,6 +230,32 @@ const flatStageEdgeInvalid = [
     code: lines(
       'interface Bad { state: LaterStage; data?: string; error?: string; }',
       "type LaterStage = 'idle' | 'ready';",
+    ),
+    errors: [{ messageId: 'flatStageWithNullables' }],
+  },
+  {
+    name: 'flatStageWithNullables: qualified Flow.Tag resolves namespace scalar union (NOT outer type Tag = string) and must report flatStageWithNullables',
+    code: lines(
+      "namespace Flow { export type Tag = 'idle' | 'ready'; }",
+      'type Tag = string;',
+      'interface Bad { status: Flow.Tag; data?: string; error?: string; }',
+    ),
+    errors: [{ messageId: 'flatStageWithNullables' }],
+  },
+  {
+    name: 'flatStageWithNullables: nested qualified Outer.Inner.Tag resolves nested namespace scalar union over outer type Tag = string and must report flatStageWithNullables',
+    code: lines(
+      "namespace Outer { export namespace Inner { export type Tag = 'a' | 'b'; } }",
+      'type Tag = string;',
+      'interface Bad { status: Outer.Inner.Tag; a?: number; b?: number; }',
+    ),
+    errors: [{ messageId: 'flatStageWithNullables' }],
+  },
+  {
+    name: 'flatStageWithNullables: imported unresolved qualified Api.LoadStatus (*Status suffix) + 2 optional fields must report flatStageWithNullables',
+    code: lines(
+      "import type * as Api from './api';",
+      'interface Bad { status: Api.LoadStatus; data?: string; error?: string; }',
     ),
     errors: [{ messageId: 'flatStageWithNullables' }],
   },

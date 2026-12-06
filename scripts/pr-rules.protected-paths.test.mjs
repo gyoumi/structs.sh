@@ -251,6 +251,7 @@ describe('protected-paths', () => {
     { path: 'scripts/lint-visualiser-rules.mjs', what: 'the visualiser ESLint rules' },
     { path: 'scripts/lint-css.mjs', what: 'the CSS lint script' },
     { path: 'scripts/check-workflows.mjs', what: 'the workflow SHA-pinning check script' },
+    { path: 'scripts/check-exhaustive-deps-disables.mjs', what: 'the exhaustive-deps disable-directive check script' },
   ];
   for (const { path, what } of lintFiles) {
     for (const status of ['M', 'A']) {
