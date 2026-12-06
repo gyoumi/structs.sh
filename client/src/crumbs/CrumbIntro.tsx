@@ -43,6 +43,7 @@ const introFor = (crumb: Crumb): Intro => {
         lede: 'Swap the numbers so a plain BST passes fewer nodes than an AVL tree when both insert them in order.',
         rule: 'Score the gap. Only nodes passed on the way down count, not rotations.',
       };
+    case 'quicksort-most-comparisons':
     default:
       return {
         title: 'Make quicksort sweat',

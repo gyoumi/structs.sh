@@ -11,9 +11,10 @@ import { rules as prettierConfigRules } from 'eslint-config-prettier';
 import prettierPlugin from 'eslint-plugin-prettier';
 import vitestPlugin from '@vitest/eslint-plugin';
 
+import { STRICT_STATE_MACHINE_FILES } from '../scripts/check-exhaustive-deps-disables.mjs';
 import { inScope, kindOf } from '../scripts/check-file-sizes.mjs';
 import conciseUiCopy from '../scripts/lint-concise-ui-copy.mjs';
-import oneStageValue from '../scripts/lint-one-stage-value.mjs';
+import oneStageValue, { noExhaustiveDepsDisable } from '../scripts/lint-one-stage-value.mjs';
 import { noTopicSlugBranch, noVisualiserDurationConstants } from '../scripts/lint-visualiser-rules.mjs';
 import { retiredNames, studentFreeIdentifier } from '../scripts/retired-names.mjs';
 
@@ -84,6 +85,7 @@ const structsPlugin = {
     'one-stage-value': oneStageValue,
     'no-topic-slug-branch': noTopicSlugBranch,
     'no-visualiser-duration-constants': noVisualiserDurationConstants,
+    'no-exhaustive-deps-disable': noExhaustiveDepsDisable,
     'no-hardcoded-colour': {
       meta: {
         type: 'suggestion',
@@ -252,6 +254,29 @@ const uiWidgetRoleConfig = defineConfig([
   },
 ]);
 
+const stateMachineConfig = defineConfig([
+  {
+    name: 'structs/explicit-state-machines',
+    files: STRICT_STATE_MACHINE_FILES,
+    ignores: ['**/*.test.{ts,tsx}'],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    plugins: {
+      structs: structsPlugin,
+      '@typescript-eslint': tsPlugin,
+    },
+    rules: {
+      'structs/one-stage-value': ['error', { checkMultipleNullableStates: true }],
+      'structs/no-exhaustive-deps-disable': 'error',
+      '@typescript-eslint/switch-exhaustiveness-check': ['error', { considerDefaultExhaustiveForUnions: false }],
+    },
+  },
+]);
+
 export default defineConfig([
   includeIgnoreFile(gitignorePath),
   ...jsConfig,
@@ -263,4 +288,5 @@ export default defineConfig([
   ...copyConfig,
   ...debuggerConfig,
   ...uiWidgetRoleConfig,
+  ...stateMachineConfig,
 ]);

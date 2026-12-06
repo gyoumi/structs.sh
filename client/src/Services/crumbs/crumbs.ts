@@ -178,6 +178,10 @@ const wireRequest = (crumb: EvalCrumbInstance, input: number[] | ListOperation[]
       const { template, values, fixed, targetPasses } = crumb;
       return { template, values, fixed, targetPasses, arrangement: input };
     }
+    case 'quicksort-most-comparisons':
+    case 'insertion-beats-merge':
+    case 'avl-most-rotations':
+    case 'upset-bst-beats-avl':
     default: {
       const { template, values, fixed } = crumb;
       return { template, values, fixed, arrangement: input };
