@@ -100,8 +100,11 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
         return { strategy: 'chaining', chains: copyChains(table.chains) };
       case 'linear':
         return copySlots(table.slots);
-      default:
+      case 'quadratic':
+      case 'double':
         return { strategy: table.strategy, slots: copySlots(table.slots) };
+      default:
+        return table satisfies never;
     }
   }
 

@@ -55,7 +55,6 @@ export const INITIAL_VISUAL_STATE: TableVisualState = {
   lastProbed: { status: 'none' },
 };
 
-/** Pointer visibility, slot, and semantic role for one hash-table step. */
 export const pointerForStep = (step: HashStep): PointerState => {
   switch (step.kind) {
     case 'computeHash':
@@ -76,13 +75,11 @@ export const pointerForStep = (step: HashStep): PointerState => {
   }
 };
 
-/** Remembered DEL reuse target while an insert probes past its first tombstone. */
 export const targetForStep = (step: HashStep): TargetState =>
   step.kind === 'probe' && step.firstTombstone !== null && step.firstTombstone !== step.index
     ? { status: 'remembered', index: step.firstTombstone }
     : { status: 'none' };
 
-/** Semantic role rendered in bucket `index` for `state`. */
 export const slotRoleAt = (state: TableVisualState, index: number): SlotVisualRole => {
   if (state.pointer.status === 'shown' && state.pointer.index === index) {
     return { kind: 'active', role: state.pointer.role };
@@ -93,7 +90,6 @@ export const slotRoleAt = (state: TableVisualState, index: number): SlotVisualRo
   return { kind: 'idle' };
 };
 
-/** Animation transition for the table-level probe pointer between two states. */
 export const transitionPointer = (prev: PointerState, next: PointerState): PointerTransition => {
   switch (prev.status) {
     case 'hidden': {
@@ -132,7 +128,6 @@ export const transitionPointer = (prev: PointerState, next: PointerState): Point
   }
 };
 
-/** Whether this probe moved the pointer back toward the left end of the row. */
 const isWrapProbe = (prev: TableVisualState, step: HashStep): boolean =>
   step.kind === 'probe' && prev.pointer.status === 'shown' && step.index < prev.pointer.index;
 
@@ -141,7 +136,6 @@ const transitionWrap = (prev: WrapState, next: WrapState): WrapTransition => {
   return next === 'shown' ? 'show' : 'hide';
 };
 
-/** Advances `TableVisualState` across one `HashStep` and computes exact element transitions. */
 export const advanceVisualState = (
   prev: TableVisualState,
   step: HashStep

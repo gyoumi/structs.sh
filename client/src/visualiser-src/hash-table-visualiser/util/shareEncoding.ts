@@ -4,7 +4,6 @@ export const HASH_TABLE_CAPACITY = 11;
 
 const DOUBLE_HASH_MODULUS = 7;
 
-/** A shared hash table: every bucket as it stands, every chain as it stands, or keys to insert in order. */
 export type ParsedHashTableShare =
   | { kind: 'slots'; slots: HashSlot[] }
   | { kind: 'probing'; strategy: Exclude<ProbingStrategy, 'linear'>; slots: HashSlot[] }
@@ -103,7 +102,6 @@ const decodeChains = (segment: string): ParsedHashTableShare | undefined => {
   return inHome ? { kind: 'chains', chains } : undefined;
 };
 
-/** Reads a shared URL segment back, or undefined when it is missing or malformed. */
 export const decodeHashTableShare = (
   segment: string | undefined
 ): ParsedHashTableShare | undefined => {
@@ -126,7 +124,6 @@ export const decodeHashTableShare = (
 
 const mod = (value: number, modulus: number): number => ((value % modulus) + modulus) % modulus;
 
-/** Bucket probe `i` looks at for `key` under `strategy`. */
 const probeIndex = (key: number, i: number, strategy: ProbingStrategy): number => {
   const home = mod(key, HASH_TABLE_CAPACITY);
   switch (strategy) {
@@ -143,7 +140,6 @@ const probeIndex = (key: number, i: number, strategy: ProbingStrategy): number =
   }
 };
 
-/** Whether `strategy`'s probes for the key in bucket `index` reach it without passing an empty bucket. */
 const isReachable = (
   slots: readonly HashSlot[],
   key: number,
@@ -172,7 +168,3 @@ export const isValidProbingSlots = (
     return isReachable(slots, slot.key, index, strategy);
   });
 };
-
-/** Whether `slots` has distinct occupied keys that linear probing can each reach from `key % 11`. */
-export const isValidLinearProbingSlots = (slots: readonly HashSlot[]): boolean =>
-  isValidProbingSlots(slots, 'linear');

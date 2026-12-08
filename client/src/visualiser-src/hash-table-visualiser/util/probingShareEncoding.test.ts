@@ -3,7 +3,6 @@ import type { HashSlot, ProbingStrategy } from '@/Services/challenges/hashTableT
 import {
   decodeHashTableShare,
   encodeHashTableSlots,
-  isValidLinearProbingSlots,
   isValidProbingSlots,
   type ParsedHashTableShare,
 } from './shareEncoding';
@@ -268,13 +267,4 @@ describe('isValidProbingSlots', () => {
       });
     }
   );
-
-  it('isValidLinearProbingSlots agrees with isValidProbingSlots(slots, "linear")', () => {
-    VALIDITY.forEach(({ label, slots, want }) =>
-      expect(
-        isValidLinearProbingSlots(slots),
-        `isValidLinearProbingSlots(${pictureOf(slots)}) (${label})`
-      ).toBe(want.linear)
-    );
-  });
 });
