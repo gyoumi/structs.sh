@@ -268,7 +268,7 @@
 
 .playColumn {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(11rem, 1fr) minmax(0, auto);
   column-gap: 1rem;
   align-items: start;
   min-width: 0;
@@ -370,11 +370,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.7rem;
+  min-width: 0;
   margin-top: 0.9rem;
 }
 
 .page .keys {
   justify-self: end;
+  min-width: 0;
   max-width: 100%;
   margin-top: 0.9rem;
   font-size: 0.83rem;

@@ -149,6 +149,17 @@ export async function expectKeyboardControlsCollapsed(ui: CrumbsLocators, contex
   await summary.click();
   await expect(details, `${context}: clicking "Keyboard controls" should open its <details>`).toHaveJSProperty('open', true);
   await expect(help, `${context}: after opening Keyboard controls, the keyboard help (/Enter or Space/i) should be visible`).toBeVisible();
+  const helpBox = await boxOf(help, `${context}, expanded Keyboard controls help`);
+  const viewportWidth = ui.page.viewportSize()?.width ?? (await ui.page.evaluate(() => document.documentElement.clientWidth));
+  expect(
+    helpBox.left >= 0 && helpBox.right <= viewportWidth + 1,
+    `${context}: expanded Keyboard controls help ${showBox(helpBox)} should stay inside the ${viewportWidth}px viewport without clipping`,
+  ).toBe(true);
+  const helpWidth = helpBox.right - helpBox.left;
+  expect(
+    helpWidth,
+    `${context}: expanded Keyboard controls help ${showBox(helpBox)} should be wide enough to read (>= 180px, not squeezed beside .actions); got ${helpWidth.toFixed(1)}px`,
+  ).toBeGreaterThanOrEqual(180);
   await expectNoHorizontalOverflow(ui.page, `${context}, after opening Keyboard controls`);
 
   await summary.click();

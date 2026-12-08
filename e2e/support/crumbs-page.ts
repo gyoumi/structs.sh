@@ -432,6 +432,23 @@ export class CrumbsPage {
     return copied;
   }
 
+  /** Stubs clipboard copy to reject, clicks Share, and asserts the failure message appears. */
+  async failShareCopy(context: string): Promise<void> {
+    await this.page.evaluate(() => {
+      const rejectCopy = () => Promise.reject(new Error('denied'));
+      if (navigator.clipboard) {
+        Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, writable: true, value: rejectCopy });
+      } else {
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: rejectCopy } });
+      }
+    });
+    await this.ui.clickWhenReady(this.ui.button('Share'), `${context}: Share button`, 'triggering a clipboard failure');
+    await expect(
+      this.page.getByText(/couldn['’]?t copy/i),
+      `${context}: clicking Share when clipboard copy rejects should show the clipboard error notice (/couldn't copy/i)`,
+    ).toBeVisible();
+  }
+
   /** Asserts the current document has no horizontal overflow. */
   async expectNoHorizontalOverflow(context: string): Promise<void> {
     await expectNoHorizontalOverflow(this.page, context);

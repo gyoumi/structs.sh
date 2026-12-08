@@ -1,6 +1,6 @@
 import { test, expect } from '../support/test';
 import { CRUMBS_7, CRUMBS_12 } from '../support/crumbs-fixtures';
-import type { DatedCrumb } from '../support/crumbs-history';
+import { HISTORY_STORAGE_KEY, type DatedCrumb } from '../support/crumbs-history';
 
 // Rules, swapping, keyboard and layout checks. Running a try (playback,
 // stepping, scoring, tries and the share text) is in crumbs-run.spec.ts.
@@ -227,6 +227,28 @@ test.describe('crumbs game', () => {
       await crumbsPage.expectKeyboardControlsCollapsed(ctx);
       await crumbsPage.expectKeyboardControlsBesideActions(ctx);
       expect(await crumbsPage.eyebrowText(ctx), `${ctx}: the eyebrow line above Crumb rules`).toBe('Crumb #12 · Quicksort');
+    });
+  });
+
+  test.describe('just above the mobile breakpoint (540x800)', () => {
+    test.use({ viewport: { width: 540, height: 800 } });
+
+    test('Keyboard controls stay readable beside Run, Skip, Share and its clipboard error at 540x800', async ({
+      crumbsPage,
+      crumbsHistory,
+    }) => {
+      const dated: DatedCrumb = { ...CRUMBS_12.crumb, date: '2026-12-21' };
+      const tries = Array.from({ length: 3 }, () => ({ values: CRUMBS_12.start.values, score: CRUMBS_12.start.count }));
+      await crumbsHistory.serveOnly(dated);
+      await crumbsPage.open();
+      await crumbsHistory.writeSavedDays(HISTORY_STORAGE_KEY, [{ crumb: dated, tries, completed: true }]);
+      const ctx = `${CRUMBS_12.name} dated ${dated.date} at 540x800`;
+      await crumbsHistory.reload(ctx);
+
+      await crumbsPage.failShareCopy(ctx);
+      await crumbsPage.expectKeyboardControlsCollapsed(ctx);
+      await crumbsPage.expectKeyboardControlsBesideActions(ctx);
+      expect(await crumbsPage.eyebrowText(ctx), `${ctx}: the eyebrow line above Crumb rules`).toBe('Crumb #12 · 2026-12-21 · Quicksort');
     });
   });
 
