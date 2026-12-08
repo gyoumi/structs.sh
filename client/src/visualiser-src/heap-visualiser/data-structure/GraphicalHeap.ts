@@ -108,7 +108,7 @@ export default class GraphicalHeap extends GraphicalDataStructure {
     return { order: this._order, items: this.data };
   }
 
-  public emptyState(): HeapState {
+  public emptyVariantState(): HeapState {
     return { order: this._order, items: [] };
   }
 

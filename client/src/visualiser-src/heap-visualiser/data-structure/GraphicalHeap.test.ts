@@ -165,12 +165,12 @@ describe('GraphicalHeap state API', () => {
   );
 
   it.each([MAX_HEAP, MIN_HEAP, EMPTY_MAX, { order: 'min', items: [] } as HeapState])(
-    'emptyState() on the $order-heap $items is an empty heap of that order a fresh heap restores',
+    'emptyVariantState() on the $order-heap $items is an empty heap of that order a fresh heap restores',
     (state) => {
       const heap = new GraphicalHeap();
       heap.loadState(state);
-      const empty = heap.emptyState();
-      const label = `loadState(${show(state)}) then emptyState()`;
+      const empty = heap.emptyVariantState();
+      const label = `loadState(${show(state)}) then emptyVariantState()`;
       expect(empty, `${label}: the order kept, no keys`).toEqual({ order: state.order, items: [] });
       expect(stateOf(heap), `${label}: the heap itself should be unchanged`).toEqual(state);
       resetCanvases();

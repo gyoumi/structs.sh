@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-/** How the page header fits the viewport, from `HeaderVariantPicker.headerLayout`. */
-export interface HeaderLayout {
+/** How the page header fits the viewport, from `HeaderVariantPicker.layout`. */
+export interface HeaderPickerLayout {
   headerOverflowPx: number;
   pageOverflowPx: number;
   pickerRight: number;
@@ -11,7 +11,7 @@ export interface HeaderLayout {
   pickerOverflowPx: number;
 }
 
-/** Where real Tab presses from the brand link go in the page header, from `HeaderVariantPicker.headerTabOrder`. */
+/** Where real Tab presses from the brand link go in the page header, from `HeaderVariantPicker.tabOrder`. */
 export interface HeaderTabOrder {
   /** The label of each header control Tab focused, in order, starting with the brand link. */
   labels: string[];
@@ -52,7 +52,7 @@ export class HeaderVariantPicker {
     const radios = this.optionNames.map((name) => `"${name}"`).join(' and ');
     await expect(
       this.picker,
-      `${context}: the page header (the <header> landmark) should show the shared variant picker: a radio group named "${this.pickerName}" with the radios ${radios}. Header pickers found: ${JSON.stringify(await this.headerPickers())}`,
+      `${context}: the page header (the <header> landmark) should show the shared variant picker: a radio group named "${this.pickerName}" with the radios ${radios}. Header pickers found: ${JSON.stringify(await this.pickers())}`,
     ).toBeVisible();
   }
 
@@ -88,13 +88,13 @@ export class HeaderVariantPicker {
    * header elements whose right edge passes the viewport, as `tag.class "text" right=…`. Also how far the
    * picker's radios stick out of the picker.
    */
-  async headerLayout(context: string): Promise<HeaderLayout> {
+  async layout(context: string): Promise<HeaderPickerLayout> {
     await this.expectPicker(context);
     for (const name of this.optionNames) {
       await expect(this.radio(name), `${context}: the "${this.pickerName}" picker's "${name}" radio should be visible`).toBeVisible();
     }
     const picker = await this.picker.elementHandle();
-    return this.header.evaluate((header, pickerEl): HeaderLayout => {
+    return this.header.evaluate((header, pickerEl): HeaderPickerLayout => {
       const viewportWidth = window.innerWidth;
       const right = header.getBoundingClientRect().right;
       const page = document.documentElement;
@@ -128,7 +128,7 @@ export class HeaderVariantPicker {
   }
 
   /** The focused element's label and box when it's inside the page header, or null when focus is outside it. */
-  private async focusedControl(): Promise<FocusedControl | null> {
+  private async readFocusedControl(): Promise<FocusedControl | null> {
     return this.header.evaluate((header): FocusedControl | null => {
       const active = document.activeElement;
       if (!(active instanceof HTMLElement) || !header.contains(active)) return null;
@@ -139,14 +139,14 @@ export class HeaderVariantPicker {
   }
 
   /** The label of the focused header control, or null when focus is outside the header (dropped to <body>, say). */
-  async focusedHeaderControl(): Promise<string | null> {
-    return (await this.focusedControl())?.label ?? null;
+  async focusedControl(): Promise<string | null> {
+    return (await this.readFocusedControl())?.label ?? null;
   }
 
   private async focusBrand(context: string): Promise<FocusedControl> {
     await expect(this.brand, `${context}: the page header should show the "${BRAND_NAME}" link`).toBeVisible();
     await this.brand.focus();
-    const focused = await this.focusedControl();
+    const focused = await this.readFocusedControl();
     if (!focused) throw new Error(`${context}: focusing the "${BRAND_NAME}" link should put focus inside the page header, but it's outside`);
     return focused;
   }
@@ -155,13 +155,13 @@ export class HeaderVariantPicker {
    * Focuses the "structs.sh home" link and presses Tab (at most 25 times) until focus leaves the page header,
    * recording each control focused and each press that moved focus up to a row drawn above the one it left.
    */
-  async headerTabOrder(context: string): Promise<HeaderTabOrder> {
+  async tabOrder(context: string): Promise<HeaderTabOrder> {
     let prev = await this.focusBrand(context);
     const labels = [prev.label];
     const problems: string[] = [];
     for (let presses = 1; presses <= MAX_HEADER_TABS; presses++) {
       await this.page.keyboard.press('Tab');
-      const next = await this.focusedControl();
+      const next = await this.readFocusedControl();
       if (!next) return { labels, problems };
       labels.push(next.label);
       if (next.bottom <= prev.top + 2)
@@ -186,7 +186,7 @@ export class HeaderVariantPicker {
     for (let presses = 1; presses <= MAX_HEADER_TABS; presses++) {
       await this.page.keyboard.press('Tab');
       if (await onChecked()) return;
-      const focused = await this.focusedHeaderControl();
+      const focused = await this.focusedControl();
       if (focused === null)
         throw new Error(`${context}: Tab from "${BRAND_NAME}" left the page header without reaching the checked radio in "${this.pickerName}"; it focused ${JSON.stringify(labels)}`);
       labels.push(focused);
@@ -198,7 +198,7 @@ export class HeaderVariantPicker {
    * After a resize, waits for the picker to sit on the brand link's row (`inline`: its top above the brand's
    * bottom - 2px) or on a row below it (`below`: its top at or under the brand's bottom - 2px).
    */
-  async waitForPickerRow(position: 'inline' | 'below', context: string): Promise<void> {
+  async waitForRow(position: 'inline' | 'below', context: string): Promise<void> {
     await this.expectPicker(context);
     const where = position === 'below' ? `on a row below the "${BRAND_NAME}" link` : `on the "${BRAND_NAME}" link's row`;
     const row = async () => {
@@ -211,7 +211,7 @@ export class HeaderVariantPicker {
   }
 
   /** Each radio group or combobox in the page header, as `role "name"`: the variant pickers it shows. */
-  async headerPickers(): Promise<string[]> {
+  async pickers(): Promise<string[]> {
     const found: string[] = [];
     for (const role of ['radiogroup', 'combobox'] as const) {
       for (const picker of await this.header.getByRole(role).all()) {

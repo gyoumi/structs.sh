@@ -61,7 +61,7 @@ const Page = ({ topic, theme, children }: PageProps) => {
   return (
     <div className={styles.page} data-theme={theme}>
       <title>{`${topic.name} visualiser | structs.sh`}</title>
-      <VisualiserHeader topic={topic} variantSlot={setVariantSlot} />
+      <VisualiserHeader topic={topic} variantSlotRef={setVariantSlot} />
       {children(variantSlot)}
     </div>
   );

@@ -121,13 +121,13 @@ describe('VisualiserSession explicit playback sync', () => {
 
 const show = (value: unknown) => JSON.stringify(value);
 
-describe('emptyState() on a visualiser that keeps no variant (Linked Lists)', () => {
+describe('emptyVariantState() on a visualiser that keeps no variant (Linked Lists)', () => {
   it('returns undefined by default, and session.clear() / session.generate() still work', () => {
     resetCanvases();
     const list = GraphicalDataStructureFactory.create('Linked Lists');
     expect(
-      list.emptyState(),
-      'Linked Lists emptyState(): the default keeps no variant, so it returns undefined'
+      list.emptyVariantState(),
+      'Linked Lists emptyVariantState(): the default keeps no variant, so it returns undefined'
     ).toBe(undefined);
 
     const session = new VisualiserSession();

@@ -740,6 +740,7 @@ Screenshots of `/visualiser/heaps` on desktop (`1440x900` and `1280x800`) and a 
 - Deduplicated idle 7-key heap checks into `expectIdleRandomHeap` (`e2e/support/heap-checks.ts`, `e2e/tests/heap.spec.ts` 499 to 479 lines).
 - Moved `readParsedHeapShare` unit tests into `shareEncoding.test.ts` (`topics.heap.test.ts` 115 to 84 lines, `shareEncoding.test.ts` 274 to 309 lines).
 - Reused `expectDrawn` and added `restoreState(ParsedHeapShare)` tests in `GraphicalHeap.test.ts` (473 to 491 lines).
+- Naming review: renamed VisualiserHeader's ref prop to `variantSlotRef`, `GraphicalDataStructure.emptyState()` to `emptyVariantState()`, `HeaderVariantPicker`'s `HeaderLayout`/methods to `HeaderPickerLayout` and non-redundant names, and e2e's `HeapState` to `HeapPageState`.
 
 ---
 
@@ -752,7 +753,9 @@ Ta. Structure ──► Tb. Comments ──► Tc. Tests ──► Td. Checks �
 The scope is every file the heap added or changed. The repo already checks
 file sizes (`scripts/check-file-sizes.mjs`) and several of the lint rules the
 debugger rewrite's tidy added, so Td may have nothing to add. Agree the scope
-and rules before Ta, and record any new check here.
+and rules before Ta, and record any new check here. `Ta. Structure` covers the
+earlier-checkpoint naming cleanup (`seekableSlideBars`, `clearForRebuild` /
+`removeOnlyKey`, `plotNeverShownStubsLikeBst`, `indexLabelY`, `load` / `loadKeys`).
 
 ## Goal: into dev
 

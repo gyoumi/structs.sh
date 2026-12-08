@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { HeaderVariantPicker, type HeaderLayout, type HeaderTabOrder } from './header-picker';
+import { HeaderVariantPicker, type HeaderPickerLayout, type HeaderTabOrder } from './header-picker';
 import { topicLabels } from './topics';
 import { TransportControls } from './transport-controls';
 
@@ -30,7 +30,7 @@ export interface HeapDrawing {
 }
 
 /** What the heap page shows at one moment. */
-export interface HeapState extends HeapDrawing {
+export interface HeapPageState extends HeapDrawing {
   /** The C line marked current in the code panel, trimmed, or null when none is. */
   codeLine: string | null;
   /** The current line's number (1-based) in the code panel's listing, or null when none is current. */
@@ -200,20 +200,20 @@ export class HeapPage {
     });
   }
 
-  async state(): Promise<HeapState> {
+  async state(): Promise<HeapPageState> {
     const drawing = await this.drawing();
     const code = await this.code();
     return { ...drawing, codeLine: code.line, codeLineNumber: code.number, codeLineCount: code.count, narration: await this.narration() };
   }
 
   /** Waits for the heap's drawing to be on the page and for it, the code panel and playback to stop changing. */
-  async settled(context: string): Promise<HeapState> {
+  async settled(context: string): Promise<HeapPageState> {
     await expect(
       this.page.locator('#visualiser-canvas [data-heap-bars]'),
       `${context}: the heap drawing (its [data-heap-bars] group in #visualiser-canvas, drawn by heapScene's drawHeap) should be on the page (page at ${this.page.url()})`,
     ).toBeAttached();
     let previous = '';
-    let state: HeapState | undefined;
+    let state: HeapPageState | undefined;
     await expect
       .poll(
         async () => {
@@ -232,13 +232,13 @@ export class HeapPage {
   // ---------------------------------------------------------------- stepping
 
   /** Presses Next step, waits for that step to finish, and returns what the page shows. */
-  async nextStep(context: string): Promise<HeapState> {
+  async nextStep(context: string): Promise<HeapPageState> {
     await this.pressAndSettle(() => this.transport.stepForward(), 'Next step', context);
     return this.settled(`${context}, after Next step`);
   }
 
   /** Presses Previous step, waits for the drawing to settle, and returns what the page shows. */
-  async previousStep(context: string): Promise<HeapState> {
+  async previousStep(context: string): Promise<HeapPageState> {
     await this.pressAndSettle(() => this.transport.stepBack(), 'Previous step', context);
     return this.settled(`${context}, after Previous step`);
   }
@@ -255,9 +255,9 @@ export class HeapPage {
    * From a run already started, goes Back to the start and presses Next step until the end, waiting for each
    * step to finish, and returns what the page showed after each step.
    */
-  async stepThrough(context: string): Promise<HeapState[]> {
+  async stepThrough(context: string): Promise<HeapPageState[]> {
     await this.transport.rewind();
-    const steps: HeapState[] = [];
+    const steps: HeapPageState[] = [];
     while ((await this.transport.roundedProgress(context)) < 100) {
       if (steps.length > 120) throw new Error(`${context}: more than 120 Next step presses without reaching the end`);
       steps.push(await this.nextStep(`${context}, Next step ${steps.length + 1} from Back to the start`));
@@ -296,21 +296,21 @@ export class HeapPage {
     await this.picker.chooseOption(ORDER_NAMES[order], context);
   }
 
-  /** How the page header fits the viewport with the "Heap order" picker showing (see `HeaderVariantPicker.headerLayout`). */
-  async headerLayout(context: string): Promise<HeaderLayout> {
-    return this.picker.headerLayout(context);
+  /** How the page header fits the viewport with the "Heap order" picker showing (see `HeaderVariantPicker.layout`). */
+  async headerLayout(context: string): Promise<HeaderPickerLayout> {
+    return this.picker.layout(context);
   }
 
   // ---------------------------------------------------------- header keyboard
 
   /** The label of the focused header control, or null when focus is outside the header (dropped to <body>, say). */
   async focusedHeaderControl(): Promise<string | null> {
-    return this.picker.focusedHeaderControl();
+    return this.picker.focusedControl();
   }
 
-  /** Where Tab presses from the "structs.sh home" link go in the page header (see `HeaderVariantPicker.headerTabOrder`). */
+  /** Where Tab presses from the "structs.sh home" link go in the page header (see `HeaderVariantPicker.tabOrder`). */
   async headerTabOrder(context: string): Promise<HeaderTabOrder> {
-    return this.picker.headerTabOrder(context);
+    return this.picker.tabOrder(context);
   }
 
   /** Focuses the "structs.sh home" link and presses Tab until the checked radio in the "Heap order" picker has focus. */
@@ -320,11 +320,11 @@ export class HeapPage {
 
   /** After a resize, waits for the "Heap order" picker to sit on the brand link's row (`inline`) or below it (`below`). */
   async waitForPickerRow(position: 'inline' | 'below', context: string): Promise<void> {
-    await this.picker.waitForPickerRow(position, context);
+    await this.picker.waitForRow(position, context);
   }
 
   /** Each radio group or combobox in the page header, as `role "name"`: the variant pickers it shows. */
   async headerPickers(): Promise<string[]> {
-    return this.picker.headerPickers();
+    return this.picker.pickers();
   }
 }
