@@ -3,6 +3,7 @@ import type { CrumbResponse } from './crumbs-fixtures';
 import {
   expectAllSlotsInViewport,
   expectHeadingSingleLine,
+  expectKeyboardControlsBesideActions,
   expectKeyboardControlsCollapsed,
   expectNoBestShown,
   expectVisualiserInViewport,
@@ -131,6 +132,11 @@ export class CrumbsPage {
   /** See `expectKeyboardControlsCollapsed` in crumbs-layout.ts. */
   async expectKeyboardControlsCollapsed(context: string): Promise<void> {
     await expectKeyboardControlsCollapsed(this.ui, context);
+  }
+
+  /** See `expectKeyboardControlsBesideActions` in crumbs-layout.ts. */
+  async expectKeyboardControlsBesideActions(context: string): Promise<void> {
+    await expectKeyboardControlsBesideActions(this.ui, context);
   }
 
   /**

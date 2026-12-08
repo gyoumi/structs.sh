@@ -155,3 +155,34 @@ export async function expectKeyboardControlsCollapsed(ui: CrumbsLocators, contex
   await expect(details, `${context}: clicking "Keyboard controls" again should close its <details>`).toHaveJSProperty('open', false);
   await expect(help, `${context}: after closing Keyboard controls again, the keyboard help should be hidden`).toBeHidden();
 }
+
+/**
+ * Asserts the "Keyboard controls" <summary> shares a horizontal row with `Run` and sits to the
+ * right of `Run` and `Skip` without overlapping them.
+ */
+export async function expectKeyboardControlsBesideActions(ui: CrumbsLocators, context: string): Promise<void> {
+  const summary = ui.page.getByRole('main').locator('details > summary').filter({ hasText: /^\s*Keyboard controls\s*$/ });
+  const runBtn = ui.button('Run');
+  const skipBtn = ui.button('Skip');
+  await expect(summary, `${context}: the "Keyboard controls" <summary> should be visible`).toBeVisible();
+  await expect(runBtn, `${context}: the Run button should be visible`).toBeVisible();
+  await expect(skipBtn, `${context}: the Skip button should be visible`).toBeVisible();
+
+  const summaryBox = await boxOf(summary, `${context}: "Keyboard controls" <summary>`);
+  const runBox = await boxOf(runBtn, `${context}: Run button`);
+  const skipBox = await boxOf(skipBtn, `${context}: Skip button`);
+
+  const sameRow = summaryBox.top < runBox.bottom && summaryBox.bottom > runBox.top;
+  expect(
+    sameRow,
+    `${context}: "Keyboard controls" <summary> ${showBox(summaryBox)} should share a horizontal row with Run ${showBox(runBox)} ` +
+      `(expected summary top < Run bottom ${Math.round(runBox.bottom)} and summary bottom > Run top ${Math.round(runBox.top)})`,
+  ).toBe(true);
+
+  const actionsRight = Math.max(runBox.right, skipBox.right);
+  expect(
+    summaryBox.left,
+    `${context}: "Keyboard controls" <summary> ${showBox(summaryBox)} should sit to the right of Run ${showBox(runBox)} and Skip ${showBox(skipBox)} ` +
+      `without overlapping (expected summary left >= ${Math.round(actionsRight)} - 1)`,
+  ).toBeGreaterThanOrEqual(actionsRight - 1);
+}

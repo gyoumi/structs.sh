@@ -462,26 +462,6 @@
   --line: #7d79e0;
 }
 
-@media (max-width: 960px) {
-  .playColumn {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .page .keys {
-    justify-self: start;
-    margin-top: 0.55rem;
-  }
-
-  .keys summary {
-    margin-inline-start: 0;
-    margin-top: 0;
-  }
-
-  .page .keys p {
-    max-width: 100%;
-  }
-}
-
 @media (max-width: 860px) {
   .intro {
     margin: 0.05rem 0 0.75rem;
@@ -543,6 +523,24 @@
 @media (max-width: 520px) {
   .page .brand span {
     display: none;
+  }
+
+  .playColumn {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page .keys {
+    justify-self: start;
+    margin-top: 0.55rem;
+  }
+
+  .keys summary {
+    margin-inline-start: 0;
+    margin-top: 0;
+  }
+
+  .page .keys p {
+    max-width: 100%;
   }
 }
 

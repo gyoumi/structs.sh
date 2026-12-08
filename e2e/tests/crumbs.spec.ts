@@ -33,10 +33,11 @@ test.describe('crumbs game', () => {
     const startCtx = `CRUMBS_7 (#7, served goal ${servedCrumb.goal}, formula goal ${CRUMBS_7.crumb.goal}, no best field) ${fmt(CRUMBS_7.start.values)}`;
     await crumbsPage.expectNoTagline('Make quicksort sweat', startCtx);
     await crumbsPage.expectGoalAsHeading(CRUMB_12_HEADING, startCtx);
-    await crumbsPage.expectRulesToContain(CRUMB_12_HEADING, startCtx);
+    await crumbsPage.expectRulesToContain('Make as many comparisons as you can.', startCtx);
     await crumbsPage.expectRulesToExplainPivot(startCtx);
     await crumbsPage.expectRulesWithoutHandHolding(startCtx);
     await crumbsPage.expectKeyboardControlsCollapsed(startCtx);
+    await crumbsPage.expectKeyboardControlsBesideActions(startCtx);
     await crumbsPage.expectNoStaticPivotLabel(startCtx);
     expect(
       await crumbsPage.goal(startCtx),
@@ -211,6 +212,20 @@ test.describe('crumbs game', () => {
       await crumbsPage.expectHeadingSingleLine(ctx);
       await crumbsPage.expectGoalAsHeading(CRUMB_12_HEADING, ctx);
       await crumbsPage.expectNoTagline('Make quicksort sweat', ctx);
+      expect(await crumbsPage.eyebrowText(ctx), `${ctx}: the eyebrow line above Crumb rules`).toBe('Crumb #12 · Quicksort');
+    });
+  });
+
+  test.describe('at tablet width (860x800)', () => {
+    test.use({ viewport: { width: 860, height: 800 } });
+
+    test('Keyboard controls sit collapsed beside Run and Skip at 860x800', async ({ crumbsPage }) => {
+      await crumbsPage.serve(CRUMBS_12.crumb);
+      await crumbsPage.open();
+
+      const ctx = `${CRUMBS_12.name} at 860x800`;
+      await crumbsPage.expectKeyboardControlsCollapsed(ctx);
+      await crumbsPage.expectKeyboardControlsBesideActions(ctx);
       expect(await crumbsPage.eyebrowText(ctx), `${ctx}: the eyebrow line above Crumb rules`).toBe('Crumb #12 · Quicksort');
     });
   });
