@@ -82,6 +82,12 @@ const probingLine = (
   }
 };
 
+/**
+ * The 1-indexed line of `snippetFor(kind, strategy)` that `step` runs.
+ * `lastProbed` is the slot the previous probe looked at, so a miss highlights
+ * the line that stopped the loop. `hadTombstone` describes earlier probes
+ * only: when true, revisiting that tombstone does not assign `target` again.
+ */
 export const lineForStep = (
   kind: OpKind,
   step: HashStep,

@@ -41,6 +41,7 @@ export interface Topic {
 /** What a link starts the structure on: values to load, or a whole state to restore. */
 export type SharedInitial = number[] | { state: unknown };
 
+/** A topic's own share-link segment: `encode` returns undefined for a state it can't write. */
 interface TopicShareCodec {
   encode(state: unknown): string | undefined;
   decode(segment: string | undefined): SharedInitial | undefined;

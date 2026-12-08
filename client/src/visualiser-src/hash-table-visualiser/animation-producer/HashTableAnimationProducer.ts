@@ -76,6 +76,7 @@ export default class HashTableAnimationProducer extends SortsAnimationProducer {
     return this.focusBox;
   }
 
+  /** Adds one timestamped step per entry in `steps`. */
   public playSteps(steps: readonly HashStep[]): void {
     steps.forEach((step) => this.playStep(step));
   }
