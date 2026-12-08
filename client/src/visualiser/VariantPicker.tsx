@@ -4,7 +4,6 @@ import { useSession } from './useVisualiser';
 import type { TopicVariants } from './topics';
 import styles from './VariantPicker.module.css';
 
-/** Switches the structure between its topic's variants, running the switch as an operation. */
 const VariantPicker = ({ variants }: { variants: TopicVariants }) => {
   const session = useSession();
   const current = useSyncExternalStore(session.subscribe, () => variants.current(session.state));

@@ -212,9 +212,9 @@ class VisualiserController {
   }
 
   public clearDataStructure(): void {
-    const empty = this.dataStructure?.emptyState();
+    const preserved = this.dataStructure?.emptyVariantState();
     this.resetDataStructure();
-    if (empty !== undefined) this.dataStructure?.restoreState(empty);
+    if (preserved !== undefined) this.dataStructure?.restoreState(preserved);
   }
 
   public generateDataStructure(): void {

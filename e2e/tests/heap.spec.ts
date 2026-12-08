@@ -3,6 +3,7 @@ import {
   FINISHED,
   describeHeap,
   expectHeap,
+  expectIdleRandomHeap,
   expectLit,
   expectNarration,
   expectNothingLit,
@@ -17,20 +18,10 @@ import { viewVisualiserInFreshPage, VisualiserStageView, WIDE } from '../support
 import type { TopicSlug } from '../support/topics';
 
 /**
- * The binary heap at /visualiser/heaps (docs/heap.md, checkpoint 3). A heap of at most 15 keys from 0 to 99,
- * drawn as a tree with its array of bars underneath, in max or min order. The order is picked in the header's
- * shared variant picker (a radio group named "Heap order", see e2e/support/heap-page.ts); picking the other
- * order rebuilds the same keys by inserting them again in array order, animated. Insert sifts up, pop takes
- * the root and sifts the last key down. The steps come from the Rust engine in crumbs.wasm.
- *
- * Share links write the order, a dash, then two digits per key in array order (`max-503040102035`). A link
- * whose keys aren't a heap of its order, or that has no order (`103020`, max), inserts its keys in order.
- *
- * Heaps used here (from share links, so each test starts the same). The expected results below follow the
- * engine's rules in docs/heap.md, checkpoint 1, worked by hand:
- * - MAX6, max-503040102035: [50, 30, 40, 10, 20, 35].
- * - MIN6, min-103020403525: [10, 30, 20, 40, 35, 25].
- * - FULL, 15 keys: max-999897…85 and min-101112…24, each already a heap of its order.
+ * The binary heap at /visualiser/heaps (docs/heap.md): up to 15 keys from 0 to 99 in the max or min order the
+ * header's "Heap order" picker shows; picking the other order re-inserts the keys in array order. Tests that need
+ * fixed starting keys open a share link (`max-503040102035`: order, dash, two digits per key), and their expected
+ * heaps follow the engine's rules (docs/heap.md, checkpoint 1), worked by hand.
  */
 
 const MAX6 = [50, 30, 40, 10, 20, 35];
@@ -91,13 +82,7 @@ test.describe('heap', () => {
   test('opens with 7 distinct random keys in a max-heap, the tree and the array agreeing', async ({ visualiser, heap }) => {
     const ctx = '/visualiser/heaps (no data in the link)';
     await visualiser.open('heaps');
-    const state = await heap.settled(ctx);
-    expect(state.array, `${ctx}: the number of keys (${describeHeap(state)})`).toHaveLength(7);
-    expect(new Set(state.array).size, `${ctx}: the keys should be distinct (${describeHeap(state)})`).toBe(7);
-    expect(state.array.every((key) => key >= 0 && key <= 99), `${ctx}: every key should be from 0 to 99 (${describeHeap(state)})`).toBe(true);
-    expectValidHeap(state, 'max', state.array, ctx);
-    expectNothingLit(state, ctx);
-    expect(state.narration, `${ctx}: the code panel should show no narration before an operation runs`).toEqual({ title: '', body: '' });
+    expectIdleRandomHeap(await heap.settled(ctx), 'max', ctx, 'a link with no data should open a max-heap');
     expect(await heap.pickedOrder(ctx), `${ctx}: the order checked in the header's "Heap order" picker`).toBe('max');
     expect((await heap.orderOptions(ctx)).sort(), `${ctx}: the options of the header's "Heap order" picker`).toEqual([ORDER_NAMES.max, ORDER_NAMES.min]);
   });
@@ -399,12 +384,7 @@ test.describe('heap', () => {
     /** Checks the page settled on 7 distinct random keys in an idle heap of `order`, with `order` picked. */
     const expectNewHeap = async (heap: HeapPage, order: HeapOrder, ctx: string) => {
       const state = await heap.settled(ctx);
-      expect(state.array, `${ctx}: the number of keys (${describeHeap(state)})`).toHaveLength(7);
-      expect(new Set(state.array).size, `${ctx}: the keys should be distinct (${describeHeap(state)})`).toBe(7);
-      expect(state.array.every((key) => key >= 0 && key <= 99), `${ctx}: every key should be from 0 to 99 (${describeHeap(state)})`).toBe(true);
-      expectValidHeap(state, order, state.array, `${ctx}: New heap should keep the ${order} order`);
-      expectNothingLit(state, ctx);
-      expect(state.narration, `${ctx}: the code panel should show no narration, as no operation ran`).toEqual({ title: '', body: '' });
+      expectIdleRandomHeap(state, order, ctx, `New heap should keep the ${order} order`);
       expect(await heap.pickedOrder(ctx), `${ctx}: the order checked in the header's "Heap order" picker`).toBe(order);
       return state;
     };

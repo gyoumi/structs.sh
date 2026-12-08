@@ -16,14 +16,14 @@ const HEADER_WRAP_QUERY = '(max-width: 1120px)';
 interface VisualiserHeaderProps {
   topic: Topic;
   /** Receives the element the topic's variant picker is drawn into, when the topic has variants. */
-  variantSlot?: Ref<HTMLDivElement>;
+  variantSlotRef?: Ref<HTMLDivElement>;
 }
 
-const VisualiserHeader = ({ topic, variantSlot }: VisualiserHeaderProps) => {
+const VisualiserHeader = ({ topic, variantSlotRef }: VisualiserHeaderProps) => {
   const collapsed = useMediaQuery(HEADER_COLLAPSE_QUERY);
   const wrapped = useMediaQuery(HEADER_WRAP_QUERY);
-  const variants = topic.variants && (
-    <div key="variants" ref={variantSlot} className={styles.variants} />
+  const variantSlot = topic.variants && (
+    <div key="variants" ref={variantSlotRef} className={styles.variants} />
   );
 
   return (
@@ -61,7 +61,7 @@ const VisualiserHeader = ({ topic, variantSlot }: VisualiserHeaderProps) => {
           </>
         }
       />
-      {!wrapped && variants}
+      {!wrapped && variantSlot}
       <Link to="/debugger" className={styles.debugger}>
         <TerminalIcon size={18} />
         <span className={styles.actionText}>Debugger</span>
@@ -72,7 +72,7 @@ const VisualiserHeader = ({ topic, variantSlot }: VisualiserHeaderProps) => {
       </Link>
       <Shortcuts triggerClassName={`${styles.iconButton} ${styles.shortcuts}`} />
       {!collapsed && <ThemeToggle className={styles.iconButton} />}
-      {wrapped && variants}
+      {wrapped && variantSlot}
     </header>
   );
 };

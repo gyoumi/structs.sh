@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import type { HeapOrder, HeapState } from './heap-page';
+import type { HeapOrder, HeapPageState } from './heap-page';
 
 /**
  * Checks the heap e2e tests share, built on what HeapPage reads. They touch no selectors: HeapPage does that.
@@ -27,17 +27,17 @@ export const heapOrderProblems = (order: HeapOrder, items: number[]): string[] =
   });
 
 /** The keys lit in the tree, in array order. */
-export const litKeys = (state: HeapState): number[] => state.tree.filter((key) => String(key) in state.treeLit);
+export const litKeys = (state: HeapPageState): number[] => state.tree.filter((key) => String(key) in state.treeLit);
 
 /** The tree and the array, for failure messages. */
-export const describeHeap = (state: HeapState): string =>
+export const describeHeap = (state: HeapPageState): string =>
   `tree (level by level) ${show(state.tree)}, array ${show(state.array)}, index labels ${show(state.indexLabels)}, ${state.edges} edges`;
 
 /**
  * Checks the tree and the array show the same heap: a complete binary tree with each node under its parent, its
  * keys level by level equal to the array, an index under each bar from 0, and one edge per node below the root.
  */
-export const expectViewsAgree = (state: HeapState, context: string) => {
+export const expectViewsAgree = (state: HeapPageState, context: string) => {
   const drawn = describeHeap(state);
   expect(state.treeProblems, `${context}: the tree should be a complete binary tree, each node drawn under its parent (${drawn})`).toEqual([]);
   expect(state.tree, `${context}: the tree's keys, level by level left to right, should equal the array's keys left to right (${drawn})`).toEqual(state.array);
@@ -49,13 +49,13 @@ export const expectViewsAgree = (state: HeapState, context: string) => {
 };
 
 /** Checks the page draws exactly the heap `items` (array order) in both views. */
-export const expectHeap = (state: HeapState, items: number[], context: string) => {
+export const expectHeap = (state: HeapPageState, items: number[], context: string) => {
   expectViewsAgree(state, context);
   expect(state.array, `${context}: the heap's keys in array order (${describeHeap(state)})`).toEqual(items);
 };
 
 /** Checks the drawn heap is a valid heap of `order` in both views, holding exactly `keys` (in any order). */
-export const expectValidHeap = (state: HeapState, order: HeapOrder, keys: number[], context: string) => {
+export const expectValidHeap = (state: HeapPageState, order: HeapOrder, keys: number[], context: string) => {
   expectViewsAgree(state, context);
   const drawn = describeHeap(state);
   expect([...state.array].sort((a, b) => a - b), `${context}: the keys the heap holds, sorted (${drawn})`).toEqual([...keys].sort((a, b) => a - b));
@@ -63,12 +63,26 @@ export const expectValidHeap = (state: HeapState, order: HeapOrder, keys: number
 };
 
 /** Checks no key is lit in either view. */
-export const expectNothingLit = (state: HeapState, context: string) => {
+export const expectNothingLit = (state: HeapPageState, context: string) => {
   expect({ tree: state.treeLit, array: state.arrayLit }, `${context}: lit keys and their colours (${describeHeap(state)})`).toEqual({ tree: {}, array: {} });
 };
 
+/**
+ * Checks an idle heap of 7 distinct random keys from 0 to 99 in `order`, drawn the same in both views, with
+ * nothing lit and no narration: what a link with no data, or New heap, opens. `orderWhy` says why it's `order`.
+ */
+export const expectIdleRandomHeap = (state: HeapPageState, order: HeapOrder, context: string, orderWhy: string) => {
+  const drawn = describeHeap(state);
+  expect(state.array, `${context}: the number of keys (${drawn})`).toHaveLength(7);
+  expect(new Set(state.array).size, `${context}: the keys should be distinct (${drawn})`).toBe(7);
+  expect(state.array.every((key) => key >= 0 && key <= 99), `${context}: every key should be from 0 to 99 (${drawn})`).toBe(true);
+  expectValidHeap(state, order, state.array, `${context}: ${orderWhy}`);
+  expectNothingLit(state, context);
+  expect(state.narration, `${context}: the code panel should show no narration, as no operation ran`).toEqual({ title: '', body: '' });
+};
+
 /** Checks exactly `keys` are lit, each in the same colour in the tree and in the array. */
-export const expectLit = (state: HeapState, keys: number[], context: string) => {
+export const expectLit = (state: HeapPageState, keys: number[], context: string) => {
   const sorted = [...keys].sort((a, b) => a - b);
   const byKey = (lit: Record<string, string>) => Object.keys(lit).map(Number).sort((a, b) => a - b);
   expect(byKey(state.treeLit), `${context}: the keys lit in the tree (colours ${show(state.treeLit)})`).toEqual(sorted);
@@ -82,7 +96,7 @@ export const expectLit = (state: HeapState, keys: number[], context: string) => 
 };
 
 /** What a user compares between two moments in one theme: the heap, lit keys and colours, the C line and the narration. */
-export const summary = (state: HeapState) => ({
+export const summary = (state: HeapPageState) => ({
   tree: state.tree,
   array: state.array,
   treeLit: state.treeLit,
@@ -93,7 +107,7 @@ export const summary = (state: HeapState) => ({
 });
 
 /** summary() with lit keys but not their colours, for comparing moments across a theme switch. */
-export const shape = (state: HeapState) => ({
+export const shape = (state: HeapPageState) => ({
   tree: state.tree,
   array: state.array,
   lit: litKeys(state),
@@ -103,7 +117,7 @@ export const shape = (state: HeapState) => ({
 });
 
 /** Checks the code panel's title names the operation, with no text under it during a run and "Finished…" at its end. */
-export const expectNarration = (state: HeapState, title: string, context: string) => {
+export const expectNarration = (state: HeapPageState, title: string, context: string) => {
   expect(state.narration.title, `${context}: the code panel's title should name the operation`).toBe(title);
   expect(
     ['', FINISHED],

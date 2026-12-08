@@ -40,7 +40,7 @@ abstract class GraphicalDataStructure {
   }
 
   /** Empty state carrying any variant to preserve across Clear and New, or undefined for none. */
-  public emptyState(): unknown {
+  public emptyVariantState(): unknown {
     return undefined;
   }
 }

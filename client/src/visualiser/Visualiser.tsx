@@ -44,7 +44,6 @@ const Workspace = ({ topic, variantSlot }: WorkspaceProps) => (
 interface PageProps {
   topic: Topic;
   theme: Theme;
-  /** The page's body, given the header element a variant picker is drawn into. */
   children: (variantSlot: HTMLElement | null) => ReactNode;
 }
 
@@ -62,7 +61,7 @@ const Page = ({ topic, theme, children }: PageProps) => {
   return (
     <div className={styles.page} data-theme={theme}>
       <title>{`${topic.name} visualiser | structs.sh`}</title>
-      <VisualiserHeader topic={topic} variantSlot={setVariantSlot} />
+      <VisualiserHeader topic={topic} variantSlotRef={setVariantSlot} />
       {children(variantSlot)}
     </div>
   );

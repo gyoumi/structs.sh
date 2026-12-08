@@ -126,8 +126,7 @@ reuses what hash table 3b adds.
 **Done when** every behaviour in `e2e/tests/heap.spec.ts` passes in CI, and
 desktop and `390px` phone screenshots in both themes have been checked.
 
-**Status:** not started. Hash table 3b (app wiring and WASM preload) reached
-`dev` with #117, and `dev` was merged into `heap` before 3a, so nothing blocks it.
+**Status:** done. 3a and 3b (#138), 3c (#140) and the 3d tidy.
 
 ### Goal: into dev
 
@@ -724,6 +723,8 @@ topic without variants, so no existing visualiser changes.
 
 ### 3c. Visual and phone pass
 
+**Done in #140.** Fixed picker right padding, wrapped header Tab order, and focus preservation across 1120px.
+
 Screenshots of `/visualiser/heaps` on desktop (`1440x900` and `1280x800`) and a `390px` phone (`390x844`), in light and dark, with a heap of 15 keys mid-swap, plus desktop and phone recordings alongside BST and sorting. Fix whatever they show:
 
 - Added `3px` right padding on `VariantPicker.module.css` `.picker` so a checked rightmost radio's `translate(3px, 3px)` shift stays inside its box (was overflowing by `3px`).
@@ -732,7 +733,14 @@ Screenshots of `/visualiser/heaps` on desktop (`1440x900` and `1280x800`) and a 
 
 ### 3d. Tidy
 
-Same rules as 1c, over checkpoint 3's files.
+**Done.** Same rules as 1c, over checkpoint 3's files:
+
+- Removed two Checkpoint 3 internal comments (`VariantPicker.tsx` and `Visualiser.tsx`).
+- Extracted `HeaderVariantPicker` to `e2e/support/header-picker.ts` (224 lines), reducing `e2e/support/heap-page.ts` from 500 to 330 lines.
+- Deduplicated idle 7-key heap checks into `expectIdleRandomHeap` (`e2e/support/heap-checks.ts`, `e2e/tests/heap.spec.ts` 499 to 479 lines).
+- Moved `readParsedHeapShare` unit tests into `shareEncoding.test.ts` (`topics.heap.test.ts` 115 to 84 lines, `shareEncoding.test.ts` 274 to 309 lines).
+- Reused `expectDrawn` and added `restoreState(ParsedHeapShare)` tests in `GraphicalHeap.test.ts` (473 to 491 lines).
+- Naming review: renamed VisualiserHeader's ref prop to `variantSlotRef`, `GraphicalDataStructure.emptyState()` to `emptyVariantState()`, `HeaderVariantPicker`'s `HeaderLayout`/methods to `HeaderPickerLayout` and non-redundant names, and e2e's `HeapState` to `HeapPageState`.
 
 ---
 
@@ -745,7 +753,9 @@ Ta. Structure ──► Tb. Comments ──► Tc. Tests ──► Td. Checks �
 The scope is every file the heap added or changed. The repo already checks
 file sizes (`scripts/check-file-sizes.mjs`) and several of the lint rules the
 debugger rewrite's tidy added, so Td may have nothing to add. Agree the scope
-and rules before Ta, and record any new check here.
+and rules before Ta, and record any new check here. `Ta. Structure` covers the
+earlier-checkpoint naming cleanup (`seekableSlideBars`, `clearForRebuild` /
+`removeOnlyKey`, `plotNeverShownStubsLikeBst`, `indexLabelY`, `load` / `loadKeys`).
 
 ## Goal: into dev
 
