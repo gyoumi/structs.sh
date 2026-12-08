@@ -1,12 +1,12 @@
 import { test, expect } from '../support/test';
 import { CRUMBS_7, CRUMBS_12 } from '../support/crumbs-fixtures';
-import type { DatedCrumb } from '../support/crumbs-history';
+import { HISTORY_STORAGE_KEY, type DatedCrumb } from '../support/crumbs-history';
 
 // Rules, swapping, keyboard and layout checks. Running a try (playback,
 // stepping, scoring, tries and the share text) is in crumbs-run.spec.ts.
 
 const fmt = (values: readonly number[]) => `[${values.join(', ')}]`;
-const RULES_SENTENCE = 'Swap the numbers to make as many comparisons as possible.';
+const CRUMB_12_HEADING = 'Keep quicksort comparing';
 
 test.describe('crumbs game', () => {
   test('/crumbs is titled Structs CRUMBS and its eyebrow names the crumb', async ({ crumbsPage, crumbsHistory, page }) => {
@@ -15,14 +15,14 @@ test.describe('crumbs game', () => {
     await crumbsPage.open();
     const ctx = `/crumbs serving ${CRUMBS_12.name} (quicksort-most-comparisons) dated ${dated.date}`;
     await expect(page, `${ctx}: document title`).toHaveTitle('Structs CRUMBS | structs.sh');
-    expect(await crumbsPage.eyebrowText(ctx), `${ctx}: the line above the page heading`).toBe('Crumb #12 · 2026-12-21 · Quicksort');
+    expect(await crumbsPage.eyebrowText(ctx), `${ctx}: the eyebrow line above Crumb rules`).toBe('Crumb #12 · 2026-12-21 · Quicksort');
   });
 
   test('the eyebrow leaves out the date when the crumb has none', async ({ crumbsPage }) => {
     await crumbsPage.serve(CRUMBS_7.crumb);
     await crumbsPage.open();
     const ctx = `/crumbs serving ${CRUMBS_7.crumb.template} #7 with no date field`;
-    expect(await crumbsPage.eyebrowText(ctx), `${ctx}: the line above the page heading`).toBe('Crumb #7 · Quicksort');
+    expect(await crumbsPage.eyebrowText(ctx), `${ctx}: the eyebrow line above Crumb rules`).toBe('Crumb #7 · Quicksort');
   });
 
   test('the crumb shows its rules, goal and fixed values', async ({ crumbsPage }) => {
@@ -31,10 +31,13 @@ test.describe('crumbs game', () => {
     await crumbsPage.open();
 
     const startCtx = `CRUMBS_7 (#7, served goal ${servedCrumb.goal}, formula goal ${CRUMBS_7.crumb.goal}, no best field) ${fmt(CRUMBS_7.start.values)}`;
-    await crumbsPage.expectRulesToContain(RULES_SENTENCE, startCtx);
+    await crumbsPage.expectNoTagline('Make quicksort sweat', startCtx);
+    await crumbsPage.expectGoalAsHeading(CRUMB_12_HEADING, startCtx);
+    await crumbsPage.expectRulesToContain('Make as many comparisons as you can.', startCtx);
     await crumbsPage.expectRulesToExplainPivot(startCtx);
     await crumbsPage.expectRulesWithoutHandHolding(startCtx);
     await crumbsPage.expectKeyboardControlsCollapsed(startCtx);
+    await crumbsPage.expectKeyboardControlsBesideActions(startCtx);
     await crumbsPage.expectNoStaticPivotLabel(startCtx);
     expect(
       await crumbsPage.goal(startCtx),
@@ -198,6 +201,54 @@ test.describe('crumbs game', () => {
         await crumbsPage.selectedIndices(),
         `${goalCtx}: targeting fixed slot 1 (value 1) while free slot 0 is selected must not select slot 1`,
       ).not.toContain(1);
+    });
+
+    test('Keyboard controls sit collapsed below Crumb array on a phone and open without horizontal overflow', async ({ crumbsPage }) => {
+      await crumbsPage.serve(CRUMBS_12.crumb);
+      await crumbsPage.open();
+
+      const ctx = `${CRUMBS_12.name} at 390x844 touch`;
+      await crumbsPage.expectKeyboardControlsCollapsed(ctx);
+      await crumbsPage.expectHeadingSingleLine(ctx);
+      await crumbsPage.expectGoalAsHeading(CRUMB_12_HEADING, ctx);
+      await crumbsPage.expectNoTagline('Make quicksort sweat', ctx);
+      expect(await crumbsPage.eyebrowText(ctx), `${ctx}: the eyebrow line above Crumb rules`).toBe('Crumb #12 · Quicksort');
+    });
+  });
+
+  test.describe('at tablet width (860x800)', () => {
+    test.use({ viewport: { width: 860, height: 800 } });
+
+    test('Keyboard controls sit collapsed beside Run and Skip at 860x800', async ({ crumbsPage }) => {
+      await crumbsPage.serve(CRUMBS_12.crumb);
+      await crumbsPage.open();
+
+      const ctx = `${CRUMBS_12.name} at 860x800`;
+      await crumbsPage.expectKeyboardControlsCollapsed(ctx);
+      await crumbsPage.expectKeyboardControlsBesideActions(ctx);
+      expect(await crumbsPage.eyebrowText(ctx), `${ctx}: the eyebrow line above Crumb rules`).toBe('Crumb #12 · Quicksort');
+    });
+  });
+
+  test.describe('just above the mobile breakpoint (540x800)', () => {
+    test.use({ viewport: { width: 540, height: 800 } });
+
+    test('Keyboard controls stay readable beside Run, Skip, Share and its clipboard error at 540x800', async ({
+      crumbsPage,
+      crumbsHistory,
+    }) => {
+      const dated: DatedCrumb = { ...CRUMBS_12.crumb, date: '2026-12-21' };
+      const tries = Array.from({ length: 3 }, () => ({ values: CRUMBS_12.start.values, score: CRUMBS_12.start.count }));
+      await crumbsHistory.serveOnly(dated);
+      await crumbsPage.open();
+      await crumbsHistory.writeSavedDays(HISTORY_STORAGE_KEY, [{ crumb: dated, tries, completed: true }]);
+      const ctx = `${CRUMBS_12.name} dated ${dated.date} at 540x800`;
+      await crumbsHistory.reload(ctx);
+
+      await crumbsPage.failShareCopy(ctx);
+      await crumbsPage.expectKeyboardControlsCollapsed(ctx);
+      await crumbsPage.expectKeyboardControlsBesideActions(ctx);
+      expect(await crumbsPage.eyebrowText(ctx), `${ctx}: the eyebrow line above Crumb rules`).toBe('Crumb #12 · 2026-12-21 · Quicksort');
     });
   });
 
