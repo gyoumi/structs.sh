@@ -6,7 +6,7 @@ import type { DatedCrumb } from '../support/crumbs-history';
 // stepping, scoring, tries and the share text) is in crumbs-run.spec.ts.
 
 const fmt = (values: readonly number[]) => `[${values.join(', ')}]`;
-const RULES_SENTENCE = 'Swap the numbers to make as many comparisons as possible.';
+const CRUMB_12_HEADING = 'Keep quicksort comparing';
 
 test.describe('crumbs game', () => {
   test('/crumbs is titled Structs CRUMBS and its eyebrow names the crumb', async ({ crumbsPage, crumbsHistory, page }) => {
@@ -15,14 +15,14 @@ test.describe('crumbs game', () => {
     await crumbsPage.open();
     const ctx = `/crumbs serving ${CRUMBS_12.name} (quicksort-most-comparisons) dated ${dated.date}`;
     await expect(page, `${ctx}: document title`).toHaveTitle('Structs CRUMBS | structs.sh');
-    expect(await crumbsPage.eyebrowText(ctx), `${ctx}: the line above the page heading`).toBe('Crumb #12 · 2026-12-21 · Quicksort');
+    expect(await crumbsPage.eyebrowText(ctx), `${ctx}: the eyebrow line above Crumb rules`).toBe('Crumb #12 · 2026-12-21 · Quicksort');
   });
 
   test('the eyebrow leaves out the date when the crumb has none', async ({ crumbsPage }) => {
     await crumbsPage.serve(CRUMBS_7.crumb);
     await crumbsPage.open();
     const ctx = `/crumbs serving ${CRUMBS_7.crumb.template} #7 with no date field`;
-    expect(await crumbsPage.eyebrowText(ctx), `${ctx}: the line above the page heading`).toBe('Crumb #7 · Quicksort');
+    expect(await crumbsPage.eyebrowText(ctx), `${ctx}: the eyebrow line above Crumb rules`).toBe('Crumb #7 · Quicksort');
   });
 
   test('the crumb shows its rules, goal and fixed values', async ({ crumbsPage }) => {
@@ -31,7 +31,9 @@ test.describe('crumbs game', () => {
     await crumbsPage.open();
 
     const startCtx = `CRUMBS_7 (#7, served goal ${servedCrumb.goal}, formula goal ${CRUMBS_7.crumb.goal}, no best field) ${fmt(CRUMBS_7.start.values)}`;
-    await crumbsPage.expectRulesToContain(RULES_SENTENCE, startCtx);
+    await crumbsPage.expectNoTagline('Make quicksort sweat', startCtx);
+    await crumbsPage.expectGoalAsHeading(CRUMB_12_HEADING, startCtx);
+    await crumbsPage.expectRulesToContain(CRUMB_12_HEADING, startCtx);
     await crumbsPage.expectRulesToExplainPivot(startCtx);
     await crumbsPage.expectRulesWithoutHandHolding(startCtx);
     await crumbsPage.expectKeyboardControlsCollapsed(startCtx);
@@ -198,6 +200,18 @@ test.describe('crumbs game', () => {
         await crumbsPage.selectedIndices(),
         `${goalCtx}: targeting fixed slot 1 (value 1) while free slot 0 is selected must not select slot 1`,
       ).not.toContain(1);
+    });
+
+    test('Keyboard controls sit collapsed below Crumb array on a phone and open without horizontal overflow', async ({ crumbsPage }) => {
+      await crumbsPage.serve(CRUMBS_12.crumb);
+      await crumbsPage.open();
+
+      const ctx = `${CRUMBS_12.name} at 390x844 touch`;
+      await crumbsPage.expectKeyboardControlsCollapsed(ctx);
+      await crumbsPage.expectHeadingSingleLine(ctx);
+      await crumbsPage.expectGoalAsHeading(CRUMB_12_HEADING, ctx);
+      await crumbsPage.expectNoTagline('Make quicksort sweat', ctx);
+      expect(await crumbsPage.eyebrowText(ctx), `${ctx}: the eyebrow line above Crumb rules`).toBe('Crumb #12 · Quicksort');
     });
   });
 

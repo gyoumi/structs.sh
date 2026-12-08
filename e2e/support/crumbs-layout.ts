@@ -1,9 +1,10 @@
 import { expect } from '@playwright/test';
 import type { CrumbsLocators } from './crumbs-locators';
+import { boxOf, expectNoHorizontalOverflow, showBox } from './page-fit';
 
 /**
- * Layout and accessibility checks on /crumbs: slots fitting the viewport, Run scrolling the visualiser into view, and no best score leaking.
- * `CrumbsPage` exposes each of these as a method.
+ * Layout and accessibility checks on /crumbs: slots fitting the viewport, single-line goal heading,
+ * Run scrolling the visualiser into view, and no best score leaking. `CrumbsPage` exposes each of these as a method.
  */
 
 /** Scrolls Crumb array vertically into view (keeping scrollX at 0) and asserts every slot button fits fully in the viewport without clipping. */
@@ -84,4 +85,73 @@ export async function expectNoBestShown(ui: CrumbsLocators, context: string): Pr
     leak?.[0] ?? null,
     `${context}: the page text must not hint at the solver's best score, but contains "${leak?.[0]}"`,
   ).toBeNull();
+}
+
+/** Asserts the level-1 heading inside Crumb rules is visible and fits on a single line. */
+export async function expectHeadingSingleLine(ui: CrumbsLocators, context: string): Promise<void> {
+  const heading = ui.rulesRegion.getByRole('heading', { level: 1 });
+  await expect(heading, `${context}: Crumb rules should contain a visible level-1 heading`).toBeVisible();
+  const box = await boxOf(heading, `${context}: Crumb rules level-1 heading`);
+  const boxHeight = box.bottom - box.top;
+  const { text, lineHeight, rawLineHeight, fontSize } = await heading.evaluate((el) => {
+    const style = getComputedStyle(el);
+    const fontSize = parseFloat(style.fontSize);
+    const rawLineHeight = style.lineHeight;
+    const parsed = parseFloat(rawLineHeight);
+    return {
+      text: (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      lineHeight: Number.isFinite(parsed) ? parsed : fontSize * 1.2,
+      rawLineHeight,
+      fontSize,
+    };
+  });
+  const limit = lineHeight * 1.4;
+  expect(
+    boxHeight,
+    `${context}: the Crumb rules level-1 heading "${text}" must fit on a single line ` +
+      `(rendered height ${boxHeight.toFixed(1)}px <= 1.4 * computed lineHeight ${lineHeight.toFixed(1)}px = ${limit.toFixed(1)}px; ` +
+      `computed line-height "${rawLineHeight}", font-size ${fontSize.toFixed(1)}px)`,
+  ).toBeLessThanOrEqual(limit);
+}
+
+/**
+ * Asserts the keyboard help sits in a native <details> inside main, outside Crumb rules and below
+ * Crumb array, whose <summary> reads "Keyboard controls": closed on load with /Enter or Space/i
+ * hidden, opened by clicking without horizontal overflow, and closed again by a second click.
+ */
+export async function expectKeyboardControlsCollapsed(ui: CrumbsLocators, context: string): Promise<void> {
+  const rules = ui.rulesRegion;
+  await expect(rules, `${context}: /crumbs should show a Crumb rules region`).toBeVisible();
+  await expect(
+    rules.locator('details'),
+    `${context}: Crumb rules must contain zero <details> elements because "Keyboard controls" moved out below the board`,
+  ).toHaveCount(0);
+
+  const main = ui.page.getByRole('main');
+  const summary = main.locator('details > summary').filter({ hasText: /^\s*Keyboard controls\s*$/ });
+  // `has:` resolves relative to each <details>, so pass a page-rooted locator, not one under `main`.
+  const details = main.locator('details').filter({ has: ui.page.locator('summary', { hasText: /^\s*Keyboard controls\s*$/ }) });
+  const help = details.getByText(/Enter or Space/i).first();
+  await expect(details, `${context}: main should contain one <details> whose <summary> text is "Keyboard controls"`).toHaveCount(1);
+  await expect(summary, `${context}: the "Keyboard controls" summary should be visible`).toBeVisible();
+
+  const summaryBox = await boxOf(summary, `${context}: "Keyboard controls" <summary>`);
+  const arrayBox = await boxOf(ui.arrayGroup, `${context}: Crumb array`);
+  expect(
+    summaryBox.top,
+    `${context}: "Keyboard controls" <summary> ${showBox(summaryBox)} should sit below Crumb array ${showBox(arrayBox)} (summary top >= array bottom ${Math.round(arrayBox.bottom)} - 1)`,
+  ).toBeGreaterThanOrEqual(arrayBox.bottom - 1);
+
+  await expect(details, `${context}: Keyboard controls <details> should be closed on page load`).toHaveJSProperty('open', false);
+  await expect(help, `${context}: keyboard help matching /Enter or Space/i should be inside the Keyboard controls <details>`).toBeAttached();
+  await expect(help, `${context}: keyboard help (/Enter or Space/i) should be hidden while Keyboard controls is collapsed`).toBeHidden();
+
+  await summary.click();
+  await expect(details, `${context}: clicking "Keyboard controls" should open its <details>`).toHaveJSProperty('open', true);
+  await expect(help, `${context}: after opening Keyboard controls, the keyboard help (/Enter or Space/i) should be visible`).toBeVisible();
+  await expectNoHorizontalOverflow(ui.page, `${context}, after opening Keyboard controls`);
+
+  await summary.click();
+  await expect(details, `${context}: clicking "Keyboard controls" again should close its <details>`).toHaveJSProperty('open', false);
+  await expect(help, `${context}: after closing Keyboard controls again, the keyboard help should be hidden`).toBeHidden();
 }

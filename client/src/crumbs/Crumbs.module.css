@@ -123,26 +123,36 @@
   margin: 0;
 }
 
+.intro {
+  margin: 0.1rem 0 1rem;
+}
+
 .introHeader {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem 0.7rem;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
   margin: 0 0 0.2rem;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  line-height: 1.4;
+  text-transform: uppercase;
 }
 
 .streakBadge {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.12rem 0.6rem;
-  border: 2px solid var(--edge);
-  border-radius: 999px;
-  background: var(--sand);
-  box-shadow: 0 2px 0 var(--shadow);
-  color: var(--button-ink);
-  font-size: 0.8rem;
+  color: var(--ink);
+  font-size: 0.85rem;
   font-weight: 700;
+  line-height: 1.25;
   white-space: nowrap;
 }
 
@@ -158,15 +168,6 @@
   background: var(--surface);
   box-shadow: 0 var(--drop) 0 var(--shadow);
   color: var(--ink);
-}
-
-.eyebrow {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.76rem;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
 }
 
 .infoButton {
@@ -236,56 +237,25 @@
   }
 }
 
+.rules {
+  display: grid;
+  gap: 0.22rem;
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
 .page .title {
-  margin: 0 0 0.35rem;
-  font-size: clamp(1.65rem, 3.6vw, 2.55rem);
-  line-height: 1.05;
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(1.45rem, 2.5vw, 1.95rem);
+  font-weight: 700;
+  line-height: 1.12;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
-.rules {
-  display: grid;
-  gap: 0.18rem;
-  max-width: 44rem;
-  margin-bottom: 1.1rem;
-  color: var(--muted);
-  font-size: 0.95rem;
-}
-
-.page .lede {
-  color: var(--ink);
-  font-size: 1.02rem;
-  font-weight: 500;
-  line-height: 1.35;
-}
-
-.page .keys {
-  margin-top: 0.15rem;
-  font-size: 0.83rem;
+.rule {
   line-height: 1.4;
-}
-
-.keys summary {
-  width: fit-content;
-  border-radius: 4px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .keys summary:hover {
-    color: var(--ink);
-  }
-}
-
-.keys summary:focus-visible {
-  outline: 3px solid var(--steel);
-  outline-offset: 3px;
-}
-
-.page .keys p {
-  margin-top: 0.25rem;
 }
 
 /* The game: the panel and its actions, with the score cards beside it. */
@@ -297,10 +267,15 @@
 }
 
 .playColumn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 1rem;
+  align-items: start;
   min-width: 0;
 }
 
 .panel {
+  grid-column: 1 / -1;
   overflow: hidden;
   border: 2.5px solid var(--edge);
   border-radius: 18px;
@@ -398,6 +373,49 @@
   margin-top: 0.9rem;
 }
 
+.page .keys {
+  justify-self: end;
+  max-width: 100%;
+  margin-top: 0.9rem;
+  font-size: 0.83rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.keys summary {
+  width: fit-content;
+  margin-inline-start: auto;
+  margin-top: 0.4rem;
+  padding-block: 0.25rem;
+  border-radius: 4px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .keys summary:hover {
+    color: var(--ink);
+  }
+}
+
+.keys summary:focus-visible {
+  outline: 3px solid var(--steel);
+  outline-offset: 3px;
+}
+
+.page .keys p {
+  max-width: 23rem;
+  margin-top: 0.55rem;
+  padding: 0.65rem 0.85rem;
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 3px 0 var(--shadow);
+  color: var(--muted);
+  line-height: 1.45;
+  box-sizing: border-box;
+}
+
 .page .action {
   min-height: 2.75rem;
   border-radius: 12px;
@@ -423,9 +441,14 @@
 }
 
 .message {
+  grid-column: 1 / -1;
   display: block;
   min-height: 1.4em;
   margin-top: 0.6rem;
+}
+
+.playColumn > .note {
+  grid-column: 1 / -1;
 }
 
 /* Score cards */
@@ -439,23 +462,46 @@
   --line: #7d79e0;
 }
 
+@media (max-width: 960px) {
+  .playColumn {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page .keys {
+    justify-self: start;
+    margin-top: 0.55rem;
+  }
+
+  .keys summary {
+    margin-inline-start: 0;
+    margin-top: 0;
+  }
+
+  .page .keys p {
+    max-width: 100%;
+  }
+}
+
 @media (max-width: 860px) {
+  .intro {
+    margin: 0.05rem 0 0.75rem;
+  }
+
   .eyebrow {
     font-size: 0.7rem;
   }
 
   .streakBadge {
-    font-size: 0.74rem;
+    font-size: 0.78rem;
   }
 
   .rules {
-    gap: 0.12rem;
-    margin-bottom: 0.75rem;
+    gap: 0.16rem;
     font-size: 0.88rem;
   }
 
-  .page .lede {
-    font-size: 0.94rem;
+  .page .title {
+    font-size: clamp(1.06rem, 4.6vw, 1.5rem);
   }
 
   .header {

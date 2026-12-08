@@ -15,6 +15,8 @@ test.describe('crumbs AVL: most rotations', () => {
 
     const ctx = `${AVL_23.name} insert order ${fmt(start.values)}`;
     await crumbsTemplate.expectRules([/rotations/i], ctx);
+    await crumbsPage.expectGoalAsHeading('Keep the AVL tree spinning', ctx);
+    await crumbsPage.expectHeadingSingleLine(ctx);
     await crumbsPage.expectStatusNumber('Goal', crumb.goal, `${ctx}: Goal should show the served goal ${crumb.goal}`);
     expect(await crumbsPage.values(), `${ctx}: Crumb array should show the insert order`).toEqual([...crumb.values]);
     expect(await crumbsPage.fixedIndices(), `${ctx}: fixed slots ${fmt(crumb.fixed)} should be disabled`).toEqual([...crumb.fixed]);

@@ -2,6 +2,8 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import type { CrumbResponse } from './crumbs-fixtures';
 import {
   expectAllSlotsInViewport,
+  expectHeadingSingleLine,
+  expectKeyboardControlsCollapsed,
   expectNoBestShown,
   expectVisualiserInViewport,
 } from './crumbs-layout';
@@ -62,16 +64,34 @@ export class CrumbsPage {
   // --------------------------------------------------------------- reading
 
   /**
-   * The text of the small line above the page heading (expected to read
-   * `Crumb #<number> · <date> · <template title>`, the date only when the crumb has one).
+   * The text of the crumb identity stamp (`Crumb #<number> · <date> · <template title>`,
+   * leaving out `<date>` when the crumb has none).
    */
   async eyebrowText(context: string): Promise<string> {
     const eyebrow = this.ui.eyebrow;
     await expect(
       eyebrow,
-      `${context}: the line above the page heading should start "Crumb #" followed by the crumb's number and " · "`,
+      `${context}: the crumb identity stamp should start "Crumb #" followed by the crumb's number and " · "`,
     ).toBeVisible();
     return ((await eyebrow.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+  }
+
+  /** Asserts the removed playful tagline does not appear anywhere on the page. */
+  async expectNoTagline(tagline: string, context: string): Promise<void> {
+    await expect(this.page.locator('body'), `${context}: the removed playful tagline "${tagline}" must not appear anywhere on the page`).not.toContainText(tagline);
+  }
+
+  /** Asserts the primary goal sentence is the sole level-1 heading on the page, inside Crumb rules. */
+  async expectGoalAsHeading(goal: string, context: string): Promise<void> {
+    const rulesHeading = this.ui.rulesRegion.getByRole('heading', { level: 1 });
+    await expect(rulesHeading, `${context}: Crumb rules should contain one level-1 heading for the primary goal "${goal}"`).toHaveCount(1);
+    await expect(rulesHeading, `${context}: the level-1 heading inside Crumb rules should read "${goal}"`).toHaveText(goal);
+    await expect(this.page.getByRole('heading', { level: 1 }), `${context}: "${goal}" inside Crumb rules should be the page's sole level-1 heading`).toHaveCount(1);
+  }
+
+  /** See `expectHeadingSingleLine` in crumbs-layout.ts. */
+  async expectHeadingSingleLine(context: string): Promise<void> {
+    await expectHeadingSingleLine(this.ui, context);
   }
 
   async expectRulesToContain(expected: string, context: string): Promise<void> {
@@ -108,35 +128,9 @@ export class CrumbsPage {
     ).not.toContainText(/tap or click/i);
   }
 
-  /**
-   * Asserts the keyboard help sits in a native <details> inside Crumb rules whose <summary> reads
-   * "Keyboard controls": closed on load with the /Enter or Space/i text hidden, opened by clicking
-   * the summary, and closed again by a second click.
-   */
+  /** See `expectKeyboardControlsCollapsed` in crumbs-layout.ts. */
   async expectKeyboardControlsCollapsed(context: string): Promise<void> {
-    const rules = this.ui.rulesRegion;
-    const summary = rules.locator('details > summary').filter({ hasText: /^\s*Keyboard controls\s*$/ });
-    // `has:` resolves relative to each <details>, so pass a page-rooted locator, not one under `rules`.
-    const details = rules
-      .locator('details')
-      .filter({ has: this.page.locator('summary', { hasText: /^\s*Keyboard controls\s*$/ }) });
-    const help = details.getByText(/Enter or Space/i);
-    await expect(
-      summary,
-      `${context}: Crumb rules should contain one <details> whose <summary> text is "Keyboard controls"`,
-    ).toHaveCount(1);
-    await expect(summary, `${context}: the "Keyboard controls" summary should be visible`).toBeVisible();
-    await expect(details, `${context}: the Keyboard controls <details> should be closed on page load`).toHaveJSProperty('open', false);
-    await expect(help.first(), `${context}: keyboard help matching /Enter or Space/i should be inside the Keyboard controls <details>`).toBeAttached();
-    await expect(help.first(), `${context}: keyboard help (/Enter or Space/i) should be hidden while Keyboard controls is collapsed`).toBeHidden();
-
-    await summary.click();
-    await expect(details, `${context}: clicking "Keyboard controls" should open its <details>`).toHaveJSProperty('open', true);
-    await expect(help.first(), `${context}: after opening Keyboard controls, the keyboard help (/Enter or Space/i) should be visible`).toBeVisible();
-
-    await summary.click();
-    await expect(details, `${context}: clicking "Keyboard controls" again should close its <details>`).toHaveJSProperty('open', false);
-    await expect(help.first(), `${context}: after closing Keyboard controls again, the keyboard help should be hidden`).toBeHidden();
+    await expectKeyboardControlsCollapsed(this.ui, context);
   }
 
   /**
