@@ -27,12 +27,15 @@ const SNIPPETS: Record<ProbingStrategy, Record<OpKind, string>> = {
   },
 };
 
-/** The C function shown in the code panel for each operation under `strategy`. */
 export const snippetFor = (kind: OpKind, strategy: ProbingStrategy = 'linear'): string =>
   SNIPPETS[strategy][kind];
 
 const HASH_LINE = 2;
 const SECOND_HASH_LINE = 3;
+const DOUBLE_HASH_LINE_OFFSET = 1;
+
+const strategyLineOffset = (strategy: ProbingStrategy): number =>
+  strategy === 'double' ? DOUBLE_HASH_LINE_OFFSET : 0;
 
 const insertProbeLine = (slot: HashSlot, isFirstTombstone: boolean): number => {
   switch (slot.kind) {
@@ -49,7 +52,6 @@ const insertProbeLine = (slot: HashSlot, isFirstTombstone: boolean): number => {
 
 const scanProbeLine = (slot: HashSlot): number => (slot.kind === 'empty' ? 5 : 8);
 
-/** The line `step` runs in the linear and quadratic snippets, which share line numbers. */
 const probingLine = (
   kind: OpKind,
   step: Exclude<HashStep, { kind: 'computeHash' | 'computeSecondHash' }>,
@@ -57,10 +59,12 @@ const probingLine = (
   hadTombstone: boolean
 ): number => {
   switch (step.kind) {
-    case 'probe':
+    case 'probe': {
+      const isNewFirstTombstone = !hadTombstone && step.firstTombstone === step.index;
       return kind === 'insert'
-        ? insertProbeLine(step.slot, !hadTombstone && step.firstTombstone === step.index)
+        ? insertProbeLine(step.slot, isNewFirstTombstone)
         : scanProbeLine(step.slot);
+    }
     case 'alreadyPresent':
       return 7;
     case 'tableFull':
@@ -81,9 +85,8 @@ const probingLine = (
 /**
  * The 1-indexed line of `snippetFor(kind, strategy)` that `step` runs.
  * `lastProbed` is the slot the previous probe looked at, so a miss highlights
- * the line that stopped the loop. `hadTombstone` says an earlier probe already
- * set `target`, so revisiting that tombstone does not assign it again. Double
- * hashing's `int step` line pushes every line after the hash down by one.
+ * the line that stopped the loop. `hadTombstone` describes earlier probes
+ * only: when true, revisiting that tombstone does not assign `target` again.
  */
 export const lineForStep = (
   kind: OpKind,
@@ -98,6 +101,6 @@ export const lineForStep = (
     case 'computeSecondHash':
       return SECOND_HASH_LINE;
     default:
-      return probingLine(kind, step, lastProbed, hadTombstone) + (strategy === 'double' ? 1 : 0);
+      return probingLine(kind, step, lastProbed, hadTombstone) + strategyLineOffset(strategy);
   }
 };

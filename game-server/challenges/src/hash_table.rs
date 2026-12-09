@@ -25,13 +25,10 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The table size the visualiser uses.
 pub const DEFAULT_CAPACITY: usize = 11;
 
-/// The modulus of double hashing's second hash, `7 - key.rem_euclid(7)`.
 pub const DOUBLE_HASH_MODULUS: usize = 7;
 
-/// How an operation picks the next slot after a collision.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Probing {
     /// Probe `i` is `start + i`.
@@ -42,7 +39,6 @@ pub enum Probing {
     Double,
 }
 
-/// The state of one bucket.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(
     tag = "kind",
@@ -53,13 +49,13 @@ pub enum Probing {
 pub enum HashSlot {
     /// Never held a key since the table was cleared.
     Empty,
-    /// Holds `key`.
-    Occupied { key: i32 },
+    Occupied {
+        key: i32,
+    },
     /// Held a key that was deleted.
     Tombstone,
 }
 
-/// One operation to run on the table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(
     tag = "kind",
@@ -69,11 +65,16 @@ pub enum HashSlot {
 )]
 pub enum HashOp {
     /// Add `key` unless it is already stored.
-    Insert { key: i32 },
-    /// Look for `key` without changing the table.
-    Search { key: i32 },
+    Insert {
+        key: i32,
+    },
+    Search {
+        key: i32,
+    },
     /// Replace `key`'s slot with a tombstone, if `key` is stored.
-    Delete { key: i32 },
+    Delete {
+        key: i32,
+    },
 }
 
 /// One recorded event while an operation runs.
@@ -126,7 +127,6 @@ pub enum HashStep {
     TableFull { key: i32 },
 }
 
-/// The table and step log after one operation.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HashRunResult {
@@ -172,29 +172,32 @@ pub fn run_probing(
     };
     match op {
         HashOp::Insert { key } => table.insert(key),
-        HashOp::Search { key } => {
-            let step = match table.find(key) {
-                Some(index) => HashStep::Found { key, index },
-                None => HashStep::NotFound { key },
-            };
-            table.steps.push(step);
-        }
-        HashOp::Delete { key } => {
-            let step = match table.find(key) {
-                Some(index) => {
-                    table.slots[index] = HashSlot::Tombstone;
-                    HashStep::MarkTombstone { key, index }
-                }
-                None => HashStep::NotFound { key },
-            };
-            table.steps.push(step);
-        }
+        HashOp::Search { key } => match table.probe_until_key(key) {
+            Some(index) => table.steps.push(HashStep::Found { key, index }),
+            None => table.steps.push(HashStep::NotFound { key }),
+        },
+        HashOp::Delete { key } => match table.probe_until_key(key) {
+            Some(index) => {
+                table.slots[index] = HashSlot::Tombstone;
+                table.steps.push(HashStep::MarkTombstone { key, index });
+            }
+            None => table.steps.push(HashStep::NotFound { key }),
+        },
     }
     Ok(HashRunResult {
         slots: table.slots,
         steps: table.steps,
         probes: table.probes,
     })
+}
+
+fn mod_index(key: i32, modulus: usize) -> usize {
+    i128::from(key).rem_euclid(modulus as i128) as usize
+}
+
+enum ProbeOffset {
+    Stride(u128),
+    Quadratic,
 }
 
 struct Table {
@@ -205,34 +208,32 @@ struct Table {
 }
 
 impl Table {
-    /// Logs the hashes of `key` and returns the probe order from them.
-    fn probe_order(&mut self, key: i32) -> impl Iterator<Item = usize> + use<> {
+    fn record_hashes_then_probe(&mut self, key: i32) -> impl Iterator<Item = usize> + use<> {
         let capacity = self.slots.len();
-        let start = i128::from(key).rem_euclid(capacity as i128) as usize;
+        let start = mod_index(key, capacity);
         self.steps.push(HashStep::ComputeHash {
             key,
             capacity,
             index: start,
         });
-        let stride = match self.probing {
-            Probing::Linear => Some(1),
-            Probing::Quadratic => None,
+        let probe_offset = match self.probing {
+            Probing::Linear => ProbeOffset::Stride(1),
+            Probing::Quadratic => ProbeOffset::Quadratic,
             Probing::Double => {
-                let step = DOUBLE_HASH_MODULUS
-                    - i128::from(key).rem_euclid(DOUBLE_HASH_MODULUS as i128) as usize;
+                let step = DOUBLE_HASH_MODULUS - mod_index(key, DOUBLE_HASH_MODULUS);
                 self.steps.push(HashStep::ComputeSecondHash {
                     key,
                     modulus: DOUBLE_HASH_MODULUS,
                     step,
                 });
-                Some(step as u128)
+                ProbeOffset::Stride(step as u128)
             }
         };
         (0..capacity).map(move |i| {
             let i = i as u128;
-            let offset = match stride {
-                Some(stride) => i * stride,
-                None => i * i,
+            let offset = match probe_offset {
+                ProbeOffset::Stride(stride) => i * stride,
+                ProbeOffset::Quadratic => i * i,
             };
             ((start as u128 + offset) % capacity as u128) as usize
         })
@@ -250,9 +251,8 @@ impl Table {
         slot
     }
 
-    /// Probes for `key` until it or an empty slot turns up.
-    fn find(&mut self, key: i32) -> Option<usize> {
-        for index in self.probe_order(key) {
+    fn probe_until_key(&mut self, key: i32) -> Option<usize> {
+        for index in self.record_hashes_then_probe(key) {
             match self.probe(index, None) {
                 HashSlot::Occupied { key: stored } if stored == key => return Some(index),
                 HashSlot::Empty => return None,
@@ -265,7 +265,7 @@ impl Table {
     fn insert(&mut self, key: i32) {
         let mut first_tombstone = None;
         let mut empty = None;
-        for index in self.probe_order(key) {
+        for index in self.record_hashes_then_probe(key) {
             let slot = self.slots[index];
             if slot == HashSlot::Tombstone && first_tombstone.is_none() {
                 first_tombstone = Some(index);

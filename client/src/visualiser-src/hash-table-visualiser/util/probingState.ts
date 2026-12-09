@@ -1,7 +1,6 @@
 import type { HashSlot, ProbingStrategy } from '@/Services/challenges/challenges';
 import { HASH_TABLE_CAPACITY } from './shareEncoding';
 
-/** A quadratic-probing or double-hashing table: every bucket as it stands. */
 export interface ProbingTableState {
   strategy: Exclude<ProbingStrategy, 'linear'>;
   slots: HashSlot[];
@@ -19,7 +18,6 @@ export const isHashSlotList = (state: unknown): state is HashSlot[] =>
       typeof slot === 'object' && slot !== null && SLOT_KINDS.includes((slot as HashSlot).kind)
   );
 
-/** Whether `state` is a quadratic-probing or double-hashing table. Linear tables are bare slot lists. */
 export const isProbingTableState = (state: unknown): state is ProbingTableState => {
   if (typeof state !== 'object' || state === null) return false;
   const { strategy, slots } = state as { strategy?: unknown; slots?: unknown };

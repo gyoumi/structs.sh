@@ -1,39 +1,37 @@
-//! Running a step log request for [`crate::wire`].
-
 use crate::hash_chaining;
 use crate::hash_table::{self, HashOp, HashRunResult, HashSlot, Probing};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-/// A request as sent, tagged by `algorithm`. Fields stay raw JSON until
-/// [`field`] reads them, so a field of the wrong type is named in its error.
+type RawField = Value;
+
 #[derive(Deserialize)]
 #[serde(tag = "algorithm", deny_unknown_fields)]
-enum StepLogRequest {
+enum RawStepLogRequest {
     #[serde(rename = "hash-table-linear")]
     Linear {
-        capacity: Value,
-        slots: Value,
-        op: Value,
+        capacity: RawField,
+        slots: RawField,
+        op: RawField,
     },
     #[serde(rename = "hash-table-quadratic")]
     Quadratic {
-        capacity: Value,
-        slots: Value,
-        op: Value,
+        capacity: RawField,
+        slots: RawField,
+        op: RawField,
     },
     #[serde(rename = "hash-table-double")]
     Double {
-        capacity: Value,
-        slots: Value,
-        op: Value,
+        capacity: RawField,
+        slots: RawField,
+        op: RawField,
     },
     #[serde(rename = "hash-table-chaining")]
     Chaining {
-        capacity: Value,
-        chains: Value,
-        op: Value,
+        capacity: RawField,
+        chains: RawField,
+        op: RawField,
     },
 }
 
@@ -47,12 +45,12 @@ pub fn step_log_request(request: &[u8]) -> Result<String, String> {
         return Err("The step log request has to be a JSON object.".to_owned());
     }
     let reply = match serde_json::from_value(request).map_err(unreadable)? {
-        StepLogRequest::Linear {
+        RawStepLogRequest::Linear {
             capacity,
             slots,
             op,
         } => serde_json::to_string(&run_probing_request(capacity, slots, op, Probing::Linear)?),
-        StepLogRequest::Quadratic {
+        RawStepLogRequest::Quadratic {
             capacity,
             slots,
             op,
@@ -62,12 +60,12 @@ pub fn step_log_request(request: &[u8]) -> Result<String, String> {
             op,
             Probing::Quadratic,
         )?),
-        StepLogRequest::Double {
+        RawStepLogRequest::Double {
             capacity,
             slots,
             op,
         } => serde_json::to_string(&run_probing_request(capacity, slots, op, Probing::Double)?),
-        StepLogRequest::Chaining {
+        RawStepLogRequest::Chaining {
             capacity,
             chains,
             op,
@@ -82,9 +80,9 @@ pub fn step_log_request(request: &[u8]) -> Result<String, String> {
 }
 
 fn run_probing_request(
-    capacity: Value,
-    slots: Value,
-    op: Value,
+    capacity: RawField,
+    slots: RawField,
+    op: RawField,
     probing: Probing,
 ) -> Result<HashRunResult, String> {
     let capacity: usize = field("capacity", capacity)?;
@@ -97,7 +95,7 @@ fn unreadable(error: serde_json::Error) -> String {
     format!("The step log request could not be read: {error}.")
 }
 
-fn field<T: DeserializeOwned>(name: &str, value: Value) -> Result<T, String> {
+fn field<T: DeserializeOwned>(name: &str, value: RawField) -> Result<T, String> {
     serde_json::from_value(value)
         .map_err(|error| format!("The step log request's `{name}` is invalid: {error}."))
 }

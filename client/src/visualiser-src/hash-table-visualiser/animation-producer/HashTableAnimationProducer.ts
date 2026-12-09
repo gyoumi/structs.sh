@@ -15,6 +15,8 @@ import {
   type WrapTransition,
 } from '../util/visualState';
 
+type TombstoneDiscovery = 'unseen' | 'seen';
+
 const colorForRole = (role: HighlightRole): string => {
   switch (role) {
     case 'probe':
@@ -31,7 +33,6 @@ const colorForRole = (role: HighlightRole): string => {
 const sameRole = (a: SlotVisualRole, b: SlotVisualRole): boolean =>
   a.kind === b.kind && (a.kind !== 'active' || b.kind !== 'active' || a.role === b.role);
 
-/** The slot a step leaves behind, when it changes one. */
 const changedSlot = (step: HashStep): { index: number; slot: HashSlot } | null => {
   switch (step.kind) {
     case 'place':
@@ -43,17 +44,12 @@ const changedSlot = (step: HashStep): { index: number; slot: HashSlot } | null =
   }
 };
 
-/**
- * Plays one operation's `HashStep` log over a drawn table with sorting's highlights and pointer.
- * Each step moves the pointer, changes a key and fades the wrap arc first, then highlights the
- * buckets and holds.
- */
 export default class HashTableAnimationProducer extends SortsAnimationProducer {
   private visual: TableVisualState = INITIAL_VISUAL_STATE;
 
   private focusBox: DrawingBounds = tableBounds();
 
-  private seenTombstone = false;
+  private tombstoneDiscovery: TombstoneDiscovery = 'unseen';
 
   private readonly slots: HashSlot[];
 
@@ -94,8 +90,8 @@ export default class HashTableAnimationProducer extends SortsAnimationProducer {
     this.focusBox =
       next.pointer.status === 'shown' ? bucketBounds(next.pointer.index) : tableBounds();
 
-    const hadTombstone = this.seenTombstone;
-    if (step.kind === 'probe' && step.firstTombstone !== null) this.seenTombstone = true;
+    const hadTombstone = this.tombstoneDiscovery === 'seen';
+    if (step.kind === 'probe' && step.firstTombstone !== null) this.tombstoneDiscovery = 'seen';
 
     this.highlightCode(
       lineForStep(this.op.kind, step, prevLastProbed, this.strategy, hadTombstone)
@@ -116,7 +112,6 @@ export default class HashTableAnimationProducer extends SortsAnimationProducer {
     this.finishSequence(true);
   }
 
-  /** The pointer's part of a step, which plays with the key and wrap changes before the buckets change. */
   private movePointerFor(transition: PointerTransition): void {
     const { pointer } = this.view;
     switch (transition.kind) {
@@ -174,7 +169,6 @@ export default class HashTableAnimationProducer extends SortsAnimationProducer {
     this.addSequenceAnimation(bucket.numberTarget.animate(1).attr({ 'fill-opacity': opacity }));
   }
 
-  /** Fades bucket `index`'s key text from what it says now to `slot`, and sets its border. */
   private changeKey(index: number, slot: HashSlot): void {
     const { boxTarget, numberTarget } = this.view.buckets[index];
     const before = keyLook(this.slots[index]);

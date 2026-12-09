@@ -4,16 +4,13 @@ export type HashSlot =
   | { kind: 'occupied'; key: number }
   | { kind: 'tombstone' };
 
-/** One operation to run on the hash table. */
 export type HashOp =
   | { kind: 'insert'; key: number }
   | { kind: 'search'; key: number }
   | { kind: 'delete'; key: number };
 
-/** How an open-addressing table picks the next bucket after a collision. */
 export type ProbingStrategy = 'linear' | 'quadratic' | 'double';
 
-/** One recorded event while a hash table operation runs. */
 export type HashStep =
   | { kind: 'computeHash'; key: number; capacity: number; index: number }
   | { kind: 'computeSecondHash'; key: number; modulus: number; step: number }
@@ -31,8 +28,6 @@ export type HashStep =
   | { kind: 'markTombstone'; key: number; index: number }
   | { kind: 'tableFull'; key: number };
 
-/** A table of `capacity` buckets holding `slots`, and the operation to run on it. */
 export type HashTableRequest = { capacity: number; slots: HashSlot[]; op: HashOp };
 
-/** The table and step log after one operation. */
 export type HashRunResult = { slots: HashSlot[]; steps: HashStep[]; probes: number };
