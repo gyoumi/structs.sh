@@ -55,7 +55,7 @@ import GraphicalHashTable from './data-structure/GraphicalHashTable';
  * one timestamped step except unlink, which is two, and an operation that ends at found,
  * alreadyPresent, append or notFound gets one more, the settle step. The cases and the table they
  * start from are in @/test/hashChainCases; the settle step's own checks are in
- * hashChainingSettle.test.ts. Needs `pnpm run challenges` first.
+ * hashChainingSettle.test.ts. Needs `pnpm run crumbs` first.
  */
 
 setUpChainingEnvironment();

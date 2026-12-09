@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { HashOp } from '@/Services/challenges/challenges';
+import type { HashOp } from '@/Services/crumbs/crumbs';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { nodeWidth } from '@/visualiser-src/common/settings';
 import { CURRENT, PREV } from '@/visualiser-src/linked-list-visualiser/util/constants';
@@ -39,7 +39,7 @@ import GraphicalHashTable from './data-structure/GraphicalHashTable';
  * plan": "Layout", "Code", "State and share links"): restoreState({ strategy: 'chaining', chains })
  * draws buckets in a column, each bucket's number to its left and its chain running right, level
  * with it. Linear tables keep working. The operations are in hashChainingOperations.test.ts.
- * Needs `pnpm run challenges` first.
+ * Needs `pnpm run crumbs` first.
  */
 
 setUpChainingEnvironment();

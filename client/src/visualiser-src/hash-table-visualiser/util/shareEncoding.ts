@@ -1,4 +1,4 @@
-import type { HashSlot, ProbingStrategy } from '@/Services/challenges/challenges';
+import type { HashSlot, ProbingStrategy } from '@/Services/crumbs/crumbs';
 
 export const HASH_TABLE_CAPACITY = 11;
 

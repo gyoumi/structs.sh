@@ -1,6 +1,6 @@
 # Hash table visualiser (v2)
 
-v1 (`docs/hash-table.md`) shipped one collision strategy: linear probing with
+v1 shipped one collision strategy: linear probing with
 tombstones, in 11 buckets. v2 adds three more, so the same keys can be watched
 landing in different places:
 
@@ -53,10 +53,10 @@ different agent from the one writing the code.
 
 | Layer | Runner | What it checks |
 |---|---|---|
-| Rust strategies and step logs | `cargo test` (`game-server/challenges`) | Each strategy's probe sequence or chain walk, set semantics, full tables, the exact step sequence |
-| WASM boundary | Vitest (`client/src/Services/challenges/`) | The real `challenges.wasm` `step_log` export for each new `algorithm` tag |
+| Rust strategies and step logs | `cargo test` (`game-server/crumbs`) | Each strategy's probe sequence or chain walk, set semantics, full tables, the exact step sequence |
+| WASM boundary | Vitest (`client/src/Services/crumbs/`) | The real `crumbs.wasm` `step_log` export for each new `algorithm` tag |
 | Step player | Vitest (`hash-table-visualiser/`) | Timestamps, code lines, stepping back and forward, re-theming and share links for each strategy |
-| Browser behaviour | Playwright (`e2e/tests/hash-table.spec.ts`) | The v2 behaviours below |
+| Browser behaviour | Playwright (`e2e/tests/hash-table.spec.ts`, `hash-table-chaining.spec.ts`, `hash-table-probing.spec.ts`) | The v2 behaviours below |
 | Looks | Screenshots and a video (desktop and `390px` phone, light and dark) | Next to an existing visualiser at the same speed, as the rule asks |
 
 The v2 behaviours, each covered by an e2e test once its checkpoint is built.
@@ -116,8 +116,8 @@ plumbing, so it's small.
 
 **Done when:** behaviours 6 to 11 pass, as well as 1 to 5. That's 11/15.
 
-**Status:** in progress. 2a (#142) and 2b (#143) are merged, so 11/15 v2
-behaviours are working. Step 2c (tidy) is in progress.
+**Status:** reached. 2a (#142), 2b (#143) and 2c (#148) are merged, so 11/15 v2
+behaviours are working. `dev` is merged into `hash-table-v2` before checkpoint 3.
 
 ### 3. Pick a strategy
 
@@ -143,7 +143,7 @@ checkpoint.
 Agreed on 1 December 2026.
 
 - **Strategies plus a picker for v2.** Resizing, map mode (`put` and `get` with
-  values), cuckoo hashing, the daily puzzles and renaming `challenges.wasm` are
+  values), cuckoo hashing, the daily puzzles and renaming `crumbs.wasm` are
   follow-ups.
 - **Chaining layout: buckets in a column, chains running right.** Each chain is
   a row of the linked list visualiser, and `curr` sits under the node as it
@@ -195,7 +195,7 @@ Defaults chosen without asking, to change if they turn out wrong:
 
 ### 1a. Rust chaining
 
-Chaining gets its own module, `game-server/challenges/src/hash_chaining.rs`,
+Chaining gets its own module, `game-server/crumbs/src/hash_chaining.rs`,
 next to `hash_table.rs` (which keeps the probing strategies). Like v1 it keeps
 no state between calls: the caller passes the chains and one operation, and
 gets back the chains after it and the step log.
@@ -247,9 +247,9 @@ On the wire, `step_log_wire.rs` gains a second `algorithm` tag:
 
 Its reply is `ChainRunResult` as JSON (`{"chains": [...], "steps": [...],
 "visits": 2}`), and a bad field is named in the error, as for
-`hash-table-linear`. In TypeScript, `client/src/Services/challenges/` gains the
+`hash-table-linear`. In TypeScript, `client/src/Services/crumbs/` gains the
 matching types and `runHashChainingStepLog(request)`, which works like
-`runHashTableStepLog`: synchronous, and it throws if `loadChallenges()` hasn't
+`runHashTableStepLog`: synchronous, and it throws if `loadCrumbs()` hasn't
 resolved.
 
 **You'll know it's done when** `cargo test` and the Vitest boundary tests pass
@@ -480,7 +480,7 @@ up and down as well as sideways:
   sideways.
 - Nothing changes for a drawing that fits at or above the smallest scale.
   Screenshots of every visualiser's random data on a laptop and a phone check
-  which ones that is. The constant moves out of `daily/ChallengeStages.tsx`
+  which ones that is. The constant moves out of `crumbs/CrumbStages.tsx`
   so the visualiser page and the daily share it.
 - Only visualisers whose steps report a focus get the smallest scale (agreed
   2 December 2026, after review found long sorting arrays and wide trees cut
@@ -558,12 +558,12 @@ Agreed on 2 December 2026:
 ### 2a. Rust quadratic probing and double hashing
 
 Linear, quadratic and double hashing share one probing loop in
-`game-server/challenges/src/hash_table.rs`, differing only in the offset of
+`game-server/crumbs/src/hash_table.rs`, differing only in the offset of
 probe `i` (`0..capacity`): `i`, `i²` or `i · h₂(k)`. v1's insert, search and
 delete rules (tombstones, set semantics, at most `capacity` probes, same
 validation errors) stay unchanged.
 
-- **Rust public interface (`game-server/challenges/src/hash_table.rs`):**
+- **Rust public interface (`game-server/crumbs/src/hash_table.rs`):**
   - `pub const DOUBLE_HASH_MODULUS: usize = 7;`
   - `#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub enum Probing { Linear, Quadratic, Double }`
   - New `HashStep` variant: `ComputeSecondHash { key: i32, modulus: usize, step: usize }`
@@ -582,18 +582,18 @@ validation errors) stay unchanged.
   - Validation errors stay identical to v1: `capacity == 0` returns
     `"capacity must be at least 1"`, and `slots.len() != capacity` returns
     `"capacity is {capacity} but {} slots were given"`.
-- **Wire (`game-server/challenges/src/step_log_wire.rs`):**
+- **Wire (`game-server/crumbs/src/step_log_wire.rs`):**
   - New `algorithm` tags `"hash-table-quadratic"` and `"hash-table-double"`,
     taking `{ algorithm, capacity, slots, op }` with `deny_unknown_fields` and
     field-naming errors, returning `HashRunResult` JSON.
-- **TypeScript (`client/src/Services/challenges/`):**
+- **TypeScript (`client/src/Services/crumbs/`):**
   - `hashTableTypes.ts`: `export type ProbingStrategy = 'linear' | 'quadratic' | 'double';`
     and add `| { kind: 'computeSecondHash'; key: number; modulus: number; step: number }`
     to `HashStep`.
-  - `challenges.ts`: re-export `ProbingStrategy`, and extend
+  - `crumbs.ts`: re-export `ProbingStrategy`, and extend
     `runHashTableStepLog(request: HashTableRequest, strategy?: ProbingStrategy): HashRunResult`
     (defaults to `'linear'`, ignores extra properties and any `request.algorithm`,
-    throws synchronously before `loadChallenges()`).
+    throws synchronously before `loadCrumbs()`).
   - Update the two exhaustive TypeScript switches on `HashStep`
     (`visualState.ts`'s `pointerForStep` and `stepLines.ts`'s `lineForStep`) to
     handle `'computeSecondHash'` so `tsc` stays green.
@@ -631,6 +631,8 @@ the WASM boundary tests, and v1's linear tests pass unchanged.
 ### 2c. Tidy
 
 The tidy rules over checkpoint 2's files.
+
+**Done:** merged in #148.
 
 ---
 
@@ -706,7 +708,7 @@ without coverage dropping.
 - **Cuckoo hashing.** Two tables and eviction cycles. Needs resizing first.
 - **Daily puzzles.** Pile-up, Tombstone maze, and Linear vs quadratic (in
   `docs/puzzle-ideas.md`). They need the daily game launched (#101).
-- **Rename `challenges.wasm` to `algorithms.wasm`.** It touches every step-log
+- **Rename `crumbs.wasm` to `algorithms.wasm`.** It touches every step-log
   file the heap is changing, so it waits until the heap has merged.
 - **Stage pan reset and resize while overflowing (from #137 review).** For
   checkpoint 3, when the picker switches an overflowing drawing or the viewport

@@ -1,5 +1,5 @@
-import { runHashChainingStepLog, runHashTableStepLog } from '@/Services/challenges/challenges';
-import type { HashOp, HashSlot, ProbingStrategy } from '@/Services/challenges/challenges';
+import { runHashChainingStepLog, runHashTableStepLog } from '@/Services/crumbs/crumbs';
+import type { HashOp, HashSlot, ProbingStrategy } from '@/Services/crumbs/crumbs';
 import GraphicalDataStructure from '@/visualiser-src/common/GraphicalDataStructure';
 import { injectIds } from '@/visualiser-src/common/helpers';
 import { Documentation } from '@/visualiser-src/common/typedefs';
@@ -22,7 +22,7 @@ type TableState = { strategy: ProbingStrategy; slots: HashSlot[] } | ChainedTabl
 const maxChainLengthOf = (...chainTables: number[][][]): number =>
   Math.max(0, ...chainTables.flatMap((chains) => chains.map((chain) => chain.length)));
 
-/** A hash table of 11 buckets, by open addressing or separate chaining, whose operations run in challenges.wasm. */
+/** A hash table of 11 buckets, by open addressing or separate chaining, whose operations run in crumbs.wasm. */
 export default class GraphicalHashTable extends GraphicalDataStructure {
   private static documentation: Documentation = injectIds({
     insert: {

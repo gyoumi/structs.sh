@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HashSlot, ProbingStrategy } from '@/Services/challenges/hashTableTypes';
+import type { HashSlot, ProbingStrategy } from '@/Services/crumbs/hashTableTypes';
 import {
   decodeHashTableShare,
   encodeHashTableSlots,

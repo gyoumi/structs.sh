@@ -1,8 +1,4 @@
-import {
-  runHashChainingStepLog,
-  type ChainRunResult,
-  HashOp,
-} from '@/Services/challenges/challenges';
+import { runHashChainingStepLog, type ChainRunResult, HashOp } from '@/Services/crumbs/crumbs';
 import { actualNodeDiameter } from '@/visualiser-src/common/constants';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import type { ChainedTableState } from '@/visualiser-src/hash-table-visualiser/util/chainedState';
@@ -35,7 +31,7 @@ import {
  * drawn counts as shown when its opacity (times its ancestors') is above 0.
  */
 
-/** The hash table environment (real challenges.wasm), plus path and group boxes for the markers. */
+/** The hash table environment (real crumbs.wasm), plus path and group boxes for the markers. */
 export const setUpChainingEnvironment = () => {
   setUpHashTableEnvironment();
   stubListLayout();

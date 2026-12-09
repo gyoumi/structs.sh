@@ -1,21 +1,36 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Button } from '@ui-sdk/react/button';
 import { CheckIcon, ClearIcon, LinkIcon, ShuffleIcon } from '@/ui/icons';
+import { assertNever, useMachine } from '@/ui/useMachine';
 import { useSession } from './useVisualiser';
 import { shareLink, Topic } from './topics';
 import styles from './DataActions.module.css';
 
-type CopyState = 'idle' | 'copied' | 'failed';
+type CopyState = { status: 'idle' } | { status: 'copied' } | { status: 'failed' };
+type CopyEvent = { type: 'copied' } | { type: 'failed' } | { type: 'reset' };
+
+const copyTransition = (_state: CopyState, event: CopyEvent): CopyState => {
+  switch (event.type) {
+    case 'copied':
+      return { status: 'copied' };
+    case 'failed':
+      return { status: 'failed' };
+    case 'reset':
+      return { status: 'idle' };
+    default:
+      return assertNever(event);
+  }
+};
 
 const CopyLink = ({ topic }: { topic: Topic }) => {
   const session = useSession();
-  const [state, setState] = useState<CopyState>('idle');
+  const [state, send] = useMachine<CopyState, CopyEvent>({ status: 'idle' }, copyTransition);
 
   useEffect(() => {
-    if (state === 'idle') return undefined;
-    const timer = setTimeout(() => setState('idle'), 2000);
+    if (state.status === 'idle') return undefined;
+    const timer = setTimeout(() => send({ type: 'reset' }), 2000);
     return () => clearTimeout(timer);
-  }, [state]);
+  }, [state.status, send]);
 
   const copy = () => {
     // Outside a secure context there is no clipboard, and touching it throws before any promise exists.
@@ -25,21 +40,21 @@ const CopyLink = ({ topic }: { topic: Topic }) => {
           shareLink(topic.slug, session.state ?? session.data, window.location.origin)
         )
       )
-      .then(() => setState('copied'))
-      .catch(() => setState('failed'));
+      .then(() => send({ type: 'copied' }))
+      .catch(() => send({ type: 'failed' }));
   };
 
   return (
     <Button className={styles.utility} onClick={copy}>
-      {state === 'copied' ? <CheckIcon size={16} /> : <LinkIcon size={16} />}
+      {state.status === 'copied' ? <CheckIcon size={16} /> : <LinkIcon size={16} />}
       <span aria-live="polite">
-        {state === 'idle' && (
+        {state.status === 'idle' && (
           <>
             Copy <span className={styles.utilityNoun}>link</span>
           </>
         )}
-        {state === 'copied' && 'Link copied'}
-        {state === 'failed' && 'Couldn’t copy'}
+        {state.status === 'copied' && 'Link copied'}
+        {state.status === 'failed' && 'Couldn’t copy'}
       </span>
     </Button>
   );

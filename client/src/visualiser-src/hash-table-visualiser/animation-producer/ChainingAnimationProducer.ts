@@ -1,4 +1,4 @@
-import type { ChainStep, HashOp } from '@/Services/challenges/challenges';
+import type { ChainStep, HashOp } from '@/Services/crumbs/crumbs';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import LinkedListDeleteAnimationProducer from '@/visualiser-src/linked-list-visualiser/animation-producer/LinkedListDeleteAnimationProducer';
 import type GraphicalLinkedListNode from '@/visualiser-src/linked-list-visualiser/data-structure/GraphicalLinkedListNode';

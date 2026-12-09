@@ -114,6 +114,7 @@ export const readValue = (
     case 'typedef':
     case 'qualified':
       return type.to === null ? null : readValue(types, type.to, memory, address);
+    case 'other':
     default:
       return null;
   }

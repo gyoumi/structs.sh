@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HashOp, HashSlot, ProbingStrategy } from '@/Services/challenges/challenges';
+import type { HashOp, HashSlot, ProbingStrategy } from '@/Services/crumbs/crumbs';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import {
@@ -29,9 +29,9 @@ import { snippetFor } from './util/stepLines';
 /**
  * Quadratic probing and double hashing played through GraphicalHashTable and VisualiserController
  * (docs/hash-table-v2.md, step 2b), each operation checked stop by stop against the real
- * challenges.wasm step log: the C line, lit buckets, pointer and wrap arc. They draw with v1's
+ * crumbs.wasm step log: the C line, lit buckets, pointer and wrap arc. They draw with v1's
  * parts; only the probe sequence and the C code differ. Re-theming them is in
- * hashProbingRetheme.test.ts. Needs `pnpm run challenges` first.
+ * hashProbingRetheme.test.ts. Needs `pnpm run crumbs` first.
  */
 
 setUpHashTableEnvironment();

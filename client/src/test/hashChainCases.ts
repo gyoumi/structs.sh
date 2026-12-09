@@ -1,4 +1,4 @@
-import type { ChainStep, HashOp } from '@/Services/challenges/challenges';
+import type { ChainStep, HashOp } from '@/Services/crumbs/crumbs';
 import GraphicalHashTable from '@/visualiser-src/hash-table-visualiser/data-structure/GraphicalHashTable';
 import { chained, chains, wasmChainRun, type Chains } from './hashChains';
 

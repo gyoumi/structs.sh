@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { HashSlot } from '@/Services/challenges/challenges';
+import type { HashSlot } from '@/Services/crumbs/crumbs';
 import { findTopic, parseSharedInitial, shareLink } from './topics';
 
 /**

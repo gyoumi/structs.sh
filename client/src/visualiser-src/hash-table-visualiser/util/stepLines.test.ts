@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { HashOp, HashSlot, HashStep, ProbingStrategy } from '@/Services/challenges/challenges';
+import type { HashOp, HashSlot, HashStep, ProbingStrategy } from '@/Services/crumbs/crumbs';
 import { deleteCodeSnippet, insertCodeSnippet, searchCodeSnippet } from './codeSnippets';
 import { lineForStep, snippetFor } from './stepLines';
 

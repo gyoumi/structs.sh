@@ -30,7 +30,7 @@ import {
  * timestamped step after its last ChainStep, the settle step: every node in the chain goes back to
  * ink (stroke and key text), curr and prev fade to opacity 0, the code panel keeps the line of the
  * step before, and the bucket keeps its colour. Delete's second unlink step already settles, so a
- * delete that finds its key gets no extra step. Needs `pnpm run challenges` first.
+ * delete that finds its key gets no extra step. Needs `pnpm run crumbs` first.
  */
 
 setUpChainingEnvironment();

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { HashSlot, ProbingStrategy } from '@/Services/challenges/challenges';
+import type { HashSlot, ProbingStrategy } from '@/Services/crumbs/crumbs';
 import type { ProbingTableState } from '@/visualiser-src/hash-table-visualiser/util/probingState';
 import { findTopic, parseSharedInitial, shareLink } from './topics';
 

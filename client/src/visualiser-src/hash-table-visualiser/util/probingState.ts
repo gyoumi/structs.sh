@@ -1,4 +1,4 @@
-import type { HashSlot, ProbingStrategy } from '@/Services/challenges/challenges';
+import type { HashSlot, ProbingStrategy } from '@/Services/crumbs/crumbs';
 import { HASH_TABLE_CAPACITY } from './shareEncoding';
 
 export interface ProbingTableState {

@@ -1,4 +1,4 @@
-import type { HashOp, HashSlot, HashStep, ProbingStrategy } from '@/Services/challenges/challenges';
+import type { HashOp, HashSlot, HashStep, ProbingStrategy } from '@/Services/crumbs/crumbs';
 import {
   deleteCodeSnippet,
   doubleDeleteCodeSnippet,

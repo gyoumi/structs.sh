@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HashOp, ProbingStrategy } from '@/Services/challenges/challenges';
+import type { HashOp, ProbingStrategy } from '@/Services/crumbs/crumbs';
 import { canvasTheme, setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import GraphicalDataStructureFactory from '@/visualiser-src/common/GraphicalDataStructureFactory';
 import { canvasThemes } from '@/visualiser/canvasThemes';
@@ -24,7 +24,7 @@ import type { ProbingTableState } from './util/probingState';
 /**
  * VisualiserSession with a quadratic or double hashing table (docs/hash-table-v2.md, step 2b):
  * retheme() redraws it, idle or mid-run, and the redrawn table keeps its strategy, so a replayed
- * run shows the same C code and probes the same buckets. Needs `pnpm run challenges` first.
+ * run shows the same C code and probes the same buckets. Needs `pnpm run crumbs` first.
  */
 
 setUpHashTableEnvironment();

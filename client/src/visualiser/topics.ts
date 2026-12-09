@@ -27,7 +27,7 @@ export interface Topic {
   description: string;
   /** The label for each of the engine's commands. */
   operations: Record<string, string>;
-  /** Whether the topic runs its operations in the challenges wasm, which must load before drawing. */
+  /** Whether the topic runs its operations in the crumbs wasm, which must load before drawing. */
   requiresWasm?: boolean;
   /**
    * The smallest scale the stage draws at, panning to follow the step's focus past it. Only topics
@@ -162,6 +162,8 @@ export interface Destination {
   name: string;
   description: string;
   path: string;
+  heading?: string;
+  action?: string;
 }
 
 export const debuggerDestination: Destination = {
