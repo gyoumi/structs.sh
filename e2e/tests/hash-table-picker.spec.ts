@@ -6,8 +6,10 @@ import {
   chainedTable,
   EMPTY_LINK,
   HashTableStrategyPicker,
+  placementProblems,
   STRATEGIES,
   STRATEGY_NAMES,
+  type OpenAddressing,
   type Strategy,
 } from '../support/hash-table-strategy';
 import { watchPageErrors } from '../support/page-errors';
@@ -31,6 +33,7 @@ import type { TopicSlug } from '../support/topics';
 
 const CHAINED = 'c-1223---------';
 const QUADRATIC = 'q0011--03xx--------33--';
+const DOUBLE = 'd--12--------06--------';
 const OTHER_TOPICS: TopicSlug[] = ['linked-lists', 'binary-search-trees', 'avl-trees', 'sorting-algorithms'];
 const show = (value: unknown) => JSON.stringify(value);
 const pathOf = async (link: Promise<string>) => new URL(await link).pathname;
@@ -39,7 +42,7 @@ const pathOf = async (link: Promise<string>) => new URL(await link).pathname;
 const FIT_LINKS: Record<Strategy, string> = {
   linear: 's--12xx34--------------',
   quadratic: QUADRATIC,
-  double: 'd--12--------06--------',
+  double: DOUBLE,
   chaining: CHAINED,
 };
 
@@ -49,7 +52,7 @@ const OPENS: { link: string | undefined; path: string; strategy: Strategy; what:
   { link: '122334', path: '/visualiser/hash-tables/122334', strategy: 'linear', what: 'plain keys, inserted by linear probing' },
   { link: 's--12xx34--------------', path: '/visualiser/hash-tables/s--12xx34--------------', strategy: 'linear', what: 'the s prefix' },
   { link: QUADRATIC, path: `/visualiser/hash-tables/${QUADRATIC}`, strategy: 'quadratic', what: 'the q prefix' },
-  { link: 'd--12--------06--------', path: '/visualiser/hash-tables/d--12--------06--------', strategy: 'double', what: 'the d prefix' },
+  { link: DOUBLE, path: `/visualiser/hash-tables/${DOUBLE}`, strategy: 'double', what: 'the d prefix' },
   { link: CHAINED, path: `/visualiser/hash-tables/${CHAINED}`, strategy: 'chaining', what: 'the c prefix' },
 ];
 
@@ -70,8 +73,14 @@ const expectGeneratedChains = (chains: number[][], context: string) => {
 const chainKeys = async (hashChains: HashTableChainingPage, context: string) =>
   (await hashChains.settled(context)).chains.map((nodes) => nodes.map((node) => Number(node.key)));
 
-/** Checks New hash table's keys on a probing table: 5 or 6 distinct keys from 0 to 99, two sharing a home bucket, no DEL. */
-const expectGeneratedSlots = async (hashTable: HashTablePage, context: string) => {
+/**
+ * Checks New hash table's keys on a probing table: 5 or 6 distinct keys from 0 to 99, two sharing a home bucket, no
+ * DEL, each placed as `strategy` places it. v1's generator (generateKeys.ts) makes sure two keys share a home bucket
+ * and picks the rest at random, so most tables have just one collision. Then linear and quadratic probing both put
+ * the second key in h + 1 and can't be told apart, but double hashing puts it in h + (7 − k % 7), which differs unless
+ * k % 7 is 6. So the double-hashing case is the one that shows a generator ignoring the strategy.
+ */
+const expectGeneratedSlots = async (hashTable: HashTablePage, strategy: OpenAddressing, context: string) => {
   const { slots } = await hashTable.settled(context);
   const keys = keysOf(slots);
   const drawn = describeSlots(slots);
@@ -80,7 +89,17 @@ const expectGeneratedSlots = async (hashTable: HashTablePage, context: string) =
   expect(new Set(keys).size, `${context}: keys should be distinct (${drawn})`).toBe(keys.length);
   expect(new Set(keys.map((key) => key % 11)).size, `${context}: at least two keys should share a home bucket k % 11 (${drawn})`).toBeLessThan(keys.length);
   expect(slots.filter((slot) => slot.kind === 'tombstone').map((slot) => slot.index), `${context}: DEL buckets in a new table (${drawn})`).toEqual([]);
+  expect(
+    placementProblems(slots, strategy),
+    `${context}: keys not where ${STRATEGY_NAMES[strategy].toLowerCase()} would put them in some order: each should be on its own probe sequence with every bucket before it on that sequence full (${drawn})`,
+  ).toEqual([]);
 };
+
+/** Waits for New hash table to replace the table drawn as `before`. */
+const waitForNewTable = async (hashTable: HashTablePage, before: string, context: string) =>
+  expect
+    .poll(async () => describeSlots(await hashTable.slots()), { message: `${context}: the table should change from ${before}` })
+    .not.toBe(before);
 
 test.describe('hash table collision strategy picker', () => {
   test('the header shows a Collision strategy picker with the four strategies, checked for the table each link opens', async ({ page, visualiser }) => {
@@ -178,8 +197,8 @@ test.describe('hash table collision strategy picker', () => {
       const renewed = `${inserted}, then New hash table`;
       await visualiser.createNew();
       await expect
-        .poll(async () => (await hashChains.state()).chains.flat().length, { message: `${renewed}: chain nodes should be drawn` })
-        .toBeGreaterThan(0);
+        .poll(async () => describeChains(await hashChains.state()).join(' | '), { message: `${renewed}: the table should change from 0 → 11 in chain 0` })
+        .not.toBe(chainedTable({ 0: [0, 11] }));
       const fresh = await hashChains.settled(renewed);
       expect(layoutProblems(fresh), `${renewed}: the new table should be drawn as chaining's column of buckets`).toEqual([]);
       expectGeneratedChains(await chainKeys(hashChains, renewed), renewed);
@@ -207,12 +226,27 @@ test.describe('hash table collision strategy picker', () => {
 
       const renewed = `${inserted}, then New hash table`;
       await visualiser.createNew();
-      await expect
-        .poll(async () => keysOf(await hashTable.slots()).length, { message: `${renewed}: keys should be drawn` })
-        .toBeGreaterThan(0);
-      await expectGeneratedSlots(hashTable, renewed);
+      await waitForNewTable(hashTable, table({ 0: 0, 1: 11, 4: 22 }), renewed);
+      await expectGeneratedSlots(hashTable, 'quadratic', renewed);
       expect(await picker.picked(renewed), `${renewed}: New hash table should keep ${STRATEGY_NAMES.quadratic} checked in the picker`).toBe('quadratic');
       expect(await pathOf(visualiser.copyLink()), `${renewed}, Copy link: the path should carry the q prefix`).toMatch(/^\/visualiser\/hash-tables\/q/);
+      expect(loggedErrors(), `${ctx}: console errors and uncaught page errors`).toEqual([]);
+    });
+
+    test('New hash table on a double-hashing table (a d link) gives random keys placed by double hashing', async ({ page, visualiser, hashTable }) => {
+      const loggedErrors = watchPageErrors(page);
+      const picker = new HashTableStrategyPicker(page);
+      const opened = `/visualiser/hash-tables/${DOUBLE}`;
+      const ctx = `${opened}, New hash table`;
+      await visualiser.open('hash-tables', DOUBLE);
+      const before = describeSlots((await hashTable.settled(opened)).slots);
+      expect(before, `${opened}: the table as opened`).toBe(table({ 1: 12, 6: 6 }));
+
+      await visualiser.createNew();
+      await waitForNewTable(hashTable, before, ctx);
+      await expectGeneratedSlots(hashTable, 'double', ctx);
+      expect(await picker.picked(ctx), `${ctx}: New hash table should keep ${STRATEGY_NAMES.double} checked in the picker`).toBe('double');
+      expect(await pathOf(visualiser.copyLink()), `${ctx}, Copy link: the path should carry the d prefix`).toMatch(/^\/visualiser\/hash-tables\/d/);
       expect(loggedErrors(), `${ctx}: console errors and uncaught page errors`).toEqual([]);
     });
 

@@ -665,18 +665,21 @@ The spec reads the plan this way, which 3b and 3c build to:
   "Double hashing" and "Separate chaining", in that order, and a switch is
   narrated as "Switch to" plus the label in lower case ("Switch to separate
   chaining").
-- A switch plays at least one step per key, and the table isn't in its final
-  state before the last step. Whether the run starts from an empty table or
-  from the old one is for 3c to choose.
-- A refused switch plays nothing: the narration, the table and the share link
-  stay as they were, and the picker goes back to the current strategy. The
+- A switch's run starts with an empty table drawn as the new strategy, then
+  inserts the keys one at a time in bucket order, each with that strategy's
+  own insert steps, as the heap's rebuild clears and then appends. The keys
+  drawn only ever grow, and a trailing settle step after the last key (as
+  chaining's operations end with) shows the same final table.
+- A refused switch plays nothing: the narration, the playback position, the
+  table and the share link stay as they were, and the picker goes back to the current strategy. The
   error line reads `<key> doesn't fit under <strategy>, so the table stays on
   <strategy>.`, with the strategies in lower case. A straight or curly
   apostrophe both pass. The line is fully on screen afterwards, on a 1280×720
-  desktop and on a 390×844 phone.
+  desktop and on a 390×844 phone, where the page scrolls down to it.
 - New hash table keeps v1's random table (5 or 6 distinct keys from 0 to 99,
   two sharing a home bucket, no tombstones), placed under the current
-  strategy.
+  strategy: every key sits on its own probe sequence with every bucket before
+  it full.
 - The header fits at 1440, 600 and 390 pixels wide with any strategy checked,
   and Tab moves through it in reading order, as the heap's does. At 1440 the
   picker sits on the brand's row. Below the header's wrap width it sits under
@@ -684,7 +687,8 @@ The spec reads the plan this way, which 3b and 3c build to:
   which the mock-ups showed and the 10 December decision accepted.
 
 **You'll know it's done when** they run and fail only because there's no
-picker yet.
+picker yet, except Clear on a chained table, which fails first because today's
+Clear redraws it as a probing row.
 
 ### 3b. Shared picker
 

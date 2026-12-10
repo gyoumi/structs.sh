@@ -4,14 +4,17 @@ import { FINISHED, shape, table } from '../support/hash-table-checks';
 import { describeChains, markerUnder, type ChainedTableSnapshot } from '../support/hash-table-chaining-page';
 import {
   chainedTable,
+  describeRun,
   EMPTY_LINK,
   HashTableByStrategy,
+  LAYOUT_OF,
+  rebuildProblems,
   HashTableStrategyPicker,
   STRATEGY_NAMES,
   type Strategy,
 } from '../support/hash-table-strategy';
 import { watchPageErrors } from '../support/page-errors';
-import { VisualiserStageView, WIDE } from '../support/stage-playback';
+import { StagePlayback, VisualiserStageView, WIDE } from '../support/stage-playback';
 
 /**
  * Switching the collision strategy at /visualiser/hash-tables with the header's "Collision strategy" picker
@@ -174,6 +177,7 @@ test.describe('switching the hash table\'s collision strategy', () => {
       for (const key of s.keys) await visualiser.runToEnd('insert', key);
       expect(await tables.table(s.to, oracle), `${oracle}: the table ${name(s.to)} builds (${s.why})`).toBe(s.after);
       expect(await pathOf(visualiser.copyLink()), `${oracle}, Copy link: the link of that table`).toBe(`/visualiser/hash-tables/${s.copied}`);
+      const final = await tables.placements(s.to, oracle);
 
       const ctx = `/visualiser/hash-tables/${s.link}, "${STRATEGY_NAMES[s.to]}" in the header's "Collision strategy" picker`;
       await visualiser.open('hash-tables', s.link);
@@ -187,16 +191,13 @@ test.describe('switching the hash table\'s collision strategy', () => {
       expect(await picker.picked(`${ctx}, at the end`), `${ctx}, at the end: the strategy checked in the picker`).toBe(s.to);
 
       const steps = await tables.steps(s.to, ctx);
+      const run = `${ctx}: each Next step from Back to the start, with the keys drawn and where:\n  ${describeRun(steps).join('\n  ')}\n`;
+      expect(steps.map((step) => step.title), `${run}the narration title at each Next step`).toEqual(steps.map(() => switchTitle(s.to)));
       expect(
-        steps.length,
-        `${ctx}: Next steps from Back to the start to the end of the switch; it should play each of the ${s.keys.length} keys' inserts, so at least one step per key (tables seen: ${show(steps.map((step) => step.table))})`,
-      ).toBeGreaterThanOrEqual(s.keys.length);
-      expect(steps.map((step) => step.title), `${ctx}: the narration title at each Next step`).toEqual(steps.map(() => switchTitle(s.to)));
-      expect(
-        steps.slice(0, -1).some((step) => step.table !== s.after),
-        `${ctx}: some step before the last should show the table still being rebuilt, not already ${s.after} (an animated re-insert, not a redraw); tables seen: ${show(steps.map((step) => step.table))}`,
-      ).toBe(true);
-      expect(steps[steps.length - 1]?.table, `${ctx}: the table at the last Next step`).toBe(s.after);
+        rebuildProblems(steps, s.keys, final, LAYOUT_OF[s.to], s.after),
+        `${run}the run should first show an empty ${name(s.to)} table (buckets in a ${LAYOUT_OF[s.to]}), then add the keys one at a time in bucket order ${show(s.keys)}, each where it ends, never losing or moving one, and show ${s.after} from the last key on`,
+      ).toEqual([]);
+      expect(steps[steps.length - 1]?.table, `${run}the table at the last Next step`).toBe(s.after);
       expect(loggedErrors(), `${ctx}: console errors and uncaught page errors through the switch and stepping through it`).toEqual([]);
     });
   }
@@ -295,11 +296,16 @@ test.describe('switching the hash table\'s collision strategy', () => {
       const tables = new HashTableByStrategy(hashTable, hashChains);
       const picker = new HashTableStrategyPicker(page);
       const opened = `/visualiser/hash-tables/${r.link}`;
-      const ctx = `${opened} (${name(r.from)}), "${STRATEGY_NAMES[r.to]}" in the picker`;
+      const ctx = `${opened} (${name(r.from)}) at 1440x900, "${STRATEGY_NAMES[r.to]}" in the picker`;
+      const playback = new StagePlayback(page);
+      const position = async (at: string) => ({ ...(await playback.state(at)), progress: await hashTable.transport.progress(at) });
+      // Wide enough for the playback's "Step N of M" readout, which only shows on screens wider than 1360px.
+      await page.setViewportSize(WIDE);
       await visualiser.open('hash-tables', r.link);
       expect(await tables.table(r.from, opened), `${opened}: the table as opened`).toBe(r.opened);
       const link = await pathOf(visualiser.copyLink());
       const narration = await hashTable.narration();
+      const before = await position(opened);
 
       await picker.choose(r.to, ctx);
       await expect
@@ -312,6 +318,10 @@ test.describe('switching the hash table\'s collision strategy', () => {
         .toBe(r.from);
       expect(await tables.table(r.from, `${ctx}, refused`), `${ctx}, refused: the table should stay as it was, under ${name(r.from)}`).toBe(r.opened);
       expect(await hashTable.narration(), `${ctx}, refused: nothing should play, so the narration stays as it was`).toEqual(narration);
+      expect(
+        await position(`${ctx}, refused`),
+        `${ctx}, refused: nothing should play, so the play button, the "Step N of M" readout (position and run length) and Animation progress should be as before the click`,
+      ).toEqual(before);
       expect(await pathOf(visualiser.copyLink()), `${ctx}, refused, Copy link: the link should be the one the table had`).toBe(link);
       await expect
         .poll(() => visualiser.errorInView(), { message: `${ctx}, refused: how much of the error line's height is on screen (1 is all of it)` })
@@ -331,7 +341,8 @@ test.describe('switching the hash table\'s collision strategy', () => {
       const loggedErrors = watchPageErrors(page);
       await visualiser.open('hash-tables', r.link);
       expect(describeSlots((await hashTable.settled(opened)).slots), `${opened}: the table as opened`).toBe(r.opened);
-      expect(await visualiser.scrollY(), `${opened}: the page should open scrolled to the top`).toBe(0);
+      const top = await visualiser.scrollY();
+      expect(top, `${opened}: the page should open scrolled to the top (window.scrollY)`).toBe(0);
       expect(
         await visualiser.operationsInView(),
         `Setup: ${opened}, scrolled to the top, the Operations panel should reach below the bottom of the screen, so this test can tell whether its error line is scrolled into view. Received the fraction of the panel's height on screen`,
@@ -346,6 +357,10 @@ test.describe('switching the hash table\'s collision strategy', () => {
           message: `${ctx}: the page should scroll the error line into view, from the picker at the top of the page. Expected 1 (all of its height on screen); received the fraction on screen`,
         })
         .toBe(1);
+      expect(
+        await visualiser.scrollY(),
+        `${ctx}: the page should have scrolled down to the error line, so window.scrollY should be greater than ${top}, where it was before choosing`,
+      ).toBeGreaterThan(top);
       expect(await picker.picked(ctx), `${ctx}: the strategy checked in the picker`).toBe(r.from);
       expect(loggedErrors(), `${ctx}: console errors and uncaught page errors`).toEqual([]);
     });
