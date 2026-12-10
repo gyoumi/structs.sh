@@ -655,7 +655,33 @@ decisions).
 ### 3a. e2e spec
 
 The tests for behaviours 12 to 15, written by a separate test writer against
-`e2e/support/`.
+`e2e/support/`, plus 3b's picker, Clear and New. They land red, each listed in
+`e2e/known-failures/hash-table-picker.json` with the step that fixes it, and
+3b and 3c take entries off the list as tests start passing.
+
+The spec reads the plan this way, which 3b and 3c build to:
+
+- The picker's radios are labelled "Linear probing", "Quadratic probing",
+  "Double hashing" and "Separate chaining", in that order, and a switch is
+  narrated as "Switch to" plus the label in lower case ("Switch to separate
+  chaining").
+- A switch plays at least one step per key, and the table isn't in its final
+  state before the last step. Whether the run starts from an empty table or
+  from the old one is for 3c to choose.
+- A refused switch plays nothing: the narration, the table and the share link
+  stay as they were, and the picker goes back to the current strategy. The
+  error line reads `<key> doesn't fit under <strategy>, so the table stays on
+  <strategy>.`, with the strategies in lower case. A straight or curly
+  apostrophe both pass. The line is fully on screen afterwards, on a 1280×720
+  desktop and on a 390×844 phone.
+- New hash table keeps v1's random table (5 or 6 distinct keys from 0 to 99,
+  two sharing a home bucket, no tombstones), placed under the current
+  strategy.
+- The header fits at 1440, 600 and 390 pixels wide with any strategy checked,
+  and Tab moves through it in reading order, as the heap's does. At 1440 the
+  picker sits on the brand's row. Below the header's wrap width it sits under
+  the brand, and on a 390px phone its four radios may wrap onto two rows,
+  which the mock-ups showed and the 10 December decision accepted.
 
 **You'll know it's done when** they run and fail only because there's no
 picker yet.
