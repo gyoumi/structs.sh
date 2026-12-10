@@ -259,11 +259,23 @@ export const placementProblems = (slots: DrawnSlot[], strategy: OpenAddressing):
     });
 
 /**
- * Starts recording every change to the keys drawn in #visualiser-canvas (each bucket's key or DEL text, each chain
- * node's key), as a MutationObserver sees them. The returned function stops recording and lists each change, or []
- * when the keys drawn never changed. Only this file and the page objects know the table's markup.
+ * Records every change to the keys drawn in #visualiser-canvas (each bucket's key or DEL text, each chain node's key),
+ * as a MutationObserver sees them, from just before `action` starts until it ends or throws, and lists each change, or
+ * [] when the keys drawn never changed. The observer is disconnected and removed even when `action` throws. Only this
+ * file and the page objects know the table's markup.
  */
-export const watchDrawnKeys = async (page: Page): Promise<() => Promise<string[]>> => {
+export const drawnKeyChangesDuring = async (page: Page, action: () => Promise<void>): Promise<string[]> => {
+  const stop = await watchDrawnKeys(page);
+  let changes: string[] = [];
+  try {
+    await action();
+  } finally {
+    changes = await stop();
+  }
+  return changes;
+};
+
+const watchDrawnKeys = async (page: Page): Promise<() => Promise<string[]>> => {
   const canvas = page.locator('#visualiser-canvas');
   await expect(canvas, 'the hash table drawing (#visualiser-canvas) should be on the page before watching its keys').toBeAttached();
   await canvas.evaluate((svg) => {
@@ -301,8 +313,10 @@ export const watchDrawnKeys = async (page: Page): Promise<() => Promise<string[]
   });
   return () =>
     page.evaluate(() => {
-      const watch = (window as unknown as { __hashKeyWatch?: { changes: string[]; observer: MutationObserver | null } }).__hashKeyWatch;
+      const holder = window as unknown as { __hashKeyWatch?: { changes: string[]; observer: MutationObserver | null } };
+      const watch = holder.__hashKeyWatch;
       watch?.observer?.disconnect();
+      delete holder.__hashKeyWatch;
       return watch ? watch.changes.slice(0, 20) : ['the key watcher was never installed'];
     });
 };

@@ -9,7 +9,7 @@ import {
   HashTableByStrategy,
   LAYOUT_OF,
   rebuildProblems,
-  watchDrawnKeys,
+  drawnKeyChangesDuring,
   HashTableStrategyPicker,
   STRATEGY_NAMES,
   type Strategy,
@@ -317,21 +317,22 @@ test.describe('switching the hash table\'s collision strategy', () => {
       const narration = await hashTable.narration();
       const before = await position(opened);
 
-      const keyChanges = await watchDrawnKeys(page);
-      await picker.choose(r.to, ctx);
-      await expect
-        .poll(async () => straight(await visualiser.operationError('insert')), {
-          message: `${ctx}: the Operations panel's error line should name the first key in bucket order that doesn't fit (${r.why})`,
-        })
-        .toBe(refusedMessage(r));
+      const keyChanges = await drawnKeyChangesDuring(page, async () => {
+        await picker.choose(r.to, ctx);
+        await expect
+          .poll(async () => straight(await visualiser.operationError('insert')), {
+            message: `${ctx}: the Operations panel's error line should name the first key in bucket order that doesn't fit (${r.why})`,
+          })
+          .toBe(refusedMessage(r));
+        await expect
+          .poll(() => picker.picked(ctx), { message: `${ctx}: the picker should go back to the table's strategy, ${STRATEGY_NAMES[r.from]}` })
+          .toBe(r.from);
+        expect(await tables.table(r.from, `${ctx}, refused`), `${ctx}, refused: the table should stay as it was, under ${name(r.from)}`).toBe(r.opened);
+      });
       expect(
-        await keyChanges(),
-        `${ctx}: from the click until the error line showed, the keys drawn should never change (no rebuild that plays and then rolls back); each change seen`,
+        keyChanges,
+        `${ctx}: from the click until the picker went back and the table settled, the keys drawn should never change (no rebuild that plays and then rolls back); each change seen`,
       ).toEqual([]);
-      await expect
-        .poll(() => picker.picked(ctx), { message: `${ctx}: the picker should go back to the table's strategy, ${STRATEGY_NAMES[r.from]}` })
-        .toBe(r.from);
-      expect(await tables.table(r.from, `${ctx}, refused`), `${ctx}, refused: the table should stay as it was, under ${name(r.from)}`).toBe(r.opened);
       expect(await hashTable.narration(), `${ctx}, refused: nothing should play, so the narration stays as it was`).toEqual(narration);
       expect(
         await position(`${ctx}, refused`),

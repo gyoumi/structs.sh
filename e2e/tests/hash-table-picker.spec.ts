@@ -100,26 +100,26 @@ const expectGeneratedSlots = async (hashTable: HashTablePage, strategy: OpenAddr
 const NEW_PRESSES = 5;
 
 /**
- * Presses New hash table `NEW_PRESSES` times on a `strategy` table drawn as `before`, waiting each time for a new
- * table, and checks each one is a generated table placed by `strategy`, with `strategy` still checked in the picker.
+ * Presses New hash table `NEW_PRESSES` times on a `strategy` table, waiting each time for the table to settle, and
+ * checks each one is a generated table placed by `strategy`, with `strategy` still checked in the picker. Two random
+ * tables can be the same, so no press has to change the table, but the presses together must give at least two.
  */
 const expectNewTablesKeep = async (
   visualiser: DetailedVisualiserPage,
   hashTable: HashTablePage,
   picker: HashTableStrategyPicker,
   strategy: OpenAddressing,
-  before: string,
   context: string,
 ) => {
-  let previous = before;
+  const seen: string[] = [];
   for (let press = 1; press <= NEW_PRESSES; press += 1) {
     const ctx = `${context}, New hash table press ${press} of ${NEW_PRESSES}`;
     await visualiser.createNew();
-    await expect.poll(async () => describeSlots(await hashTable.slots()), { message: `${ctx}: the table should change from ${previous}` }).not.toBe(previous);
     await expectGeneratedSlots(hashTable, strategy, ctx);
     expect(await picker.picked(ctx), `${ctx}: New hash table should keep ${STRATEGY_NAMES[strategy]} checked in the picker`).toBe(strategy);
-    previous = describeSlots((await hashTable.settled(ctx)).slots);
+    seen.push(describeSlots((await hashTable.settled(ctx)).slots));
   }
+  expect(new Set(seen).size, `${context}: different tables across ${NEW_PRESSES} New hash table presses (tables ${show(seen)})`).toBeGreaterThanOrEqual(2);
 };
 
 test.describe('hash table collision strategy picker', () => {
@@ -246,7 +246,7 @@ test.describe('hash table collision strategy picker', () => {
       ).toBe(table({ 0: 0, 1: 11, 4: 22 }));
 
       const renewed = `${inserted}, then New hash table`;
-      await expectNewTablesKeep(visualiser, hashTable, picker, 'quadratic', table({ 0: 0, 1: 11, 4: 22 }), inserted);
+      await expectNewTablesKeep(visualiser, hashTable, picker, 'quadratic', inserted);
       expect(await pathOf(visualiser.copyLink()), `${renewed} x${NEW_PRESSES}, Copy link: the path should carry the q prefix`).toMatch(/^\/visualiser\/hash-tables\/q/);
       expect(loggedErrors(), `${ctx}: console errors and uncaught page errors`).toEqual([]);
     });
@@ -260,7 +260,7 @@ test.describe('hash table collision strategy picker', () => {
       const before = describeSlots((await hashTable.settled(opened)).slots);
       expect(before, `${opened}: the table as opened`).toBe(table({ 1: 12, 6: 6 }));
 
-      await expectNewTablesKeep(visualiser, hashTable, picker, 'double', before, opened);
+      await expectNewTablesKeep(visualiser, hashTable, picker, 'double', opened);
       expect(await pathOf(visualiser.copyLink()), `${ctx} x${NEW_PRESSES}, Copy link: the path should carry the d prefix`).toMatch(/^\/visualiser\/hash-tables\/d/);
       expect(loggedErrors(), `${ctx}: console errors and uncaught page errors`).toEqual([]);
     });

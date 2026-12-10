@@ -129,7 +129,7 @@ The picker is the heap's, copied unchanged in step 3b.
 **Done when:** all 15 behaviours pass, and the screenshots and video have been
 checked side by side with sorting and the linked list.
 
-**Status:** not started.
+**Status:** in progress. 3a writes the spec for behaviours 12 to 15; they pass once 3b and 3c land.
 
 ### Goal: into dev
 
