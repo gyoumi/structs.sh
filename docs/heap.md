@@ -757,6 +757,18 @@ and rules before Ta, and record any new check here. `Ta. Structure` covers the
 earlier-checkpoint naming cleanup (`seekableSlideBars`, `clearForRebuild` /
 `removeOnlyKey`, `plotNeverShownStubsLikeBst`, `indexLabelY`, `load` / `loadKeys`).
 
+### Decisions
+
+Agreed on 10 December 2026:
+
+- **Sync `dev` into `heap` before `Ta`**, so `Ta`-`Td` check the heap code
+  against `dev`'s newest lint rules (`#144`, `#147`).
+- **Mechanical caller and test renames are allowed in `Ta. Structure`** (no
+  assertion changes and no added or removed tests), so public symbols can be
+  renamed cleanly.
+- **Run `Ta`, `Tb`, `Tc` and `Td` in order**, opening a PR only when an audit
+  finds real changes and recording clean skips here.
+
 ## Goal: into dev
 
 1. Once `hash-table` has merged into `dev`, merge `dev` into `heap`.

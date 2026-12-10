@@ -1,6 +1,6 @@
 # Hash table visualiser (v2)
 
-v1 (`docs/hash-table.md`) shipped one collision strategy: linear probing with
+v1 shipped one collision strategy: linear probing with
 tombstones, in 11 buckets. v2 adds three more, so the same keys can be watched
 landing in different places:
 

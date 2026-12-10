@@ -178,6 +178,16 @@ export const Play = (props: PlayProps) => {
             </>
           )}
         </div>
+        {crumb.template !== 'linked-list-index-drift' && (
+          <details className={styles.keys}>
+            <summary>Keyboard controls</summary>
+            <p>
+              Press Enter or Space to pick a number. Use Left or Right to swap it with the next
+              unlocked one, or Tab to another and press Enter or Space to swap. Escape clears the
+              selection.
+            </p>
+          </details>
+        )}
         <span aria-live="polite" className={styles.message}>
           {messageFor(play, crumb)}
         </span>
