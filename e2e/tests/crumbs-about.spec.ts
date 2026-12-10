@@ -1,5 +1,6 @@
 import { test, expect } from '../support/test';
 import { CRUMBS_12 } from '../support/crumbs-fixtures';
+import { BUBBLE_21 } from '../support/crumbs-sorting-fixtures';
 import type { AboutTooltipPlacement } from '../support/crumbs-about';
 import type { HeaderLayout } from '../support/crumbs-header';
 import { showBox, sidewaysOutside, type Box } from '../support/page-fit';
@@ -11,7 +12,7 @@ const DESKTOP = { width: 1280, height: 800 };
 const DESKTOP_SIZE = '1280x800';
 const PHONE_SIZE = '390x844';
 const ABOUT_NAME = 'About Structs CRUMBS';
-const CRUMB_12_TITLE = 'Make quicksort sweat';
+const CRUMB_12_TITLE = 'Keep quicksort comparing';
 /** The tooltip should open about 150ms after the pointer enters the button (timed in the page); ui-sdk's default is 600ms. */
 const HOVER_OPEN_LIMIT_MS = 450;
 
@@ -180,7 +181,7 @@ test.describe('crumbs game', () => {
       const titleAfter = await crumbsAbout.crumbTitleBox(openCtx);
       expect(
         showBox(titleAfter),
-        `${openCtx}: the tooltip floats over the page, so opening it must not move the crumb's level-1 title; it was at ${showBox(titleBefore)} before`,
+        `${openCtx}: the tooltip floats over the page, so opening it must not move the crumb's level-1 heading; it was at ${showBox(titleBefore)} before`,
       ).toBe(showBox(titleBefore));
 
       const at = await crumbsAbout.aboutTooltipPlacement(openCtx);
@@ -315,7 +316,7 @@ test.describe('crumbs game', () => {
       expect(await crumbsHeader.headerHeadings(), `${ctx}: "CRUMBS" isn't a heading, so the header should hold no headings`).toEqual([]);
       expect(
         await crumbsHeader.levelOneHeadings(),
-        `${ctx}: the crumb's title should be the page's only level-1 heading`,
+        `${ctx}: the primary goal inside Crumb rules should be the page's only level-1 heading`,
       ).toEqual([CRUMB_12_TITLE]);
     });
 
@@ -383,11 +384,27 @@ test.describe('crumbs game', () => {
           `${ctx}: header parts past the left or right edge of the viewport; expected none`,
         ).toEqual([]);
         await crumbsPage.expectNoHorizontalOverflow(ctx);
+        await crumbsPage.expectHeadingSingleLine(ctx);
         expect(
           await crumbsHeader.levelOneHeadings(),
-          `${ctx}: the crumb's title should be the page's only level-1 heading`,
+          `${ctx}: the primary goal inside Crumb rules should be the page's only level-1 heading`,
         ).toEqual([CRUMB_12_TITLE]);
       });
+
+      if (size.width === 320) {
+        test(`the /crumbs heading for ${BUBBLE_21.name} fits on one line at ${sizeName}`, async ({ crumbsPage, crumbsHeader }) => {
+          await crumbsPage.serve(BUBBLE_21.crumb);
+          await crumbsPage.open();
+          const ctx = `/crumbs at ${sizeName} touch serving ${BUBBLE_21.name}`;
+          await crumbsPage.expectGoalAsHeading('Finish bubble sort in 4 passes', ctx);
+          await crumbsPage.expectHeadingSingleLine(ctx);
+          await crumbsPage.expectNoHorizontalOverflow(ctx);
+          expect(
+            await crumbsHeader.levelOneHeadings(),
+            `${ctx}: "Finish bubble sort in 4 passes" should be the page's sole level-1 heading`,
+          ).toEqual(['Finish bubble sort in 4 passes']);
+        });
+      }
     });
   }
 

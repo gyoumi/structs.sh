@@ -122,6 +122,7 @@ export const readoutsFor = (crumb: Crumb, values: number[]): Readouts => {
         ],
       };
     }
+    case 'quicksort-most-comparisons':
     default:
       return {
         primary: live('comparisons', 'Comparisons', { stage: 0, key: 'comparisons' }),
@@ -181,6 +182,7 @@ export const stagePlanFor = (crumb: Crumb): StagePlan => {
           { ...treeStage('AVL'), region: 'AVL tree', target: namedCanvasTarget('crumbs-avl') },
         ],
       };
+    case 'quicksort-most-comparisons':
     default:
       return { kind: 'single', mode: 'sort', stage: sortStage('quick', 'Quicksort drawing') };
   }
@@ -206,6 +208,10 @@ export function instanceOf(crumb: Crumb): EvalCrumbInstance {
         values: crumb.values,
         targetTree: crumb.targetTree,
       };
+    case 'quicksort-most-comparisons':
+    case 'insertion-beats-merge':
+    case 'avl-most-rotations':
+    case 'upset-bst-beats-avl':
     default:
       return { template: crumb.template, values: crumb.values, fixed: crumb.fixed };
   }
@@ -225,6 +231,7 @@ const missReason = (crumb: Crumb, evaluation: CrumbEvaluation & { solved: false 
       return 'That order builds a different tree from the target.';
     case 'linked-list-index-drift':
       return 'That sequence leaves a different list from the target.';
+    case 'upset-bst-beats-avl':
     default:
       return `BST passed ${plural(evaluation.bstNodesPassed, 'node', 'nodes')} — AVL passed ${evaluation.avlNodesPassed}`;
   }
