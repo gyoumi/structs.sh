@@ -9,6 +9,7 @@ import {
   HashTableByStrategy,
   LAYOUT_OF,
   rebuildProblems,
+  watchDrawnKeys,
   HashTableStrategyPicker,
   STRATEGY_NAMES,
   type Strategy,
@@ -67,6 +68,11 @@ interface Switch {
   /** The share segment Copy link gives for `after`. */
   copied: string;
   why: string;
+  /**
+   * The first key whose home bucket is taken when it is re-inserted, so its insert must probe or walk a chain first,
+   * and where that shows: the probe pointer under `bucket h`, or `curr` under a node of `chain h`.
+   */
+  collides: { key: number; under: string; why: string };
 }
 
 const SWITCHES: Switch[] = [
@@ -79,6 +85,7 @@ const SWITCHES: Switch[] = [
     after: table({ 0: 10, 1: 12, 2: 23, 5: 34, 10: 21 }),
     copied: 'q101223----34--------21',
     why: '21 → 10; 12 → 1; 23: 1 full, 1+1 → 2; 34: 1, 2 full, 1+4 → 5; 10: 10 full, 10+1 wraps to 0. The DEL in bucket 3 is gone',
+    collides: { key: 23, under: 'bucket 1', why: '23 hashes to 1, which 12 took just before' },
   },
   {
     from: 'linear',
@@ -89,6 +96,7 @@ const SWITCHES: Switch[] = [
     after: chainedTable({ 1: [12, 23, 34], 10: [21, 10] }),
     copied: 'c-122334---------2110',
     why: '12, 23 and 34 appended to chain 1; 21 (from bucket 0) appended to chain 10 before 10 (from bucket 10). No DEL in a chained table',
+    collides: { key: 23, under: 'chain 1', why: '23 hashes to 1, whose chain already holds 12' },
   },
   {
     from: 'chaining',
@@ -99,6 +107,7 @@ const SWITCHES: Switch[] = [
     after: table({ 0: 0, 2: 21, 3: 11, 6: 22, 10: 10 }),
     copied: 'd00--2111----22------10',
     why: '0 → 0; 11 (h₂ 3): 0 full → 3; 22 (h₂ 6): 0 full → 6; 10 → 10; 21 (h₂ 7): 10 full, 17 % 11 = 6 full, 24 % 11 = 2',
+    collides: { key: 11, under: 'bucket 0', why: '11 hashes to 0, which 0 took just before' },
   },
   {
     from: 'quadratic',
@@ -109,6 +118,7 @@ const SWITCHES: Switch[] = [
     after: table({ 0: 0, 1: 11, 2: 33, 3: 3 }),
     copied: 's00113303--------------',
     why: '0 → 0; 11: 0 full → 1; 3 → 3; 33: 0, 1 full → 2. The DEL in bucket 4 is gone',
+    collides: { key: 11, under: 'bucket 0', why: '11 hashes to 0, which 0 took just before' },
   },
 ];
 
@@ -194,8 +204,8 @@ test.describe('switching the hash table\'s collision strategy', () => {
       const run = `${ctx}: each Next step from Back to the start, with the keys drawn and where:\n  ${describeRun(steps).join('\n  ')}\n`;
       expect(steps.map((step) => step.title), `${run}the narration title at each Next step`).toEqual(steps.map(() => switchTitle(s.to)));
       expect(
-        rebuildProblems(steps, s.keys, final, LAYOUT_OF[s.to], s.after),
-        `${run}the run should first show an empty ${name(s.to)} table (buckets in a ${LAYOUT_OF[s.to]}), then add the keys one at a time in bucket order ${show(s.keys)}, each where it ends, never losing or moving one, and show ${s.after} from the last key on`,
+        rebuildProblems(steps, s.keys, final, LAYOUT_OF[s.to], s.after, s.collides),
+        `${run}the run should first show an empty ${name(s.to)} table (no keys, no DEL, buckets in a ${LAYOUT_OF[s.to]}), then add the keys one at a time in bucket order ${show(s.keys)}, each where it ends, never losing or moving one, and show ${s.after} from the last key on; ${s.collides.key} should be inserted with ${name(s.to)}'s own steps, so the probe pointer (or, for chaining, curr) should reach ${s.collides.under} before it arrives (${s.collides.why})`,
       ).toEqual([]);
       expect(steps[steps.length - 1]?.table, `${run}the table at the last Next step`).toBe(s.after);
       expect(loggedErrors(), `${ctx}: console errors and uncaught page errors through the switch and stepping through it`).toEqual([]);
@@ -307,12 +317,17 @@ test.describe('switching the hash table\'s collision strategy', () => {
       const narration = await hashTable.narration();
       const before = await position(opened);
 
+      const keyChanges = await watchDrawnKeys(page);
       await picker.choose(r.to, ctx);
       await expect
         .poll(async () => straight(await visualiser.operationError('insert')), {
           message: `${ctx}: the Operations panel's error line should name the first key in bucket order that doesn't fit (${r.why})`,
         })
         .toBe(refusedMessage(r));
+      expect(
+        await keyChanges(),
+        `${ctx}: from the click until the error line showed, the keys drawn should never change (no rebuild that plays and then rolls back); each change seen`,
+      ).toEqual([]);
       await expect
         .poll(() => picker.picked(ctx), { message: `${ctx}: the picker should go back to the table's strategy, ${STRATEGY_NAMES[r.from]}` })
         .toBe(r.from);
@@ -329,6 +344,29 @@ test.describe('switching the hash table\'s collision strategy', () => {
       expect(loggedErrors(), `${ctx}: console errors and uncaught page errors`).toEqual([]);
     });
   }
+
+  test.describe('on a 1280x720 laptop', () => {
+    test.use({ viewport: { width: 1280, height: 720 } });
+
+    test('a switch the keys don\'t fit shows the Operations error line fully on screen', async ({ page, visualiser, hashTable }) => {
+      const r = REFUSALS[0];
+      const opened = `/visualiser/hash-tables/${r.link} at 1280x720`;
+      const ctx = `${opened}, "${STRATEGY_NAMES[r.to]}" in the header's picker`;
+      const picker = new HashTableStrategyPicker(page);
+      const loggedErrors = watchPageErrors(page);
+      await visualiser.open('hash-tables', r.link);
+      expect(describeSlots((await hashTable.settled(opened)).slots), `${opened}: the table as opened`).toBe(r.opened);
+
+      await picker.choose(r.to, ctx);
+      await expect
+        .poll(async () => straight(await visualiser.operationError('insert')), { message: `${ctx}: the Operations panel's error line (${r.why})` })
+        .toBe(refusedMessage(r));
+      await expect
+        .poll(() => visualiser.errorInView(), { message: `${ctx}: how much of the error line's height is on screen. Expected 1 (all of it); received the fraction on screen` })
+        .toBe(1);
+      expect(loggedErrors(), `${ctx}: console errors and uncaught page errors`).toEqual([]);
+    });
+  });
 
   test.describe('on a 390x844 phone', () => {
     test.use({ viewport: { width: 390, height: 844 } });

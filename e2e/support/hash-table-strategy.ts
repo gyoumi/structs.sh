@@ -1,6 +1,6 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { HeaderVariantPicker, type HeaderPickerLayout, type HeaderTabOrder } from './header-picker';
-import { describeChains, type ChainedTableSnapshot, type HashTableChainingPage } from './hash-table-chaining-page';
+import { describeChains, markerUnder, type ChainedTableSnapshot, type HashTableChainingPage } from './hash-table-chaining-page';
 import { describeSlots, type DrawnSlot, type HashTablePage, type HashTableState } from './hash-table-page';
 
 /** The hash table's four collision strategies (docs/hash-table-v2.md), named by their share-link prefix's meaning. */
@@ -99,13 +99,16 @@ export const LAYOUT_OF: Record<Strategy, BucketLayout> = { linear: 'row', quadra
 
 /**
  * One moment of a run: the table as text (probing: `0:_ 1:12 …`; chaining: `0: (empty) | 1: 12 → 23 | …`), the
- * narration title, where each drawn key sits, and how the buckets are laid out.
+ * narration title, where each drawn key sits, how many DEL buckets show, how the buckets are laid out, and where the
+ * probe pointer (probing: `bucket 5`) or `curr` (chaining: `chain 1 position 0`) is, or `hidden`.
  */
 export interface TableMoment {
   table: string;
   title: string;
   placed: Placements;
+  dels: number;
   layout: BucketLayout;
+  probe: string;
 }
 
 type BoxLike = { x: number; y: number } | null;
@@ -122,14 +125,18 @@ const probingMoment = (state: HashTableState): TableMoment => ({
   table: describeSlots(state.slots),
   title: state.narration.title,
   placed: Object.fromEntries(state.slots.filter((slot) => slot.kind === 'occupied').map((slot) => [Number(slot.value), `bucket ${slot.index}`])),
+  dels: state.slots.filter((slot) => slot.kind === 'tombstone').length,
   layout: layoutOf(state.slots.map((slot) => slot.box)),
+  probe: state.pointer.under === null ? 'hidden' : `bucket ${state.pointer.under}`,
 });
 
 const chainedMoment = (state: ChainedTableSnapshot): TableMoment => ({
   table: describeChains(state).join(' | '),
   title: state.narration.title,
   placed: Object.fromEntries(state.chains.flatMap((nodes, b) => nodes.map((node, p) => [Number(node.key), `chain ${b} position ${p}`]))),
+  dels: 0,
   layout: layoutOf(state.buckets.map((bucket) => bucket.box)),
+  probe: markerUnder(state, 'curr').replace(/^(\d+)#(\d+)$/, 'chain $1 position $2'),
 });
 
 /**
@@ -168,19 +175,30 @@ export class HashTableByStrategy {
 export const describeRun = (steps: TableMoment[]): string[] =>
   steps.map((step, i) => {
     const keys = Object.entries(step.placed).map(([key, where]) => `${key} in ${where}`);
-    return `step ${i + 1} "${step.title}" (${step.layout}): ${keys.length === 0 ? 'no keys' : keys.join(', ')}`;
+    const dels = step.dels > 0 ? `, ${step.dels} DEL` : '';
+    return `step ${i + 1} "${step.title}" (${step.layout}${dels}, probe ${step.probe}): ${keys.length === 0 ? 'no keys' : keys.join(', ')}`;
   });
 
 /**
  * Where a switch's run differs from the agreed shape (docs/hash-table-v2.md, step 3c, following the heap's rebuild),
  * or [] when it matches: some step shows the table empty, drawn in `layout`; from that step on, keys appear one at a
  * time in exactly the order `keys`, none disappears or moves, and each first appears where `final` places it; once
- * the last key is in, every later step shows `after`.
+ * the last key is in, every later step shows `after`. And `collision.key`, whose home is taken when it is re-inserted,
+ * is probed with its strategy's own steps: some step after the key before it arrives, and before it does, shows the
+ * probe under `collision.under` (`bucket 1`), or `curr` under a node of that chain (`chain 1`).
  */
-export const rebuildProblems = (steps: TableMoment[], keys: number[], final: Placements, layout: BucketLayout, after: string): string[] => {
-  const start = steps.findIndex((step) => Object.keys(step.placed).length === 0 && step.layout === layout);
-  if (start < 0) return [`no step shows an empty table drawn as a ${layout} of buckets, which the run should start from`];
+export const rebuildProblems = (
+  steps: TableMoment[],
+  keys: number[],
+  final: Placements,
+  layout: BucketLayout,
+  after: string,
+  collision: { key: number; under: string },
+): string[] => {
+  const start = steps.findIndex((step) => Object.keys(step.placed).length === 0 && step.dels === 0 && step.layout === layout);
+  if (start < 0) return [`no step shows an empty table (no keys, no DEL) drawn as a ${layout} of buckets, which the run should start from`];
   const problems: string[] = [];
+  const arrivedAt: Record<number, number> = {};
   let arrived = 0;
   let previous: Placements = {};
   for (let i = start + 1; i < steps.length; i += 1) {
@@ -196,12 +214,19 @@ export const rebuildProblems = (steps: TableMoment[], keys: number[], final: Pla
       const want = keys[arrived];
       if (key !== want) problems.push(`${at}: ${key} appeared, but the next key in bucket order is ${want ?? '(none left)'}`);
       if (now[key] !== final[key]) problems.push(`${at}: ${key} first appeared in ${now[key]}, but it ends in ${final[key] ?? '(not in the final table)'}`);
+      arrivedAt[key] = i;
       arrived += 1;
     }
     if (arrived >= keys.length && steps[i].table !== after) problems.push(`${at}: after the last key arrived the table should stay ${after}, but it is ${steps[i].table}`);
     if (steps[i].layout !== layout) problems.push(`${at}: the buckets are drawn as a ${steps[i].layout}, not a ${layout}`);
     previous = now;
   }
+  const before = keys[keys.indexOf(collision.key) - 1];
+  const from = before === undefined ? start : arrivedAt[before];
+  const to = arrivedAt[collision.key];
+  const probed = (step: TableMoment) => step.probe === collision.under || step.probe.startsWith(`${collision.under} position `);
+  if (from !== undefined && to !== undefined && !steps.slice(from + 1, to).some(probed))
+    problems.push(`no step between step ${from + 1} and ${collision.key}'s arrival at step ${to + 1} shows the probe under ${collision.under}, its taken home, so ${collision.key} wasn't inserted with ${layout === 'column' ? 'chaining' : 'probing'}'s own steps`);
   if (arrived < keys.length) problems.push(`only ${arrived} of the ${keys.length} keys appeared after the empty step ${start + 1}; missing ${keys.slice(arrived).join(', ')}`);
   return problems;
 };
@@ -232,3 +257,52 @@ export const placementProblems = (slots: DrawnSlot[], strategy: OpenAddressing):
         ? []
         : [`${key} sits in bucket ${slot.index} (probe ${reached} of ${JSON.stringify(sequence)}), but its insert would have stopped at bucket ${passed[0]}, which is ${slots[passed[0]].kind}`];
     });
+
+/**
+ * Starts recording every change to the keys drawn in #visualiser-canvas (each bucket's key or DEL text, each chain
+ * node's key), as a MutationObserver sees them. The returned function stops recording and lists each change, or []
+ * when the keys drawn never changed. Only this file and the page objects know the table's markup.
+ */
+export const watchDrawnKeys = async (page: Page): Promise<() => Promise<string[]>> => {
+  const canvas = page.locator('#visualiser-canvas');
+  await expect(canvas, 'the hash table drawing (#visualiser-canvas) should be on the page before watching its keys').toBeAttached();
+  await canvas.evaluate((svg) => {
+    const opacity = (el: Element) => {
+      let total = 1;
+      for (let node: Element | null = el; node; node = node.parentElement) {
+        total *= Number(getComputedStyle(node).opacity);
+        if (node === svg) break;
+      }
+      return total;
+    };
+    const drawn = () => {
+      const values = Array.from(svg.querySelectorAll('[data-hash-slot]')).flatMap((slot) => {
+        const shown = Array.from(slot.querySelectorAll('[data-hash-value]')).filter((t) => (t.textContent ?? '').trim() !== '' && opacity(t) >= 0.5);
+        const last = shown[shown.length - 1];
+        return last ? [`bucket ${slot.getAttribute('data-hash-slot')}: ${(last.textContent ?? '').trim()}`] : [];
+      });
+      const chains = Array.from(svg.querySelectorAll('[data-hash-chain-key]'))
+        .filter((t) => opacity(t) > 0)
+        .map((t) => `chain ${t.getAttribute('data-hash-chain-key')}: ${(t.textContent ?? '').trim()}`)
+        .sort();
+      return [...values, ...chains].join(', ') || 'no keys';
+    };
+    const began = performance.now();
+    const watch = { initial: drawn(), last: '', changes: [] as string[], observer: null as MutationObserver | null };
+    watch.last = watch.initial;
+    watch.observer = new MutationObserver(() => {
+      const now = drawn();
+      if (now === watch.last) return;
+      watch.changes.push(`after ${Math.round(performance.now() - began)} ms: ${watch.last} became ${now}`);
+      watch.last = now;
+    });
+    watch.observer.observe(svg, { subtree: true, childList: true, attributes: true, characterData: true });
+    (window as unknown as { __hashKeyWatch?: typeof watch }).__hashKeyWatch = watch;
+  });
+  return () =>
+    page.evaluate(() => {
+      const watch = (window as unknown as { __hashKeyWatch?: { changes: string[]; observer: MutationObserver | null } }).__hashKeyWatch;
+      watch?.observer?.disconnect();
+      return watch ? watch.changes.slice(0, 20) : ['the key watcher was never installed'];
+    });
+};

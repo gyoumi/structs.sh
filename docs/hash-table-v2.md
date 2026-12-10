@@ -687,8 +687,9 @@ The spec reads the plan this way, which 3b and 3c build to:
   which the mock-ups showed and the 10 December decision accepted.
 
 **You'll know it's done when** they run and fail only because there's no
-picker yet, except Clear on a chained table, which fails first because today's
-Clear redraws it as a probing row.
+picker yet, except two that fail first on what 3b changes: Clear on a chained
+table, which today's Clear redraws as a probing row, and New hash table on a
+double-hashing table, which today places keys by linear probing.
 
 ### 3b. Shared picker
 
