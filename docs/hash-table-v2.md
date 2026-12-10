@@ -41,10 +41,10 @@ Checkpoints 1 and 2 here touch only hash-table files, the linked list's parts
 (the small changes listed under step 1b) and one wire variant per strategy in
 `step_log_wire.rs`. The heap touches none of the linked list's files.
 
-The strategy picker is the one shared piece. The heap's checkpoint 3 planned a
-min | max toggle shown only for the heap, which the visualiser rule no longer
-allows. Both should use one shared picker (decided below), and whichever of the
-two gets there first builds it. The heap plan needs a matching change.
+The strategy picker is the one shared piece. The heap built it in its
+checkpoint 3 (#138, #140), but `heap` merges into `dev` after `hash-table`, so
+step 3b copies the heap's picker files exactly as they are on `heap` (agreed
+10 December 2026). Identical files merge cleanly when the heap reaches `dev`.
 
 ## How progress is measured
 
@@ -78,7 +78,7 @@ Every run ends with a count such as `9/15 v2 behaviours working`.
 | 12 | The picker switches strategy and re-inserts the keys, animated | 3 |
 | 13 | A share link made after switching opens with that strategy | 3 |
 | 14 | Switching theme during a re-insert logs no console errors | 3 |
-| 15 | A switch the keys don't fit (quadratic rejects a key, or a chained table holds more than 11) leaves the table and strategy as they were | 3 |
+| 15 | A switch the keys don't fit (quadratic rejects a key, or a chained table holds more than 11) leaves the table and strategy as they were, and the Operations error line, scrolled into view, names the key | 3 |
 
 ## Checkpoints
 
@@ -124,7 +124,7 @@ behaviours are working. `dev` is merged into `hash-table-v2` before checkpoint 3
 The page has a picker for the four strategies. Changing it re-inserts the
 table's keys under the new strategy, animated, and share links keep the choice.
 
-This waits for the shared picker, which may come from the heap's checkpoint 3.
+The picker is the heap's, copied unchanged in step 3b.
 
 **Done when:** all 15 behaviours pass, and the screenshots and video have been
 checked side by side with sorting and the linked list.
@@ -168,8 +168,12 @@ Agreed on 1 December 2026.
   fit. A chained table can hold more than the 11 keys any probing table holds.
   Rust runs the whole rebuild before anything plays. If a key doesn't fit, the
   table and strategy stay as they were and the picker goes back to the current
-  strategy. How the page says which key didn't fit is one of checkpoint 3's
-  open questions.
+  strategy. The Operations panel's error line says which key didn't fit,
+  for example "66 doesn't fit under quadratic probing, so the table stays on
+  linear probing.", and the page scrolls that line into view, which only
+  moves anything on a phone, where it sits about 650px below the picker.
+  Agreed 10 December 2026, after comparing mock-ups of this, a rebuild that
+  plays and then undoes itself, and greying out options that can't fit.
 
 Defaults chosen without asking, to change if they turn out wrong:
 
@@ -459,7 +463,8 @@ step already does this.
   number of buckets, a key outside 0–99, a key in the wrong bucket, or a key
   twice is ignored, as a malformed link is today.
 - Until the picker (3b), Clear and New hash table build a fresh table, which
-  is linear probing. Only a `c` link opens chaining in checkpoint 1.
+  is linear probing. Only a `c` link opens chaining in checkpoint 1. From 3b
+  they keep the strategy the picker shows, as the heap's keep its order.
 
 **The stage follows the active row (agreed 1 December 2026).** Fitting all
 11 rows drew the table at about 40% of the linked list's size on a laptop and
@@ -642,8 +647,10 @@ The tidy rules over checkpoint 2's files.
 3a. e2e spec ──► 3b. Shared picker ──► 3c. Re-insert on switch ──► 3d. Looks & phone pass ──► 3e. Tidy
 ```
 
-Its open questions get asked before 3a, once the heap's checkpoint 3 shows
-whether it has built the picker.
+Its open questions were answered on 10 December 2026: the picker is copied
+from the heap (see "Staying clear of the heap"), and a switch that can't fit
+the keys is reported on the Operations error line, scrolled into view (see the
+decisions).
 
 ### 3a. e2e spec
 
@@ -655,20 +662,42 @@ picker yet.
 
 ### 3b. Shared picker
 
-`Topic` gains optional variants. The visualiser header shows a picker for any
-topic that declares them, and the share link carries the chosen variant
-through the topic's share codec. If the heap has built this already, this step
-only adds the hash table's four variants.
+Copy the heap's shared picker from `heap` (at `3112f578`), byte for byte, with
+none of the heap's own files:
 
-**You'll know it's done when** the picker shows for the hash table (and the
-heap, if it's merged) and for no other topic.
+- `client/src/visualiser/VariantPicker.tsx` and `VariantPicker.module.css`.
+- The picker slot in `Visualiser.tsx`, `VisualiserHeader.tsx` and
+  `VisualiserHeader.module.css`.
+- `TopicVariant`, `TopicVariants` and `Topic.variants` in `topics.ts`.
+- `GraphicalDataStructure.emptyVariantState()`,
+  `VisualiserController.clearDataStructure()` (which `generateDataStructure`
+  calls), and `session.clear` calling it, so Clear and New keep a topic's
+  variant.
+- `e2e/support/header-picker.ts` (`HeaderVariantPicker`), copied by the 3a
+  test writer.
+
+Then the hash table declares its variants: a picker named "Collision
+strategy" with "Linear probing", "Quadratic probing", "Double hashing" and
+"Separate chaining". Each runs a switch command (`switchToLinear`,
+`switchToQuadratic`, `switchToDouble`, `switchToChaining`), kept out of the
+Operations menu with `menu: 'hidden'` as the heap's are, and narrated as
+"Switch to quadratic probing". `current` reads the strategy from
+`snapshotState`. `emptyVariantState` gives an empty table of the current
+strategy. The share link already carries the strategy (`s`, `q`, `d`, `c`).
+
+**You'll know it's done when** the picker shows for the hash table and for no
+other topic, and Clear and New keep the strategy it shows.
 
 ### 3c. Re-insert on switch
 
 Changing strategy re-inserts the keys under the new one, as one animated run,
 using each strategy's own insert motions. The step's plan follows how the heap
 built its rebuild, so the two work the same way. A rebuild that would drop a
-key changes nothing, as the decisions above say.
+key changes nothing, as the decisions above say. A refused switch's error
+shows on the Operations error line, which today only shows errors from runs
+the Operations panel started. Showing the last run's error whoever started it,
+and scrolling it into view, is a change for every topic with a picker, not one
+for the hash table.
 
 **You'll know it's done when** behaviours 12 to 15 pass, including the
 quadratic table that can't take `0, 11, …, 66` and a chained table of 12 keys.
