@@ -181,11 +181,12 @@ export const describeRun = (steps: TableMoment[]): string[] =>
 
 /**
  * Where a switch's run differs from the agreed shape (docs/hash-table-v2.md, step 3c, following the heap's rebuild),
- * or [] when it matches: some step shows the table empty, drawn in `layout`; from that step on, keys appear one at a
- * time in exactly the order `keys`, none disappears or moves, and each first appears where `final` places it; once
- * the last key is in, every later step shows `after`. And `collision.key`, whose home is taken when it is re-inserted,
- * is probed with its strategy's own steps: some step after the key before it arrives, and before it does, shows the
- * probe under `collision.under` (`bucket 1`), or `curr` under a node of that chain (`chain 1`).
+ * or [] when it matches: step 1, the run's first step, shows the table empty (no keys, no DEL), drawn in `layout`; from
+ * there on, keys appear one at a time in exactly the order `keys`, none disappears or moves, and each first appears
+ * where `final` places it; once the last key is in, every later step shows `after`. And `collision.key`, whose home
+ * is taken when it is re-inserted, is probed with its strategy's own steps: some step after the key before it arrives,
+ * and before it does, shows the probe under `collision.under` (`bucket 1`), or `curr` under a node of that chain
+ * (`chain 1`).
  */
 export const rebuildProblems = (
   steps: TableMoment[],
@@ -195,8 +196,10 @@ export const rebuildProblems = (
   after: string,
   collision: { key: number; under: string },
 ): string[] => {
-  const start = steps.findIndex((step) => Object.keys(step.placed).length === 0 && step.dels === 0 && step.layout === layout);
-  if (start < 0) return [`no step shows an empty table (no keys, no DEL) drawn as a ${layout} of buckets, which the run should start from`];
+  const start = 0;
+  const first = steps[start];
+  if (!first || Object.keys(first.placed).length > 0 || first.dels > 0 || first.layout !== layout)
+    return [`step 1 should show an empty table (no keys, no DEL) drawn as a ${layout} of buckets, which the run starts from, but it shows ${first ? describeRun([first])[0] : 'nothing (the run has no steps)'}`];
   const problems: string[] = [];
   const arrivedAt: Record<number, number> = {};
   let arrived = 0;
