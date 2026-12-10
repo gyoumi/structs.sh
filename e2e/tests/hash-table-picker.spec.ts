@@ -251,6 +251,25 @@ test.describe('hash table collision strategy picker', () => {
       expect(loggedErrors(), `${ctx}: console errors and uncaught page errors`).toEqual([]);
     });
 
+    test('Clear on a double-hashing table (a d link) leaves an empty double-hashing table', async ({ page, visualiser, hashTable }) => {
+      const loggedErrors = watchPageErrors(page);
+      const picker = new HashTableStrategyPicker(page);
+      const ctx = `/visualiser/hash-tables/${DOUBLE}, Clear`;
+      await visualiser.open('hash-tables', DOUBLE);
+      await visualiser.clear();
+      expect(describeSlots((await hashTable.settled(ctx)).slots), `${ctx}: every bucket should be empty`).toBe(table({}));
+      expect(await picker.picked(ctx), `${ctx}: Clear should keep ${STRATEGY_NAMES.double} checked in the picker`).toBe('double');
+      expect(await pathOf(visualiser.copyLink()), `${ctx}, Copy link: an empty double-hashing table keeps its prefix`).toBe(`/visualiser/hash-tables/${EMPTY_LINK.double}`);
+
+      const inserted = `${ctx}, then insert(0) and insert(11)`;
+      for (const key of [0, 11]) await visualiser.runToEnd('insert', key);
+      expect(
+        describeSlots((await hashTable.settled(inserted)).slots),
+        `${inserted}: both hash to 0, and double hashing steps 11 by 7 − 11 % 7 = 3 to bucket 3 (linear probing would put it in 1)`,
+      ).toBe(table({ 0: 0, 3: 11 }));
+      expect(loggedErrors(), `${ctx}: console errors and uncaught page errors`).toEqual([]);
+    });
+
     test('New hash table on a double-hashing table (a d link) gives random keys placed by double hashing', async ({ page, visualiser, hashTable }) => {
       const loggedErrors = watchPageErrors(page);
       const picker = new HashTableStrategyPicker(page);

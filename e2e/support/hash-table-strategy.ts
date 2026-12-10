@@ -183,10 +183,9 @@ export const describeRun = (steps: TableMoment[]): string[] =>
  * Where a switch's run differs from the agreed shape (docs/hash-table-v2.md, step 3c, following the heap's rebuild),
  * or [] when it matches: step 1, the run's first step, shows the table empty (no keys, no DEL), drawn in `layout`; from
  * there on, keys appear one at a time in exactly the order `keys`, none disappears or moves, and each first appears
- * where `final` places it; once the last key is in, every later step shows `after`. And `collision.key`, whose home
- * is taken when it is re-inserted, is probed with its strategy's own steps: some step after the key before it arrives,
- * and before it does, shows the probe under `collision.under` (`bucket 1`), or `curr` under a node of that chain
- * (`chain 1`).
+ * where `final` places it; once the last key is in, every later step shows `after`. And each key is inserted with its
+ * strategy's own steps: the steps after the key before it arrives, up to its own arrival, show the probe positions
+ * `probes` gives for it (`probeSequence` of the same insert into an empty table of that strategy).
  */
 export const rebuildProblems = (
   steps: TableMoment[],
@@ -194,7 +193,7 @@ export const rebuildProblems = (
   final: Placements,
   layout: BucketLayout,
   after: string,
-  collision: { key: number; under: string },
+  probes: Record<number, string[]>,
 ): string[] => {
   const start = 0;
   const first = steps[start];
@@ -224,15 +223,22 @@ export const rebuildProblems = (
     if (steps[i].layout !== layout) problems.push(`${at}: the buckets are drawn as a ${steps[i].layout}, not a ${layout}`);
     previous = now;
   }
-  const before = keys[keys.indexOf(collision.key) - 1];
-  const from = before === undefined ? start : arrivedAt[before];
-  const to = arrivedAt[collision.key];
-  const probed = (step: TableMoment) => step.probe === collision.under || step.probe.startsWith(`${collision.under} position `);
-  if (from !== undefined && to !== undefined && !steps.slice(from + 1, to).some(probed))
-    problems.push(`no step between step ${from + 1} and ${collision.key}'s arrival at step ${to + 1} shows the probe under ${collision.under}, its taken home, so ${collision.key} wasn't inserted with ${layout === 'column' ? 'chaining' : 'probing'}'s own steps`);
+  keys.forEach((key, k) => {
+    const from = k === 0 ? -1 : arrivedAt[keys[k - 1]];
+    const to = arrivedAt[key];
+    if (from === undefined || to === undefined) return;
+    const seen = probeSequence(steps.slice(from + 1, to + 1));
+    const want = probes[key] ?? [];
+    if (JSON.stringify(seen) !== JSON.stringify(want))
+      problems.push(`steps ${from + 2} to ${to + 1}, inserting ${key}: the probe went ${JSON.stringify(seen)}, but the same insert into an empty table of the strategy, after the keys before it, goes ${JSON.stringify(want)}`);
+  });
   if (arrived < keys.length) problems.push(`only ${arrived} of the ${keys.length} keys appeared after the empty step ${start + 1}; missing ${keys.slice(arrived).join(', ')}`);
   return problems;
 };
+
+/** Where the probe pointer (or `curr`) sits across `steps`, hidden steps left out and repeats in a row collapsed. */
+export const probeSequence = (steps: TableMoment[]): string[] =>
+  steps.map((step) => step.probe).filter((where, i, all) => where !== 'hidden' && where !== all[i - 1]);
 
 export type OpenAddressing = Exclude<Strategy, 'chaining'>;
 
@@ -296,11 +302,15 @@ const watchDrawnKeys = async (page: Page): Promise<() => Promise<string[]>> => {
         const last = shown[shown.length - 1];
         return last ? [`bucket ${slot.getAttribute('data-hash-slot')}: ${(last.textContent ?? '').trim()}`] : [];
       });
-      const chains = Array.from(svg.querySelectorAll('[data-hash-chain-key]'))
-        .filter((t) => opacity(t) > 0)
-        .map((t) => `chain ${t.getAttribute('data-hash-chain-key')}: ${(t.textContent ?? '').trim()}`)
-        .sort();
-      return [...values, ...chains].join(', ') || 'no keys';
+      const left = (t: Element) => t.getBoundingClientRect().left;
+      const texts = Array.from(svg.querySelectorAll('[data-hash-chain-key]')).filter((t) => opacity(t) > 0);
+      const chains = [...new Set(texts.map((t) => t.getAttribute('data-hash-chain-key') ?? ''))].flatMap((bucket) =>
+        texts
+          .filter((t) => t.getAttribute('data-hash-chain-key') === bucket)
+          .sort((a, b) => left(a) - left(b))
+          .map((t, p) => `chain ${bucket} #${p}: ${(t.textContent ?? '').trim()}`),
+      );
+      return [...values, ...chains.sort()].join(', ') || 'no keys';
     };
     const began = performance.now();
     const watch = { initial: drawn(), last: '', changes: [] as string[], observer: null as MutationObserver | null };
