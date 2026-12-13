@@ -45,10 +45,6 @@ export const SHELL_RUNS: ShellRun[] = [
   run('sorting-algorithms', [30, 10, 20], 'bubble', [], { before: [30, 10, 20], after: [10, 20, 30], steps: 10, stepsBack: [8, 7] }),
 ];
 
-/** The operation on each topic that adds the value 7, used to check the page still works after something odd. */
-export const ADD_SEVEN: Record<string, { command: string; args: (number | string)[] }> = {
-  'linked-lists': { command: 'append', args: [7] },
-  'binary-search-trees': { command: 'insert', args: [7] },
-  'avl-trees': { command: 'insert', args: [7] },
-  'sorting-algorithms': { command: 'append', args: ['7'] },
-};
+/** The operation on each topic that adds `value`, used to check the page still works after something odd. */
+export const addValue = (topic: TopicSlug, value: number): { command: string; args: (number | string)[] } =>
+  topic === 'sorting-algorithms' ? { command: 'append', args: [String(value)] } : { command: topic === 'linked-lists' ? 'append' : 'insert', args: [value] };

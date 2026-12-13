@@ -1,7 +1,7 @@
 import { test, expect } from '../support/visualiser-test';
 import { contentDifferences } from '../support/crumbs-stage-view';
 import { expectPanAndZoomSurviveSwitch, StageGeometry, type PanAndZoom } from '../support/stage-geometry';
-import { StagePlayback, viewVisualiserInFreshPage, VisualiserStageView, WIDE } from '../support/stage-playback';
+import { StagePlayback, unchangedColours, viewVisualiserInFreshPage, VisualiserStageView, WIDE } from '../support/stage-playback';
 import { SHELL_RUNS, type ShellRun } from '../support/shell-topics';
 import type { VisualiserPage } from '../support/visualiser-page';
 
@@ -51,6 +51,10 @@ test.describe('visualiser theme switch keeps the run', () => {
       await view.switchTheme('dark', switched);
       await view.expectLooks(fresh.looks, `${switched}: the drawing should redraw in dark at once, like a fresh dark page at the end of the same run`);
       const after = await view.settledView(switched);
+      expect(
+        unchangedColours(before.looks, after.looks),
+        `${switched}: every coloured shape should change colour from its light colour at the same step; these shapes are still drawn in light (light looks: ${before.looks[0]?.colours.join('; ')})`,
+      ).toEqual([]);
       expect(after.step, `${switched}: the run should stay at its end ("${before.step}"); "No steps yet" means the switch dropped the run`).toBe(before.step);
       expect(contentDifferences(before.contents, after.contents), `${switched}: the drawing should show the same numbers in the same places, only recoloured`).toEqual([]);
       await playback.expectState({ button: 'Replay', step: before.step }, `${switched}: the play button should still offer Replay`);
@@ -68,16 +72,20 @@ test.describe('visualiser theme switch keeps the run', () => {
     });
 
     test(`${op.name}: switching theme while the run plays keeps it playing on to its end`, async ({ browser, page, visualiser }) => {
-      const ctx = `${op.name}, run at 1× and switched light to dark while it plays`;
+      const ctx = `${op.name}, run at 0.25× and switched light to dark while it plays, past step 1`;
       const view = new VisualiserStageView(page);
       const playback = new StagePlayback(page);
       const fresh = await viewVisualiserInFreshPage(browser, 'dark', op.topic, op.data, runToEnd, ctx);
       await visualiser.open(op.topic, op.data);
+      await visualiser.transport.setSpeed(0.25);
       await visualiser.run(op.command, ...op.args);
       await view.expectPlaybackButton('Pause', true, `${ctx}: right after Run the operation should be playing (Pause offered)`);
+      await expect
+        .poll(async () => (await playback.position(ctx))?.step, { intervals: [50], timeout: 30_000, message: `${ctx}: the run should reach step 2 before the switch` })
+        .toBeGreaterThanOrEqual(2);
       const at = await playback.position(ctx);
       const progress = await playback.transport.progress(ctx);
-      expect(progress, `${ctx}: the switch should happen mid-run (Animation progress below 100), or this test checks nothing`).toBeLessThan(100);
+      expect(at?.step ?? 0, `${ctx}: the switch should happen before the last step (${at?.of}), or this test checks nothing`).toBeLessThan(at?.of ?? 0);
 
       await view.switchTheme('dark', ctx);
       await expect
@@ -88,11 +96,14 @@ test.describe('visualiser theme switch keeps the run', () => {
         .toBe('Pause');
       const after = await playback.position(ctx);
       expect(after?.of, `${ctx}: right after the switch the readout should still count the run's ${at?.of} steps ("No steps yet" means the run was dropped)`).toBe(at?.of);
-      expect(after?.step ?? -1, `${ctx}: the switch should not send the run back before step ${at?.step} (now at step ${after?.step})`).toBeGreaterThanOrEqual(at?.step ?? 0);
+      expect(
+        after?.step ?? -1,
+        `${ctx}: the switch happened at "Step ${at?.step} of ${at?.of}"; right after it the readout should not be at an earlier step (now at step ${after?.step}; an earlier step means the switch restarted the run)`,
+      ).toBeGreaterThanOrEqual(at?.step ?? 0);
       await expect
         .poll(() => playback.transport.progress(ctx), { message: `${ctx}: the run should keep playing after the switch (Animation progress above ${progress})` })
         .toBeGreaterThan(progress);
-      await playback.expectState({ button: 'Replay', step: fresh.step }, `${ctx}: the run should play on to its end ("${fresh.step}", Replay offered)`, 30_000);
+      await playback.expectState({ button: 'Replay', step: fresh.step }, `${ctx}: the run should play on to its end ("${fresh.step}", Replay offered)`, 60_000);
       await view.expectLooks(fresh.looks, `${ctx}, at the end: the drawing should be in dark, like a fresh dark page at the end of the same run`);
     });
 
@@ -109,6 +120,10 @@ test.describe('visualiser theme switch keeps the run', () => {
       await view.switchTheme('dark', switched);
       await view.expectLooks(fresh.looks, `${switched}: the drawing should redraw in dark at once, like a fresh dark page paused at the same step. Missing highlight colours mean the switch dropped the run and redrew the plain structure`);
       const after = await view.settledView(switched);
+      expect(
+        unchangedColours(before.looks, after.looks),
+        `${switched}: every coloured shape should change colour from its light colour at the same step; these shapes are still drawn in light (light looks: ${before.looks[0]?.colours.join('; ')})`,
+      ).toEqual([]);
       expect(after.step, `${switched}: the run should stay at "${before.step}"; "No steps yet" means the switch dropped the run`).toBe(before.step);
       expect(contentDifferences(before.contents, after.contents), `${switched}: the drawing should show the same numbers in the same places, only recoloured`).toEqual([]);
       await playback.expectState({ button: 'Play', step: before.step }, `${switched}: the run should stay paused (Play offered)`);

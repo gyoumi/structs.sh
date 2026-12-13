@@ -7,8 +7,8 @@ import { watchPageErrors } from './page-errors';
  * The visualiser shell's specs (playback, theme, editing data, code panel, sharing, phone) use it, so
  * every step of them is checked, not just the steps a test asserts on.
  *
- * Pages a test opens in a browser context of its own (such as the fresh dark page a theme test
- * compares against) aren't watched.
+ * The fresh pages a theme test opens in a browser context of its own to compare against are watched by
+ * `viewVisualiserInFreshPage` in `stage-playback.ts`.
  */
 export const test = base.extend<{ noPageErrors: void }>({
   noPageErrors: [

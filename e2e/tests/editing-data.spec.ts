@@ -1,6 +1,6 @@
 import { test, expect } from '../support/visualiser-test';
 import { StagePlayback, WIDE } from '../support/stage-playback';
-import { ADD_SEVEN, SHELL_RUNS } from '../support/shell-topics';
+import { addValue, SHELL_RUNS } from '../support/shell-topics';
 import type { TopicSlug } from '../support/topics';
 
 /** Insert at index runs refused on the list 10 20 30, and the boxes each refusal should mark invalid. */
@@ -43,44 +43,53 @@ const refusals: { title: string; input: string; args: (number | string)[]; error
 ];
 
 /**
- * Every operation in each topic's menu, with arguments, run on the cleared (empty) structure. `refused` is
- * today's message where the run is refused; every other run goes ahead. What each run draws on an empty
- * structure is pinned elsewhere; here only that it runs without a console error and the page stays usable.
+ * Every operation in each topic's menu, with arguments, run on the cleared (empty) structure, and what today's
+ * build shows once it has run: the narration line, and how many steps its run has (`steps`: the readout ends at
+ * "Step M of M" with Replay offered), or null where it has no timeline ("No steps yet", Play offered).
+ * `refused` is the message where the run is refused, so nothing runs and nothing is narrated. What each run
+ * draws on an empty structure is pinned elsewhere; here, that it runs and the page stays usable.
  */
-const onEmpty: Record<string, { command: string; args: (number | string)[]; refused?: string }[]> = {
+type EmptyRun = { command: string; args: (number | string)[]; narration: string; steps: number | null; refused?: string };
+const ran = (command: string, args: (number | string)[], narration: string, steps: number | null): EmptyRun => ({ command, args, narration, steps });
+
+const onEmpty: Record<string, EmptyRun[]> = {
   'linked-lists': [
-    { command: 'append', args: [40] },
-    { command: 'prepend', args: [5] },
-    { command: 'insert', args: [15, 0] },
-    { command: 'delete', args: [0], refused: 'The list is empty, so there is nothing to remove.' },
-    { command: 'search', args: [20] },
+    ran('append', [40], 'Append 40', 3),
+    ran('prepend', [5], 'Prepend 5', 3),
+    ran('insert', [15, 0], 'Insert 15 at index 0', 3),
+    { command: 'delete', args: [0], narration: '', steps: null, refused: 'The list is empty, so there is nothing to remove.' },
+    ran('search', [20], 'Search 20', null),
   ],
   'binary-search-trees': [
-    { command: 'insert', args: [25] },
-    { command: 'delete', args: [20] },
-    { command: 'rotateLeft', args: [20] },
-    { command: 'rotateRight', args: [20] },
-    { command: 'inorderTraversal', args: [] },
-    { command: 'preorderTraversal', args: [] },
-    { command: 'postorderTraversal', args: [] },
+    ran('insert', [25], 'Insert 25', 2),
+    ran('delete', [20], 'Delete 20', 1),
+    ran('rotateLeft', [20], 'Rotate left 20', null),
+    ran('rotateRight', [20], 'Rotate right 20', null),
+    ran('inorderTraversal', [], 'In-order', null),
+    ran('preorderTraversal', [], 'Pre-order', null),
+    ran('postorderTraversal', [], 'Post-order', null),
   ],
   'avl-trees': [
-    { command: 'insert', args: [25] },
-    { command: 'delete', args: [20] },
-    { command: 'inorderTraversal', args: [] },
-    { command: 'preorderTraversal', args: [] },
-    { command: 'postorderTraversal', args: [] },
+    ran('insert', [25], 'Insert 25', 2),
+    ran('delete', [20], 'Delete 20', 1),
+    ran('inorderTraversal', [], 'In-order', null),
+    ran('preorderTraversal', [], 'Pre-order', null),
+    ran('postorderTraversal', [], 'Post-order', null),
   ],
   'sorting-algorithms': [
-    { command: 'append', args: ['60 70'] },
-    { command: 'delete', args: ['10'] },
-    { command: 'bubble', args: [] },
-    { command: 'insertion', args: [] },
-    { command: 'selection', args: [] },
-    { command: 'merge', args: [] },
-    { command: 'quick', args: [] },
+    ran('append', ['60 70'], 'Add values 60 70', null),
+    ran('delete', ['10'], 'Remove values 10', null),
+    ran('bubble', [], 'Bubble sort', null),
+    ran('insertion', [], 'Insertion sort', null),
+    ran('selection', [], 'Selection sort', 1),
+    ran('merge', [], 'Merge sort', null),
+    ran('quick', [], 'Quick sort', 2),
   ],
 };
+
+/** The playback state a run on the empty structure ends in. */
+const endState = (steps: number | null) =>
+  steps === null ? { button: 'Play' as const, step: 'No steps yet' } : { button: 'Replay' as const, step: `Step ${steps} of ${steps}` };
 
 test.describe('editing data', () => {
   test.use({ viewport: WIDE });
@@ -158,6 +167,21 @@ test.describe('editing data', () => {
         }
       });
 
+      test('new data after a run drops the run, its narration and its code', async ({ page, visualiser }) => {
+        await visualiser.runToEnd(op.command, ...op.args);
+        await new StagePlayback(page).expectState({ button: 'Replay', step: `Step ${op.steps} of ${op.steps}` }, `${op.name}, Skip to the end`);
+        await visualiser.createNew();
+        await expect
+          .poll(() => visualiser.values(), { message: `${op.name} played to its end, then New: the values drawn should change from [${op.after.join(', ')}]` })
+          .not.toEqual(op.after);
+        await visualiser.waitForDrawingToSettle();
+        const drawn = await visualiser.values();
+        expect(drawn.length, `${op.name} played to its end, then New: should draw 5 to 12 values (drew [${drawn.join(', ')}])`).toBeGreaterThanOrEqual(5);
+        await new StagePlayback(page).expectState({ button: 'Play', step: 'No steps yet' }, `${op.name} played to its end, then New: the run should be dropped`);
+        expect(await visualiser.narration(), `${op.name} played to its end, then New: the code panel should narrate nothing`).toBe('');
+        expect(await visualiser.codeListing(), `${op.name} played to its end, then New: the code panel should show no code`).toEqual([]);
+      });
+
       test('clearing removes every value and the run', async ({ page, visualiser }) => {
         await visualiser.runToEnd(op.command, ...op.args);
         await visualiser.clear();
@@ -170,20 +194,27 @@ test.describe('editing data', () => {
         expect(await visualiser.codeListing(), `${op.name}, then Clear: the code panel should show no code`).toEqual([]);
       });
 
-      for (const { command, args, refused } of onEmpty[topic]) {
-        test(`${command} runs on the cleared structure${refused ? ', or is refused with a message' : ''}, and the page stays usable`, async ({ page, visualiser }) => {
+      for (const { command, args, narration, steps, refused } of onEmpty[topic]) {
+        const outcome = refused ? 'is refused with a message' : steps === null ? 'runs with no steps' : `runs ${steps} step(s)`;
+
+        test(`${command} on the cleared structure ${outcome}, and the page stays usable`, async ({ page, visualiser }) => {
           const playback = new StagePlayback(page);
-          const ctx = `${where}, Clear, then ${command}(${args.join(', ')})`;
+          const ctx = `${where}, Clear, then ${command}(${args.join(', ')}) at 5×`;
           await visualiser.clear();
           await expect.poll(() => visualiser.values(), { message: `${where}, then Clear: nothing should be drawn` }).toEqual([]);
           await visualiser.transport.setSpeed(5);
           await visualiser.run(command, ...args);
+          await expect.poll(() => visualiser.operationError(command), { message: `${ctx}: the message under Run (today's)` }).toBe(refused ?? '');
           await expect
-            .poll(async () => (await playback.state(ctx)).button, { timeout: 30_000, message: `${ctx}: the run should end by itself (no Pause offered)` })
-            .not.toBe('Pause');
-          expect(await visualiser.operationError(command), `${ctx}: ${refused ? 'should be refused with this message' : 'should run without an error message'}`).toBe(refused ?? '');
+            .poll(() => visualiser.narration(), { message: `${ctx}: the narration line should ${refused ? 'stay empty, as nothing ran' : 'name the operation and its arguments'}` })
+            .toBe(narration);
+          await playback.expectState(
+            endState(steps),
+            `${ctx}: the run should end by itself ${steps === null ? 'with no timeline ("No steps yet")' : `at its last step (today's run has ${steps})`}`,
+            30_000,
+          );
 
-          const seven = ADD_SEVEN[topic];
+          const seven = addValue(topic, 7);
           const usable = `${ctx}, then ${seven.command}(${seven.args.join(', ')})`;
           await visualiser.run(seven.command, ...seven.args);
           expect(await visualiser.operationError(seven.command), `${usable}: should run without an error message`).toBe('');

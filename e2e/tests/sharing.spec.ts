@@ -1,5 +1,6 @@
 import { test, expect } from '../support/visualiser-test';
-import { ADD_SEVEN, SHELL_RUNS } from '../support/shell-topics';
+import { addValue, SHELL_RUNS } from '../support/shell-topics';
+import { StagePlayback, WIDE } from '../support/stage-playback';
 import type { TopicSlug } from '../support/topics';
 import type { DetailedVisualiserPage } from '../support/visualiser-details';
 
@@ -37,6 +38,8 @@ const oddLinks: { what: string; segment: string; drawn: number[] }[] = [
 ];
 
 test.describe('sharing', () => {
+  test.use({ viewport: WIDE });
+
   for (const { topic, data, drawn } of shared) {
     test(`a ${topic} link opens with its data`, async ({ visualiser }) => {
       await visualiser.open(topic, data);
@@ -61,14 +64,41 @@ test.describe('sharing', () => {
     });
   }
 
-  /** Runs 7 into the page at 5× and checks it is drawn: the page still works. */
+  for (const op of SHELL_RUNS) {
+    test(`${op.topic}: Copy link after seeking back mid-run copies the data from the end of the run`, async ({ visualiser, page }) => {
+      const playback = new StagePlayback(page);
+      const ctx = `${op.name}, played to its end, then the timeline clicked at 50%`;
+      await visualiser.open(op.topic, op.data);
+      await visualiser.runToEnd(op.command, ...op.args);
+      await visualiser.transport.seek(0.5, ctx);
+      await expect
+        .poll(async () => (await playback.position(ctx))?.step, { message: `${ctx}: the readout should be mid-run, before step ${op.steps}` })
+        .toBeLessThan(op.steps);
+      const link = await visualiser.copyLink();
+      expect(
+        new URL(link).pathname,
+        `${ctx}, then Copy link: today the link holds the data from the end of the run, not what the drawing shows at the seek point`,
+      ).toBe(copied[op.topic]);
+      await page.goto(link);
+      await expect.poll(() => visualiser.values(), { message: `${ctx}, link copied and opened (${link}): the values drawn` }).toEqual(op.after);
+    });
+  }
+
+  /** Adds the smallest value from 1 to 99 not already drawn, at 5×, and checks it is drawn and the count grows by one: the page still works. */
   const expectUsable = async (visualiser: DetailedVisualiserPage, topic: TopicSlug, link: string) => {
-    const seven = ADD_SEVEN[topic];
-    const usable = `${link}, then ${seven.command}(${seven.args.join(', ')}) at 5×`;
+    const before = await visualiser.values();
+    const fresh = Array.from({ length: 99 }, (_, i) => i + 1).find((value) => !before.includes(value)) ?? 0;
+    const add = addValue(topic, fresh);
+    const usable = `${link} (drawing [${before.join(', ')}]), then ${add.command}(${add.args.join(', ')}) at 5×`;
     await visualiser.transport.setSpeed(5);
-    await visualiser.run(seven.command, ...seven.args);
-    expect(await visualiser.operationError(seven.command), `${usable}: should run without an error message`).toBe('');
-    await expect.poll(() => visualiser.values(), { timeout: 30_000, message: `${usable}: the page should work, and 7 should be drawn` }).toContain(7);
+    await visualiser.run(add.command, ...add.args);
+    expect(await visualiser.operationError(add.command), `${usable}: should run without an error message`).toBe('');
+    await expect
+      .poll(async () => {
+        const now = await visualiser.values();
+        return { count: now.length, drawn: now.includes(fresh) };
+      }, { timeout: 30_000, message: `${usable}: the page should work: ${fresh} should be drawn, one more value than before` })
+      .toEqual({ count: before.length + 1, drawn: true });
   };
 
   for (const op of SHELL_RUNS) {

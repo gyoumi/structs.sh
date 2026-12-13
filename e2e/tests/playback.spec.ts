@@ -1,6 +1,7 @@
 import { test, expect } from '../support/visualiser-test';
 import { SHELL_RUNS } from '../support/shell-topics';
-import { StagePlayback, WIDE } from '../support/stage-playback';
+import { StageGeometry } from '../support/stage-geometry';
+import { StagePlayback, VisualiserStageView, WIDE } from '../support/stage-playback';
 import type { VisualiserPage } from '../support/visualiser-page';
 
 /**
@@ -155,18 +156,44 @@ test.describe('playback', () => {
 
       test('clicking the timeline jumps to that point', async ({ page, visualiser }) => {
         const playback = new StagePlayback(page);
+        const view = new VisualiserStageView(page);
+        const stage = new StageGeometry(page);
         await visualiser.runToEnd(op.command, ...op.args);
-        const end = await playback.position(op.name);
+        await stage.settled(`${op.name}, at the end`);
+        const [end] = await view.looks();
         const ctx = `${op.name}, played to the end, then the timeline clicked at 50%`;
         await visualiser.transport.seek(0.5, ctx);
         await expect
           .poll(async () => Math.abs((await visualiser.progress()) - 50), { message: `${ctx}: Animation progress should be within 25 of 50` })
           .toBeLessThan(25);
         const at = await playback.position(ctx);
-        expect(at?.of, `${ctx}: the readout should still count the run's ${end?.of} steps`).toBe(end?.of);
-        expect(at?.step ?? 0, `${ctx}: the readout should show a step after the start`).toBeGreaterThan(0);
-        expect(at?.step ?? 0, `${ctx}: the readout should show a step before the end`).toBeLessThan(end?.of ?? 0);
-        await playback.expectState({ button: 'Play', step: `Step ${at?.step} of ${at?.of}` }, `${ctx}: playback should stay paused there (Play offered)`);
+        const k = at?.step ?? 0;
+        expect(at?.of, `${ctx}: the readout should still count the run's ${op.steps} steps`).toBe(op.steps);
+        expect(k, `${ctx}: the readout should show a step after the start`).toBeGreaterThan(0);
+        expect(k, `${ctx}: the readout should show a step before the end`).toBeLessThan(op.steps);
+        await playback.expectState({ button: 'Play', step: `Step ${k} of ${op.steps}` }, `${ctx}: playback should stay paused there (Play offered)`);
+
+        // The click lands inside step k + 1's animation, so the drawing there is step k's or step k + 1's.
+        await stage.settled(ctx);
+        const seekShape = await visualiser.tree();
+        const [seekLook] = await view.looks();
+        expect(
+          seekLook?.colours,
+          `${ctx}: the drawing at Step ${k} should look different from the end of the run (mid-run highlights); the end's colours were [${end?.colours.join('; ')}]`,
+        ).not.toEqual(end?.colours);
+
+        const stepped = `${op.name}, Back to the start, then Next step ${k} time(s)`;
+        await visualiser.transport.rewind();
+        await playback.stepTo(k, stepped);
+        await stage.settled(stepped);
+        const atK = await visualiser.tree();
+        await playback.stepOnce(`${stepped} and once more`);
+        await stage.settled(`${stepped} and once more`);
+        const atNext = await visualiser.tree();
+        expect(
+          [atK, atNext],
+          `${ctx}: the drawing at the seek point (values and tree shape, written value(left, right): "${seekShape}") should be the one Next step reaches at step ${k} ("${atK}") or step ${k + 1} ("${atNext}")`,
+        ).toContain(seekShape);
       });
 
       test('offers speeds from 0.25x to 5x', async ({ visualiser }) => {

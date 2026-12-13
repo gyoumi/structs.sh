@@ -1,6 +1,7 @@
 import { expect, type Browser, type Page } from '@playwright/test';
-import { CrumbsStageView, viewInFreshContext, type StageView, type Theme } from './crumbs-stage-view';
+import { CrumbsStageView, viewInFreshContext, type StageLook, type StageView, type Theme } from './crumbs-stage-view';
 import type { TopicSlug } from './topics';
+import { watchPageErrors } from './page-errors';
 import { parseStep, TransportControls } from './transport-controls';
 import { VisualiserPage } from './visualiser-page';
 
@@ -18,6 +19,17 @@ export const WIDE = { width: 1440, height: 900 };
  * `Dark mode` toggle and `Playback` toolbar are the same components as on /crumbs.
  */
 export { CrumbsStageView as VisualiserStageView };
+
+/**
+ * The shape colours (`circle fill … stroke …`) the first stage draws both in `before` and in `after`, leaving out
+ * shapes drawn with no colour (fill and stroke none). Every light and dark canvas colour differs, so after a theme
+ * switch at the same step this is empty; a colour left here is a shape still drawn in the old theme.
+ */
+export const unchangedColours = (before: StageLook[], after: StageLook[]): string[] => {
+  const kinds = (look?: StageLook) => (look?.colours ?? []).map((colour) => colour.replace(/ x\d+$/, '')).filter((colour) => !/fill none stroke none$/.test(colour));
+  const now = new Set(kinds(after[0]));
+  return kinds(before[0]).filter((colour) => now.has(colour));
+};
 
 /**
  * Where playback is, as the player sees it: which of Play, Pause or Replay the toolbar offers, and the step
@@ -73,6 +85,19 @@ export class StagePlayback {
     }
   }
 
+  /** From a paused point, presses `Next step` once and waits until the readout shows the next step and playback has stopped (Play, or Replay at the last step). */
+  async stepOnce(context: string): Promise<void> {
+    const at = await this.position(context);
+    if (!at) throw new Error(`${context}: the playback shows "No steps yet", so Next step can't move it`);
+    await this.transport.stepForward();
+    const next = at.step + 1;
+    await this.expectState(
+      { button: next === at.of ? 'Replay' : 'Play', step: `Step ${next} of ${at.of}` },
+      `${context}: Next step from "Step ${at.step} of ${at.of}" should stop one step on`,
+      20_000,
+    );
+  }
+
   /**
    * Presses `Next step` and checks the step is still animating (the toolbar offers Pause), so the caller
    * can switch theme in the middle of it. Play the run slowly (0.25×) so one step lasts a few seconds.
@@ -112,7 +137,7 @@ export class StagePlayback {
 /**
  * Opens `/visualiser/<topic>/<data>` (values, or a raw link segment) in a new browser context whose system colour scheme is `theme`, 1440 wide
  * with nothing saved, plays `play` there and returns the settled stage view: what the stage looks like when
- * the page is freshly loaded in that theme.
+ * the page is freshly loaded in that theme. Fails if that page logs a console error or an uncaught exception.
  */
 export async function viewVisualiserInFreshPage(
   browser: Browser,
@@ -122,10 +147,17 @@ export async function viewVisualiserInFreshPage(
   play: (visualiser: VisualiserPage) => Promise<void>,
   context: string,
 ): Promise<StageView> {
+  let logged: () => string[] = () => [];
   const open = async (page: Page) => {
+    logged = watchPageErrors(page);
     const visualiser = new VisualiserPage(page);
     await visualiser.open(topic, data);
     return visualiser;
   };
-  return viewInFreshContext(browser, { theme, viewport: WIDE }, open, play, context);
+  const view = await viewInFreshContext(browser, { theme, viewport: WIDE }, open, play, context);
+  expect(
+    logged(),
+    `${context} (the fresh ${theme} page opened at /visualiser/${topic} to compare against): no console error or uncaught exception should be logged there either; received everything logged`,
+  ).toEqual([]);
+  return view;
 }

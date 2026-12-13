@@ -6,7 +6,8 @@ import type { TopicSlug } from '../support/topics';
  * What happens today when a second operation is run while the first still plays: the first jumps to its
  * end and keeps its result, and the second plays from there. Back to the start then shows the data after
  * the first operation, not before it. Recorded from today's build at 0.25×, with the first run between 10%
- * and 100% when the second starts.
+ * and 100% when the second starts. Each test first times the first operation on its own at 0.25×, and
+ * requires the second to take over in under half that time, so a second run queued behind the first fails.
  */
 const cases: {
   topic: TopicSlug;
@@ -59,8 +60,20 @@ test.describe('a second operation run while one plays', () => {
     test(`${topic}: the first operation ends at once and keeps its result, and the second plays from there`, async ({ page, visualiser }) => {
       const playback = new StagePlayback(page);
       const ctx = `/visualiser/${topic} [${data.join(', ')}] at 0.25×, ${first.command}(${first.args.join(', ')}) playing, then ${second.command}(${second.args.join(', ')})`;
+
+      const solo = `/visualiser/${topic} [${data.join(', ')}] at 0.25×, ${first.command}(${first.args.join(', ')}) on its own`;
       await visualiser.open(topic, data);
       await visualiser.transport.setSpeed(0.25);
+      const soloStart = Date.now();
+      await visualiser.run(first.command, ...first.args);
+      await expect
+        .poll(async () => (await playback.state(solo)).button, { intervals: [100], timeout: 70_000, message: `${solo}: should play to its end (Replay offered)` })
+        .toBe('Replay');
+      const alone = Date.now() - soloStart;
+
+      await visualiser.open(topic, data);
+      await visualiser.transport.setSpeed(0.25);
+      const start = Date.now();
       await visualiser.run(first.command, ...first.args);
       await expect
         .poll(() => visualiser.progress(), { intervals: [50], message: `${ctx}: the first run should pass 10% before the second starts` })
@@ -69,12 +82,21 @@ test.describe('a second operation run while one plays', () => {
       expect(firstAt.button, `${ctx}: the first run should still be playing (Pause offered) when the second starts`).toBe('Pause');
 
       await visualiser.run(second.command, ...second.args);
+      const soon = { intervals: [50], timeout: 3_000 };
       await expect
-        .poll(() => visualiser.narration(), { message: `${ctx}: the narration should name the second operation` })
+        .poll(() => visualiser.narration(), { ...soon, message: `${ctx}: within 3 s of Run, the narration should name the second operation` })
         .toBe(second.narration);
       await expect
-        .poll(async () => (await playback.position(ctx))?.of, { message: `${ctx}: the readout should count the second operation's steps (first was at "${firstAt.step}")` })
+        .poll(async () => (await playback.position(ctx))?.of, {
+          ...soon,
+          message: `${ctx}: within 3 s of Run, the readout should count the second operation's steps (first was at "${firstAt.step}")`,
+        })
         .toBe(second.steps);
+      const tookOver = Date.now() - start;
+      expect(
+        tookOver,
+        `${ctx}: the second operation took over ${tookOver} ms after the first started, which on its own plays for ${alone} ms; it should take over while the first would still be playing (in under half that), not wait for it to end`,
+      ).toBeLessThan(alone / 2);
       expect((await playback.state(ctx)).button, `${ctx}: the second operation should be playing (Pause offered)`).toBe('Pause');
 
       await visualiser.transport.skipToEnd(ctx);
