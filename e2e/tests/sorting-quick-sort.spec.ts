@@ -58,21 +58,39 @@ test.describe('what quick sort shows along the way', () => {
     }
   });
 
-  test('i and j move one bar at a time within a partition', () => {
+  test('i and j are drawn at every step but the last, and move one bar at a time except when a new range starts', () => {
     const names = ['i', 'j'];
-    const problems = steps.slice(0, 17).flatMap((step, index) => {
+    // The steps where today's build moves a pointer more than one bar, each to the start of a new range (read
+    // from it, code line 6 or 7). The other new ranges (step 31, the empty range left of 10, and step 46, 40
+    // alone) are one bar or less from where the pointers were.
+    const NEW_RANGES: [number, string][] = [
+      [20, 'recursing on 10 and 20, left of the pivot 30'],
+      [33, 'recursing on 20 alone, right of the pivot 10'],
+      [35, 'recursing on 50 and 40, right of the pivot 30'],
+      [48, 'recursing on the empty range right of 50'],
+    ];
+    const jumps = new Map(NEW_RANGES);
+    const problems = steps.slice(0, STEPS - 1).flatMap((step, index) => {
       const drawn = step.view.pointers;
       const missing = drawn.length === 2 ? [] : [`step ${step.step}: ${drawn.length} pointers drawn (${drawn.map((pointer) => `${pointer.colour}@${pointer.slot}`).join(' ') || 'none'}), not both i and j`];
       const before = index === 0 ? [] : steps[index - 1].view.pointers;
-      if (missing.length || before.length !== 2) return missing;
+      if (missing.length || before.length !== 2 || jumps.has(step.step)) return missing;
       return drawn.flatMap((pointer, which) => {
         const jump = Math.abs(pointer.slot - before[which].slot);
         return jump > 1 ? [`step ${step.step}: the ${names[which]} pointer jumped ${jump} places, from ${before[which].slot} to ${pointer.slot}`] : [];
       });
     });
+    const unused = NEW_RANGES.filter(([n]) => {
+      const [was, now] = [steps[n - 2].view.pointers, steps[n - 1].view.pointers];
+      return !now.some((pointer, which) => Math.abs(pointer.slot - (was[which]?.slot ?? pointer.slot)) > 1);
+    });
     expect(
       problems,
-      `${CTX}, steps 1 to 17 (the first partition): both pointers, i then j, should be drawn at every step, and neither should move more than one bar from one step to the next; received each step where one was missing or jumped`,
+      `${CTX}, steps 1 to ${STEPS - 1}: both pointers, i then j, should be drawn at every step, and neither should move more than one bar from one step to the next except where a new range starts (${NEW_RANGES.map(([n, what]) => `step ${n}: ${what}`).join('; ')}); received each step where one was missing or jumped`,
+    ).toEqual([]);
+    expect(
+      unused.map(([n, what]) => `step ${n}: ${what}`),
+      `${CTX}: at each step listed as starting a new range, a pointer should jump more than one bar; received the listed steps where neither did`,
     ).toEqual([]);
   });
 

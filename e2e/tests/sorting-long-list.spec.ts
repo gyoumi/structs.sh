@@ -9,7 +9,10 @@ import { describeRun, SORTS, SortingPage, sortingRecording } from '../support/so
  * e2e/fixtures/sorting-runs/every-input.json ("long"), and on a desktop and a phone the bars each step
  * works on (lit, or moved within the drawing) and the pointers must be wholly on screen, inside the stage, after every step.
  * Because a pointer that isn't drawn can't be off screen, the pointers drawn at each step are pinned too: quick
- * sort draws `i` and `j` at every step but the last, and no other sort draws a pointer. Read from today's build.
+ * sort draws `i` and `j` at every step but the last, and no other sort draws a pointer. And because a bar that
+ * isn't drawn isn't checked either, all 30 bars must be drawn after every step, each value once, each with its own
+ * number where today's build puts it (centred under the bar, in its place and row) and the height of its value.
+ * Which bars each step lights is pinned on short inputs, not here. Read from today's build.
  * A run takes 300 to 1044 steps, so each test has ten minutes.
  */
 
@@ -17,11 +20,34 @@ const recording = sortingRecording();
 const LONG = recording.inputs.long;
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 
-/** Each bar or pointer a step worked on that was off screen, as `step N: ...`; the first 40, then how many more. */
-const offScreenSteps = (steps: SortingStep[]): string[] => {
-  const all = steps.flatMap((step) => step.offScreen.map((what) => `step ${step.step}: ${what}`));
-  return all.length > 40 ? [...all.slice(0, 40), `... and ${all.length - 40} more`] : all;
+/** The first 40 of `all`, then how many more. */
+const firstForty = (all: string[]): string[] => (all.length > 40 ? [...all.slice(0, 40), `... and ${all.length - 40} more`] : all);
+
+/** Each bar or pointer a step worked on that was off screen, as `step N: ...`. */
+const offScreenSteps = (steps: SortingStep[]): string[] => firstForty(steps.flatMap((step) => step.offScreen.map((what) => `step ${step.step}: ${what}`)));
+
+/**
+ * Each step where the bars drawn weren't every one of `values` once, each with its number under it and the
+ * height of its value, as `step N: ...`: the values missing or drawn twice, then each fault the drawing reader found.
+ */
+const barFaults = (steps: SortingStep[], values: number[]): string[] => {
+  const want = [...values].sort((a, b) => a - b);
+  return firstForty(
+    steps.flatMap((step) => {
+      const extra = [...step.drawn.values];
+      const missing = want.filter((value) => {
+        const at = extra.indexOf(value);
+        if (at >= 0) extra.splice(at, 1);
+        return at < 0;
+      });
+      const counted = missing.length || extra.length ? [`step ${step.step}: ${step.drawn.values.length} bars drawn; missing [${missing.join(', ')}], extra [${extra.join(', ')}]`] : [];
+      return [...counted, ...step.drawn.faults.map((fault) => `step ${step.step}: ${fault}`)];
+    }),
+  );
 };
+
+const barMessage = (ctx: string) =>
+  `${ctx}, Back to the start, then Next step to the end: after every step, all 30 bars should be drawn, each value once, each with its own number centred under it in its place and row, and the height of its value; received each step where that wasn't so`;
 
 /** The pointers one step draws: `i and j` for quick sort's pair (`pointer danger`, or `compare compare` on a small range), `none`, or their colours. */
 const pointersAt = (step: SortingStep): string => {
@@ -59,7 +85,7 @@ test.describe('sorting a 30-value list', () => {
       const recorded = recording.runs[sort].long;
       const ctx = describeRun(sort, LONG, ' (30 values) at 1440x900, 5×');
 
-      test(`${sort} sort ends sorted in ${recorded.steps} steps, marks the recorded code line after each, draws today's pointers, and keeps the work on screen`, async ({ page, visualiser }) => {
+      test(`${sort} sort ends sorted in ${recorded.steps} steps, marks the recorded code line after each, draws today's pointers and all 30 bars, and keeps the work on screen`, async ({ page, visualiser }) => {
         const sorting = new SortingPage(page, visualiser);
         await sorting.open(LONG);
         await sorting.runSortFromTheStart(sort, recorded.steps, ctx);
@@ -69,6 +95,7 @@ test.describe('sorting a 30-value list', () => {
           `${ctx}, Back to the start, then Next step ${recorded.steps} times: the code line marked after each step (1-based; null is no line)`,
         ).toEqual(recorded.lines);
         expect(pointerRuns(steps), pointerMessage(ctx, sort)).toEqual(expectedPointers(sort, recorded.steps));
+        expect(barFaults(steps, LONG), barMessage(ctx)).toEqual([]);
         expect(
           offScreenSteps(steps),
           `${ctx}, Back to the start, then Next step to the end: after every step, the bars it lit or moved and the pointers should be wholly on screen inside the stage; received each one that wasn't`,
@@ -85,7 +112,7 @@ test.describe('sorting a 30-value list', () => {
       const recorded = recording.runs[sort].long;
       const ctx = describeRun(sort, LONG, ' (30 values) at 390x844, 5×');
 
-      test(`${sort} sort draws today's pointers and keeps the bars each step works on on screen at every one of its ${recorded.steps} steps`, async ({ page, visualiser }) => {
+      test(`${sort} sort draws today's pointers and all 30 bars, and keeps the bars each step works on on screen, at every one of its ${recorded.steps} steps`, async ({ page, visualiser }) => {
         const sorting = new SortingPage(page, visualiser);
         await sorting.open(LONG);
         await sorting.runSort(sort, ctx);
@@ -93,6 +120,7 @@ test.describe('sorting a 30-value list', () => {
         const steps = await sorting.drawing.stepToTheEnd(`${ctx}, Back to the start, then Next step to the end`, { views: false });
         expect(steps, `${ctx}, Back to the start, then Next step to the end: one entry per step the run took`).toHaveLength(recorded.steps);
         expect(pointerRuns(steps), pointerMessage(ctx, sort)).toEqual(expectedPointers(sort, recorded.steps));
+        expect(barFaults(steps, LONG), barMessage(ctx)).toEqual([]);
         expect(
           offScreenSteps(steps),
           `${ctx}, Back to the start, then Next step to the end: after every step, the bars it lit or moved and the pointers should be wholly on screen inside the stage; received each one that wasn't`,

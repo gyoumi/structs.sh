@@ -481,7 +481,7 @@ Found in 0b (pinned by the `sorting-*.spec.ts` files):
 - **Merge sort on one value shows "No steps yet"**, while the other four
   sorts take a step or two.
 - **Quick sort draws pointers off the row for an empty range.** On
-  `[50, 40, 30, 20, 10]`, `j` appears left of the first bar (step 31) and `i`
+  `[30, 40, 10, 50, 20]`, `j` appears left of the first bar (step 31) and `i`
   right of the last (step 48).
 - **Quick sort's sorted bars stay faded, with plain numbers.**
 - **Quick sort's end never shows the sorted marks.** Every bar is marked
