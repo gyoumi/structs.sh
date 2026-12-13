@@ -94,12 +94,21 @@ test.describe('sharing', () => {
     await visualiser.transport.setSpeed(5);
     await visualiser.run(add.command, ...add.args);
     expect(await visualiser.operationError(add.command), `${usable}: should run without an error message`).toBe('');
+    const playback = new StagePlayback(visualiser.page);
+    // Ended and drawn together: while the add plays, Pause is offered, so a value drawn only mid-animation can't match.
     await expect
-      .poll(async () => {
-        const now = await visualiser.values();
-        return { count: now.length, drawn: now.includes(fresh) };
-      }, { timeout: 30_000, message: `${usable}: the page should work: ${fresh} should be drawn, one more value than before` })
-      .toEqual({ count: before.length + 1, drawn: true });
+      .poll(
+        async () => {
+          const { button, step } = await playback.state(usable);
+          const now = await visualiser.values();
+          return { ended: button === 'Replay' || step === 'No steps yet', count: now.length, drawn: now.includes(fresh) };
+        },
+        {
+          timeout: 30_000,
+          message: `${usable}: the page should work: the run should end by itself (Replay offered, or "No steps yet" for an operation with no timeline) with ${fresh} drawn and ${before.length + 1} values, one more than before`,
+        },
+      )
+      .toEqual({ ended: true, count: before.length + 1, drawn: true });
   };
 
   for (const op of SHELL_RUNS) {
