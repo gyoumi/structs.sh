@@ -87,14 +87,19 @@ test.describe('a second operation run while one plays', () => {
       // How long the first would still play if the second waited for it; the second must take over in under half that.
       const left = alone - (clicked - start);
       expect(left, `${ctx}: with the second operation's boxes filled in, the first should still have over 4 s to play (it plays ${alone} ms on its own)`).toBeGreaterThan(4_000);
+      const deadline = clicked + left / 2;
+      const within = `within ${Math.round(left / 2)} ms of the Run click (half the ${left} ms the first would still play)`;
       await visualiser.pressRun();
+      const budget = deadline - Date.now();
+      expect(budget, `${ctx}: pressing Run should leave time to check the takeover ${within}`).toBeGreaterThan(0);
       await expect
         .poll(async () => ({ narration: await visualiser.narration(), steps: (await playback.position(ctx))?.of }), {
           intervals: [50],
-          timeout: Math.max(1, clicked + left / 2 - Date.now()),
-          message: `${ctx}: within ${Math.round(left / 2)} ms of the Run click (half the ${left} ms the first would still play), the narration should name the second operation and the readout count its steps (first was at "${firstAt.step}")`,
+          timeout: budget,
+          message: `${ctx}: ${within}, the narration should read "${second.narration}" and the readout count ${second.steps} steps (first was at "${firstAt.step}")`,
         })
         .toEqual({ narration: second.narration, steps: second.steps });
+      expect(Date.now(), `${ctx}: the second operation should have taken over ${within}`).toBeLessThanOrEqual(deadline);
       expect((await playback.state(ctx)).button, `${ctx}: the second operation should be playing (Pause offered)`).toBe('Pause');
 
       await visualiser.transport.skipToEnd(ctx);

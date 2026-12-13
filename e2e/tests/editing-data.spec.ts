@@ -230,9 +230,19 @@ test.describe('editing data', () => {
           const usable = `${ctx}, then ${seven.command}(${seven.args.join(', ')})`;
           await visualiser.run(seven.command, ...seven.args);
           expect(await visualiser.operationError(seven.command), `${usable}: should run without an error message`).toBe('');
+          // Ended and drawn together: while the add plays, Pause is offered, so a 7 drawn only mid-animation can't match.
           await expect
-            .poll(() => visualiser.values(), { timeout: 30_000, message: `${usable}: the page should still work, and 7 should be added to [${drawn.join(', ')}]` })
-            .toEqual(after);
+            .poll(
+              async () => {
+                const { button, step } = await playback.state(usable);
+                return { ended: button === 'Replay' || step === 'No steps yet', values: await visualiser.values() };
+              },
+              {
+                timeout: 30_000,
+                message: `${usable}: the run should end by itself (Replay offered, or "No steps yet" for an operation with no timeline) with [${after.join(', ')}] drawn (7 added to [${drawn.join(', ')}])`,
+              },
+            )
+            .toEqual({ ended: true, values: after });
         });
       }
     });
