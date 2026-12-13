@@ -1,8 +1,8 @@
-import { test, expect } from '../support/test';
+import { test, expect } from '../support/visualiser-test';
 import { contentDifferences } from '../support/crumbs-stage-view';
 import { expectPanAndZoomSurviveSwitch, StageGeometry, type PanAndZoom } from '../support/stage-geometry';
 import { StagePlayback, viewVisualiserInFreshPage, VisualiserStageView, WIDE } from '../support/stage-playback';
-import type { TopicSlug } from '../support/topics';
+import { SHELL_RUNS, type ShellRun } from '../support/shell-topics';
 import type { VisualiserPage } from '../support/visualiser-page';
 
 /**
@@ -16,21 +16,15 @@ import type { VisualiserPage } from '../support/visualiser-page';
  * The new theme's look is read from a fresh page loaded in that theme (a new browser context with that
  * system colour scheme) and played to the same point: the stage's background and the fill and stroke of
  * every visible shape must match. Pages load in light. 1440 wide, for the "Step N of M" readout.
+ *
+ * Every run is checked on all four visualisers: linked list, BST, AVL tree and sorting. Pan and zoom are
+ * checked on each with one of the two ways a player zooms (the "Zoom in" button or the mouse wheel).
  */
 
-interface Operation {
-  topic: TopicSlug;
-  data: number[];
-  command: string;
-  args: number[];
-  /** How the run reads in failure messages. */
-  name: string;
-}
+type Operation = ShellRun;
 
-const OPERATIONS: Operation[] = [
-  { topic: 'linked-lists', data: [10, 20, 30], command: 'append', args: [40], name: '/visualiser/linked-lists [10, 20, 30], append(40)' },
-  { topic: 'binary-search-trees', data: [20, 10, 30], command: 'insert', args: [25], name: '/visualiser/binary-search-trees [20, 10, 30], insert(25)' },
-];
+/** The same run on each of the four visualisers that the other shell specs use. */
+const OPERATIONS: Operation[] = SHELL_RUNS;
 
 test.describe('visualiser theme switch keeps the run', () => {
   test.use({ colorScheme: 'light', viewport: WIDE });
@@ -66,11 +60,10 @@ test.describe('visualiser theme switch keeps the run', () => {
         .poll(() => playback.transport.progress(switched), { message: `${switched}, then Replay: Animation progress should drop below 100 as the run plays again` })
         .toBeLessThan(100);
       await playback.expectState({ button: 'Replay', step: before.step }, `${switched}, then Replay: the run should play to its end again`, 30_000);
-      const end = await playback.position(switched);
       await playback.transport.stepBack();
       await playback.expectState(
-        { button: 'Play', step: `Step ${(end?.step ?? 1) - 1} of ${end?.of}` },
-        `${switched}, Replay to the end, then Previous step: should go back one step, paused`,
+        { button: 'Play', step: `Step ${op.stepsBack[0]} of ${op.steps}` },
+        `${switched}, Replay to the end, then Previous step: should stop at step ${op.stepsBack[0]}, paused, as it does without a theme switch`,
       );
     });
 
@@ -139,27 +132,25 @@ test.describe('visualiser theme switch keeps the run', () => {
     });
   }
 
+  const byButton: PanAndZoom = {
+    how: 'the "Zoom in" button clicked, then the drawing dragged 60px left and 30px down',
+    apply: async (stage, context) => {
+      await stage.clickZoomIn(context);
+      await stage.drag(-60, 30);
+    },
+  };
+  const byWheel: PanAndZoom = {
+    how: 'the mouse wheel turned 240 up over the stage, then the drawing dragged 60px left and 30px down',
+    apply: async (stage) => {
+      await stage.wheel(-240);
+      await stage.drag(-60, 30);
+    },
+  };
   const zooms: { op: Operation; zoom: PanAndZoom }[] = [
-    {
-      op: OPERATIONS[0],
-      zoom: {
-        how: 'the "Zoom in" button clicked, then the drawing dragged 60px left and 30px down',
-        apply: async (stage, context) => {
-          await stage.clickZoomIn(context);
-          await stage.drag(-60, 30);
-        },
-      },
-    },
-    {
-      op: OPERATIONS[1],
-      zoom: {
-        how: 'the mouse wheel turned 240 up over the stage, then the drawing dragged 60px left and 30px down',
-        apply: async (stage) => {
-          await stage.wheel(-240);
-          await stage.drag(-60, 30);
-        },
-      },
-    },
+    { op: OPERATIONS[0], zoom: byButton },
+    { op: OPERATIONS[1], zoom: byWheel },
+    { op: OPERATIONS[2], zoom: byButton },
+    { op: OPERATIONS[3], zoom: byWheel },
   ];
   for (const { op, zoom } of zooms) {
     test(`${op.name}: a drawing the player dragged and zoomed keeps its pan and zoom through a theme switch`, async ({ page, visualiser }) => {
