@@ -43,7 +43,10 @@ The goal deletes the TypeScript **algorithms**: the code in
 `GraphicalBST`, `GraphicalAVL`, `GraphicalLinkedList`, `bstInsert.ts`,
 `avlInsert.ts`, `avlRotate.ts`, `linkedListRun.ts`,
 `sorting-visualiser/algorithms/` and the like that decides what happens next.
-It also deletes the parity tests and the engine switch added below.
+It also deletes the engine switch added below. The Vitest `*.parity.test.ts`
+files that compare the TypeScript visualisers with the crumb templates are
+rewritten to compare the new engine with them instead, and
+`visualiser-parity.spec.ts` keeps checking the page against the recordings.
 
 The **drawing parts** stay: `GraphicalBSTNode`, `GraphicalSortsElement`,
 `GraphicalLinkedListNode`, the animation producers and their motions, and the
@@ -345,15 +348,21 @@ every recording matches.
 
 ### Goal: TypeScript algorithms deleted
 
-- 4a. Make the Rust engine the default, keeping `?engine=ts` for one
-  release in case something was missed.
-- 4b. Delete the TypeScript algorithms, the parity tests, the engine switch
-  and the recordings script (the recordings stay as the
-  parity spec).
+- 4a. Make the Rust engine the default. `?engine=ts` still picks the
+  TypeScript engine, in case something was missed.
 - Tidy checkpoint (structure, comments, tests, checks), then merge
   `visualiser-rewrite` into `dev` with a side-by-side video of each
-  visualiser on both engines, and keep an archive branch of the TypeScript
-  engine.
+  visualiser on both engines. Users get the Rust engine from the next
+  deploy, with `?engine=ts` as the fallback.
+- 4b. After that deploy has been out for a while with nothing found, a PR
+  into `dev` deletes the TypeScript algorithms, the engine switch, the
+  TypeScript run of the e2e suite, and the recordings script. An archive
+  branch keeps the TypeScript engine.
+  - `visualiser-parity.spec.ts` and its recordings stay, and keep checking
+    the page at every step.
+  - The Vitest `*.parity.test.ts` files, which compare the TypeScript
+    visualisers with the crumb templates' scores, are rewritten to compare
+    the new engine with the templates, so scoring stays covered.
 
 ## Decisions
 
