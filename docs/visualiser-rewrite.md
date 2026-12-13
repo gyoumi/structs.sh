@@ -123,19 +123,71 @@ are written. The lists below are the starting point.
 
 ### 0a. Shared shell, for every topic
 
-The existing playback, theme, phone, sharing and editing tests each use one
-topic. This step runs them on all four, table-driven, and adds:
+The page around the drawing behaves the same for every visualiser, but most
+of its tests use one topic, usually the linked list. 0a runs them on all four
+(linked list, BST, AVL, sorting), table-driven, so a Rust engine that breaks
+one topic's playback fails a test. Each item says whether a test exists today.
 
-- Each topic offers exactly its operations, hidden ones (`insertAll`,
-  `runOperations`) excluded.
-- Input errors for each argument kind: empty, non-numeric, negative, above
-  99, a decimal, an index past the end. The data doesn't change, and the
-  error names the argument.
-- New (generate) and Clear, and an operation on the empty structure.
-- Running an operation shows its C code, and the narration names it
-  ("Insert 23").
-- A share link for each topic round-trips, and a malformed link opens a
-  usable page.
+**Playback** (today: linked list only, timeline click on sorting)
+
+- An operation plays to the end by itself.
+- Pause stops it, and Play resumes from the same step.
+- Rewind shows the data as it was before the operation, and moves the
+  timeline to the start.
+- Replay plays it again from the start.
+- Step back and step forward move one step at a time, and the "Step N of M"
+  readout follows.
+- Clicking the timeline jumps to that point.
+- Speeds from 0.25x to 5x are offered, and a chosen speed is used.
+- A second operation started while one plays (new): what happens today, for
+  example the first jumps to its end. The test writer finds out and pins it.
+
+**Theme** (today: linked list and BST)
+
+- After the run, while it plays, while it's paused, and during one Next step,
+  a theme switch redraws in the new theme and keeps the run where it was.
+- Pan and zoom survive a theme switch.
+
+**Editing data and input errors** (today: linked list only)
+
+For each kind of argument a topic takes (a value, an index, a list of
+values), on that topic:
+
+- An empty box, a value that isn't a whole number, a negative value, a
+  decimal, and a value above 99 are each refused with today's message, only
+  the wrong box is marked invalid, and the data doesn't change.
+- An index past the end is refused (linked list insert and delete).
+- Typing in a marked box clears the mark.
+- New replaces the data with different random data, of the size that topic
+  generates.
+- Clear empties the structure, and every operation then runs on the empty
+  structure without an error (what each draws is pinned in 0b to 0e).
+
+**Code panel and narration** (today: one operation shows some C)
+
+- Before any operation the panel is empty.
+- Every operation on every topic shows its own C code, and the narration
+  line names the operation and its arguments ("Insert 23").
+- During a run, a line is highlighted at every step, and the last step's line
+  stays highlighted at the end.
+
+**Sharing** (today: each topic's link opens with its data; copy and reopen
+on the linked list only)
+
+- Copy link after an operation, on every topic, reopens the data as it was
+  after the operation.
+- A link with an odd number of digits, letters in it, or more values than a
+  topic allows opens a usable page. What it draws today is pinned.
+
+**Phone** (today: linked list only)
+
+- On a phone, running an operation scrolls the drawing into view, and a
+  refused one doesn't, so its error stays in view. On a desktop the page
+  doesn't scroll.
+
+**Errors** (new)
+
+- No step of any test in 0a logs a console error.
 
 ### 0b. Sorting
 
