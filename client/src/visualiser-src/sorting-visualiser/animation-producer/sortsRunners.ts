@@ -21,14 +21,6 @@ export const placeAndFadeInRunners = (
   ];
 };
 
-export const placeAndFadeInOutsideAnySequence = (
-  value: number,
-  index: number,
-  block: GraphicalSortsElement
-): void => {
-  placeAndFadeInRunners(value, index, block);
-};
-
 export const holdRunner = (element: Element): Runner => element.animate();
 
 export const slideRunners = (item: GraphicalSortsElement, index: number): Runner[] => [

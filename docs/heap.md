@@ -769,6 +769,24 @@ Agreed on 10 December 2026:
 - **Run `Ta`, `Tb`, `Tc` and `Td` in order**, opening a PR only when an audit
   finds real changes and recording clean skips here.
 
+### Ta. Structure
+
+**Done.** Every heap source and test file is already within its line limit
+(largest: `session.ts` at 296 source lines and `wire_step_log_heap.rs` at 493
+test lines), and no loose stateful booleans remain. Renamed and simplified:
+
+- `HeapAnimationProducer` and `HeapStepPlayer`: `seekableSlideBars` to
+  `slideBars`, and `clearForRebuild` to `clearScene` (used by both rebuild and
+  `removeOnlyKey`, with mechanical test caller updates).
+- `heapScene.ts` and `layout.ts`: `plotNeverShownStubsLikeBst` to
+  `plotLeafEdgeStubs` and `indexLabelY` to `INDEX_LABEL_Y`.
+- `sortsRunners.ts` and `SortsCreateAnimationProducer.ts`: removed the
+  single-caller `placeAndFadeInOutsideAnySequence` wrapper and called
+  `placeAndFadeInRunners` directly.
+- `GraphicalHeap.ts`: aligned `load(keys)` and `insert(key)` parameter names
+  with `loadKeys`, keeping the `load`/`loadKeys`/`loadState` prefix to separate
+  instant loaders from animated operations.
+
 ## Goal: into dev
 
 1. Once `hash-table` has merged into `dev`, merge `dev` into `heap`.

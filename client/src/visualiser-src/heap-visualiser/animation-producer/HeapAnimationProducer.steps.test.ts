@@ -56,8 +56,8 @@ const onlyKey = (): Act => ({
   itemsAfter: [],
 });
 const clear = (): Act => ({
-  what: 'clearForRebuild',
-  run: (p, s) => p.clearForRebuild(s),
+  what: 'clearScene',
+  run: (p, s) => p.clearScene(s),
   itemsAfter: [],
 });
 
@@ -185,7 +185,7 @@ describe('each method adds to the current sequence only', () => {
       what: 'replaceRootWithLast',
       run: (p: HeapAnimationProducer, s: Scene) => p.replaceRootWithLast(s),
     },
-    { what: 'clearForRebuild', run: (p: HeapAnimationProducer, s: Scene) => p.clearForRebuild(s) },
+    { what: 'clearScene', run: (p: HeapAnimationProducer, s: Scene) => p.clearScene(s) },
   ])('$what on SEVEN', ({ what, run }) => {
     const scene = drawHeap(SEVEN);
     const producer = new HeapAnimationProducer();
@@ -245,7 +245,7 @@ describe('runner durations', () => {
       '[data-heap-bars] group',
     ]),
     durationCase('removeOnlyKey on [42]', [42], (p, s) => p.removeOnlyKey(s), []),
-    durationCase('clearForRebuild on SEVEN', SEVEN, (p, s) => p.clearForRebuild(s), []),
+    durationCase('clearScene on SEVEN', SEVEN, (p, s) => p.clearScene(s), []),
   ])('$what: every runner lasts 400 ms', ({ what, start, run, animatedParts }) => {
     const scene = drawHeap(start);
     const before = sceneNames(scene);

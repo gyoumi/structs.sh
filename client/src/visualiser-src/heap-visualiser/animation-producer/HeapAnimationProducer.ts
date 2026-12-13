@@ -71,7 +71,7 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
     targets.forEach((target) => this.addSequenceAnimation(target.animate().attr({ opacity })));
   }
 
-  private seekableSlideBars(scene: HeapScene, to: Point): void {
+  private slideBars(scene: HeapScene, to: Point): void {
     const parts = sceneGroups(scene);
     const from = parts.plannedBarsOffset;
     const ease = new Ease();
@@ -107,7 +107,7 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
 
     const from = parts.plannedBarsOffset;
     const to = barsOffset(index + 1);
-    this.seekableSlideBars(scene, to);
+    this.slideBars(scene, to);
     this.needInView(countChangeBounds(index, index + 1, index, [from, to]));
   }
 
@@ -164,16 +164,16 @@ export default class HeapAnimationProducer extends BSTInsertAnimationProducer {
     const parts = sceneGroups(scene);
     const from = parts.plannedBarsOffset;
     const to = barsOffset(last);
-    this.seekableSlideBars(scene, to);
+    this.slideBars(scene, to);
     this.needInView(countChangeBounds(last + 1, last, last, [from, to]));
   }
 
   public removeOnlyKey(scene: HeapScene): void {
     assertCount(scene, 1, 1, 'removeOnlyKey');
-    this.clearForRebuild(scene);
+    this.clearScene(scene);
   }
 
-  public clearForRebuild(scene: HeapScene): void {
+  public clearScene(scene: HeapScene): void {
     const count = scene.nodes.length;
     scene.nodes.forEach((node) => this.freeNode(node, null, false));
     scene.bars.forEach((bar) => this.fade([bar.boxTarget, bar.numberTarget], 0));

@@ -139,7 +139,7 @@ const DRAWING_METHODS = [
   'swapKeys',
   'replaceRootWithLast',
   'removeOnlyKey',
-  'clearForRebuild',
+  'clearScene',
 ] as const;
 type DrawingMethod = (typeof DRAWING_METHODS)[number];
 
@@ -190,7 +190,7 @@ const wantCalls = (step: HeapStep, start: readonly number[]): string[][] => {
     case 'poppedLast':
       return [['removeOnlyKey()']];
     case 'startRebuild':
-      return start.length === 0 ? [[], ['clearForRebuild()']] : [['clearForRebuild()']];
+      return start.length === 0 ? [[], ['clearScene()']] : [['clearScene()']];
     default:
       return [[]];
   }
@@ -198,7 +198,7 @@ const wantCalls = (step: HeapStep, start: readonly number[]): string[][] => {
 
 describe("each step animates with 2b's drawing methods", () => {
   it.each(CASES)(
-    '$name: append → appendKey, swap → swapKeys, moveLastToRoot → replaceRootWithLast, poppedLast → removeOnlyKey, startRebuild → clearForRebuild, other steps none',
+    '$name: append → appendKey, swap → swapKeys, moveLastToRoot → replaceRootWithLast, poppedLast → removeOnlyKey, startRebuild → clearScene, other steps none',
     (c) => {
       const heap = heapHolding(c);
       const calls = recordOutermostDrawingCallsByStep();

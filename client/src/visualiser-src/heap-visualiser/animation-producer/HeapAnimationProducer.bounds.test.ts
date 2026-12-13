@@ -37,7 +37,7 @@ const swap = (a: number, b: number): Step => ({
 });
 const lastToRoot: Step = { what: 'replaceRootWithLast', run: (p, s) => p.replaceRootWithLast(s) };
 const onlyKey: Step = { what: 'removeOnlyKey', run: (p, s) => p.removeOnlyKey(s) };
-const clear: Step = { what: 'clearForRebuild', run: (p, s) => p.clearForRebuild(s) };
+const clear: Step = { what: 'clearScene', run: (p, s) => p.clearScene(s) };
 const holdOnly: Step = {
   what: 'only a hold runner, addSequenceAnimation(canvas.animate())',
   run: (p) => p.addSequenceAnimation(SVG(getCanvasTarget().canvas).animate()),
