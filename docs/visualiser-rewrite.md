@@ -8,11 +8,16 @@ AVL trees and sorting) still run their algorithms in TypeScript, mixed in with
 the drawing code.
 
 This rewrite moves those four onto the same path, so every visualiser works
-the same way and each algorithm exists once. Today Structs CRUMBS keeps a
-second copy of most of them in Rust to score tries, and Vitest "parity" tests
-check that the two copies agree. When the rewrite is done, crumbs scores and
-animates from one Rust copy, and the TypeScript algorithms and the parity
-tests are deleted.
+the same way. It is a one-to-one copy: the Rust engine does everything the
+TypeScript one does, step for step, quirks included, and nothing is cut,
+merged or improved on the way. Fixes and improvements come after the goal.
+
+Today Structs CRUMBS keeps a second copy of most of these algorithms in Rust
+to score tries, and Vitest "parity" tests check that the two copies agree.
+The rewrite leaves that scoring code alone. When it's done, the visualisers
+and the crumbs page draw from the new Rust engine and the TypeScript
+algorithms are deleted. Folding the crumb templates onto the new engine, so
+each algorithm exists once, is a follow-up.
 
 None of the decisions below are final. Change this document when they change.
 
@@ -260,8 +265,7 @@ Spec ──► 1. Sorting plays from Rust ──► 2. Lists play from Rust ─�
 ### 1. Sorting plays from Rust
 
 With `?engine=wasm`, every sort, and the sorting crumbs, play from step logs
-made in Rust. Each crumb template counts from the same step log the
-visualiser plays, so sorting has one copy of each algorithm.
+made in Rust. The crumb templates still score with their own code, unchanged.
 
 This goes first because the unknown is whether a step player can match an
 existing visualiser at every step, not only draw a new one as the hash table
@@ -319,6 +323,17 @@ Agreed on 13 December 2026:
   copies them, so the move changes nothing a user sees. Quirks are listed
   below and fixed after the goal.
 - **Sorting, then lists, then trees.**
+- **The port is a one-to-one copy.** The Rust engine handles every
+  behaviour the TypeScript engine has: every branch, every Next step and its
+  code line, every highlight and colour, every comparison readout and
+  counter, the hidden operations (`insertAll`, `runOperations`) and the edge
+  cases, quirks included. Nothing is cut, no two steps are merged, and
+  nothing is optimised. Each port step starts by listing every branch and
+  every animation call in the TypeScript it replaces, each mapped to the Rust
+  step that copies it, and the reviewer checks that list against the
+  TypeScript file. Fixes and improvements wait until after the goal.
+- **The crumb templates' scoring code isn't touched.** Scores stay exactly as
+  they are, and snitch needs no change during the rewrite.
 - **The spec lands straight in `dev`.** `visualiser-rewrite` starts at
   checkpoint 1.
 - **The algorithms move to a crate of their own**, separate from `crumbs`,
@@ -347,8 +362,9 @@ Agreed on 13 December 2026:
     Rust has to know the line numbers of C that lives in TypeScript, so
     editing the C means editing Rust too.
 
-  Either way, the step player groups the log into the same Next steps the
-  TypeScript visualiser has, and the recordings check that at every step.
+  Either way, because the port is one-to-one, each Next step in the
+  TypeScript visualiser becomes exactly one step in the Rust log, with
+  nothing merged or skipped, and the recordings check that at every step.
 
 ## Quirks to fix later
 
@@ -359,4 +375,9 @@ None yet.
 
 ## Follow-ups
 
-None yet.
+- **One copy of each algorithm.** Move the crumb templates onto the new
+  engine, so scoring counts from the same step log the visualiser plays, and
+  delete the templates' own copies. Scores must not change: the templates'
+  `cargo test` suites and today's parity tests (rewritten to compare the
+  templates with the new engine) prove it. Needs a matching snitch PR.
+- Fixes for everything under "Quirks to fix later".
