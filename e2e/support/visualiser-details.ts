@@ -114,6 +114,11 @@ export class DetailedVisualiserPage extends VisualiserPage {
     return this.fractionInView(this.operationsRegion.getByRole('status'));
   }
 
+  /** How much of the Operations panel's height is on screen, from 0 to 1. */
+  async operationsInView(): Promise<number> {
+    return this.fractionInView(this.operationsRegion);
+  }
+
   private async fractionInView(target: Locator): Promise<number> {
     const fraction = await target.evaluate((element) => {
       const box = element.getBoundingClientRect();
