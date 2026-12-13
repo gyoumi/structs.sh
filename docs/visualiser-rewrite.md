@@ -371,7 +371,36 @@ Agreed on 13 December 2026:
 Behaviours the spec found that look wrong, each with the test that pins it.
 Fixed after the goal, one PR each, changing the test in the same PR.
 
-None yet.
+Found in 0a:
+
+- **Previous step skips a step at the end of bubble sort.** From "Step 10 of
+  10" on `[30, 10, 20]`, Previous step lands on step 8, because the last two
+  steps are under 25 ms apart. Pinned by "playback › sorting-algorithms ›
+  step back and step forward".
+- **A second run finishes the first.** Running an operation while another
+  plays jumps the first to its end and keeps its result, so Back to the start
+  shows the data after the first operation, not before it. Pinned by "a
+  second operation run while one plays".
+- **Add values and Remove values have no code and no steps.** They show only
+  the narration and "No steps yet", and running one after a sort clears the
+  code panel. Pinned by the sorting code panel tests.
+- **Delete on an empty linked list is refused** ("The list is empty, so there
+  is nothing to remove."), while every other operation runs on an empty
+  structure. Pinned by "editing data › linked-lists › delete runs on the
+  cleared structure".
+- **Malformed share links are read loosely.** `12345` draws `[12, 34]`,
+  `1a2b` draws `[1, 2]`, `ab12` draws `[12]`, `abcd` draws random data,
+  `-1020` draws `[-1, 2]` (a negative value the boxes refuse), and there is no
+  limit on how many values a link holds. Pinned by the sharing tests.
+- **Typos in the C code shown:** `struce node` in BST rotate right,
+  `a[j-1]))` in insertion sort, `null` instead of `NULL` in the AVL code, and
+  a stray `// DOD{...}` comment in BST delete. Pinned by the code panel tests.
+- **An index of 100 gets the index message** ("Index needs to be between 0
+  and N."), not the 0 to 99 one. Pinned by "operation input errors".
+- **After Run, the readout says "Step 0 of M" while a line is already
+  highlighted.** After Back to the start, step 0 has no highlighted line.
+- **Copy link after seeking back mid-run copies the data from the end of the
+  run.** Not pinned yet; it belongs with the sharing tests.
 
 ## Follow-ups
 
