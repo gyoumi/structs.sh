@@ -21,14 +21,19 @@ export const WIDE = { width: 1440, height: 900 };
 export { CrumbsStageView as VisualiserStageView };
 
 /**
- * The shape colours (`circle fill … stroke …`) the first stage draws both in `before` and in `after`, leaving out
- * shapes drawn with no colour (fill and stroke none). Every light and dark canvas colour differs, so after a theme
- * switch at the same step this is empty; a colour left here is a shape still drawn in the old theme.
+ * The fills and strokes (`circle fill rgb(…)`, `path stroke rgb(…)`) the first stage draws both in `before` and in
+ * `after`, each compared on its own. Left out: `none`, and a line's fill (a line has no area, so its fill is never
+ * seen). Every light and dark canvas colour differs, so after a theme switch at the same step this is empty; a fill
+ * or stroke left here is one still drawn in the old theme.
  */
 export const unchangedColours = (before: StageLook[], after: StageLook[]): string[] => {
-  const kinds = (look?: StageLook) => (look?.colours ?? []).map((colour) => colour.replace(/ x\d+$/, '')).filter((colour) => !/fill none stroke none$/.test(colour));
-  const now = new Set(kinds(after[0]));
-  return kinds(before[0]).filter((colour) => now.has(colour));
+  const paints = (look?: StageLook) =>
+    (look?.colours ?? []).flatMap((colour) => {
+      const [, tag, fill, stroke] = colour.match(/^(\S+) fill (.+?) stroke (.+?) x\d+$/) ?? [];
+      return [tag === 'line' ? 'none' : fill, stroke].flatMap((paint, i) => (paint && paint !== 'none' ? [`${tag} ${i === 0 ? 'fill' : 'stroke'} ${paint}`] : []));
+    });
+  const now = new Set(paints(after[0]));
+  return [...new Set(paints(before[0]))].filter((paint) => now.has(paint));
 };
 
 /**

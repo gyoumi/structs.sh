@@ -65,19 +65,20 @@ test.describe('sharing', () => {
   }
 
   for (const op of SHELL_RUNS) {
-    test(`${op.topic}: Copy link after seeking back mid-run copies the data from the end of the run`, async ({ visualiser, page }) => {
+    test(`${op.topic}: Copy link after going back to the start of a run copies the data from the end of the run`, async ({ visualiser, page }) => {
       const playback = new StagePlayback(page);
-      const ctx = `${op.name}, played to its end, then the timeline clicked at 50%`;
+      const ctx = `${op.name}, played to its end, then Back to the start`;
       await visualiser.open(op.topic, op.data);
       await visualiser.runToEnd(op.command, ...op.args);
-      await visualiser.transport.seek(0.5, ctx);
+      await visualiser.transport.rewind();
+      await playback.expectState({ button: 'Play', step: `Step 0 of ${op.steps}` }, `${ctx}: the readout should be at the start of the run`);
       await expect
-        .poll(async () => (await playback.position(ctx))?.step, { message: `${ctx}: the readout should be mid-run, before step ${op.steps}` })
-        .toBeLessThan(op.steps);
+        .poll(() => visualiser.values(), { message: `${ctx}: the drawing should show the values from before the run, not its result [${op.after.join(', ')}]` })
+        .toEqual(op.before);
       const link = await visualiser.copyLink();
       expect(
         new URL(link).pathname,
-        `${ctx}, then Copy link: today the link holds the data from the end of the run, not what the drawing shows at the seek point`,
+        `${ctx} (drawing [${op.before.join(', ')}]), then Copy link: today the link holds the run's result [${op.after.join(', ')}], not what the drawing shows`,
       ).toBe(copied[op.topic]);
       await page.goto(link);
       await expect.poll(() => visualiser.values(), { message: `${ctx}, link copied and opened (${link}): the values drawn` }).toEqual(op.after);

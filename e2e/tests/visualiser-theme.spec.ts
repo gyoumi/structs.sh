@@ -53,7 +53,7 @@ test.describe('visualiser theme switch keeps the run', () => {
       const after = await view.settledView(switched);
       expect(
         unchangedColours(before.looks, after.looks),
-        `${switched}: every coloured shape should change colour from its light colour at the same step; these shapes are still drawn in light (light looks: ${before.looks[0]?.colours.join('; ')})`,
+        `${switched}: every coloured fill and every coloured stroke should change from its light colour at the same step; these are still drawn in light (light looks: ${before.looks[0]?.colours.join('; ')})`,
       ).toEqual([]);
       expect(after.step, `${switched}: the run should stay at its end ("${before.step}"); "No steps yet" means the switch dropped the run`).toBe(before.step);
       expect(contentDifferences(before.contents, after.contents), `${switched}: the drawing should show the same numbers in the same places, only recoloured`).toEqual([]);
@@ -122,7 +122,7 @@ test.describe('visualiser theme switch keeps the run', () => {
       const after = await view.settledView(switched);
       expect(
         unchangedColours(before.looks, after.looks),
-        `${switched}: every coloured shape should change colour from its light colour at the same step; these shapes are still drawn in light (light looks: ${before.looks[0]?.colours.join('; ')})`,
+        `${switched}: every coloured fill and every coloured stroke should change from its light colour at the same step; these are still drawn in light (light looks: ${before.looks[0]?.colours.join('; ')})`,
       ).toEqual([]);
       expect(after.step, `${switched}: the run should stay at "${before.step}"; "No steps yet" means the switch dropped the run`).toBe(before.step);
       expect(contentDifferences(before.contents, after.contents), `${switched}: the drawing should show the same numbers in the same places, only recoloured`).toEqual([]);

@@ -46,22 +46,29 @@ const refusals: { title: string; input: string; args: (number | string)[]; error
  * Every operation in each topic's menu, with arguments, run on the cleared (empty) structure, and what today's
  * build shows once it has run: the narration line, and how many steps its run has (`steps`: the readout ends at
  * "Step M of M" with Replay offered), or null where it has no timeline ("No steps yet", Play offered).
- * `refused` is the message where the run is refused, so nothing runs and nothing is narrated. What each run
- * draws on an empty structure is pinned elsewhere; here, that it runs and the page stays usable.
+ * `refused` is the message where the run is refused, so nothing runs and nothing is narrated. `drawn` is the
+ * values drawn once the run has ended (left to right). How each run animates on an empty structure is pinned
+ * elsewhere; here, what it ends with, and that the page stays usable.
  */
-type EmptyRun = { command: string; args: (number | string)[]; narration: string; steps: number | null; refused?: string };
-const ran = (command: string, args: (number | string)[], narration: string, steps: number | null): EmptyRun => ({ command, args, narration, steps });
+type EmptyRun = { command: string; args: (number | string)[]; narration: string; steps: number | null; drawn: number[]; refused?: string };
+const ran = (command: string, args: (number | string)[], narration: string, steps: number | null, drawn: number[] = []): EmptyRun => ({
+  command,
+  args,
+  narration,
+  steps,
+  drawn,
+});
 
 const onEmpty: Record<string, EmptyRun[]> = {
   'linked-lists': [
-    ran('append', [40], 'Append 40', 3),
-    ran('prepend', [5], 'Prepend 5', 3),
-    ran('insert', [15, 0], 'Insert 15 at index 0', 3),
-    { command: 'delete', args: [0], narration: '', steps: null, refused: 'The list is empty, so there is nothing to remove.' },
+    ran('append', [40], 'Append 40', 3, [40]),
+    ran('prepend', [5], 'Prepend 5', 3, [5]),
+    ran('insert', [15, 0], 'Insert 15 at index 0', 3, [15]),
+    { command: 'delete', args: [0], narration: '', steps: null, drawn: [], refused: 'The list is empty, so there is nothing to remove.' },
     ran('search', [20], 'Search 20', null),
   ],
   'binary-search-trees': [
-    ran('insert', [25], 'Insert 25', 2),
+    ran('insert', [25], 'Insert 25', 2, [25]),
     ran('delete', [20], 'Delete 20', 1),
     ran('rotateLeft', [20], 'Rotate left 20', null),
     ran('rotateRight', [20], 'Rotate right 20', null),
@@ -70,14 +77,14 @@ const onEmpty: Record<string, EmptyRun[]> = {
     ran('postorderTraversal', [], 'Post-order', null),
   ],
   'avl-trees': [
-    ran('insert', [25], 'Insert 25', 2),
+    ran('insert', [25], 'Insert 25', 2, [25]),
     ran('delete', [20], 'Delete 20', 1),
     ran('inorderTraversal', [], 'In-order', null),
     ran('preorderTraversal', [], 'Pre-order', null),
     ran('postorderTraversal', [], 'Post-order', null),
   ],
   'sorting-algorithms': [
-    ran('append', ['60 70'], 'Add values 60 70', null),
+    ran('append', ['60 70'], 'Add values 60 70', null, [60, 70]),
     ran('delete', ['10'], 'Remove values 10', null),
     ran('bubble', [], 'Bubble sort', null),
     ran('insertion', [], 'Insertion sort', null),
@@ -86,6 +93,10 @@ const onEmpty: Record<string, EmptyRun[]> = {
     ran('quick', [], 'Quick sort', 2),
   ],
 };
+
+/** The values drawn after adding 7 to `drawn`: at the end of a list or array, in order in a tree. */
+const withSeven = (topic: TopicSlug, drawn: number[]): number[] =>
+  topic.endsWith('trees') ? [...drawn, 7].sort((a, b) => a - b) : [...drawn, 7];
 
 /** The playback state a run on the empty structure ends in. */
 const endState = (steps: number | null) =>
@@ -176,7 +187,7 @@ test.describe('editing data', () => {
           .not.toEqual(op.after);
         await visualiser.waitForDrawingToSettle();
         const drawn = await visualiser.values();
-        expect(drawn.length, `${op.name} played to its end, then New: should draw 5 to 12 values (drew [${drawn.join(', ')}])`).toBeGreaterThanOrEqual(5);
+        expect(drawn.length, `${op.name} played to its end, then New: should draw at least 5 values (drew [${drawn.join(', ')}])`).toBeGreaterThanOrEqual(5);
         await new StagePlayback(page).expectState({ button: 'Play', step: 'No steps yet' }, `${op.name} played to its end, then New: the run should be dropped`);
         expect(await visualiser.narration(), `${op.name} played to its end, then New: the code panel should narrate nothing`).toBe('');
         expect(await visualiser.codeListing(), `${op.name} played to its end, then New: the code panel should show no code`).toEqual([]);
@@ -194,8 +205,12 @@ test.describe('editing data', () => {
         expect(await visualiser.codeListing(), `${op.name}, then Clear: the code panel should show no code`).toEqual([]);
       });
 
-      for (const { command, args, narration, steps, refused } of onEmpty[topic]) {
+      for (const { command, args, narration, steps, drawn, refused } of onEmpty[topic]) {
         const outcome = refused ? 'is refused with a message' : steps === null ? 'runs with no steps' : `runs ${steps} step(s)`;
+        const message = refused ? `be refused with "${refused}"` : 'show no message';
+        const narrated = refused ? 'stay empty (""), as nothing ran' : `name the operation and its arguments ("${narration}")`;
+        const ends = steps === null ? 'with no timeline ("No steps yet", Play offered)' : `at its last step ("Step ${steps} of ${steps}", Replay offered)`;
+        const after = withSeven(topic, drawn);
 
         test(`${command} on the cleared structure ${outcome}, and the page stays usable`, async ({ page, visualiser }) => {
           const playback = new StagePlayback(page);
@@ -204,23 +219,20 @@ test.describe('editing data', () => {
           await expect.poll(() => visualiser.values(), { message: `${where}, then Clear: nothing should be drawn` }).toEqual([]);
           await visualiser.transport.setSpeed(5);
           await visualiser.run(command, ...args);
-          await expect.poll(() => visualiser.operationError(command), { message: `${ctx}: the message under Run (today's)` }).toBe(refused ?? '');
+          await expect.poll(() => visualiser.operationError(command), { message: `${ctx}: the message under Run should ${message}` }).toBe(refused ?? '');
+          await expect.poll(() => visualiser.narration(), { message: `${ctx}: the narration line should ${narrated}` }).toBe(narration);
+          await playback.expectState(endState(steps), `${ctx}: the run should end by itself ${ends}`, 30_000);
           await expect
-            .poll(() => visualiser.narration(), { message: `${ctx}: the narration line should ${refused ? 'stay empty, as nothing ran' : 'name the operation and its arguments'}` })
-            .toBe(narration);
-          await playback.expectState(
-            endState(steps),
-            `${ctx}: the run should end by itself ${steps === null ? 'with no timeline ("No steps yet")' : `at its last step (today's run has ${steps})`}`,
-            30_000,
-          );
+            .poll(() => visualiser.values(), { message: `${ctx}, ended: the values drawn, left to right (in order for a tree)` })
+            .toEqual(drawn);
 
           const seven = addValue(topic, 7);
           const usable = `${ctx}, then ${seven.command}(${seven.args.join(', ')})`;
           await visualiser.run(seven.command, ...seven.args);
           expect(await visualiser.operationError(seven.command), `${usable}: should run without an error message`).toBe('');
           await expect
-            .poll(() => visualiser.values(), { timeout: 30_000, message: `${usable}: the page should still work, and 7 should be drawn` })
-            .toContain(7);
+            .poll(() => visualiser.values(), { timeout: 30_000, message: `${usable}: the page should still work, and 7 should be added to [${drawn.join(', ')}]` })
+            .toEqual(after);
         });
       }
     });
