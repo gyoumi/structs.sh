@@ -399,8 +399,18 @@ Found in 0a:
   and N."), not the 0 to 99 one. Pinned by "operation input errors".
 - **After Run, the readout says "Step 0 of M" while a line is already
   highlighted.** After Back to the start, step 0 has no highlighted line.
-- **Copy link after seeking back mid-run copies the data from the end of the
-  run.** Not pinned yet; it belongs with the sharing tests.
+- **Copy link copies the run's result, not what's on screen.** After Back to
+  the start of a run, the link still holds the data from the end of the run.
+  Pinned by "Copy link after going back to the start of a run copies the data
+  from the end of the run".
+- **A timeline click lands part-way into the next step.** The drawing is
+  mid-animation into step k+1 while the readout shows step k. Pinned by
+  "clicking the timeline jumps to that point", which accepts either step.
+- **Runs on an empty structure have uneven steps.** Selection sort has 1 step
+  and quick sort 2, while bubble, insertion and merge have none. Linked-list
+  search has no steps, while append, prepend and insert have 3. BST and AVL
+  traversals and rotations have none. Pinned by "<command> runs on the
+  cleared structure".
 
 ## Follow-ups
 
