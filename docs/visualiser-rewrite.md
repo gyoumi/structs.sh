@@ -194,16 +194,58 @@ on the linked list only)
 
 - No step of any test in 0a logs a console error.
 
+**Done in #158.** 212 tests over the four topics, reviewed in three Sol
+rounds and two Copilot rounds. The quirks it pinned are under "Quirks to fix
+later".
+
 ### 0b. Sorting
 
-- Each of the five sorts on a random list, a sorted one, a reversed one, one
-  with repeats, one value, and the empty list, ending sorted.
-- The comparison count at the end of each run, worked out by hand for small
-  inputs.
-- What each step lights: the two bars compared, the bars swapped, the
-  pointers in quick, insertion and selection, the halves in merge.
-- Adding values, several at once, and up to the limit. Removing a value
-  that's there, one that isn't, and one that repeats.
+The page shows the bars, their colours, the pointers under them and the code
+line. The comparison and swap counts and quicksort's pivot card only show on
+the crumbs page, so 0f pins those. Exact colours at every step are 0g's job.
+0b pins what each sort does, read from the drawing and the readout.
+
+**Every sort on every kind of input.** Bubble, insertion, selection, merge
+and quick, each on: a mixed list, one already sorted, one in reverse, all the
+same value, repeats, two values in order and out of order, one value, the
+empty list, a list holding 0 and 99, and a long list (30 values, more than
+New ever draws). For each: the values end sorted, the number of steps, and
+the code line after every step.
+
+**What each sort shows along the way**, at chosen steps:
+
+- **Bubble:** the two bars compared are lit, a swap moves them past each
+  other, and the sort stops after a pass with no swaps (a sorted list takes
+  one pass).
+- **Insertion:** the first bar is marked sorted, each next bar is lit and
+  moves left until the bar before it isn't larger, then it's marked sorted.
+- **Selection:** each round marks the front of the unsorted part, lights each
+  bar it checks, moves the mark to each new minimum, swaps the minimum to the
+  front (or doesn't, when it's already there), and at the end every bar
+  flashes and goes back to plain.
+- **Merge:** the range being merged is lit, bars move down to a second row
+  in merged order, then back up, and the drawing has two rows mid-merge.
+- **Quick:** the pivot is the leftmost bar of its range, the bars outside the
+  range are greyed out, `i` and `j` appear under the bars and move one bar at
+  a time, the two sides of the partition are coloured, the pivot is swapped
+  into place, and at the end every bar is marked sorted and the pointers are
+  gone.
+
+**Adding and removing values**
+
+- Add one value, several separated by spaces or commas, a value already
+  there (repeats are kept), and 0. They go on the end of the row, with no
+  steps.
+- Add values after a sort: the new values go after the sorted ones.
+- Remove one value, several, a value that repeats (every copy goes), one
+  that isn't there (nothing changes), and every value. No steps.
+- A sort run again on a list it has already sorted, and a sort after Add
+  values.
+
+**Keeping the work in view**
+
+- With the 30-value list, on a desktop and a 390x844 phone, the bars the
+  current step works on are on screen at every step.
 
 ### 0c. Linked list
 
