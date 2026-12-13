@@ -766,6 +766,14 @@ the Operations panel started. Showing the last run's error whoever started it,
 and scrolling it into view, is a change for every topic with a picker, not one
 for the hash table.
 
+A refused switch must also leave the current run alone. Today
+`VisualiserController.doOperation` finishes the run in flight before it calls
+the command, and the session then replaces the narration, and with
+`noTimeline` resets the zoom. So in 3b a switch on a table with keys keeps the
+keys but still replaces the run (found in 3b's Sol review). 3c checks whether
+the keys fit before anything finishes or redraws, so a refusal changes
+nothing, the playback position included, as the 3a spec checks.
+
 **You'll know it's done when** behaviours 12 to 15 pass, including the
 quadratic table that can't take `0, 11, …, 66` and a chained table of 12 keys.
 
