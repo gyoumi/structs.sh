@@ -743,6 +743,13 @@ The unit tests read the step this way:
 - `variants.current` reads every shape `snapshotState` gives, and returns
   `undefined` for anything that isn't a hash table.
 
+The switch commands are marked `noTimeline`, sorting's existing flag for a
+command that redraws without a run, so the stage refits after a switch.
+Without it, an empty row switched to chaining kept the row's camera and cut
+the column off. An e2e test checks both directions at 1440×1000, since at the
+hash table's smallest scale the 11 buckets of a column don't fit 720px. 3c may
+drop the flag once a switch has its own run.
+
 **You'll know it's done when** the picker shows for the hash table and for no
 other topic, and Clear and New keep the strategy it shows. The e2e tests for
 the picker, the header's fit, and Clear and New on `c`, `q` and `d` links come
