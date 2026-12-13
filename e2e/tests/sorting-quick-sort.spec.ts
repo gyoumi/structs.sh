@@ -59,14 +59,21 @@ test.describe('what quick sort shows along the way', () => {
   });
 
   test('i and j move one bar at a time within a partition', () => {
-    const moves = steps.slice(1, 17).flatMap((step, index) => {
-      const before = steps[index].view.pointers;
-      return step.view.pointers.flatMap((pointer, which) => {
-        const jump = Math.abs(pointer.slot - (before[which]?.slot ?? pointer.slot));
-        return jump > 1 ? [`step ${step.step}: the ${which === 0 ? 'i' : 'j'} pointer jumped ${jump} places, from ${before[which].slot} to ${pointer.slot}`] : [];
+    const names = ['i', 'j'];
+    const problems = steps.slice(0, 17).flatMap((step, index) => {
+      const drawn = step.view.pointers;
+      const missing = drawn.length === 2 ? [] : [`step ${step.step}: ${drawn.length} pointers drawn (${drawn.map((pointer) => `${pointer.colour}@${pointer.slot}`).join(' ') || 'none'}), not both i and j`];
+      const before = index === 0 ? [] : steps[index - 1].view.pointers;
+      if (missing.length || before.length !== 2) return missing;
+      return drawn.flatMap((pointer, which) => {
+        const jump = Math.abs(pointer.slot - before[which].slot);
+        return jump > 1 ? [`step ${step.step}: the ${names[which]} pointer jumped ${jump} places, from ${before[which].slot} to ${pointer.slot}`] : [];
       });
     });
-    expect(moves, `${CTX}, steps 2 to 17 (the first partition, after i and j appear): neither pointer should move more than one bar in a step; received every jump`).toEqual([]);
+    expect(
+      problems,
+      `${CTX}, steps 1 to 17 (the first partition): both pointers, i then j, should be drawn at every step, and neither should move more than one bar from one step to the next; received each step where one was missing or jumped`,
+    ).toEqual([]);
   });
 
   test('the bars outside the range being sorted are greyed out, and each smaller range takes its leftmost bar as pivot', () => {

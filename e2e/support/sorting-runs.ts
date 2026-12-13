@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { SortingDrawing, type SortingStep } from './sorting-drawing';
+import { SortingDrawing, type DescribedView, type SortingStep } from './sorting-drawing';
 import { StagePlayback } from './stage-playback';
 import { operationLabels } from './topics';
 import type { DetailedVisualiserPage } from './visualiser-details';
@@ -98,8 +98,16 @@ export class SortingPage {
     return this.drawing.stepToTheEnd(`${context}: Back to the start, then Next step to the end`, options);
   }
 
-  /** What the page shows now: the narration line, the play button, the step readout and the values left to right. */
-  async shown(context: string): Promise<{ narration: string; button: string; step: string; values: number[] }> {
-    return { narration: await this.visualiser.narration(), ...(await this.playback.state(context)), values: await this.visualiser.values() };
+  /**
+   * What the page shows now: the narration line, the play button, the step readout, the values left to right,
+   * and the drawing as `describeView` writes it (each visible bar with its number, any number with no bar).
+   */
+  async shown(context: string): Promise<{ narration: string; button: string; step: string; values: number[]; drawing: DescribedView }> {
+    return {
+      narration: await this.visualiser.narration(),
+      ...(await this.playback.state(context)),
+      values: await this.visualiser.values(),
+      drawing: await this.drawing.describedNow(),
+    };
   }
 }
