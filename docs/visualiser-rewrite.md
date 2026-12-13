@@ -79,9 +79,14 @@ the same tests run against both engines:
   page. Without it, the page uses the TypeScript engine, as it does today.
 - `E2E_ENGINE=wasm` (`pnpm run e2e:engine-wasm`) runs the suite against the
   Rust engine, using `e2e/known-failures/engine-wasm.json`. CI runs both.
-- The wasm list starts with every linked list, BST, AVL, sorting and crumbs
-  test on it, and shrinks as each visualiser moves over. The summary at the
-  end of each run gives the count.
+- Each engine loads only its own list. Today `e2e/support/test.ts` merges
+  every file in `e2e/known-failures/`, so 1a changes it to load
+  `engine-wasm.json` only when `E2E_ENGINE=wasm`.
+- The wasm list starts with exactly the tests that fail on the Rust engine
+  when 1a lands, found with a strict run (`E2E_STRICT=1 E2E_ENGINE=wasm`), not
+  a hand-picked list. Tests that don't depend on the engine, such as the crumbs
+  header, aren't on it. It shrinks as each visualiser moves over, and the
+  summary at the end of each run gives the count.
 - The tests describe today's behaviour, quirks included, so the Rust engine
   copies the quirks too. Each quirk a test writer finds goes under "Quirks to
   fix later" below and is fixed after the goal, with its test changed in the
@@ -295,6 +300,11 @@ getting a count wrong fails a test, and adds what's missing.
 The recording script, the recordings for every case in 0b to 0e, a hand check
 of a sample, and `visualiser-parity.spec.ts`.
 
+It also records the crumbs stages, for every template on fixed inputs:
+the hidden `insertAll` and `runOperations` runs, and at every step the
+counters and quicksort's pivot and comparison card, which only show on the
+crumbs page.
+
 **Done when:** every behaviour in 0a to 0f has a test, each passes on the
 TypeScript engine, and the parity
 spec passes on the TypeScript engine. The total becomes the count every
@@ -319,7 +329,8 @@ four of the five sorts are already in Rust. It also makes the `step_log`
 wire format take a second family of algorithms before the harder ones depend
 on it.
 
-Steps, roughly: 1a the engine switch and the wasm known-failures list, 1b
+Steps, roughly: 1a the engine switch, the wasm known-failures list, and
+loading each engine's list only for that engine, 1b
 selection sort and visualiser-grade step logs for the other four in Rust,
 1c the sorting step player, 1d crumbs' sorting stages on the same engine.
 
