@@ -743,6 +743,14 @@ The unit tests read the step this way:
 - `variants.current` reads every shape `snapshotState` gives, and returns
   `undefined` for anything that isn't a hash table.
 
+The header wraps the picker under the brand at 1279px and below, not the
+heap's 1120px: with four strategies the one-row header overlapped the
+structure nav's More button from 1250px down, and cut off the theme toggle
+from about 1160px (found by Copilot on #157). Only the picker's two wrap rules
+moved to the new width; the 1120px block that hides the Debugger and Crumbs
+labels stays. When the heap merges, its copy of `VisualiserHeader.tsx` and
+`VisualiserHeader.module.css` takes this version.
+
 The switch commands are marked `noTimeline`, sorting's existing flag for a
 command that redraws without a run, so the stage refits after a switch.
 Without it, an empty row switched to chaining kept the row's camera and cut

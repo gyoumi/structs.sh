@@ -11,7 +11,7 @@ import { Topic } from './topics';
 import styles from './VisualiserHeader.module.css';
 
 const HEADER_COLLAPSE_QUERY = '(max-width: 560px)';
-const HEADER_WRAP_QUERY = '(max-width: 1120px)';
+const HEADER_WRAP_QUERY = '(max-width: 1279px)';
 
 interface VisualiserHeaderProps {
   topic: Topic;
