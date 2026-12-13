@@ -362,6 +362,8 @@ export interface ScreenGeometry {
   curr: ScreenRect | null;
   /** Bucket 0's box. */
   bucket0: ScreenRect | null;
+  /** Every drawn bucket's box, by bucket number (`[data-hash-slot="b"] [data-hash-box]`), as a row or a column. */
+  buckets: { bucket: number; box: ScreenRect }[];
 }
 
 const within = (inner: ScreenRect, outer: ScreenRect) =>
@@ -402,7 +404,14 @@ export const readScreenGeometry = (page: Page): Promise<ScreenGeometry> =>
       });
     const curr = svg?.querySelector('#current') ?? null;
     const bucket0 = svg?.querySelector('[data-hash-slot="0"] [data-hash-box]') ?? null;
-    return { visible, nodes, curr: curr && shown(curr) ? rect(curr) : null, bucket0: bucket0 ? rect(bucket0) : null };
+    const buckets = Array.from(svg?.querySelectorAll('[data-hash-slot]') ?? [])
+      .filter(shown)
+      .flatMap((slot) => {
+        const boxEl = slot.querySelector('[data-hash-box]');
+        return boxEl ? [{ bucket: Number(slot.getAttribute('data-hash-slot')), box: rect(boxEl) }] : [];
+      })
+      .sort((a, b) => a.bucket - b.bucket);
+    return { visible, nodes, curr: curr && shown(curr) ? rect(curr) : null, bucket0: bucket0 ? rect(bucket0) : null, buckets };
   });
 
 /** Waits for the stage's camera and the drawing to stop moving on screen, then returns where things are. */
@@ -452,3 +461,16 @@ export const describeBucket0 = (shot: ScreenGeometry): string =>
     : within(shot.bucket0, shot.visible)
       ? 'bucket 0 in view'
       : `bucket 0 out of view: box ${JSON.stringify(shot.bucket0)}, visible area ${JSON.stringify(shot.visible)}`;
+
+/**
+ * One line per bucket not wholly inside the stage's visible area (within 1px), with its box and the visible area,
+ * or one line saying how many buckets are drawn when it isn't 11. Empty when all 11 are in view.
+ */
+export const bucketsOutOfView = (shot: ScreenGeometry): string[] => {
+  if (shot.buckets.length !== 11) {
+    return [`${shot.buckets.length} buckets drawn, want 11: ${shot.buckets.map((b) => b.bucket).join(', ')}`];
+  }
+  return shot.buckets
+    .filter(({ box }) => !within(box, shot.visible))
+    .map(({ bucket, box }) => `bucket ${bucket} out of view: box ${JSON.stringify(box)}, visible area ${JSON.stringify(shot.visible)}`);
+};

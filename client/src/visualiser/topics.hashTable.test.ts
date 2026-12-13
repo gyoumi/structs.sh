@@ -48,11 +48,15 @@ describe('the hash-tables topic', () => {
     });
     expect(
       operations,
-      'topics["hash-tables"].operations: the label for each engine command'
+      'topics["hash-tables"].operations: the label for each engine command, including the four strategy switches the picker runs (docs/hash-table-v2.md 3b), since the narration names a switch from this label, as the heap does for switchToMin/switchToMax'
     ).toEqual({
       insert: 'Insert',
       search: 'Search',
       delete: 'Delete',
+      switchToLinear: 'Switch to linear probing',
+      switchToQuadratic: 'Switch to quadratic probing',
+      switchToDouble: 'Switch to double hashing',
+      switchToChaining: 'Switch to separate chaining',
     });
     expect(
       topic!.description.trim().length,
