@@ -10,15 +10,16 @@ import {
   wasmRun,
 } from '@/test/hashTableVisualiser';
 import GraphicalHashTable from '@/visualiser-src/hash-table-visualiser/data-structure/GraphicalHashTable';
-import { findTopic, operationLabel, topics, type Topic } from './topics';
+import { findTopic, operationLabel, type Topic, type TopicSlug } from './topics';
 
 /**
  * The hash table's collision strategy picker as the topic declares it (docs/hash-table-v2.md, step
  * 3b): `Topic.variants` names the picker "Collision strategy", lists Linear probing, Quadratic
  * probing, Double hashing and Separate chaining with their switch commands, and reads the current
  * strategy from what GraphicalHashTable.snapshotState() returns. The switches are narrated as
- * "Switch to" plus the option's label in lower case (step 3a's reading of the plan). Only the hash
- * table declares variants on this branch. Needs `pnpm run crumbs` first.
+ * "Switch to" plus the option's label in lower case (step 3a's reading of the plan). The topics
+ * with one version (linked lists, trees, sorting) declare none; other topics, such as the heap, may
+ * declare their own. Needs `pnpm run crumbs` first.
  */
 
 setUpHashTableEnvironment();
@@ -142,12 +143,21 @@ describe('the hash-tables topic declares its collision strategies as variants', 
     ]);
   });
 
-  it('is the only topic with variants on this branch', () => {
-    const withVariants = topics.filter((topic) => topic.variants !== undefined);
-    expect(
-      withVariants.map((topic) => topic.slug),
-      'slugs of the topics that declare variants (the picker shows only for these)'
-    ).toEqual(['hash-tables']);
+  it('linked lists, binary search trees, AVL trees and sorting declare no variants, so the header shows them no picker', () => {
+    const NO_PICKER: TopicSlug[] = [
+      'linked-lists',
+      'binary-search-trees',
+      'avl-trees',
+      'sorting-algorithms',
+    ];
+    NO_PICKER.forEach((slug) => {
+      const topic = findTopic(slug);
+      expect(topic, `findTopic('${slug}') should find the topic`).toBeDefined();
+      expect(
+        topic?.variants,
+        `findTopic('${slug}').variants: ${slug} has one version, so it should declare no variants and the header should show it no picker (other topics, such as the heap, may declare their own)`
+      ).toBe(undefined);
+    });
   });
 });
 
