@@ -716,8 +716,37 @@ Operations menu with `menu: 'hidden'` as the heap's are, and narrated as
 `snapshotState`. `emptyVariantState` gives an empty table of the current
 strategy. The share link already carries the strategy (`s`, `q`, `d`, `c`).
 
+The hash table holds its strategy on the client and passes it to Rust with
+each operation, so this step also:
+
+- makes New hash table insert v1's random keys under the current strategy,
+  where it builds a linear table today;
+- makes a switch on an empty table change the strategy, drawn as that
+  strategy's empty table and narrated "Switch to …". A switch on a table with
+  keys is 3c's, so until then it leaves the table and strategy as they were.
+
+`session.test.ts` gains the heap's test that `emptyVariantState` returns
+`undefined` by default and Clear and New still work, copied unchanged.
+
+The unit tests read the step this way:
+
+- A switch on an empty table returns no error from `run()`, including a switch
+  to the strategy the table already has. Once its run finishes, every bucket
+  is where a fresh empty table of that strategy draws it, with no keys or DEL.
+  Whether it animates is left open.
+- In 3b, a switch on a table with keys mustn't throw, and leaves the state and
+  drawing exactly as they were. What `run()` returns for it is left open. 3c
+  replaces these tests.
+- `emptyVariantState()` doesn't change the table, and restoring what it
+  returns gives an empty table of the same strategy. For linear probing,
+  `undefined` is enough.
+- `variants.current` reads every shape `snapshotState` gives, and returns
+  `undefined` for anything that isn't a hash table.
+
 **You'll know it's done when** the picker shows for the hash table and for no
-other topic, and Clear and New keep the strategy it shows.
+other topic, and Clear and New keep the strategy it shows. The e2e tests for
+the picker, the header's fit, and Clear and New on `c`, `q` and `d` links come
+off `e2e/known-failures/hash-table-picker.json`.
 
 ### 3c. Re-insert on switch
 
