@@ -79,13 +79,15 @@ the same tests run against both engines:
   page. Without it, the page uses the TypeScript engine, as it does today.
 - `E2E_ENGINE=wasm` (`pnpm run e2e:engine-wasm`) runs the suite against the
   Rust engine, using `e2e/known-failures/engine-wasm.json`. CI runs both.
-- Each engine loads only its own list. Today `e2e/support/test.ts` merges
-  every file in `e2e/known-failures/`, so 1a changes it to load
-  `engine-wasm.json` only when `E2E_ENGINE=wasm`.
+- Only the engine list is engine-specific. Today `e2e/support/test.ts` merges
+  every file in `e2e/known-failures/`. 1a keeps loading the others (such as
+  the debugger's `wasm.json`) on every run, and loads `engine-wasm.json` only
+  when `E2E_ENGINE=wasm`.
 - The wasm list starts with exactly the tests that fail on the Rust engine
-  when 1a lands, found with a strict run (`E2E_STRICT=1 E2E_ENGINE=wasm`), not
-  a hand-picked list. Tests that don't depend on the engine, such as the crumbs
-  header, aren't on it. It shrinks as each visualiser moves over, and the
+  when 1a lands and aren't already on another list, found with a strict run
+  (`E2E_STRICT=1 E2E_ENGINE=wasm`), not a hand-picked list. The debugger's
+  existing entry stays in `wasm.json`, and tests that don't depend on the
+  engine, such as the crumbs header, aren't on it. It shrinks as each visualiser moves over, and the
   summary at the end of each run gives the count.
 - The tests describe today's behaviour, quirks included, so the Rust engine
   copies the quirks too. Each quirk a test writer finds goes under "Quirks to
