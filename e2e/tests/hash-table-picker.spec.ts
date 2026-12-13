@@ -41,6 +41,12 @@ const show = (value: unknown) => JSON.stringify(value);
 const TALL = { width: 1440, height: 1000 };
 const pathOf = async (link: Promise<string>) => new URL(await link).pathname;
 
+/**
+ * Widths around the header's wrap width, where the header keeps one row and the four-radio picker must fit in it
+ * (1121 and up) or the picker moves under the brand (1120 and down).
+ */
+const HEADER_CROWDING_WIDTHS = [1300, 1260, 1250, 1200, 1160, 1121, 1120];
+
 /** A link that opens each strategy, for checking the header with that strategy's radio checked. */
 const FIT_LINKS: Record<Strategy, string> = {
   linear: 's--12xx34--------------',
@@ -178,6 +184,25 @@ test.describe('hash table collision strategy picker', () => {
       await expectHeaderFits(phone);
       await picker.tabToChecked(phone);
       await expectFocusKept(await resize(1440, 900, 'inline'), '390x844');
+    });
+  }
+
+  for (const strategy of ['linear', 'chaining'] as const) {
+    test(`with ${STRATEGY_NAMES[strategy]} checked, no header control overlaps another or is cut off, and the header doesn't overflow, from 1300 down to 1120 pixels wide`, async ({ page, visualiser }) => {
+      const picker = new HashTableStrategyPicker(page);
+      const name = STRATEGY_NAMES[strategy];
+      const link = FIT_LINKS[strategy];
+      for (const width of HEADER_CROWDING_WIDTHS) {
+        const ctx = `/visualiser/hash-tables/${link} opened at ${width}x900 with ${name} checked in the "Collision strategy" picker (which may sit on the brand's row or below it)`;
+        await page.setViewportSize({ width, height: 900 });
+        await visualiser.open('hash-tables', link);
+        expect(await picker.picked(ctx), `${ctx}: the checked radio`).toBe(strategy);
+        const crowding = await picker.headerCrowding(ctx);
+        const drawn = `header controls ${show(crowding.controls)}`;
+        expect.soft(crowding.overlaps, `${ctx}: header controls that overlap each other; ${drawn}`).toEqual([]);
+        expect.soft(crowding.clipped, `${ctx}: header controls cut off by the viewport or a clipping header element; ${drawn}`).toEqual([]);
+        expect.soft(crowding.headerOverflowPx, `${ctx}: the header's content width past its own width (scrollWidth - clientWidth); ${drawn}`).toBeLessThanOrEqual(0);
+      }
     });
   }
 
