@@ -72,6 +72,12 @@ export interface SortingBar {
   number: BarNumber | null;
   /** The bar's drawn height, rounded, when it isn't the height today's build gives its value; otherwise null. */
   wrongHeight: number | null;
+  /**
+   * How far the bar's base is from its row's base, rounded, when it is more than 1 unit off; otherwise null.
+   * Today's build rests the top row on y = 220, and merge sort's second row lower by the tallest bar's
+   * height plus 42, rounded up (mergeSort in client/src/visualiser-src/sorting-visualiser/algorithms/merge.ts).
+   */
+  offBase: number | null;
   /** `greyed` when the bar is faded out, as quick sort does to the bars outside the range it works on. */
   strength: 'full' | 'greyed';
 }
@@ -131,6 +137,7 @@ export const describeBar = (bar: SortingBar): string => {
     ...(number ? [] : ['no number']),
     ...misplaced,
     ...(bar.wrongHeight === null ? [] : [`height ${bar.wrongHeight}`]),
+    ...(bar.offBase === null ? [] : [`base ${signed(bar.offBase)}`]),
     ...(bar.strength === 'greyed' ? ['grey'] : []),
   ];
   const value = Number.isNaN(bar.value) ? '?' : String(bar.value);
@@ -224,7 +231,7 @@ export const READ_VIEW_SOURCE = `(svg, roles) => (${readView.toString()})(svg, r
 function readView(svg: SVGSVGElement | SVGElement, roles: Record<string, string>, { paintShows: shows, drawingBox: boxIn }: DrawingHelpers): SortingView {
   const opacity = (element: Element) => {
     let value = 1;
-    for (let el: Element | null = element; el && el !== svg.parentElement; el = el.parentElement) {
+    for (let el: Element | null = element; el; el = el.parentElement) {
       const style = getComputedStyle(el);
       if (style.display === 'none' || style.visibility === 'hidden') return 0;
       value *= Number(style.opacity);
@@ -243,6 +250,9 @@ function readView(svg: SVGSVGElement | SVGElement, roles: Record<string, string>
   const shown = (element: Element | null): element is SVGTextElement => !!element && element.tagName === 'text' && drawn(element);
   const visibleRects = Array.from(svg.querySelectorAll('rect')).filter(drawn);
   const owned = new Set<Element | null>(visibleRects.map((rect) => rect.nextElementSibling));
+  const heightOf = (value: number) => Math.sqrt(Math.abs(value) * 90) * 2.2;
+  const tallest = Math.max(0, ...visibleRects.map((rect) => heightOf(Number(rect.nextElementSibling?.textContent)) || 0));
+  const secondBase = 220 + Math.ceil(tallest + 42);
   const bars = visibleRects
     .map((rect) => {
       const box = boxOf(rect);
@@ -253,14 +263,18 @@ function readView(svg: SVGSVGElement | SVGElement, roles: Record<string, string>
       // Today's build centres the number across the bar, 10 below its base.
       const dx = numberBox ? numberBox.cx - box.cx : 0;
       const dy = numberBox ? numberBox.cy - (box.bottom + 10) : 0;
+      // The top row rests on y = 220 and merge sort's second row on secondBase: the nearer one is the bar's row.
+      const row = Math.abs(box.bottom - secondBase) < Math.abs(box.bottom - 220) ? ('second' as const) : ('top' as const);
+      const offBase = box.bottom - (row === 'second' ? secondBase : 220);
       return {
         value,
         slot: Math.round((box.left - 70) / 60),
-        row: box.bottom > 221 ? ('second' as const) : ('top' as const),
+        row,
         colour: role(getComputedStyle(rect).fill),
         label: label ? role(getComputedStyle(label).fill) : '(no number)',
         number: numberBox ? { ...placeOf(numberBox), under: Math.abs(dx) <= 1 && Math.abs(dy) <= 1, dx: Math.round(dx), dy: Math.round(dy) } : null,
-        wrongHeight: Number.isNaN(value) || Math.abs(height - Math.sqrt(Math.abs(value) * 90) * 2.2) <= 0.5 ? null : Math.round(height),
+        offBase: Math.abs(offBase) <= 1 ? null : Math.round(offBase),
+        wrongHeight: Number.isNaN(value) || Math.abs(height - heightOf(value)) <= 0.5 ? null : Math.round(height),
         strength: opacity(rect) < 0.9 ? ('greyed' as const) : ('full' as const),
       };
     })

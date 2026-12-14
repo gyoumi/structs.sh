@@ -115,7 +115,8 @@ export class SortingDrawing {
           for (const button of Array.from(bar.querySelectorAll('button'))) {
             const name = (button.getAttribute('aria-label') ?? button.textContent ?? '').trim();
             const box = button.getBoundingClientRect();
-            if ((name === 'Play' || name === 'Pause' || name === 'Replay') && (box.width > 0 || box.height > 0)) return name;
+            const seen = (box.width > 0 || box.height > 0) && button.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+            if ((name === 'Play' || name === 'Pause' || name === 'Replay') && seen) return name;
           }
           return '(no play button)';
         };
@@ -167,6 +168,7 @@ export class SortingDrawing {
               ...(one.number ? [] : ['its number is hidden']),
               ...(one.number && !one.number.under ? [`its number is at ${one.number.row} ${one.number.slot}, ${one.number.dx} across and ${one.number.dy} down from its spot`] : []),
               ...(one.wrongHeight === null ? [] : [`${one.wrongHeight} high, not the height of ${one.value}`]),
+              ...(one.offBase === null ? [] : [`its base is ${one.offBase} down from its row's base`]),
               ...((taken.get(`${one.row} ${one.slot}`) ?? 0) > 1 ? ['another bar is in the same place'] : []),
             ];
             return what.length ? [`bar ${describeOne(one)} at ${one.row} ${one.slot}: ${what.join(', ')}`] : [];
