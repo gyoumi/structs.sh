@@ -252,8 +252,9 @@ export const READ_VIEW_SOURCE = `(svg, roles) => (${readView.toString()})(svg, r
 
 /** Runs inside the page (through READ_VIEW_SOURCE): the visible bars, numbers and pointers of the sorting drawing `svg`. */
 function readView(svg: SVGSVGElement | SVGElement, roles: Record<string, string>, { paintShows: shows, drawingBox: boxIn }: DrawingHelpers): SortingView {
+  // How strongly a shape shows: its own fill-opacity times the opacity of it and every ancestor.
   const opacity = (element: Element) => {
-    let value = 1;
+    let value = Number(getComputedStyle(element).fillOpacity);
     for (let el: Element | null = element; el; el = el.parentElement) {
       const style = getComputedStyle(el);
       if (style.display === 'none' || style.visibility === 'hidden') return 0;
