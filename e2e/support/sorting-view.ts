@@ -6,7 +6,8 @@
  * with the app's sortBarScale, measured from today's build), with its number centred 10 below that; merge
  * sort's second row is lower. A pointer is a <polygon> centred under the place it points at, its top at
  * y = 245. Bars, numbers and pointers drawn at opacity 0, with fill-opacity 0, with no fill, or with a fill
- * whose alpha is 0 are hidden and left out. SortingDrawing (sorting-drawing.ts) runs it on the page.
+ * whose alpha is 0 are hidden and left out, and so is a number with no size. SortingDrawing (sorting-drawing.ts)
+ * runs it on the page.
  */
 
 /**
@@ -260,7 +261,12 @@ function readView(svg: SVGSVGElement | SVGElement, roles: Record<string, string>
     slot: Math.round((centre.cx - 95) / 60),
     row: centre.cy < 225 ? ('above' as const) : centre.cy <= 235 ? ('top' as const) : ('second' as const),
   });
-  const shown = (element: Element | null): element is SVGTextElement => !!element && element.tagName === 'text' && drawn(element);
+  // A number shows when it is drawn and has some size: one shrunk to nothing is as good as hidden.
+  const sized = (element: SVGGraphicsElement) => {
+    const box = boxOf(element);
+    return box.right - box.left > 0 && box.bottom - box.top > 0;
+  };
+  const shown = (element: Element | null): element is SVGTextElement => !!element && element.tagName === 'text' && drawn(element) && sized(element as SVGTextElement);
   const visibleRects = Array.from(svg.querySelectorAll('rect')).filter(drawn);
   const owned = new Set<Element | null>(visibleRects.map((rect) => rect.nextElementSibling));
   const heightOf = (value: number) => Math.sqrt(Math.abs(value) * 90) * 2.2;
