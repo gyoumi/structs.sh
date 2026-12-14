@@ -86,6 +86,12 @@ export interface SortingBar {
   shape: string | null;
   /** `greyed` when the bar is faded out, as quick sort does to the bars outside the range it works on. */
   strength: 'full' | 'greyed';
+  /**
+   * The bar's and its number's opacity, as `opacity <bar>/<number>`, when they aren't today's: 1 and 1, or
+   * for a greyed bar 0.28 and 0.78 (quick sort's DIMMED_BAR_OPACITY and DIMMED_LABEL_OPACITY), each to within
+   * 0.02; otherwise null.
+   */
+  fade: string | null;
 }
 
 /** A number drawn with no visible bar of its own. */
@@ -105,7 +111,8 @@ export interface SortingPointer {
   moved: number | null;
   /**
    * The pointer's size and centre when either isn't where today's build draws them (10 wide and 15 high,
-   * centred at 95 + 60 × place, each to within 1 unit), as `size <w>x<h>` and `across <±n>`; otherwise null.
+   * centred at 95 + 60 × place, each to within 1 unit), as `size <w>x<h>` and `across <±n>`, and its opacity
+   * as `opacity <o>` when it isn't 1 (to within 0.02); otherwise null.
    */
   shape: string | null;
 }
@@ -126,7 +133,8 @@ export interface SortingView {
  * `number <row> <place>`, where the number is: `10[accent number top 0]`; one whose number is in its own
  * place but not where today's build puts it, `number moved <across>,<down>`: `10[number moved 0,+4]`. A bar
  * whose height doesn't match its value is marked `height <drawn height>`: `30[height 0]`; one off its row's
- * base, `base <±n>`; one not 50 wide or not at its place across, `width <w>` and `across <±n>`. A number with no
+ * base, `base <±n>`; one not 50 wide or not at its place across, `width <w>` and `across <±n>`; one whose
+ * bar or number isn't at today's opacity, `opacity <bar>/<number>`. A number with no
  * visible bar is `(<value>)` in its row, with its colour and `above` when it sits higher than the top row's
  * numbers. A bar with no number element at all is `?[no number]`.
  * `below` is merge sort's second row ('' when nothing is there). `pointers` is `<colour>@<place>` in drawing order,
@@ -153,6 +161,7 @@ export const describeBar = (bar: SortingBar): string => {
     ...(bar.offBase === null ? [] : [`base ${signed(bar.offBase)}`]),
     ...(bar.shape === null ? [] : [bar.shape]),
     ...(bar.strength === 'greyed' ? ['grey'] : []),
+    ...(bar.fade === null ? [] : [bar.fade]),
   ];
   const value = Number.isNaN(bar.value) ? '?' : String(bar.value);
   return marks.length ? `${value}[${marks.join(' ')}]` : value;
@@ -278,6 +287,12 @@ function readView(svg: SVGSVGElement | SVGElement, roles: Record<string, string>
     ];
     return marks.length ? marks.join(' ') : null;
   };
+  // Today's opacities: a bar and its number at 1, or quick sort's greyed bar at 0.28 with its number at 0.78.
+  const fadeMark = (bar: number, number: number | null): string | null => {
+    const [wantBar, wantNumber] = bar < 0.9 ? [0.28, 0.78] : [1, 1];
+    const off = Math.abs(bar - wantBar) > 0.02 || (number !== null && Math.abs(number - wantNumber) > 0.02);
+    return off ? `opacity ${bar.toFixed(2)}/${number === null ? '-' : number.toFixed(2)}` : null;
+  };
   const tallest = Math.max(0, ...visibleRects.map((rect) => heightOf(Number(rect.nextElementSibling?.textContent)) || 0));
   const secondBase = 220 + Math.ceil(tallest + 42);
   const bars = visibleRects
@@ -305,6 +320,7 @@ function readView(svg: SVGSVGElement | SVGElement, roles: Record<string, string>
         shape: shapeMarks([[box.right - box.left, 50]], box.left - (70 + 60 * slot)),
         wrongHeight: Number.isNaN(value) || Math.abs(height - heightOf(value)) <= 0.5 ? null : Math.round(height),
         strength: opacity(rect) < 0.9 ? ('greyed' as const) : ('full' as const),
+        fade: fadeMark(opacity(rect), numberBox && label ? opacity(label) : null),
       };
     })
     .sort((a, b) => a.slot - b.slot || a.row.localeCompare(b.row));
@@ -319,7 +335,9 @@ function readView(svg: SVGSVGElement | SVGElement, roles: Record<string, string>
       // Today's build draws each pointer's top at y = 245, under the numbers (which end at about 239).
       const moved = Math.round(box.top - 245);
       const slot = placeOf(box).slot;
-      const shape = shapeMarks([[box.right - box.left, 10], [box.bottom - box.top, 15]], box.cx - (95 + 60 * slot));
+      const geometry = shapeMarks([[box.right - box.left, 10], [box.bottom - box.top, 15]], box.cx - (95 + 60 * slot));
+      const faded = Math.abs(opacity(pointer) - 1) > 0.02 ? `opacity ${opacity(pointer).toFixed(2)}` : null;
+      const shape = [geometry, faded].filter((mark) => mark !== null).join(' ') || null;
       return { colour: role(getComputedStyle(pointer).fill), slot, moved: Math.abs(box.top - 245) <= 1 ? null : moved, shape };
     });
   return { bars, loose, pointers };

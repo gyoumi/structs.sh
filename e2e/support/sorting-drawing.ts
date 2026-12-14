@@ -170,6 +170,7 @@ export class SortingDrawing {
               ...(one.wrongHeight === null ? [] : [`${one.wrongHeight} high, not the height of ${one.value}`]),
               ...(one.offBase === null ? [] : [`its base is ${one.offBase} down from its row's base`]),
               ...(one.shape === null ? [] : [`not today's width or place across (${one.shape})`]),
+              ...(one.fade === null ? [] : [`not today's opacity (${one.fade}, bar/number)`]),
               ...((taken.get(`${one.row} ${one.slot}`) ?? 0) > 1 ? ['another bar is in the same place'] : []),
             ];
             return what.length ? [`bar ${describeOne(one)} at ${one.row} ${one.slot}: ${what.join(', ')}`] : [];
