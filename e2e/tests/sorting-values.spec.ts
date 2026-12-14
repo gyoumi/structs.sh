@@ -6,7 +6,7 @@ import { describeRun, SortingPage, sortingRecording } from '../support/sorting-r
  * Adding and removing values on the sorting visualiser, and sorting again. Add values and Remove values
  * take no steps: the readout stays at "No steps yet". Each check reads the narration, the playback, the
  * values left to right and the drawing in one poll. The drawing is `describeView`'s notation (see
- * `DescribedView` in e2e/support/sorting-drawing.ts): every value as a plain bar with its own number under it,
+ * `DescribedView` in e2e/support/sorting-view.ts): every value as a plain bar with its own number under it,
  * left to right, so a bar left without its number, a number left without its bar or moved off its spot under
  * its bar, and a bar not the height of its value, shows. Read from today's build.
  */

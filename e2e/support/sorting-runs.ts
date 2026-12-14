@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { SortingDrawing, type DescribedView, type SortingStep } from './sorting-drawing';
+import { SortingDrawing, type SortingStep } from './sorting-drawing';
+import type { DescribedView } from './sorting-view';
 import { StagePlayback } from './stage-playback';
 import { operationLabels } from './topics';
 import type { DetailedVisualiserPage } from './visualiser-details';
@@ -72,18 +73,22 @@ export class SortingPage {
   }
 
   /**
-   * Waits until the run has ended and reads the values in the same poll, so values drawn for one frame
-   * mid-run can't pass: Replay offered at `Step <steps> of <steps>`, or Play and "No steps yet" when `steps` is 0.
+   * Waits until the run has ended and reads the values and the drawing in the same poll, so values drawn for one
+   * frame mid-run can't pass: Replay offered at `Step <steps> of <steps>`, or Play and "No steps yet" when `steps`
+   * is 0, and the drawing every one of `values` as a plain bar at full strength, in order, each with its own number
+   * where today's build puts it and the height of its value, and no pointers (`describeView`'s notation). Every
+   * sort ends that way in today's build, a run with no steps included.
    */
   async expectEnded(steps: number, values: number[], message: string, timeout = 60_000): Promise<void> {
     const end = steps === 0 ? { button: 'Play', step: 'No steps yet' } : { button: 'Replay', step: `Step ${steps} of ${steps}` };
+    const drawing: DescribedView = { top: values.join(' '), below: '', pointers: '' };
     await expect
-      .poll(async () => ({ ...(await this.playback.state(message)), values: await this.visualiser.values() }), {
-        message: `${message} (play button, step readout, and the values left to right)`,
+      .poll(async () => ({ ...(await this.playback.state(message)), values: await this.visualiser.values(), drawing: await this.drawing.describedNow() }), {
+        message: `${message} (play button, step readout, the values left to right, and the drawing: plain bars in order, each with its own number, no pointers)`,
         timeout,
         intervals: [100],
       })
-      .toEqual({ ...end, values });
+      .toEqual({ ...end, values, drawing });
   }
 
   /**

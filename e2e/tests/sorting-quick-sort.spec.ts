@@ -1,6 +1,7 @@
 import { test, expect } from '../support/visualiser-test';
 import { WIDE } from '../support/stage-playback';
-import { describeView, type SortingStep } from '../support/sorting-drawing';
+import type { SortingStep } from '../support/sorting-drawing';
+import { describeView } from '../support/sorting-view';
 import { describeRun, SortingPage } from '../support/sorting-runs';
 
 /**

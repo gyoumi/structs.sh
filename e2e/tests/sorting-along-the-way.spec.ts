@@ -1,6 +1,7 @@
 import { test, expect } from '../support/visualiser-test';
 import { WIDE } from '../support/stage-playback';
-import { describeView, type SortingStep } from '../support/sorting-drawing';
+import type { SortingStep } from '../support/sorting-drawing';
+import { describeView } from '../support/sorting-view';
 import { describeRun, SortingPage, type Sort } from '../support/sorting-runs';
 import type { DetailedVisualiserPage } from '../support/visualiser-details';
 import type { Page } from '@playwright/test';
@@ -10,7 +11,7 @@ import type { Page } from '@playwright/test';
  * (named after the canvas theme's tokens: plain, accent, compare, pointer, danger), where it stands, and
  * which places the pointers sit under. A row reads left to right; `30[accent]` is a bar lit in the accent
  * colour, `·` an empty place, `grey` a faded bar, and `label plain` a number drawn plain under a lit bar
- * (see `DescribedView` in e2e/support/sorting-drawing.ts). Every step was read from today's build at 5×,
+ * (see `DescribedView` in e2e/support/sorting-view.ts). Every step was read from today's build at 5×,
  * stepping with Next step from the start.
  */
 
@@ -89,7 +90,9 @@ test.describe('what each sort shows along the way', () => {
       [11, { line: 3, ...row('10[accent] 30[accent] 40[accent] 20') }, '40 is marked sorted'],
       [15, { line: 8, ...row('10[accent] 30[accent] 20[compare] 40[accent]') }, '20 moves left past 40'],
       [18, { line: 8, ...row('10[accent] 20[compare] 30[accent] 40[accent]') }, '20 moves left past 30'],
-      [21, { line: 7, ...row('10[accent] 20[compare] 30[accent] 40[accent]') }, '10 is not larger than 20, so 20 stops'],
+      [19, { line: 5, ...row('10[compare] 20[compare] 30[accent] 40[accent]') }, 'the bar before 20, the sorted 10, is lit to compare'],
+      [20, { line: 6, ...row('10[compare] 20[compare] 30[accent] 40[accent]') }, 'compares 20 with 10'],
+      [21, { line: 7, ...row('10[accent] 20[compare] 30[accent] 40[accent]') }, '10 is not larger than 20, so 20 stops; quirk: 10 turns sorted here, a step before 20 does'],
       [22, { line: 3, ...row('10[accent] 20[accent] 30[accent] 40[accent]') }, '20 is marked sorted'],
       [23, { line: 11, ...row('10 20 30 40') }, 'the sort ends and every bar goes back to plain'],
     ];
