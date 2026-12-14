@@ -78,6 +78,11 @@ export interface SortingBar {
    * height plus 42, rounded up (mergeSort in client/src/visualiser-src/sorting-visualiser/algorithms/merge.ts).
    */
   offBase: number | null;
+  /**
+   * The bar's width and left edge when either isn't where today's build draws them (50 wide, left edge at
+   * 70 + 60 × place, each to within 1 unit), as `width <w>` and `across <±n>`; otherwise null.
+   */
+  shape: string | null;
   /** `greyed` when the bar is faded out, as quick sort does to the bars outside the range it works on. */
   strength: 'full' | 'greyed';
 }
@@ -97,6 +102,11 @@ export interface SortingPointer {
    * the top row's number centres (245 in the drawing, measured on quick sort). null when it is there, to within 1 unit.
    */
   moved: number | null;
+  /**
+   * The pointer's size and centre when either isn't where today's build draws them (10 wide and 15 high,
+   * centred at 95 + 60 × place, each to within 1 unit), as `size <w>x<h>` and `across <±n>`; otherwise null.
+   */
+  shape: string | null;
 }
 
 export interface SortingView {
@@ -114,11 +124,13 @@ export interface SortingView {
  * A bar whose number is hidden is marked `no number`. One whose number is in another place is marked
  * `number <row> <place>`, where the number is: `10[accent number top 0]`; one whose number is in its own
  * place but not where today's build puts it, `number moved <across>,<down>`: `10[number moved 0,+4]`. A bar
- * whose height doesn't match its value is marked `height <drawn height>`: `30[height 0]`. A number with no
+ * whose height doesn't match its value is marked `height <drawn height>`: `30[height 0]`; one off its row's
+ * base, `base <±n>`; one not 50 wide or not at its place across, `width <w>` and `across <±n>`. A number with no
  * visible bar is `(<value>)` in its row, with its colour and `above` when it sits higher than the top row's
  * numbers. A bar with no number element at all is `?[no number]`.
  * `below` is merge sort's second row ('' when nothing is there). `pointers` is `<colour>@<place>` in drawing order,
- * with `[moved <down>]` after a pointer not at today's height under the numbers: `pointer@2[moved -20]` is 20 too high.
+ * with `[moved <down>]` after a pointer not at today's height under the numbers: `pointer@2[moved -20]` is 20 too high,
+ * and `size <w>x<h>` or `across <±n>` for one not 10 by 15 or not centred under its place: `pointer@2[size 10x0]`.
  */
 export interface DescribedView {
   top: string;
@@ -138,6 +150,7 @@ export const describeBar = (bar: SortingBar): string => {
     ...misplaced,
     ...(bar.wrongHeight === null ? [] : [`height ${bar.wrongHeight}`]),
     ...(bar.offBase === null ? [] : [`base ${signed(bar.offBase)}`]),
+    ...(bar.shape === null ? [] : [bar.shape]),
     ...(bar.strength === 'greyed' ? ['grey'] : []),
   ];
   const value = Number.isNaN(bar.value) ? '?' : String(bar.value);
@@ -150,7 +163,7 @@ export const describeLoose = (number: LooseNumber): string =>
 
 /** Runs in Node and, added by stepToTheEnd, inside the page, so it uses nothing outside itself. */
 export const describePointer = (pointer: SortingPointer): string =>
-  `${pointer.colour}@${pointer.slot}${pointer.moved === null ? '' : `[moved ${pointer.moved > 0 ? '+' : ''}${pointer.moved}]`}`;
+  `${pointer.colour}@${pointer.slot}${pointer.moved === null && pointer.shape === null ? '' : `[${[...(pointer.moved === null ? [] : [`moved ${pointer.moved > 0 ? '+' : ''}${pointer.moved}`]), ...(pointer.shape === null ? [] : [pointer.shape])].join(' ')}]`}`;
 
 const describeRow = (cells: { slot: number; text: string }[], places: number): string => {
   const at = new Map<number, string[]>();
@@ -251,6 +264,14 @@ function readView(svg: SVGSVGElement | SVGElement, roles: Record<string, string>
   const visibleRects = Array.from(svg.querySelectorAll('rect')).filter(drawn);
   const owned = new Set<Element | null>(visibleRects.map((rect) => rect.nextElementSibling));
   const heightOf = (value: number) => Math.sqrt(Math.abs(value) * 90) * 2.2;
+  // Marks for a shape's size and place across that differ from today's by more than 1 unit, or null.
+  const shapeMarks = (size: [number, number][], across: number): string | null => {
+    const marks = [
+      ...(size.some(([got, want]) => Math.abs(got - want) > 1) ? [size.length === 1 ? `width ${Math.round(size[0][0])}` : `size ${size.map(([got]) => Math.round(got)).join('x')}`] : []),
+      ...(Math.abs(across) > 1 ? [`across ${across > 0 ? '+' : ''}${Math.round(across)}`] : []),
+    ];
+    return marks.length ? marks.join(' ') : null;
+  };
   const tallest = Math.max(0, ...visibleRects.map((rect) => heightOf(Number(rect.nextElementSibling?.textContent)) || 0));
   const secondBase = 220 + Math.ceil(tallest + 42);
   const bars = visibleRects
@@ -266,14 +287,16 @@ function readView(svg: SVGSVGElement | SVGElement, roles: Record<string, string>
       // The top row rests on y = 220 and merge sort's second row on secondBase: the nearer one is the bar's row.
       const row = Math.abs(box.bottom - secondBase) < Math.abs(box.bottom - 220) ? ('second' as const) : ('top' as const);
       const offBase = box.bottom - (row === 'second' ? secondBase : 220);
+      const slot = Math.round((box.left - 70) / 60);
       return {
         value,
-        slot: Math.round((box.left - 70) / 60),
+        slot,
         row,
         colour: role(getComputedStyle(rect).fill),
         label: label ? role(getComputedStyle(label).fill) : '(no number)',
         number: numberBox ? { ...placeOf(numberBox), under: Math.abs(dx) <= 1 && Math.abs(dy) <= 1, dx: Math.round(dx), dy: Math.round(dy) } : null,
         offBase: Math.abs(offBase) <= 1 ? null : Math.round(offBase),
+        shape: shapeMarks([[box.right - box.left, 50]], box.left - (70 + 60 * slot)),
         wrongHeight: Number.isNaN(value) || Math.abs(height - heightOf(value)) <= 0.5 ? null : Math.round(height),
         strength: opacity(rect) < 0.9 ? ('greyed' as const) : ('full' as const),
       };
@@ -289,7 +312,9 @@ function readView(svg: SVGSVGElement | SVGElement, roles: Record<string, string>
       const box = boxOf(pointer);
       // Today's build draws each pointer's top at y = 245, under the numbers (which end at about 239).
       const moved = Math.round(box.top - 245);
-      return { colour: role(getComputedStyle(pointer).fill), slot: placeOf(box).slot, moved: Math.abs(box.top - 245) <= 1 ? null : moved };
+      const slot = placeOf(box).slot;
+      const shape = shapeMarks([[box.right - box.left, 10], [box.bottom - box.top, 15]], box.cx - (95 + 60 * slot));
+      return { colour: role(getComputedStyle(pointer).fill), slot, moved: Math.abs(box.top - 245) <= 1 ? null : moved, shape };
     });
   return { bars, loose, pointers };
 }

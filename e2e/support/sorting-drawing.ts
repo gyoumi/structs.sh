@@ -169,12 +169,13 @@ export class SortingDrawing {
               ...(one.number && !one.number.under ? [`its number is at ${one.number.row} ${one.number.slot}, ${one.number.dx} across and ${one.number.dy} down from its spot`] : []),
               ...(one.wrongHeight === null ? [] : [`${one.wrongHeight} high, not the height of ${one.value}`]),
               ...(one.offBase === null ? [] : [`its base is ${one.offBase} down from its row's base`]),
+              ...(one.shape === null ? [] : [`not today's width or place across (${one.shape})`]),
               ...((taken.get(`${one.row} ${one.slot}`) ?? 0) > 1 ? ['another bar is in the same place'] : []),
             ];
             return what.length ? [`bar ${describeOne(one)} at ${one.row} ${one.slot}: ${what.join(', ')}`] : [];
           });
           const loose = view.loose.map((number) => `number ${describeNumber(number)} at ${number.row} ${number.slot}: no bar of its own`);
-          const pointers = view.pointers.flatMap((one) => (one.moved === null ? [] : [`pointer ${describeArrow(one)}: its top is ${one.moved} down from today's spot under the numbers`]));
+          const pointers = view.pointers.flatMap((one) => (one.moved === null && one.shape === null ? [] : [`pointer ${describeArrow(one)}: not today's size or place under the numbers (moved is how far its top is below today's)`]));
           return { values: view.bars.map((one) => one.value).sort((a, b) => a - b), faults: [...faults, ...loose, ...pointers] };
         };
         const steps: SortingStep[] = [];
