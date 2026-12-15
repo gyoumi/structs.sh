@@ -146,7 +146,7 @@ describe('real operations animate mid-step rather than jumping and holding', () 
     });
   });
 
-  it('swap moves both nodes and both bars off their resting slots mid-step', () => {
+  it('swap keeps all nodes and bars visible while moving both swapped pairs between their endpoints', () => {
     withFrameClock(() => {
       const c = caseFor('max', 'insert', 'sifts to the root');
       const { producer, stops } = runCase(c);
@@ -162,6 +162,15 @@ describe('real operations animate mid-step rather than jumping and holding', () 
       const barXs = all('rect')
         .filter((r) => inBars(r) && isVisible(r))
         .map((r) => rectBox(r).x);
+      const count = stops[idx].items.length;
+      expect(
+        circles.length,
+        `${c.name} at 40% of swap(${step.parent}, ${step.child}): all ${count} circles should stay visible mid-step`
+      ).toBe(count);
+      expect(
+        barXs.length,
+        `${c.name} at 40% of swap(${step.parent}, ${step.child}): all ${count} bars should stay visible mid-step`
+      ).toBe(count);
       [step.parent, step.child].forEach((slot) => {
         const restingCircle = treeSlot(slot);
         expect(
@@ -174,6 +183,29 @@ describe('real operations animate mid-step rather than jumping and holding', () 
           `${c.name} at 40% of swap(${step.parent}, ${step.child}): no visible bar should sit at resting x ${restingBarX} (slot ${slot}); bars ${show(barXs)}`
         ).toBe(false);
       });
+      const [parentSlot, childSlot] = [treeSlot(step.parent), treeSlot(step.child)];
+      const restingSlots = Array.from({ length: count }, (_, i) => treeSlot(i));
+      const movingCircles = circles.filter(
+        (p) =>
+          strictlyBetween(p.x, parentSlot.x, childSlot.x) &&
+          strictlyBetween(p.y, parentSlot.y, childSlot.y) &&
+          !restingSlots.some((slot) => near(p, slot))
+      );
+      expect(
+        movingCircles.length,
+        `${c.name} at 40% of swap(${step.parent}, ${step.child}): both swapped circles should be visible between ${pt(parentSlot)} and ${pt(childSlot)}; circles ${show(circles.map(pt))}`
+      ).toBe(2);
+      const [parentBarX, childBarX] = [getX(step.parent) + offset.x, getX(step.child) + offset.x];
+      const restingBarXs = Array.from({ length: count }, (_, i) => getX(i) + offset.x);
+      const movingBars = barXs.filter(
+        (x) =>
+          strictlyBetween(x, parentBarX, childBarX) &&
+          !restingBarXs.some((rx) => Math.abs(x - rx) < 0.5)
+      );
+      expect(
+        movingBars.length,
+        `${c.name} at 40% of swap(${step.parent}, ${step.child}): both swapped bars should be visible between x=${parentBarX} and x=${childBarX}; bars ${show(barXs)}`
+      ).toBe(2);
     });
   });
 
