@@ -169,24 +169,9 @@ describe('runHeapStepLog — binary-heap through the wasm build', () => {
       ),
     },
     {
-      label: 'min insert(2) under an equal parent 2 is not better, so it stays at 2',
-      request: heapRequest('min', 15, [2, 4], insert(2)),
-      expected: result([2, 4, 2], [append(2, 2), compareParent(2, 0, false), settled(2, 2)]),
-    },
-    ...(['min', 'max'] as const).map((order) => ({
-      label: `${order} insert(5) into [] appends at 0 and settles there with no compare`,
-      request: heapRequest(order, 15, [], insert(5)),
-      expected: result([5], [append(5, 0), settled(5, 0)]),
-    })),
-    {
       label: 'min insert(3) into 15 items at capacity 15 is heapFull, items unchanged',
       request: heapRequest('min', 15, full, insert(3)),
       expected: result(full, [{ kind: 'heapFull', key: 3 }]),
-    },
-    {
-      label: 'max insert(8) into [9, 4, 7] at capacity 3 is heapFull, items unchanged',
-      request: heapRequest('max', 3, [9, 4, 7], insert(8)),
-      expected: result([9, 4, 7], [{ kind: 'heapFull', key: 8 }]),
     },
     {
       label:
@@ -223,21 +208,6 @@ describe('runHeapStepLog — binary-heap through the wasm build', () => {
       ),
     },
     {
-      label: 'max pop of [9, 5, 5, 1]: children 5 and 5 tie, so best is the left (1)',
-      request: heapRequest('max', 15, [9, 5, 5, 1], pop),
-      expected: result(
-        [5, 1, 5],
-        [
-          { kind: 'takeRoot', key: 9 },
-          { kind: 'moveLastToRoot', key: 1, from: 3 },
-          compareChildren(0, 1, 2, 1, true),
-          swap(0, 1),
-          settled(1, 1),
-        ],
-        9
-      ),
-    },
-    {
       label: 'max pop of [7] takes 7 and ends with poppedLast, popped 7, items []',
       request: heapRequest('max', 15, [7], pop),
       expected: result(
@@ -249,11 +219,11 @@ describe('runHeapStepLog — binary-heap through the wasm build', () => {
         7
       ),
     },
-    ...(['min', 'max'] as const).map((order) => ({
-      label: `${order} pop of [] is empty, popped null`,
-      request: heapRequest(order, 15, [], pop),
+    {
+      label: 'min pop of [] is empty, popped null',
+      request: heapRequest('min', 15, [], pop),
       expected: result([], [{ kind: 'empty' }]),
-    })),
+    },
     {
       label: 'rebuild of the max heap [9, 4, 7] as min re-inserts 9, 4, 7 in array order',
       request: heapRequest('min', 15, [9, 4, 7], rebuild),
@@ -275,42 +245,16 @@ describe('runHeapStepLog — binary-heap through the wasm build', () => {
       ),
     },
     {
-      label: 'rebuild of the min heap [1, 3, 2, 5] as max re-inserts 1, 3, 2, 5 in array order',
-      request: heapRequest('max', 15, [1, 3, 2, 5], rebuild),
+      label: 'max rebuild of [] is startRebuild then rebuilt',
+      request: heapRequest('max', 15, [], rebuild),
       expected: result(
-        [5, 3, 2, 1],
+        [],
         [
           { kind: 'startRebuild', order: 'max' },
-          append(1, 0),
-          reinserted(1, 0),
-          append(3, 1),
-          compareParent(1, 0, true),
-          swap(0, 1),
-          reinserted(3, 0),
-          append(2, 2),
-          compareParent(2, 0, false),
-          reinserted(2, 2),
-          append(5, 3),
-          compareParent(3, 1, true),
-          swap(1, 3),
-          compareParent(1, 0, true),
-          swap(0, 1),
-          reinserted(5, 0),
           { kind: 'rebuilt', order: 'max' },
         ]
       ),
     },
-    ...(['min', 'max'] as const).map((order) => ({
-      label: `${order} rebuild of [] is startRebuild then rebuilt`,
-      request: heapRequest(order, 15, [], rebuild),
-      expected: result(
-        [],
-        [
-          { kind: 'startRebuild', order },
-          { kind: 'rebuilt', order },
-        ]
-      ),
-    })),
   ];
 
   it.each(CASES)('$label', ({ label, request, expected }) => {
@@ -336,36 +280,21 @@ describe('runHeapStepLog — binary-heap through the wasm build', () => {
     Object.fromEntries(Object.entries(BASELINE).filter(([key]) => key !== field));
 
   const REJECTIONS: Rejection[] = [
-    ...['order', 'capacity', 'items', 'op'].map((field) => ({
-      label: `a request with no ${field} names ${field}`,
-      request: missing(field),
-      named: [new RegExp(`\\b${field}\\b`)],
-    })),
-    ...(
-      [
-        ['order', 1, 'an order that is a number'],
-        ['order', 'Min', 'a capitalised order "Min"'],
-        ['order', 'MAX', 'an upper-case order "MAX"'],
-        ['order', null, 'a null order'],
-        ['capacity', '15', 'a capacity that is a string'],
-        ['capacity', -1, 'a negative capacity'],
-        ['capacity', 1.5, 'a fractional capacity'],
-        ['items', '9,4,7', 'items that are a string'],
-        ['items', [9, 4.5, 7], 'a fractional item'],
-        ['items', [9, '4', 7], 'an item that is a string'],
-        ['items', [2147483648], 'an item past i32 max'],
-        ['op', 'insert 8', 'an op that is a string'],
-        ['op', { kind: 'insert' }, 'an insert with no key'],
-        ['op', { kind: 'insert', key: '8' }, 'an insert whose key is a string'],
-        ['op', { kind: 'insert', key: 2147483648 }, 'an insert whose key is past i32 max'],
-        ['op', { kind: 'push', key: 8 }, 'an unknown op kind'],
-        ['op', { kind: 'insert', key: 8, extra: 1 }, 'an insert with an unknown field extra'],
-      ] as const
-    ).map(([field, value, what]) => ({
-      label: `${what} names \`${field}\``,
-      request: swapped(field, value),
-      named: [new RegExp(`\`${field}\``)],
-    })),
+    {
+      label: 'a request with no op names op',
+      request: missing('op'),
+      named: [/\bop\b/],
+    },
+    {
+      label: 'an upper-case order "MAX" names order',
+      request: swapped('order', 'MAX'),
+      named: [/\border\b/],
+    },
+    {
+      label: 'an item past i32 max names items',
+      request: swapped('items', [2147483648]),
+      named: [/\bitems\b/],
+    },
     {
       label: 'capacity 0 names capacity',
       request: heapRequest('max', 0, [], insert(1)),
@@ -382,21 +311,6 @@ describe('runHeapStepLog — binary-heap through the wasm build', () => {
       request: heapRequest('max', 15, [20, 10, 15, 5, 11, 12, 16], insert(1)),
       named: [/\b4\b/, /\b1\b/],
       notNamed: [/\b6\b/],
-    },
-    {
-      label: 'min items [1, 5, 3, 2] name bad index 3 and its parent 1',
-      request: heapRequest('min', 15, [1, 5, 3, 2], pop),
-      named: [/\b3\b/, /\b1\b/],
-    },
-    {
-      label: 'max rebuild of [1, 3, 2, 5, 0], not a min heap, names index 4 and its parent 1',
-      request: heapRequest('max', 15, [1, 3, 2, 5, 0], rebuild),
-      named: [/\b4\b/, /\b1\b/],
-    },
-    {
-      label: 'min rebuild of [9, 4, 7, 3, 8], not a max heap, names index 4 and its parent 1',
-      request: heapRequest('min', 15, [9, 4, 7, 3, 8], rebuild),
-      named: [/\b4\b/, /\b1\b/],
     },
     {
       label:

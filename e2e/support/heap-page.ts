@@ -233,17 +233,41 @@ export class HeapPage {
 
   /** Presses Next step, waits for that step to finish, and returns what the page shows. */
   async nextStep(context: string): Promise<HeapPageState> {
-    await this.pressAndSettle(() => this.transport.stepForward(), 'Next step', context);
+    await this.pressAndWaitForMove(() => this.transport.stepForward(), 'Next step', context);
     return this.settled(`${context}, after Next step`);
+  }
+
+  /** Presses Next step `count` times, waiting for each step to finish, and returns what the last step shows. */
+  async advanceSteps(count: number, context: string): Promise<HeapPageState> {
+    if (!Number.isInteger(count) || count < 1) {
+      throw new Error(`${context}: advanceSteps requires a positive integer count, got ${count}`);
+    }
+    let state = await this.nextStep(context);
+    for (let i = 1; i < count; i += 1) {
+      state = await this.nextStep(`${context}, Next step${i === 1 ? '' : ` x${i}`}`);
+    }
+    return state;
   }
 
   /** Presses Previous step, waits for the drawing to settle, and returns what the page shows. */
   async previousStep(context: string): Promise<HeapPageState> {
-    await this.pressAndSettle(() => this.transport.stepBack(), 'Previous step', context);
+    await this.pressAndWaitForMove(() => this.transport.stepBack(), 'Previous step', context);
     return this.settled(`${context}, after Previous step`);
   }
 
-  private async pressAndSettle(press: () => Promise<void>, name: string, context: string): Promise<void> {
+  /** Presses Play, waits for progress to reach 100%, and returns what the settled page shows. */
+  async playToEnd(context: string, timeout = 30_000): Promise<HeapPageState> {
+    await this.transport.play();
+    await expect
+      .poll(() => this.transport.roundedProgress(context), {
+        timeout,
+        message: `${context}: Animation progress should reach 100`,
+      })
+      .toBe(100);
+    return this.settled(`${context}, played to the end`);
+  }
+
+  private async pressAndWaitForMove(press: () => Promise<void>, name: string, context: string): Promise<void> {
     const before = await this.transport.progress(context);
     await press();
     await expect

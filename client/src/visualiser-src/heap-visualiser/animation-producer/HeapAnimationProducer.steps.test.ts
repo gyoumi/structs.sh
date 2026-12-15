@@ -202,6 +202,18 @@ describe('each method adds to the current sequence only', () => {
 });
 
 describe('runner durations', () => {
+  const fadeParts = (count: number) =>
+    Array.from({ length: count }, (_, i) => [
+      `node ${i} circle`,
+      `node ${i} label`,
+      `node ${i} left edge`,
+      `node ${i} right edge`,
+      `node ${i} left arrowhead`,
+      `node ${i} right arrowhead`,
+      `bar ${i} rect`,
+      `bar ${i} value number`,
+      `index label ${i}`,
+    ]).flat();
   const durationCase = (
     what: string,
     start: number[],
@@ -244,8 +256,8 @@ describe('runner durations', () => {
       'index label 6',
       '[data-heap-bars] group',
     ]),
-    durationCase('removeOnlyKey on [42]', [42], (p, s) => p.removeOnlyKey(s), []),
-    durationCase('clearScene on SEVEN', SEVEN, (p, s) => p.clearScene(s), []),
+    durationCase('removeOnlyKey on [42]', [42], (p, s) => p.removeOnlyKey(s), fadeParts(1)),
+    durationCase('clearScene on SEVEN', SEVEN, (p, s) => p.clearScene(s), fadeParts(7)),
   ])('$what: every runner lasts 400 ms', ({ what, start, run, animatedParts }) => {
     const scene = drawHeap(start);
     const before = sceneNames(scene);

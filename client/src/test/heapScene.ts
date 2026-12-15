@@ -1,25 +1,21 @@
 import { Matrix, Point, SVG } from '@svgdotjs/svg.js';
-import { afterEach, beforeAll, beforeEach } from 'vitest';
+import { afterEach, beforeEach } from 'vitest';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import type GenericGraphicalTreeNode from '@/visualiser-src/common/GenericGraphicalTreeNode';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { actualNodeDiameter } from '@/visualiser-src/common/constants';
 import { getPointerStartEndCoordinates } from '@/visualiser-src/common/helpers';
 import type GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
-import { boxWidth, textCy } from '@/visualiser-src/sorting-visualiser/util/constants';
+import { textCy } from '@/visualiser-src/sorting-visualiser/util/constants';
 import { getBarHeight, getCx, getX, getY } from '@/visualiser-src/sorting-visualiser/util/helpers';
 import { barsOffset, treeSlot } from '@/visualiser-src/heap-visualiser/util/layout';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import { canvasElement, resetCanvases } from './hashTableVisualiser';
 
 export const show = (value: unknown) => JSON.stringify(value);
-export const ONE = [42];
 export const SEVEN = [70, 50, 60, 10, 40, 30, 20];
 export const FIFTEEN = [99, 90, 80, 70, 60, 50, 40, 30, 20, 10, 9, 8, 7, 6, 5];
 export const THEMES = ['light', 'dark'] as const;
-/** svg.js 3's default easing, '>' (defaults.timeline.ease), at linear progress f. */
-export const defaultEase = (f: number) => Math.sin((f * Math.PI) / 2);
-export const CONTROLLER_LEAD_MS = 25;
 /** jsdom measures no text, so a one- or two-character label is taken as this far around its anchor. */
 export const TEXT_HALF = 8;
 export const NODE_RADIUS = actualNodeDiameter / 2;
@@ -49,7 +45,6 @@ const stubLayout = () => {
 
 /** Fresh canvases in the light theme before each test, the default theme after. */
 export const setUpHeapEnvironment = () => {
-  beforeAll(stubLayout);
   beforeEach(() => {
     stubLayout();
     setCanvasTheme(canvasThemes.light);
@@ -107,7 +102,7 @@ const pagePoint = (el: Element, x: number, y: number) => {
 
 export const circleCentre = (el: Element) => pagePoint(el, num(el, 'cx'), num(el, 'cy'));
 export const textAnchor = (el: Element) => pagePoint(el, num(el, 'x'), num(el, 'y'));
-const lineEnds = (el: Element) => ({
+export const lineEnds = (el: Element) => ({
   from: pagePoint(el, num(el, 'x1'), num(el, 'y1')),
   to: pagePoint(el, num(el, 'x2'), num(el, 'y2')),
 });
@@ -360,22 +355,6 @@ export const contains = (outer: DrawingBounds | null | undefined, inner: Drawing
   inner.x + inner.width <= outer.x + outer.width + 0.5 &&
   inner.y + inner.height <= outer.y + outer.height + 0.5;
 
-export const barBoxes = (
-  i: number,
-  key: number,
-  offset: { x: number; y: number },
-  labelY: number
-): Record<string, DrawingBounds> => ({
-  [`bar ${i} (key ${key}) rect`]: {
-    x: getX(i) + offset.x,
-    y: getY(key) + offset.y,
-    width: boxWidth,
-    height: getBarHeight(key),
-  },
-  [`bar ${i} value number`]: pointBox({ x: getCx(i) + offset.x, y: textCy + offset.y }, TEXT_HALF),
-  [`index label ${i}`]: pointBox({ x: getCx(i) + offset.x, y: labelY + offset.y }, TEXT_HALF),
-});
-
 export const outsideProblems = (
   what: string,
   outer: DrawingBounds | null | undefined,
@@ -384,37 +363,3 @@ export const outsideProblems = (
   Object.entries(boxes)
     .filter(([, box]) => !contains(outer, box))
     .map(([name, box]) => `${what} ${boxText(outer)} does not contain ${name} ${boxText(box)}`);
-
-export const drawnBoxes = (): Record<string, DrawingBounds> => {
-  const boxes: Record<string, DrawingBounds> = {};
-  all('circle')
-    .filter(isVisible)
-    .forEach((c) => {
-      boxes[`circle at ${pt(circleCentre(c))}`] = pointBox(circleCentre(c), NODE_RADIUS);
-    });
-  all('rect')
-    .filter(isVisible)
-    .forEach((r) => {
-      boxes[`rect ${boxText(rectBox(r))}`] = rectBox(r);
-    });
-  all('text')
-    .filter(isVisible)
-    .forEach((t) => {
-      boxes[`text "${t.textContent}" at ${pt(textAnchor(t))}`] = pointBox(textAnchor(t), TEXT_HALF);
-    });
-  all('line')
-    .filter(isVisible)
-    .forEach((l) => {
-      const { from, to } = lineEnds(l);
-      boxes[`edge ${lineText(l)}`] = {
-        x: Math.min(from.x, to.x),
-        y: Math.min(from.y, to.y),
-        width: Math.abs(from.x - to.x),
-        height: Math.abs(from.y - to.y),
-      };
-    });
-  return boxes;
-};
-
-export const drawnIndexLabelY = (scene: SceneLike) =>
-  scene.indexLabels.length ? num(domOf(scene.indexLabels[0]), 'y') : NaN;

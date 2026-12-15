@@ -286,24 +286,18 @@ describe('readParsedHeapShare', () => {
     expect(readParsedHeapShare(asInsert), 'an insertInOrder share').toEqual(asInsert);
   });
 
-  it('rejects shares that a link could not give', () => {
-    const cases: [string, unknown][] = [
-      [
-        'a heap share whose keys are no heap',
-        { kind: 'heap', state: { order: 'max', items: [4, 9] } },
-      ],
-      ['an unknown order', { kind: 'insertInOrder', order: 'mid', keys: [1] }],
-      ['no keys', { kind: 'insertInOrder', order: 'min', keys: [] }],
-      [
-        '16 keys',
-        { kind: 'insertInOrder', order: 'min', keys: Array.from({ length: 16 }, () => 1) },
-      ],
-      ['a key of 100', { kind: 'insertInOrder', order: 'min', keys: [100] }],
-      ['an unknown kind', { kind: 'other' }],
-      ['null', null],
-    ];
-    cases.forEach(([name, value]) => {
-      expect(readParsedHeapShare(value), `readParsedHeapShare of ${name}`).toBe(undefined);
-    });
+  it.each<[string, unknown]>([
+    [
+      'a heap share whose keys are no heap',
+      { kind: 'heap', state: { order: 'max', items: [4, 9] } },
+    ],
+    ['an unknown order', { kind: 'insertInOrder', order: 'mid', keys: [1] }],
+    ['no keys', { kind: 'insertInOrder', order: 'min', keys: [] }],
+    ['16 keys', { kind: 'insertInOrder', order: 'min', keys: Array.from({ length: 16 }, () => 1) }],
+    ['a key of 100', { kind: 'insertInOrder', order: 'min', keys: [100] }],
+    ['an unknown kind', { kind: 'other' }],
+    ['null', null],
+  ])('rejects a share that a link could not give: %s', (name, value) => {
+    expect(readParsedHeapShare(value), `readParsedHeapShare of ${name}`).toBe(undefined);
   });
 });

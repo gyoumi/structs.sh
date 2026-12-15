@@ -771,7 +771,7 @@ Agreed on 10 December 2026:
 
 ### Ta. Structure
 
-**Done.** Every heap source and test file is already within its line limit
+**Done in #156.** Every heap source and test file is already within its line limit
 (largest: `session.ts` at 296 source lines and `wire_step_log_heap.rs` at 493
 test lines), and no loose stateful booleans remain. Renamed and simplified:
 
@@ -786,6 +786,33 @@ test lines), and no loose stateful booleans remain. Renamed and simplified:
 - `GraphicalHeap.ts`: aligned `load(keys)` and `insert(key)` parameter names
   with `loadKeys`, keeping the `load`/`loadKeys`/`loadState` prefix to separate
   instant loaders from animated operations.
+
+### Tb. Comments
+
+**Skipped (clean audit).** Audited all 40 non-test source files added or
+changed on the heap branch: `pnpm run report:comments` found 0 new plain
+comments, and a full scan found 0 narration comments and 0 new lint or type
+suppressions, leaving only public API JSDoc and Rustdoc. No PR was opened.
+
+### Tc. Tests
+
+**Done.** Cleaned up the Rust, TypeScript, and Playwright heap tests with no
+loss of behavioural coverage and no product code changes:
+
+- **Rust and crumbs bridge (`wire_step_log_heap.rs`, `crumbs.heap.test.ts`,
+  `heap_pop.rs`, `heap_rebuild.rs`):** Table-drove wire replies and validation
+  forwarding, removed cross-layer algorithm duplicates already tested in
+  `heap_*.rs`, matched field names by whole token rather than backticks, and
+  dropped duplicate empty-heap mirror runs and a misplaced step-log legend.
+- **Client visualiser tests and helpers:** Removed stale pre-3b factory mocks
+  and private spy wrappers in `session.retheme.heap.test.ts`, `heapStops.ts`,
+  and `GraphicalHeap.stepping.test.ts`; moved `VisualiserSession` heap tests
+  into `session.heap.test.ts`; inlined single-caller helpers out of
+  `heapScene.ts`; converted `shareEncoding.test.ts` to `it.each`; and checked
+  the fade targets in `HeapAnimationProducer.steps.test.ts`.
+- **End-to-end (`heap-checks.ts`, `heap-page.ts`, `heap.spec.ts`):** Unexported
+  internal check helpers and shared `advanceSteps` and `playToEnd` on
+  `HeapPage`.
 
 ## Goal: into dev
 

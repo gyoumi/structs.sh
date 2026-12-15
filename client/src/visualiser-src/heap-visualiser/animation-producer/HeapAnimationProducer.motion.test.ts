@@ -8,7 +8,6 @@ import {
   all,
   barsGroupOffset,
   circleCentre,
-  defaultEase,
   domOf,
   edgeText,
   isHidden,
@@ -22,7 +21,7 @@ import {
   setUpHeapEnvironment,
   show,
 } from '@/test/heapScene';
-import { swapped, timelineOf } from '@/test/heapTimeline';
+import { timelineOf } from '@/test/heapTimeline';
 import { barsOffset, treeSlot } from '../util/layout';
 import { drawHeap } from '../data-structure/heapScene';
 import HeapAnimationProducer from './HeapAnimationProducer';
@@ -31,6 +30,10 @@ setUpHeapEnvironment();
 
 type Scene = ReturnType<typeof drawHeap>;
 const FRACTIONS = [0.25, 0.5, 0.75];
+/** svg.js 3's default easing, '>' (defaults.timeline.ease), at linear progress f. */
+const defaultEase = (f: number) => Math.sin((f * Math.PI) / 2);
+const swapped = (items: readonly number[], a: number, b: number) =>
+  items.map((k, i) => (i === a ? items[b] : i === b ? items[a] : k));
 const near = (p: { x: number; y: number }, q: { x: number; y: number }) =>
   Math.abs(p.x - q.x) < 0.05 && Math.abs(p.y - q.y) < 0.05;
 const lerp = (p: { x: number; y: number }, q: { x: number; y: number }, t: number) => ({

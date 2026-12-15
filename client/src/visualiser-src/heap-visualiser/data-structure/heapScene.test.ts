@@ -9,7 +9,6 @@ import { canvasThemes } from '@/visualiser/canvasThemes';
 import { withFrameClock } from '@/test/hashTableVisualiser';
 import {
   FIFTEEN,
-  ONE,
   SEVEN,
   THEMES,
   all,
@@ -27,7 +26,7 @@ setUpHeapEnvironment();
 
 const CASES = [
   { n: 0, keys: [] as number[] },
-  { n: 1, keys: ONE },
+  { n: 1, keys: [42] },
   { n: 2, keys: [50, 30] },
   { n: 3, keys: [50, 30, 40] },
   { n: 7, keys: SEVEN },

@@ -36,7 +36,7 @@ export const wasmHeapLoad = (order: HeapOrder, keys: readonly number[]): number[
 export const ins = (key: number): HeapOp => ({ kind: 'insert', key });
 export const POP: HeapOp = { kind: 'pop' };
 export const REBUILD: HeapOp = { kind: 'rebuild' };
-export const other = (order: HeapOrder): HeapOrder => (order === 'max' ? 'min' : 'max');
+const other = (order: HeapOrder): HeapOrder => (order === 'max' ? 'min' : 'max');
 
 const STEP_LETTER: Record<HeapStep['kind'], string> = {
   append: 'A',

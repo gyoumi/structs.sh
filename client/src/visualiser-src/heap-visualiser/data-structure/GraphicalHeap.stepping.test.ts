@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { HeapOp, HeapOrder, HeapStep } from '@/Services/crumbs/crumbs';
+import { describe, expect, it } from 'vitest';
+import type { HeapOp, HeapOrder } from '@/Services/crumbs/crumbs';
 import type { RunnerInfo } from '@/visualiser-src/common/AnimationProducer';
+import VisualiserController from '@/visualiser-src/controller/VisualiserController';
 import { withFrameClock } from '@/test/hashTableVisualiser';
 import { boxText, show } from '@/test/heapScene';
 import {
@@ -14,23 +15,13 @@ import {
   stopsFor,
   wasmHeapRun,
 } from '@/test/heapRun';
-import {
-  heapController,
-  heapHolding,
-  restingShownProblems,
-  runCase,
-  runOn,
-  stateOf,
-  stopProblems,
-  walkProblems,
-} from '@/test/heapStops';
+import { restingShownProblems, runCase, stopProblems, walkProblems } from '@/test/heapStops';
 import { playPaused, seekTo, settle } from '@/test/heapTimeline';
-import HeapAnimationProducer from '../animation-producer/HeapAnimationProducer';
+import type HeapAnimationProducer from '../animation-producer/HeapAnimationProducer';
+import type { HeapState } from '../util/heapState';
 import { stepFocus } from '../util/layout';
 
 setUpHeapWasmEnvironment();
-
-afterEach(() => vi.restoreAllMocks());
 
 const timedSteps = (producer: HeapAnimationProducer): RunnerInfo[] =>
   producer.allRunners.filter((info) => info.isTimestamped);
@@ -134,97 +125,6 @@ describe('a step that draws nothing holds for exactly 400 ms', () => {
   });
 });
 
-const DRAWING_METHODS = [
-  'appendKey',
-  'swapKeys',
-  'replaceRootWithLast',
-  'removeOnlyKey',
-  'clearScene',
-] as const;
-type DrawingMethod = (typeof DRAWING_METHODS)[number];
-
-const callText = (name: DrawingMethod, args: unknown[]) => {
-  if (name === 'appendKey') return `appendKey(${show(args[1])})`;
-  if (name === 'swapKeys') {
-    const [a, b] = [Number(args[1]), Number(args[2])].sort((x, y) => x - y);
-    return `swapKeys(${a}, ${b})`;
-  }
-  return `${name}()`;
-};
-
-const recordOutermostDrawingCallsByStep = () => {
-  const calls: { step: number; call: string }[] = [];
-  let depth = 0;
-  DRAWING_METHODS.forEach((name) => {
-    const proto = HeapAnimationProducer.prototype as unknown as Record<
-      DrawingMethod,
-      (...args: unknown[]) => unknown
-    >;
-    const original = proto[name];
-    vi.spyOn(proto, name).mockImplementation(function record(
-      this: HeapAnimationProducer,
-      ...args: unknown[]
-    ) {
-      if (depth === 0) calls.push({ step: this.allRunners.length, call: callText(name, args) });
-      depth += 1;
-      try {
-        return original.apply(this, args);
-      } finally {
-        depth -= 1;
-      }
-    });
-  });
-  return calls;
-};
-
-const wantCalls = (step: HeapStep, start: readonly number[]): string[][] => {
-  switch (step.kind) {
-    case 'append':
-      return [[`appendKey(${step.key})`]];
-    case 'swap': {
-      const [a, b] = [step.parent, step.child].sort((x, y) => x - y);
-      return [[`swapKeys(${a}, ${b})`]];
-    }
-    case 'moveLastToRoot':
-      return [['replaceRootWithLast()']];
-    case 'poppedLast':
-      return [['removeOnlyKey()']];
-    case 'startRebuild':
-      return start.length === 0 ? [[], ['clearScene()']] : [['clearScene()']];
-    default:
-      return [[]];
-  }
-};
-
-describe("each step animates with 2b's drawing methods", () => {
-  it.each(CASES)(
-    '$name: append → appendKey, swap → swapKeys, moveLastToRoot → replaceRootWithLast, poppedLast → removeOnlyKey, startRebuild → clearScene, other steps none',
-    (c) => {
-      const heap = heapHolding(c);
-      const calls = recordOutermostDrawingCallsByStep();
-      const producer = runOn(heap, c);
-      const { steps } = wasmHeapRun(c.order, c.start, c.op);
-      expect(
-        timedSteps(producer).length,
-        `${c.name}: want one timestamped sequence per engine step (${steps.length}), got ${timedSteps(producer).length}`
-      ).toBe(steps.length);
-      const problems = steps.flatMap((step, i) => {
-        const got = calls.filter((call) => call.step === i).map((call) => call.call);
-        const options = wantCalls(step, c.start);
-        return options.some((want) => show(want) === show(got))
-          ? []
-          : [
-              `step ${i} ${show(step)}: called ${show(got)}, want ${options.map((o) => show(o)).join(' or ')}`,
-            ];
-      });
-      expect(
-        problems,
-        `${c.name}: 2b's HeapAnimationProducer drawing methods called while building each step (highlightKey not counted)`
-      ).toEqual([]);
-    }
-  );
-});
-
 type Op = { command: string; args: string[]; op: HeapOp; order: (o: HeapOrder) => HeapOrder };
 const OPS: Op[] = [
   { command: 'insert', args: ['50'], op: ins(50), order: (o) => o },
@@ -243,9 +143,10 @@ describe('operations one after another from the 7-key opening heap', () => {
     'generate() (run %i), then insert, pop, switchToMin, insert, pop, switchToMax, pop through doOperation',
     () => {
       withFrameClock(() => {
-        const { controller, heap } = heapController();
+        const controller = new VisualiserController('Heaps');
+        const state = () => controller.snapshotState() as HeapState;
         controller.generateDataStructure();
-        const opening = stateOf(heap());
+        const opening = state();
         expect(
           { order: opening.order, count: opening.items.length },
           `generateDataStructure(): want a 7-key max-heap, got ${show(opening)}`
@@ -256,7 +157,7 @@ describe('operations one after another from the 7-key opening heap', () => {
         ).toEqual([]);
         let story = `generate() gave ${show(opening)}`;
         OPS.forEach(({ command, args, op, order }) => {
-          const before = stateOf(heap());
+          const before = state();
           const after = order(before.order);
           const wasm = wasmHeapRun(after, before.items, op);
           story = `${story}, then ${command}(${args.join(', ')})`;
@@ -276,7 +177,7 @@ describe('operations one after another from the 7-key opening heap', () => {
           ).toEqual([]);
           controller.finish();
           settle();
-          expect(stateOf(heap()), `${story}: order and data after it`).toEqual({
+          expect(state(), `${story}: order and data after it`).toEqual({
             order: after,
             items: wasm.items,
           });

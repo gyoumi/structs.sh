@@ -2,8 +2,7 @@ import { vi } from 'vitest';
 import type { HeapOrder } from '@/Services/crumbs/crumbs';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { defaultSpeed } from '@/visualiser-src/common/constants';
-import GraphicalDataStructureFactory from '@/visualiser-src/common/GraphicalDataStructureFactory';
-import VisualiserController from '@/visualiser-src/controller/VisualiserController';
+import type VisualiserController from '@/visualiser-src/controller/VisualiserController';
 import { textCy } from '@/visualiser-src/sorting-visualiser/util/constants';
 import { getCx, getX } from '@/visualiser-src/sorting-visualiser/util/helpers';
 import { treeSlot } from '@/visualiser-src/heap-visualiser/util/layout';
@@ -48,23 +47,6 @@ export const runCase = (c: NamedCase) => {
   return { heap, wasm, producer, stops: stopsFor(c.op.kind, c.start, wasm.steps) };
 };
 
-/**
- * A VisualiserController for the heap topic, handed a real GraphicalHeap. Only the factory is
- * stubbed, because the heap topic is wired into it in step 3b. Returns every heap it made.
- */
-export const heapController = () => {
-  const made: GraphicalHeap[] = [];
-  vi.spyOn(GraphicalDataStructureFactory, 'create').mockImplementation(() => {
-    made.push(new GraphicalHeap());
-    return made[made.length - 1];
-  });
-  const controller = new VisualiserController('Heaps');
-  return { controller, made, heap: () => made[made.length - 1] };
-};
-
-const lower = (look: Record<string, string>) =>
-  Object.fromEntries(Object.entries(look).map(([k, v]) => [k, v.toLowerCase()]));
-
 const looksDrawnAtSlot = (i: number) => {
   const groups = barsGroups();
   const inBars = (el: Element) => groups.some((g) => g.contains(el));
@@ -98,10 +80,8 @@ const TONES: Tone[] = ['accent', 'compare', 'pointer', 'danger'];
 /** 'rest', a tone name, or the colours read when they match neither (both views at index i). */
 const toneAt = (i: number): string => {
   const got = show(looksDrawnAtSlot(i));
-  if (got === show(lower(restLook(canvasTheme)))) return 'rest';
-  const tone = TONES.find(
-    (t) => got === show(lower(litLook(canvasTheme[t], canvasTheme.onAccent)))
-  );
+  if (got === show(restLook(canvasTheme))) return 'rest';
+  const tone = TONES.find((t) => got === show(litLook(canvasTheme[t], canvasTheme.onAccent)));
   return tone ?? `colours ${got}`;
 };
 
