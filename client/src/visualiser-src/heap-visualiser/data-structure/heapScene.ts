@@ -8,7 +8,7 @@ import { placeBlock } from '@/visualiser-src/sorting-visualiser/animation-produc
 import { textAttributes } from '@/visualiser-src/sorting-visualiser/util/constants';
 import { getCx } from '@/visualiser-src/sorting-visualiser/util/helpers';
 import { HEAP_CAPACITY } from '../util/heapState';
-import { type Point, barsOffset, indexLabelY, treeSlot } from '../util/layout';
+import { type Point, barsOffset, INDEX_LABEL_Y, treeSlot } from '../util/layout';
 
 /** The drawn heap: one tree node, bar and index label per key, in array order. */
 export interface HeapScene {
@@ -49,7 +49,7 @@ export const plotSlotEdges = (node: GraphicalBSTNode, index: number): void => {
   plot(node.rightLineTarget, from, treeSlot(2 * index + 2));
 };
 
-const plotNeverShownStubsLikeBst = (node: GraphicalBSTNode): void => {
+const plotLeafEdgeStubs = (node: GraphicalBSTNode): void => {
   const from = { x: node.x, y: node.y };
   const [lx, ly] = BSTAnimationProducer.childCoords(node, 'left');
   const [rx, ry] = BSTAnimationProducer.childCoords(node, 'right');
@@ -85,7 +85,7 @@ export const makeIndexLabel = (barsGroup: G, index: number): Text =>
   barsGroup
     .text(String(index))
     .attr(textAttributes)
-    .attr({ x: getCx(index), y: indexLabelY });
+    .attr({ x: getCx(index), y: INDEX_LABEL_Y });
 
 /** Clears the canvas and draws a heap of `items` (at most 15 keys) at rest, with no animation. */
 export const drawHeap = (items: readonly number[]): HeapScene => {
@@ -107,7 +107,7 @@ export const drawHeap = (items: readonly number[]): HeapScene => {
   nodes.forEach((node, i) => {
     node.nodeTarget.cx(node.x).cy(node.y).attr({ opacity: 1 });
     node.textTarget.cx(node.x).cy(node.y).attr({ opacity: 1 });
-    if (i > LAST_PARENT_SLOT) plotNeverShownStubsLikeBst(node);
+    if (i > LAST_PARENT_SLOT) plotLeafEdgeStubs(node);
     else plotSlotEdges(node, i);
     node.leftLineTarget.attr({ opacity: node.left === null ? 0 : 1 });
     node.rightLineTarget.attr({ opacity: node.right === null ? 0 : 1 });

@@ -112,12 +112,12 @@ describe('after each method has played', () => {
   });
 
   it.each([{ items: [42] }, { items: SEVEN }, { items: FIFTEEN }])(
-    'clearForRebuild on $items empties the scene, and appendKey builds on it',
+    'clearScene on $items empties the scene, and appendKey builds on it',
     ({ items }) => {
       withFrameClock(() => {
-        const { scene, timeline } = playAsOneStep(items, (p, s) => p.clearForRebuild(s));
+        const { scene, timeline } = playAsOneStep(items, (p, s) => p.clearScene(s));
         timeline.seek(timeline.controller.duration);
-        const label = `drawHeap(${show(items)}), clearForRebuild, played to the end`;
+        const label = `drawHeap(${show(items)}), clearScene, played to the end`;
         expect(restingProblems(scene, []), `${label}: problems`).toEqual([]);
         const producer = new HeapAnimationProducer();
         producer.appendKey(scene, 7);

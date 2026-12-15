@@ -22,7 +22,7 @@ const NODE_RADIUS = actualNodeDiameter / 2;
 
 const TEXT_HALF = 8;
 
-export const indexLabelY = textCy + 22;
+export const INDEX_LABEL_Y = textCy + 22;
 
 const ROOT: Point = {
   x: (getX(0) + getX(HEAP_CAPACITY - 1) + boxWidth) / 2,
@@ -92,7 +92,7 @@ const barBoxes = (index: number, offset: Point): Box[] => [
 ];
 
 const labelBox = (index: number, offset: Point): Box =>
-  around(getCx(index) + offset.x, indexLabelY + offset.y, TEXT_HALF);
+  around(getCx(index) + offset.x, INDEX_LABEL_Y + offset.y, TEXT_HALF);
 
 const keyBoxes = (index: number, count: number): Box[] => {
   const offset = barsOffset(count);

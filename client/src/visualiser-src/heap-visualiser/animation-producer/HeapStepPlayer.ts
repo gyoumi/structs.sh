@@ -144,7 +144,7 @@ export default class HeapStepPlayer extends HeapAnimationProducer {
         break;
       case 'startRebuild':
         this.lightOnly([]);
-        if (this.scene.nodes.length > 0) this.clearForRebuild(this.scene);
+        if (this.scene.nodes.length > 0) this.clearScene(this.scene);
         break;
       case 'settled':
       case 'reinserted':

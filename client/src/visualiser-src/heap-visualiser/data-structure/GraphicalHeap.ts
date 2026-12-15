@@ -64,14 +64,14 @@ export default class GraphicalHeap extends GraphicalDataStructure {
     return [...this._items];
   }
 
-  /** Loads `values` as a max-heap: as they stand when they are one, otherwise inserted in order. */
-  public load(values: number[]): void {
-    assertKeys(values);
-    if (values.length <= HEAP_CAPACITY && isHeap('max', values)) {
-      this.show('max', [...values]);
+  /** Loads `keys` as a max-heap: as they stand when they are one, otherwise inserted in order. */
+  public load(keys: number[]): void {
+    assertKeys(keys);
+    if (keys.length <= HEAP_CAPACITY && isHeap('max', keys)) {
+      this.show('max', [...keys]);
       return;
     }
-    this.loadKeys('max', values);
+    this.loadKeys('max', keys);
   }
 
   /** Inserts `keys` in order into an empty heap of `order` and draws the result. */
@@ -135,9 +135,9 @@ export default class GraphicalHeap extends GraphicalDataStructure {
     }
   }
 
-  public insert(value: number): HeapStepPlayer {
-    if (!isHeapKey(value)) throw keyError(value);
-    return this.run({ kind: 'insert', key: value }, this._order);
+  public insert(key: number): HeapStepPlayer {
+    if (!isHeapKey(key)) throw keyError(key);
+    return this.run({ kind: 'insert', key }, this._order);
   }
 
   public pop(): HeapStepPlayer {
