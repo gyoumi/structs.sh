@@ -237,18 +237,12 @@ test.describe('heap', () => {
     const start = await heap.settled(`${ctx}, Back to the start`);
     expectHeap(start, MAX6, `${ctx}, Back to the start: the heap as before the insert`);
     expectNothingLit(start, `${ctx}, Back to the start`);
-    await heap.nextStep(`${ctx}, Back to the start`);
-    await heap.nextStep(`${ctx}, Back to the start, Next step`);
-    const third = await heap.nextStep(`${ctx}, Back to the start, Next step x2`);
+    const third = await heap.advanceSteps(3, `${ctx}, Back to the start`);
     expect(summary(third), `${ctx}, Back to the start then Next step x3: should match step 3 of the step-through`).toEqual(summary(steps[2]));
     const back = await heap.previousStep(`${ctx}, at step 3`);
     expect(summary(back), `${ctx}, at step 3 then Previous step: should match step 2 of the step-through`).toEqual(summary(steps[1]));
 
-    await heap.transport.play();
-    await expect
-      .poll(() => heap.transport.roundedProgress(ctx), { timeout: 30_000, message: `${ctx}, at step 2 then Play: Animation progress should reach 100` })
-      .toBe(100);
-    const played = await heap.settled(`${ctx}, played to the end`);
+    const played = await heap.playToEnd(`${ctx}, at step 2 then Play`);
     expect(summary(played), `${ctx}, Play to the end: should match the last step of the step-through`).toEqual(summary(steps[steps.length - 1]));
     expect(played.narration, `${ctx}, Play to the end: the code panel`).toEqual({ title: 'Insert 60', body: FINISHED });
   });
@@ -273,17 +267,11 @@ test.describe('heap', () => {
       const run = `${ctx}, in dark, insert(15), Back to the start, Next step x3`;
       await visualiser.runToEnd('insert', 15);
       await heap.transport.rewind();
-      await heap.nextStep(run);
-      await heap.nextStep(run);
-      const mid = await heap.nextStep(run);
+      const mid = await heap.advanceSteps(3, run);
       await view.switchTheme('light', run);
       const after = await heap.settled(`${run}, switched dark to light`);
       expect(shape(after), `${run}, switched dark to light: the run should stay at the same step`).toEqual(shape(mid));
-      await heap.transport.play();
-      await expect
-        .poll(() => heap.transport.roundedProgress(run), { timeout: 30_000, message: `${run}, switched, then Play: Animation progress should reach 100` })
-        .toBe(100);
-      const end = await heap.settled(`${run}, switched, played to the end`);
+      const end = await heap.playToEnd(`${run}, switched, then Play`);
       expectHeap(end, CASES.min.inserted, `${run}, switched, played to the end: 15 should sift up as in a min-heap`);
       expect(loggedErrors(), `${ctx}: console errors and uncaught page errors through both theme switches`).toEqual([]);
     });
@@ -297,16 +285,11 @@ test.describe('heap', () => {
       await heap.chooseOrder('min', ctx);
       await heap.transport.skipToEnd(ctx);
       await heap.transport.rewind();
-      for (let i = 0; i < 4; i += 1) await heap.nextStep(ctx);
-      const mid = await heap.nextStep(ctx);
+      const mid = await heap.advanceSteps(5, ctx);
       await view.switchTheme('dark', ctx);
       const after = await heap.settled(`${ctx}, switched light to dark`);
       expect(shape(after), `${ctx}, switched light to dark: the rebuild should stay at the same step`).toEqual(shape(mid));
-      await heap.transport.play();
-      await expect
-        .poll(() => heap.transport.roundedProgress(ctx), { timeout: 60_000, message: `${ctx}, switched, then Play: Animation progress should reach 100` })
-        .toBe(100);
-      const end = await heap.settled(`${ctx}, switched, played to the end`);
+      const end = await heap.playToEnd(`${ctx}, switched, then Play`, 60_000);
       expectHeap(end, MAX6_AS_MIN, `${ctx}, switched, played to the end: the keys rebuilt as a min-heap`);
       expect(end.narration, `${ctx}, switched, played to the end: the code panel`).toEqual({ title: 'Switch to min-heap', body: FINISHED });
       expect(await heap.pickedOrder(`${ctx}, switched, played to the end`), `${ctx}, played to the end: the order checked in the picker`).toBe('min');
@@ -380,7 +363,7 @@ test.describe('heap', () => {
     });
   });
 
-  test.describe('New heap and Clear keep the order the picker shows (docs/heap.md 3b, 2 December 2026)', () => {
+  test.describe('New heap and Clear keep the order the picker shows', () => {
     /** Checks the page settled on 7 distinct random keys in an idle heap of `order`, with `order` picked. */
     const expectNewHeap = async (heap: HeapPage, order: HeapOrder, ctx: string) => {
       const state = await heap.settled(ctx);

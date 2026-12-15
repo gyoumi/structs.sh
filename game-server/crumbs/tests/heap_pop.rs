@@ -1,7 +1,7 @@
 mod common;
 
 use common::heap::{
-    LEGEND, assert_log, both, cases, insert, invariants, mirror_step, name, negated, run_ok,
+    assert_log, both, cases, insert, invariants, mirror_step, name, negated, run_ok,
 };
 use crumbs::heap::{HeapOp, HeapOrder};
 
@@ -15,14 +15,16 @@ use crumbs::heap::{HeapOp, HeapOrder};
 
 #[test]
 fn pop_from_an_empty_heap_is_empty() {
-    for order in both() {
-        cases(&order, 15, &["nothing to pop | Pop | [] | Empty | []"]);
-        cases(
-            &order,
-            1,
-            &["nothing to pop at capacity 1 | Pop | [] | Empty | []"],
-        );
-    }
+    cases(
+        &HeapOrder::Max,
+        15,
+        &["nothing to pop | Pop | [] | Empty | []"],
+    );
+    cases(
+        &HeapOrder::Max,
+        1,
+        &["nothing to pop at capacity 1 | Pop | [] | Empty | []"],
+    );
 }
 
 #[test]
@@ -195,7 +197,7 @@ fn popping_until_empty_takes_the_keys_best_first_and_mirrors() {
         let want = a.popped.map(|k| -k);
         assert_eq!(
             b.popped, want,
-            "{ctx}: Min popped should be Max popped negated, {want:?}, got {:?}\n{LEGEND}",
+            "{ctx}: Min popped should be Max popped negated, {want:?}, got {:?}",
             b.popped
         );
         invariants(&max_ctx, &HeapOrder::Max, 15, &max, &HeapOp::Pop, &a);

@@ -1,16 +1,22 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
+import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import {
   FIFTEEN,
   NODE_RADIUS,
   TEXT_HALF,
+  all,
+  boxText,
   circleCentre,
   domOf,
-  drawnBoxes,
+  isVisible,
+  lineEnds,
+  lineText,
   outsideProblems,
   pointBox,
+  pt,
   rectBox,
   setUpHeapEnvironment,
   show,
@@ -20,6 +26,37 @@ import { restingBounds, stepFocus } from '../util/layout';
 import { drawHeap } from './heapScene';
 
 setUpHeapEnvironment();
+
+const drawnBoxes = (): Record<string, DrawingBounds> => {
+  const boxes: Record<string, DrawingBounds> = {};
+  all('circle')
+    .filter(isVisible)
+    .forEach((c) => {
+      boxes[`circle at ${pt(circleCentre(c))}`] = pointBox(circleCentre(c), NODE_RADIUS);
+    });
+  all('rect')
+    .filter(isVisible)
+    .forEach((r) => {
+      boxes[`rect ${boxText(rectBox(r))}`] = rectBox(r);
+    });
+  all('text')
+    .filter(isVisible)
+    .forEach((t) => {
+      boxes[`text "${t.textContent}" at ${pt(textAnchor(t))}`] = pointBox(textAnchor(t), TEXT_HALF);
+    });
+  all('line')
+    .filter(isVisible)
+    .forEach((l) => {
+      const { from, to } = lineEnds(l);
+      boxes[`edge ${lineText(l)}`] = {
+        x: Math.min(from.x, to.x),
+        y: Math.min(from.y, to.y),
+        width: Math.abs(from.x - to.x),
+        height: Math.abs(from.y - to.y),
+      };
+    });
+  return boxes;
+};
 
 const SCALES = [
   { name: 'default canvas theme (sortBarScale 1)', theme: {} },

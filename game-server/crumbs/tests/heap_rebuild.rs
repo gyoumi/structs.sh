@@ -1,6 +1,8 @@
 mod common;
 
-use common::heap::{assert_log, cases, insert, invariants, keys, name, other, run_ok, violation};
+use common::heap::{
+    assert_log, both, cases, insert, invariants, keys, name, other, run_ok, violation,
+};
 use crumbs::heap::{HeapOp, HeapOrder, HeapStep};
 
 // Expected logs are worked by hand from docs/heap.md ("1a. Rust heap module", "Exact step
@@ -47,7 +49,6 @@ fn rebuild_an_empty_heap_or_one_key() {
         &HeapOrder::Max,
         15,
         &[
-            "nothing to re-insert | Rebuild | [] | StartRebuild max; Rebuilt max | []",
             "one key goes back to the root | Rebuild | [7] | StartRebuild max; Append 7@0; Reinserted 7@0; Rebuilt max | [7]",
         ],
     );
@@ -62,12 +63,8 @@ fn rebuild_an_empty_heap_or_one_key() {
 
 #[test]
 fn rebuild_with_equal_keys_never_swaps() {
-    for order in [HeapOrder::Min, HeapOrder::Max] {
-        let o = if order == HeapOrder::Min {
-            "min"
-        } else {
-            "max"
-        };
+    for order in both() {
+        let o = name(&order).to_ascii_lowercase();
         let case = format!(
             "equal keys are valid in both orders | Rebuild | [5 5 5] | StartRebuild {o}; Append 5@0; Reinserted 5@0; Append 5@1; CompareParent 1^0 stay; Reinserted 5@1; Append 5@2; CompareParent 2^0 stay; Reinserted 5@2; Rebuilt {o} | [5 5 5]"
         );

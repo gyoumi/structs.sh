@@ -1,9 +1,22 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { HeapOp, HeapOrder, HeapStep } from '@/Services/crumbs/crumbs';
+import { describe, expect, it } from 'vitest';
+import type { HeapOp, HeapOrder } from '@/Services/crumbs/crumbs';
 import type { RunnerInfo } from '@/visualiser-src/common/AnimationProducer';
+import { getX } from '@/visualiser-src/sorting-visualiser/util/helpers';
+import VisualiserController from '@/visualiser-src/controller/VisualiserController';
 import { withFrameClock } from '@/test/hashTableVisualiser';
-import { boxText, show } from '@/test/heapScene';
+import {
+  all,
+  barsGroupOffset,
+  barsGroups,
+  boxText,
+  circleCentre,
+  isVisible,
+  opacityOf,
+  pt,
+  rectBox,
+  show,
+} from '@/test/heapScene';
 import {
   CASES,
   caseFor,
@@ -14,23 +27,13 @@ import {
   stopsFor,
   wasmHeapRun,
 } from '@/test/heapRun';
-import {
-  heapController,
-  heapHolding,
-  restingShownProblems,
-  runCase,
-  runOn,
-  stateOf,
-  stopProblems,
-  walkProblems,
-} from '@/test/heapStops';
-import { playPaused, seekTo, settle } from '@/test/heapTimeline';
-import HeapAnimationProducer from '../animation-producer/HeapAnimationProducer';
-import { stepFocus } from '../util/layout';
+import { restingShownProblems, runCase, stopProblems, walkProblems } from '@/test/heapStops';
+import { playPaused, seekTo, settle, timelineOf } from '@/test/heapTimeline';
+import type HeapAnimationProducer from '../animation-producer/HeapAnimationProducer';
+import type { HeapState } from '../util/heapState';
+import { barsOffset, stepFocus, treeSlot } from '../util/layout';
 
 setUpHeapWasmEnvironment();
-
-afterEach(() => vi.restoreAllMocks());
 
 const timedSteps = (producer: HeapAnimationProducer): RunnerInfo[] =>
   producer.allRunners.filter((info) => info.isTimestamped);
@@ -108,6 +111,163 @@ describe('every step lasts long enough to read its code line', () => {
   });
 });
 
+const isMidFade = (el: Element) => {
+  const opacity = opacityOf(el);
+  return opacity > 0.05 && opacity < 0.95;
+};
+
+const near = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+  Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5;
+
+const strictlyBetween = (value: number, a: number, b: number) =>
+  value > Math.min(a, b) + 0.5 && value < Math.max(a, b) - 0.5;
+
+const inBars = (el: Element) => barsGroups().some((g) => g.contains(el));
+
+describe('real operations animate mid-step rather than jumping and holding', () => {
+  it('append fades the new node in and slides the bars group mid-step', () => {
+    withFrameClock(() => {
+      const c = caseFor('max', 'insert', 'sifts to the root');
+      const { producer, stops } = runCase(c);
+      const idx = stops.findIndex((s) => s.step.kind === 'append');
+      const timeline = timelineOf(producer);
+      timeline.seek(timeline.during(idx, 0.4));
+      const groupX = barsGroupOffset()?.x ?? NaN;
+      const fromX = barsOffset(c.start.length).x;
+      const toX = barsOffset(c.start.length + 1).x;
+      expect(
+        all('circle').filter(isMidFade).length,
+        `${c.name} at 40% of append: expected a circle mid-fade, got opacities ${show(all('circle').map(opacityOf))}`
+      ).toBeGreaterThanOrEqual(1);
+      expect(
+        strictlyBetween(groupX, fromX, toX),
+        `${c.name} at 40% of append: bars group x ${groupX} should be between ${fromX} and ${toX}`
+      ).toBe(true);
+    });
+  });
+
+  it('swap keeps the exact swapped nodes and bars visible while moving between their endpoints', () => {
+    withFrameClock(() => {
+      const c = caseFor('max', 'insert', 'sifts to the root');
+      const { producer, stops } = runCase(c);
+      const idx = stops.findIndex((s) => s.step.kind === 'swap');
+      const { step } = stops[idx];
+      if (step.kind !== 'swap') throw new Error('expected swap step');
+      const timeline = timelineOf(producer);
+      timeline.seek(idx === 0 ? 0 : timeline.ends[idx - 1]);
+      const offsetBefore = barsGroupOffset();
+      expect(offsetBefore, `${c.name} before swap: [data-heap-bars] offset`).not.toBeNull();
+      if (!offsetBefore) return;
+      const tracked = [step.parent, step.child].map((slot) => {
+        const resting = treeSlot(slot);
+        const circle = all('circle').find((el) => isVisible(el) && near(circleCentre(el), resting));
+        const restingBarX = getX(slot) + offsetBefore.x;
+        const bar = all('rect').find(
+          (r) => inBars(r) && isVisible(r) && Math.abs(rectBox(r).x - restingBarX) < 0.5
+        );
+        expect(circle, `${c.name} before swap: visible circle at slot ${slot}`).toBeDefined();
+        expect(bar, `${c.name} before swap: visible bar at slot ${slot}`).toBeDefined();
+        if (!circle || !bar) {
+          throw new Error(`missing visible circle or bar at slot ${slot} before swap`);
+        }
+        return { slot, circle, bar };
+      });
+
+      timeline.seek(timeline.during(idx, 0.4));
+      const offset = barsGroupOffset();
+      expect(offset, `${c.name} at 40% of swap: [data-heap-bars] offset`).not.toBeNull();
+      if (!offset) return;
+      const count = stops[idx].items.length;
+      const [parentSlot, childSlot] = [treeSlot(step.parent), treeSlot(step.child)];
+      const restingSlots = Array.from({ length: count }, (_, i) => treeSlot(i));
+      const [parentBarX, childBarX] = [getX(step.parent) + offset.x, getX(step.child) + offset.x];
+      const restingBarXs = Array.from({ length: count }, (_, i) => getX(i) + offset.x);
+
+      tracked.forEach(({ slot, circle, bar }) => {
+        const pos = circleCentre(circle);
+        expect(
+          isVisible(circle) &&
+            strictlyBetween(pos.x, parentSlot.x, childSlot.x) &&
+            strictlyBetween(pos.y, parentSlot.y, childSlot.y) &&
+            !restingSlots.some((s) => near(pos, s)),
+          `${c.name} at 40% of swap(${step.parent}, ${step.child}): slot ${slot}'s circle (opacity ${opacityOf(circle)}) at ${pt(pos)} should stay visible strictly between ${pt(parentSlot)} and ${pt(childSlot)} and off resting slots`
+        ).toBe(true);
+        const barX = rectBox(bar).x;
+        expect(
+          isVisible(bar) &&
+            strictlyBetween(barX, parentBarX, childBarX) &&
+            !restingBarXs.some((rx) => Math.abs(barX - rx) < 0.5),
+          `${c.name} at 40% of swap(${step.parent}, ${step.child}): slot ${slot}'s bar (opacity ${opacityOf(bar)}) at x=${barX} should stay visible strictly between x=${parentBarX} and x=${childBarX} and off resting slots`
+        ).toBe(true);
+      });
+    });
+  });
+
+  it('moveLastToRoot fades the root, slides the last key toward the root, and slides the bars group mid-step', () => {
+    withFrameClock(() => {
+      const c = caseFor('max', 'pop', 'opening 7 keys');
+      const { producer, stops } = runCase(c);
+      const idx = stops.findIndex((s) => s.step.kind === 'moveLastToRoot');
+      const timeline = timelineOf(producer);
+      timeline.seek(timeline.during(idx, 0.4));
+      const resting = c.start.map((_, i) => treeSlot(i));
+      const circles = all('circle').filter(isVisible).map(circleCentre);
+      const inFlight = circles.filter((p) => !resting.some((slot) => near(p, slot)));
+      expect(
+        inFlight.length,
+        `${c.name} at 40% of moveLastToRoot: expected a moving circle off resting slots, got ${show(circles.map(pt))}`
+      ).toBeGreaterThanOrEqual(1);
+      expect(
+        all('circle').filter(isMidFade).length,
+        `${c.name} at 40% of moveLastToRoot: expected old root circle mid-fade, got opacities ${show(all('circle').map(opacityOf))}`
+      ).toBeGreaterThanOrEqual(1);
+      const groupX = barsGroupOffset()?.x ?? NaN;
+      const fromX = barsOffset(c.start.length).x;
+      const toX = barsOffset(c.start.length - 1).x;
+      expect(
+        strictlyBetween(groupX, fromX, toX),
+        `${c.name} at 40% of moveLastToRoot: bars group x ${groupX} should be between ${fromX} and ${toX}`
+      ).toBe(true);
+    });
+  });
+
+  it('poppedLast fades the sole circle and bar rect mid-step', () => {
+    withFrameClock(() => {
+      const c = caseFor('max', 'pop', 'one key');
+      const { producer, stops } = runCase(c);
+      const idx = stops.findIndex((s) => s.step.kind === 'poppedLast');
+      const timeline = timelineOf(producer);
+      timeline.seek(timeline.during(idx, 0.4));
+      expect(
+        all('circle').filter(isMidFade).length,
+        `${c.name} at 40% of poppedLast: circle opacities ${show(all('circle').map(opacityOf))}`
+      ).toBe(1);
+      expect(
+        all('rect').filter((r) => inBars(r) && isMidFade(r)).length,
+        `${c.name} at 40% of poppedLast: bar opacities ${show(all('rect').filter(inBars).map(opacityOf))}`
+      ).toBe(1);
+    });
+  });
+
+  it('startRebuild fades all initial circles and bar rects mid-step', () => {
+    withFrameClock(() => {
+      const c = caseFor('min', 'rebuild', '5 keys');
+      const { producer, stops } = runCase(c);
+      const idx = stops.findIndex((s) => s.step.kind === 'startRebuild');
+      const timeline = timelineOf(producer);
+      timeline.seek(timeline.during(idx, 0.4));
+      expect(
+        all('circle').filter(isMidFade).length,
+        `${c.name} at 40% of startRebuild: expected ${c.start.length} circles mid-fade, got opacities ${show(all('circle').map(opacityOf))}`
+      ).toBe(c.start.length);
+      expect(
+        all('rect').filter((r) => inBars(r) && isMidFade(r)).length,
+        `${c.name} at 40% of startRebuild: expected ${c.start.length} bar rects mid-fade, got opacities ${show(all('rect').filter(inBars).map(opacityOf))}`
+      ).toBe(c.start.length);
+    });
+  });
+});
+
 const DRAWS_NOTHING = [
   ...(['max', 'min'] as const).flatMap((order) => {
     const rebuildTo = order === 'max' ? 'min' : 'max';
@@ -134,97 +294,6 @@ describe('a step that draws nothing holds for exactly 400 ms', () => {
   });
 });
 
-const DRAWING_METHODS = [
-  'appendKey',
-  'swapKeys',
-  'replaceRootWithLast',
-  'removeOnlyKey',
-  'clearScene',
-] as const;
-type DrawingMethod = (typeof DRAWING_METHODS)[number];
-
-const callText = (name: DrawingMethod, args: unknown[]) => {
-  if (name === 'appendKey') return `appendKey(${show(args[1])})`;
-  if (name === 'swapKeys') {
-    const [a, b] = [Number(args[1]), Number(args[2])].sort((x, y) => x - y);
-    return `swapKeys(${a}, ${b})`;
-  }
-  return `${name}()`;
-};
-
-const recordOutermostDrawingCallsByStep = () => {
-  const calls: { step: number; call: string }[] = [];
-  let depth = 0;
-  DRAWING_METHODS.forEach((name) => {
-    const proto = HeapAnimationProducer.prototype as unknown as Record<
-      DrawingMethod,
-      (...args: unknown[]) => unknown
-    >;
-    const original = proto[name];
-    vi.spyOn(proto, name).mockImplementation(function record(
-      this: HeapAnimationProducer,
-      ...args: unknown[]
-    ) {
-      if (depth === 0) calls.push({ step: this.allRunners.length, call: callText(name, args) });
-      depth += 1;
-      try {
-        return original.apply(this, args);
-      } finally {
-        depth -= 1;
-      }
-    });
-  });
-  return calls;
-};
-
-const wantCalls = (step: HeapStep, start: readonly number[]): string[][] => {
-  switch (step.kind) {
-    case 'append':
-      return [[`appendKey(${step.key})`]];
-    case 'swap': {
-      const [a, b] = [step.parent, step.child].sort((x, y) => x - y);
-      return [[`swapKeys(${a}, ${b})`]];
-    }
-    case 'moveLastToRoot':
-      return [['replaceRootWithLast()']];
-    case 'poppedLast':
-      return [['removeOnlyKey()']];
-    case 'startRebuild':
-      return start.length === 0 ? [[], ['clearScene()']] : [['clearScene()']];
-    default:
-      return [[]];
-  }
-};
-
-describe("each step animates with 2b's drawing methods", () => {
-  it.each(CASES)(
-    '$name: append → appendKey, swap → swapKeys, moveLastToRoot → replaceRootWithLast, poppedLast → removeOnlyKey, startRebuild → clearScene, other steps none',
-    (c) => {
-      const heap = heapHolding(c);
-      const calls = recordOutermostDrawingCallsByStep();
-      const producer = runOn(heap, c);
-      const { steps } = wasmHeapRun(c.order, c.start, c.op);
-      expect(
-        timedSteps(producer).length,
-        `${c.name}: want one timestamped sequence per engine step (${steps.length}), got ${timedSteps(producer).length}`
-      ).toBe(steps.length);
-      const problems = steps.flatMap((step, i) => {
-        const got = calls.filter((call) => call.step === i).map((call) => call.call);
-        const options = wantCalls(step, c.start);
-        return options.some((want) => show(want) === show(got))
-          ? []
-          : [
-              `step ${i} ${show(step)}: called ${show(got)}, want ${options.map((o) => show(o)).join(' or ')}`,
-            ];
-      });
-      expect(
-        problems,
-        `${c.name}: 2b's HeapAnimationProducer drawing methods called while building each step (highlightKey not counted)`
-      ).toEqual([]);
-    }
-  );
-});
-
 type Op = { command: string; args: string[]; op: HeapOp; order: (o: HeapOrder) => HeapOrder };
 const OPS: Op[] = [
   { command: 'insert', args: ['50'], op: ins(50), order: (o) => o },
@@ -243,9 +312,10 @@ describe('operations one after another from the 7-key opening heap', () => {
     'generate() (run %i), then insert, pop, switchToMin, insert, pop, switchToMax, pop through doOperation',
     () => {
       withFrameClock(() => {
-        const { controller, heap } = heapController();
+        const controller = new VisualiserController('Heaps');
+        const state = () => controller.snapshotState() as HeapState;
         controller.generateDataStructure();
-        const opening = stateOf(heap());
+        const opening = state();
         expect(
           { order: opening.order, count: opening.items.length },
           `generateDataStructure(): want a 7-key max-heap, got ${show(opening)}`
@@ -256,7 +326,7 @@ describe('operations one after another from the 7-key opening heap', () => {
         ).toEqual([]);
         let story = `generate() gave ${show(opening)}`;
         OPS.forEach(({ command, args, op, order }) => {
-          const before = stateOf(heap());
+          const before = state();
           const after = order(before.order);
           const wasm = wasmHeapRun(after, before.items, op);
           story = `${story}, then ${command}(${args.join(', ')})`;
@@ -276,7 +346,7 @@ describe('operations one after another from the 7-key opening heap', () => {
           ).toEqual([]);
           controller.finish();
           settle();
-          expect(stateOf(heap()), `${story}: order and data after it`).toEqual({
+          expect(state(), `${story}: order and data after it`).toEqual({
             order: after,
             items: wasm.items,
           });

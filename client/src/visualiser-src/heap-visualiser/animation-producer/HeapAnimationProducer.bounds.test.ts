@@ -4,16 +4,20 @@ import { SVG } from '@svgdotjs/svg.js';
 import {
   FIFTEEN,
   SEVEN,
-  barBoxes,
+  TEXT_HALF,
   boxText,
-  drawnIndexLabelY,
+  domOf,
+  num,
   outsideProblems,
+  pointBox,
   round,
   setUpHeapEnvironment,
   show,
 } from '@/test/heapScene';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import { getCanvasTarget } from '@/visualiser-src/common/canvasTarget';
+import { boxWidth, textCy } from '@/visualiser-src/sorting-visualiser/util/constants';
+import { getBarHeight, getCx, getX, getY } from '@/visualiser-src/sorting-visualiser/util/helpers';
 import { barsOffset, restingBounds } from '../util/layout';
 import { drawHeap } from '../data-structure/heapScene';
 import HeapAnimationProducer from './HeapAnimationProducer';
@@ -22,6 +26,25 @@ setUpHeapEnvironment();
 
 type Scene = ReturnType<typeof drawHeap>;
 type Step = { what: string; run: (p: HeapAnimationProducer, s: Scene) => void };
+
+const barBoxes = (
+  i: number,
+  key: number,
+  offset: { x: number; y: number },
+  labelY: number
+): Record<string, DrawingBounds> => ({
+  [`bar ${i} (key ${key}) rect`]: {
+    x: getX(i) + offset.x,
+    y: getY(key) + offset.y,
+    width: boxWidth,
+    height: getBarHeight(key),
+  },
+  [`bar ${i} value number`]: pointBox({ x: getCx(i) + offset.x, y: textCy + offset.y }, TEXT_HALF),
+  [`index label ${i}`]: pointBox({ x: getCx(i) + offset.x, y: labelY + offset.y }, TEXT_HALF),
+});
+
+const drawnIndexLabelY = (scene: Scene) =>
+  scene.indexLabels.length ? num(domOf(scene.indexLabels[0]), 'y') : NaN;
 
 const append = (key: number): Step => ({
   what: `appendKey(${key})`,

@@ -2,7 +2,9 @@ import type { Runner } from '@svgdotjs/svg.js';
 import { vi } from 'vitest';
 import type AnimationProducer from '@/visualiser-src/common/AnimationProducer';
 import VisualiserController from '@/visualiser-src/controller/VisualiserController';
-import { CONTROLLER_LEAD_MS, barsGroups, domOf, paint, type SceneLike } from '@/test/heapScene';
+import { barsGroups, domOf, paint, type SceneLike } from '@/test/heapScene';
+
+const CONTROLLER_LEAD_MS = 25;
 
 /** svg.js applies transforms on the next animation frame. Call inside withFrameClock. */
 export const settle = () => vi.advanceTimersByTime(50);
@@ -98,6 +100,3 @@ export const restLook = (theme: { ink: string; nodeFill: string }) => ({
   rectStroke: theme.ink.toLowerCase(),
   number: theme.ink.toLowerCase(),
 });
-
-export const swapped = (items: readonly number[], a: number, b: number) =>
-  items.map((k, i) => (i === a ? items[b] : i === b ? items[a] : k));

@@ -18,7 +18,7 @@ export const heapLink = (order: HeapOrder, items: number[]): string =>
 const better = (order: HeapOrder, a: number, b: number) => (order === 'max' ? a > b : a < b);
 
 /** Where `items` breaks the heap order, one sentence per key better than its parent. */
-export const heapOrderProblems = (order: HeapOrder, items: number[]): string[] =>
+const heapOrderProblems = (order: HeapOrder, items: number[]): string[] =>
   items.flatMap((key, i) => {
     const parent = Math.floor((i - 1) / 2);
     return i > 0 && better(order, key, items[parent])
@@ -27,7 +27,7 @@ export const heapOrderProblems = (order: HeapOrder, items: number[]): string[] =
   });
 
 /** The keys lit in the tree, in array order. */
-export const litKeys = (state: HeapPageState): number[] => state.tree.filter((key) => String(key) in state.treeLit);
+const litKeys = (state: HeapPageState): number[] => state.tree.filter((key) => String(key) in state.treeLit);
 
 /** The tree and the array, for failure messages. */
 export const describeHeap = (state: HeapPageState): string =>
@@ -37,7 +37,7 @@ export const describeHeap = (state: HeapPageState): string =>
  * Checks the tree and the array show the same heap: a complete binary tree with each node under its parent, its
  * keys level by level equal to the array, an index under each bar from 0, and one edge per node below the root.
  */
-export const expectViewsAgree = (state: HeapPageState, context: string) => {
+const expectViewsAgree = (state: HeapPageState, context: string) => {
   const drawn = describeHeap(state);
   expect(state.treeProblems, `${context}: the tree should be a complete binary tree, each node drawn under its parent (${drawn})`).toEqual([]);
   expect(state.tree, `${context}: the tree's keys, level by level left to right, should equal the array's keys left to right (${drawn})`).toEqual(state.array);
