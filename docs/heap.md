@@ -796,7 +796,7 @@ suppressions, leaving only public API JSDoc and Rustdoc. No PR was opened.
 
 ### Tc. Tests
 
-**Done.** Cleaned up the Rust, TypeScript, and Playwright heap tests with no
+**Done in #161.** Cleaned up the Rust, TypeScript, and Playwright heap tests with no
 product code changes, preserving behavioural coverage (and keeping the wire
 and WASM boundary capacity-forwarding and malformed-field checks):
 
@@ -817,6 +817,29 @@ and WASM boundary capacity-forwarding and malformed-field checks):
 - **End-to-end (`heap-checks.ts`, `heap-page.ts`, `heap.spec.ts`):** Unexported
   internal check helpers and shared `advanceSteps` and `playToEnd` on
   `HeapPage`.
+
+### Td. Checks
+
+**Done.** Audited the repo lint, CSS, workflow, e2e, and Rust clippy rules
+against the heap files. File sizes (`scripts/check-file-sizes.mjs`), CSS lint
+(`heaps?` in `scripts/lint-css.mjs`), visualiser rules (`heaps` and duration
+constants in `scripts/lint-visualiser-rules.mjs`), e2e lint
+(`eslint.config.mjs`), and Rust clippy bool limits (`game-server/clippy.toml`
+and `game-server/Cargo.toml`) already cover the heap.
+
+Added `src/visualiser-src/heap-visualiser/**/*.{ts,tsx}` to the three remaining
+strict client lint lists (with regression tests in
+`scripts/lint-heap-strict.test.mjs`):
+
+- `COLOURS_STRICT` (`structs/no-hardcoded-colour` at error severity) in
+  `client/eslint.config.mjs`.
+- `structs/ban-ts-comment` (`@typescript-eslint/ban-ts-comment`) in
+  `client/eslint.config.mjs`.
+- `STRICT_STATE_MACHINE_FILES` (`@typescript-eslint/switch-exhaustiveness-check`
+  with `considerDefaultExhaustiveForUnions: false`, `structs/one-stage-value`
+  with `checkMultipleNullableStates: true`, and
+  `structs/no-exhaustive-deps-disable` via `createDisableDirectiveLinter`) in
+  `scripts/check-exhaustive-deps-disables.mjs`.
 
 ## Goal: into dev
 
