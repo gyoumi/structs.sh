@@ -1,0 +1,88 @@
+name: Bombadil
+
+# Property-based exploration of the production client with Bombadil
+# (see bombadil/run.mjs). Pull requests into the bombadil branch run a short
+# smoke check immediately; schedule and workflow_dispatch activate once
+# bombadil merges into the default branch (dev).
+on:
+  schedule:
+    - cron: '0 17 * * *'
+  workflow_dispatch:
+    inputs:
+      time_limit:
+        description: How long each smoke run explores, e.g. 60s or 5m
+        type: string
+        default: '60s'
+  pull_request:
+    branches: [bombadil]
+
+# A new push to a PR cancels the run for the push before it.
+concurrency:
+  group: bombadil-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  bombadil-smoke:
+    name: bombadil-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TIME_LIMIT: ${{ github.event_name == 'pull_request' && '20s' || inputs.time_limit || '60s' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@22
+          cache: true
+
+      # Same path and key as e2e.yml and wasm-cache.yml, so the built .wasm
+      # files are shared between them.
+      - name: Restore wasm
+        id: wasm-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            client/src/Services/debugger/wasm/generated/instrumenter.wasm
+            client/src/Services/crumbs/generated/crumbs.wasm
+          key: wasm-${{ hashFiles('instrumenter/**', 'game-server/**', 'rust-toolchain.toml', 'package.json') }}
+
+      - name: Build wasm
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install
+          pnpm run wasm
+
+      - name: Type-check Bombadil specs
+        run: pnpm run bombadil:typecheck
+
+      - name: Lint Bombadil specs
+        run: pnpm run bombadil:lint --max-warnings 0
+
+      - name: Test the Bombadil harness
+        run: pnpm run bombadil:test
+
+      # Built once here; both smoke runs below serve this build.
+      - name: Build the client
+        run: pnpm --dir client run build
+
+      - name: Smoke the landing page
+        run: >-
+          node bombadil/run.mjs --skip-build --no-sandbox
+          --path /
+          --time-limit "$TIME_LIMIT"
+          --output bombadil/traces/smoke-landing.bin
+
+      - name: Smoke the linked list visualiser
+        run: >-
+          node bombadil/run.mjs --skip-build --no-sandbox
+          --path /visualiser/linked-lists --allow-path "/visualiser/linked-lists*"
+          --time-limit "$TIME_LIMIT"
+          --output bombadil/traces/smoke-linked-lists.bin
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: bombadil-traces
+          path: bombadil/traces
+          retention-days: 7
