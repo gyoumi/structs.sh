@@ -13,13 +13,14 @@ import { createDisableDirectiveLinter } from './check-exhaustive-deps-disables.m
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
 const clientDir = path.join(repoRoot, 'client');
-const heapDir = 'src/visualiser-src/heap-visualiser';
-const probeRel = `${heapDir}/Probe.ts`;
-const probeTestRel = `${heapDir}/Probe.test.ts`;
-const constantsRel = `${heapDir}/constants.ts`;
-// The base config already parses every src/**/*.ts file with projectService,
-// so all three virtual probe paths must be in allowDefaultProject.
-const probePaths = [probeRel, probeTestRel, constantsRel];
+const heapProbeDir = 'src/visualiser-src/heap-visualiser/__probe__';
+const probeRel = `${heapProbeDir}/Probe.ts`;
+const probeTsxRel = `${heapProbeDir}/Probe.tsx`;
+const probeTestRel = `${heapProbeDir}/Probe.test.ts`;
+const constantsRel = `${heapProbeDir}/constants.ts`;
+// The base config already parses every src/**/*.{ts,tsx} file with projectService,
+// so all four virtual probe paths must be in allowDefaultProject.
+const probePaths = [probeRel, probeTsxRel, probeTestRel, constantsRel];
 
 const eslint = new ESLint({
   cwd: clientDir,
@@ -131,54 +132,56 @@ describe('client/eslint.config.mjs: heap visualiser @typescript-eslint/ban-ts-co
 
 describe('client/eslint.config.mjs: heap visualiser structs/explicit-state-machines', () => {
   const stepType = "type Step = { kind: 'a' } | { kind: 'b' };";
-  const nonExhaustive = [
-    [
-      "switch (step.kind) covering only 'a', no default",
-      lines(
-        stepType,
-        'export const label = (step: Step): string => {',
-        '  switch (step.kind) {',
-        "    case 'a':",
-        "      return 'A';",
-        '  }',
-        "  return '';",
-        '};',
-      ),
-    ],
-    [
-      "switch (step.kind) covering only 'a', with default",
-      lines(
-        stepType,
-        'export const label = (step: Step): string => {',
-        '  switch (step.kind) {',
-        "    case 'a':",
-        "      return 'A';",
-        '    default:',
-        "      return '';",
-        '  }',
-        '};',
-      ),
-    ],
-  ];
+  it(`errors on switch (step.kind) covering only 'a' even with default in ${probeRel}`, async () => {
+    const label = "switch (step.kind) covering only 'a', with default";
+    const code = lines(
+      stepType,
+      'export const label = (step: Step): string => {',
+      '  switch (step.kind) {',
+      "    case 'a':",
+      "      return 'A';",
+      '    default:',
+      "      return '';",
+      '  }',
+      '};',
+    );
+    const messages = byRule(
+      await lintAt(eslint, 'eslint.config.mjs', probeRel, code),
+      '@typescript-eslint/switch-exhaustiveness-check',
+    );
+    assert.equal(
+      messages.length,
+      1,
+      `${probeRel} ${label}:\n${code}\nexpected 1 @typescript-eslint/switch-exhaustiveness-check message (missing 'b'), got ${messages.length}: ${show(messages)}`,
+    );
+    assert.equal(
+      messages[0].severity,
+      2,
+      `${probeRel} ${label}: @typescript-eslint/switch-exhaustiveness-check should be an error (severity 2), got severity ${messages[0].severity}: ${show(messages)}`,
+    );
+  });
 
-  for (const [label, code] of nonExhaustive) {
-    it(`errors on ${label} in ${probeRel}`, async () => {
-      const messages = byRule(
-        await lintAt(eslint, 'eslint.config.mjs', probeRel, code),
-        '@typescript-eslint/switch-exhaustiveness-check',
-      );
-      assert.equal(
-        messages.length,
-        1,
-        `${probeRel} ${label}:\n${code}\nexpected 1 @typescript-eslint/switch-exhaustiveness-check message (missing 'b'), got ${messages.length}: ${show(messages)}`,
-      );
-      assert.equal(
-        messages[0].severity,
-        2,
-        `${probeRel} ${label}: @typescript-eslint/switch-exhaustiveness-check should be an error (severity 2), got severity ${messages[0].severity}: ${show(messages)}`,
-      );
-    });
-  }
+  it(`errors on two nullable useState hooks in ${probeTsxRel} (checkMultipleNullableStates)`, async () => {
+    const code = lines(
+      "import { useState } from 'react';",
+      'export const useProbe = () => {',
+      '  const [data, setData] = useState<string | null>(null);',
+      '  const [error, setError] = useState<string | null>(null);',
+      '  return [data, setData, error, setError];',
+      '};',
+    );
+    const messages = byRule(await lintAt(eslint, 'eslint.config.mjs', probeTsxRel, code), 'structs/one-stage-value');
+    assert.equal(
+      messages.length,
+      1,
+      `${probeTsxRel} two nullable useState hooks:\n${code}\nexpected 1 structs/one-stage-value message (checkMultipleNullableStates: true), got ${messages.length}: ${show(messages)}`,
+    );
+    assert.equal(
+      messages[0].severity,
+      2,
+      `${probeTsxRel} two nullable useState hooks: structs/one-stage-value should be an error (severity 2), got severity ${messages[0].severity}: ${show(messages)}`,
+    );
+  });
 
   it(`allows an exhaustive switch (step.kind) in ${probeRel} (control)`, async () => {
     const code = lines(

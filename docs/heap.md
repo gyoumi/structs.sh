@@ -821,8 +821,9 @@ and WASM boundary capacity-forwarding and malformed-field checks):
 ### Td. Checks
 
 **Done.** Audited the repo lint, CSS, workflow, e2e, and Rust clippy rules
-against the heap files. File sizes (`scripts/check-file-sizes.mjs`), CSS lint
-(`heaps?` in `scripts/lint-css.mjs`), visualiser rules (`heaps` and duration
+against the heap files. File sizes (`scripts/check-file-sizes.mjs`), CSS lint (`heaps?` in
+`scripts/lint-css.mjs` across shared visualiser styles; the heap visualiser has
+no standalone CSS files), visualiser rules (`heaps` and duration
 constants in `scripts/lint-visualiser-rules.mjs`), e2e lint
 (`eslint.config.mjs`), and Rust clippy bool limits (`game-server/clippy.toml`
 and `game-server/Cargo.toml`) already cover the heap.
