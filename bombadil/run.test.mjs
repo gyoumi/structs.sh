@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { buildBombadilArgs, classifyExitCode, parseArgs } from './run.mjs';
+import { pathToFileURL } from 'node:url';
+import { buildBombadilArgs, classifyExitCode, parseArgs, resolveBombadilBinary } from './run.mjs';
 
 const ORIGIN = 'http://127.0.0.1:4173';
 
@@ -206,4 +211,87 @@ describe('classifyExitCode', () => {
       assert.equal(classifyExitCode(code), expected, `classifyExitCode(${code}) should be "${expected}"`);
     });
   }
+});
+
+describe('resolveBombadilBinary', () => {
+  it('resolves an existing native binary on this platform', () => {
+    const binPath = resolveBombadilBinary();
+    assert.ok(existsSync(binPath), `resolveBombadilBinary() should point to an existing binary; got ${binPath}`);
+  });
+
+  it('throws on an unsupported platform', () => {
+    assert.throws(
+      () => resolveBombadilBinary('win32', 'x64'),
+      /unsupported.*win32-x64/i,
+      'resolveBombadilBinary("win32", "x64") should throw a descriptive error naming the platform',
+    );
+  });
+});
+
+describe('cancellation with a separately grouped browser descendant', () => {
+  it('delivers SIGINT to native bombadil so it cleans up its detached browser before exit', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bombadil-cancel-test-'));
+    const pidFile = join(dir, 'browser.pid');
+    const sigFile = join(dir, 'signals.log');
+    const fakeBombadil = join(dir, 'fake-bombadil.mjs');
+    const runnerEntry = join(dir, 'invoke-main.mjs');
+    let browserPid;
+
+    writeFileSync(
+      fakeBombadil,
+      `#!/usr/bin/env node
+import { spawn } from 'node:child_process';
+import { appendFileSync, writeFileSync } from 'node:fs';
+const browser = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' });
+writeFileSync(${JSON.stringify(pidFile)}, String(browser.pid));
+process.on('SIGINT', () => {
+  appendFileSync(${JSON.stringify(sigFile)}, 'SIGINT\\n');
+  setTimeout(() => {
+    browser.once('exit', () => process.exit(0));
+    browser.kill('SIGTERM');
+  }, 150);
+});
+setInterval(() => {}, 1000);
+`,
+    );
+    chmodSync(fakeBombadil, 0o755);
+
+    const runModuleUrl = pathToFileURL(join(process.cwd(), 'bombadil/run.mjs')).href;
+    writeFileSync(
+      runnerEntry,
+      `import { main } from ${JSON.stringify(runModuleUrl)};
+process.exitCode = await main(['--base-url', 'http://127.0.0.1:1', '--time-limit', '30s'], {
+  resolveBinary: () => ${JSON.stringify(fakeBombadil)},
+});
+`,
+    );
+
+    try {
+      const runner = spawn(process.execPath, [runnerEntry], { stdio: 'ignore' });
+      const deadline = Date.now() + 5_000;
+      while (!existsSync(pidFile) && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      assert.ok(existsSync(pidFile), 'fake bombadil should spawn its detached browser and record its PID');
+      browserPid = Number(readFileSync(pidFile, 'utf8').trim());
+
+      runner.kill('SIGTERM');
+      const exitCode = await new Promise((resolve) => runner.on('exit', (code) => resolve(code)));
+      assert.equal(exitCode, 143, `runner cancelled by SIGTERM should exit 143; got ${exitCode}`);
+
+      const signals = existsSync(sigFile) ? readFileSync(sigFile, 'utf8').trim().split('\n') : [];
+      assert.deepEqual(
+        signals,
+        ['SIGINT'],
+        `runner should deliver SIGINT exactly once to native bombadil; got ${JSON.stringify(signals)}`,
+      );
+
+      let browserAlive = false;
+      try { process.kill(browserPid, 0); browserAlive = true; } catch { browserAlive = false; }
+      assert.equal(browserAlive, false, `detached browser PID ${browserPid} should be terminated during SIGINT cleanup`);
+    } finally {
+      if (browserPid) { try { process.kill(-browserPid, 'SIGKILL'); } catch {} }
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

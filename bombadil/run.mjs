@@ -7,18 +7,34 @@
 // build with `vite preview` on a free loopback port, runs Bombadil against it
 // and stops the preview server it started. It exits with Bombadil's exit code:
 // 0 when every property held, 2 on a violation, anything else on an error.
-import { spawn } from 'node:child_process';
-import { mkdirSync, realpathSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { awaitOrCancel, sendStopSignal, spawnGroup, stopGroup } from './processGroup.mjs';
 import { VIEWPORTS } from './shared/geometry.ts';
 
 const CHROME_VARIANTS = ['full', 'headless-shell'];
 const PREVIEW_TIMEOUT_MS = 30_000;
 const PROBE_TIMEOUT_MS = 2_000;
-const STOP_GRACE_MS = 2_000;
 const ANSI_ESCAPE = /\u001b\[[0-9;]*m/g;
+
+const NATIVE_BINARIES = {
+  'linux-x64': 'bombadil-linux-x64',
+  'linux-arm64': 'bombadil-linux-arm64',
+  'darwin-arm64': 'bombadil-darwin-arm64',
+};
+
+/** Resolves the native Bombadil binary directly so SIGINT reaches it without wrapper processes. */
+export function resolveBombadilBinary(platform = process.platform, arch = process.arch) {
+  const binary = NATIVE_BINARIES[`${platform}-${arch}`];
+  if (!binary) throw new Error(`Unsupported Bombadil platform: ${platform}-${arch}`);
+  const fullPath = fileURLToPath(
+    new URL(`../node_modules/@antithesishq/bombadil/binaries/${binary}`, import.meta.url),
+  );
+  if (!existsSync(fullPath)) throw new Error(`Bombadil binary not found at ${fullPath}`);
+  return fullPath;
+}
 
 const VALUE_FLAGS = {
   '--path': 'path', '--spec': 'spec', '--time-limit': 'timeLimit', '--viewport': 'viewport',
@@ -115,45 +131,9 @@ function freePort() {
   });
 }
 
-/** Spawns a command in its own process group so stopping it stops descendants too. */
-function spawnGroup(command, args, stdio = 'inherit') {
-  const child = spawn(command, args, { stdio, detached: true });
-  const exited = new Promise((resolve) => {
-    child.on('exit', (code, signal) => resolve({ code, signal }));
-    child.on('error', (error) => resolve({ code: null, signal: null, error }));
-  });
-  return { child, exited };
-}
-
-function sendGroupSignal(proc, signal) {
-  if (!proc?.child.pid) return false;
-  try { process.kill(-proc.child.pid, signal); return true; } catch { return false; }
-}
-
-async function stopGroup(proc) {
-  const pending = () => sendGroupSignal(proc, 0) || (proc.child.exitCode === null && proc.child.signalCode === null);
-  if (!proc?.child.pid || !pending()) return;
-  sendGroupSignal(proc, 'SIGTERM');
-  const deadline = Date.now() + STOP_GRACE_MS;
-  while (pending() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
-  if (pending()) {
-    sendGroupSignal(proc, 'SIGKILL');
-    await proc.exited;
-  }
-}
-
-function awaitOrCancel(promise, signal) {
-  if (signal.aborted) return Promise.resolve({ cancelled: true });
-  return new Promise((resolve) => {
-    const onAbort = () => resolve({ cancelled: true });
-    signal.addEventListener('abort', onAbort, { once: true });
-    void promise.then((value) => { signal.removeEventListener('abort', onAbort); resolve({ cancelled: false, value }); });
-  });
-}
-
 function startPreview(port) {
   const args = ['--dir', 'client', 'run', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'];
-  const proc = spawnGroup('pnpm', args, ['ignore', 'pipe', 'pipe']);
+  const proc = spawnGroup('pnpm', args, { stdio: ['ignore', 'pipe', 'pipe'] });
   const expectedUrl = `http://127.0.0.1:${port}`;
   let output = '';
   let isReady = false;
@@ -217,10 +197,10 @@ async function waitForPreview(url, preview, signal) {
   throw new Error(`The preview server did not answer ${url} within ${PREVIEW_TIMEOUT_MS / 1000}s`);
 }
 
-async function main() {
+export async function main(argv = process.argv.slice(2), { resolveBinary = resolveBombadilBinary } = {}) {
   let options;
   try {
-    options = parseArgs(process.argv.slice(2));
+    options = parseArgs(argv);
   } catch (error) {
     console.error(error.message);
     return 1;
@@ -236,7 +216,7 @@ async function main() {
   const onSignal = (signal) => {
     cancelledCode ??= signal === 'SIGINT' ? 130 : 143;
     controller.abort();
-    for (const proc of activeGroups) sendGroupSignal(proc, 'SIGTERM');
+    for (const proc of activeGroups) sendStopSignal(proc);
   };
   process.on('SIGINT', onSignal);
   process.on('SIGTERM', onSignal);
@@ -260,7 +240,8 @@ async function main() {
 
     if (origin !== undefined && cancelledCode === undefined) {
       if (options.output !== undefined) mkdirSync(dirname(options.output), { recursive: true });
-      const bombadil = track(spawnGroup('pnpm', ['exec', 'bombadil', ...buildBombadilArgs(options, origin)]));
+      const bombadilBin = resolveBinary();
+      const bombadil = track(spawnGroup(bombadilBin, buildBombadilArgs(options, origin), { stopSignal: 'SIGINT' }));
       const outcome = await awaitOrCancel(bombadil.exited, controller.signal);
       if (outcome.cancelled || cancelledCode !== undefined) { exitCode = cancelledCode ?? 130; }
       else if (outcome.value.error) { console.error(`Could not start bombadil: ${outcome.value.error.message}`); exitCode = 1; }
@@ -272,7 +253,7 @@ async function main() {
   } catch (error) {
     if (cancelledCode === undefined) { console.error(error instanceof Error ? error.message : error); exitCode = 1; }
   } finally {
-    await Promise.all([...activeGroups].map(stopGroup));
+    await Promise.all([...activeGroups].map((proc) => stopGroup(proc)));
     process.off('SIGINT', onSignal);
     process.off('SIGTERM', onSignal);
   }
