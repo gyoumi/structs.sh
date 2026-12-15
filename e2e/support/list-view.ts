@@ -56,6 +56,12 @@ const POINTER_FILLS: Record<string, string[]> = {
   prev: ['rgb(197, 58, 58)', 'rgb(255, 122, 122)'],
 };
 
+/** The outlines each theme gives `curr`'s and `prev`'s triangles (canvasTheme.currStroke and prevStroke), 2 wide. */
+const POINTER_STROKES: Record<string, string[]> = {
+  curr: ['rgb(62, 124, 177)', 'rgb(143, 193, 222)'],
+  prev: ['rgb(197, 58, 58)', 'rgb(255, 122, 122)'],
+};
+
 /** The in-page helpers readListView uses, passed in so its source can run inside the page on its own. */
 interface ListHelpers {
   paintShows: typeof paintShows;
@@ -63,6 +69,7 @@ interface ListHelpers {
   drawingBox: typeof drawingBox;
   shownStrength: typeof shownStrength;
   pointerFills: Record<string, string[]>;
+  pointerStrokes: Record<string, string[]>;
   /** PAINTED_SHAPES. */
   shapes: string;
 }
@@ -71,11 +78,11 @@ interface ListHelpers {
 export const PAINTED_SHAPES = 'circle, ellipse, rect, line, polyline, polygon, path, text, image, use';
 
 /** The source of a page function `(svg, roles) => ListView`, with readListView's helpers bound, for evaluate and stepToTheEnd. */
-export const READ_LIST_SOURCE = `(svg, roles) => (${readListView.toString()})(svg, roles, { paintShows: ${paintShows.toString()}, strokeShows: ${strokeShows.toString()}, drawingBox: ${drawingBox.toString()}, shownStrength: ${shownStrength.toString()}, pointerFills: ${JSON.stringify(POINTER_FILLS)}, shapes: ${JSON.stringify(PAINTED_SHAPES)} })`;
+export const READ_LIST_SOURCE = `(svg, roles) => (${readListView.toString()})(svg, roles, { paintShows: ${paintShows.toString()}, strokeShows: ${strokeShows.toString()}, drawingBox: ${drawingBox.toString()}, shownStrength: ${shownStrength.toString()}, pointerFills: ${JSON.stringify(POINTER_FILLS)}, pointerStrokes: ${JSON.stringify(POINTER_STROKES)}, shapes: ${JSON.stringify(PAINTED_SHAPES)} })`;
 
 /** Runs inside the page (through READ_LIST_SOURCE): the linked list drawing `svg` as a user sees it. */
 function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers: ListHelpers): ListView {
-  const { paintShows: fills, strokeShows: strokes, drawingBox: boxIn, shownStrength: strength, pointerFills, shapes: PAINTED } = helpers;
+  const { paintShows: fills, strokeShows: strokes, drawingBox: boxIn, shownStrength: strength, pointerFills, pointerStrokes, shapes: PAINTED } = helpers;
   type Point = { x: number; y: number };
   const RADIUS = 26;
   const BELOW = 150 + 102 * Math.sin(Math.PI / 3);
@@ -168,6 +175,11 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     else if (role(style.fill) !== 'plain') marks.push(`arrowhead ${role(style.fill)}`);
     const shows = strength(content[0]) * (fills(style) ? Number(style.fillOpacity) : 1);
     marks.push(...fade(shows).map((mark) => `arrowhead ${mark}`));
+    // A clip or mask inside the marker can hide the arrowhead without changing its shape. Today's has none.
+    for (let el: Element | null = content[0]; el && el !== m.parentElement; el = el.parentElement) {
+      const clip = getComputedStyle(el);
+      if (clip.clipPath !== 'none' || (clip.maskImage && clip.maskImage !== 'none')) marks.push(`arrowhead clipped on <${el.tagName.toLowerCase()}>`);
+    }
     const orient = m.getAttribute('orient') ?? '0';
     if (orient !== 'auto' && orient !== 'auto-start-reverse') marks.push(`arrowhead orient ${orient}`);
     return { tip, marks };
@@ -387,6 +399,9 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
       marks.push(...paintMarks(triangle, true, true));
       if (fills(style) && !pointerFills[name].includes(style.fill)) marks.push(`colour ${style.fill}`);
       if (fills(style) && !near(Number(style.fillOpacity), fillOpacity, 0.02)) marks.push(`fill-opacity ${style.fillOpacity}`);
+      if (strokes(style) && !pointerStrokes[name].includes(style.stroke)) marks.push(`outline ${style.stroke}`);
+      if (strokes(style) && !near(parseFloat(style.strokeWidth), 2, 0.1)) marks.push(`outline ${style.strokeWidth} wide`);
+      if (strokes(style) && !near(Number(style.strokeOpacity), 1, 0.02)) marks.push(`stroke-opacity ${style.strokeOpacity}`);
       marks.push(...fade(strength(triangle)));
       if (!drawn(label)) marks.push('no label');
       else {
@@ -397,6 +412,7 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
         marks.push(...paintMarks(label, true, false).map((mark) => `label ${mark}`));
         marks.push(...fade(strength(label)).map((mark) => `label ${mark}`));
         if (!near(Number(getComputedStyle(label).fillOpacity), 1, 0.02)) marks.push(`label fill-opacity ${getComputedStyle(label).fillOpacity}`);
+        if (role(getComputedStyle(label).fill) !== 'plain') marks.push(`label colour ${role(getComputedStyle(label).fill)}`);
       }
     } else {
       used.add(label as Element);
