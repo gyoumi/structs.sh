@@ -34,6 +34,13 @@ export interface StepWork<View> {
   after: string[];
   /** The part of the window the stage shows, in screen pixels. */
   visible: { left: number; top: number; right: number; bottom: number };
+  /**
+   * The stage's own controls drawn over it (the zoom buttons, the topic chip and anything else the stage's frame
+   * holds outside the drawing), each named and boxed in screen pixels: every visible button or link whole, and
+   * every visible leaf outside one, cut down to what shows inside the stage and inside every ancestor that clips
+   * its overflow. A box of 1 px² or less (the stage's visually hidden copy of the code) draws nothing over it.
+   */
+  controls: { name: string; left: number; top: number; right: number; bottom: number }[];
 }
 
 /** What one Next step left behind, besides what the reader's `record` keeps. */
@@ -137,6 +144,30 @@ export async function stepToTheEnd<Kept>(page: Page, context: string, reader: Dr
           }),
         };
       };
+      // What the stage's frame draws over the drawing: see StepWork.controls.
+      const stageControls = () => {
+        const frameOf = stage.parentElement;
+        if (!frameOf) return [];
+        const area = stage.getBoundingClientRect();
+        const whole = 'button, a[href], input, select, textarea, [role="button"], [role="link"]';
+        return Array.from(frameOf.querySelectorAll('*')).flatMap((el) => {
+          if (stage.contains(el) || el.parentElement?.closest(whole)) return [];
+          if (!el.matches(whole) && el.children.length > 0) return [];
+          // Its box cut down by every ancestor in the frame that clips what overflows it, and by the stage.
+          const own = el.getBoundingClientRect();
+          const box = { left: Math.max(own.left, area.left), top: Math.max(own.top, area.top), right: Math.min(own.right, area.right), bottom: Math.min(own.bottom, area.bottom) };
+          for (let up = el.parentElement; up && up !== frameOf.parentElement; up = up.parentElement) {
+            const style = getComputedStyle(up);
+            if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+            const clip = up.getBoundingClientRect();
+            [box.left, box.top, box.right, box.bottom] = [Math.max(box.left, clip.left), Math.max(box.top, clip.top), Math.min(box.right, clip.right), Math.min(box.bottom, clip.bottom)];
+          }
+          const shown = (box.right - box.left) * (box.bottom - box.top);
+          if (box.right <= box.left || box.bottom <= box.top || shown <= 1 || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return [];
+          const label = el.getAttribute('aria-label') ?? (el.textContent ?? '').trim().slice(0, 30);
+          return [{ name: `<${el.tagName.toLowerCase()}${label ? ` "${label}"` : ''}>`, left: box.left, top: box.top, right: box.right, bottom: box.bottom }];
+        });
+      };
       const steps: Record<string, unknown>[] = [];
       let at = position();
       if (!at) return { error: `the readout shows "${readout.textContent}", not "Step N of M"` };
@@ -189,7 +220,7 @@ export async function stepToTheEnd<Kept>(page: Page, context: string, reader: Dr
           bottom: Math.min(shown.bottom, window.innerHeight),
         };
         const shapes = Array.from(svg.querySelectorAll(selector));
-        const off = outside({ svg: drawing, view: settled.view, roles, shapes, before, after: settled.boxes, visible });
+        const off = outside({ svg: drawing, view: settled.view, roles, shapes, before, after: settled.boxes, visible, controls: stageControls() });
         before = settled.boxes;
         steps.push({ ...keep(settled.view, options), step: want, line: lines.aria[0], offScreen: off });
         at = position() ?? at;

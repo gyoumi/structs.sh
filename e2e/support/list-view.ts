@@ -1,9 +1,10 @@
 import { drawingBox, paintShows, shownStrength, strokeShows } from './drawing-geometry';
+import type { ListArrow, ListNode, ListPointer, ListView } from './list-notation';
 
 /**
- * How the linked list visualiser's drawing (#visualiser-canvas) is read, and how a reading is written out for
- * assertions. Only this file knows how the drawing is built. Each node is a <path> (its arrow), then a <circle>,
- * then the <text> of its value. The word `head` is a <text> centred at (26, 148) in the drawing's own units,
+ * How the linked list visualiser's drawing (#visualiser-canvas) is read; list-notation.ts holds a reading and
+ * writes it out for assertions. Only this file knows how the drawing is built. Each node is a <path> (its
+ * arrow), then a <circle>, then the <text> of its value. The word `head` is a <text> centred at (26, 148) in the drawing's own units,
  * followed by the head arrow's <path>. `curr` and `prev` are the groups #current and #prev: a triangle and its
  * label. All positions below were measured from today's build (dev at 8acafb3c) and follow its code
  * (getPointerPath in client/src/visualiser-src/linked-list-visualiser/util/util.ts):
@@ -25,10 +26,15 @@ import { drawingBox, paintShows, shownStrength, strokeShows } from './drawing-ge
  * - `curr`'s triangle is centred 2.2 right of and 39 below the centre of the node it sits under, `prev`'s 3.1
  *   right and 39 below (their groups are placed by their whole box, and the labels differ in width); each
  *   triangle is 14 by 26, filled (prev's at fill-opacity 0.65) and stroked, with its label centred 27 below it.
+ *   The triangle is a chevron pointing up at its node: its tip is the middle of its top edge, its base corners
+ *   the ends of its bottom edge.
  *
  * A shape counts as drawn when its fill or its stroke is painted (each judged on its own: none, opacity 0, a
  * colour whose alpha is 0, or a stroke of no width is unpainted), it has some size, and it shows: its own opacity
- * and that of every ancestor up to the document (shownStrength in drawing-geometry.ts) is above 0. Anything drawn
+ * and that of every ancestor up to the document (shownStrength in drawing-geometry.ts) is above 0. An arrow's
+ * shaft and its arrowhead are judged apart: today's build hides a link by fading the whole path, so a painted
+ * arrowhead on an unpainted shaft is read as an arrow marked `arrowhead without a shaft`, and a painted shaft
+ * with no painted arrowhead as one marked `no arrowhead`. Anything drawn
  * away from the spots above, at another size, at partial opacity, without its fill or stroke, or in an unexpected
  * colour is marked in the described view, so it fails an equality; any other painted shape is listed as stray.
  */
@@ -48,103 +54,6 @@ export const LIST_ROLES: Record<string, string> = Object.fromEntries(
 const POINTER_FILLS: Record<string, string[]> = {
   curr: ['rgb(62, 124, 177)', 'rgb(91, 141, 184)'],
   prev: ['rgb(197, 58, 58)', 'rgb(255, 122, 122)'],
-};
-
-/** One node's arrow as drawn. */
-export interface ListArrow {
-  /** `straight`, or `curved` when its middle is more than 1 unit off the line between its ends. */
-  kind: 'straight' | 'curved';
-  /** The label of the node its tip lands on (see `ListView.nodes`), or null when it lands on none. */
-  to: string | null;
-  /** What is off about it compared with today's build, e.g. `start +3,0` or `opacity 0.50`; empty when nothing. */
-  marks: string[];
-}
-
-/** One node as drawn: shown when its circle, its number or its arrow is drawn. */
-export interface ListNode {
-  /** The value its number shows, `?` when it has no number element. */
-  value: string;
-  /** Its value, with `#k` added when another drawn node has the same value (k counts from the left, from 1). */
-  label: string;
-  /** `row`, or `below` the row (where insert and prepend first draw a node). */
-  row: 'row' | 'below';
-  /** Its place on the row, or for a node below it the gap it is under. */
-  place: number;
-  /** Its circle's colour role (`plain`, `accent`, `danger`, or the raw colour). */
-  colour: string;
-  /** What else is off about the node compared with today's build (`label danger`, `no number`, `moved +3,0`, ...). */
-  marks: string[];
-  /** Its arrow, or null when the arrow is hidden. */
-  arrow: ListArrow | null;
-}
-
-export interface ListPointer {
-  name: 'curr' | 'prev';
-  /** The row place it sits under. */
-  place: number;
-  marks: string[];
-}
-
-export interface ListView {
-  /** The word `head`: null when it is hidden, else what is off about it. */
-  headLabel: string[] | null;
-  headArrow: ListArrow | null;
-  /** Drawn nodes, left to right. */
-  nodes: ListNode[];
-  /** The visible pointers, `curr` first. */
-  pointers: ListPointer[];
-  /** Any other shape drawn on the canvas, described. Today's build draws none. */
-  stray: string[];
-}
-
-/**
- * A view written out for assertions.
- *
- * - `head`: where the head arrow points, `→10` (straight) or `⌒20` (curved), or `hidden`; then any marks on the
- *   arrow and `[label ...]` for anything off about the word `head` itself.
- * - `row`: the nodes on the row by place, `·` for an empty place. A node is its value, with its colour role in
- *   brackets unless plain (`20[accent]`, `10[danger]`) and any other marks, then its arrow: `→30` straight to 30,
- *   `⌒40` curved over to 40, nothing when hidden, `→?` when its tip lands on no node. A value drawn twice is
- *   told apart as `20#1` and `20#2` in arrows and pointers.
- * - `below`: a node below the row as `gap <g>: <node>`, under the space before row place g; '' when none.
- * - `pointers`: `curr@<node>` and `prev@<node>` for the node each sits under (`curr@place 4` for an empty place),
- *   in that order, each left out when hidden.
- * - `stray`: any other shape drawn; '' in today's build.
- */
-export interface DescribedList {
-  head: string;
-  row: string;
-  below: string;
-  pointers: string;
-  stray: string;
-}
-
-const describeArrow = (arrow: ListArrow): string => `${arrow.kind === 'curved' ? '⌒' : '→'}${arrow.to ?? '?'}${arrow.marks.length ? `[${arrow.marks.join(' ')}]` : ''}`;
-
-const describeNode = (node: ListNode): string => {
-  const marks = [...(node.colour === 'plain' ? [] : [node.colour]), ...node.marks];
-  return `${node.value}${marks.length ? `[${marks.join(' ')}]` : ''}${node.arrow ? describeArrow(node.arrow) : ''}`;
-};
-
-export const describeList = (view: ListView): DescribedList => {
-  const row = view.nodes.filter((node) => node.row === 'row');
-  const places = new Map<number, string[]>();
-  for (const node of row) places.set(node.place, [...(places.get(node.place) ?? []), describeNode(node)]);
-  const last = Math.max(-1, ...row.map((node) => node.place));
-  const first = Math.min(0, ...row.map((node) => node.place));
-  const cells: string[] = [];
-  for (let place = first; place <= last; place += 1) cells.push(places.get(place)?.join('+') ?? '·');
-  const headLabel = view.headLabel === null ? ['label hidden'] : view.headLabel.map((mark) => `label ${mark}`);
-  return {
-    head: `${view.headArrow ? describeArrow(view.headArrow) : 'hidden'}${headLabel.length ? ` [${headLabel.join(' ')}]` : ''}`,
-    row: cells.join(' '),
-    below: view.nodes
-      .filter((node) => node.row === 'below')
-      .map((node) => `gap ${node.place}: ${describeNode(node)}`)
-      .join(' '),
-    pointers: view.pointers.map((pointer) => `${pointer.name}@${view.nodes.find((node) => node.row === 'row' && node.place === pointer.place)?.label ?? `place ${pointer.place}`}${pointer.marks.length ? `[${pointer.marks.join(' ')}]` : ''}`).join(' '),
-    stray: view.stray.join(' '),
-  };
 };
 
 /** The in-page helpers readListView uses, passed in so its source can run inside the page on its own. */
@@ -217,26 +126,6 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     return measured;
   };
 
-  // Nodes: every circle with the arrow <path> before it and the number <text> after it.
-  const raw = Array.from(svg.querySelectorAll(':scope > circle')).map((circle) => {
-    const arrow = circle.previousElementSibling?.tagName === 'path' ? (circle.previousElementSibling as SVGPathElement) : null;
-    const number = circle.nextElementSibling?.tagName === 'text' ? (circle.nextElementSibling as SVGTextElement) : null;
-    const box = boxOf(circle);
-    const circleShows = strength(circle) > 0 && painted(circle) && box.right - box.left > 0;
-    return { circle, arrow, number: drawn(number) ? number : null, box, circleShows, numberElement: number };
-  });
-  const arrowShows = (path: SVGPathElement | null): path is SVGPathElement => !!path && strength(path) > 0 && painted(path) && path.getTotalLength() > 0;
-  const shown = raw.filter((node) => node.circleShows || node.number || arrowShows(node.arrow));
-  const placed = shown.map((node) => {
-    const below = Math.abs(node.box.cy - BELOW) < Math.abs(node.box.cy - 150);
-    const place = Math.round((node.box.cx - (below ? 78 : 128)) / 102);
-    return { ...node, below, place, spot: { x: (below ? 78 : 128) + 102 * place, y: below ? BELOW : 150 } };
-  });
-  placed.sort((a, b) => a.box.cx - b.box.cx || a.box.cy - b.box.cy);
-  const values = placed.map((node) => node.numberElement?.textContent?.trim() || '?');
-  const labels = values.map((value, index) => (values.filter((other) => other === value).length > 1 ? `${value}#${values.slice(0, index + 1).filter((other) => other === value).length}` : value));
-  const centres = placed.flatMap((node, index) => (node.circleShows ? [{ label: labels[index], x: node.box.cx, y: node.box.cy }] : []));
-
   // The arrowhead of `path` in its own units: where its tip is from the path's end when the path runs along +x,
   // and what is off about it. Null when no painted marker is drawn at the path's end.
   const arrowhead = (path: SVGPathElement): { tip: Point; marks: string[] } | null => {
@@ -283,6 +172,29 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     if (orient !== 'auto' && orient !== 'auto-start-reverse') marks.push(`arrowhead orient ${orient}`);
     return { tip, marks };
   };
+
+  // Nodes: every circle with the arrow <path> before it and the number <text> after it.
+  const raw = Array.from(svg.querySelectorAll(':scope > circle')).map((circle) => {
+    const arrow = circle.previousElementSibling?.tagName === 'path' ? (circle.previousElementSibling as SVGPathElement) : null;
+    const number = circle.nextElementSibling?.tagName === 'text' ? (circle.nextElementSibling as SVGTextElement) : null;
+    const box = boxOf(circle);
+    const circleShows = strength(circle) > 0 && painted(circle) && box.right - box.left > 0;
+    return { circle, arrow, number: drawn(number) ? number : null, box, circleShows, numberElement: number };
+  });
+  // A link shows when its shaft or its arrowhead is painted, each judged on its own, so a shaft hidden by its
+  // paint alone (stroke-opacity 0, say) still counts when its arrowhead is painted.
+  const shaftShows = (path: SVGPathElement) => painted(path) && path.getTotalLength() > 0;
+  const arrowShows = (path: SVGPathElement | null): path is SVGPathElement => !!path && strength(path) > 0 && (shaftShows(path) || arrowhead(path) !== null);
+  const shown = raw.filter((node) => node.circleShows || node.number || arrowShows(node.arrow));
+  const placed = shown.map((node) => {
+    const below = Math.abs(node.box.cy - BELOW) < Math.abs(node.box.cy - 150);
+    const place = Math.round((node.box.cx - (below ? 78 : 128)) / 102);
+    return { ...node, below, place, spot: { x: (below ? 78 : 128) + 102 * place, y: below ? BELOW : 150 } };
+  });
+  placed.sort((a, b) => a.box.cx - b.box.cx || a.box.cy - b.box.cy);
+  const values = placed.map((node) => node.numberElement?.textContent?.trim() || '?');
+  const labels = values.map((value, index) => (values.filter((other) => other === value).length > 1 ? `${value}#${values.slice(0, index + 1).filter((other) => other === value).length}` : value));
+  const centres = placed.flatMap((node, index) => (node.circleShows ? [{ label: labels[index], x: node.box.cx, y: node.box.cy }] : []));
 
   // Today's quadratic from `a` through `c` to `b`, sampled by length: the point `fraction` of the way along it.
   const curveAt = (a: Point, c: Point, b: Point) => {
@@ -366,6 +278,7 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     if (strokes(style) && !near(parseFloat(style.strokeWidth), 2, 0.1)) marks.push(`stroke ${style.strokeWidth}`);
     if (!near(Number(style.strokeOpacity), 1, 0.02)) marks.push(`stroke-opacity ${style.strokeOpacity}`);
     marks.push(...fade(strength(path)));
+    if (!shaftShows(path)) marks.push('arrowhead without a shaft');
     if (!head) marks.push('no arrowhead');
     else marks.push(...head.marks);
     used.add(path);
@@ -425,6 +338,29 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
   const headPath = word?.nextElementSibling?.tagName === 'path' ? (word.nextElementSibling as SVGPathElement) : null;
   const headArrow = arrowShows(headPath) ? readArrow(headPath, { x: 26, y: 150 }, { x: 0, y: 150 }) : null;
 
+  // A pointer's triangle points up at its node, as today's chevron does: its outline, traced every 0.25 units and
+  // placed in the drawing, meets its top edge at one point in the middle (the tip) and its bottom edge at both
+  // corners (the base). Anything else is marked: `points down` when that is upside down, else where the tip is.
+  const chevronMarks = (triangle: SVGGraphicsElement, box: { left: number; right: number; top: number; bottom: number; cx: number }): string[] => {
+    if (!(triangle instanceof SVGGeometryElement)) return ['triangle not a shape'];
+    const matrix = matrixOf(triangle);
+    const length = triangle.getTotalLength();
+    const outline = Array.from({ length: Math.ceil(length * 4) + 1 }, (_, i) => {
+      const p = triangle.getPointAtLength(Math.min(length, i / 4));
+      return new DOMPoint(p.x, p.y).matrixTransform(matrix);
+    });
+    const along = (y: number) => {
+      const xs = outline.filter((p) => Math.abs(p.y - y) <= 0.5).map((p) => p.x);
+      return { span: Math.max(...xs) - Math.min(...xs), middle: (Math.max(...xs) + Math.min(...xs)) / 2 };
+    };
+    const [top, bottom, width] = [along(box.top), along(box.bottom), box.right - box.left];
+    const isTip = (edge: { span: number; middle: number }) => edge.span <= 2 && near(edge.middle, box.cx, 1);
+    const isBase = (edge: { span: number }) => edge.span >= width - 2;
+    if (isTip(top) && isBase(bottom)) return [];
+    if (isTip(bottom) && isBase(top)) return ['points down'];
+    return [`tip not at its top middle (top edge ${Math.round(top.span)} wide at ${signed(top.middle - box.cx)}, bottom edge ${Math.round(bottom.span)} wide)`];
+  };
+
   // curr and prev: a triangle and a label in a group.
   const pointers: ListPointer[] = [];
   for (const [name, id, dx, fillOpacity] of [['curr', 'current', 2.2, 1], ['prev', 'prev', 3.1, 0.65]] as const) {
@@ -442,6 +378,7 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
       const spot = { x: 128 + 102 * place + dx, y: 189 };
       if (!near(box.cx, spot.x) || !near(box.cy, spot.y)) marks.push(`moved ${signed(box.cx - spot.x)},${signed(box.cy - spot.y)}`);
       if (!near(box.right - box.left, 14) || !near(box.bottom - box.top, 26)) marks.push(`size ${Math.round(box.right - box.left)}x${Math.round(box.bottom - box.top)}`);
+      marks.push(...chevronMarks(triangle, box));
       marks.push(...paintMarks(triangle, true, true));
       if (fills(style) && !pointerFills[name].includes(style.fill)) marks.push(`colour ${style.fill}`);
       if (fills(style) && !near(Number(style.fillOpacity), fillOpacity, 0.02)) marks.push(`fill-opacity ${style.fillOpacity}`);

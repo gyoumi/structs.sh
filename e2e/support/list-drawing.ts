@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
-import { paintShows, shownStrength, strokeShows } from './drawing-geometry';
-import { describeList, LIST_ROLES, PAINTED_SHAPES, READ_LIST_SOURCE, type DescribedList, type ListView } from './list-view';
+import { paintedBox, paintShows, shownStrength, strokeShows } from './drawing-geometry';
+import { describeList, type DescribedList, type ListView } from './list-notation';
+import { LIST_ROLES, PAINTED_SHAPES, READ_LIST_SOURCE } from './list-view';
 import { stepToTheEnd, type SteppedBase, type StepWork } from './step-loop';
 
 /** What one Next step left behind: the code line marked, the drawing, and anything the step worked on that was off screen. */
@@ -18,18 +19,22 @@ interface OffScreenHelpers {
   listShownStrength: typeof shownStrength;
   listPaintShows: typeof paintShows;
   listStrokeShows: typeof strokeShows;
+  listPaintedBox: typeof paintedBox;
   listPaintedShapes: string;
 }
 
 /**
  * Runs inside the page (installed by stepToTheEnd): every shape drawn after a step that is not wholly on screen,
- * inside both the stage and the window. On /visualiser the stage zooms out to fit the whole list at every step,
- * so every drawn shape counts: each node's circle, number and arrow, the word head and the head arrow, and the
- * triangle and label of `curr` and `prev`. A shape is drawn as list-view.ts judges it: its fill or stroke painted,
- * some size, and shown through every ancestor (shownStrength). Each is named by what it is in the list.
+ * inside both the stage and the window, or that the stage's own controls (the zoom buttons, the topic chip, ...)
+ * cover. On /visualiser the stage zooms out to fit the whole list at every step, so every drawn shape counts:
+ * each node's circle, number and arrow, the word head and the head arrow, and the triangle and label of `curr`
+ * and `prev`. A shape is drawn as list-view.ts judges it: its fill, its stroke or its arrowhead painted, some
+ * size, and shown through every ancestor (shownStrength). Its extent is what it paints (paintedBox: its stroke's
+ * width and its arrowhead included). Each is named by what it is in the list. Today's build keeps every shape
+ * clear of the controls on both the desktop and the phone, at every step of every long run.
  */
-function listOffScreen({ svg, visible }: StepWork<ListView>): string[] {
-  const { listShownStrength: strength, listPaintShows: fills, listStrokeShows: strokes, listPaintedShapes: selector } = window as unknown as OffScreenHelpers;
+function listOffScreen({ svg, visible, controls }: StepWork<ListView>): string[] {
+  const { listShownStrength: strength, listPaintShows: fills, listStrokeShows: strokes, listPaintedBox: paintedBoxOf, listPaintedShapes: selector } = window as unknown as OffScreenHelpers;
   const show = (b: { left: number; top: number; right: number; bottom: number }) => `x ${Math.round(b.left)}..${Math.round(b.right)}, y ${Math.round(b.top)}..${Math.round(b.bottom)}`;
   const valueOf = (circle: Element | null | undefined) => (circle?.tagName === 'circle' ? (circle.nextElementSibling?.textContent ?? '?') : '?');
   const name = (shape: Element): string => {
@@ -42,14 +47,16 @@ function listOffScreen({ svg, visible }: StepWork<ListView>): string[] {
     return `a ${shape.tagName}`;
   };
   const out: string[] = [];
-  for (const shape of Array.from(svg.querySelectorAll(selector))) {
+  for (const shape of Array.from(svg.querySelectorAll<SVGGraphicsElement>(selector))) {
     if (shape.closest('defs, marker, clipPath, mask, pattern, symbol') || strength(shape) === 0) continue;
-    const style = getComputedStyle(shape);
-    if (!fills(style) && !strokes(style)) continue;
-    const box = shape.getBoundingClientRect();
-    if (box.width === 0 && box.height === 0) continue;
+    const box = paintedBoxOf(shape, fills, strokes);
+    if (!box || (box.right - box.left === 0 && box.bottom - box.top === 0)) continue;
     const inside = box.left >= visible.left - 1 && box.right <= visible.right + 1 && box.top >= visible.top - 1 && box.bottom <= visible.bottom + 1;
-    if (!inside) out.push(`${name(shape)} at ${show(box)}, outside ${show(visible)}`);
+    if (!inside) out.push(`${name(shape)} painted at ${show(box)}, outside ${show(visible)}`);
+    for (const control of controls) {
+      const covered = box.right > control.left + 0.5 && box.left < control.right - 0.5 && box.bottom > control.top + 0.5 && box.top < control.bottom - 0.5;
+      if (covered) out.push(`${name(shape)} painted at ${show(box)}, under the stage's control ${control.name} at ${show(control)}`);
+    }
   }
   return out;
 }
@@ -82,6 +89,7 @@ export class ListDrawing {
         `window.listShownStrength = ${shownStrength.toString()};`,
         `window.listPaintShows = ${paintShows.toString()};`,
         `window.listStrokeShows = ${strokeShows.toString()};`,
+        `window.listPaintedBox = ${paintedBox.toString()};`,
         `window.listPaintedShapes = ${JSON.stringify(PAINTED_SHAPES)};`,
         `window.listOffScreen = ${listOffScreen.toString()};`,
       ].join('\n'),

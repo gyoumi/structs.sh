@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 import { ListDrawing, type ListStep } from './list-drawing';
-import { describeList, type DescribedList, type ListNode } from './list-view';
+import { describeList, type DescribedList, type ListNode } from './list-notation';
 import { StagePlayback } from './stage-playback';
 import type { DetailedVisualiserPage } from './visualiser-details';
 
@@ -91,7 +91,7 @@ export class ListPage {
    */
   async runFromTheStart(operation: ListOperation, steps: number, context: string, { readoutShown = true } = {}): Promise<void> {
     await this.run(operation, context);
-    await this.visualiser.transport.rewind();
+    await this.visualiser.transport.rewindWhereShown(`${context}, run`);
     const message = `${context}, run, then Back to the start`;
     await expect
       .poll(() => this.playbackState(message, readoutShown), { message: `${message} (play button label and "Step N of M" readout)`, timeout: 10_000, intervals: [100] })

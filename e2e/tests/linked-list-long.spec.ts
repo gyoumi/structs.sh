@@ -13,10 +13,13 @@ import { compareSteps, describeListRun, listFaults, ListPage, longListRecording,
  *   bypass arrow, or a long search that leaves every node plain, fails at the step where it differs.
  * - `curr` and `prev` sit where the walk has got to: each moves one node per step, and both are hidden once the
  *   operation ends. Pinned as `curr@<place> prev@<place>`, row places counted from 0 at the head, `-` when hidden.
- * - Every node, number, arrow and pointer drawn is wholly on screen inside the stage: on /visualiser the stage
- *   zooms out to fit the whole list at every step.
+ * - Every node, number, arrow and pointer drawn is wholly on screen inside the stage, by what it paints (its
+ *   stroke's width and its arrowhead included): on /visualiser the stage zooms out to fit the whole list at every
+ *   step. And none of it is under the stage's own controls (the zoom buttons, the topic chip): measured on today's
+ *   build, no drawn shape is under one at any step of these runs on either screen.
  * - Every node, arrow and pointer is drawn where today's build draws it (see list-view.ts), so a node that drifts
- *   or an arrow that comes loose part-way through a long walk shows.
+ *   or an arrow that comes loose part-way through a long walk shows, and so does an arrowhead left painted on a
+ *   hidden link or a `curr` or `prev` chevron turned upside down.
  *
  * Then the end state is read in one poll: Replay at `Step M of M`, the values, and the list drawn at rest. The
  * orders of lines and pointer places below follow the C the panel shows; each was read from today's build.
@@ -112,7 +115,7 @@ const pointerMessage = (ctx: string) =>
   `${stepped(ctx)}: where curr and prev sit after each step (row places from 0, - when hidden); each moves one node per step and both are hidden at the end`;
 const faultMessage = (ctx: string) => `${stepped(ctx)}: after every step, every node, arrow and pointer should be drawn where today's build draws it; received everything drawn off that layout`;
 const offScreenMessage = (ctx: string) =>
-  `${stepped(ctx)}: after every step, every node, number, arrow and pointer drawn should be wholly on screen inside the stage (it zooms out to fit the whole list); received each one that wasn't`;
+  `${stepped(ctx)}: after every step, every node, number, arrow and pointer drawn should be wholly on screen inside the stage by what it paints, stroke and arrowhead included (it zooms out to fit the whole list), and clear of the stage's own controls (zoom buttons, topic chip); received each one that wasn't`;
 
 const VIEWPORTS = [
   { name: '1440x900 desktop', size: '1440x900', use: { viewport: WIDE }, readoutShown: true },
