@@ -340,7 +340,8 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
 
   // A pointer's triangle points up at its node, as today's chevron does: its outline, traced every 0.25 units and
   // placed in the drawing, meets its top edge at one point in the middle (the tip) and its bottom edge at both
-  // corners (the base). Anything else is marked: `points down` when that is upside down, else where the tip is.
+  // corners (the base), with today's notch up the middle of the base. Anything else is marked: `points down` when
+  // that is upside down, `notch` when the base is filled in or cut deeper, else where the tip is.
   const chevronMarks = (triangle: SVGGraphicsElement, box: { left: number; right: number; top: number; bottom: number; cx: number }): string[] => {
     if (!(triangle instanceof SVGGeometryElement)) return ['triangle not a shape'];
     const matrix = matrixOf(triangle);
@@ -356,7 +357,10 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     const [top, bottom, width] = [along(box.top), along(box.bottom), box.right - box.left];
     const isTip = (edge: { span: number; middle: number }) => edge.span <= 2 && near(edge.middle, box.cx, 1);
     const isBase = (edge: { span: number }) => edge.span >= width - 2;
-    if (isTip(top) && isBase(bottom)) return [];
+    // Today's base has a notch: up its middle, the outline's lowest point is 4 units above the base corners.
+    const middle = outline.filter((p) => Math.abs(p.x - box.cx) <= 0.5).map((p) => p.y);
+    const notch = middle.length ? box.bottom - Math.max(...middle) : 0;
+    if (isTip(top) && isBase(bottom)) return near(notch, 4, 1) ? [] : [`notch ${Math.round(notch)} deep, not 4`];
     if (isTip(bottom) && isBase(top)) return ['points down'];
     return [`tip not at its top middle (top edge ${Math.round(top.span)} wide at ${signed(top.middle - box.cx)}, bottom edge ${Math.round(bottom.span)} wide)`];
   };
@@ -403,7 +407,7 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
 
   // Any other painted shape, anywhere in the drawing outside its definitions (markers and the like).
   const stray = Array.from(svg.querySelectorAll(PAINTED))
-    .filter((el) => !used.has(el) && !el.closest('defs, marker, clipPath, mask, pattern, symbol') && strength(el) > 0 && painted(el))
+    .filter((el) => !used.has(el) && !el.closest('defs, marker, clipPath, mask, pattern, symbol') && strength(el) > 0 && (painted(el) || (el instanceof SVGPathElement && arrowhead(el) !== null)))
     .filter((el) => {
       const box = boxOf(el);
       return box.right - box.left > 0 || box.bottom - box.top > 0;

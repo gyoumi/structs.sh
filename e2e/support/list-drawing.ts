@@ -31,7 +31,8 @@ interface OffScreenHelpers {
  * and `prev`. A shape is drawn as list-view.ts judges it: its fill, its stroke or its arrowhead painted, some
  * size, and shown through every ancestor (shownStrength). Its extent is what it paints (paintedBox: its stroke's
  * width and its arrowhead included). Each is named by what it is in the list. Today's build keeps every shape
- * clear of the controls on both the desktop and the phone, at every step of every long run.
+ * clear of the controls on both the desktop and the phone, at every step of every long run, and has no clip or
+ * mask on any shape or anything above it.
  */
 function listOffScreen({ svg, visible, controls }: StepWork<ListView>): string[] {
   const { listShownStrength: strength, listPaintShows: fills, listStrokeShows: strokes, listPaintedBox: paintedBoxOf, listPaintedShapes: selector } = window as unknown as OffScreenHelpers;
@@ -51,6 +52,12 @@ function listOffScreen({ svg, visible, controls }: StepWork<ListView>): string[]
     if (shape.closest('defs, marker, clipPath, mask, pattern, symbol') || strength(shape) === 0) continue;
     const box = paintedBoxOf(shape, fills, strokes);
     if (!box || (box.right - box.left === 0 && box.bottom - box.top === 0)) continue;
+    // A clip or mask on the shape or anything above it can hide it without changing its box. Today's page has none.
+    for (let el: Element | null = shape; el; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      const clip = style.clipPath !== 'none' ? `clip-path ${style.clipPath}` : style.maskImage && style.maskImage !== 'none' ? `mask ${style.maskImage}` : '';
+      if (clip) out.push(`${name(shape)} clipped by the ${clip} on <${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}>`);
+    }
     const inside = box.left >= visible.left - 1 && box.right <= visible.right + 1 && box.top >= visible.top - 1 && box.bottom <= visible.bottom + 1;
     if (!inside) out.push(`${name(shape)} painted at ${show(box)}, outside ${show(visible)}`);
     for (const control of controls) {

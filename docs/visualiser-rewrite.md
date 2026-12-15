@@ -284,14 +284,16 @@ under. Exact colours at every step are 0g's job.
   arrow curves over the node, `prev`'s arrow disappears, or the head arrow
   disappears; the node fades, and a last step closes the gap. An index past
   the end, and any delete on an empty list, are refused.
-- **Search** for a value that's there, one that repeats (it stops at the
+- **Search** for the head, for a value further in, one that repeats (it stops at the
   first), one that isn't (every node turns red and `curr` stays on the tail),
   and in an empty list (code, but no steps).
 - **`curr` and `prev`** move one node per step and are hidden at the end of
   every operation.
 - **Keeping the work in view:** with 20 nodes, on a desktop and a 390x844
-  phone, the nodes `curr` and `prev` sit under, the pointers, and any lit node
-  are on screen at every step of every operation.
+  phone, the stage fits the whole list at every step of every operation, so
+  every node, arrow and pointer is on screen, clear of the stage's controls.
+  The drawing after every step of these long runs is recorded in
+  `e2e/fixtures/list-runs/long.json`.
 
 ### 0d. BST
 
