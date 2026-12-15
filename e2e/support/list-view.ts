@@ -333,6 +333,7 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
       ...paintMarks(word, true, false),
       ...(role(getComputedStyle(word).fill) === 'plain' ? [] : [`colour ${role(getComputedStyle(word).fill)}`]),
       ...fade(strength(word)),
+      ...(near(Number(getComputedStyle(word).fillOpacity), 1, 0.02) ? [] : [`fill-opacity ${getComputedStyle(word).fillOpacity}`]),
     ];
   }
   const headPath = word?.nextElementSibling?.tagName === 'path' ? (word.nextElementSibling as SVGPathElement) : null;
@@ -395,6 +396,7 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
         if (!near(text.cx, box.cx, 1.5) || !near(text.cy, box.cy + 27, 1.5)) marks.push(`label moved ${signed(text.cx - box.cx)},${signed(text.cy - box.cy - 27)}`);
         marks.push(...paintMarks(label, true, false).map((mark) => `label ${mark}`));
         marks.push(...fade(strength(label)).map((mark) => `label ${mark}`));
+        if (!near(Number(getComputedStyle(label).fillOpacity), 1, 0.02)) marks.push(`label fill-opacity ${getComputedStyle(label).fillOpacity}`);
       }
     } else {
       used.add(label as Element);
