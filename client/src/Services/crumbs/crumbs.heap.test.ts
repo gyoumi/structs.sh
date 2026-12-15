@@ -114,6 +114,39 @@ describe('runHeapStepLog before loadCrumbs', () => {
     ).toEqual({ threwError: true, names: true });
   });
 
+  it('checks wasm readiness before reading request fields', async () => {
+    vi.resetModules();
+    const fresh = await import('./crumbs');
+    let read = false;
+    const rejectRead = (): never => {
+      read = true;
+      throw new Error('request field read before load check');
+    };
+    const guardedRequest: HeapRequest = {
+      get order(): HeapOrder {
+        return rejectRead();
+      },
+      get capacity(): number {
+        return rejectRead();
+      },
+      get items(): number[] {
+        return rejectRead();
+      },
+      get op(): HeapOp {
+        return rejectRead();
+      },
+    };
+    const run = outcome(() => fresh.runHeapStepLog(guardedRequest));
+    expect(
+      {
+        threwError: run.threw && run.error instanceof Error,
+        names: /loadCrumbs|not loaded/i.test(thrownMessage(run)),
+        read,
+      },
+      `runHeapStepLog(guardedRequest with throwing order/capacity/items/op getters) before loadCrumbs(): should throw an Error mentioning loadCrumbs or not loaded before reading request fields (read === false); got ${shown(run)} with read=${String(read)}`
+    ).toEqual({ threwError: true, names: true, read: false });
+  });
+
   it('runs once loadCrumbs resolves', async () => {
     vi.resetModules();
     const fresh = await import('./crumbs');
