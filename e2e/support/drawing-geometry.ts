@@ -60,3 +60,19 @@ export function drawingBox(svg: SVGSVGElement | SVGElement, shape: SVGGraphicsEl
   const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   return { left, right, top, bottom, cx: (left + right) / 2, cy: (top + bottom) / 2 };
 }
+
+/**
+ * Runs inside the page: how strongly `element` shows, from 0 to 1. It is the product of the opacity of the
+ * element and of every ancestor up to the document, so fading the stage or the page around the drawing counts;
+ * it is 0 when any of them has display: none, or the element has visibility hidden or collapse.
+ */
+export function shownStrength(element: Element): number {
+  let value = 1;
+  for (let el: Element | null = element; el; el = el.parentElement) {
+    const style = getComputedStyle(el);
+    if (style.display === 'none') return 0;
+    if (el === element && (style.visibility === 'hidden' || style.visibility === 'collapse')) return 0;
+    value *= Number(style.opacity);
+  }
+  return value;
+}

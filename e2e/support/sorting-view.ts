@@ -10,7 +10,7 @@
  * runs it on the page.
  */
 
-import { drawingBox, paintShows } from './drawing-geometry';
+import { drawingBox, paintShows, shownStrength } from './drawing-geometry';
 
 export { drawingBox, paintShows, type DrawingBox } from './drawing-geometry';
 
@@ -206,23 +206,16 @@ export const describeView = (view: SortingView): DescribedView => {
 export interface DrawingHelpers {
   paintShows: typeof paintShows;
   drawingBox: typeof drawingBox;
+  shownStrength: typeof shownStrength;
 }
 
 /** The source of a page function `(svg, roles) => SortingView`, with readView's helpers bound, for evaluate and stepToTheEnd. */
-export const READ_VIEW_SOURCE = `(svg, roles) => (${readView.toString()})(svg, roles, { paintShows: ${paintShows.toString()}, drawingBox: ${drawingBox.toString()} })`;
+export const READ_VIEW_SOURCE = `(svg, roles) => (${readView.toString()})(svg, roles, { paintShows: ${paintShows.toString()}, drawingBox: ${drawingBox.toString()}, shownStrength: ${shownStrength.toString()} })`;
 
 /** Runs inside the page (through READ_VIEW_SOURCE): the visible bars, numbers and pointers of the sorting drawing `svg`. */
-function readView(svg: SVGSVGElement | SVGElement, roles: Record<string, string>, { paintShows: shows, drawingBox: boxIn }: DrawingHelpers): SortingView {
-  // How strongly a shape shows: its own fill-opacity times the opacity of it and every ancestor.
-  const opacity = (element: Element) => {
-    let value = Number(getComputedStyle(element).fillOpacity);
-    for (let el: Element | null = element; el; el = el.parentElement) {
-      const style = getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden') return 0;
-      value *= Number(style.opacity);
-    }
-    return value;
-  };
+function readView(svg: SVGSVGElement | SVGElement, roles: Record<string, string>, { paintShows: shows, drawingBox: boxIn, shownStrength: strength }: DrawingHelpers): SortingView {
+  // How strongly a shape shows: its own fill-opacity times the opacity of it and every ancestor (shownStrength).
+  const opacity = (element: Element) => Number(getComputedStyle(element).fillOpacity) * strength(element);
   // Drawn: not faded out, and painted with something that shows.
   const drawn = (element: Element) => opacity(element) > 0 && shows(getComputedStyle(element));
   const role = (colour: string) => roles[colour] ?? colour;

@@ -34,6 +34,18 @@ test.describe('search on the linked list', () => {
     for (const { actual, expected: want, message } of compareSteps(steps, expected, ctx)) expect(actual, message).toEqual(want);
   });
 
+  test('for the head value, curr appears under the head, the head lights up at once, and curr never moves', async ({ page, visualiser }) => {
+    const values = [10, 20, 30];
+    const ctx = describeListRun(values, search(10));
+    const steps = await new ListPage(page, visualiser).stepThrough(values, search(10), 3, values, ctx);
+    const expected: [ListShown, string][] = [
+      [step(2, '→10', '10→20 20→30 30', { pointers: 'curr@10' }), 'curr = list->head: curr appears under the head'],
+      [step(3, '→10', '10[accent]→20 20→30 30', { pointers: 'curr@10' }), 'the while condition finds 10 at once: the head lights up and curr stays under it'],
+      [step(6, '→10', '10→20 20→30 30'), 'return: curr hides and the head goes plain, without line 4 ever being marked'],
+    ];
+    for (const { actual, expected: want, message } of compareSteps(steps, expected, ctx)) expect(actual, message).toEqual(want);
+  });
+
   test('for a value that repeats, it stops at the first copy and leaves the second plain', async ({ page, visualiser }) => {
     const values = [10, 20, 30, 20, 40];
     const ctx = describeListRun(values, search(20));

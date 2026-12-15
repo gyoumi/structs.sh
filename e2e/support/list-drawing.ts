@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
-import { describeList, LIST_ROLES, READ_LIST_SOURCE, type DescribedList, type ListView } from './list-view';
+import { paintShows, shownStrength, strokeShows } from './drawing-geometry';
+import { describeList, LIST_ROLES, PAINTED_SHAPES, READ_LIST_SOURCE, type DescribedList, type ListView } from './list-view';
 import { stepToTheEnd, type SteppedBase, type StepWork } from './step-loop';
 
 /** What one Next step left behind: the code line marked, the drawing, and anything the step worked on that was off screen. */
@@ -12,51 +13,43 @@ function recordListStep(view: ListView): { view: ListView } {
   return { view };
 }
 
+/** The helpers listOffScreen finds on `window`, installed by `ListDrawing.stepToTheEnd`. */
+interface OffScreenHelpers {
+  listShownStrength: typeof shownStrength;
+  listPaintShows: typeof paintShows;
+  listStrokeShows: typeof strokeShows;
+  listPaintedShapes: string;
+}
+
 /**
- * Runs inside the page (installed by stepToTheEnd): what a step worked on that was not wholly on screen, inside
- * both the stage and the window. A step works on every node lit in the accent colour (the node being added, the
- * one found, or the one about to be deleted), on `curr` and `prev` while they show, and on the node each of them
- * sits under: the circle and the number of each such node, and the triangle and label of each pointer. Nodes
- * turned red as the walk passes them aren't counted: a long walk leaves more of them than a screen holds.
+ * Runs inside the page (installed by stepToTheEnd): every shape drawn after a step that is not wholly on screen,
+ * inside both the stage and the window. On /visualiser the stage zooms out to fit the whole list at every step,
+ * so every drawn shape counts: each node's circle, number and arrow, the word head and the head arrow, and the
+ * triangle and label of `curr` and `prev`. A shape is drawn as list-view.ts judges it: its fill or stroke painted,
+ * some size, and shown through every ancestor (shownStrength). Each is named by what it is in the list.
  */
-function listOffScreen({ svg, roles, visible }: StepWork<ListView>): string[] {
-  const opacity = (element: Element) => {
-    let value = 1;
-    for (let el: Element | null = element; el && el !== svg.parentElement; el = el.parentElement) {
-      const style = getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden') return 0;
-      value *= Number(style.opacity);
-    }
-    return value;
-  };
+function listOffScreen({ svg, visible }: StepWork<ListView>): string[] {
+  const { listShownStrength: strength, listPaintShows: fills, listStrokeShows: strokes, listPaintedShapes: selector } = window as unknown as OffScreenHelpers;
   const show = (b: { left: number; top: number; right: number; bottom: number }) => `x ${Math.round(b.left)}..${Math.round(b.right)}, y ${Math.round(b.top)}..${Math.round(b.bottom)}`;
-  const out: string[] = [];
-  const check = (what: string, element: Element | null | undefined) => {
-    if (!element) return;
-    const box = element.getBoundingClientRect();
-    const inside = box.left >= visible.left - 1 && box.right <= visible.right + 1 && box.top >= visible.top - 1 && box.bottom <= visible.bottom + 1;
-    if (!inside) out.push(`${what} at ${show(box)}, outside ${show(visible)}`);
+  const valueOf = (circle: Element | null | undefined) => (circle?.tagName === 'circle' ? (circle.nextElementSibling?.textContent ?? '?') : '?');
+  const name = (shape: Element): string => {
+    const pointer = shape.closest('g#current, g#prev');
+    if (pointer) return `${pointer.id === 'current' ? 'curr' : 'prev'}'s ${shape.tagName === 'text' ? 'label' : 'triangle'}`;
+    if (shape.tagName === 'circle') return `node ${valueOf(shape)}`;
+    if (shape.tagName === 'text') return shape.textContent?.trim() === 'head' && shape.previousElementSibling?.tagName !== 'circle' ? 'the word head' : `node ${valueOf(shape.previousElementSibling)}'s number`;
+    if (shape.tagName === 'path' && shape.nextElementSibling?.tagName === 'circle') return `node ${valueOf(shape.nextElementSibling)}'s arrow`;
+    if (shape.tagName === 'path' && shape.previousElementSibling?.textContent?.trim() === 'head') return 'the head arrow';
+    return `a ${shape.tagName}`;
   };
-  const circles = Array.from(svg.querySelectorAll(':scope > circle')).filter((circle) => opacity(circle) > 0);
-  const worked = new Set<Element>(circles.filter((circle) => roles[getComputedStyle(circle).stroke] === 'accent'));
-  for (const id of ['current', 'prev']) {
-    const group = svg.querySelector(`:scope > g#${id}`);
-    if (!group || opacity(group) === 0) continue;
-    const triangle = group.querySelector('path');
-    const name = id === 'current' ? 'curr' : 'prev';
-    check(`${name}'s triangle`, triangle);
-    check(`${name}'s label`, group.querySelector('text'));
-    if (!triangle) continue;
-    const tip = triangle.getBoundingClientRect();
-    const under = circles
-      .filter((circle) => circle.getBoundingClientRect().bottom <= tip.top + 1)
-      .sort((a, b) => Math.abs(a.getBoundingClientRect().left + a.getBoundingClientRect().width / 2 - (tip.left + tip.width / 2)) - Math.abs(b.getBoundingClientRect().left + b.getBoundingClientRect().width / 2 - (tip.left + tip.width / 2)))[0];
-    if (under) worked.add(under);
-  }
-  for (const circle of worked) {
-    const value = circle.nextElementSibling?.textContent ?? '?';
-    check(`node ${value}`, circle);
-    check(`node ${value}'s number`, circle.nextElementSibling);
+  const out: string[] = [];
+  for (const shape of Array.from(svg.querySelectorAll(selector))) {
+    if (shape.closest('defs, marker, clipPath, mask, pattern, symbol') || strength(shape) === 0) continue;
+    const style = getComputedStyle(shape);
+    if (!fills(style) && !strokes(style)) continue;
+    const box = shape.getBoundingClientRect();
+    if (box.width === 0 && box.height === 0) continue;
+    const inside = box.left >= visible.left - 1 && box.right <= visible.right + 1 && box.top >= visible.top - 1 && box.bottom <= visible.bottom + 1;
+    if (!inside) out.push(`${name(shape)} at ${show(box)}, outside ${show(visible)}`);
   }
   return out;
 }
@@ -83,7 +76,15 @@ export class ListDrawing {
    */
   async stepToTheEnd(context: string): Promise<ListStep[]> {
     return stepToTheEnd<{ view: ListView }>(this.page, context, {
-      script: [`window.readListView = ${READ_LIST_SOURCE};`, `window.recordListStep = ${recordListStep.toString()};`, `window.listOffScreen = ${listOffScreen.toString()};`].join('\n'),
+      script: [
+        `window.readListView = ${READ_LIST_SOURCE};`,
+        `window.recordListStep = ${recordListStep.toString()};`,
+        `window.listShownStrength = ${shownStrength.toString()};`,
+        `window.listPaintShows = ${paintShows.toString()};`,
+        `window.listStrokeShows = ${strokeShows.toString()};`,
+        `window.listPaintedShapes = ${JSON.stringify(PAINTED_SHAPES)};`,
+        `window.listOffScreen = ${listOffScreen.toString()};`,
+      ].join('\n'),
       read: 'readListView',
       record: 'recordListStep',
       offScreen: 'listOffScreen',

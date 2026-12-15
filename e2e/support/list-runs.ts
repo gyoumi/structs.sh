@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 import { ListDrawing, type ListStep } from './list-drawing';
 import { describeList, type DescribedList, type ListNode } from './list-view';
@@ -84,34 +85,52 @@ export class ListPage {
       .toBe(narrationOf(operation));
   }
 
-  /** Runs `operation`, presses Back to the start, and waits until the readout shows `Step 0 of <steps>`, paused. */
-  async runFromTheStart(operation: ListOperation, steps: number, context: string): Promise<void> {
+  /**
+   * Runs `operation`, presses Back to the start, and waits until the readout shows `Step 0 of <steps>`, paused.
+   * `readoutShown: false` reads the readout on a phone, where it is hidden.
+   */
+  async runFromTheStart(operation: ListOperation, steps: number, context: string, { readoutShown = true } = {}): Promise<void> {
     await this.run(operation, context);
     await this.visualiser.transport.rewind();
-    await this.playback.expectState({ button: 'Play', step: `Step 0 of ${steps}` }, `${context}, run, then Back to the start`);
+    const message = `${context}, run, then Back to the start`;
+    await expect
+      .poll(() => this.playbackState(message, readoutShown), { message: `${message} (play button label and "Step N of M" readout)`, timeout: 10_000, intervals: [100] })
+      .toEqual({ button: 'Play', step: `Step 0 of ${steps}` });
   }
 
   /**
    * Opens `values`, runs `operation` at 5×, goes back to the start (checking the run has `steps` steps), steps to
-   * the end with `ListDrawing.stepToTheEnd`, and checks the run ended with the list `after` drawn at rest.
+   * the end with `ListDrawing.stepToTheEnd`, and checks the run ended with the list `after` drawn at rest, reading
+   * the end state in one poll. `readoutShown: false` reads the step readout on a phone, where it is hidden.
    */
-  async stepThrough(values: number[], operation: ListOperation, steps: number, after: number[], context: string): Promise<ListStep[]> {
+  async stepThrough(values: number[], operation: ListOperation, steps: number, after: number[], context: string, { readoutShown = true } = {}): Promise<ListStep[]> {
     await this.open(values);
-    await this.runFromTheStart(operation, steps, context);
+    await this.runFromTheStart(operation, steps, context, { readoutShown });
     const stepped = await this.drawing.stepToTheEnd(`${context}, Back to the start, then Next step to the end`);
-    await this.expectEnded(steps, after, `${context}, stepped to the last step`);
+    await this.expectEnded(steps, after, `${context}, stepped to the last step`, { readoutShown });
     return stepped;
+  }
+
+  /**
+   * The play button and the step readout. With `readoutShown` (the default) the readout must be visible, as it is
+   * on screens wider than 1360px; without it, its text is read even where a narrow screen hides it.
+   */
+  private async playbackState(message: string, readoutShown: boolean): Promise<{ button: string; step: string }> {
+    if (readoutShown) return this.playback.state(message);
+    const readout = this.page.getByRole('toolbar', { name: 'Playback' }).locator('xpath=..').getByText(/^\s*(No steps yet|Step \d+ of \d+)\s*$/);
+    return { button: (await this.visualiser.transport.playButton())?.name ?? '(no play button)', step: ((await readout.textContent()) ?? '').trim() };
   }
 
   /**
    * Waits until the run has ended and reads the end state, the values and the drawing in the same poll, so a
    * drawing shown for one frame mid-run can't pass: Replay offered at `Step <steps> of <steps>`, or Play and "No
-   * steps yet" when `steps` is 0, and the drawing `values` at rest (`restingList`).
+   * steps yet" when `steps` is 0, and the drawing `values` at rest (`restingList`). `readoutShown: false` reads
+   * the readout on a phone, where it is hidden.
    */
-  async expectEnded(steps: number, values: number[], message: string, timeout = 30_000): Promise<void> {
+  async expectEnded(steps: number, values: number[], message: string, { timeout = 30_000, readoutShown = true } = {}): Promise<void> {
     const end = steps === 0 ? { button: 'Play', step: 'No steps yet' } : { button: 'Replay', step: `Step ${steps} of ${steps}` };
     await expect
-      .poll(async () => ({ ...(await this.playback.state(message)), values: await this.visualiser.values(), drawing: await this.drawing.describedNow() }), {
+      .poll(async () => ({ ...(await this.playbackState(message, readoutShown)), values: await this.visualiser.values(), drawing: await this.drawing.describedNow() }), {
         message: `${message} (play button, step readout, the values left to right, and the drawing: the head arrow to the first node, plain nodes each linked straight to the next, no pointers)`,
         timeout,
         intervals: [100],
@@ -160,6 +179,16 @@ export const compareSteps = (steps: ListStep[], expected: [ListShown, string][],
  * Each value is there once, and 5, 8 and 3 are one digit.
  */
 export const LONG_LIST = [42, 17, 88, 5, 63, 29, 71, 34, 96, 50, 13, 77, 8, 59, 24, 91, 46, 3, 68, 35];
+
+/** One operation on LONG_LIST recorded from today's build: the code line and the drawing after each Next step. */
+export interface RecordedListRun {
+  operation: ListOperation;
+  steps: ListShown[];
+}
+
+/** e2e/fixtures/list-runs/long.json: every operation on LONG_LIST, by name; its `about` says how it was recorded. */
+export const longListRecording = (): { about: Record<string, string>; runs: Record<string, RecordedListRun> } =>
+  JSON.parse(readFileSync(new URL('../fixtures/list-runs/long.json', import.meta.url), 'utf8')) as { about: Record<string, string>; runs: Record<string, RecordedListRun> };
 
 /** The row of `values` at rest, with `marks` on chosen places: `{ 2: 'accent' }` draws the third node as `30[accent]→40`. */
 export const rowOf = (values: number[], marks: Record<number, string> = {}): string =>
