@@ -266,30 +266,29 @@ process.exitCode = await main(['--base-url', 'http://127.0.0.1:1', '--time-limit
 `,
     );
 
+    let runner;
     try {
-      const runner = spawn(process.execPath, [runnerEntry], { stdio: 'ignore' });
+      runner = spawn(process.execPath, [runnerEntry], { stdio: 'ignore' });
+      const exitPromise = new Promise((resolve) => runner.once('exit', (code) => resolve(code)));
       const deadline = Date.now() + 5_000;
-      while (!existsSync(pidFile) && Date.now() < deadline) {
+      while (!existsSync(pidFile) && runner.exitCode === null && runner.signalCode === null && Date.now() < deadline) {
         await new Promise((r) => setTimeout(r, 25));
       }
       assert.ok(existsSync(pidFile), 'fake bombadil should spawn its detached browser and record its PID');
       browserPid = Number(readFileSync(pidFile, 'utf8').trim());
 
       runner.kill('SIGTERM');
-      const exitCode = await new Promise((resolve) => runner.on('exit', (code) => resolve(code)));
+      const exitCode = await exitPromise;
       assert.equal(exitCode, 143, `runner cancelled by SIGTERM should exit 143; got ${exitCode}`);
 
       const signals = existsSync(sigFile) ? readFileSync(sigFile, 'utf8').trim().split('\n') : [];
-      assert.deepEqual(
-        signals,
-        ['SIGINT'],
-        `runner should deliver SIGINT exactly once to native bombadil; got ${JSON.stringify(signals)}`,
-      );
+      assert.deepEqual(signals, ['SIGINT'], `runner should deliver SIGINT once; got ${JSON.stringify(signals)}`);
 
       let browserAlive = false;
       try { process.kill(browserPid, 0); browserAlive = true; } catch { browserAlive = false; }
       assert.equal(browserAlive, false, `detached browser PID ${browserPid} should be terminated during SIGINT cleanup`);
     } finally {
+      if (runner && runner.exitCode === null && runner.signalCode === null) runner.kill('SIGKILL');
       if (browserPid) { try { process.kill(-browserPid, 'SIGKILL'); } catch {} }
       rmSync(dir, { recursive: true, force: true });
     }
