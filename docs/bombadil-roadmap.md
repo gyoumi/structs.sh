@@ -1,0 +1,213 @@
+# Bombadil coverage roadmap
+
+[Bombadil](https://github.com/antithesishq/bombadil) is a property-based
+testing tool for browser UIs. Instead of scripted journeys like Playwright, it
+explores the running app autonomously and checks temporal properties (`always`,
+`eventually`) on every observed state, shrinking violations to a smaller trace.
+
+This roadmap covers bringing Bombadil across everything currently in `dev`:
+the visualiser (five topics), the browser WASM debugger, and Structs CRUMBS
+(seven templates).
+
+None of the decisions below are final. Change this document when they change.
+
+## Scope and boundaries
+
+Bombadil complements the existing test suites rather than replacing them:
+
+- **Playwright (`e2e/`)** remains the spec for exact behaviour: GDB step parity
+  (`e2e/tests/gdb-parity.spec.ts`), visualiser step recordings
+  (`docs/visualiser-rewrite.md`), multi-tab sync (`crumbs-two-tabs.spec.ts`),
+  and full-stack clock rollover (`crumbs-stack.spec.ts`).
+- **Vitest and `cargo test`** remain the place for fast pure-algorithm and
+  state-machine unit tests.
+- **Bombadil (`bombadil/`)** owns stateful UI fuzzing and universal invariants:
+  unexpected operation/playback interleavings, SVG geometry sanity, deadlocked
+  UI controls, input edge cases, and shrinking counterexamples.
+
+Because the visualiser Bombadil specs inspect the rendered DOM, they will also
+cover `?engine=wasm` once the visualiser rewrite (`docs/visualiser-rewrite.md`)
+adds the engine switch.
+
+## Branches
+
+- `bombadil` is the parent branch, created from `dev`. Every Bombadil PR
+  targets `bombadil`.
+- Merge `dev` into `bombadil` regularly so conflicts stay small as visualiser
+  rewrite and other work land.
+- `bombadil` merges into `dev` at the goal.
+- Starting from checkpoint `1a`, each sub-checkpoint splits into smaller
+  sub-sub-checkpoints (e.g. `1a.1`, `1a.2`) before implementation begins.
+
+## Checkpoints
+
+```
+0. Harness & CI ──► 1. Visualiser ──► 2. Debugger ──► 3. Crumbs ──► Goal: full coverage
+```
+
+---
+
+### 0. Harness, shared primitives and CI
+
+```
+0a. Workspace & local runner ──► 0b. CI workflow & trace artifacts
+```
+
+- **0a. Workspace and local runner.**
+  - Add `@antithesishq/bombadil` as a root dev dependency (it ships the
+    TypeScript types and the macOS/Linux CLI binaries).
+  - Add `bombadil/` with `tsconfig.json`, ESLint and `knip` coverage, shared
+    SVG/viewport geometry helpers (`bombadil/shared/geometry.ts`), base browser
+    properties (`bombadil/shared/defaults.ts`), a smoke spec
+    (`bombadil/specs/smoke.ts`), and a local runner (`bombadil/run.mjs`) that
+    builds and serves the production client via `vite preview` (matching
+    `e2e/playwright.config.ts`).
+  - Document reproducing and shrinking traces with
+    `pnpm exec bombadil browser shrink --headless --trace <file> <url> <spec>`.
+- **0b. CI workflow and trace artifacts.**
+  - Add `.github/workflows/bombadil.yml` reusing the existing `wasm-cache` key
+    (`instrumenter.wasm` and `crumbs.wasm`).
+  - Run a short smoke check on PRs against `bombadil` immediately; the nightly
+    `schedule` and manual `workflow_dispatch` triggers in the same workflow
+    activate once `bombadil` merges into the default branch (`dev`). Fail on
+    exit code `2` (property violation) or `1` (harness error) and upload traces
+    on failure.
+
+**Done when** one command locally and in CI serves the production build, runs
+Bombadil's smoke spec against `/` and `/visualiser/linked-lists` (exit `0`),
+and reliably exits `2` with a trace when a seeded violation is introduced.
+
+---
+
+### 1. Visualiser (all five topics and shared shell)
+
+```
+1a. Shared shell ──► 1b. Linked list & sorting ──► 1c. BST & AVL ──► 1d. Hash tables, phone & engine flag
+```
+
+Each sub-checkpoint below will be split into sub-sub-checkpoints before work
+starts.
+
+- **1a. Shared shell invariants and guided actions.**
+  - Cover `Operations`, `DataActions` (New, Clear, Copy link), `ZoomControls`,
+    `Transport` (Rewind, Prev, Play/Pause/Replay, Next, To end, `StepScrubber`,
+    speeds `0.25x`–`5x`), `CodePanel`, `ShortcutsDialog`, `StructureNav`,
+    `ThemeToggle`, and valid/malformed `/visualiser/:topic/:data` URLs.
+  - Properties: zero uncaught exceptions or console errors; no `NaN`/`Infinity`
+    SVG geometry; `Step N of M` satisfies `0 <= N <= M`; idle disables playback
+    controls; highlighted code line stays in bounds; theme toggle keeps the
+    structure intact; starting a second operation mid-run never wedges
+    playback.
+  - Guided action generators mixing valid/invalid inputs (empty, negative, `0`,
+    `99`, `100`, decimals, letters, lists), playback controls, zoom/pan, theme
+    toggles, and topic switches.
+- **1b. Linked list and sorting domain properties.**
+  - **Linked list** (`append`, `prepend`, `insert`, `search`, `delete`):
+    settled node count matches rendered chain; `head`/`curr`/`prev` markers
+    never duplicate or float detached; out-of-range index marks only the
+    invalid input and leaves data unchanged; empty-list operations never throw.
+  - **Sorting** (`append`, `delete`, `bubble`, `insertion`, `selection`,
+    `merge`, `quick`): every sort preserves the multiset of bar values and ends
+    sorted; completed sorts clear `i`/`j` pointers and merge's second row;
+    adding/removing values takes zero steps.
+- **1c. BST and AVL domain properties.**
+  - **BST** (`insert`, `delete`, `rotateLeft`, `rotateRight`, traversals):
+    when settled, rendered tree satisfies BST ordering, every edge connects two
+    existing nodes, and node bounding boxes do not overlap.
+  - **AVL** (`insert`, `delete`, traversals): all BST properties plus every
+    node's balance factor stays in `[-1, 0, 1]` after every settled insert or
+    delete sequence.
+- **1d. Hash tables (`crumbs.wasm`), phone viewport and `?engine=wasm`.**
+  - **Hash tables** (`insert`, `search`, `delete`): always 11 rendered buckets;
+    every occupied key is reachable by linear probing from `key % 11` with no
+    empty bucket in between; tombstones (`DEL`) behave properly on search and
+    re-insert; share links round-trip cleanly.
+  - **Phone (`390x844`)**: run shell and topic specs at phone width checking no
+    horizontal page overflow and active sorting bars staying in view.
+  - **Engine flag**: allow `?engine=wasm` so the visualiser rewrite can fuzz
+    the Rust engine with the same specs.
+
+**Done when** all five visualiser topics pass sustained desktop and phone fuzz
+runs with zero violations, and each domain property catches a seeded mutation.
+
+---
+
+### 2. Debugger (`/debugger`)
+
+```
+2a. Compile/worker harness ──► 2b. Stepping, timeline & console ──► 2c. Files, annotations & SVG visualiser
+```
+
+The first compile downloads `@yowasp/clang` in a worker, and the Joyride
+onboarding tour can intercept clicks if triggered randomly, so `2a` addresses
+both before fuzzing deeper debugger workflows.
+
+- **2a. Compile lifecycle and editor resilience.**
+  - Guided actions loading bundled example C programs, snippets from
+    `e2e/programs/`, edits, and intentional syntax errors, plus Compile/Run
+    clicks (both waiting for completion and interrupting mid-compile).
+  - Handle Joyride explicitly so it does not stall sessions.
+  - Properties: zero uncaught or worker errors; compile errors surface in
+    `Console` and return `Controls` to `idle`; valid C programs eventually
+    start an active debug session.
+- **2b. Stepping, buffering, timeline scrubbing and console I/O.**
+  - Exercise `Step forward`, `Step backward`, `Play`/`Pause`, `Buffer` (30
+    steps), timeline `Slider` jumps, and `Console` stdin (`sum_input.c`).
+  - Properties: timeline index stays within `[0, states.length - 1]`;
+    `StackInspector` never crashes on empty or uninitialized frames; stepping
+    back then forward restores the same highlighted line and visible state;
+    `Controls` never wedges in `fetchingStep` or `buffering`.
+  - GDB-exact line parity remains owned by Playwright (`e2e/known-failures/wasm.json`).
+- **2c. `FileManager`, `Configuration` annotations and `VisualizerMain` SVG.**
+  - Exercise file/folder create, rename, switch, and delete in `LocalStorageFS`
+    (including full-storage fallback), `Configure`/`Inspect` tabs, Linked List
+    and Tree role/stack annotations, and pointer-heavy C programs.
+  - Properties: `FileManager` never corrupts `localStorage` or leaves a broken
+    active file; `VisualizerMain` SVG never renders `NaN` coordinates or
+    dangling edges under any annotation combo.
+
+**Done when** `/debugger` passes sustained Bombadil runs across valid C, syntax
+errors, stdin, file operations, annotations, and timeline scrubbing with no
+wedged workers, deadlocked controls, or broken SVGs.
+
+---
+
+### 3. Structs CRUMBS (`/crumbs`)
+
+```
+3a. Fixture API proxy & playMachine ──► 3b. Array & tree templates (6) ──► 3c. Index-drift, persistence & failures
+```
+
+`/crumbs` fetches `/api/crumbs` on mount, which returns `404` under plain
+`vite preview`.
+
+- **3a. Local fixture API proxy and core `playMachine` invariants.**
+  - Add a local proxy in front of `vite preview` serving `/api/crumbs` from the
+    existing template fixtures in `e2e/support/crumbs-*-fixtures.ts`, plus
+    injectable `404`/`503`/malformed-JSON modes.
+  - Properties: tries used never exceeds `MAX_TRIES`; while `running` or
+    `scoring`, the editor is frozen; locked slots in `CrumbArray` never move;
+    `AboutCrumbs` opens and closes without losing run state; theme switch
+    mid-run keeps tries and scores intact; pressing Run (with or without Skip)
+    eventually updates score and tries; spending the final try enters `ended`
+    with `ScoreCard` and share controls.
+- **3b. Array and tree templates (six templates, single and dual stages).**
+  - Guided `CrumbArray` click-swap and keyboard-swap actions covering:
+    `quicksort-most-comparisons`, `bubble-exact-passes`,
+    `insertion-beats-merge`, `avl-most-rotations`, `bst-forced-order`
+    (including `TargetTree`), and `upset-bst-beats-avl`.
+  - Properties: live readouts stay finite and follow template rules (such as
+    settled `margin === avl - bst`); dual stages stay synchronized with
+    `NaN`-free SVGs; `ScoreCard` totals stay consistent across tries.
+- **3c. `linked-list-index-drift`, `localStorage` persistence and failures.**
+  - Guided `OperationBuilder` actions (add, edit, reorder, remove insert and
+    delete ops, boundary indices, clear, run).
+  - Properties: cost, operations, and nodes-walked readouts remain consistent;
+    reloading mid-session or after `ended` restores exact saved tries and
+    streak from `localStorage` without granting extra tries; corrupted/full
+    `localStorage` and `/api/crumbs` `404`/`503` responses show the recovery UI
+    (`unavailable`/`unreachable` and Retry) with zero uncaught errors.
+
+**Done when** all seven Crumbs templates plus reload and error states pass
+Bombadil runs on desktop and phone, and `.github/workflows/bombadil.yml` covers
+visualiser, debugger, and crumbs end-to-end.
