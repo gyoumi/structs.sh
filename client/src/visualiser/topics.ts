@@ -36,6 +36,23 @@ export interface Topic {
   minScale?: number;
   /** How a share link writes and reads the structure, when not as two-digit values. */
   share?: TopicShareCodec;
+  /** Versions of the structure that the header's picker switches between. */
+  variants?: TopicVariants;
+}
+
+/** One version of a structure: its name in the picker, and the command that switches to it. */
+export interface TopicVariant {
+  value: string;
+  label: string;
+  command: string;
+}
+
+export interface TopicVariants {
+  /** The picker's accessible name. */
+  label: string;
+  options: TopicVariant[];
+  /** The option the structure is in, from its `snapshotState`, or undefined when it can't tell. */
+  current(state: unknown): string | undefined;
 }
 
 /** What a link starts the structure on: values to load, or a whole state to restore. */
@@ -70,6 +87,20 @@ const hashTableShare: TopicShareCodec = {
       default:
         return share satisfies never;
     }
+  },
+};
+
+const hashTableStrategies: TopicVariants = {
+  label: 'Collision strategy',
+  options: [
+    { value: 'linear', label: 'Linear probing', command: 'switchToLinear' },
+    { value: 'quadratic', label: 'Quadratic probing', command: 'switchToQuadratic' },
+    { value: 'double', label: 'Double hashing', command: 'switchToDouble' },
+    { value: 'chaining', label: 'Separate chaining', command: 'switchToChaining' },
+  ],
+  current: (state) => {
+    if (isChainedTableState(state) || isProbingTableState(state)) return state.strategy;
+    return isHashSlotList(state) ? 'linear' : undefined;
   },
 };
 
@@ -149,10 +180,15 @@ export const topics: Topic[] = [
     requiresWasm: true,
     minScale: MIN_READABLE_SCALE,
     share: hashTableShare,
+    variants: hashTableStrategies,
     operations: {
       insert: 'Insert',
       search: 'Search',
       delete: 'Delete',
+      switchToLinear: 'Switch to linear probing',
+      switchToQuadratic: 'Switch to quadratic probing',
+      switchToDouble: 'Switch to double hashing',
+      switchToChaining: 'Switch to separate chaining',
     },
   },
 ];

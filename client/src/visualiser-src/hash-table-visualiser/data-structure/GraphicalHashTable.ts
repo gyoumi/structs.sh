@@ -3,6 +3,7 @@ import type { HashOp, HashSlot, ProbingStrategy } from '@/Services/crumbs/crumbs
 import GraphicalDataStructure from '@/visualiser-src/common/GraphicalDataStructure';
 import { injectIds } from '@/visualiser-src/common/helpers';
 import { Documentation } from '@/visualiser-src/common/typedefs';
+import SortsAnimationProducer from '@/visualiser-src/sorting-visualiser/animation-producer/SortsAnimationProducer';
 import ChainingAnimationProducer from '../animation-producer/ChainingAnimationProducer';
 import HashTableAnimationProducer from '../animation-producer/HashTableAnimationProducer';
 import { ChainedTableState, copyChains, isChainedTableState } from '../util/chainedState';
@@ -18,6 +19,45 @@ const emptySlots = (): HashSlot[] =>
 const copySlots = (slots: readonly HashSlot[]): HashSlot[] => slots.map((slot) => ({ ...slot }));
 
 type TableState = { strategy: ProbingStrategy; slots: HashSlot[] } | ChainedTableState;
+
+type HashStrategy = TableState['strategy'];
+
+const emptyTable = (strategy: HashStrategy): TableState =>
+  strategy === 'chaining'
+    ? { strategy, chains: Array.from({ length: HASH_TABLE_CAPACITY }, () => []) }
+    : { strategy, slots: emptySlots() };
+
+const withKeyInserted = (table: TableState, key: number): TableState => {
+  const op: HashOp = { kind: 'insert', key };
+  if (table.strategy === 'chaining') {
+    const { chains } = runHashChainingStepLog({
+      capacity: HASH_TABLE_CAPACITY,
+      chains: copyChains(table.chains),
+      op,
+    });
+    return { strategy: 'chaining', chains };
+  }
+  const { slots } = runHashTableStepLog(
+    { capacity: HASH_TABLE_CAPACITY, slots: copySlots(table.slots), op },
+    table.strategy
+  );
+  return { strategy: table.strategy, slots };
+};
+
+/** A linear table snapshots as its bare buckets, as v1 did; the others name their strategy. */
+const snapshotOf = (table: TableState): HashSlot[] | ProbingTableState | ChainedTableState => {
+  switch (table.strategy) {
+    case 'chaining':
+      return { strategy: 'chaining', chains: copyChains(table.chains) };
+    case 'linear':
+      return copySlots(table.slots);
+    case 'quadratic':
+    case 'double':
+      return { strategy: table.strategy, slots: copySlots(table.slots) };
+    default:
+      return table satisfies never;
+  }
+};
 
 const maxChainLengthOf = (...chainTables: number[][][]): number =>
   Math.max(0, ...chainTables.flatMap((chains) => chains.map((chain) => chain.length)));
@@ -36,6 +76,30 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
     delete: {
       args: ['value'],
       description: 'Delete a key, leaving a DEL tombstone',
+    },
+    switchToLinear: {
+      args: [],
+      description: 'Switch to linear probing',
+      menu: 'hidden',
+      noTimeline: true,
+    },
+    switchToQuadratic: {
+      args: [],
+      description: 'Switch to quadratic probing',
+      menu: 'hidden',
+      noTimeline: true,
+    },
+    switchToDouble: {
+      args: [],
+      description: 'Switch to double hashing',
+      menu: 'hidden',
+      noTimeline: true,
+    },
+    switchToChaining: {
+      args: [],
+      description: 'Switch to separate chaining',
+      menu: 'hidden',
+      noTimeline: true,
     },
   });
 
@@ -60,17 +124,14 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
     return this.table.slots.flatMap((slot) => (slot.kind === 'occupied' ? [slot.key] : []));
   }
 
-  /** Inserts `values` in order into an empty table and draws the result. */
+  /** Inserts `values` in order into an empty linear-probing table and draws the result. */
   public load(values: number[]): void {
-    let slots = emptySlots();
-    values.forEach((key) => {
-      slots = runHashTableStepLog({
-        capacity: HASH_TABLE_CAPACITY,
-        slots,
-        op: { kind: 'insert', key },
-      }).slots;
-    });
-    this.table = { strategy: 'linear', slots };
+    this.loadKeys('linear', values);
+  }
+
+  /** Inserts `keys` in order into an empty table of `strategy` and draws the result. */
+  private loadKeys(strategy: HashStrategy, keys: readonly number[]): void {
+    this.table = keys.reduce(withKeyInserted, emptyTable(strategy));
     this.draw();
   }
 
@@ -92,20 +153,13 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
     this.draw();
   }
 
-  /** A linear table snapshots as its bare buckets, as v1 did; the others name their strategy. */
   public snapshotState(): HashSlot[] | ProbingTableState | ChainedTableState {
-    const { table } = this;
-    switch (table.strategy) {
-      case 'chaining':
-        return { strategy: 'chaining', chains: copyChains(table.chains) };
-      case 'linear':
-        return copySlots(table.slots);
-      case 'quadratic':
-      case 'double':
-        return { strategy: table.strategy, slots: copySlots(table.slots) };
-      default:
-        return table satisfies never;
-    }
+    return snapshotOf(this.table);
+  }
+
+  /** An empty table of the current strategy, so Clear and New keep the strategy. */
+  public emptyVariantState(): HashSlot[] | ProbingTableState | ChainedTableState {
+    return snapshotOf(emptyTable(this.table.strategy));
   }
 
   public restoreState(state: unknown): void {
@@ -125,7 +179,7 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
   }
 
   public generate(): void {
-    this.load(generateCollidingKeys());
+    this.loadKeys(this.table.strategy, generateCollidingKeys());
   }
 
   public insert(value: number): HashTableAnimationProducer | ChainingAnimationProducer {
@@ -138,6 +192,34 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
 
   public delete(value: number): HashTableAnimationProducer | ChainingAnimationProducer {
     return this.run({ kind: 'delete', key: value });
+  }
+
+  public switchToLinear(): SortsAnimationProducer {
+    return this.switchTo('linear');
+  }
+
+  public switchToQuadratic(): SortsAnimationProducer {
+    return this.switchTo('quadratic');
+  }
+
+  public switchToDouble(): SortsAnimationProducer {
+    return this.switchTo('double');
+  }
+
+  public switchToChaining(): SortsAnimationProducer {
+    return this.switchTo('chaining');
+  }
+
+  /**
+   * Redraws an empty table as an empty table of `strategy`, with no steps. A table holding keys
+   * stays exactly as it is: re-inserting them under `strategy` is step 3c's.
+   */
+  private switchTo(strategy: HashStrategy): SortsAnimationProducer {
+    if (this.data.length === 0) {
+      this.table = emptyTable(strategy);
+      this.draw();
+    }
+    return new SortsAnimationProducer();
   }
 
   private draw(): void {

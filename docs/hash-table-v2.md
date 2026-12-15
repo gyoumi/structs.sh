@@ -716,8 +716,52 @@ Operations menu with `menu: 'hidden'` as the heap's are, and narrated as
 `snapshotState`. `emptyVariantState` gives an empty table of the current
 strategy. The share link already carries the strategy (`s`, `q`, `d`, `c`).
 
+The hash table holds its strategy on the client and passes it to Rust with
+each operation, so this step also:
+
+- makes New hash table insert v1's random keys under the current strategy,
+  where it builds a linear table today;
+- makes a switch on an empty table change the strategy, drawn as that
+  strategy's empty table and narrated "Switch to …". A switch on a table with
+  keys is 3c's, so until then it leaves the table and strategy as they were.
+
+`session.test.ts` gains the heap's test that `emptyVariantState` returns
+`undefined` by default and Clear and New still work, copied unchanged.
+
+The unit tests read the step this way:
+
+- A switch on an empty table returns no error from `run()`, including a switch
+  to the strategy the table already has. Once its run finishes, every bucket
+  is where a fresh empty table of that strategy draws it, with no keys or DEL.
+  Whether it animates is left open.
+- In 3b, a switch on a table with keys mustn't throw, and leaves the state and
+  drawing exactly as they were. What `run()` returns for it is left open. 3c
+  replaces these tests.
+- `emptyVariantState()` doesn't change the table, and restoring what it
+  returns gives an empty table of the same strategy. For linear probing,
+  `undefined` is enough.
+- `variants.current` reads every shape `snapshotState` gives, and returns
+  `undefined` for anything that isn't a hash table.
+
+The header wraps the picker under the brand at 1279px and below, not the
+heap's 1120px: with four strategies the one-row header overlapped the
+structure nav's More button from 1250px down, and cut off the theme toggle
+from about 1160px (found by Copilot on #157). Only the picker's two wrap rules
+moved to the new width; the 1120px block that hides the Debugger and Crumbs
+labels stays. When the heap merges, its copy of `VisualiserHeader.tsx` and
+`VisualiserHeader.module.css` takes this version.
+
+The switch commands are marked `noTimeline`, sorting's existing flag for a
+command that redraws without a run, so the stage refits after a switch.
+Without it, an empty row switched to chaining kept the row's camera and cut
+the column off. An e2e test checks both directions at 1440×1000, since at the
+hash table's smallest scale the 11 buckets of a column don't fit 720px. 3c may
+drop the flag once a switch has its own run.
+
 **You'll know it's done when** the picker shows for the hash table and for no
-other topic, and Clear and New keep the strategy it shows.
+other topic, and Clear and New keep the strategy it shows. The e2e tests for
+the picker, the header's fit, and Clear and New on `c`, `q` and `d` links come
+off `e2e/known-failures/hash-table-picker.json`.
 
 ### 3c. Re-insert on switch
 
@@ -729,6 +773,14 @@ shows on the Operations error line, which today only shows errors from runs
 the Operations panel started. Showing the last run's error whoever started it,
 and scrolling it into view, is a change for every topic with a picker, not one
 for the hash table.
+
+A refused switch must also leave the current run alone. Today
+`VisualiserController.doOperation` finishes the run in flight before it calls
+the command, and the session then replaces the narration, and with
+`noTimeline` resets the zoom. So in 3b a switch on a table with keys keeps the
+keys but still replaces the run (found in 3b's Sol review). 3c checks whether
+the keys fit before anything finishes or redraws, so a refusal changes
+nothing, the playback position included, as the 3a spec checks.
 
 **You'll know it's done when** behaviours 12 to 15 pass, including the
 quadratic table that can't take `0, 11, …, 66` and a chained table of 12 keys.

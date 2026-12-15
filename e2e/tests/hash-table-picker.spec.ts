@@ -1,7 +1,7 @@
 import { test, expect } from '../support/test';
 import { describeSlots, keysOf, type HashTablePage } from '../support/hash-table-page';
 import { table } from '../support/hash-table-checks';
-import { describeChains, layoutProblems, type HashTableChainingPage } from '../support/hash-table-chaining-page';
+import { bucketsOutOfView, describeChains, layoutProblems, type HashTableChainingPage } from '../support/hash-table-chaining-page';
 import {
   chainedTable,
   EMPTY_LINK,
@@ -37,7 +37,15 @@ const QUADRATIC = 'q0011--03xx--------33--';
 const DOUBLE = 'd--12--------06--------';
 const OTHER_TOPICS: TopicSlug[] = ['linked-lists', 'binary-search-trees', 'avl-trees', 'sorting-algorithms'];
 const show = (value: unknown) => JSON.stringify(value);
+/** A desktop screen tall enough for chaining's whole column at the hash table's smallest readable scale. */
+const TALL = { width: 1440, height: 1000 };
 const pathOf = async (link: Promise<string>) => new URL(await link).pathname;
+
+/**
+ * Widths around the header's wrap width, where the header keeps one row and the four-radio picker must fit in it
+ * (1121 and up) or the picker moves under the brand (1120 and down).
+ */
+const HEADER_CROWDING_WIDTHS = [1300, 1260, 1250, 1200, 1160, 1121, 1120];
 
 /** A link that opens each strategy, for checking the header with that strategy's radio checked. */
 const FIT_LINKS: Record<Strategy, string> = {
@@ -179,6 +187,25 @@ test.describe('hash table collision strategy picker', () => {
     });
   }
 
+  for (const strategy of ['linear', 'chaining'] as const) {
+    test(`with ${STRATEGY_NAMES[strategy]} checked, no header control overlaps another or is cut off, and the header doesn't overflow, from 1300 down to 1120 pixels wide`, async ({ page, visualiser }) => {
+      const picker = new HashTableStrategyPicker(page);
+      const name = STRATEGY_NAMES[strategy];
+      const link = FIT_LINKS[strategy];
+      for (const width of HEADER_CROWDING_WIDTHS) {
+        const ctx = `/visualiser/hash-tables/${link} opened at ${width}x900 with ${name} checked in the "Collision strategy" picker (which may sit on the brand's row or below it)`;
+        await page.setViewportSize({ width, height: 900 });
+        await visualiser.open('hash-tables', link);
+        expect(await picker.picked(ctx), `${ctx}: the checked radio`).toBe(strategy);
+        const crowding = await picker.headerCrowding(ctx);
+        const drawn = `header controls ${show(crowding.controls)}`;
+        expect.soft(crowding.overlaps, `${ctx}: header controls that overlap each other; ${drawn}`).toEqual([]);
+        expect.soft(crowding.clipped, `${ctx}: header controls cut off by the viewport or a clipping header element; ${drawn}`).toEqual([]);
+        expect.soft(crowding.headerOverflowPx, `${ctx}: the header's content width past its own width (scrollWidth - clientWidth); ${drawn}`).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+
   test('the other visualisers’ headers show no variant picker', async ({ page, visualiser }) => {
     const picker = new HashTableStrategyPicker(page);
     for (const topic of OTHER_TOPICS) {
@@ -188,6 +215,53 @@ test.describe('hash table collision strategy picker', () => {
         `/visualiser/${topic}: radio groups or comboboxes in the page header; the variant picker shows only for topics that declare variants`,
       ).toEqual([]);
     }
+  });
+
+  test.describe('switching strategy refits the stage', () => {
+    /**
+     * Tall enough that the stage can fit chaining's whole column of 11 buckets. On a shorter screen the hash table's
+     * smallest readable scale (`minScale`) stops the column shrinking to fit, and the stage pans to it instead, so
+     * "every bucket in view" would not hold even for a table opened straight from its link. The first check below
+     * makes sure this viewport is tall enough.
+     */
+    test.use({ viewport: TALL });
+
+    test(`switching an empty table between linear probing and separate chaining refits the stage, so all 11 buckets are in view, as a column and then as a row (${TALL.width}x${TALL.height})`, async ({ page, visualiser, hashChains, hashTable }) => {
+      const loggedErrors = watchPageErrors(page);
+      const picker = new HashTableStrategyPicker(page);
+      const fresh = `/visualiser/hash-tables/${EMPTY_LINK.chaining} (an empty chained table, opened from its link) at ${TALL.width}x${TALL.height}`;
+      await visualiser.open('hash-tables', EMPTY_LINK.chaining);
+      await hashChains.settled(fresh);
+      expect(
+        bucketsOutOfView(await hashChains.screenGeometry(fresh)),
+        `${fresh}: buckets outside the stage's visible area. This viewport should be tall enough to show chaining's whole column; if not, the test's viewport needs to grow, not the app`,
+      ).toEqual([]);
+
+      const opened = `/visualiser/hash-tables/${EMPTY_LINK.linear} (an empty linear table) at ${TALL.width}x${TALL.height}`;
+      await visualiser.open('hash-tables', EMPTY_LINK.linear);
+      expect(describeSlots((await hashTable.settled(opened)).slots), `${opened}: the table as opened`).toBe(table({}));
+      expect(bucketsOutOfView(await hashChains.screenGeometry(opened)), `${opened}: buckets of the row outside the stage's visible area`).toEqual([]);
+
+      const chained = `${opened}, "${STRATEGY_NAMES.chaining}" in the picker`;
+      await picker.choose('chaining', chained);
+      const column = await hashChains.settled(chained);
+      expect(describeChains(column).join(' | '), `${chained}: an empty chained table`).toBe(chainedTable({}));
+      expect(layoutProblems(column), `${chained}: the buckets should be drawn as chaining's column`).toEqual([]);
+      expect(
+        bucketsOutOfView(await hashChains.screenGeometry(chained)),
+        `${chained}: buckets of the column outside the stage's visible area; the stage should refit to the taller column, as it fits a chained table opened from its link, not stay framed on the old row`,
+      ).toEqual([]);
+
+      const linear = `${chained}, then "${STRATEGY_NAMES.linear}" in the picker`;
+      await picker.choose('linear', linear);
+      expect(describeSlots((await hashTable.settled(linear)).slots), `${linear}: an empty linear table`).toBe(table({}));
+      expect(await picker.picked(linear), `${linear}: the radio checked`).toBe('linear');
+      expect(
+        bucketsOutOfView(await hashChains.screenGeometry(linear)),
+        `${linear}: buckets of the row outside the stage's visible area; the stage should refit to the wide row, not stay framed on the old column`,
+      ).toEqual([]);
+      expect(loggedErrors(), `${linear}: console errors and uncaught page errors`).toEqual([]);
+    });
   });
 
   test.describe('Clear and New hash table keep the strategy the picker shows', () => {
