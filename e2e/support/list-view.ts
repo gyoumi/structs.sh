@@ -112,25 +112,33 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
   const matrixOf = (shape: SVGGraphicsElement) => svg.getScreenCTM()?.inverse().multiply(shape.getScreenCTM() ?? new DOMMatrix()) ?? new DOMMatrix();
   const used = new Set<Element>();
 
-  // The size today's build draws `digits` in, measured from a hidden copy in the same font (cached once fonts load).
-  const store = window as unknown as { listNumberSizes?: Record<string, { width: number; height: number }> };
-  const numberSize = (digits: string) => {
-    const cached = store.listNumberSizes?.[digits];
+  // The size today's build draws `content` in at font size `size`, measured from a hidden copy in the same font
+  // (Fredoka at weight 600), cached once fonts load.
+  const store = window as unknown as { listTextSizes?: Record<string, { width: number; height: number }> };
+  const textSize = (content: string, size: number) => {
+    const key = `${size}:${content}`;
+    const cached = store.listTextSizes?.[key];
     if (cached) return cached;
     const ns = 'http://www.w3.org/2000/svg';
     const holder = document.createElementNS(ns, 'svg');
     holder.setAttribute('style', 'position: absolute; left: -10000px; top: 0; visibility: hidden');
     const text = document.createElementNS(ns, 'text');
-    const size = digits.length <= 2 ? 24 : Math.min(24, Number((40 / (digits.length * 0.65)).toFixed(1)));
     for (const [name, value] of Object.entries({ x: '0', y: '0', 'dominant-baseline': 'middle', 'text-anchor': 'middle', 'font-family': "'Fredoka Variable', sans-serif", 'font-size': String(size), 'font-weight': '600' })) text.setAttribute(name, value);
-    text.textContent = digits;
+    text.textContent = content;
     holder.appendChild(text);
     document.body.appendChild(holder);
     const box = text.getBBox();
     holder.remove();
     const measured = { width: box.width, height: box.height };
-    if (document.fonts.status === 'loaded') store.listNumberSizes = { ...store.listNumberSizes, [digits]: measured };
+    if (document.fonts.status === 'loaded') store.listTextSizes = { ...store.listTextSizes, [key]: measured };
     return measured;
+  };
+  const numberSize = (digits: string) => textSize(digits, digits.length <= 2 ? 24 : Math.min(24, Number((40 / (digits.length * 0.65)).toFixed(1))));
+  // A label (the word head at 16, curr and prev at 18) not drawn at today's size, to within 1.5 each way.
+  const sizeMarks = (label: Element, size: number): string[] => {
+    const [box, want] = [boxOf(label), textSize(label.textContent?.trim() ?? '', size)];
+    const [w, h] = [box.right - box.left, box.bottom - box.top];
+    return near(w, want.width, 1.5) && near(h, want.height, 1.5) ? [] : [`size ${Math.round(w)}x${Math.round(h)}, not ${Math.round(want.width)}x${Math.round(want.height)}`];
   };
 
   // The arrowhead of `path` in its own units: where its tip is from the path's end when the path runs along +x,
@@ -180,6 +188,17 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
       const clip = getComputedStyle(el);
       if (clip.clipPath !== 'none' || (clip.maskImage && clip.maskImage !== 'none')) marks.push(`arrowhead clipped on <${el.tagName.toLowerCase()}>`);
     }
+    // Today's arrowhead is a triangle: its back edge, and two edges from the back corners to the tip. Every point
+    // of its outline lies on one of them.
+    const [left, top, bottom] = [Math.min(...xs), Math.min(...ys), Math.max(...ys)];
+    const edges = [[{ x: left, y: top }, { x: left, y: bottom }], [{ x: left, y: top }, tip], [{ x: left, y: bottom }, tip]];
+    const off = (p: Point) => Math.min(...edges.map(([a, b]) => {
+      const [dx, dy] = [b.x - a.x, b.y - a.y];
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+    }));
+    const worst = Math.max(...points.map(off));
+    if (worst > 0.5) marks.push(`arrowhead not a triangle (${worst.toFixed(1)} off)`);
     const orient = m.getAttribute('orient') ?? '0';
     if (orient !== 'auto' && orient !== 'auto-start-reverse') marks.push(`arrowhead orient ${orient}`);
     return { tip, marks };
@@ -289,6 +308,7 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     if (strokes(style) && role(style.stroke) !== 'plain') marks.push(`colour ${role(style.stroke)}`);
     if (strokes(style) && !near(parseFloat(style.strokeWidth), 2, 0.1)) marks.push(`stroke ${style.strokeWidth}`);
     if (!near(Number(style.strokeOpacity), 1, 0.02)) marks.push(`stroke-opacity ${style.strokeOpacity}`);
+    if (style.strokeDasharray !== 'none') marks.push(`dashed ${style.strokeDasharray}`);
     marks.push(...fade(strength(path)));
     if (!shaftShows(path)) marks.push('arrowhead without a shaft');
     if (!head) marks.push('no arrowhead');
@@ -345,6 +365,7 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
       ...paintMarks(word, true, false),
       ...(role(getComputedStyle(word).fill) === 'plain' ? [] : [`colour ${role(getComputedStyle(word).fill)}`]),
       ...fade(strength(word)),
+      ...sizeMarks(word, 16),
       ...(near(Number(getComputedStyle(word).fillOpacity), 1, 0.02) ? [] : [`fill-opacity ${getComputedStyle(word).fillOpacity}`]),
     ];
   }
@@ -412,6 +433,7 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
         marks.push(...paintMarks(label, true, false).map((mark) => `label ${mark}`));
         marks.push(...fade(strength(label)).map((mark) => `label ${mark}`));
         if (!near(Number(getComputedStyle(label).fillOpacity), 1, 0.02)) marks.push(`label fill-opacity ${getComputedStyle(label).fillOpacity}`);
+        marks.push(...sizeMarks(label, 18).map((mark) => `label ${mark}`));
         if (role(getComputedStyle(label).fill) !== 'plain') marks.push(`label colour ${role(getComputedStyle(label).fill)}`);
       }
     } else {
