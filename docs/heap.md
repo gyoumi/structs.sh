@@ -126,7 +126,7 @@ reuses what hash table 3b adds.
 **Done when** every behaviour in `e2e/tests/heap.spec.ts` passes in CI, and
 desktop and `390px` phone screenshots in both themes have been checked.
 
-**Status:** done. 3a and 3b (#138), 3c (#140) and the 3d tidy.
+**Status:** done. 3a and 3b (#138), 3c (#140) and the 3d tidy (#141).
 
 ### Goal: into dev
 
@@ -820,7 +820,7 @@ and WASM boundary capacity-forwarding and malformed-field checks):
 
 ### Td. Checks
 
-**Done.** Audited the repo lint, CSS, workflow, e2e, and Rust clippy rules
+**Done in #162.** Audited the repo lint, CSS, workflow, e2e, and Rust clippy rules
 against the heap files. File sizes (`scripts/check-file-sizes.mjs`), CSS lint (`heaps?` in
 `scripts/lint-css.mjs` across shared visualiser styles; the heap visualiser has
 no standalone CSS files), visualiser rules (`heaps` and duration
