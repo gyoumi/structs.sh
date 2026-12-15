@@ -218,6 +218,15 @@ fn binary_heap_wire_replies() {
             "min insert(3) into 15 items at capacity 15 is heapFull, items unchanged",
         ),
         (
+            request("max", 3, &[9, 4, 7], insert(8)),
+            reply(
+                &[9, 4, 7],
+                vec![json!({"kind": "heapFull", "key": 8})],
+                None,
+            ),
+            "max insert(8) into [9, 4, 7] at capacity 3 is heapFull, items unchanged",
+        ),
+        (
             request("max", 15, &[10, 9, 8, 3, 5, 6, 7], pop()),
             reply(
                 &[9, 7, 8, 3, 5, 6],

@@ -174,6 +174,11 @@ describe('runHeapStepLog — binary-heap through the wasm build', () => {
       expected: result(full, [{ kind: 'heapFull', key: 3 }]),
     },
     {
+      label: 'max insert(8) into [9, 4, 7] at capacity 3 is heapFull, items unchanged',
+      request: heapRequest('max', 3, [9, 4, 7], insert(8)),
+      expected: result([9, 4, 7], [{ kind: 'heapFull', key: 8 }]),
+    },
+    {
       label:
         'max pop of [10, 9, 8, 3, 5, 6, 7] moves 7 to the root, swaps with 9, stops above 3 and 5',
       request: heapRequest('max', 15, [10, 9, 8, 3, 5, 6, 7], pop),
@@ -291,9 +296,34 @@ describe('runHeapStepLog — binary-heap through the wasm build', () => {
       named: [/\border\b/],
     },
     {
+      label: 'a capacity that is a string names capacity',
+      request: swapped('capacity', '15'),
+      named: [/\bcapacity\b/],
+    },
+    {
+      label: 'a negative capacity names capacity',
+      request: swapped('capacity', -1),
+      named: [/\bcapacity\b/],
+    },
+    {
       label: 'an item past i32 max names items',
       request: swapped('items', [2147483648]),
       named: [/\bitems\b/],
+    },
+    {
+      label: 'an insert with no key names op',
+      request: swapped('op', { kind: 'insert' }),
+      named: [/\bop\b/],
+    },
+    {
+      label: 'an insert with an unknown field extra names op',
+      request: swapped('op', { kind: 'insert', key: 8, extra: 1 }),
+      named: [/\bop\b/],
+    },
+    {
+      label: 'an unknown op kind names op',
+      request: swapped('op', { kind: 'push', key: 8 }),
+      named: [/\bop\b/],
     },
     {
       label: 'capacity 0 names capacity',

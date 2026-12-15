@@ -797,17 +797,21 @@ suppressions, leaving only public API JSDoc and Rustdoc. No PR was opened.
 ### Tc. Tests
 
 **Done.** Cleaned up the Rust, TypeScript, and Playwright heap tests with no
-loss of behavioural coverage and no product code changes:
+product code changes, preserving behavioural coverage (and keeping the wire
+and WASM boundary capacity-forwarding and malformed-field checks):
 
 - **Rust and crumbs bridge (`wire_step_log_heap.rs`, `crumbs.heap.test.ts`,
-  `heap_pop.rs`, `heap_rebuild.rs`):** Table-drove wire replies and validation
-  forwarding, removed cross-layer algorithm duplicates already tested in
-  `heap_*.rs`, matched field names by whole token rather than backticks, and
-  dropped duplicate empty-heap mirror runs and a misplaced step-log legend.
+  `heap_pop.rs`, `heap_rebuild.rs`):** Grouped wire reply cases and validation
+  forwarding into tables, removed cross-layer algorithm duplicates already
+  tested in `heap_*.rs` (keeping capacity-3 `heapFull` and malformed-`capacity`/
+  `op` boundary checks at the wire and WASM bridge), matched field names by
+  whole token rather than backticks, and dropped duplicate empty-heap mirror
+  runs and a misplaced step-log legend.
 - **Client visualiser tests and helpers:** Removed stale pre-3b factory mocks
   and private spy wrappers in `session.retheme.heap.test.ts`, `heapStops.ts`,
-  and `GraphicalHeap.stepping.test.ts`; moved `VisualiserSession` heap tests
-  into `session.heap.test.ts`; inlined single-caller helpers out of
+  and `GraphicalHeap.stepping.test.ts` (replacing the prototype spies with
+  observable mid-step motion and fade checks); moved `VisualiserSession` heap
+  tests into `session.heap.test.ts`; inlined single-caller helpers out of
   `heapScene.ts`; converted `shareEncoding.test.ts` to `it.each`; and checked
   the fade targets in `HeapAnimationProducer.steps.test.ts`.
 - **End-to-end (`heap-checks.ts`, `heap-page.ts`, `heap.spec.ts`):** Unexported

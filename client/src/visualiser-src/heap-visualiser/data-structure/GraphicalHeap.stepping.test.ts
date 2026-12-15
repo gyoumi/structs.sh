@@ -2,9 +2,21 @@
 import { describe, expect, it } from 'vitest';
 import type { HeapOp, HeapOrder } from '@/Services/crumbs/crumbs';
 import type { RunnerInfo } from '@/visualiser-src/common/AnimationProducer';
+import { getX } from '@/visualiser-src/sorting-visualiser/util/helpers';
 import VisualiserController from '@/visualiser-src/controller/VisualiserController';
 import { withFrameClock } from '@/test/hashTableVisualiser';
-import { boxText, show } from '@/test/heapScene';
+import {
+  all,
+  barsGroupOffset,
+  barsGroups,
+  boxText,
+  circleCentre,
+  isVisible,
+  opacityOf,
+  pt,
+  rectBox,
+  show,
+} from '@/test/heapScene';
 import {
   CASES,
   caseFor,
@@ -16,10 +28,10 @@ import {
   wasmHeapRun,
 } from '@/test/heapRun';
 import { restingShownProblems, runCase, stopProblems, walkProblems } from '@/test/heapStops';
-import { playPaused, seekTo, settle } from '@/test/heapTimeline';
+import { playPaused, seekTo, settle, timelineOf } from '@/test/heapTimeline';
 import type HeapAnimationProducer from '../animation-producer/HeapAnimationProducer';
 import type { HeapState } from '../util/heapState';
-import { stepFocus } from '../util/layout';
+import { barsOffset, stepFocus, treeSlot } from '../util/layout';
 
 setUpHeapWasmEnvironment();
 
@@ -96,6 +108,137 @@ describe('every step lasts long enough to read its code line', () => {
       problems,
       `${c.name} (${c.sig}): steps shorter than 400 ms, so their code line can't be read`
     ).toEqual([]);
+  });
+});
+
+const isMidFade = (el: Element) => {
+  const opacity = opacityOf(el);
+  return opacity > 0.05 && opacity < 0.95;
+};
+
+const near = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+  Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5;
+
+const strictlyBetween = (value: number, a: number, b: number) =>
+  value > Math.min(a, b) + 0.5 && value < Math.max(a, b) - 0.5;
+
+const inBars = (el: Element) => barsGroups().some((g) => g.contains(el));
+
+describe('real operations animate mid-step rather than jumping and holding', () => {
+  it('append fades the new node in and slides the bars group mid-step', () => {
+    withFrameClock(() => {
+      const c = caseFor('max', 'insert', 'sifts to the root');
+      const { producer, stops } = runCase(c);
+      const idx = stops.findIndex((s) => s.step.kind === 'append');
+      const timeline = timelineOf(producer);
+      timeline.seek(timeline.during(idx, 0.4));
+      const groupX = barsGroupOffset()?.x ?? NaN;
+      const fromX = barsOffset(c.start.length).x;
+      const toX = barsOffset(c.start.length + 1).x;
+      expect(
+        all('circle').filter(isMidFade).length,
+        `${c.name} at 40% of append: expected a circle mid-fade, got opacities ${show(all('circle').map(opacityOf))}`
+      ).toBeGreaterThanOrEqual(1);
+      expect(
+        strictlyBetween(groupX, fromX, toX),
+        `${c.name} at 40% of append: bars group x ${groupX} should be between ${fromX} and ${toX}`
+      ).toBe(true);
+    });
+  });
+
+  it('swap moves both nodes and both bars off their resting slots mid-step', () => {
+    withFrameClock(() => {
+      const c = caseFor('max', 'insert', 'sifts to the root');
+      const { producer, stops } = runCase(c);
+      const idx = stops.findIndex((s) => s.step.kind === 'swap');
+      const { step } = stops[idx];
+      if (step.kind !== 'swap') throw new Error('expected swap step');
+      const timeline = timelineOf(producer);
+      timeline.seek(timeline.during(idx, 0.4));
+      const circles = all('circle').filter(isVisible).map(circleCentre);
+      const offset = barsGroupOffset();
+      expect(offset, `${c.name} at 40% of swap: [data-heap-bars] offset`).not.toBeNull();
+      if (!offset) return;
+      const barXs = all('rect')
+        .filter((r) => inBars(r) && isVisible(r))
+        .map((r) => rectBox(r).x);
+      [step.parent, step.child].forEach((slot) => {
+        const restingCircle = treeSlot(slot);
+        expect(
+          circles.some((p) => near(p, restingCircle)),
+          `${c.name} at 40% of swap(${step.parent}, ${step.child}): no visible circle should still sit at resting slot ${slot} ${pt(restingCircle)}; circles ${show(circles.map(pt))}`
+        ).toBe(false);
+        const restingBarX = getX(slot) + offset.x;
+        expect(
+          barXs.some((x) => Math.abs(x - restingBarX) < 0.5),
+          `${c.name} at 40% of swap(${step.parent}, ${step.child}): no visible bar should sit at resting x ${restingBarX} (slot ${slot}); bars ${show(barXs)}`
+        ).toBe(false);
+      });
+    });
+  });
+
+  it('moveLastToRoot fades the root, slides the last key toward the root, and slides the bars group mid-step', () => {
+    withFrameClock(() => {
+      const c = caseFor('max', 'pop', 'opening 7 keys');
+      const { producer, stops } = runCase(c);
+      const idx = stops.findIndex((s) => s.step.kind === 'moveLastToRoot');
+      const timeline = timelineOf(producer);
+      timeline.seek(timeline.during(idx, 0.4));
+      const resting = c.start.map((_, i) => treeSlot(i));
+      const circles = all('circle').filter(isVisible).map(circleCentre);
+      const inFlight = circles.filter((p) => !resting.some((slot) => near(p, slot)));
+      expect(
+        inFlight.length,
+        `${c.name} at 40% of moveLastToRoot: expected a moving circle off resting slots, got ${show(circles.map(pt))}`
+      ).toBeGreaterThanOrEqual(1);
+      expect(
+        all('circle').filter(isMidFade).length,
+        `${c.name} at 40% of moveLastToRoot: expected old root circle mid-fade, got opacities ${show(all('circle').map(opacityOf))}`
+      ).toBeGreaterThanOrEqual(1);
+      const groupX = barsGroupOffset()?.x ?? NaN;
+      const fromX = barsOffset(c.start.length).x;
+      const toX = barsOffset(c.start.length - 1).x;
+      expect(
+        strictlyBetween(groupX, fromX, toX),
+        `${c.name} at 40% of moveLastToRoot: bars group x ${groupX} should be between ${fromX} and ${toX}`
+      ).toBe(true);
+    });
+  });
+
+  it('poppedLast fades the sole circle and bar rect mid-step', () => {
+    withFrameClock(() => {
+      const c = caseFor('max', 'pop', 'one key');
+      const { producer, stops } = runCase(c);
+      const idx = stops.findIndex((s) => s.step.kind === 'poppedLast');
+      const timeline = timelineOf(producer);
+      timeline.seek(timeline.during(idx, 0.4));
+      expect(
+        all('circle').filter(isMidFade).length,
+        `${c.name} at 40% of poppedLast: circle opacities ${show(all('circle').map(opacityOf))}`
+      ).toBe(1);
+      expect(
+        all('rect').filter((r) => inBars(r) && isMidFade(r)).length,
+        `${c.name} at 40% of poppedLast: bar opacities ${show(all('rect').filter(inBars).map(opacityOf))}`
+      ).toBe(1);
+    });
+  });
+
+  it('startRebuild fades all initial circles and bar rects mid-step', () => {
+    withFrameClock(() => {
+      const c = caseFor('min', 'rebuild', '5 keys');
+      const { producer, stops } = runCase(c);
+      const idx = stops.findIndex((s) => s.step.kind === 'startRebuild');
+      const timeline = timelineOf(producer);
+      timeline.seek(timeline.during(idx, 0.4));
+      expect(
+        all('circle').filter(isMidFade).length,
+        `${c.name} at 40% of startRebuild: expected ${c.start.length} circles mid-fade, got opacities ${show(all('circle').map(opacityOf))}`
+      ).toBe(c.start.length);
+      expect(
+        all('rect').filter((r) => inBars(r) && isMidFade(r)).length,
+        `${c.name} at 40% of startRebuild: expected ${c.start.length} bar rects mid-fade, got opacities ${show(all('rect').filter(inBars).map(opacityOf))}`
+      ).toBe(c.start.length);
+    });
   });
 });
 
