@@ -158,6 +158,8 @@ export class VisualiserPage {
   /** The error shown for the last operation, or '' if there is none. */
   async operationError(_command: string): Promise<string> {
     const error = this.page.getByRole('region', { name: 'Operations' }).getByRole('status');
+    // With no message the status line is empty and hidden, so it isn't in the accessibility tree.
+    if ((await error.count()) === 0) return '';
     return ((await error.textContent()) ?? '').trim();
   }
 
