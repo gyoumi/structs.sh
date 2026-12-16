@@ -155,6 +155,8 @@ function readTreeView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     if (!near(width, 15, 0.5) || !near(height, 15, 0.5)) marks.push(`arrowhead ${Math.round(width)}x${Math.round(height)}`);
     if (!near((Math.max(...ys) + Math.min(...ys)) / 2, 0, 0.5) || !near(tip.y, 0, 0.5)) marks.push(`arrowhead ${signed(tip.y)} off its line`);
     const style = getComputedStyle(content[0]);
+    // Today's marker holds one painted shape; the colour, fade and clip below are read from it alone.
+    if (content.length !== 1) marks.push(`arrowhead of ${content.length} painted shapes`);
     if (!fills(style)) marks.push('arrowhead unfilled');
     // Today's arrowhead is filled only: a stroke on anything inside the marker would outline it.
     const stroked = content.map((shape) => getComputedStyle(shape)).find((shapeStyle) => strokes(shapeStyle));
