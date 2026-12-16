@@ -19,7 +19,7 @@ import { bstOf, preorderOf, restingTree, type Bst } from '../support/tree-notati
  * or hides it when there is none; line 5 draws the child's edge up to the node, while the child's old edge to the
  * inner subtree stays. Line 6 re-lays out the tree and turns everything plain in one step. Nothing moves until then.
  *
- * A missing value, or a node without the child the rotation needs, shows the code but has no steps.
+ * A missing value, a node without the child the rotation needs, or an empty tree shows the code but has no steps.
  */
 
 const left = (value: number): BstOperation => ({ command: 'rotateLeft', args: [value] });
@@ -267,6 +267,8 @@ test.describe('a rotation that can’t be done', () => {
     ['rotate right on a leaf', FULL, right(80), 'struct node *rotate_right(struce node *node, int value) {'],
     ['rotate left on a node with only a left child', bstOf([50, 30, 20]), left(30), 'struct node *rotate_left(struct node *node, int value) {'],
     ['rotate right on a node with only a right child', bstOf([50, 30, 70, 80]), right(70), 'struct node *rotate_right(struce node *node, int value) {'],
+    ['rotate left on an empty tree', undefined, left(50), 'struct node *rotate_left(struct node *node, int value) {'],
+    ['rotate right on an empty tree', undefined, right(50), 'struct node *rotate_right(struce node *node, int value) {'],
   ];
   for (const [name, start, operation, firstLine] of cases) {
     test(`${name} shows its code but has no steps, and changes nothing`, async ({ page, visualiser }) => {

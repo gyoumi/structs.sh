@@ -328,8 +328,8 @@ job.
   walk to the node is lit,
   the node and its child light, the node's edge moves to the inner subtree or
   is hidden, the child's edge reaches up to the node, then the tree re-lays
-  out and turns plain in one step. A missing value, a leaf, and a node with
-  only the other child show the code but have no steps.
+  out and turns plain in one step. A missing value, a leaf, a node with only
+  the other child, and an empty tree show the code but have no steps.
 - **Traversals** (inorder, preorder, postorder) on an empty tree (code, no
   steps), one node, and a full tree of 7: each node gets an accent outline
   when entered and fills when visited, in that traversal's order; each edge
