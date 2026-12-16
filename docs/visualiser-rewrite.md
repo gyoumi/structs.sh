@@ -259,25 +259,90 @@ the code line after every step.
 
 ### 0c. Linked list
 
-- Append and prepend, on an empty list and on a long one.
-- Insert at index 0, in the middle, at the length, and past the length.
-- Delete the head, the tail, a middle node, the only node, an index past the
-  end, and on an empty list.
-- Search for a value that's there, one that repeats (it stops at the first),
-  one that isn't, and in an empty list.
-- `curr` and `prev` walk one node per step and are hidden at the end.
+The page shows the nodes, their arrows, the head arrow, `curr` and `prev`, and
+the code line. 0c pins, after every Next step of each run, the code line and
+the whole drawing: each node's value and colour (plain, lit, red), whether it
+is on the row or below it, each arrow (straight, curved or hidden) and the node
+it reaches, where the head arrow points, and the node `curr` and `prev` sit
+under. Exact colours at every step are 0g's job.
+
+- **Append** on an empty list, on 3 nodes and on 20 (more than New draws):
+  the node appears lit past the tail, `curr` walks from the head to the tail
+  one node per step, the tail's arrow reaches the new node, then `curr` hides
+  and the node goes plain.
+- **Prepend** on an empty list, on 3 nodes and on 20: the node appears lit in
+  front, points to the old head, the head arrow swings to it, then everything
+  slides into place.
+- **Insert** at index 0 on an empty list and on 3 nodes, in the middle (the
+  node appears below the gap, `curr` walks to the node before it, the new
+  node points ahead, `curr`'s node points down to it, then it slides up), and
+  at the length (linked as an append is). An index past the length is
+  refused.
+- **Delete** the head, a middle node, the tail and the only node: `prev` and
+  `curr` take turns moving, each node `prev` passes turns red, the node `curr`
+  stops at lights up; then the head arrow curves to the second node, `prev`'s
+  arrow curves over the node, `prev`'s arrow disappears, or the head arrow
+  disappears; the node fades, and a last step closes the gap. An index past
+  the end, and any delete on an empty list, are refused.
+- **Search** for the head, for a value further in, one that repeats (it stops at the
+  first), one that isn't (every node turns red and `curr` stays on the tail),
+  and in an empty list (code, but no steps).
+- **`curr` and `prev`** move one node per step and are hidden at the end of
+  every operation.
+- **Keeping the work in view:** with 20 nodes, on a desktop and a 390x844
+  phone, the stage fits the whole list at every step of every operation, so
+  every node, arrow and pointer is on screen, clear of the stage's controls.
+  The drawing after every step of these long runs is recorded in
+  `e2e/fixtures/list-runs/long.json`.
 
 ### 0d. BST
 
-- Insert into an empty tree, as a left and a right child, deep in the tree,
-  and a value already there.
-- Delete a leaf, a node with only a left child, only a right child, two
-  children (the in-order successor moves up), the root, a missing value, and
-  from an empty tree.
-- Rotate left and right at the root and at an inner node, on a node without
-  the child the rotation needs, and on a missing value.
-- Each traversal on an empty tree, one node, and a full tree, lighting one
-  node per step.
+The page shows the nodes, the edges between them and the code line. 0d pins,
+after every Next step of each run, the code line and the whole tree: each
+node's value, its spot in the layout (its column in order and its depth) and
+its colour (plain, accent outline, filled, red outline), and each edge (shown
+or hidden, plain or lit, and the two nodes it joins, arrowhead included). The
+tree at rest is at today's exact layout. Exact colours at every step are 0g's
+job.
+
+- **Insert** into an empty tree (the node appears lit, then a step turns it
+  plain), as the root's left and right child, and deep in the tree (left,
+  right, and a path that turns): each node passed gets an accent outline and
+  the edge taken lights; the edge to the missing child lights while it still
+  points at a short stub; then the new node appears lit and the tree re-lays
+  out in the same step, and a last step turns everything plain. A value
+  already there: the walk ends on it with a red outline and nothing is added.
+- **Delete** a leaf (on the left and on the right), a node with only a left
+  child, with only a right child, and with two children (the successor is the
+  right child itself, a leaf further down, or has a right child of its own);
+  the root as the only node, with one child on either side, and with two
+  children; a missing value, past a missing left child and past a missing
+  right child (the walk goes down to where it would be, then all plain); and an empty tree (one step, nothing drawn). The node lights and
+  is freed: a leaf's parent edge goes with it, while a parent's edge to a node
+  with children stays lit, pointing at the empty spot. For two children the
+  successor's edges are rejoined in one step, and it moves up only when the
+  tree re-lays out, in the step that turns everything plain.
+- **Rotate left and right** at the root and at an inner node on either side of
+  the root, each with and without the inner subtree that changes parent, and
+  deeper down on a walk that turns (left then right, right then left): the
+  walk to the node is lit,
+  the node and its child light, the node's edge moves to the inner subtree or
+  is hidden, the child's edge reaches up to the node, then the tree re-lays
+  out and turns plain in one step. A missing value, a leaf, a node with only
+  the other child, and an empty tree show the code but have no steps.
+- **Traversals** (inorder, preorder, postorder) on an empty tree (code, no
+  steps), one node, and a full tree of 7: each node gets an accent outline
+  when entered and fills when visited, in that traversal's order; each edge
+  lights as the walk goes down it; going down to a missing child is a step on
+  its own that changes nothing drawn; a last step turns everything plain.
+- **Colours** read the same in the dark theme (delete of the root with two
+  children).
+- **Keeping the work in view:** a chain of 14 (sorted inserts) and a full
+  tree of 31, on a desktop and a 390x844 phone: insert, delete, rotate and a
+  traversal on each. The stage fits the whole tree at every step, so every
+  node, number, edge and arrowhead is on screen, clear of the stage's
+  controls. The drawing after every step of these long runs is recorded in
+  `e2e/fixtures/tree-runs/long.json`.
 
 ### 0e. AVL tree
 
@@ -491,6 +556,49 @@ Found in 0b (pinned by the `sorting-*.spec.ts` files):
   step 21, the bar before it (10) turns sorted one step before 20 does.
 - **Merge sort moves bars back up in the step that lights the next range**,
   not in a step of their own.
+
+Found in 0c (pinned by the `linked-list-*.spec.ts` files):
+
+- **The last step of most list operations marks no new code line.** Append,
+  prepend, delete and insert past the head end with a step that only resets
+  the drawing, so the line before stays marked (13, 4, 16 and 20). Insert at
+  index 0 ends on line 9 and search on line 6, each a line of its own.
+- **Insert at the length never marks line 19** (`new_node->next =
+  curr->next`): it goes from line 16 to line 20.
+- **Deleting the head never lights it.** Every other delete lights the node
+  `curr` stops at before unlinking it; at index 0 `curr` doesn't move, and
+  the node stays plain.
+- **A curved head arrow starts left of the word `head`.** After deleting the
+  head, the head arrow curves from (18, 132) in the drawing, drawn as if from
+  a node at x = 0, while a straight one leaves the word at x = 52.
+- **Append's code has no semicolon** after `curr->next = new_tail`. Pinned by
+  the code panel tests.
+- Search on an empty list has no steps while append, prepend and insert take
+  3 (listed under 0a); now also pinned step by step.
+
+Found in 0d (pinned by the `bst-*.spec.ts` files):
+
+- **Inserting the root's value marks no code line** at its first step, where
+  the root turns red. A value further down turns red with no line of its own
+  either, so the line before (8 or 6) stays marked.
+- **Inserting a value already there ends with two steps on line 9**, the
+  second changing nothing drawn.
+- **Delete re-lays out the tree in the step that turns everything plain**
+  (line 22), so a child or successor moves up at the same step the colours
+  clear. Rotations do the same at line 6.
+- **A two-children delete rejoins the successor's edges in one step** (line
+  18): the parent's edge to the successor goes and the successor's new edges
+  appear together, where the code makes two or three moves.
+- **The parent's edge to a freed node with children stays lit, pointing at
+  the empty spot**, until the last step re-lays out the tree. A freed leaf's
+  edge disappears with it.
+- **The last step of every traversal marks no new line**: it turns everything
+  plain with line 7 still marked.
+- **Going down to a missing child is a step that changes nothing drawn** in a
+  traversal, and the edge lit on the way in insert points at a stub before
+  the new node appears.
+- **Delete on an empty tree takes one step** (line 3, nothing drawn), while
+  traversals and rotations on an empty tree have none (listed under 0a).
 
 ## Follow-ups
 
