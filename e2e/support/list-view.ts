@@ -180,6 +180,9 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     if (!near((Math.max(...ys) + Math.min(...ys)) / 2, 0, 0.5) || !near(tip.y, 0, 0.5)) marks.push(`arrowhead ${signed(tip.y)} off its line`);
     const style = getComputedStyle(content[0]);
     if (!fills(style)) marks.push('arrowhead unfilled');
+    // Today's arrowhead is filled only: a stroke on anything inside the marker would outline it.
+    const stroked = content.map((shape) => getComputedStyle(shape)).find((shapeStyle) => strokes(shapeStyle));
+    if (stroked) marks.push(`arrowhead stroked ${role(stroked.stroke)} ${stroked.strokeWidth} wide`);
     else if (role(style.fill) !== 'plain') marks.push(`arrowhead ${role(style.fill)}`);
     const shows = strength(content[0]) * (fills(style) ? Number(style.fillOpacity) : 1);
     marks.push(...fade(shows).map((mark) => `arrowhead ${mark}`));
