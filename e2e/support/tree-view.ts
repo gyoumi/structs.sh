@@ -315,8 +315,11 @@ function readTreeView(svg: SVGSVGElement, roles: Record<string, string>, helpers
 
   // Any other painted shape, anywhere in the drawing outside its definitions (markers and the like).
   const stray = Array.from(svg.querySelectorAll(PAINTED))
-    .filter((el) => !used.has(el) && !el.closest('defs, marker, clipPath, mask, pattern, symbol') && strength(el) > 0 && (painted(el) || (el instanceof SVGGeometryElement && arrowhead(el) !== null)))
+    .filter((el) => !used.has(el) && !el.closest('defs, marker, clipPath, mask, pattern, symbol') && strength(el) > 0)
     .filter((el) => {
+      // A painted arrowhead is drawn at the shape's end whatever its size, even on a zero-length path with no stroke.
+      if (el instanceof SVGGeometryElement && arrowhead(el) !== null) return true;
+      if (!painted(el)) return false;
       const box = boxOf(el);
       return box.right - box.left > 0 || box.bottom - box.top > 0 || dotOf(el, strokes);
     })
