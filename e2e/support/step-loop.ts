@@ -20,6 +20,12 @@ export interface DrawingReader {
   roles: Record<string, string>;
   /** Passed to `record` as it is. */
   options?: unknown;
+  /**
+   * Whether a step may mark no code line at all (neither aria-current="step" nor the data-current highlight on
+   * any line), recorded as line 0. Off by default, where such a step is an error. Steps that mark a line must
+   * still mark exactly one, the same with both.
+   */
+  unmarkedSteps?: boolean;
 }
 
 /** What `offScreen` is given after each step. */
@@ -47,7 +53,10 @@ export interface StepWork<View> {
 export interface SteppedBase {
   /** The readout's step number after this press. */
   step: number;
-  /** The 1-based code line marked as the current step, with both aria-current="step" and the data-current highlight. */
+  /**
+   * The 1-based code line marked as the current step, with both aria-current="step" and the data-current
+   * highlight; 0 when the step marks no line, which only a reader with `unmarkedSteps` accepts.
+   */
   line: number;
   /** What the reader's `offScreen` reported for this step. */
   offScreen: string[];
@@ -66,7 +75,8 @@ type BoxIn = typeof drawingBox;
  * every sample must show exactly `Step N of M` with a visible Play button (Replay on the last step); anything
  * else, or a step that doesn't settle within 5 s, is an error naming the step and what was shown. A step that
  * doesn't mark exactly one code line with aria-current="step", and the same one line with the data-current
- * highlight, is an error naming the step and both lists of lines. Returns what each step left. The loop runs
+ * highlight, is an error naming the step and both lists of lines (unless the reader allows `unmarkedSteps` and
+ * the step marks no line at all). Returns what each step left. The loop runs
  * inside the page so a run of a thousand steps doesn't pay a round trip per step. It reads the `Step N of M`
  * readout even where narrow screens hide it. Errors start with `context`.
  */
@@ -82,7 +92,7 @@ export async function stepToTheEnd<Kept>(page: Page, context: string, reader: Dr
   await page.addScriptTag({ content: `${reader.script}\nwindow.stepLoopDrawingBox = ${drawingBox.toString()};` });
   const { script: _script, ...names } = reader;
   const result = await page.evaluate(
-    async ({ svg, stage, next, readout, toolbar: bar, names: { read, record, offScreen, shapes: selector, roles, options } }) => {
+    async ({ svg, stage, next, readout, toolbar: bar, names: { read, record, offScreen, shapes: selector, roles, options, unmarkedSteps } }) => {
       const inPage = window as unknown as Window;
       const readView = inPage[read] as unknown as (svg: SVGSVGElement, roles: Record<string, string>) => unknown;
       const keep = inPage[record] as unknown as (view: unknown, options: unknown) => Record<string, unknown>;
@@ -207,7 +217,8 @@ export async function stepToTheEnd<Kept>(page: Page, context: string, reader: Dr
           settled = sample();
         }
         const lines = codeLines();
-        if (lines.aria.length !== 1 || lines.highlight.length !== 1 || lines.aria[0] !== lines.highlight[0]) {
+        const unmarked = !!unmarkedSteps && lines.aria.length === 0 && lines.highlight.length === 0;
+        if (!unmarked && (lines.aria.length !== 1 || lines.highlight.length !== 1 || lines.aria[0] !== lines.highlight[0])) {
           return {
             error: `step ${want} of ${total}: the code panel should mark exactly one line as the current step, the same line with aria-current="step" and with the data-current highlight; aria-current="step" is on lines [${lines.aria.join(', ')}], data-current on lines [${lines.highlight.join(', ')}]`,
           };
@@ -222,7 +233,7 @@ export async function stepToTheEnd<Kept>(page: Page, context: string, reader: Dr
         const shapes = Array.from(svg.querySelectorAll(selector));
         const off = outside({ svg: drawing, view: settled.view, roles, shapes, before, after: settled.boxes, visible, controls: stageControls() });
         before = settled.boxes;
-        steps.push({ ...keep(settled.view, options), step: want, line: lines.aria[0], offScreen: off });
+        steps.push({ ...keep(settled.view, options), step: want, line: unmarked ? 0 : lines.aria[0], offScreen: off });
         at = position() ?? at;
       }
       return { steps };
