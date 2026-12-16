@@ -1,4 +1,4 @@
-import { drawingBox, paintShows, shownStrength, strokeShows } from './drawing-geometry';
+import { capDot, drawingBox, paintShows, shownStrength, strokeShows } from './drawing-geometry';
 import type { TreeEdgeView, TreeNodeView, TreeView } from './tree-notation';
 
 /**
@@ -31,8 +31,9 @@ import type { TreeEdgeView, TreeNodeView, TreeView } from './tree-notation';
  *
  * A shape counts as drawn when it paints (a line by its stroke alone, as a line has no inside; anything else by its
  * fill or its stroke, each judged on its own: none, opacity 0, a colour whose alpha is 0, or a stroke of no width is
- * unpainted), it has some size, and it shows: its own opacity and that of every ancestor up to the document
- * (shownStrength in drawing-geometry.ts) is above 0. An edge's line and its arrowhead are judged apart: a painted
+ * unpainted), it has some size (or is a stroked line or path of zero length with round or square caps, which paints
+ * a dot: an edge drawn so is marked `zero length`, anything else is stray), and it shows: its own opacity and that
+ * of every ancestor up to the document (shownStrength in drawing-geometry.ts) is above 0. An edge's line and its arrowhead are judged apart: a painted
  * arrowhead on an unpainted line is read as an edge marked `arrowhead without a line`, and a painted line with no
  * painted arrowhead as one marked `no arrowhead`. Anything drawn away from the spots above, at another size, at
  * partial opacity, without its fill or stroke, or clipped is marked in the described view, so it fails an equality;
@@ -45,6 +46,7 @@ interface TreeHelpers {
   strokeShows: typeof strokeShows;
   drawingBox: typeof drawingBox;
   shownStrength: typeof shownStrength;
+  capDot: typeof capDot;
   /** TREE_SHAPES. */
   shapes: string;
 }
@@ -53,11 +55,11 @@ interface TreeHelpers {
 export const TREE_SHAPES = 'circle, ellipse, rect, line, polyline, polygon, path, text, image, use';
 
 /** The source of a page function `(svg, roles) => TreeView`, with readTreeView's helpers bound, for evaluate and stepToTheEnd. */
-export const READ_TREE_SOURCE = `(svg, roles) => (${readTreeView.toString()})(svg, roles, { paintShows: ${paintShows.toString()}, strokeShows: ${strokeShows.toString()}, drawingBox: ${drawingBox.toString()}, shownStrength: ${shownStrength.toString()}, shapes: ${JSON.stringify(TREE_SHAPES)} })`;
+export const READ_TREE_SOURCE = `(svg, roles) => (${readTreeView.toString()})(svg, roles, { paintShows: ${paintShows.toString()}, strokeShows: ${strokeShows.toString()}, drawingBox: ${drawingBox.toString()}, shownStrength: ${shownStrength.toString()}, capDot: ${capDot.toString()}, shapes: ${JSON.stringify(TREE_SHAPES)} })`;
 
 /** Runs inside the page (through READ_TREE_SOURCE): the tree drawing `svg` as a user sees it. */
 function readTreeView(svg: SVGSVGElement, roles: Record<string, string>, helpers: TreeHelpers): TreeView {
-  const { paintShows: fills, strokeShows: strokes, drawingBox: boxIn, shownStrength: strength, shapes: PAINTED } = helpers;
+  const { paintShows: fills, strokeShows: strokes, drawingBox: boxIn, shownStrength: strength, capDot: dotOf, shapes: PAINTED } = helpers;
   type Point = { x: number; y: number };
   const RADIUS = 26;
   const near = (a: number, b: number, by = 1) => Math.abs(a - b) <= by;
@@ -251,7 +253,8 @@ function readTreeView(svg: SVGSVGElement, roles: Record<string, string>, helpers
   // Edges: every line that shows, by its line or by its arrowhead.
   const edges: TreeEdgeView[] = Array.from(svg.querySelectorAll<SVGLineElement>(':scope > line')).flatMap((line) => {
     const length = line.getTotalLength();
-    const lineShows = strokes(getComputedStyle(line)) && length > 0;
+    const dot = dotOf(line, strokes);
+    const lineShows = strokes(getComputedStyle(line)) && (length > 0 || dot);
     const head = arrowhead(line);
     if (strength(line) === 0 || (!lineShows && !head)) return [];
     used.add(line);
@@ -302,6 +305,7 @@ function readTreeView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     const lineRole = lineShows ? role(style.stroke) : '-';
     const headRole = head?.colour ?? '-';
     if (!lineShows) marks.push('arrowhead without a line');
+    if (dot) marks.push(`zero length, painting a ${style.strokeLinecap}-capped dot`);
     marks.push(...(head ? head.marks : ['no arrowhead']));
     const looks: Record<string, string> = { 'plain plain': 'plain', 'accent accent': 'lit' };
     const colour = looks[`${lineRole} ${headRole}`] ?? `${lineRole}/${headRole}`;
@@ -314,7 +318,7 @@ function readTreeView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     .filter((el) => !used.has(el) && !el.closest('defs, marker, clipPath, mask, pattern, symbol') && strength(el) > 0 && (painted(el) || (el instanceof SVGGeometryElement && arrowhead(el) !== null)))
     .filter((el) => {
       const box = boxOf(el);
-      return box.right - box.left > 0 || box.bottom - box.top > 0;
+      return box.right - box.left > 0 || box.bottom - box.top > 0 || dotOf(el, strokes);
     })
     .map((el) => {
       const box = boxOf(el);

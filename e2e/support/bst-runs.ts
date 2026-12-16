@@ -89,31 +89,40 @@ export class BstPage {
    * drawing there is `tree` at rest, steps to the end with `TreeDrawing.stepToTheEnd`, and checks the run ended
    * with `after` drawn at rest, reading the end state in one poll. That last check is soft: a test that then
    * compares each step reports both. `readoutShown: false` reads the step readout on a phone, where it is hidden.
+   * `unmarkedSteps` lists the steps at which today's build marks no code line (see `StepLoopOptions`); none by default.
    */
-  async stepThrough(tree: Bst | undefined, operation: BstOperation, steps: number, after: Bst | undefined, context: string, { readoutShown = true } = {}): Promise<TreeStep[]> {
+  async stepThrough(
+    tree: Bst | undefined,
+    operation: BstOperation,
+    steps: number,
+    after: Bst | undefined,
+    context: string,
+    { readoutShown = true, unmarkedSteps = [] as number[] } = {},
+  ): Promise<TreeStep[]> {
     await this.open(tree);
     await this.runFromTheStart(operation, steps, context, { readoutShown });
     expect(await this.drawing.describedNow(), `${context}, Back to the start: the tree as it was before the operation, at rest in today's layout`).toEqual(restingTree(tree));
-    const stepped = await this.drawing.stepToTheEnd(`${context}, Back to the start, then Next step to the end`);
+    const stepped = await this.drawing.stepToTheEnd(`${context}, Back to the start, then Next step to the end`, { unmarkedSteps });
     // Soft, so the test goes on to compare each step and also names the first step that went wrong.
     await this.expectEnded(steps, after, `${context}, stepped to the last step`, { readoutShown, soft: true });
     return stepped;
   }
 
   /**
-   * Opens `tree`, runs `operation`, and checks in one poll that it has no steps: Play and "No steps yet", no code
-   * line marked, and `tree` still drawn at rest. Returns the code it shows, one entry per line.
+   * Opens `tree`, runs `operation`, and checks in one poll that it has no steps: Play and "No steps yet", its code
+   * listed with no line marked (neither aria-current="step" nor data-current on any), and `tree` still drawn at
+   * rest. Returns the code it shows, one entry per line.
    */
   async runWithoutSteps(tree: Bst | undefined, operation: BstOperation, context: string): Promise<string[]> {
     await this.open(tree);
     await this.run(operation, context);
     await expect
-      .poll(async () => ({ ...(await this.playback.state(context)), line: await this.visualiser.highlightedLine(), drawing: await this.drawing.describedNow() }), {
-        message: `${context}: the run should have no steps (Play, "No steps yet", no code line marked) and leave the tree as it was, at rest`,
+      .poll(async () => ({ ...(await this.playback.state(context)), code: await this.visualiser.codeMarkers(), drawing: await this.drawing.describedNow() }), {
+        message: `${context}: the run should have no steps (Play, "No steps yet", its code listed with no line marked by aria-current="step" or data-current) and leave the tree as it was, at rest`,
         timeout: 10_000,
         intervals: [100],
       })
-      .toEqual({ button: 'Play', step: 'No steps yet', line: null, drawing: restingTree(tree) });
+      .toEqual({ button: 'Play', step: 'No steps yet', code: { listed: true, aria: [], highlight: [] }, drawing: restingTree(tree) });
     return this.visualiser.codeListing();
   }
 

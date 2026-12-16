@@ -27,10 +27,14 @@ const insert = (value: number): BstOperation => ({ command: 'insert', args: [val
 const FULL = bstOf([50, 30, 20, 40, 70, 60, 80]);
 const AT_REST = restingTree(FULL);
 
-/** Opens `start`, runs `operation`, steps it from the start, and returns the comparisons that check every step against `expected` (`checkRun`). */
+/**
+ * Opens `start`, runs `operation`, steps it from the start, and returns the comparisons that check every step against
+ * `expected` (`checkRun`). The steps expected on line 0 are the run's only steps allowed to mark no code line.
+ */
 const checkInsert = async (bst: BstPage, start: Bst | undefined, operation: BstOperation, after: Bst | undefined, expected: [TreeShown, string][]) => {
   const ctx = describeBstRun(preorderOf(start), operation);
-  const steps = await bst.stepThrough(start, operation, expected.length, after, ctx);
+  const unmarkedSteps = expected.flatMap(([shown], index) => (shown.line === 0 ? [index + 1] : []));
+  const steps = await bst.stepThrough(start, operation, expected.length, after, ctx, { unmarkedSteps });
   return { steps, ctx, checks: checkRun(steps, expected, ctx) };
 };
 
@@ -140,6 +144,21 @@ test.describe('insert on the binary search tree', () => {
         [7, { 30: 'outline' }, '40 > 30: 30 is outlined'],
         [8, { '30→40': 'lit' }, 'the edge to 40 lights'],
         [8, { 40: 'red' }, '40 == 40: 40 is outlined red; the step marks no line of its own, so line 8 stays marked'],
+      ]),
+      [step(9, AT_REST), 'return node: everything turns plain'],
+      [step(9, AT_REST), 'a second step on line 9 changes nothing drawn'],
+    ]);
+    for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
+  });
+
+  test('a value already there, reached from the left: the walk ends on 20 outlined red with line 6 still marked, then two steps on line 9', async ({ page, visualiser }) => {
+    const { checks } = await checkInsert(new BstPage(page, visualiser), FULL, insert(20), FULL, [
+      ...walk(AT_REST, [
+        [5, { 50: 'outline' }, '20 < 50: 50 is outlined'],
+        [6, { '50→30': 'lit' }, 'the edge to 30 lights'],
+        [5, { 30: 'outline' }, '20 < 30: 30 is outlined'],
+        [6, { '30→20': 'lit' }, 'the edge to 20 lights'],
+        [6, { 20: 'red' }, '20 == 20: 20 is outlined red; the step marks no line of its own, so line 6 stays marked'],
       ]),
       [step(9, AT_REST), 'return node: everything turns plain'],
       [step(9, AT_REST), 'a second step on line 9 changes nothing drawn'],

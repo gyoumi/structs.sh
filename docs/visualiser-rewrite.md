@@ -322,8 +322,9 @@ job.
   with children stays lit, pointing at the empty spot. For two children the
   successor's edges are rejoined in one step, and it moves up only when the
   tree re-lays out, in the step that turns everything plain.
-- **Rotate left and right** at the root and at an inner node, each with and
-  without the inner subtree that changes parent: the walk to the node is lit,
+- **Rotate left and right** at the root and at an inner node on either side of
+  the root, each with and without the inner subtree that changes parent: the
+  walk to the node is lit,
   the node and its child light, the node's edge moves to the inner subtree or
   is hidden, the child's edge reaches up to the node, then the tree re-lays
   out and turns plain in one step. A missing value, a leaf, and a node with
