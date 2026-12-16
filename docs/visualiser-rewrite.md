@@ -316,14 +316,15 @@ job.
   child, with only a right child, and with two children (the successor is the
   right child itself, a leaf further down, or has a right child of its own);
   the root as the only node, with one child on either side, and with two
-  children; a missing value (the walk goes down to where it would be, then
-  all plain); and an empty tree (one step, nothing drawn). The node lights and
+  children; a missing value, past a missing left child and past a missing
+  right child (the walk goes down to where it would be, then all plain); and an empty tree (one step, nothing drawn). The node lights and
   is freed: a leaf's parent edge goes with it, while a parent's edge to a node
   with children stays lit, pointing at the empty spot. For two children the
   successor's edges are rejoined in one step, and it moves up only when the
   tree re-lays out, in the step that turns everything plain.
 - **Rotate left and right** at the root and at an inner node on either side of
-  the root, each with and without the inner subtree that changes parent: the
+  the root, each with and without the inner subtree that changes parent, and
+  deeper down on a walk that turns (left then right, right then left): the
   walk to the node is lit,
   the node and its child light, the node's edge moves to the inner subtree or
   is hidden, the child's edge reaches up to the node, then the tree re-lays
