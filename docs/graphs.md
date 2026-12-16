@@ -20,20 +20,22 @@ None of the decisions below are final. Change this document when they change.
 ## Where things stand
 
 `graphs-master` branched from upstream before any of this fork's work, at
-`68b98a9e`. It adds about 1,700 lines over 22 files. Most of it is the
+`68b98a9e`. It adds about 1,000 lines over 20 files, and is open as
+devsoc-unsw/structs.sh#871 into upstream's `dev`. Most of it is the
 `graph-visualiser/` folder:
 
 | File | What it does |
 |---|---|
 | `data-structure/Graph.ts` | The graph and its rules: no self-loops, no duplicate edges, deleting a vertex deletes its edges. No drawing code |
-| `data-structure/GraphicalGraph.ts` | The four operations. Each asks `Graph` whether it's allowed, then records the animation |
+| `data-structure/GraphicalGraph.ts` | The four operations. Each asks `Graph` whether it's allowed, then records the animation. Also `data` and `load`, which save the graph as `[vertex count, ...vertices, ...edge pairs]`, and New, which makes a random connected graph |
 | `data-structure/GraphicalGraphNode.ts` | One vertex: a circle and its number |
 | `animation-producer/` | A shared `GraphAnimationProducer` and one producer per operation |
 | `util/util.ts` | `circularPositions` (vertices evenly spaced on a circle whose radius grows with the vertex count) and `getEdgePath` (a line between two vertices, trimmed at both rims) |
 | `util/codeSnippets.ts` | The C code for each operation |
-| `Graph_Visualiser_Spec.md`, `ARCHITECTURE.md` | The team's spec and handover notes |
+| `ARCHITECTURE.md` | The team's notes on how the classes connect |
 
-The four operations work on that branch. What stands between it and `dev`:
+The four operations, save and load work on that branch. What stands
+between it and `dev`:
 
 - **It draws with parts of its own.** `GraphicalGraphNode` draws circles and
   labels that BST's `GraphicalBSTNode` already draws. `.claude/rules/visualisers.md`
@@ -44,11 +46,12 @@ The four operations work on that branch. What stands between it and `dev`:
 - **It borrows the linked list's constants.** `util/constants.ts` re-exports
   `shapeAttributes`, `textAttributes` and `pathAttributes` from the linked
   list, so a change there moves the graph.
-- **It has no tests.** Its spec says the project had no test runner when it
-  was written. The fork now has Vitest and Playwright, and every behaviour
-  needs a test (`.claude/rules/testing.md`).
-- **It has no share links.** `GraphicalGraph` doesn't implement `data` and
-  `load`, so Copy link and reload lose the graph.
+- **It has no tests.** Upstream's client has no test runner. The fork has Vitest and
+  Playwright, and every behaviour needs a test (`.claude/rules/testing.md`).
+- **Its save format hasn't met the fork's share links.** The fork puts a
+  structure's data in the URL, and keeps it across theme changes with
+  `snapshotState` and `restoreState`. Nobody has checked the graph's `data`
+  and `load` through them yet.
 - **It registers through files `dev` has replaced.** It adds the topic to
   `components/Topics/TopicCard.tsx`, which `dev` no longer has. On `dev` a
   topic appears through the `DataStructure` enum, the factory and the landing
@@ -63,6 +66,9 @@ The four operations work on that branch. What stands between it and `dev`:
   following `ship-a-step`.
 - The first PR merges `upstream/graphs-master` into `graphs`, so the
   subcom's commits keep their authors. Copying the files in would lose that.
+  If upstream's #871 merges into its `dev` first, merge upstream's `dev` instead,
+  which brings the same commits. [`move-to-upstream.md`](move-to-upstream.md)
+  says why the fork needs them either way.
 - Merge `dev` into `graphs` regularly. The visualiser rewrite and hash table
   v2 also edit `step_log_wire.rs` and the shared shell.
 - `graphs` merges into `dev` at the end of part 1. Pushes to `graphs` don't
@@ -129,8 +135,9 @@ Vitest, written from `Graph.ts`'s public interface:
   vertex number (so `{5, 6, 7}` gives keys 5, 6 and 7), never returns `NaN`,
   and keeps neighbouring vertices `MIN_NODE_SPACING` apart.
 
-The last group comes from the four layout bugs the subcom's spec records.
-Each passed `tsc` and drew nothing on screen.
+The last group comes from four layout bugs the subcom's spec recorded
+before it was removed from the branch. Each passed `tsc` and drew nothing on
+screen.
 
 ### 2. It looks like the others
 
@@ -181,12 +188,13 @@ heap's 2c does.
 
 #### 2c. Share links, reload and New
 
-- `data` and `load` encode vertices and edges, using the length-prefixed
-  encoding the subcom's spec proposes. `load` ignores data it can't read
-  and doesn't throw.
+- Vitest for the branch's `data` and `load`: a graph round-trips with its
+  edges, and `load` ignores data it can't read without throwing.
+- Copy link and reload keep the graph, edges included, through the fork's
+  URL share links.
 - `snapshotState` and `restoreState` keep the graph across theme changes
   and resizes, as the other visualisers do.
-- New makes a small random connected graph.
+- New makes a random connected graph each time, which the tests check.
 
 #### 2d. Tidy
 

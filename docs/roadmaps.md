@@ -12,7 +12,7 @@ starts, finishes a checkpoint or changes order.
 
 | Workstream | Plan | Status | Next |
 |---|---|---|---|
-| [Graphs](#graphs) | [`graphs.md`](graphs.md) | Built on upstream's `graphs-master`, not in the fork | Merge into `graphs` (1a) |
+| [Graphs](#graphs) | [`graphs.md`](graphs.md) | Built on upstream's `graphs-master`, open as upstream PR #871, not in the fork | Merge into `graphs` (1a) |
 | [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec steps 0a to 0d merged | 0e (AVL) |
 | [Hash table v2](#hash-table-v2) | [`hash-table-v2.md`](hash-table-v2.md) | Re-insert work on `feat/hash-table-reinsert` | Checkpoint 1 (chaining) |
 | [Heap](#heap) | [`heap.md`](heap.md) | v1 merged (#163) | Its follow-ups |
@@ -20,12 +20,14 @@ starts, finishes a checkpoint or changes order.
 | [Debugger tips](#debugger-tips) | To write: `debugger-tips.md` | Not started | Write the plan |
 | [Call stack view](#call-stack-view) | To write: `call-stack.md` | Not started | Write the plan |
 | [Dependencies and front-end fixes](#dependencies-and-front-end-fixes) | This page | Not started | Renovate config |
-| [Production and CRUMBS](#production-and-crumbs) | [`roadmap.md`](roadmap.md) | Wasm debugger in the fork's `dev`, not yet in production | Upstream PR and DevSoc deployment changes |
+| [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | Upstream's `dev` is inside the fork's. Graphs, security updates and snapshot PRs are upstream only | Bring upstream's open work into the fork (step 1) |
 
 ## Order
 
 ```
-Now      Graphs part 1 · Rewrite spec 0e to 0g · Bombadil checkpoint 1 · Renovate config
+Now      Upstream's open work into the fork · Graphs part 1 · Rewrite spec 0e to 0g · Bombadil checkpoint 1 · Renovate config
+  │
+Soon     The move to the main repo, through staging to production
   │
 Next     Screenshot baselines · Dependency majors · Debugger tips
   │
@@ -50,6 +52,9 @@ What decides the order:
   they ship better together.
 - **Graphs part 2 waits for part 1**, and uses the heap's Rust engine as
   Dijkstra's priority queue.
+- **The move waits for the fork to have everything upstream has**, graphs
+  included, so it deletes nobody's work. Work started after the move
+  happens upstream, so the sooner it lands, the fewer branches have to move.
 
 ## Graphs
 
@@ -205,10 +210,14 @@ Dependency PRs go into `dev`. Each parent branch (`visualiser-rewrite`,
 `graphs`, `bombadil`) merges `dev` soon after, so the upgrade is tested there
 too.
 
-## Production and CRUMBS
+## Moving to the main repo
 
-The wasm debugger and Structs CRUMBS are in the fork's `dev`. Production
-changes only when a PR into `devsoc-unsw/structs.sh` merges and DevSoc's
-deployment changes follow. Accounts and leaderboards are stage 3.
-[`roadmap.md`](roadmap.md) has both, with the open questions for DevSoc's
-infrastructure team.
+All work since September is in the fork, `gyoumi/structs.sh`. The move makes
+the fork's `dev` upstream's `dev`, through staging to production, then moves
+new work, open branches and issues upstream. It starts by bringing in
+everything upstream has that the fork doesn't: the graph visualiser (upstream
+PR #871), eight security updates, and a decision on the linked list snapshot
+PRs (upstream #857 and #860). Production then serves the wasm debugger, which finishes stage 0 of
+[`roadmap.md`](roadmap.md).
+
+[`move-to-upstream.md`](move-to-upstream.md) has the plan.
