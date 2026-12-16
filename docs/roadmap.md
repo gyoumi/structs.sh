@@ -12,6 +12,9 @@ Two things grow side by side:
 - **Structs CRUMBS, a puzzle game** built on the visualisers. The app names an
   algorithm, and the player designs an input that pushes it to an extreme.
 
+[`roadmaps.md`](roadmaps.md) lists the work under way, with the plan,
+status and next step of each.
+
 None of the decisions below are final. Change this document when they change.
 
 ## Stages
@@ -62,7 +65,8 @@ result, and come back tomorrow with their streak intact.
 
 The visualiser track, in order:
 
-1. Graphs. `graphs-master` merges, then `Graph.ts` gets unit tests.
+1. Graphs. `graphs-master` merges, then `Graph.ts` gets unit tests
+   ([`graphs.md`](graphs.md)).
 2. An edge type with weights and direction.
 3. The step log, with BFS as its first algorithm.
 4. Dijkstra, shown as BFS with a priority queue.

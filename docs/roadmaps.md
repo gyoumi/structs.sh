@@ -1,0 +1,214 @@
+# Roadmap of roadmaps
+
+Every piece of work going on in `structs.sh`, with its plan, where it stands,
+what comes next, and what it waits on. [`roadmap.md`](roadmap.md) is the
+product plan: the stages from the debugger rewrite to accounts and
+leaderboards. This page is the work list underneath it.
+
+Statuses are as of 17 December 2026. Change this page when a workstream
+starts, finishes a checkpoint or changes order.
+
+## At a glance
+
+| Workstream | Plan | Status | Next |
+|---|---|---|---|
+| [Graphs](#graphs) | [`graphs.md`](graphs.md) | Built on upstream's `graphs-master`, not in the fork | Merge into `graphs` (1a) |
+| [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec steps 0a to 0d merged | 0e (AVL) |
+| [Hash table v2](#hash-table-v2) | [`hash-table-v2.md`](hash-table-v2.md) | Re-insert work on `feat/hash-table-reinsert` | Checkpoint 1 (chaining) |
+| [Heap](#heap) | [`heap.md`](heap.md) | v1 merged (#163) | Its follow-ups |
+| [Regression testing](#regression-testing) | This page, and `bombadil-roadmap.md` on `bombadil` | e2e suite in CI. Bombadil's checkpoint 0 on `bombadil` (#160) | Rewrite spec 0e to 0g, screenshot baselines, Bombadil checkpoint 1 |
+| [Debugger tips](#debugger-tips) | To write: `debugger-tips.md` | Not started | Write the plan |
+| [Call stack view](#call-stack-view) | To write: `call-stack.md` | Not started | Write the plan |
+| [Dependencies and front-end fixes](#dependencies-and-front-end-fixes) | This page | Not started | Renovate config |
+| [Production and CRUMBS](#production-and-crumbs) | [`roadmap.md`](roadmap.md) | Wasm debugger in the fork's `dev`, not yet in production | Upstream PR and DevSoc deployment changes |
+
+## Order
+
+```
+Now      Graphs part 1 · Rewrite spec 0e to 0g · Bombadil checkpoint 1 · Renovate config
+  │
+Next     Screenshot baselines · Dependency majors · Debugger tips
+  │
+Then     Call stack view · Graphs part 2 · Bombadil checkpoints 2 and 3
+  │
+Always   Front-end fixes, in small PRs
+```
+
+What decides the order:
+
+- **Tests before upgrades.** The dependency majors (MUI, React Router,
+  zustand) change code under every visualiser. The rewrite's remaining spec
+  steps and the screenshot baselines go in first, so an upgrade that changes
+  what a user sees fails CI.
+- **Tips before Bombadil's debugger checkpoint.** Bombadil's checkpoint 2a
+  works around the onboarding tour, which can catch random clicks. The tips
+  work deletes the tour, so Bombadil's debugger specs come after it and don't
+  need the workaround.
+- **Tips before the call stack view.** One of the tips points at the stack
+  the first time a program calls a function, and the stack view gives it
+  something worth pointing at. The two can be built in either order, but
+  they ship better together.
+- **Graphs part 2 waits for part 1**, and uses the heap's Rust engine as
+  Dijkstra's priority queue.
+
+## Graphs
+
+A DevSoc subcom team built a graph visualiser with insert, delete, add edge
+and delete edge on upstream's `graphs-master`. It needs merging into the
+fork, rebuilding on BST's parts with theme tokens, share links and tests.
+After that come weighted and directed edges, BFS and DFS, Dijkstra, and the
+CRUMBS templates that use them, with the algorithms in Rust.
+
+[`graphs.md`](graphs.md) has the plan.
+
+## Visualiser rewrite
+
+Moves linked lists, BSTs, AVL trees and sorting onto Rust step logs, as the
+hash table and heap already work, step for step and quirks included. The
+Playwright suite is the spec, and the steps that pin each visualiser's
+behaviour land in `dev` before any code changes.
+
+**Status:** 0a shell (#158), 0b sorting (#159), 0c linked list (#164) and
+0d BST (#165) are merged. 0e AVL, 0f CRUMBS and 0g recordings are next, then
+checkpoint 1 on the `visualiser-rewrite` branch.
+
+[`visualiser-rewrite.md`](visualiser-rewrite.md) has the plan.
+
+## Hash table v2
+
+Adds separate chaining, quadratic probing and double hashing to the hash
+table, with a picker that re-inserts the keys under the chosen strategy.
+
+[`hash-table-v2.md`](hash-table-v2.md) has the plan.
+
+## Heap
+
+Min-heap and max-heap, drawn as a tree and an array, merged with #163.
+Build-heap, heapsort, changing a key's priority and CRUMBS templates are the
+follow-ups in [`heap.md`](heap.md).
+
+## Regression testing
+
+Each layer catches a different kind of break:
+
+| Layer | Catches | State |
+|---|---|---|
+| Vitest and `cargo test` | Logic: parsers, stores, state machines, Rust algorithms | In CI |
+| Playwright e2e | A behaviour a user sees changing: each operation, playback, sharing, the debugger's every-step and GDB comparisons, CRUMBS | In CI. The rewrite's spec steps 0e to 0g are still to come |
+| Screenshot baselines | A drawing or layout changing: a node in the wrong place, a colour that ignores the theme | Not started |
+| Bombadil | Sequences nobody scripted: a second operation mid-run, odd input, theme switches during playback. It checks rules that hold on every state, such as "no `NaN` coordinates" or "an AVL tree stays balanced" | Checkpoint 0 on `bombadil` |
+| Other browsers and staging | Firefox and Safari differences, and a broken deploy | Not started |
+
+Playwright stays the spec for exact behaviour. Bombadil doesn't replace it.
+It explores the app at random and shrinks any failure to a short trace, so it
+finds the interleavings a scripted test doesn't try.
+
+Steps:
+
+1. **Finish the rewrite's spec steps** 0e, 0f and 0g. They protect `dev` as
+   soon as they land.
+2. **Bombadil checkpoint 1**, the visualisers. Its roadmap lists five topics;
+   add the heap, which merged after it was written, and the graph once part 1
+   of `graphs.md` lands.
+3. **Screenshot baselines.** Playwright's `toHaveScreenshot` on settled
+   states (never mid-animation) for each topic, in both themes, on desktop
+   and phone. Run them in Docker so fonts render the same everywhere, with
+   one command to update the baselines when a change is meant.
+4. **Firefox and WebKit** for a small set of e2e tests, nightly. Firefox has
+   never been tested.
+5. **A smoke run against staging** after each deploy: the landing page loads,
+   a visualiser inserts, hello world compiles, and today's crumb loads.
+6. **A bundle size limit** in CI. A first visit to the debugger downloads
+   about 27 MB of compiler.
+7. **Bombadil checkpoints 2 and 3** (debugger, then CRUMBS), after the
+   debugger tips have deleted the tour.
+
+`bombadil-roadmap.md` on the `bombadil` branch has Bombadil's own plan.
+
+## Debugger tips
+
+The debugger opens with a long react-joyride tour (`onboardingStore.ts`), and
+several of its steps wait for the user to do something before moving on.
+Tips that appear at the moment they're needed replace it, one at a time.
+
+1. **List the moments.** For each: the event that triggers it, one line of
+   text, and what it points at. For example, an empty editor ("Pick an
+   example or write C, then Compile"), the first successful compile (the step
+   controls), the first step into a function (the stack), the first struct
+   drawn on the heap, the first time `scanf` waits for input, and a compile
+   error (its line).
+2. **A tip engine.** A pure reducer: one tip at a time, each shown once,
+   none while a program is playing or the user is typing. Seen tips are kept
+   in localStorage. Vitest first.
+3. **Wire the triggers** to the debugger store's events, with e2e tests
+   that a tip shows once, stays dismissed after a reload, and can be
+   dismissed.
+4. **Delete the tour and react-joyride.** The onboarding button becomes a
+   short help sheet listing the controls, with "Show tips again".
+5. **Ease-of-use fixes** from the follow-ups in the debugger rewrite's plan:
+   crash messages that read "unreachable", the console's made-up `gcc` line
+   for a program clang compiled, and exit codes not masked to 0 to 255.
+6. **Watch 3 to 5 students** who haven't used the debugger try it, before and
+   after.
+
+## Call stack view
+
+Students asked for a way to watch recursion. The recorder already keeps each
+step's call frames and reads every frame's variables (`recording.ts`,
+`heap.ts`). The panel that would show them, `StackInspector.tsx`, is a
+placeholder.
+
+1. **Spec.** Frames stacked with the innermost on top, each with its
+   function, arguments, locals and the line it was called from. A call
+   pushes a frame, and a return pops it and shows the return value. Pointers
+   in a frame draw arrows into the heap drawing. Deep recursion shows the top
+   and bottom frames with a count of those in between. Example programs:
+   factorial, Fibonacci, recursive BST insert, recursive list functions,
+   merge sort.
+2. **Recorder.** Each step exposes its frames with function names, call lines
+   and return values, tested with Vitest on programs compiled by clang. Any
+   claim that it matches GDB cites a recording in `e2e/fixtures/gdb-steps/`.
+3. **The panel.** Replaces `StackInspector`. Its plan lists the existing part
+   each element is drawn with and gets new ones agreed, as the visualiser rule
+   asks. The every-step e2e checks still pass: nothing disappears and comes
+   back, and nothing is logged as a console error.
+4. **A call tree.** Fibonacci or permutations drawn as a tree from BST's
+   nodes, with repeated calls highlighted. This could become a "Recursion and
+   backtracking" topic of its own on a Rust step log, for interview revision.
+
+## Dependencies and front-end fixes
+
+1. **Renovate.** `renovate.json` turns off every npm package except Vite's,
+   and its Node rule (`<19`) doesn't match the client's `>=22.19`. Group npm
+   minor and patch updates weekly, give each major its own PR, add Cargo, and
+   remove the Node rule. Work each PR with the `bot-pr` skill.
+2. **Major upgrades**, one PR each, after the screenshot baselines:
+   - zustand 4 to 5. Version 5 drops the default export that
+     `onboardingStore.ts` and `toastStateStore.ts` import as `create`.
+   - React Router 6 to 7.
+   - MUI 6 to 7, checking Pigment CSS still builds.
+   - framer-motion 11 to `motion`.
+   - `@types/node` aligned between the client (22) and the root (26).
+   - react-joyride goes with the debugger tips.
+3. **Front-end fixes**, in small PRs:
+   - Names left from the GDB debugger: the misspelled `Visulizer/` folder,
+     `VisualizerState`, `frontendStateStore` and `useCursor`.
+   - The console caret's blink timer in `useCursor.ts` is recreated on every
+     render, so it's never cancelled.
+   - The console draws each character as its own element, which stalls very
+     long output for about 0.3 s.
+   - `console.log` calls left in `onboardingStore.ts`.
+   - Offline, a run cut short breaks the next one until the network is back.
+     A service worker would fix it, along with opening the debugger offline.
+
+Dependency PRs go into `dev`. Each parent branch (`visualiser-rewrite`,
+`graphs`, `bombadil`) merges `dev` soon after, so the upgrade is tested there
+too.
+
+## Production and CRUMBS
+
+The wasm debugger and Structs CRUMBS are in the fork's `dev`. Production
+changes only when a PR into `devsoc-unsw/structs.sh` merges and DevSoc's
+deployment changes follow. Accounts and leaderboards are stage 3.
+[`roadmap.md`](roadmap.md) has both, with the open questions for DevSoc's
+infrastructure team.
