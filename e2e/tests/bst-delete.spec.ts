@@ -179,6 +179,20 @@ test.describe('delete on the binary search tree', () => {
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
   });
 
+  test('a missing value on the left: the walk goes down to 20, where 15 would be, then line 3 turns everything plain', async ({ page, visualiser }) => {
+    const { checks } = await checkDelete(new BstPage(page, visualiser), FULL, remove(15), FULL, [
+      ...walk(AT_REST, [
+        [6, { 50: 'outline' }, '15 < 50: 50 is outlined'],
+        [7, { '50→30': 'lit' }, 'the edge to 30 lights'],
+        [6, { 30: 'outline' }, '15 < 30: 30 is outlined'],
+        [7, { '30→20': 'lit' }, 'the edge to 20 lights'],
+        [6, { 20: 'outline' }, '15 < 20: 20 is outlined; 20 has no left child, so no edge lights'],
+      ]),
+      [step(3, AT_REST), 'node == NULL, return node: straight after line 6, everything turns plain, and nothing moves'],
+    ]);
+    for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
+  });
+
   test('an empty tree: one step on line 3, with nothing drawn', async ({ page, visualiser }) => {
     const { checks } = await checkDelete(new BstPage(page, visualiser), undefined, remove(10), undefined, [[step(3, tree('', '')), 'node == NULL, return node']]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);

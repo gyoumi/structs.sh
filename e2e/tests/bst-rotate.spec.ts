@@ -14,7 +14,8 @@ import { bstOf, preorderOf, restingTree, type Bst } from '../support/tree-notati
  * (value < node->value)`, 8 `node->left = rotate_left(...)`, 9 `else if (value > node->value)`, 10 `node->right =
  * rotate_left(...)`. The walk to the node outlines each node passed (7 or 9) and lights the edge taken (8 or 10);
  * the node lights (2), then its child (3). Each rotation is pinned at the root, and at an inner node on each side
- * (reached by line 8, and by line 10), each with and without an inner subtree. Line 4 moves the node's edge from its child to the child's inner subtree,
+ * (reached by line 8, and by line 10), each with and without an inner subtree, and deep on a walk that turns (left
+ * then right for rotate left, right then left for rotate right), whose parent's lit edge is the one relinked. Line 4 moves the node's edge from its child to the child's inner subtree,
  * or hides it when there is none; line 5 draws the child's edge up to the node, while the child's old edge to the
  * inner subtree stays. Line 6 re-lays out the tree and turns everything plain in one step. Nothing moves until then.
  *
@@ -125,6 +126,24 @@ test.describe('rotate left on the binary search tree', () => {
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
   });
+
+  test('deep, on a walk that turns left then right: 40’s edge moves to 42, 45’s edge reaches up to 40, then 45 takes 40’s place under 30', async ({ page, visualiser }) => {
+    const start = bstOf([50, 30, 20, 40, 45, 42, 70]);
+    const { checks } = await checkRotate(new BstPage(page, visualiser), start, left(40), bstOf([50, 30, 20, 45, 40, 42, 70]), [
+      ...walk(restingTree(start), [
+        [7, { 50: 'outline' }, '40 < 50: 50 is outlined'],
+        [8, { '50→30': 'lit' }, 'node->left = rotate_left(...): the edge to 30 lights'],
+        [9, { 30: 'outline' }, '40 > 30: the walk turns right, 30 is outlined'],
+        [10, { '30→40': 'lit' }, 'node->right = rotate_left(...): the edge to 40 lights'],
+        [2, { 40: 'lit' }, '40 lights'],
+        [3, { 45: 'lit' }, 'new_root = node->right: 45 lights'],
+      ]),
+      [step(4, tree('20@0,2 30[outline]@1,1 40[lit]@2,2 42@3,4 45[lit]@4,3 50[outline]@5,0 70@6,1', '30→20 30→40[lit] 40→42 45→42 50→30[lit] 50→70')), 'node->right = new_root->left: 40’s right edge moves from 45 to 42; 45’s edge to 42 stays'],
+      [step(5, tree('20@0,2 30[outline]@1,1 40[lit]@2,2 42@3,4 45[lit]@4,3 50[outline]@5,0 70@6,1', '30→20 30→40[lit] 40→42 45→40 50→30[lit] 50→70')), 'new_root->left = node: 45’s left edge moves from 42 up to 40; 30’s lit edge still reaches 40'],
+      [step(6, restingTree(bstOf([50, 30, 20, 45, 40, 42, 70]))), 'return new_root: 30’s edge now reaches 45, the tree re-lays out with 45 under 30, everything plain'],
+    ]);
+    for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
+  });
 });
 
 test.describe('rotate right on the binary search tree', () => {
@@ -215,6 +234,24 @@ test.describe('rotate right on the binary search tree', () => {
       [step(4, tree('20[lit]@0,2 25@1,3 30[lit]@2,1 40@3,2 50[outline]@4,0 70@5,1', '20→25 30→25 30→40 50→30[lit] 50→70')), '30’s left edge moves from 20 to 25; 20’s edge to 25 stays'],
       [step(5, tree('20[lit]@0,2 25@1,3 30[lit]@2,1 40@3,2 50[outline]@4,0 70@5,1', '20→30 30→25 30→40 50→30[lit] 50→70')), '20’s right edge moves from 25 up to 30'],
       [step(6, restingTree(bstOf([50, 20, 30, 25, 40, 70]))), 'return new_root: the tree re-lays out with 20 under 50, everything plain'],
+    ]);
+    for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
+  });
+
+  test('deep, on a walk that turns right then left: 60’s edge to 55 is hidden, 55’s edge reaches up to 60, then 55 takes 60’s place under 70', async ({ page, visualiser }) => {
+    const start = bstOf([50, 30, 70, 60, 55, 80]);
+    const { checks } = await checkRotate(new BstPage(page, visualiser), start, right(60), bstOf([50, 30, 70, 55, 60, 80]), [
+      ...walk(restingTree(start), [
+        [9, { 50: 'outline' }, '60 > 50: 50 is outlined'],
+        [10, { '50→70': 'lit' }, 'node->right = rotate_right(...): the edge to 70 lights'],
+        [7, { 70: 'outline' }, '60 < 70: the walk turns left, 70 is outlined'],
+        [8, { '70→60': 'lit' }, 'node->left = rotate_right(...): the edge to 60 lights'],
+        [2, { 60: 'lit' }, '60 lights'],
+        [3, { 55: 'lit' }, 'new_root = node->left: 55 lights'],
+      ]),
+      [step(4, tree('30@0,1 50[outline]@1,0 55[lit]@2,3 60[lit]@3,2 70[outline]@4,1 80@5,2', '50→30 50→70[lit] 70→60[lit] 70→80')), 'node->left = new_root->right (NULL): 60’s edge to 55 is hidden'],
+      [step(5, tree('30@0,1 50[outline]@1,0 55[lit]@2,3 60[lit]@3,2 70[outline]@4,1 80@5,2', '50→30 50→70[lit] 55→60 70→60[lit] 70→80')), 'new_root->right = node: an edge from 55 up to 60 appears; 70’s lit edge still reaches 60'],
+      [step(6, restingTree(bstOf([50, 30, 70, 55, 60, 80]))), 'return new_root: 70’s edge now reaches 55, the tree re-lays out with 55 under 70, everything plain'],
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
   });
