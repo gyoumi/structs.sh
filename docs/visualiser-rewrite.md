@@ -416,9 +416,120 @@ order, and is a valid AVL tree. Exact colours at every step are 0g's job, and
 
 ### 0f. Crumbs
 
-The crumbs tests already cover play. This step checks that each template's
-counters and final drawing are covered on enough inputs that a Rust engine
-getting a count wrong fails a test, and adds what's missing.
+The crumbs tests already cover play, scoring, tries, reloads, tabs and
+themes. They check each template's live counters on one to three inputs, and
+never the final drawing on the stage or quicksort's Step card. This step adds
+inputs that reach every branch that counts something, and checks the result.
+The counters at every step are 0g's job.
+
+The test page serves its own crumb, so an input doesn't have to come from a
+real crumb. The client accepts repeated values and one-value crumbs, so those
+are pinned too.
+
+**For every template**
+
+- After Skip, each live readout (the score card and the count beside each
+  stage) equals the hand-worked count, and each stage draws the final
+  structure: the bars in sorted order, each tree key's parent and side, or the
+  list's values in order.
+- On one input per template, Next step never lowers a counter, Previous step
+  never raises one, and Back to the start resets them all to 0.
+- A crumb with one value (sorts and trees): its counters and drawing.
+- A crumb with a repeated value: how each sort counts and draws it. The tree
+  insert counts the repeated key as a node passed and doesn't add it. The score
+  comes from the crumbs engine, which may count differently. Both are pinned,
+  and a difference goes under "Quirks to fix later".
+
+**Quicksort: most comparisons** (Comparisons, the Step card)
+
+- Comparisons after Skip on a sorted, a reverse-sorted and the existing
+  arrangements.
+- The Step card before Run shows `–` for the pivot and the comparison.
+- While stepping, Pivot shows the pivot of the partition in progress. On a
+  comparison step the card shows the comparison, with its colour swatch and ✓
+  or ✗, for each of the three comparisons (`a[i] ≤ pivot` in the pointer
+  colour, `pivot < a[j]` in the danger colour, and the final `a[i] < pivot` in
+  the compare colour). A step between comparisons keeps the pivot and clears
+  the comparison.
+- At the end both show `–` again. Previous step brings back the earlier
+  step's pivot and comparison.
+- On a phone, the strip above the array shows the same comparison, the
+  primary count against the goal, and the tries left.
+
+**Bubble sort: exactly k passes** (Passes, Swaps)
+
+- A sorted fill (1 pass, 0 swaps), and a fill whose last swapping pass has one
+  swap, plus the existing fills (including n − 1 passes, every one swapping;
+  `bubble.ts`'s outer loop stops at i = n − 2, so there is no empty last
+  iteration to count).
+
+**Insertion beats merge** (Insertion comparisons, Merge comparisons)
+
+- A sorted and a reverse-sorted arrangement, plus one where a merge's left half
+  runs out first and one where its right half does. Both stages end sorted.
+
+**AVL: most rotations** (Rotations)
+
+- An order with no rotation, one with a single left-left, a single right-right,
+  a single left-right (counts 2), a single right-left (counts 2), and the
+  existing mixes. Each one's final tree.
+
+**BST: forced order** (the Increasing run readout is fixed, the stage builds
+the BST)
+
+- The final tree on a solved order equals the target tree, and on an unsolved
+  order it's the tree that order builds. Ascending order draws a path down the
+  right.
+
+**Upset: BST builds cheaper** (BST nodes passed, AVL nodes passed, Margin)
+
+- Ascending order (the BST is a path, the AVL tree rotates), an order that
+  builds the same tree in both (Margin 0), and the existing solved and unsolved
+  orders. What Margin shows when the BST passes more (a negative number today,
+  or not) is pinned. Both stages' final trees.
+
+**Linked list: index drift** (Operations, Nodes walked, Cost)
+
+- One run per branch: insert at 0 into a list with nodes, insert in the middle,
+  insert at the end (index equals the length), insert past the end (it walks
+  the length and appends), delete(0) with nodes after it, delete(1) (it has its
+  own first move), delete in the middle, delete the last node, and delete down
+  to an empty list followed by an insert into it. Each one's counters and final
+  list.
+- A run stops before a delete that's out of range. The page can't reach that,
+  because the operation builder refuses such a delete, so the Rust engine's own
+  tests cover it.
+
+**Pinned by** `crumbs-quicksort-counts.spec.ts`, `crumbs-sort-counts.spec.ts`,
+`crumbs-tree-counts.spec.ts` and `crumbs-list-counts.spec.ts` (54 tests). Their
+inputs, each count worked by hand in a comment, are in
+`e2e/support/crumbs-sorting-cases.ts` and `crumbs-structure-cases.ts`; the
+existing crumbs' counters stay pinned where they were, and these files add
+those crumbs' final drawings.
+
+- After Skip, every live readout and the count beside each stage are read
+  together once playback settles, and the evaluator's Score (or, for an unsolved
+  try, the numbers in Try result) is checked against the same hand count. They
+  agree on every input, repeated keys included: the crumbs engine also counts
+  the node a repeated key stops on and adds nothing.
+- Each stage's final drawing is read with the visualisers' own readers
+  (`sorting-view.ts`, `tree-view.ts`, `list-view.ts`, through
+  `e2e/support/crumbs-drawings.ts`) and must be the structure at rest in
+  today's exact layout: plain bars in order with nothing below the row and no
+  pointers, every tree key at its column and depth with every edge, or the
+  list with its head arrow and no pointers. `TreeDrawing` and `SortingDrawing`
+  take the stage's canvas (`#crumbs-bst-canvas` and the like) for two-stage
+  crumbs.
+- One input per template is stepped from Back to the start to the end with Next
+  step and back with Previous step (`stepThrough` and `counterProblems` in
+  `e2e/support/crumbs-readouts.ts`); forced order's Increasing run is checked
+  to stay fixed at every step.
+- Quicksort's Step card is pinned at every step of one run on `[2, 4, 1, 3]`
+  (`STEP_CARD_RUN`): Comparisons, the pivot, and each comparison with its
+  operator, ✓ or ✗, swatch colour token and accessible name, all three kinds
+  both true and false. Previous step is checked to bring back each step
+  exactly. On a 390x844 phone the strip above the array is checked before Run,
+  at the end, and at the first seven steps against the Step card.
 
 ### 0g. Recordings
 
@@ -688,6 +799,13 @@ Found in 0e (pinned by the `avl-*.spec.ts` files):
 - **A freed node's parent edge to its child is left pointing at the empty
   spot**, and line 37 turns it plain still pointing there, until the last step
   re-lays out the tree (as on the BST, where it stays lit).
+
+Found in 0f (pinned by the `crumbs-*-counts.spec.ts` files): nothing wrong.
+Every count matched its hand count, and the live counters and the evaluator's
+Score agree on every input tried. One unevenness is pinned but isn't a quirk to
+fix: a one-value bubble crumb is a single step, so its run is over as soon as
+Run is pressed and Skip is never enabled, while one-value quicksort and
+insertion-vs-merge crumbs play long enough to Skip.
 
 ## Follow-ups
 
