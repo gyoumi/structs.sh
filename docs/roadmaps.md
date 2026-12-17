@@ -20,7 +20,7 @@ starts, finishes a checkpoint or changes order.
 | [Debugger tips](#debugger-tips) | To write: `debugger-tips.md` | Not started | Write the plan |
 | [Call stack view](#call-stack-view) | To write: `call-stack.md` | Not started | Write the plan |
 | [Share links that replay](#share-links-that-replay) | This page | Links hold the values only | Spec the link format |
-| [Monitoring](#monitoring) | This page | Removed with the GDB debugger | Pyroscope in the game server |
+| [Monitoring](#monitoring) | This page | Removed with the GDB debugger | Pyroscope in the game server, Faro in the client |
 | [Dependencies and front-end fixes](#dependencies-and-front-end-fixes) | This page | Not started | Renovate config |
 | [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | Upstream's `dev` is inside the fork's. Graphs, security updates and snapshot PRs are upstream only | Bring upstream's open work into the fork (step 1) |
 
@@ -215,7 +215,10 @@ backend at all.
 
 Upstream ran Grafana and Pyroscope in `docker-compose.yml` to profile the
 GDB debugger, the only server it had. The fork deleted both with the
-debugger. The game server is the next thing worth watching:
+debugger. Now the debugger runs in the browser, and the game server is the
+only backend, so monitoring covers both.
+
+### The game server
 
 1. **Profiling.** Pyroscope's Rust agent in `crumbs-server`, sending
    profiles when an address is set and doing nothing otherwise.
@@ -223,6 +226,32 @@ debugger. The game server is the next thing worth watching:
    `docker-compose.crumbs.yml`, with Grafana's Pyroscope data source.
 3. **Production.** Ask DevSoc's infrastructure team what the cluster offers
    for logs, metrics and profiles, and use that rather than running our own.
+
+### The browser
+
+Pyroscope has no browser SDK that we found. Grafana's
+[Faro](https://grafana.com/docs/alloy/latest/reference/components/faro/faro.receiver/)
+is its browser counterpart, and its data lands in the same Grafana as the
+game server's.
+
+4. **Errors and timings.** The Faro Web SDK in the client, sending errors,
+   page-load timings, and timings of the debugger's slow parts: the 27 MB
+   compiler download, compiling, the run, and each step. The compiler and
+   the runner run in web workers (`compiler.worker.ts`, `runner.worker.ts`),
+   so the timings are taken there and posted back to the page.
+5. **Receiver.** Grafana Alloy's `faro.receiver`, passing logs to Loki and
+   traces on to a trace store. Browsers send to it directly, so it needs a
+   public route such as `structs.sh/collect`, which is a request for the
+   infrastructure team. Its source map downloads are turned off or limited
+   to `structs.sh`, since by default it fetches any URL a browser sends.
+6. **Privacy.** Only timings and error messages are sent, never a user's C
+   code, input or program output. An e2e test checks what a debugger session
+   sends, and a page on the site says what's collected.
+7. **Profiling, only if the timings can't explain something.** The browser's
+   [JS Self-Profiling API](https://developer.mozilla.org/en-US/docs/Web/API/JS_Self-Profiling_API)
+   works in Chromium only, needs nginx to send
+   `Document-Policy: js-profiling`, and has only recently reached dedicated
+   workers, where our compiler runs.
 
 ## Dependencies and front-end fixes
 
