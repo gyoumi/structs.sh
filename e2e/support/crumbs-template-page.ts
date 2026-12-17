@@ -147,10 +147,10 @@ export class CrumbsTemplatePage {
       await expect(score, `${context}: Score's text should be exactly "${scored.score}"`).toHaveText(String(scored.score));
       return;
     }
-    await this.expectNoScore(context);
     const result = this.ui.status('Try result');
     await expect(result, `${context}: a "Try result" status should explain why the try is unsolved`).toBeVisible();
     await expect(result, `${context}: "Try result" should read exactly "${scored.unsolved}"`).toHaveText(scored.unsolved);
+    await this.expectNoScore(context);
   }
 
   /** Exactly one `Playback` toolbar on the page, shared by every stage. */
