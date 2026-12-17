@@ -1,6 +1,6 @@
 import { test, expect } from '../support/visualiser-test';
 import { WIDE } from '../support/stage-playback';
-import { firstShown, relayout, tree, walk, type BstOperation, type TreeShown } from '../support/bst-runs';
+import { relayout, tree, walk, type BstOperation, type TreeShown } from '../support/bst-runs';
 import { AvlPage, checkAvlRun, describeAvlRun } from '../support/avl-runs';
 import { bstOf, preorderOf, restingTree, type Bst } from '../support/tree-notation';
 
@@ -36,14 +36,14 @@ const AT_REST = restingTree(FULL);
 const checkInsert = async (avl: AvlPage, start: Bst | undefined, operation: BstOperation, after: Bst | undefined, expected: [TreeShown, string][]) => {
   const ctx = describeAvlRun(preorderOf(start), operation);
   const steps = await avl.stepThrough(start, operation, expected.length, after, ctx);
-  return { steps, ctx, checks: checkAvlRun(steps, expected, after, ctx) };
+  return checkAvlRun(steps, expected, after, ctx);
 };
 
 test.describe('insert on the AVL tree, with no rebalance', () => {
   test.use({ viewport: WIDE });
 
   test('into an empty tree: the node appears lit, then turns plain, both steps on line 3', async ({ page, visualiser }) => {
-    const { checks } = await checkInsert(new AvlPage(page, visualiser), undefined, insert(50), bstOf([50]), [
+    const checks = await checkInsert(new AvlPage(page, visualiser), undefined, insert(50), bstOf([50]), [
       ...walk(tree('', ''), [
         [3, relayout(tree('50@0,0', ''), { 50: 'lit' }), 'return create_new_node(value): the root appears, filled'],
         [3, { 50: 'plain' }, 'it turns plain; line 3 stays marked'],
@@ -53,7 +53,7 @@ test.describe('insert on the AVL tree, with no rebalance', () => {
   });
 
   test('as the root’s left child: 30 appears lit under the stub, then the root fills on line 21 and turns plain on line 22', async ({ page, visualiser }) => {
-    const { checks } = await checkInsert(new AvlPage(page, visualiser), bstOf([50]), insert(30), bstOf([50, 30]), [
+    const checks = await checkInsert(new AvlPage(page, visualiser), bstOf([50]), insert(30), bstOf([50, 30]), [
       ...walk(restingTree(bstOf([50])), [
         [4, { 50: 'outline' }, 'value < node->value at 50: 50 is outlined'],
         [5, relayout(tree('50@0,0', '50→↙'), { 50: 'outline', '50→↙': 'lit' }), 'node->left = insert(...): 50’s left edge appears lit, pointing at the stub below and left'],
@@ -67,7 +67,7 @@ test.describe('insert on the AVL tree, with no rebalance', () => {
   });
 
   test('as the root’s right child: 70 appears lit, then the root fills on line 21 and turns plain on line 22', async ({ page, visualiser }) => {
-    const { checks } = await checkInsert(new AvlPage(page, visualiser), bstOf([50]), insert(70), bstOf([50, 70]), [
+    const checks = await checkInsert(new AvlPage(page, visualiser), bstOf([50]), insert(70), bstOf([50, 70]), [
       ...walk(restingTree(bstOf([50])), [
         [6, { 50: 'outline' }, 'value > node->value at 50: 50 is outlined'],
         [7, relayout(tree('50@0,0', '50→↘'), { 50: 'outline', '50→↘': 'lit' }), 'node->right = insert(...): 50’s right edge appears lit, pointing at the stub below and right'],
@@ -82,7 +82,7 @@ test.describe('insert on the AVL tree, with no rebalance', () => {
 
   test('deep on the left: the walk down to 20, 15 appears under it, then 20, 30 and 50 each fill and turn plain on the way back up', async ({ page, visualiser }) => {
     const after = bstOf([50, 30, 20, 15, 40, 70, 60, 80]);
-    const { steps, ctx, checks } = await checkInsert(new AvlPage(page, visualiser), FULL, insert(15), after, [
+    const checks = await checkInsert(new AvlPage(page, visualiser), FULL, insert(15), after, [
       ...walk(AT_REST, [
         [4, { 50: 'outline' }, '15 < 50: 50 is outlined'],
         [5, { '50→30': 'lit' }, 'the edge to 30 lights'],
@@ -116,12 +116,11 @@ test.describe('insert on the AVL tree, with no rebalance', () => {
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
-    expect(firstShown(steps, 'lit'), `${ctx}: the values filled, in order: the new node, then each ancestor on the way back up`).toEqual(['15', '20', '30', '50']);
   });
 
   test('deep on the right: the walk down to 80, 85 appears under it, then 80, 70 and 50 each fill and turn plain', async ({ page, visualiser }) => {
     const after = bstOf([50, 30, 20, 40, 70, 60, 80, 85]);
-    const { steps, ctx, checks } = await checkInsert(new AvlPage(page, visualiser), FULL, insert(85), after, [
+    const checks = await checkInsert(new AvlPage(page, visualiser), FULL, insert(85), after, [
       ...walk(AT_REST, [
         [6, { 50: 'outline' }, '85 > 50: 50 is outlined'],
         [7, { '50→70': 'lit' }, 'the edge to 70 lights'],
@@ -151,11 +150,10 @@ test.describe('insert on the AVL tree, with no rebalance', () => {
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
-    expect(firstShown(steps, 'lit'), `${ctx}: the values filled, in order: the new node, then each ancestor on the way back up`).toEqual(['85', '80', '70', '50']);
   });
 
   test('a value already there, deep: the walk ends on 40 outlined red on line 8, then line 9 turns everything plain, with no walk back up', async ({ page, visualiser }) => {
-    const { checks } = await checkInsert(new AvlPage(page, visualiser), FULL, insert(40), FULL, [
+    const checks = await checkInsert(new AvlPage(page, visualiser), FULL, insert(40), FULL, [
       ...walk(AT_REST, [
         [4, { 50: 'outline' }, '40 < 50: 50 is outlined'],
         [5, { '50→30': 'lit' }, 'the edge to 30 lights'],
@@ -169,7 +167,7 @@ test.describe('insert on the AVL tree, with no rebalance', () => {
   });
 
   test('the root’s value: the root is outlined red on line 8, then turns plain on line 9', async ({ page, visualiser }) => {
-    const { checks } = await checkInsert(new AvlPage(page, visualiser), FULL, insert(50), FULL, [
+    const checks = await checkInsert(new AvlPage(page, visualiser), FULL, insert(50), FULL, [
       ...walk(AT_REST, [
         [8, { 50: 'red' }, 'value == node->value at the root: 50 is outlined red'],
         [9, AT_REST, 'return node: it turns plain, and the run ends'],

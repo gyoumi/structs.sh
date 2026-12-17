@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 import { StagePlayback } from './stage-playback';
+import { TreeFrames, type WatchedStep } from './tree-frames';
 import { describeTreeView, preorderOf, restingTree, type Bst, type DescribedTree } from './tree-notation';
 import { TreeDrawing, type TreeStep } from './tree-steps';
 import type { DetailedVisualiserPage } from './visualiser-details';
@@ -56,6 +57,8 @@ export const shownAfter = (step: TreeStep): TreeShown => ({ line: step.line, ...
 export class BstPage {
   readonly drawing: TreeDrawing;
   readonly playback: StagePlayback;
+  /** Watches one step frame by frame while it plays. */
+  readonly frames: TreeFrames;
 
   constructor(
     readonly page: Page,
@@ -64,6 +67,7 @@ export class BstPage {
   ) {
     this.drawing = new TreeDrawing(page);
     this.playback = new StagePlayback(page);
+    this.frames = new TreeFrames(page);
   }
 
   /** Opens the tree visualiser with `tree` (its share link lists it in preorder; the empty tree when none) and sets Speed `speed`×. */
@@ -110,12 +114,40 @@ export class BstPage {
     { readoutShown = true, unmarkedSteps = [] as number[] } = {},
   ): Promise<TreeStep[]> {
     await this.open(tree);
+    return this.stepThroughAgain(tree, operation, steps, after, context, { readoutShown, unmarkedSteps });
+  }
+
+  /**
+   * `stepThrough` without opening the page: runs `operation` on the tree the page holds now, which the caller
+   * says is `tree` (checked, drawn at rest, at Back to the start). Nothing is reloaded, so the visualiser keeps
+   * whatever it worked out in earlier runs on this page, such as an AVL tree's node heights.
+   */
+  async stepThroughAgain(
+    tree: Bst | undefined,
+    operation: BstOperation,
+    steps: number,
+    after: Bst | undefined,
+    context: string,
+    { readoutShown = true, unmarkedSteps = [] as number[] } = {},
+  ): Promise<TreeStep[]> {
     await this.runFromTheStart(operation, steps, context, { readoutShown });
     expect(await this.drawing.describedNow(), `${context}, Back to the start: the tree as it was before the operation, at rest in today's layout`).toEqual(restingTree(tree));
     const stepped = await this.drawing.stepToTheEnd(`${context}, Back to the start, then Next step to the end`, { unmarkedSteps });
     // Soft, so the test goes on to compare each step and also names the first step that went wrong.
     await this.expectEnded(steps, after, `${context}, stepped to the last step`, { readoutShown, soft: true });
     return stepped;
+  }
+
+  /**
+   * Opens `tree`, runs `operation` at 5× and goes back to the start (checking the run has `steps` steps), steps to
+   * just before step `step`, sets Speed 1×, and watches step `step` play frame by frame (`TreeFrames.watchNextStep`).
+   */
+  async watchStep(tree: Bst | undefined, operation: BstOperation, steps: number, step: number, context: string): Promise<WatchedStep> {
+    await this.open(tree);
+    await this.runFromTheStart(operation, steps, context);
+    await this.playback.stepTo(step - 1, context);
+    await this.visualiser.transport.setSpeed(1);
+    return this.frames.watchNextStep(`${context}, step ${step} watched at 1×`);
   }
 
   /**

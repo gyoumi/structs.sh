@@ -22,9 +22,11 @@ import { bstOf, preorderOf, restingTree, type Bst } from '../support/tree-notati
  * 37 (so an edge left pointing at an empty spot turns plain but still points there). A last step, marking no new
  * line, re-lays out the tree: a child moves up only then. With two children, the walk to the in-order successor
  * fills it (18, the first node right, then each node down its left edges, outlined with its left edge lit, the last
- * filled); the deleted node's number fades to the successor's (19); its right edge lights (20); then a second walk
+ * filled); the deleted node's number fades to the successor's (19, watched frame by frame in avl-frames.spec.ts);
+ * its right edge lights (20); then a second walk
  * goes down the right subtree to the successor on lines 4, 5 and 8, changing nothing drawn as the first walk already
- * coloured it, and frees it (11).
+ * coloured it, and frees it (11). A successor with a right child is freed like any node with one child: the child
+ * stays where it is and the parent's lit edge points at the empty spot until the last step moves the child up.
  *
  * A missing value walks down to where it would be, then line 3 turns everything plain, and each ancestor still gets
  * a step on line 37 that changes nothing drawn; nothing re-lays out. An empty tree: one step on line 3.
@@ -76,6 +78,24 @@ test.describe('delete on the AVL tree, with no rebalance', () => {
         [37, { 70: 'plain' }, 'back up at 70: 70 turns plain'],
         [37, { 50: 'plain', '50→70': 'plain' }, 'back up at 50: 50 and its edges turn plain'],
         [37, {}, 'a last step re-lays out the tree, which is already in place, so nothing drawn changes'],
+      ]),
+    ]);
+    for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
+  });
+
+  test('a right leaf that isn’t the rightmost: 40 is freed with 30’s edge to it, and the last step moves 50, 60, 70 and 80 one column left', async ({ page, visualiser }) => {
+    const after = bstOf([50, 30, 20, 70, 60, 80]);
+    const checks = await checkDelete(new AvlPage(page, visualiser), FULL, remove(40), after, [
+      ...walk(AT_REST, [
+        [4, { 50: 'outline' }, '40 < 50: 50 is outlined'],
+        [5, { '50→30': 'lit' }, 'the edge to 30 lights'],
+        [6, { 30: 'outline' }, '40 > 30: 30 is outlined'],
+        [7, { '30→40': 'lit' }, 'the edge to 40 lights'],
+        [8, { 40: 'lit' }, '40 is the value: it fills'],
+        [11, relayout(tree('20@0,2 30@1,1 50@3,0 60@4,2 70@5,1 80@6,2', '30→20 50→30 50→70 70→60 70→80'), { 30: 'outline', 50: 'outline', '50→30': 'lit' }), 'free(node): 40 and 30’s edge to it disappear'],
+        [37, { 30: 'plain' }, 'back up at 30: 30 turns plain'],
+        [37, { 50: 'plain', '50→30': 'plain' }, 'back up at 50: 50 and its edges turn plain'],
+        [37, restingTree(after), 'a last step, marking no new line: the tree re-lays out, every node right of 40’s spot moving one column left'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
@@ -189,6 +209,36 @@ test.describe('delete on the AVL tree, with no rebalance', () => {
         [37, { 70: 'plain' }, 'back up at 70: it turns plain'],
         [37, { 60: 'plain', '60→70': 'plain' }, 'back up at the root: it and its edges turn plain'],
         [37, restingTree(after), 'a last step re-lays out the tree: 70 and 80 move one column left'],
+      ]),
+    ]);
+    for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
+  });
+
+  test('the root with two children, the successor 60 with a right child 65: 60 is freed on line 11 leaving 65 and 70’s lit edge in place, then 65 moves up', async ({ page, visualiser }) => {
+    const start = bstOf([50, 30, 20, 40, 70, 60, 65, 80]);
+    const after = bstOf([60, 30, 20, 40, 70, 65, 80]);
+    const checks = await checkDelete(new AvlPage(page, visualiser), start, remove(50), after, [
+      ...walk(restingTree(start), [
+        [8, { 50: 'lit' }, '50 is the value: it fills'],
+        [18, { 70: 'outline', '70→60': 'lit' }, 'find_min(node->right): 70 is outlined and its left edge lights'],
+        [18, { 60: 'lit' }, '60 has no left child: it is the successor and fills'],
+        [
+          19,
+          relayout(tree('20@0,2 30@1,1 40@2,2 60#1@3,0 60#2@4,2 65@5,3 70@6,1 80@7,2', '30→20 30→40 60#1→30 60#1→70 60#2→65 70→60#2 70→80'), { '60#1': 'lit', '60#2': 'lit', 70: 'outline', '70→60#2': 'lit' }),
+          'node->value = successor->value: the root’s number fades to 60',
+        ],
+        [20, { '60#1→70': 'lit' }, 'node->right = delete(...): the root’s right edge lights'],
+        [4, {}, 'the second walk: 60 < 70 at 70, already outlined, so nothing drawn changes'],
+        [5, {}, '70’s left edge, already lit: nothing drawn changes'],
+        [8, {}, 'the successor, already filled: nothing drawn changes'],
+        [
+          11,
+          relayout(tree('20@0,2 30@1,1 40@2,2 60@3,0 65@5,3 70@6,1 80@7,2', '30→20 30→40 60→30 60→70 70→·4,2 70→80'), { 60: 'lit', 70: 'outline', '60→70': 'lit', '70→·4,2': 'lit' }),
+          'free(node) with no left child: the successor and its edge to 65 disappear; 65 stays where it was, and 70’s lit edge still points at the successor’s empty spot',
+        ],
+        [37, { 70: 'plain', '70→·4,2': 'plain' }, 'back up at 70: 70 and its edges turn plain, the left one still pointing at the empty spot'],
+        [37, { 60: 'plain', '60→70': 'plain' }, 'back up at the root: it and its edges turn plain'],
+        [37, restingTree(after), 'a last step re-lays out the tree: 65 moves up into the successor’s spot, 70’s edge reaching it, and 70 and 80 move one column left'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);

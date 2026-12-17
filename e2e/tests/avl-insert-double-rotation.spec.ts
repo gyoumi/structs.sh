@@ -13,8 +13,10 @@ import { bstOf, preorderOf, restingTree, type Bst } from '../support/tree-notati
  * 15 or 19: the tree re-lays out with the child's subtree turned, and that subtree turns plain while the node out of
  * balance stays filled, its lit edge now reaching the subtree's new root. The node's own rotation is one step on line
  * 16 or 20, re-laying out again and turning its subtree plain. Lines 15 and 19 hold no other step, and the rotation
- * steps mark them. Each rotation is pinned with the new node as the inner child's left and as its right child, so
- * both ways a rotation hands on an inner subtree are covered.
+ * steps mark them. Each case is pinned with the new node as the inner child's left and as its right child. In the
+ * cases where the new node is the inner child's own child, the rotations promote that inner child, and with it the new
+ * node, so no rotation there hands a node on to another parent. Inserting 55 and 65 under 60 in RIGHT_LEFT does: 55
+ * goes from 60 to 50 in the second rotation, 65 from 60 to 70 in the first.
  */
 
 const insert = (value: number): BstOperation => ({ command: 'insert', args: [value] });
@@ -214,6 +216,72 @@ test.describe('insert on the AVL tree, left-right and right-left: two rotations'
         [20, relayout(restingTree(after), { 50: 'outline', '50→75': 'lit' }), 'rotate_left at 70: 75 takes 70’s place under 50, the subtree plain; 50’s lit edge now reaches 75'],
         [21, { 50: 'lit' }, 'the walk carries on up: 50 fills'],
         [22, { 50: 'plain', '50→75': 'plain' }, '50 and its edges turn plain'],
+      ]),
+    ]);
+    for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
+  });
+});
+
+/** 50 at the root, 30 on its left, and 70 on its right with 60 and 80: inserting under 60 puts 50 out of balance, right-left. */
+const RIGHT_LEFT = bstOf([50, 30, 70, 60, 80]);
+
+/** The steps of inserting `value` (55 or 65, under 60) into RIGHT_LEFT, up to and including 70 taking lines 21 and 22. */
+const downTo60 = (value: 55 | 65): Parameters<typeof walk>[1] => {
+  const side = value < 60 ? { compare: 4, take: 5, stub: '60→↙' } : { compare: 6, take: 7, stub: '60→↘' };
+  const edge = `60→${value}`;
+  const drawn = value < 60 ? tree('30@0,1 50@1,0 55@2,3 60@3,2 70@4,1 80@5,2', '50→30 50→70 60→55 70→60 70→80') : tree('30@0,1 50@1,0 60@2,2 65@3,3 70@4,1 80@5,2', '50→30 50→70 60→65 70→60 70→80');
+  return [
+    [6, { 50: 'outline' }, `${value} > 50: 50 is outlined`],
+    [7, { '50→70': 'lit' }, 'the edge to 70 lights'],
+    [4, { 70: 'outline' }, `${value} < 70: 70 is outlined`],
+    [5, { '70→60': 'lit' }, 'the edge to 60 lights'],
+    [side.compare, { 60: 'outline' }, `${value} ${value < 60 ? '<' : '>'} 60: 60 is outlined`],
+    [
+      side.take,
+      relayout(tree('30@0,1 50@1,0 60@2,2 70@3,1 80@4,2', `50→30 50→70 ${side.stub} 70→60 70→80`), { 50: 'outline', 60: 'outline', 70: 'outline', '50→70': 'lit', '70→60': 'lit', [side.stub]: 'lit' }),
+      `60’s ${value < 60 ? 'left' : 'right'} edge lights, pointing at the stub`,
+    ],
+    [3, relayout(drawn, { [value]: 'lit', 50: 'outline', 60: 'outline', 70: 'outline', '50→70': 'lit', '70→60': 'lit', [edge]: 'lit' }), `${value} appears lit under 60`],
+    [3, { [value]: 'plain' }, `${value} turns plain`],
+    [21, { 60: 'lit' }, 'back up at 60: 60 fills'],
+    [22, { 60: 'plain', [edge]: 'plain' }, '60 turns plain'],
+    [21, { 70: 'lit' }, 'back up at 70, balance 1: 70 fills'],
+    [22, { 70: 'plain', '70→60': 'plain' }, '70 turns plain'],
+    [17, { 50: 'lit' }, 'balance < -1 at 50: 50 fills'],
+    [18, { 70: 'lit' }, `${value} < 70: the child 70 fills`],
+  ];
+};
+
+test.describe('insert on the AVL tree, right-left with a node handed on to another parent', () => {
+  test.use({ viewport: WIDE });
+
+  test('55, the inner child 60’s left: 60 takes 70’s place with no node handed on, then 55 moves from 60 to be 50’s right child in the rotation at 50', async ({ page, visualiser }) => {
+    const after = bstOf([60, 50, 30, 55, 70, 80]);
+    const checks = await checkInsert(new AvlPage(page, visualiser), RIGHT_LEFT, insert(55), after, [
+      ...walk(restingTree(RIGHT_LEFT), [
+        ...downTo60(55),
+        [
+          19,
+          relayout(tree('30@0,1 50@1,0 55@2,2 60@3,1 70@4,2 80@5,3', '50→30 50→60 60→55 60→70 70→80'), { 50: 'lit', '50→60': 'lit' }),
+          'rotate_right at 70: 60 takes 70’s place with 55 still its left child and 70 its right, both plain; 50 stays filled, its lit edge now reaching 60',
+        ],
+        [20, restingTree(after), 'rotate_left at 50: 60 becomes the root, 55 moves across to be 50’s right child, and everything turns plain'],
+      ]),
+    ]);
+    for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
+  });
+
+  test('65, the inner child 60’s right: 65 moves from 60 to be 70’s left child in the rotation at 70, then 60 becomes the root with no node handed on', async ({ page, visualiser }) => {
+    const after = bstOf([60, 50, 30, 70, 65, 80]);
+    const checks = await checkInsert(new AvlPage(page, visualiser), RIGHT_LEFT, insert(65), after, [
+      ...walk(restingTree(RIGHT_LEFT), [
+        ...downTo60(65),
+        [
+          19,
+          relayout(tree('30@0,1 50@1,0 60@2,1 65@3,3 70@4,2 80@5,3', '50→30 50→60 60→70 70→65 70→80'), { 50: 'lit', '50→60': 'lit' }),
+          'rotate_right at 70: 60 takes 70’s place and 65 moves across to be 70’s left child, all plain; 50 stays filled, its lit edge now reaching 60',
+        ],
+        [20, restingTree(after), 'rotate_left at 50: 60, with no left child to hand on, becomes the root and everything turns plain'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);

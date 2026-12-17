@@ -365,19 +365,32 @@ order, and is a valid AVL tree. Exact colours at every step are 0g's job, and
 - **Insert rebalances**, each at the root and lower down: left-left and
   right-right (also with the inner subtree that changes parent) are one
   rotation, after the node out of balance fills on line 13 or 17; left-right
-  and right-left (with the new node as the inner child's left and its right)
-  fill the child on line 14 or 18 and rotate it first. Each rotation is one
+  and right-left (with the new node as the inner child's left and its right,
+  and, for right-left, below the inner child, so one rotation or the other
+  hands that new node on to another parent) fill the child on line 14 or 18
+  and rotate it first. Each rotation is one
   step marking the line of its call (15, 16, 19 or 20): the tree re-lays out,
   and the rotated subtree turns plain while the nodes above keep their
   colours. After a rotation below the root the walk carries on up, each
   ancestor on lines 21 and 22, two levels of them in one test.
-- **Delete** a leaf on each side, a node with only a left child (freed on
+- **Inside one step**, watched on every frame at 1×: the deleted node's number
+  fades out and the successor's fades in on line 19, and a rotation first
+  moves the two edges that change ends (with an inner subtree) or fades the old
+  edge out and the new one in (without), and only then moves the nodes, for a
+  right and a left rotation each.
+- **Heights carried between operations:** a root rotation, then inserts and a
+  delete on the same page with no reload, where whether the root rotates
+  again depends on the height of the node the first rotation demoted. Every
+  other test loads its tree afresh, which works out every height again.
+- **Delete** a leaf on each side (on the right, the rightmost and one that
+  isn't), a node with only a left child (freed on
   line 15) and with only a right child (line 11), the root as the only node and
   with one child on either side, and a node with two children, the root
   included: the walk to the successor on line 18, the deleted node's number
   fades to the successor's on line 19, its right edge lights on line 20, a
   second walk down to the successor (lines 4, 5 and 8) changes nothing drawn,
-  and the successor is freed on line 11. A leaf's parent edge goes with it; a
+  and the successor is freed on line 11, also when it has a right child of
+  its own, which stays put until the last step. A leaf's parent edge goes with it; a
   parent's edge to a node with a child stays lit, pointing at the empty spot.
   On the way back up each ancestor in balance turns plain on line 37, and a
   last step re-lays out the tree. A missing value past a missing left child
@@ -661,10 +674,14 @@ Found in 0e (pinned by the `avl-*.spec.ts` files):
 - **A delete's walk back up still marks line 37 for every ancestor when the
   value is missing**, after line 3 has turned everything plain, so each of those
   steps changes nothing drawn.
-- **A delete's last step re-lays out the tree with no line of its own** (37,
-  15, 11, 30 or 35 stays marked). After a rotation it changes nothing drawn,
-  because the rotation already re-laid out the whole tree; after deleting a
-  right leaf it changes nothing either.
+- **A delete that removes a node and leaves a tree ends with a step that
+  re-lays it out with no line of its own** (37, 15, 11, 30 or 35 stays
+  marked). After a rotation it changes nothing drawn, because the rotation
+  already re-laid out the whole tree, and after deleting the rightmost leaf it
+  changes nothing either; after deleting any other leaf, the right leaf 40 in
+  a full tree of 7 included, the nodes to its right move one column left in
+  it. A delete that empties the tree (line 11) or misses (line 3, or 37 when
+  the tree isn't empty) has no such step.
 - **The second walk to a two-children delete's successor changes nothing
   drawn**: the walk on line 18 already outlined the nodes and lit the edges it
   passes, so lines 4, 5 and 8 repeat them.

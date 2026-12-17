@@ -20,7 +20,8 @@ import { bstOf, preorderOf, restingTree, type Bst } from '../support/tree-notati
  * (16 or 20). Each rotation is one step, marking the line of its call: the tree re-lays out with the rotated subtree
  * in its new shape, and the rotated subtree's nodes and edges turn plain, while the nodes above keep their colours
  * and the parent's lit edge now reaches the subtree's new root. After a rotation below the root, the walk carries on
- * up through the ancestors above it, each on lines 21 and 22; after one at the root, the run ends.
+ * up through the ancestors above it, each on lines 21 and 22; after one at the root, the run ends. What moves inside
+ * a rotation's step before the tree re-lays out is watched frame by frame in avl-frames.spec.ts.
  */
 
 const insert = (value: number): BstOperation => ({ command: 'insert', args: [value] });
