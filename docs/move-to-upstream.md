@@ -9,6 +9,11 @@ Before anything moves, the fork holds everything upstream has. Otherwise
 the move would delete other people's work, such as the subcom's graph
 visualiser.
 
+Everything that reaches upstream's `dev` has to be safe for production,
+because a push there deploys it. That covers the fork's `dev` on the day it
+moves, and every merge after. Unfinished work waits on its own branch until
+it's ready.
+
 None of the decisions below are final. Change this document when they change.
 
 ## Where things stand
@@ -38,7 +43,7 @@ upstream's:
 
 | Upstream PR or branch | What it is | Plan |
 |---|---|---|
-| #871 `graphs-master` | The subcom's graph visualiser | Into the fork. See [`graphs.md`](graphs.md) |
+| #871 `graphs-master` | The subcom's graph visualiser | Into the fork first, rebuilt on the fork's parts, then upstream with the move (1a). See [`graphs.md`](graphs.md) |
 | #862 vite 8.1.6, #855 react-router-dom 6.30.6, #820 axios 1.20.0, #823 ws 8.23.0, #825 uuid 11 | Security updates. The fork's lockfile has vite 8.0.16, react-router-dom 6.30.3, axios 1.15.2, ws 8.20.0 and uuid 10.0.0 | Same versions in the fork's `pnpm-lock.yaml` |
 | #864 certifi, #865 urllib3, #866 wcmatch | Security updates to the docs site's Python packages | Same versions in the fork's `docs/uv.lock` |
 | Renovate's radix-ui, pigment-css, eslint and svg.js updates | Minor updates against upstream's `package-lock.json`, which the fork deleted | Left to the fork's Renovate config (see [`roadmaps.md`](roadmaps.md)) |
@@ -60,22 +65,30 @@ fork, superseded, or closed by its author, and the table above says which.
 
 #### 1a. Graphs
 
-Either #871 merges into upstream's `dev` and the fork merges upstream's
-`dev`, or the fork merges `graphs-master` directly into its `graphs` branch.
-Both bring the subcom's commits with their authors.
+**Decided:** #871 comes into the fork first, so the graph can be rebuilt on
+the fork's parts and UI before anyone uses it in production. #871 isn't
+merged into upstream's `dev` as it is.
 
-**Recommendation:** merge #871 into upstream's `dev` with a merge commit,
-then merge upstream's `dev` into the fork. That keeps upstream's `dev`
-inside the fork's `dev`, which step 3's fast-forward needs, and keeps the
-subcom's commits under their names. Pushing to upstream's `dev` deploys
-production, so merge #871 only once the graph is ready to go live as it is,
-or wait and do step 1a as part of step 4. [`graphs.md`](graphs.md) carries
-on from there.
+- The fork merges `upstream/graphs-master` into its `graphs` branch, which
+  keeps the subcom's commits under their names. Part 1 of
+  [`graphs.md`](graphs.md) then rebuilds and tests it there.
+- The subcom does further graph work on the fork's `graphs` branch, not on
+  `graphs-master`. If `graphs-master` moves anyway, merge it into `graphs`
+  again.
+- `graphs` merges into the fork's `dev` at the end of part 1, once it's
+  safe for production. That PR uses a merge commit, not the fork's usual
+  squash, so the subcom's commits reach `dev`. The fork's ruleset allows
+  only squash merges, so allow merge commits for that one PR.
+- The move waits for this. When the fork's `dev` lands upstream in step 4,
+  it contains #871's head commit (`0f933fa0`), so GitHub should mark #871 as
+  merged. If it doesn't, close #871 with a link to the commit.
 
 #### 1b. Security updates
 
 One fork PR with the same versions as upstream's eight security PRs, in
-`pnpm-lock.yaml` and `docs/uv.lock`, through the `bot-pr` checks.
+`pnpm-lock.yaml` and `docs/uv.lock`, through the `bot-pr` checks. Upstream's
+eight PRs are closed after step 4, since the fork has no `package-lock.json`
+for them to change.
 
 #### 1c. Snapshots (#857, #860)
 
@@ -137,9 +150,9 @@ the deployment changes are ready to apply.
     built.
 - **CRUMBS in production.** The `/crumbs` page needs `crumbs-server`, which
   isn't in the Deploy workflow yet. Without it the page shows its
-  "unavailable" state. Decide between deploying the game server with the
-  move (its Deployment, Postgres, secrets and CronJobs) and hiding CRUMBS
-  from the landing page until it's deployed.
+  "unavailable" state, which isn't safe for production. So either the game
+  server deploys with the move (its Deployment, Postgres, secrets and
+  CronJobs), or CRUMBS is hidden from the landing page until it does.
 
 ### 3. Staging
 
@@ -162,8 +175,10 @@ it.
 **Done when** production serves the fork's `dev` and the GDB server is gone
 from DevSoc's cluster.
 
-- Freeze the fork's `dev` and upstream's `dev`: no merges to either until
-  the push.
+- Freeze the fork's `dev`, upstream's `dev` and `graphs-master`: no merges
+  or pushes to any of them until the push.
+- Check that everything on the fork's `dev` is safe for production: graphs
+  part 1 is done, CRUMBS works or is hidden, and staging passed in step 3.
 - Merge upstream's `dev` into the fork's `dev` once more, if it moved.
 - Push the fork's `dev` to upstream's `dev`:
   `git push upstream origin/dev:dev`. Again, git refuses anything but a
@@ -178,6 +193,12 @@ This finishes stage 0 of [`roadmap.md`](roadmap.md).
 
 **Done when** new branches and PRs go to `devsoc-unsw/structs.sh`, and the
 fork is archived.
+
+From here every merge into upstream's `dev` deploys production at once. A
+feature that takes several PRs is built on its own parent branch (as
+`graphs` and `visualiser-rewrite` already are) and merges into `dev` only
+when it's finished and tested. Push a branch to `staging` to try it on a
+real deployment first.
 
 - **Branches in progress** (`visualiser-rewrite`, `graphs`, `bombadil`,
   hash table v2) are pushed to upstream and their open PRs reopened there.
@@ -199,11 +220,10 @@ fork is archived.
 
 ## Open questions
 
-1. Does #871 merge upstream before the move, or as part of it (1a)?
-2. What happens to the snapshot PRs (1c)?
-3. Is CRUMBS deployed with the move, or hidden until the game server is
+1. What happens to the snapshot PRs (1c)?
+2. Is CRUMBS deployed with the move, or hidden until the game server is
    (step 2)?
-4. Does DevSoc's infrastructure team still apply the deployment repo
+3. Does DevSoc's infrastructure team still apply the deployment repo
    changes, or does that move too?
-5. Do subcom members need a session on the new setup (pnpm, Rust, the wasm
+4. Do subcom members need a session on the new setup (pnpm, Rust, the wasm
    builds, the e2e suite) before step 5?

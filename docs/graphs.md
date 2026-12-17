@@ -66,12 +66,15 @@ between it and `dev`:
   following `ship-a-step`.
 - The first PR merges `upstream/graphs-master` into `graphs`, so the
   subcom's commits keep their authors. Copying the files in would lose that.
-  If upstream's #871 merges into its `dev` first, merge upstream's `dev` instead,
-  which brings the same commits. [`move-to-upstream.md`](move-to-upstream.md)
-  says why the fork needs them either way.
+  #871 doesn't merge into upstream's `dev`: the graph goes to production with
+  the fork, after part 1 ([`move-to-upstream.md`](move-to-upstream.md), 1a).
+- After that merge, the subcom works on `graphs` rather than
+  `graphs-master`.
 - Merge `dev` into `graphs` regularly. The visualiser rewrite and hash table
   v2 also edit `step_log_wire.rs` and the shared shell.
-- `graphs` merges into `dev` at the end of part 1. Pushes to `graphs` don't
+- `graphs` merges into `dev` at the end of part 1, with a merge commit so
+  the subcom's commits reach `dev`, and only once it's safe for production.
+  The fork's `dev` goes to production at the move. Pushes to `graphs` don't
   deploy.
 - Each part 2 checkpoint gets its own parent branch from `dev`
   (`graphs-weights`, `graphs-bfs`, `graphs-dijkstra`), merged into `dev` when
@@ -112,7 +115,11 @@ the fork's shell, and `pnpm run tsc`, `pnpm run lint` and `pnpm test` pass in
 
 #### 1a. Merge and register
 
-- Merge `upstream/graphs-master` into `graphs`.
+- Merge `upstream/graphs-master` into `graphs`. A trial merge against the
+  fork's `dev` on 17 December conflicts in six files: `.gitignore`,
+  `TopicCard.tsx` (deleted on `dev`), `GraphicalDataStructureFactory.ts`,
+  `typedefs.ts`, and the linked list's `LinkedListAnimationProducer.ts` and
+  `util/constants.ts`.
 - Resolve `TopicCard.tsx` by registering the topic the way the heap does:
   `DataStructure.GRAPHS`, the factory, and a drawing in the structure picker.
 - Drop the comment-only edits to the linked list files and the comments
