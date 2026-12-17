@@ -30,10 +30,15 @@ test.describe('the AVL tree, frame by frame within one step', () => {
   test('delete with two children, line 19: the node’s number 30 fades out, then the successor’s 40 fades in', async ({ page, visualiser }) => {
     const { ctx, watched } = await watch(new AvlPage(page, visualiser), bstOf([50, 30, 20, 40, 70, 60, 80]), { command: 'delete', args: [30] }, 11, 5);
     expect(watched.line, `${ctx}: the code line marked once the step settles (node->value = successor->value)`).toBe(19);
+    const seen = numberSeen(watched, '30');
     expect(
-      numberSeen(watched, '30'),
-      `${ctx}: the number on the node being deleted, frame by frame (runs of the same reading kept once; "part" is an opacity strictly between 0 and 1): 30 fades out, then 40 fades in in its place`,
-    ).toEqual(['30 shown', '30 part', '40 part', '40 shown']);
+      [
+        ['30 shown', '30 part', '40 part', '40 shown'],
+        ['30 shown', '30 part', '30 hidden', '40 part', '40 shown'],
+        ['30 shown', '30 part', '40 hidden', '40 part', '40 shown'],
+      ],
+      `${ctx}: the number on the node being deleted, frame by frame (runs of the same reading kept once; "part" is an opacity strictly between 0 and 1), was ${JSON.stringify(seen)}: 30 fades out, then 40 fades in in its place, with at most one frame between them at opacity 0 (the label swaps at the fade's midpoint, where a frame may land)`,
+    ).toContainEqual(seen);
   });
 
   test('rotate right with an inner subtree (left-left at 40): 40’s left edge moves to 30, then 20’s right edge moves up to 40, and only then do the nodes move', async ({ page, visualiser }) => {

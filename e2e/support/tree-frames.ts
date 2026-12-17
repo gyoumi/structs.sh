@@ -104,8 +104,9 @@ const changesIn = (name: string, readings: (string | null)[]): Change[] => {
  * What moved in a watched step, in the order it happened: each edge that came to point at another node or the stub,
  * or was hidden or shown (`40’s left edge: 20 → 30`, `30’s left edge: 20 → hidden`), and the nodes moving to a new
  * layout (`the nodes move to the new layout`). An edge passing through `moving` or `fading` and coming back to the
- * same node is no change. Changes are listed by when they started; one that started before the one before it had
- * finished is joined to it with `, while `, so two motions played together read as one entry.
+ * same node is no change. Changes are listed by when they started; one that started in the same frame as the one
+ * before it, or before that one had finished, is joined to it with `, while `, so two motions played together read as
+ * one entry, even when both jumped between two frames. Only the order of the names inside such an entry is by name.
  */
 export const motionOrder = ({ frames }: WatchedStep): string[] => {
   const names = namesOf(frames);
@@ -122,11 +123,12 @@ export const motionOrder = ({ frames }: WatchedStep): string[] => {
     ...frames[0].edges.flatMap(({ owner, side }, index) => changesIn(`${names[owner]}’s ${side} edge`, ends[index])),
     ...changesIn('the nodes', layout).map((change) => ({ ...change, what: 'the nodes move to the new layout' })),
   ].sort((p, q) => p.start - q.start || p.end - q.end || p.what.localeCompare(q.what));
-  const order: { what: string; end: number }[] = [];
+  const order: { what: string; start: number; end: number }[] = [];
   for (const change of changes) {
     const previous = order.at(-1);
-    if (previous && change.start < previous.end) order[order.length - 1] = { what: `${previous.what}, while ${change.what}`, end: Math.max(previous.end, change.end) };
-    else order.push({ what: change.what, end: change.end });
+    const together = previous && (change.start === previous.start || change.start < previous.end);
+    if (together) order[order.length - 1] = { what: `${previous.what}, while ${change.what}`, start: change.start, end: Math.max(previous.end, change.end) };
+    else order.push(change);
   }
   return order.map(({ what }) => what);
 };
