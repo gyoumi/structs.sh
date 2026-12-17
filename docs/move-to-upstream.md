@@ -30,8 +30,7 @@ As of 17 December 2026:
   agent config.
 - **One person has full control of upstream**, the same person who runs the
   fork, so no one else has to agree to or merge any step. The `gyoumi`
-  account that runs the fork's `gh` and git has read access to upstream
-  only, so it needs admin rights there first (step 2).
+  account that runs the fork's `gh` and git has admin rights upstream.
 - **Upstream's one ruleset blocks force-pushes to `dev` and deleting it.**
   It doesn't require PRs or checks, so a fast-forward push to `dev` is
   allowed.
@@ -47,7 +46,7 @@ upstream's:
 | #862 vite 8.1.6, #855 react-router-dom 6.30.6, #820 axios 1.20.0, #823 ws 8.23.0, #825 uuid 11 | Security updates. The fork's lockfile has vite 8.0.16, react-router-dom 6.30.3, axios 1.15.2, ws 8.20.0 and uuid 10.0.0 | Same versions in the fork's `pnpm-lock.yaml` |
 | #864 certifi, #865 urllib3, #866 wcmatch | Security updates to the docs site's Python packages | Same versions in the fork's `docs/uv.lock` |
 | Renovate's radix-ui, pigment-css, eslint and svg.js updates | Minor updates against upstream's `package-lock.json`, which the fork deleted | Left to the fork's Renovate config (see [`roadmaps.md`](roadmaps.md)) |
-| #857, #860 `feat-record-visual-*` | Linked list snapshots with their operation history, stored by a new Node server in Postgres. About 8,900 lines | A decision with the author (step 1c) |
+| #857, #860 `feat-record-visual-*` | Linked list snapshots with their operation history, stored by a new Node server in Postgres. About 8,900 lines | Closed on 17 December. Share links will carry the operations instead (step 1c) |
 | #845 `808-create-notification-hook` | A notification hook for `CreateLink.tsx` and `Saving.tsx` | Neither file exists in the fork. Ask the author to close it |
 | #722 draft tree visualisation, #688 draft socket IPC | Both are for the GDB debugger | The fork deleted the GDB debugger. Ask the authors to close them |
 | Branches with no PR (`vite_6`, `setup_zac`, `735-implement-avl-tree-deletion---part-1` and others) | Old work | Check each with its author, then delete it |
@@ -92,31 +91,17 @@ for them to change.
 
 #### 1c. Snapshots (#857, #860)
 
-Zack's two PRs, both open since September and October. A user saves a
-linked list and gets a share link. The link opens the list's starting
-values, each operation applied to it in order, and the result. A new Node
-server in `server/` stores them in Postgres, checks that the operations
-really produce the result, and deletes old snapshots on a schedule. #860
-builds on #857 and adds a docs page. #857 lists its own unfinished work:
-the client side of recording the history, matching the server's format,
-and failing lint and type checks.
+Zack's two PRs, open since September and October. A user saved a linked
+list and got a share link that replayed the list's starting values, each
+operation in order, and the result. A new Node server in `server/` stored
+them in Postgres. #857 listed its own unfinished work: the client side of
+recording the history, and failing lint and type checks.
 
-The fork has no server for
-the visualisers. The fork has no server for
-the visualisers. Its share links put the structure in the URL, and its
-Postgres belongs to the CRUMBS game server. Three ways forward:
-
-- **Leave them out.** URL share links already cover sharing a structure.
-  Snapshots with operation history come back later if they're wanted.
-- **Rebuild them in the fork** as routes on `crumbs-server`, which already
-  has Postgres and a deployment plan, covering every visualiser and not only
-  linked lists.
-- **Merge them as they are.** This brings a second backend and a second
-  database into the deployment.
-
-**Recommendation:** leave them out for the move, tell the author why, and
-rebuild them on `crumbs-server` afterwards if they're wanted. Write the
-decision here before step 3.
+**Done:** both were closed on 17 December with a comment explaining why.
+The fork shares a structure by putting its values in the link, with no
+server, and operation history will work the same way: the share link
+carries the operations as well ("Share links that replay" in
+[`roadmaps.md`](roadmaps.md)). That isn't needed before the move.
 
 #### 1d. Hide CRUMBS
 
@@ -144,12 +129,9 @@ first, so nobody loses work they meant to finish.
 
 ### 2. Upstream is ready
 
-**Done when** the `gyoumi` account has admin rights upstream, the fork's
-settings are written down ready to copy, the subcom knows what changes, and
+**Done when** the fork's settings are written down ready to copy, the subcom knows what changes, and
 the deployment changes are ready to apply.
 
-- **Admin rights for `gyoumi`** on `devsoc-unsw/structs.sh`, so steps 3 to 5
-  can run from the same account and the same clone as the fork.
 - **How the fork lands: a fast-forward push.** Upstream's `dev` and
   `staging` are inside the fork's `dev`, so pushing the fork's `dev` to them
   moves each branch forward without a merge commit or a squash. Upstream
@@ -170,7 +152,9 @@ the deployment changes are ready to apply.
   - The waiver labels `human-approved`, `no-test-needed` and `removal-ok`.
   - Copilot code review, next to CodeRabbit if DevSoc keeps it.
 - **Deployment**, from the "Deployment" section of
-  [`roadmap.md`](roadmap.md):
+  [`roadmap.md`](roadmap.md). DevSoc's infrastructure team makes the changes
+  in their private `devsoc-unsw/deployment` repo and Cloudflare account, so
+  they get a message with the dates once staging works:
   - Remove the GDB debugger's Deployment, Service and `/dapi` route in
     DevSoc's deployment repo.
   - Add the Cloudflare cache rule for `structs.sh/assets/*`.
@@ -243,8 +227,7 @@ real deployment first.
 
 ## Open questions
 
-1. What happens to the snapshot PRs (1c)?
-2. Who makes the changes outside this repo? Removing the GDB server and
-   its `/dapi` route happens in DevSoc's private `devsoc-unsw/deployment`
-   repo, which `gyoumi` can't see, and the cache rule is in DevSoc's
-   Cloudflare account.
+1. Does anything for Grafana or Pyroscope run in DevSoc's cluster? Upstream
+   only ran them in `docker-compose.yml`, to profile the GDB debugger. They
+   come back for the game server ("Monitoring" in
+   [`roadmaps.md`](roadmaps.md)), so if the cluster has them, keep them.

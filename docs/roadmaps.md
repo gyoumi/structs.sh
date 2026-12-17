@@ -19,6 +19,8 @@ starts, finishes a checkpoint or changes order.
 | [Regression testing](#regression-testing) | This page, and `bombadil-roadmap.md` on `bombadil` | e2e suite in CI. Bombadil's checkpoint 0 on `bombadil` (#160) | Rewrite spec 0e to 0g, screenshot baselines, Bombadil checkpoint 1 |
 | [Debugger tips](#debugger-tips) | To write: `debugger-tips.md` | Not started | Write the plan |
 | [Call stack view](#call-stack-view) | To write: `call-stack.md` | Not started | Write the plan |
+| [Share links that replay](#share-links-that-replay) | This page | Links hold the values only | Spec the link format |
+| [Monitoring](#monitoring) | This page | Removed with the GDB debugger | Pyroscope in the game server |
 | [Dependencies and front-end fixes](#dependencies-and-front-end-fixes) | This page | Not started | Renovate config |
 | [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | Upstream's `dev` is inside the fork's. Graphs, security updates and snapshot PRs are upstream only | Bring upstream's open work into the fork (step 1) |
 
@@ -29,7 +31,7 @@ Now      Upstream's open work into the fork · Graphs part 1 · Rewrite spec 0e 
   │
 Soon     The move to the main repo, through staging to production
   │
-Next     Screenshot baselines · Dependency majors · Debugger tips
+Next     Screenshot baselines · Dependency majors · Debugger tips · Share links that replay · Monitoring
   │
 Then     Call stack view · Graphs part 2 · Bombadil checkpoints 2 and 3
   │
@@ -184,6 +186,44 @@ placeholder.
    nodes, with repeated calls highlighted. This could become a "Recursion and
    backtracking" topic of its own on a Rust step log, for interview revision.
 
+## Share links that replay
+
+A share link holds a structure's values only, two digits each, so it
+reopens the structure as it stands (`shareLink` in
+`client/src/visualiser/topics.ts`). The link will also carry the operations
+that built it, so opening it replays them. This replaces upstream's
+snapshot PRs (#857 and #860), which stored the history on a server, with no
+backend at all.
+
+1. **Spec.** The link format: the starting values, then each operation with
+   its arguments, in a versioned segment that every visualiser shares (the
+   visualiser rule allows a shared feature only for every visualiser or
+   none). Old links still open. Limits on the number of operations, checked
+   on decode, as #857 did on its server.
+2. **Shorter links.** Compress the segment (for example deflate, then
+   base64url). A hash would be shorter still but can't be read back without
+   a server storing what it points to, so it's ruled out while there's no
+   backend.
+3. **Replay.** Opening a link runs the operations through the same
+   controller a user's own operations go through, with playback controls, so
+   a link can step through how the structure was built.
+4. **Tests.** Vitest round trips for every topic's encoding, including old
+   links and links past the limits, and an e2e test that a copied link
+   replays in a fresh page.
+
+## Monitoring
+
+Upstream ran Grafana and Pyroscope in `docker-compose.yml` to profile the
+GDB debugger, the only server it had. The fork deleted both with the
+debugger. The game server is the next thing worth watching:
+
+1. **Profiling.** Pyroscope's Rust agent in `crumbs-server`, sending
+   profiles when an address is set and doing nothing otherwise.
+2. **Local stack.** Grafana and Pyroscope back in a compose file next to
+   `docker-compose.crumbs.yml`, with Grafana's Pyroscope data source.
+3. **Production.** Ask DevSoc's infrastructure team what the cluster offers
+   for logs, metrics and profiles, and use that rather than running our own.
+
 ## Dependencies and front-end fixes
 
 1. **Renovate.** `renovate.json` turns off every npm package except Vite's,
@@ -219,8 +259,8 @@ All work since September is in the fork, `gyoumi/structs.sh`. The move pushes
 the fork's `dev` to upstream as a fast-forward, staging first and then
 production, then moves new work, open branches and issues upstream. It starts by bringing in
 everything upstream has that the fork doesn't: the graph visualiser (upstream
-PR #871, rebuilt in the fork before the move), eight security updates, and a decision on the linked list snapshot
-PRs (upstream #857 and #860). Production then serves the wasm debugger, which finishes stage 0 of
+PR #871, rebuilt in the fork before the move), and eight security updates. The linked list snapshot PRs (upstream #857
+and #860) were closed in favour of share links that replay. Production then serves the wasm debugger, which finishes stage 0 of
 [`roadmap.md`](roadmap.md).
 
 [`move-to-upstream.md`](move-to-upstream.md) has the plan.
