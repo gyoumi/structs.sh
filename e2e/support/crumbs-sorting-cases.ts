@@ -44,10 +44,22 @@ export const QUICKSORT_CASES: readonly QuicksortCase[] = [
   },
   { name: 'one value', values: [7], comparisons: 0, why: 'a range of one value is the base case and is never partitioned' },
   {
-    name: 'a repeated value',
+    name: 'a repeated value the pivot passes (line 14)',
     values: [3, 1, 3, 2],
     comparisons: 9,
-    why: 'v=3: 1 <= 3, 3 <= 3 (the repeat moves i on), 2 <= 3, then 3 < 2 and 2 < 3 = 5, giving [2, 1, 3, 3]; v=2 on [2, 1, 3]: 1 <= 2, 3 <= 2, 2 < 3, 3 < 2 = 4',
+    why: 'v=3: 1 <= 3, 3 <= 3 (the repeat moves i on), 2 <= 3, then 3 < 2 and 2 < 3 = 5, giving [2, 1, 3, 3]; v=2 on [2, 1, 3]: 1 <= 2, 3 <= 2, 2 < 3, 3 < 2 = 4. If 3 <= 3 were false, i would stop on the repeat, 3 and 2 would swap, and the count would be 7 + 3 = 10',
+  },
+  {
+    name: 'a repeated value j stops on (line 15)',
+    values: [2, 1, 3, 2],
+    comparisons: 10,
+    why: 'v=2: 1 <= 2, 3 <= 2, then 2 < 2 is false, so j stops on the repeat (3); 3 and 2 swap to [2, 1, 2, 3]; 2 <= 2 (i moves on), 3 <= 2, 2 < 3 (j is already at i), final 3 < 2 = 4, pivot to index 2 (7); v=2 on [2, 1]: 1 <= 2, 2 < 1, 1 < 2 = 3. If 2 < 2 were true, j would walk past the repeat and the count would be 5 + 3 = 8',
+  },
+  {
+    name: "a repeated value at the pivot's place (line 19)",
+    values: [3, 1, 3, 3],
+    comparisons: 8,
+    why: 'v=3: 1 <= 3, 3 <= 3, 3 <= 3 (i reaches j), 3 < 3 (j stops), then the final 3 < 3 is false, so the pivot goes to index 2 (5); v=3 on [3, 1]: 1 <= 3, 3 < 1, 1 < 3 = 3; index 3 alone is a base case. If the final 3 < 3 were true, the pivot would go to index 3 and [3, 1, 3] would be partitioned too: 5 + 4 + 3 = 12',
   },
 ];
 
@@ -146,7 +158,7 @@ export const BUBBLE_CASES: readonly BubbleCase[] = [
     values: [2, 1, 2, 1],
     passes: 3,
     swaps: 3,
-    why: 'pass 1: [1, 2, 2, 1] then [1, 2, 1, 2] (2, the equal 2s don\'t swap); pass 2: [1, 1, 2, 2] (1); pass 3: nothing',
+    why: 'pass 1: [1, 2, 2, 1] then [1, 2, 1, 2] (2, the equal 2s don\'t swap); pass 2: [1, 1, 2, 2] (1); pass 3: nothing. If equal neighbours swapped, the 2s in pass 1 and the 1s in pass 3 would add 2: 5 swaps',
   },
 ];
 
@@ -191,7 +203,7 @@ export const INSERTION_MERGE_CASES: readonly InsertionMergeCase[] = [
     values: [4, 3, 2, 1],
     insertion: 6,
     merge: 4,
-    scored: { unsolved: [6, 4] },
+    scored: { unsolved: 'Insertion made 6 comparisons — merge made 4' },
     why: 'insertion 1 + 2 + 3; merge 1 + 1, then 3 <= 1 and 3 <= 2 both false before the right half runs out (2)',
   },
   {
@@ -207,17 +219,17 @@ export const INSERTION_MERGE_CASES: readonly InsertionMergeCase[] = [
     values: [2, 4, 1, 3],
     insertion: 5,
     merge: 5,
-    scored: { unsolved: [5, 5] },
+    scored: { unsolved: 'Insertion made 5 comparisons — merge made 5' },
     why: 'insertion 1 + 2 + 2; merge 1 + 1, then 2 <= 1 (false), 2 <= 3, 4 <= 3 (false): the right half runs out and 4 is copied down (3); a tie is unsolved',
   },
-  { name: 'one value', values: [7], insertion: 0, merge: 0, scored: { unsolved: [0, 0] }, why: 'nothing to compare; 0 is not less than 0' },
+  { name: 'one value', values: [7], insertion: 0, merge: 0, scored: { unsolved: 'Insertion made 0 comparisons — merge made 0' }, why: 'nothing to compare; 0 is not less than 0' },
   {
     name: 'a repeated value',
-    values: [2, 1, 2, 1],
-    insertion: 5,
+    values: [2, 2, 1, 2],
+    insertion: 4,
     merge: 5,
-    scored: { unsolved: [5, 5] },
-    why: 'insertion 1 + 1 (2 >= 2 stops at once) + 3 (1 passes both 2s, stops at 1 >= 1); merge 1 + 1, then 1 <= 1 (left), 2 <= 1, 2 <= 2 (3)',
+    scored: { score: 2 },
+    why: 'insertion 1 (2 >= 2 stops at once) + 2 (1 passes both 2s) + 1 (2 >= 2 stops at once); merge [2, 2]: 2 <= 2 takes the left 2 (1), [1, 2] 1, then 2 <= 1, 2 <= 2 (left), 2 <= 2 (left) before the left half runs out (3); solved with 2 out-of-order pairs (each 2 before the 1; equal 2s are not a pair). If equal keys went right, merge would make 1 + 1 + 2 = 4 and insertion 1 + 2 + 3 = 6',
   },
 ];
 

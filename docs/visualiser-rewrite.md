@@ -501,17 +501,25 @@ the BST)
   tests cover it.
 
 **Pinned by** `crumbs-quicksort-counts.spec.ts`, `crumbs-sort-counts.spec.ts`,
-`crumbs-tree-counts.spec.ts` and `crumbs-list-counts.spec.ts` (54 tests). Their
+`crumbs-tree-counts.spec.ts` and `crumbs-list-counts.spec.ts` (58 tests). Their
 inputs, each count worked by hand in a comment, are in
 `e2e/support/crumbs-sorting-cases.ts` and `crumbs-structure-cases.ts`; the
 existing crumbs' counters stay pinned where they were, and these files add
-those crumbs' final drawings.
+those crumbs' final drawings (#23's start and doubles orders, both stages of
+#25's start and solved orders).
 
-- After Skip, every live readout and the count beside each stage are read
-  together once playback settles, and the evaluator's Score (or, for an unsolved
-  try, the numbers in Try result) is checked against the same hand count. They
-  agree on every input, repeated keys included: the crumbs engine also counts
-  the node a repeated key stops on and adds nothing.
+- After Skip, every live readout and the count beside each stage (which must
+  be visible) are read together once playback settles, and the evaluator's
+  Score text (or, for an unsolved try, the whole Try result text, which names
+  each count beside its algorithm) is checked exactly against the same hand
+  count. They agree on every input, repeated keys included: the crumbs engine
+  also counts the node a repeated key stops on and adds nothing.
+- Each sort's repeated-value input gives a different count if a tie went the
+  other way: quicksort's `a[i] <= pivot`, `pivot < a[j]` and final
+  `a[i] < pivot` each have their own input, bubble's equal neighbours don't
+  swap, insertion stops on an equal key, and merge takes an equal key from the
+  left half. Flipping each of those comparisons in a scratch build failed that
+  input's test and none of the tests on distinct values.
 - Each stage's final drawing is read with the visualisers' own readers
   (`sorting-view.ts`, `tree-view.ts`, `list-view.ts`, through
   `e2e/support/crumbs-drawings.ts`) and must be the structure at rest in
@@ -522,14 +530,20 @@ those crumbs' final drawings.
   crumbs.
 - One input per template is stepped from Back to the start to the end with Next
   step and back with Previous step (`stepThrough` and `counterProblems` in
-  `e2e/support/crumbs-readouts.ts`); forced order's Increasing run is checked
-  to stay fixed at every step.
+  `e2e/support/crumbs-readouts.ts`). Each press must move the step readout
+  exactly one step, except bubble's first Previous step from the last step,
+  which moves two (the 0a quirk below). Forced order's Increasing run is
+  checked to stay fixed at every step, and upset's Margin to be AVL − BST at
+  every step and 0 at Back to the start.
 - Quicksort's Step card is pinned at every step of one run on `[2, 4, 1, 3]`
   (`STEP_CARD_RUN`): Comparisons, the pivot, and each comparison with its
   operator, ✓ or ✗, swatch colour token and accessible name, all three kinds
   both true and false. Previous step is checked to bring back each step
-  exactly. On a 390x844 phone the strip above the array is checked before Run,
-  at the end, and at the first seven steps against the Step card.
+  exactly. The desktop card's comparison and swatch must be visible. On a
+  390x844 phone the strip above the array is checked before Run, at the end
+  (once the try is saved and it reads 2 tries left), and at the first 14 steps,
+  which reach all three comparison kinds: shown, with the count against the
+  goal and the Step card's comparison.
 
 ### 0g. Recordings
 
@@ -800,9 +814,12 @@ Found in 0e (pinned by the `avl-*.spec.ts` files):
   spot**, and line 37 turns it plain still pointing there, until the last step
   re-lays out the tree (as on the BST, where it stays lit).
 
-Found in 0f (pinned by the `crumbs-*-counts.spec.ts` files): nothing wrong.
+Found in 0f (pinned by the `crumbs-*-counts.spec.ts` files): nothing new.
 Every count matched its hand count, and the live counters and the evaluator's
-Score agree on every input tried. One unevenness is pinned but isn't a quirk to
+Score agree on every input tried. The crumbs bubble stage has 0a's "Previous
+step skips a step at the end of bubble sort" too: from "Step 15 of 15" on
+`[2, 3, 1, 4]` it lands on step 13, because bubble's last step (line 11) has no
+timestamp of its own and lasts 26 ms. One unevenness is pinned but isn't a quirk to
 fix: a one-value bubble crumb is a single step, so its run is over as soon as
 Run is pressed and Skip is never enabled, while one-value quicksort and
 insertion-vs-merge crumbs play long enough to Skip.

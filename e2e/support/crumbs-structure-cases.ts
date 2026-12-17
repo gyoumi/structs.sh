@@ -1,5 +1,6 @@
 import type { ListOperation } from './crumbs-list-fixtures';
 import type { AvlRotationsCrumb, ForcedOrderCrumb, IndexDriftCrumb, UpsetCrumb } from './crumbs-shapes';
+import { AVL_23, UPSET_25 } from './crumbs-tree-fixtures';
 import type { Scored } from './crumbs-template-page';
 
 /**
@@ -50,6 +51,13 @@ export const AVL_CASES: readonly AvlCase[] = [
     tree: [6, 3, 1, 2, 5, 4, 8, 7],
     why: 'LR at 5 (2) gives 3(1, 5); 8, then 6 makes RL at 5 (2), giving 3(1, 6(5, 8)); 7 makes RR at 3 (1), giving 6(3(1, 5), 8(7)); 2 and 4 rotate nothing',
   },
+  {
+    name: 'the existing crumb #23 doubles order',
+    values: AVL_23.doubles.values,
+    rotations: AVL_23.doubles.rotations,
+    tree: [6, 2, 1, 4, 3, 5, 8, 7],
+    why: 'LR at 5 (2) gives 2(1, 5); 8, then 6 makes RL at 5 (2), giving 2(1, 6(5, 8)); 7 makes RR at 2 (1), giving 6(2(1, 5), 8(7)); 3 rotates nothing; 4 lands right of 3 under 5: LR at 5 (2), giving 6(2(1, 4(3, 5)), 8(7))',
+  },
 ];
 
 export interface ForcedCase {
@@ -85,7 +93,7 @@ export const FORCED_CASES: readonly ForcedCase[] = [
     name: 'an unsolved order (crumb #24 start)',
     crumb: forced([3, 6, 9, 1, 2, 5, 4, 7, 8, 10], TARGET_24),
     run: 4,
-    scored: { unsolved: [] },
+    scored: { unsolved: 'That order builds a different tree from the target.' },
     tree: [3, 1, 2, 6, 5, 4, 9, 7, 8, 10],
     why: 'root 3, so the tree is 3(1(, 2), 6(5(4), 9(7(, 8), 10))), not the target; run 4, 7, 8, 10',
   },
@@ -93,7 +101,7 @@ export const FORCED_CASES: readonly ForcedCase[] = [
     name: 'ascending order',
     crumb: forced([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], TARGET_24),
     run: 10,
-    scored: { unsolved: [] },
+    scored: { unsolved: 'That order builds a different tree from the target.' },
     tree: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
     why: 'each key goes right of the last: a path down the right',
   },
@@ -137,7 +145,7 @@ export const UPSET_CASES: readonly UpsetCase[] = [
     bst: 10,
     avl: 8,
     margin: -2,
-    scored: { unsolved: [10, 8] },
+    scored: { unsolved: 'BST passed 10 nodes — AVL passed 8' },
     bstTree: [1, 2, 3, 4, 5],
     avlTree: [2, 1, 4, 3, 5],
     why: 'BST 0 + 1 + 2 + 3 + 4, a path down the right; AVL 0 + 1 + 2 (rotate left at 1) + 2 + 3 (rotate left at 3); Margin shows 8 − 10 = −2',
@@ -148,7 +156,7 @@ export const UPSET_CASES: readonly UpsetCase[] = [
     bst: 2,
     avl: 2,
     margin: 0,
-    scored: { unsolved: [2, 2] },
+    scored: { unsolved: 'BST passed 2 nodes — AVL passed 2' },
     bstTree: [2, 1, 3],
     avlTree: [2, 1, 3],
     why: '0 + 1 + 1 in both, no rotation',
@@ -164,14 +172,14 @@ export const UPSET_CASES: readonly UpsetCase[] = [
     avlTree: [2, 1, 4, 3, 5],
     why: 'BST 0 + 1 + 2 + 1 + 2; AVL 0 + 1 + 2 (rotate right at 3) + 2 + 3 (rotate left at 3)',
   },
-  { name: 'one value', values: [5], bst: 0, avl: 0, margin: 0, scored: { unsolved: [0, 0] }, bstTree: [5], avlTree: [5], why: 'the first key passes nothing' },
+  { name: 'one value', values: [5], bst: 0, avl: 0, margin: 0, scored: { unsolved: 'BST passed 0 nodes — AVL passed 0' }, bstTree: [5], avlTree: [5], why: 'the first key passes nothing' },
   {
     name: 'a repeated value',
     values: [2, 1, 2, 3],
     bst: 3,
     avl: 3,
     margin: 0,
-    scored: { unsolved: [3, 3] },
+    scored: { unsolved: 'BST passed 3 nodes — AVL passed 3' },
     bstTree: [2, 1, 3],
     avlTree: [2, 1, 3],
     why: 'the second 2 passes the root it stops on (1) and adds nothing, in both: 0 + 1 + 1 + 1',
@@ -182,10 +190,21 @@ export const UPSET_CASES: readonly UpsetCase[] = [
     bst: 42,
     avl: 38,
     margin: -4,
-    scored: { unsolved: [42, 38] },
+    scored: { unsolved: 'BST passed 42 nodes — AVL passed 38' },
     bstTree: [3, 2, 1, 13, 6, 5, 4, 8, 7, 10, 9, 12, 11, 14],
     avlTree: [8, 3, 2, 1, 6, 5, 4, 7, 11, 10, 9, 13, 12, 14],
     why: 'worked in crumbs-tree-fixtures.ts; here the exact layouts and the negative Margin',
+  },
+  {
+    name: 'the existing crumb #25 solved order',
+    values: UPSET_25.solved.values,
+    bst: UPSET_25.solved.bst,
+    avl: UPSET_25.solved.avl,
+    margin: UPSET_25.solved.margin,
+    scored: { score: UPSET_25.solved.margin },
+    bstTree: [3, 2, 1, 8, 6, 4, 5, 7, 13, 10, 9, 12, 11, 14],
+    avlTree: [9, 3, 2, 1, 7, 5, 4, 6, 8, 13, 11, 10, 12, 14],
+    why: 'counts worked in crumbs-tree-fixtures.ts; BST 3(2(1, ), 8(6(4(, 5), 7), 13(10(9, 12(11, )), 14))); AVL rotations: RR at 8 on 14, RL at 8 on 9, LL at 13 on 6, RR at 3 on 12, RL at 10 on 11, LR at 8 on 7, LR at 6 on 5, giving 9(3(2(1, ), 7(5(4, 6), 8)), 13(11(10, 12), 14))',
   },
 ];
 

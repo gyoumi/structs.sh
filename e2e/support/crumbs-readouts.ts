@@ -83,15 +83,13 @@ export class CrumbsReadouts {
     return ((await this.stepReadout.textContent()) ?? '').trim();
   }
 
+  /** The count beside the stage's name, after checking it is visible: a count hidden from sight doesn't count. */
   async stageCountNumber(region: string, context: string): Promise<number> {
-    const text = ((await this.stageCount(region).textContent()) ?? '').trim();
+    const count = this.stageCount(region);
+    if (!(await count.isVisible())) throw new Error(`${context}: the count beside the "${region}" stage's name should be visible`);
+    const text = ((await count.textContent()) ?? '').trim();
     if (!/^-?\d+$/.test(text)) throw new Error(`${context}: the count beside the "${region}" stage's name should be a whole number, got "${text}"`);
     return Number(text);
-  }
-
-  async expectStageCount(region: string, expected: number, message: string): Promise<void> {
-    await expect(this.stageCount(region), `${message} (the count beside the "${region}" stage's name should be shown)`).toBeVisible();
-    await expect(this.stageCount(region), `${message} (the count beside the "${region}" stage's name)`).toHaveText(String(expected));
   }
 
   /** Every counter in `spec`, read once. */
@@ -106,16 +104,26 @@ export class CrumbsReadouts {
     await expect(this.stepCard, `${context}: quicksort's sidebar should have a card headed "Step"`).toHaveCount(1);
     return this.stepCard.evaluate((card, roles) => {
       const text = (el: Element | null | undefined) => (el?.textContent ?? '').trim();
+      const seen = (el: Element) => {
+        const box = el.getBoundingClientRect();
+        return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && box.width > 0 && box.height > 0;
+      };
       const key = Array.from(card.querySelectorAll('span')).find((span) => text(span) === 'Pivot');
+      const pivot = text(key?.nextElementSibling);
       // The card is its title, the Pivot row, then the comparison: an <output>, or `–` when there is none.
       const chip = card.lastElementChild;
-      const output = chip?.querySelector('output');
-      if (!output) return { pivot: text(key?.nextElementSibling), comparison: text(chip) === '–' ? '–' : `(neither a comparison nor –: "${text(chip)}")` };
+      if (!chip || !seen(chip)) return { pivot, comparison: `(the comparison is not visible: "${text(chip)}")` };
+      const output = chip.querySelector('output');
+      if (!output) return { pivot, comparison: text(chip) === '–' ? '–' : `(neither a comparison nor –: "${text(chip)}")` };
       const [swatch, expr, mark] = Array.from(output.children);
       const colour = getComputedStyle(swatch).backgroundColor;
+      const hidden = [[output, 'comparison'], [swatch, 'swatch'], [expr, 'expression'], [mark, '✓ or ✗']]
+        .filter(([el]) => !el || !seen(el as Element))
+        .map(([, what]) => ` (${what} not visible)`)
+        .join('');
       return {
-        pivot: text(key?.nextElementSibling),
-        comparison: `${text(expr)} ${text(mark)} ${roles[colour] ?? colour} (${output.getAttribute('aria-label') ?? ''})`,
+        pivot,
+        comparison: `${text(expr)} ${text(mark)} ${roles[colour] ?? colour} (${output.getAttribute('aria-label') ?? ''})${hidden}`,
       };
     }, ROLE_OF);
   }
@@ -146,7 +154,11 @@ export class CrumbsReadouts {
     }, ROLE_OF);
   }
 
-  /** Everything in `spec` (and the Step card when `card` is set) once playback is paused and stops changing. */
+  /**
+   * Everything in `spec` (and the Step card when `card` is set) once playback is paused and stops changing. While it
+   * waits, the polled value says why it isn't settled yet, so a failure prints the last reason (a readout that can't
+   * be read, still playing, or still changing).
+   */
   async settled(spec: CounterSpec, card: boolean, context: string): Promise<Position> {
     let previous = '';
     let position: Position = { step: '', counters: {} };
@@ -155,33 +167,47 @@ export class CrumbsReadouts {
         async () => {
           await this.ui.waitTwoFrames();
           const playing = await this.ui.isReady(this.ui.playbackButton('Pause'));
-          position = { step: await this.stepText(), counters: await this.counters(spec, context), ...(card ? { card: await this.readStepCard(context) } : {}) };
+          try {
+            position = { step: await this.stepText(), counters: await this.counters(spec, context), ...(card ? { card: await this.readStepCard(context) } : {}) };
+          } catch (error) {
+            previous = '';
+            return `a readout could not be read: ${error instanceof Error ? error.message : String(error)}`;
+          }
           const now = JSON.stringify(position);
-          const settled = !playing && now === previous;
+          const reason = playing ? `still playing at ${now}` : now === previous ? 'settled' : `still changing, now ${now}`;
           previous = now;
-          return settled;
+          return reason;
         },
         { intervals: [50], message: `${context}: the playback should pause and the step readout and counters stop changing` },
       )
-      .toBe(true);
+      .toBe('settled');
     return position;
   }
 
-  /** Presses Next step or Previous step once, waits for the step readout to move on, and returns the settled position. */
-  async step(action: 'Next step' | 'Previous step', spec: CounterSpec, card: boolean, context: string): Promise<Position> {
+  /**
+   * Presses Next step or Previous step once, checks the step readout moves exactly `moves` steps (one, unless a
+   * pinned quirk says otherwise: `Step N of M` to `Step N±1 of M`), and returns the settled position.
+   */
+  async step(action: 'Next step' | 'Previous step', spec: CounterSpec, card: boolean, context: string, moves = 1): Promise<Position> {
     const before = await this.stepText();
+    const match = /^Step (\d+) of (\d+)$/.exec(before);
+    if (!match) throw new Error(`${context}: the step readout should read "Step N of M" before pressing ${action}, got "${before}"`);
+    const next = `Step ${Number(match[1]) + (action === 'Next step' ? moves : -moves)} of ${match[2]}`;
     await this.ui.clickWhenReady(this.ui.playbackButton(action), `${context}: ${action} button in the Playback toolbar`, `pressing ${action}`);
     await expect
-      .poll(() => this.stepText(), { intervals: [25], message: `${context}: ${action} should move the step readout on from "${before}"` })
-      .not.toBe(before);
-    return this.settled(spec, card, context);
+      .poll(() => this.stepText(), { intervals: [25], message: `${context}: one press of ${action} should move the step readout ${moves} step(s), from "${before}" to exactly "${next}"` })
+      .toBe(next);
+    const position = await this.settled(spec, card, context);
+    expect(position.step, `${context}: after one press of ${action} from "${before}" the playback should settle on "${next}"`).toBe(next);
+    return position;
   }
 
   /**
    * Presses `action` until the step readout reaches the last step (`Step M of M`, for Next step) or the first
-   * (`Step 0 of M`, for Previous step), and returns the position after each press. Stops after `max` presses.
+   * (`Step 0 of M`, for Previous step), and returns the position after each press. Each press moves one step, except
+   * the first, which moves `firstMoves`. Stops after `max` presses.
    */
-  async walk(action: 'Next step' | 'Previous step', spec: CounterSpec, card: boolean, context: string, max = 400): Promise<Position[]> {
+  async walk(action: 'Next step' | 'Previous step', spec: CounterSpec, card: boolean, context: string, firstMoves = 1, max = 400): Promise<Position[]> {
     const atEnd = (text: string) => {
       const match = /Step (\d+) of (\d+)/.exec(text);
       if (!match) return false;
@@ -190,20 +216,21 @@ export class CrumbsReadouts {
     const positions: Position[] = [];
     while (!atEnd(await this.stepText())) {
       if (positions.length >= max) throw new Error(`${context}: ${action} pressed ${max} times without reaching the ${action === 'Next step' ? 'last' : 'first'} step (at "${await this.stepText()}")`);
-      positions.push(await this.step(action, spec, card, `${context}, ${action} ${positions.length + 1}`));
+      positions.push(await this.step(action, spec, card, `${context}, ${action} ${positions.length + 1}`, positions.length === 0 ? firstMoves : 1));
     }
     return positions;
   }
 
   /**
    * From the end of a run: Back to the start, then Next step to the last step, Previous step back to step 0, Skip to
-   * the end and Back to the start again, reading every counter in `spec` after each.
+   * the end and Back to the start again, reading every counter in `spec` after each. `previousFromLast` is how many
+   * steps the first Previous step from the last step moves: 1, except where a pinned quirk says otherwise.
    */
-  async stepThrough(spec: CounterSpec, context: string): Promise<SteppedRun> {
+  async stepThrough(spec: CounterSpec, context: string, previousFromLast = 1): Promise<SteppedRun> {
     await this.ui.transport.rewind();
     const start = await this.settled(spec, false, `${context}, Back to the start`);
     const forward = await this.walk('Next step', spec, false, context);
-    const backward = await this.walk('Previous step', spec, false, context);
+    const backward = await this.walk('Previous step', spec, false, context, previousFromLast);
     await this.ui.transport.skipToEnd(context);
     await this.ui.transport.rewind();
     const restart = await this.settled(spec, false, `${context}, Back to the start after Skip to the end`);

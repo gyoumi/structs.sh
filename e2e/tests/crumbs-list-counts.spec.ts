@@ -27,7 +27,7 @@ test.describe('crumbs index drift: Operations, Nodes walked, Cost and the final 
       await crumbsPage.skip(ctx);
       const end = await crumbsReadouts.settled(COUNTERS, false, `${ctx} after Skip`);
       expect(end.counters, `${ctx}: after Skip the live counts should be Operations ${count}, Nodes walked ${walked} (${why}) and Cost ${count} + ${walked} = ${cost}`).toEqual(counts(count, walked));
-      await crumbsTemplate.expectScored({ score: cost }, [], `${ctx}: the list ends as the target ${fmt(final)}, so the evaluator should Score its cost, as the live count says`);
+      await crumbsTemplate.expectScored({ score: cost }, `${ctx}: the list ends as the target ${fmt(final)}, so the evaluator should Score its cost, as the live count says`);
       await expect
         .poll(() => crumbsDrawings.list(), { message: `${ctx}: after Skip the Linked list stage should draw ${fmt(final)} at rest, with the head arrow on the first node and no pointers` })
         .toEqual(restingListOf(final));

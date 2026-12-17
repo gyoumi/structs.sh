@@ -22,7 +22,7 @@ test.describe('crumbs quicksort: Comparisons and the final drawing', () => {
       await crumbsPage.skip(ctx);
       const end = await crumbsReadouts.settled({ statuses: ['Comparisons'] }, false, `${ctx} after Skip`);
       expect(end.counters, `${ctx}: after Skip the live Comparisons count should be ${comparisons}: ${why}`).toEqual({ Comparisons: comparisons });
-      await crumbsTemplate.expectScored({ score: comparisons }, [], `${ctx}: the evaluator's Score should equal the live count`);
+      await crumbsTemplate.expectScored({ score: comparisons }, `${ctx}: the evaluator's Score should equal the live count`);
       await expect
         .poll(() => crumbsDrawings.bars(), { message: `${ctx}: after Skip the Quicksort stage should draw the bars sorted, all plain, with no pointers` })
         .toEqual(restingBars(sorted(values)));
@@ -102,24 +102,28 @@ test.describe('crumbs quicksort: the Step card', () => {
       await crumbsPage.run();
       await crumbsPage.skip(phone);
       await crumbsReadouts.settled({ statuses: ['Comparisons'] }, true, `${phone} after Skip`);
-      expect(await crumbsReadouts.readPhoneStrip(phone), `${phone}: after Skip the strip should show ${comparisons} / 99, no comparison and 2 tries left`).toEqual({
-        shown: true,
-        count: String(comparisons),
-        goal: '/ 99',
-        outcome: '',
-        comparison: '–',
-        left: '2 left',
-      });
+      // Scoring and saving the try finish after playback ends, so the strip can still read "3 left" for a moment.
+      await expect
+        .poll(() => crumbsReadouts.readPhoneStrip(phone), { message: `${phone}: after Skip the strip should come to show ${comparisons} / 99, no comparison and 2 tries left` })
+        .toEqual({
+          shown: true,
+          count: String(comparisons),
+          goal: '/ 99',
+          outcome: '',
+          comparison: '–',
+          left: '2 left',
+        });
 
+      // Step 14 is the first final `a[i] < pivot` comparison, so steps 1 to 14 show all three kinds.
       await crumbsPage.transport.rewind();
-      for (const [i, [count, , comparison]] of steps.slice(0, 7).entries()) {
+      for (const [i, [count, , comparison]] of steps.slice(0, 14).entries()) {
         const at = await crumbsReadouts.step('Next step', { statuses: ['Comparisons'] }, true, `${phone} Next step ${i + 1}`);
         const strip = await crumbsReadouts.readPhoneStrip(`${phone} step ${i + 1}`);
         const shownComparison = withoutName(comparison);
         expect(
-          { count: strip.count, comparison: strip.comparison, left: strip.left, card: withoutName(at.card?.comparison ?? '') },
-          `${phone}, ${at.step}: the strip should show the live count ${count}, the Step card's comparison (${shownComparison}, with the same swatch token) and 2 tries left`,
-        ).toEqual({ count: String(count), comparison: shownComparison, left: '2 left', card: shownComparison });
+          { ...strip, card: withoutName(at.card?.comparison ?? '') },
+          `${phone}, ${at.step}: the strip should stay shown, with the live count ${count} against the goal / 99, the Step card's comparison (${shownComparison}, with the same swatch token) and 2 tries left`,
+        ).toEqual({ shown: true, count: String(count), goal: '/ 99', outcome: '', comparison: shownComparison, left: '2 left', card: shownComparison });
       }
     });
   });

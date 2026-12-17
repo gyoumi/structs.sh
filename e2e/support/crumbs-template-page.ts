@@ -8,8 +8,11 @@ import { readDrawnTexts } from './visualiser-drawing';
 
 const fmt = (values: readonly number[]) => `[${values.join(', ')}]`;
 
-/** How a try is scored: solved with a Score, or unsolved with these numbers in its Try result. */
-export type Scored = { score: number } | { unsolved: readonly number[] };
+/**
+ * How a try is scored: solved with exactly this Score, or unsolved with exactly this Try result text, which names
+ * each count beside its algorithm (`missReason` in client/src/crumbs/templates.ts).
+ */
+export type Scored = { score: number } | { unsolved: string };
 const wholeNumber = (n: number) => new RegExp(`(?<![\\d.])${n}(?![\\d.])`);
 
 /**
@@ -134,18 +137,20 @@ export class CrumbsTemplatePage {
   }
 
   /**
-   * The try is scored as `scored` says: Score shows `score`, or there is no Score and the Try result names each of
-   * the `unsolved` numbers (the evaluator's own counts) and matches each of `words`.
+   * The try is scored as `scored` says: Score's text is exactly `score`, or there is no Score and the Try result's
+   * text is exactly `unsolved`, so each count must sit beside the algorithm it belongs to.
    */
-  async expectScored(scored: Scored, words: readonly RegExp[], context: string): Promise<void> {
+  async expectScored(scored: Scored, context: string): Promise<void> {
     if ('score' in scored) {
       const score = this.ui.status('Score');
       await expect(score, `${context}: a solved try should show its Score`).toBeVisible();
-      await expect(score, `${context}: Score should be ${scored.score}`).toHaveText(new RegExp(`^[^\\d-]*${scored.score}(?!\\d)`));
+      await expect(score, `${context}: Score's text should be exactly "${scored.score}"`).toHaveText(String(scored.score));
       return;
     }
     await this.expectNoScore(context);
-    await this.expectTryResult(scored.unsolved, words, context);
+    const result = this.ui.status('Try result');
+    await expect(result, `${context}: a "Try result" status should explain why the try is unsolved`).toBeVisible();
+    await expect(result, `${context}: "Try result" should read exactly "${scored.unsolved}"`).toHaveText(scored.unsolved);
   }
 
   /** Exactly one `Playback` toolbar on the page, shared by every stage. */
