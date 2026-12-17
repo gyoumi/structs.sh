@@ -35,7 +35,14 @@ As of 17 December 2026:
   It doesn't require PRs or checks, so a fast-forward push to `dev` is
   allowed.
 - **A push to upstream's `dev` deploys production**, and a push to `staging`
-  deploys staging (`.github/workflows/docker.yml`).
+  deploys staging (`.github/workflows/docker.yml`). The deploy to the
+  `Production` environment waits for approval from `goldfish088` or
+  `Pvtrickt`.
+- **Production runs any C code a user submits on DevSoc's server.** The GDB
+  debugger needs `ptrace`, which rules out the usual sandboxes, so submitted
+  code can read and write the server's files. The fork's debugger compiles
+  and runs C in the user's browser, so the move removes that risk along
+  with the GDB server.
 
 Open upstream work the fork doesn't have. PR numbers in this plan are
 upstream's:
@@ -140,6 +147,10 @@ the deployment changes are ready to apply.
   would make every later sync conflict. The push stays a fast-forward only
   while upstream's `dev` is inside the fork's, which step 1 and the freeze in
   step 4 keep true.
+- **Production approvals.** Add `gyoumi` to the `Production`
+  environment's required reviewers, so the step 4 deploy doesn't wait on
+  someone else. `goldfish088` offered to; as an admin, `gyoumi` can also do
+  it.
 - **Tell the subcom.** What the fork changes (the table under "Where things
   stand") and when the move happens. The GDB debugger's deletion, pnpm, Rust
   and the agent config each change how contributors work.
@@ -150,7 +161,8 @@ the deployment changes are ready to apply.
     force-pushes blocked.
   - Squash merges only.
   - The waiver labels `human-approved`, `no-test-needed` and `removal-ok`.
-  - Copilot code review, next to CodeRabbit if DevSoc keeps it.
+  - Copilot code review, next to CodeRabbit, which upstream already runs.
+    The fork has the same `.coderabbit.yaml`.
 - **Deployment**, from the "Deployment" section of
   [`roadmap.md`](roadmap.md). DevSoc's infrastructure team makes the changes
   in their private `devsoc-unsw/deployment` repo and Cloudflare account, so
@@ -189,8 +201,9 @@ from DevSoc's cluster.
 - Merge upstream's `dev` into the fork's `dev` once more, if it moved.
 - Push the fork's `dev` to upstream's `dev`:
   `git push upstream origin/dev:dev`. Again, git refuses anything but a
-  fast-forward.
-- Apply the deployment repo changes from step 2 once the new client is live.
+  fast-forward. Then approve the `Production` deploy.
+- Once the new client is live, tell DevSoc's infrastructure team to make the
+  deployment changes from step 2.
 - Copy the fork's settings from step 2 to upstream.
 - Check production as staging was checked.
 

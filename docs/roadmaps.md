@@ -229,7 +229,10 @@ debugger. The game server is the next thing worth watching:
 1. **Renovate.** `renovate.json` turns off every npm package except Vite's,
    and its Node rule (`<19`) doesn't match the client's `>=22.19`. Group npm
    minor and patch updates weekly, give each major its own PR, add Cargo, and
-   remove the Node rule. Work each PR with the `bot-pr` skill.
+   remove the Node rule. GitHub Actions stay pinned to a commit SHA with a
+   version comment, which `check:workflows` already enforces in CI, so a
+   bump changes the SHA and the comment together. Work each PR with the
+   `bot-pr` skill.
 2. **Major upgrades**, one PR each, after the screenshot baselines:
    - zustand 4 to 5. Version 5 drops the default export that
      `onboardingStore.ts` and `toastStateStore.ts` import as `create`.
