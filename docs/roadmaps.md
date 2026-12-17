@@ -212,9 +212,9 @@ too.
 
 ## Moving to the main repo
 
-All work since September is in the fork, `gyoumi/structs.sh`. The move makes
-the fork's `dev` upstream's `dev`, through staging to production, then moves
-new work, open branches and issues upstream. It starts by bringing in
+All work since September is in the fork, `gyoumi/structs.sh`. The move pushes
+the fork's `dev` to upstream as a fast-forward, staging first and then
+production, then moves new work, open branches and issues upstream. It starts by bringing in
 everything upstream has that the fork doesn't: the graph visualiser (upstream
 PR #871), eight security updates, and a decision on the linked list snapshot
 PRs (upstream #857 and #860). Production then serves the wasm debugger, which finishes stage 0 of

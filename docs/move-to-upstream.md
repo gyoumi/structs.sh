@@ -23,8 +23,13 @@ As of 17 December 2026:
   Grafana, swaps npm for pnpm, and adds the wasm debugger, Structs CRUMBS,
   the hash table, the heap, Rust crates, Playwright, Vitest, CI checks and
   agent config.
-- **The fork's account can read upstream but can't push to it.** Every
-  upstream change is a PR from the fork, and a DevSoc maintainer merges it.
+- **One person has full control of upstream**, the same person who runs the
+  fork, so no one else has to agree to or merge any step. The `gyoumi`
+  account that runs the fork's `gh` and git has read access to upstream
+  only, so it needs admin rights there first (step 2).
+- **Upstream's one ruleset blocks force-pushes to `dev` and deleting it.**
+  It doesn't require PRs or checks, so a fast-forward push to `dev` is
+  allowed.
 - **A push to upstream's `dev` deploys production**, and a push to `staging`
   deploys staging (`.github/workflows/docker.yml`).
 
@@ -59,12 +64,13 @@ Either #871 merges into upstream's `dev` and the fork merges upstream's
 `dev`, or the fork merges `graphs-master` directly into its `graphs` branch.
 Both bring the subcom's commits with their authors.
 
-**Recommendation:** ask the subcom to merge #871 upstream first. Then the
-fork takes it with one merge of upstream's `dev`, and the rule "upstream's
-`dev` is inside the fork's `dev`" stays true, so step 3's PR has nothing of
-upstream's to undo. [`graphs.md`](graphs.md) carries on from there. If #871
-is likely to wait for weeks, merge `graphs-master` into the fork instead, and
-close #871 once step 4 lands.
+**Recommendation:** merge #871 into upstream's `dev` with a merge commit,
+then merge upstream's `dev` into the fork. That keeps upstream's `dev`
+inside the fork's `dev`, which step 3's fast-forward needs, and keeps the
+subcom's commits under their names. Pushing to upstream's `dev` deploys
+production, so merge #871 only once the graph is ready to go live as it is,
+or wait and do step 1a as part of step 4. [`graphs.md`](graphs.md) carries
+on from there.
 
 #### 1b. Security updates
 
@@ -85,35 +91,41 @@ Postgres belongs to the CRUMBS game server. Three ways forward:
 - **Merge them as they are.** This brings a second backend and a second
   database into the deployment.
 
-**Recommendation:** decide with the author, and lean towards leaving them
-out for the move and rebuilding them on `crumbs-server` afterwards. Either
-way the decision is written here before step 3.
+**Recommendation:** leave them out for the move, tell the author why, and
+rebuild them on `crumbs-server` afterwards if they're wanted. Write the
+decision here before step 3.
 
 #### 1d. Close the rest
 
-Ask the authors of #845, #722, #688 and the branches with no PR to close or
-delete them, saying which part of the fork replaces their work.
+Close #845, #722 and #688, and delete the branches with no PR, each with a
+comment naming the part of the fork that replaces it. Tell their authors
+first, so nobody loses work they meant to finish.
 
 ### 2. Upstream is ready
 
-**Done when** a DevSoc maintainer has agreed to the move, upstream's settings
-match the fork's, and the deployment changes are ready to apply.
+**Done when** the `gyoumi` account has admin rights upstream, the fork's
+settings are written down ready to copy, the subcom knows what changes, and
+the deployment changes are ready to apply.
 
-- **Agreement.** Walk a maintainer and the subcom leads through what the
-  fork changes (the table under "Where things stand") and this plan. The
-  GDB debugger's deletion, pnpm, Rust and the agent config each change how
-  contributors work.
-- **Write access** for whoever runs steps 3 to 5, or a maintainer who merges
-  each step when asked.
-- **The merge method.** The big PR merges with a merge commit, not a squash,
-  so the fork's history and upstream's join. A squash would make every later
-  sync between them conflict. Upstream has to allow merge commits for that
-  PR.
-- **Settings**, copied from the fork:
+- **Admin rights for `gyoumi`** on `devsoc-unsw/structs.sh`, so steps 3 to 5
+  can run from the same account and the same clone as the fork.
+- **How the fork lands: a fast-forward push.** Upstream's `dev` and
+  `staging` are inside the fork's `dev`, so pushing the fork's `dev` to them
+  moves each branch forward without a merge commit or a squash. Upstream
+  ends up with the fork's commits exactly, with the same hashes, so the
+  fork's branches can be pushed upstream later without conflicts. A squash
+  would make every later sync conflict. The push stays a fast-forward only
+  while upstream's `dev` is inside the fork's, which step 1 and the freeze in
+  step 4 keep true.
+- **Tell the subcom.** What the fork changes (the table under "Where things
+  stand") and when the move happens. The GDB debugger's deletion, pnpm, Rust
+  and the agent config each change how contributors work.
+- **Settings**, copied from the fork, added after the push so the push
+  isn't blocked by them:
   - The `dev` ruleset requiring `e2e`, `sanity-client`,
     `sanity-instrumenter`, `sanity-e2e`, `repo-checks` and `pr-rules`, with
     force-pushes blocked.
-  - Squash merges for everything after the big PR.
+  - Squash merges only.
   - The waiver labels `human-approved`, `no-test-needed` and `removal-ok`.
   - Copilot code review, next to CodeRabbit if DevSoc keeps it.
 - **Deployment**, from the "Deployment" section of
@@ -134,8 +146,11 @@ match the fork's, and the deployment changes are ready to apply.
 **Done when** staging serves the fork's `dev`, and the smoke checks pass on
 it.
 
-- Open one PR from the fork's `dev` into upstream's `staging`.
-- After it merges and deploys, check staging by hand and with the smoke run
+- Push the fork's `dev` to upstream's `staging`:
+  `git push upstream origin/dev:staging`. Git refuses it if it isn't a
+  fast-forward, which would mean upstream's `staging` has something the fork
+  doesn't.
+- After it deploys, check staging by hand and with the smoke run
   from [`roadmaps.md`](roadmaps.md): the landing page loads, each visualiser
   runs an operation, the debugger compiles and steps through an example, and
   CRUMBS loads (or is hidden, per step 2).
@@ -147,11 +162,14 @@ it.
 **Done when** production serves the fork's `dev` and the GDB server is gone
 from DevSoc's cluster.
 
-- Freeze the fork's `dev`: no merges between this PR opening and merging.
-- Merge upstream's `dev` into the fork's `dev` once more, in case it moved.
-- Open one PR from the fork's `dev` into upstream's `dev`, merged with a
-  merge commit.
+- Freeze the fork's `dev` and upstream's `dev`: no merges to either until
+  the push.
+- Merge upstream's `dev` into the fork's `dev` once more, if it moved.
+- Push the fork's `dev` to upstream's `dev`:
+  `git push upstream origin/dev:dev`. Again, git refuses anything but a
+  fast-forward.
 - Apply the deployment repo changes from step 2 once the new client is live.
+- Copy the fork's settings from step 2 to upstream.
 - Check production as staging was checked.
 
 This finishes stage 0 of [`roadmap.md`](roadmap.md).
@@ -163,8 +181,9 @@ fork is archived.
 
 - **Branches in progress** (`visualiser-rewrite`, `graphs`, `bombadil`,
   hash table v2) are pushed to upstream and their open PRs reopened there.
-  Branches can't be pushed to upstream without write access, so this waits
-  on step 2.
+  They share upstream's history after step 4, so they push as they are.
+- **Remotes.** `origin` becomes upstream in the local clone, and the fork's
+  `origin` becomes `fork` until it's archived.
 - **Issues.** GitHub only transfers issues between repos with the same
   owner, so the fork's open issues are opened again upstream, each linking
   the original.
@@ -180,11 +199,11 @@ fork is archived.
 
 ## Open questions
 
-1. Who at DevSoc merges steps 3 and 4, and does the fork's account get write
-   access?
-2. Does #871 merge upstream first (1a)?
-3. What happens to the snapshot PRs (1c)?
-4. Is CRUMBS deployed with the move, or hidden until the game server is
+1. Does #871 merge upstream before the move, or as part of it (1a)?
+2. What happens to the snapshot PRs (1c)?
+3. Is CRUMBS deployed with the move, or hidden until the game server is
    (step 2)?
+4. Does DevSoc's infrastructure team still apply the deployment repo
+   changes, or does that move too?
 5. Do subcom members need a session on the new setup (pnpm, Rust, the wasm
    builds, the e2e suite) before step 5?
