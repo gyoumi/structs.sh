@@ -92,7 +92,17 @@ for them to change.
 
 #### 1c. Snapshots (#857, #860)
 
-These add a server to store linked list snapshots. The fork has no server for
+Zack's two PRs, both open since September and October. A user saves a
+linked list and gets a share link. The link opens the list's starting
+values, each operation applied to it in order, and the result. A new Node
+server in `server/` stores them in Postgres, checks that the operations
+really produce the result, and deletes old snapshots on a schedule. #860
+builds on #857 and adds a docs page. #857 lists its own unfinished work:
+the client side of recording the history, matching the server's format,
+and failing lint and type checks.
+
+The fork has no server for
+the visualisers. The fork has no server for
 the visualisers. Its share links put the structure in the URL, and its
 Postgres belongs to the CRUMBS game server. Three ways forward:
 
@@ -108,7 +118,25 @@ Postgres belongs to the CRUMBS game server. Three ways forward:
 rebuild them on `crumbs-server` afterwards if they're wanted. Write the
 decision here before step 3.
 
-#### 1d. Close the rest
+#### 1d. Hide CRUMBS
+
+**Decided:** CRUMBS stays out of production until its infrastructure is
+set up (the game server's Deployment, Postgres, secrets and CronJobs).
+Until then its page would only say "unavailable".
+
+Hiding it is simpler than moving it to its own branch. The game's code is
+merged into `dev` across many PRs, and the hash table and heap run on the
+same `crumbs` engine, so a branch would mean reverting all of that and
+conflicts every time `dev` moves.
+
+**Recommendation:** a build setting that leaves out the `/crumbs` route and
+the landing page's CRUMBS entries (`HeroSection.tsx` and
+`StructurePicker.tsx`). The Deploy workflow builds with it off, and local
+builds and CI build with it on, so the CRUMBS e2e tests keep running. An
+e2e test checks the landing page has no CRUMBS entry when it's off. When
+the game server deploys, the Deploy workflow turns it on.
+
+#### 1e. Close the rest
 
 Close #845, #722 and #688, and delete the branches with no PR, each with a
 comment naming the part of the fork that replaces it. Tell their authors
@@ -148,11 +176,6 @@ the deployment changes are ready to apply.
   - Add the Cloudflare cache rule for `structs.sh/assets/*`.
   - Remove the QEMU step from `docker.yml`, since only amd64 images are
     built.
-- **CRUMBS in production.** The `/crumbs` page needs `crumbs-server`, which
-  isn't in the Deploy workflow yet. Without it the page shows its
-  "unavailable" state, which isn't safe for production. So either the game
-  server deploys with the move (its Deployment, Postgres, secrets and
-  CronJobs), or CRUMBS is hidden from the landing page until it does.
 
 ### 3. Staging
 
@@ -166,7 +189,7 @@ it.
 - After it deploys, check staging by hand and with the smoke run
   from [`roadmaps.md`](roadmaps.md): the landing page loads, each visualiser
   runs an operation, the debugger compiles and steps through an example, and
-  CRUMBS loads (or is hidden, per step 2).
+  CRUMBS is hidden (1d).
 - Try the debugger on a first visit with an empty cache, to see how long the
   27 MB compiler takes through Cloudflare.
 
@@ -178,7 +201,7 @@ from DevSoc's cluster.
 - Freeze the fork's `dev`, upstream's `dev` and `graphs-master`: no merges
   or pushes to any of them until the push.
 - Check that everything on the fork's `dev` is safe for production: graphs
-  part 1 is done, CRUMBS works or is hidden, and staging passed in step 3.
+  part 1 is done, CRUMBS is hidden, and staging passed in step 3.
 - Merge upstream's `dev` into the fork's `dev` once more, if it moved.
 - Push the fork's `dev` to upstream's `dev`:
   `git push upstream origin/dev:dev`. Again, git refuses anything but a
@@ -221,9 +244,7 @@ real deployment first.
 ## Open questions
 
 1. What happens to the snapshot PRs (1c)?
-2. Is CRUMBS deployed with the move, or hidden until the game server is
-   (step 2)?
-3. Does DevSoc's infrastructure team still apply the deployment repo
-   changes, or does that move too?
-4. Do subcom members need a session on the new setup (pnpm, Rust, the wasm
-   builds, the e2e suite) before step 5?
+2. Who makes the changes outside this repo? Removing the GDB server and
+   its `/dapi` route happens in DevSoc's private `devsoc-unsw/deployment`
+   repo, which `gyoumi` can't see, and the cache rule is in DevSoc's
+   Cloudflare account.
