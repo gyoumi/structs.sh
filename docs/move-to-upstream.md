@@ -51,7 +51,7 @@ in this plan refer to upstream.
 | #862 vite 8.1.6, #855 react-router-dom 6.30.6, #820 axios 1.20.0, #823 ws 8.23.0, #825 uuid 11 | Security updates. The fork's lockfile has vite 8.0.16, react-router-dom 6.30.3, axios 1.15.2, ws 8.20.0 and uuid 10.0.0 | Same versions in the fork's `pnpm-lock.yaml` |
 | #864 certifi, #865 urllib3, #866 wcmatch | Security updates to the docs site's Python packages | Same versions in the fork's `docs/uv.lock` |
 | Renovate's radix-ui, pigment-css, eslint and svg.js updates | Minor updates against upstream's `package-lock.json`, which the fork deleted | Left to the fork's Renovate config (see [`roadmaps.md`](roadmaps.md)) |
-| #857, #860 `feat-record-visual-*` | Linked list snapshots with their operation history, stored by a new Node server in Postgres. About 8,900 lines | Closed on 17 December. Share links will carry the operations instead (step 1c) |
+| #857, #860 `feat-record-visual-*` | Linked list snapshots with their operation history, stored by a new Node server in Postgres. About 8,900 lines | Closed on 17 December. Keep snapshot links and defer replay (step 1c) |
 | #845 `808-create-notification-hook` | A notification hook for `CreateLink.tsx` and `Saving.tsx` | Neither file exists in the fork. Ask the author to close it |
 | #722 draft tree visualisation, #688 draft socket IPC | Both are for the GDB debugger | The fork deleted the GDB debugger. Ask the authors to close them |
 | Branches with no PR (`vite_6`, `setup_zac`, `735-implement-avl-tree-deletion---part-1` and others) | Old work | Check each with its author, then delete it |
@@ -101,9 +101,9 @@ them in Postgres. #857 listed its own unfinished work: the client side of
 recording the history, and failing lint and type checks.
 
 **Done:** both were closed on 17 December with a comment explaining why.
-The fork already shares a snapshot in the URL. [Replay links](roadmaps.md#share-links-that-replay)
-will carry the starting snapshot in each topic's format and the operations
-that followed. Replay can ship after the move.
+[Share links](roadmaps.md#share-links) open the finished structure from a
+snapshot in the URL. Operation history and optional replay can wait until
+after the move.
 
 #### 1d. Hide CRUMBS
 

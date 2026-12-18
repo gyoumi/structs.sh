@@ -20,7 +20,8 @@ Graphs are steps 1 to 4 of the visualiser track in
 - We own both parts, from integrating the subcom's work through the
   algorithms and puzzles. Of the graph work, only part 1 blocks the move.
 - Keep #871's deterministic circular layout and straight undirected edges
-  for v1. Reuse the BST nodes and animations.
+  for v1. Reuse the BST nodes and animations. Edit the graph through the
+  Operations panel. Direct editing on the canvas comes later.
 - Ship BFS and DFS together, then Dijkstra. A student can run both
   traversals on the same graph and compare the queue with the stack.
 
@@ -214,7 +215,7 @@ heap's 2c does.
   preserve empty graphs, isolated vertices, nonconsecutive labels and edge
   pairs. Check malformed counts, missing endpoints and incomplete pairs.
   Keep these links readable when weights, direction and replay arrive.
-  Part 1 only needs a snapshot.
+  Open the finished graph directly. Part 1 needs only the snapshot.
 - `snapshotState` and `restoreState` keep the graph across theme changes
   and resizes, as the other visualisers do.
 - New makes a random connected graph each time, which the tests check.
@@ -239,8 +240,10 @@ The behaviours `tree-operations.spec.ts` checks for BSTs, for graphs:
   missing vertex, a self-loop.
 - Connect 5 to 6 and 6 to 7. Delete 6. Check that both edges disappear
   during the highlighted removal loop and only vertices 5 and 7 remain.
-  Rewind to restore both edges. Check the two input labels by name.
-- Copy link opens the same graph, edges included.
+  Rewind to restore both edges, then play to the end again. Check the
+  two input labels by name.
+- Copy a link after deleting 6. Open it in a fresh page and check that
+  only 5 and 7 appear, with no edges and no deletion playing.
 - Theme switching keeps the drawing.
 - Playback: rewind, step and scrub through a delete that removes edges.
 - Phone layout.
@@ -339,6 +342,8 @@ scores, as the launch templates do.
 
 ## Follow-ups
 
+- Let users drag vertices to reposition them and click or tap two vertices
+  to add an edge. Keep the Operations panel available for keyboard users.
 - Prim and Kruskal, once union-find is in (step 6 of the visualiser track).
 - Topological sort and cycle detection on directed graphs.
 - A layout that suits more than about 20 vertices. A force-directed layout

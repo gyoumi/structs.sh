@@ -19,7 +19,7 @@ starts, finishes a checkpoint or changes order.
 | [Regression testing](#regression-testing) | This page, and `bombadil-roadmap.md` on `bombadil` | e2e suite in CI. Bombadil's checkpoint 0 on `bombadil` (#160) | Rewrite spec 0f and 0g, screenshot baselines, Bombadil checkpoint 1 |
 | [Debugger tips](#debugger-tips) | To write: `debugger-tips.md` | Not started | Write the plan |
 | [Call stack view](#call-stack-view) | To write: `call-stack.md` | Not started | Write the plan |
-| [Share links that replay](#share-links-that-replay) | This page | Links restore the current state | Add a versioned operation history |
+| [Share links](#share-links) | This page | Links open the finished structure | Support graph snapshots in v1. Optional replay comes later |
 | [Monitoring](#monitoring) | This page | Removed with the GDB debugger | Pyroscope in the game server, Faro in the client |
 | [Dependencies and front-end fixes](#dependencies-and-front-end-fixes) | This page | Not started | Renovate config |
 | [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | Upstream's `dev` is inside the fork's. Snapshot PRs closed | Integrate graphs and security updates, hide CRUMBS (step 1) |
@@ -31,7 +31,7 @@ Now      Upstream's open work into the fork · Graphs part 1 · Rewrite spec 0f 
   │
 Soon     The move to the main repo, through staging to production
   │
-Next     Screenshot baselines · Dependency majors · Debugger tips · Share links that replay · Monitoring
+Next     Screenshot baselines · Dependency majors · Debugger tips · Monitoring
   │
 Then     Call stack view · Graphs part 2 · Bombadil checkpoints 2 and 3
   │
@@ -186,31 +186,41 @@ Each saved step has the active function, line, depth and local variables
    nodes, with repeated calls highlighted. This could become a "Recursion and
    backtracking" topic of its own on a Rust step log, for interview revision.
 
-## Share links that replay
+## Share links
 
-A share link reopens the current structure. In `client/src/visualiser/topics.ts`,
+Open the finished structure immediately. For now, share only the snapshot.
+Graph v1 saves edges and all vertices, even those with no edges.
+
+In `client/src/visualiser/topics.ts`,
 `shareLink` and `parseSharedInitial` use the topic's encoder and decoder
 when available. Heap links preserve min or max order. Hash table links
 preserve slot positions and tombstones. Other topics currently use two
-digits per value or `empty`. Replay adds the history to the URL, so it
-needs no snapshot server (upstream #857 and #860).
+digits per value or `empty`.
 
-1. **Format.** Give replay links a distinct version prefix. Store the initial
-   snapshot in the topic's own format, followed by the ordered commands and
-   arguments. For a random start, capture the generated structure. Keep
+### Future option to replay operations
+
+Keep the finished structure as the opening view. If a link includes a
+history, offer a Replay button. Store the history in the URL so the
+feature needs no snapshot server (upstream #857 and #860).
+
+1. **Format.** Give replay links a distinct version prefix. Keep the finished
+   snapshot for opening the link. Add the starting snapshot in the topic's
+   own format, followed by the ordered commands and arguments. For a
+   random start, capture the generated structure. Keep
    existing links on their current decoders. Bound the decoded size and
    operation count and validate the whole history before applying it.
 2. **Shorter links.** Compress the segment (for example deflate, then
    base64url). A hash would be shorter still but can't be read back without
    a server storing what it points to, so it's ruled out while there's no
    backend.
-3. **Replay.** Opening a link runs the operations through the same
-   controller a user's own operations go through, with playback controls, so
-   a link can step through how the structure was built.
+3. **Replay.** When the user selects Replay, restore the starting snapshot
+   and run the operations through the usual controller and playback controls.
 4. **Tests.** Open existing links and round-trip replay links for every
    topic. Cover both heap orders, hash tables with tombstones, graphs with
    isolated vertices and edges, empty structures and over-limit histories.
-   In a fresh page, check the initial state, a step and the final state.
+   Open a link in a fresh page and check the finished structure appears
+   without autoplay. Select Replay and check the starting state, an
+   intermediate step and the final result.
 
 ## Monitoring
 
@@ -293,7 +303,7 @@ the fork's `dev` to upstream as a fast-forward, staging first and then
 production, then moves new work, open branches and issues upstream. First,
 rebuild the graph visualiser (upstream #871) in the fork and bring in eight
 security updates. The linked list snapshot PRs (upstream #857 and #860)
-were closed in favour of share links that replay. Serving the wasm debugger
+were closed in favour of client-side sharing. Serving the wasm debugger
 in production and removing the GDB server finishes stage 0 of
 [`roadmap.md`](roadmap.md).
 
