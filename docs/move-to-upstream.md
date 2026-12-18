@@ -38,14 +38,12 @@ As of 17 December 2026:
   deploys staging (`.github/workflows/docker.yml`). The deploy to the
   `Production` environment waits for approval from `goldfish088` or
   `Pvtrickt`.
-- **Production runs any C code a user submits on DevSoc's server.** The GDB
-  debugger needs `ptrace`, which rules out the usual sandboxes, so submitted
-  code can read and write the server's files. The fork's debugger compiles
-  and runs C in the user's browser, so the move removes that risk along
-  with the GDB server.
+- **The old debugger runs submitted C on DevSoc's server.** The new client
+  runs C in the user's browser. Deploying it alone leaves the old service
+  reachable until infrastructure removes the route and retires the server.
 
-Open upstream work the fork doesn't have. PR numbers in this plan are
-upstream's:
+The table tracks upstream work, including items already closed. PR numbers
+in this plan refer to upstream.
 
 | Upstream PR or branch | What it is | Plan |
 |---|---|---|
@@ -75,26 +73,24 @@ fork, superseded, or closed by its author, and the table above says which.
 the fork's parts and UI before anyone uses it in production. #871 isn't
 merged into upstream's `dev` as it is.
 
-- The fork merges `upstream/graphs-master` into its `graphs` branch, which
-  keeps the subcom's commits under their names. Part 1 of
-  [`graphs.md`](graphs.md) then rebuilds and tests it there.
-- The subcom does further graph work on the fork's `graphs` branch, not on
-  `graphs-master`. If `graphs-master` moves anyway, merge it into `graphs`
-  again.
-- `graphs` merges into the fork's `dev` at the end of part 1, once it's
-  safe for production. That PR uses a merge commit, not the fork's usual
-  squash, so the subcom's commits reach `dev`. The fork's ruleset allows
-  only squash merges, so allow merge commits for that one PR.
-- The move waits for this. When the fork's `dev` lands upstream in step 4,
-  it contains #871's head commit (`0f933fa0`), so GitHub should mark #871 as
-  merged. If it doesn't, close #871 with a link to the commit.
+- We own integration and the later algorithms. Merge `upstream/graphs-master`
+  into the fork's `graphs` branch, then rebuild and test the editor there
+  ([`graphs.md`](graphs.md), part 1). Merge any later changes from
+  `graphs-master` before finishing the editor.
+- Use merge commits for the initial import and for the final PR from
+  `graphs` into the fork's `dev`. Allow merge commits where needed for
+  these two merges, then restore the fork's squash policy. Verify the
+  latest #871 commit is an ancestor of the fork's `dev`.
+- After step 4, check whether GitHub marked #871 as merged. If it remains
+  open, confirm its latest head (`0f933fa0` as of 18 December) is in
+  upstream's `dev` before closing it with a link to the integration commit.
 
 #### 1b. Security updates
 
-One fork PR with the same versions as upstream's eight security PRs, in
-`pnpm-lock.yaml` and `docs/uv.lock`, through the `bot-pr` checks. Upstream's
-eight PRs are closed after step 4, since the fork has no `package-lock.json`
-for them to change.
+Bring the eight updates into the fork's `pnpm-lock.yaml` and `docs/uv.lock`.
+After step 4, check each upstream PR against the deployed commit before
+closing it. The npm lockfile has been replaced, but the Python lockfile
+still exists.
 
 #### 1c. Snapshots (#857, #860)
 
@@ -105,10 +101,9 @@ them in Postgres. #857 listed its own unfinished work: the client side of
 recording the history, and failing lint and type checks.
 
 **Done:** both were closed on 17 December with a comment explaining why.
-The fork shares a structure by putting its values in the link, with no
-server, and operation history will work the same way: the share link
-carries the operations as well ("Share links that replay" in
-[`roadmaps.md`](roadmaps.md)). That isn't needed before the move.
+The fork already shares a snapshot in the URL. [Replay links](roadmaps.md#share-links-that-replay)
+will carry the starting snapshot in each topic's format and the operations
+that followed. Replay can ship after the move.
 
 #### 1d. Hide CRUMBS
 
@@ -136,21 +131,18 @@ first, so nobody loses work they meant to finish.
 
 ### 2. Upstream is ready
 
-**Done when** the fork's settings are written down ready to copy, the subcom knows what changes, and
-the deployment changes are ready to apply.
+**Done when** the fork's settings are written down ready to copy, the subcom
+knows what changes, and the deployment changes are ready to apply.
 
 - **How the fork lands: a fast-forward push.** Upstream's `dev` and
   `staging` are inside the fork's `dev`, so pushing the fork's `dev` to them
   moves each branch forward without a merge commit or a squash. Upstream
   ends up with the fork's commits exactly, with the same hashes, so the
-  fork's branches can be pushed upstream later without conflicts. A squash
-  would make every later sync conflict. The push stays a fast-forward only
-  while upstream's `dev` is inside the fork's, which step 1 and the freeze in
-  step 4 keep true.
-- **Production approvals.** Add `gyoumi` to the `Production`
-  environment's required reviewers, so the step 4 deploy doesn't wait on
-  someone else. `goldfish088` offered to; as an admin, `gyoumi` can also do
-  it.
+  branches retain their shared history. Check the ancestry again before
+  staging and before production.
+- **Production approvals.** Confirm who can approve the deploy in the
+  `Production` environment. Check that `gyoumi` is a reviewer and whether
+  self-review is allowed. Arrange another reviewer if required.
 - **Tell the subcom.** What the fork changes (the table under "Where things
   stand") and when the move happens. The GDB debugger's deletion, pnpm, Rust
   and the agent config each change how contributors work.
@@ -163,6 +155,8 @@ the deployment changes are ready to apply.
   - The waiver labels `human-approved`, `no-test-needed` and `removal-ok`.
   - Copilot code review, next to CodeRabbit, which upstream already runs.
     The fork has the same `.coderabbit.yaml`.
+- **Fork workflow.** Remove the QEMU step from `docker.yml` while the
+  client image targets amd64 alone.
 - **Deployment**, from the "Deployment" section of
   [`roadmap.md`](roadmap.md). DevSoc's infrastructure team makes the changes
   in their private `devsoc-unsw/deployment` repo and Cloudflare account, so
@@ -170,18 +164,17 @@ the deployment changes are ready to apply.
   - Remove the GDB debugger's Deployment, Service and `/dapi` route in
     DevSoc's deployment repo.
   - Add the Cloudflare cache rule for `structs.sh/assets/*`.
-  - Remove the QEMU step from `docker.yml`, since only amd64 images are
-    built.
 
 ### 3. Staging
 
 **Done when** staging serves the fork's `dev`, and the smoke checks pass on
 it.
 
-- Push the fork's `dev` to upstream's `staging`:
-  `git push upstream origin/dev:staging`. Git refuses it if it isn't a
-  fast-forward, which would mean upstream's `staging` has something the fork
-  doesn't.
+- Fetch both remotes. Record the full commit ID of the fork's `origin/dev`
+  as the release candidate. Verify that upstream's `staging`, `dev` and
+  `graphs-master` are ancestors of that commit and CI passed for it.
+- Push that commit with `git push upstream <sha>:refs/heads/staging`.
+  Confirm staging deployed the image tagged with that commit ID.
 - After it deploys, check staging by hand and with the smoke run
   from [`roadmaps.md`](roadmaps.md): the landing page loads, each visualiser
   runs an operation, the debugger compiles and steps through an example, and
@@ -194,18 +187,21 @@ it.
 **Done when** production serves the fork's `dev` and the GDB server is gone
 from DevSoc's cluster.
 
-- Freeze the fork's `dev`, upstream's `dev` and `graphs-master`: no merges
-  or pushes to any of them until the push.
-- Check that everything on the fork's `dev` is safe for production: graphs
-  part 1 is done, CRUMBS is hidden, and staging passed in step 3.
-- Merge upstream's `dev` into the fork's `dev` once more, if it moved.
-- Push the fork's `dev` to upstream's `dev`:
-  `git push upstream origin/dev:dev`. Again, git refuses anything but a
-  fast-forward. Then approve the `Production` deploy.
+- Pause merges on the fork's `dev` and upstream's `dev`, `staging` and
+  `graphs-master`. Fetch both remotes again. Confirm the fork's `dev` and
+  upstream's `staging` still point to the tested commit and that it
+  contains upstream's latest `dev` and `graphs-master`. If anything needs
+  integrating, update the fork and repeat step 3.
+- Confirm graphs part 1 is done, CRUMBS is hidden and staging passed.
+  Push the exact commit from step 3 with
+  `git push upstream <sha>:refs/heads/dev`. Approve the `Production` deploy
+  for that commit.
 - Once the new client is live, tell DevSoc's infrastructure team to make the
   deployment changes from step 2.
 - Copy the fork's settings from step 2 to upstream.
-- Check production as staging was checked.
+- Repeat the staging checks on production. Confirm with infrastructure
+  that the old `/dapi` route, Service and Deployment are gone in both
+  environments.
 
 This finishes stage 0 of [`roadmap.md`](roadmap.md).
 
@@ -214,15 +210,13 @@ This finishes stage 0 of [`roadmap.md`](roadmap.md).
 **Done when** new branches and PRs go to `devsoc-unsw/structs.sh`, and the
 fork is archived.
 
-From here every merge into upstream's `dev` deploys production at once. A
-feature that takes several PRs is built on its own parent branch (as
-`graphs` and `visualiser-rewrite` already are) and merges into `dev` only
-when it's finished and tested. Push a branch to `staging` to try it on a
-real deployment first.
+Every merge into upstream's `dev` starts a production deploy that needs
+approval. Build features that take several PRs on their own parent branch
+and merge into `dev` once finished and tested.
 
-- **Branches in progress** (`visualiser-rewrite`, `graphs`, `bombadil`,
-  hash table v2) are pushed to upstream and their open PRs reopened there.
-  They share upstream's history after step 4, so they push as they are.
+- **Branches in progress.** Push any active branches upstream and open
+  replacement PRs there with links to the originals. The graph editor
+  will already be in `dev`.
 - **Remotes.** `origin` becomes upstream in the local clone, and the fork's
   `origin` becomes `fork` until it's archived.
 - **Issues.** GitHub only transfers issues between repos with the same

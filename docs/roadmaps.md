@@ -5,7 +5,7 @@ what comes next, and what it waits on. [`roadmap.md`](roadmap.md) is the
 product plan: the stages from the debugger rewrite to accounts and
 leaderboards. This page is the work list underneath it.
 
-Statuses are as of 17 December 2026. Change this page when a workstream
+Statuses are as of 18 December 2026. Change this page when a workstream
 starts, finishes a checkpoint or changes order.
 
 ## At a glance
@@ -13,21 +13,21 @@ starts, finishes a checkpoint or changes order.
 | Workstream | Plan | Status | Next |
 |---|---|---|---|
 | [Graphs](#graphs) | [`graphs.md`](graphs.md) | Built on upstream's `graphs-master`, open as upstream PR #871, not in the fork | Merge into `graphs` (1a) |
-| [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec steps 0a to 0d merged | 0e (AVL) |
-| [Hash table v2](#hash-table-v2) | [`hash-table-v2.md`](hash-table-v2.md) | Re-insert work on `feat/hash-table-reinsert` | Checkpoint 1 (chaining) |
+| [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec steps 0a to 0e merged | 0f (CRUMBS, #168), then 0g (recordings) |
+| [Hash table v2](#hash-table-v2) | [`hash-table-v2.md`](hash-table-v2.md) | Strategy picker merged into `hash-table-v2` (#157) | 3c (re-insert keys on switch) |
 | [Heap](#heap) | [`heap.md`](heap.md) | v1 merged (#163) | Its follow-ups |
-| [Regression testing](#regression-testing) | This page, and `bombadil-roadmap.md` on `bombadil` | e2e suite in CI. Bombadil's checkpoint 0 on `bombadil` (#160) | Rewrite spec 0e to 0g, screenshot baselines, Bombadil checkpoint 1 |
+| [Regression testing](#regression-testing) | This page, and `bombadil-roadmap.md` on `bombadil` | e2e suite in CI. Bombadil's checkpoint 0 on `bombadil` (#160) | Rewrite spec 0f and 0g, screenshot baselines, Bombadil checkpoint 1 |
 | [Debugger tips](#debugger-tips) | To write: `debugger-tips.md` | Not started | Write the plan |
 | [Call stack view](#call-stack-view) | To write: `call-stack.md` | Not started | Write the plan |
-| [Share links that replay](#share-links-that-replay) | This page | Links hold the values only | Spec the link format |
+| [Share links that replay](#share-links-that-replay) | This page | Links restore the current state | Add a versioned operation history |
 | [Monitoring](#monitoring) | This page | Removed with the GDB debugger | Pyroscope in the game server, Faro in the client |
 | [Dependencies and front-end fixes](#dependencies-and-front-end-fixes) | This page | Not started | Renovate config |
-| [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | Upstream's `dev` is inside the fork's. Graphs, security updates and snapshot PRs are upstream only | Bring upstream's open work into the fork (step 1) |
+| [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | Upstream's `dev` is inside the fork's. Snapshot PRs closed | Integrate graphs and security updates, hide CRUMBS (step 1) |
 
 ## Order
 
 ```
-Now      Upstream's open work into the fork · Graphs part 1 · Rewrite spec 0e to 0g · Bombadil checkpoint 1 · Renovate config
+Now      Upstream's open work into the fork · Graphs part 1 · Rewrite spec 0f and 0g · Bombadil checkpoint 1 · Renovate config
   │
 Soon     The move to the main repo, through staging to production
   │
@@ -52,22 +52,20 @@ What decides the order:
   the first time a program calls a function, and the stack view gives it
   something worth pointing at. The two can be built in either order, but
   they ship better together.
-- **Graphs part 2 waits for part 1**, and uses the heap's Rust engine as
-  Dijkstra's priority queue.
-- **The move waits for the fork to have everything upstream has**, graphs
-  included, so it deletes nobody's work. Work started after the move
-  happens upstream, so the sooner it lands, the fewer branches have to move.
-- **The move waits for graphs part 1.** The graph comes into the fork first
-  and is rebuilt on the fork's UI, because upstream's `dev` deploys
-  production and only work that's safe for production goes there.
+- **Graphs part 2 waits for part 1.** Dijkstra needs a priority queue that
+  keeps a vertex with each distance. The existing Rust heap stores integers.
+- **The move waits for a production-ready fork.** Finish graphs part 1,
+  account for the other upstream work, hide CRUMBS and test the release
+  on staging. New work starts upstream after the move.
 
 ## Graphs
 
 A DevSoc subcom team built a graph visualiser with insert, delete, add edge
-and delete edge on upstream's `graphs-master`. It needs merging into the
-fork, rebuilding on BST's parts with theme tokens, share links and tests.
-After that come weighted and directed edges, BFS and DFS, Dijkstra, and the
-CRUMBS templates that use them, with the algorithms in Rust.
+and delete edge on upstream's `graphs-master`. We own both parts. First
+bring the editor into the fork, keep its circular layout and straight
+edges, and add BST animations, theme tokens, share links and tests. Only
+this part blocks the move. Then add weights and direction, ship BFS and
+DFS together, and follow with Dijkstra and CRUMBS puzzles.
 
 [`graphs.md`](graphs.md) has the plan.
 
@@ -78,9 +76,9 @@ hash table and heap already work, step for step and quirks included. The
 Playwright suite is the spec, and the steps that pin each visualiser's
 behaviour land in `dev` before any code changes.
 
-**Status:** 0a shell (#158), 0b sorting (#159), 0c linked list (#164) and
-0d BST (#165) are merged. 0e AVL, 0f CRUMBS and 0g recordings are next, then
-checkpoint 1 on the `visualiser-rewrite` branch.
+**Status:** 0a shell (#158), 0b sorting (#159), 0c linked list (#164),
+0d BST (#165) and 0e AVL (#167) are merged. Next come 0f CRUMBS (#168)
+and 0g recordings, then checkpoint 1 on the `visualiser-rewrite` branch.
 
 [`visualiser-rewrite.md`](visualiser-rewrite.md) has the plan.
 
@@ -104,7 +102,7 @@ Each layer catches a different kind of break:
 | Layer | Catches | State |
 |---|---|---|
 | Vitest and `cargo test` | Logic: parsers, stores, state machines, Rust algorithms | In CI |
-| Playwright e2e | A behaviour a user sees changing: each operation, playback, sharing, the debugger's every-step and GDB comparisons, CRUMBS | In CI. The rewrite's spec steps 0e to 0g are still to come |
+| Playwright e2e | A behaviour a user sees changing: each operation, playback, sharing, the debugger's every-step and GDB comparisons, CRUMBS | In CI. The rewrite's spec steps 0f and 0g are still to come |
 | Screenshot baselines | A drawing or layout changing: a node in the wrong place, a colour that ignores the theme | Not started |
 | Bombadil | Sequences nobody scripted: a second operation mid-run, odd input, theme switches during playback. It checks rules that hold on every state, such as "no `NaN` coordinates" or "an AVL tree stays balanced" | Checkpoint 0 on `bombadil` |
 | Other browsers and staging | Firefox and Safari differences, and a broken deploy | Not started |
@@ -115,7 +113,7 @@ finds the interleavings a scripted test doesn't try.
 
 Steps:
 
-1. **Finish the rewrite's spec steps** 0e, 0f and 0g. They protect `dev` as
+1. **Finish the rewrite's spec steps** 0f and 0g. They protect `dev` as
    soon as they land.
 2. **Bombadil checkpoint 1**, the visualisers. Its roadmap lists five topics;
    add the heap, which merged after it was written, and the graph once part 1
@@ -126,8 +124,9 @@ Steps:
    one command to update the baselines when a change is meant.
 4. **Firefox and WebKit** for a small set of e2e tests, nightly. Firefox has
    never been tested.
-5. **A smoke run against staging** after each deploy: the landing page loads,
-   a visualiser inserts, hello world compiles, and today's crumb loads.
+5. **Smoke-test staging** after each deploy. Load the landing page, run an
+   operation on each visualiser and step through hello world. Check CRUMBS
+   stays hidden until launch, then check that today's puzzle loads.
 6. **A bundle size limit** in CI. A first visit to the debugger downloads
    about 27 MB of compiler.
 7. **Bombadil checkpoints 2 and 3** (debugger, then CRUMBS), after the
@@ -163,10 +162,11 @@ Tips that appear at the moment they're needed replace it, one at a time.
 
 ## Call stack view
 
-Students asked for a way to watch recursion. The recorder already keeps each
-step's call frames and reads every frame's variables (`recording.ts`,
-`heap.ts`). The panel that would show them, `StackInspector.tsx`, is a
-placeholder.
+Students asked for a way to watch recursion. The recorder tracks live calls
+and uses pointers from across the stack to find heap objects (`heap.ts`).
+Each saved step has the active function, line, depth and local variables
+(`recording.ts`). Showing callers' locals requires recording them too.
+`StackInspector.tsx` is a placeholder.
 
 1. **Spec.** Frames stacked with the innermost on top, each with its
    function, arguments, locals and the line it was called from. A call
@@ -188,18 +188,18 @@ placeholder.
 
 ## Share links that replay
 
-A share link holds a structure's values only, two digits each, so it
-reopens the structure as it stands (`shareLink` in
-`client/src/visualiser/topics.ts`). The link will also carry the operations
-that built it, so opening it replays them. This replaces upstream's
-snapshot PRs (#857 and #860), which stored the history on a server, with no
-backend at all.
+A share link reopens the current structure. In `client/src/visualiser/topics.ts`,
+`shareLink` and `parseSharedInitial` use the topic's encoder and decoder
+when available. Heap links preserve min or max order. Hash table links
+preserve slot positions and tombstones. Other topics currently use two
+digits per value or `empty`. Replay adds the history to the URL, so it
+needs no snapshot server (upstream #857 and #860).
 
-1. **Spec.** The link format: the starting values, then each operation with
-   its arguments, in a versioned segment that every visualiser shares (the
-   visualiser rule allows a shared feature only for every visualiser or
-   none). Old links still open. Limits on the number of operations, checked
-   on decode, as #857 did on its server.
+1. **Format.** Give replay links a distinct version prefix. Store the initial
+   snapshot in the topic's own format, followed by the ordered commands and
+   arguments. For a random start, capture the generated structure. Keep
+   existing links on their current decoders. Bound the decoded size and
+   operation count and validate the whole history before applying it.
 2. **Shorter links.** Compress the segment (for example deflate, then
    base64url). A hash would be shorter still but can't be read back without
    a server storing what it points to, so it's ruled out while there's no
@@ -207,9 +207,10 @@ backend at all.
 3. **Replay.** Opening a link runs the operations through the same
    controller a user's own operations go through, with playback controls, so
    a link can step through how the structure was built.
-4. **Tests.** Vitest round trips for every topic's encoding, including old
-   links and links past the limits, and an e2e test that a copied link
-   replays in a fresh page.
+4. **Tests.** Open existing links and round-trip replay links for every
+   topic. Cover both heap orders, hash tables with tombstones, graphs with
+   isolated vertices and edges, empty structures and over-limit histories.
+   In a fresh page, check the initial state, a step and the final state.
 
 ## Monitoring
 
@@ -244,9 +245,9 @@ game server's.
    public route such as `structs.sh/collect`, which is a request for the
    infrastructure team. Its source map downloads are turned off or limited
    to `structs.sh`, since by default it fetches any URL a browser sends.
-6. **Privacy.** Only timings and error messages are sent, never a user's C
-   code, input or program output. An e2e test checks what a debugger session
-   sends, and a page on the site says what's collected.
+6. **Privacy.** Send only approved timing fields and error codes. Exclude
+   raw diagnostics, URLs, C code, input and program output. Check the
+   outgoing payload in an e2e test and explain collection on the site.
 7. **Profiling, only if the timings can't explain something.** The browser's
    [JS Self-Profiling API](https://developer.mozilla.org/en-US/docs/Web/API/JS_Self-Profiling_API)
    works in Chromium only, needs nginx to send
@@ -289,10 +290,11 @@ too.
 
 All work since September is in the fork, `gyoumi/structs.sh`. The move pushes
 the fork's `dev` to upstream as a fast-forward, staging first and then
-production, then moves new work, open branches and issues upstream. It starts by bringing in
-everything upstream has that the fork doesn't: the graph visualiser (upstream
-PR #871, rebuilt in the fork before the move), and eight security updates. The linked list snapshot PRs (upstream #857
-and #860) were closed in favour of share links that replay. Production then serves the wasm debugger, which finishes stage 0 of
+production, then moves new work, open branches and issues upstream. First,
+rebuild the graph visualiser (upstream #871) in the fork and bring in eight
+security updates. The linked list snapshot PRs (upstream #857 and #860)
+were closed in favour of share links that replay. Serving the wasm debugger
+in production and removing the GDB server finishes stage 0 of
 [`roadmap.md`](roadmap.md).
 
 [`move-to-upstream.md`](move-to-upstream.md) has the plan.

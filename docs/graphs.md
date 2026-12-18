@@ -11,11 +11,18 @@ This is the plan for graphs in `structs.sh`, in two parts:
    Dijkstra, each running in Rust as a step log, as the hash table and heap
    do. Then the Structs CRUMBS templates that need them.
 
-Graphs are step 1 to 4 of the visualiser track in
+Graphs are steps 1 to 4 of the visualiser track in
 [`roadmap.md`](roadmap.md), and the graph templates are listed in
 [`puzzle-ideas.md`](puzzle-ideas.md).
 
-None of the decisions below are final. Change this document when they change.
+## Decisions made on 18 December 2026
+
+- We own both parts, from integrating the subcom's work through the
+  algorithms and puzzles. Of the graph work, only part 1 blocks the move.
+- Keep #871's deterministic circular layout and straight undirected edges
+  for v1. Reuse the BST nodes and animations.
+- Ship BFS and DFS together, then Dijkstra. A student can run both
+  traversals on the same graph and compare the queue with the stack.
 
 ## Where things stand
 
@@ -34,8 +41,8 @@ devsoc-unsw/structs.sh#871 into upstream's `dev`. Most of it is the
 | `util/codeSnippets.ts` | The C code for each operation |
 | `ARCHITECTURE.md` | The team's notes on how the classes connect |
 
-The four operations, save and load work on that branch. What stands
-between it and `dev`:
+The branch implements the four operations, save and load. Several things
+still need checking before it reaches `dev`.
 
 - **It draws with parts of its own.** `GraphicalGraphNode` draws circles and
   labels that BST's `GraphicalBSTNode` already draws. `.claude/rules/visualisers.md`
@@ -54,22 +61,25 @@ between it and `dev`:
   and `load` through them yet.
 - **It registers through files `dev` has replaced.** It adds the topic to
   `components/Topics/TopicCard.tsx`, which `dev` no longer has. On `dev` a
-  topic appears through the `DataStructure` enum, the factory and the landing
-  page's structure picker.
+  topic appears through the `DataStructure` enum, the factory, the topic
+  registry and the landing page's structure picker.
+- **The C snippets assume consecutive vertex numbers.** The model allows
+  labels such as 5, 6 and 7. For that graph the deletion loop visits 0, 1
+  and 2, missing every actual neighbour.
 - **Its comments explain the code.** `dev`'s CI reports new comments in the
   visualiser code, and the comment-only edits it makes to the linked list's
   files can be dropped.
 
 ## Branches
 
-- `graphs` is the parent branch, cut from `dev`. Every part 1 PR targets it,
-  following `ship-a-step`.
-- The first PR merges `upstream/graphs-master` into `graphs`, so the
-  subcom's commits keep their authors. Copying the files in would lose that.
-  #871 doesn't merge into upstream's `dev`: the graph goes to production with
-  the fork, after part 1 ([`move-to-upstream.md`](move-to-upstream.md), 1a).
-- After that merge, the subcom works on `graphs` rather than
-  `graphs-master`.
+- Cut `graphs` from the fork's `dev`. Part 1 PRs target `graphs`.
+- Preserve the original commits at **both** merges. Merge
+  `upstream/graphs-master` into `graphs` with a merge commit. Squashing
+  the import would lose the ancestry even if the final PR used a merge commit.
+  The graph goes to production with the fork after part 1
+  ([`move-to-upstream.md`](move-to-upstream.md), 1a).
+- Continue integration on `graphs`. If `graphs-master` changes, bring in
+  the new commits before finishing part 1.
 - Merge `dev` into `graphs` regularly. The visualiser rewrite and hash table
   v2 also edit `step_log_wire.rs` and the shared shell.
 - `graphs` merges into `dev` at the end of part 1, with a merge commit so
@@ -77,24 +87,23 @@ between it and `dev`:
   The fork's `dev` goes to production at the move. Pushes to `graphs` don't
   deploy.
 - Each part 2 checkpoint gets its own parent branch from `dev`
-  (`graphs-weights`, `graphs-bfs`, `graphs-dijkstra`), merged into `dev` when
+  (`graphs-weights`, `graphs-traversals`, `graphs-dijkstra`), merged into `dev` when
   the checkpoint is done.
 - A change to the `crumbs` crate's public API needs a matching PR in snitch,
   which pins the crate by git rev.
 
 ## How progress is measured
 
-- **Vitest** for `Graph.ts`, the layout maths, share-link encoding, and the
-  visualiser driven through `VisualiserController` before it has a route, as
-  the heap's checkpoint 2 was.
+- **Vitest** for `Graph.ts`, the layout maths, share-link encoding and
+  operations driven through `VisualiserController`.
 - **`cargo test`** in `game-server/crumbs/tests/` for every Rust algorithm in
   part 2.
 - **Playwright** in `e2e/tests/graphs.spec.ts`, through the page objects in
   `e2e/support/`.
 - **Screenshots** next to the BST visualiser at the same speed and theme,
   shown to the user.
-- Tests come from a different agent from the code, and every assertion says
-  the input, the behaviour and the expected value.
+- Write each failing test first and check the reason it fails. Every
+  assertion gives the input, the behaviour and the expected value.
 
 ## Part 1: get it merged
 
@@ -115,13 +124,19 @@ the fork's shell, and `pnpm run tsc`, `pnpm run lint` and `pnpm test` pass in
 
 #### 1a. Merge and register
 
-- Merge `upstream/graphs-master` into `graphs`. A trial merge against the
-  fork's `dev` on 17 December conflicts in six files: `.gitignore`,
+- Merge `upstream/graphs-master` into `graphs`. A trial merge of `0f933fa0`
+  with the fork's `dev` (`4f7489ff`) found six conflicts in `.gitignore`,
   `TopicCard.tsx` (deleted on `dev`), `GraphicalDataStructureFactory.ts`,
   `typedefs.ts`, and the linked list's `LinkedListAnimationProducer.ts` and
   `util/constants.ts`.
-- Resolve `TopicCard.tsx` by registering the topic the way the heap does:
-  `DataStructure.GRAPHS`, the factory, and a drawing in the structure picker.
+- Keep `TopicCard.tsx` deleted. Register `DataStructure.GRAPHS`, the
+  factory entry, the slug and operations in `visualiser/topics.ts`, and a
+  drawing in the structure picker.
+- Give the two edge inputs distinct accessible labels such as "Vertex A"
+  and "Vertex B". The shared keypad currently labels both "Value". Keep
+  labels and input limits consistent across the keypad, typing and loading.
+- Update the C snippets to use the actual vertex labels and neighbours.
+  Keep the highlighted lines in sync with the operations.
 - Drop the comment-only edits to the linked list files and the comments
   that explain the graph's own code.
 - Replace the hex colours with `canvasTheme` tokens. `#000000`, `#EBE8F4`
@@ -156,7 +171,7 @@ of the graph next to the BST visualiser have been looked at and agreed.
 
 **Status:** not started.
 
-#### 2a. Agree the parts
+#### 2a. Drawing and animation
 
 Every drawn element and every motion, and where it comes from:
 
@@ -167,24 +182,22 @@ Every drawn element and every motion, and where it comes from:
 | A vertex disappearing | `BSTAnimationProducer.freeNode` |
 | Vertices moving to the new circle after an insert or delete | `BSTAnimationProducer.updateNode` (400 ms) |
 | A vertex highlighted, and unhighlighted | `highlightNode` (500 ms fade) and `unhighlightNode` |
-| An edge | An SVG line styled with `lineStyle` and `strokeWidth`, on `getEdgePath`'s trimmed path |
+| An edge | An SVG line with `lineStyle` and `strokeWidth`. Let `getPointerStartEndCoordinates` trim both ends at the rim when there is no arrowhead |
 | An edge appearing and disappearing | `BSTAnimationProducer.showLine` and `hideLine` |
-| An edge highlighted | `BSTAnimationProducer.highlightLine` |
+| An edge highlighted and reset | `BSTAnimationProducer.highlightLine` and `unhighlightLine` |
 | Colours | `canvasTheme` tokens only |
 | The page | `Stage`, `Transport`, `Operations`, `DataActions`, `ZoomControls` and `CodePanel` as they are. The narration line names the operation ("Add edge 2 4") |
 
-Two parts are new, because no visualiser has anything like them. Each needs
-the user's agreement before 2b:
+Two aspects of the drawing come from #871.
 
 - **The circular layout** (`circularPositions`). Trees place nodes by depth,
   lists and arrays in a row. Nothing places nodes on a circle. The radius
-  depends only on the vertex count, so adding an edge moves nothing and
-  replays look the same every time.
+  depends only on the vertex count. Place vertices in ascending label order
+  so adding an edge moves nothing and replays look the same every time.
 - **An edge between any two vertices.** BST's lines always join a parent to
   a child and end in an arrowhead. A graph edge joins any pair and, while
-  graphs are undirected, has no arrowhead. `highlightLine` takes an arrow
-  marker today, so it needs a small change to make the marker optional,
-  which leaves BST and AVL as they are.
+  graphs are undirected, has no arrowhead. Make the marker optional when
+  highlighting and resetting lines. Test that BST and AVL keep their arrows.
 
 #### 2b. Rebuild `GraphicalGraph` on the agreed parts
 
@@ -197,16 +210,19 @@ heap's 2c does.
 
 - Vitest for the branch's `data` and `load`: a graph round-trips with its
   edges, and `load` ignores data it can't read without throwing.
-- Copy link and reload keep the graph, edges included, through the fork's
-  URL share links.
+- Give graphs a topic-specific share format. Copy link and reload must
+  preserve empty graphs, isolated vertices, nonconsecutive labels and edge
+  pairs. Check malformed counts, missing endpoints and incomplete pairs.
+  Keep these links readable when weights, direction and replay arrive.
+  Part 1 only needs a snapshot.
 - `snapshotState` and `restoreState` keep the graph across theme changes
   and resizes, as the other visualisers do.
 - New makes a random connected graph each time, which the tests check.
 
 #### 2d. Tidy
 
-Run the `no-comments` skill on the graph folder, check every test still
-explains its failures, and check the files are under the size limits.
+Remove redundant comments, check every test still explains its failures,
+and check the files are under the size limits.
 
 ### 3. It's in the app
 
@@ -221,6 +237,9 @@ The behaviours `tree-operations.spec.ts` checks for BSTs, for graphs:
 
 - Each operation, including refused ones: a duplicate edge, an edge to a
   missing vertex, a self-loop.
+- Connect 5 to 6 and 6 to 7. Delete 6. Check that both edges disappear
+  during the highlighted removal loop and only vertices 5 and 7 remain.
+  Rewind to restore both edges. Check the two input labels by name.
 - Copy link opens the same graph, edges included.
 - Theme switching keeps the drawing.
 - Playback: rewind, step and scrub through a delete that removes edges.
@@ -284,6 +303,9 @@ directed edges, and screenshots are agreed.
 - A `graph` module in `crumbs` with BFS and DFS from a chosen vertex, each
   producing a step log: visit, enqueue or push, dequeue or pop, and each edge
   looked at.
+- Use the same start vertex and playback controls for both traversals.
+  With edges 1-2, 1-3 and 2-4, start at 1. BFS visits 1, 2, 3, 4 and
+  DFS visits 1, 2, 4, 3. Leave an isolated vertex 5 unvisited in both.
 - The queue or stack is drawn under the graph with sorting's
   `GraphicalSortsElement` boxes and pointer, as the heap draws its array.
 - Visited vertices use `highlightNode`. Tree edges use `highlightLine`.
@@ -295,7 +317,10 @@ spec covers both.
 
 ### 6. Dijkstra
 
-- Dijkstra in `crumbs`, using the heap's Rust engine as its priority queue.
+- Use non-negative weights. The heap in `crumbs` currently stores integer
+  keys. Reuse its sift logic for entries ordered by distance, then vertex
+  number. A shorter path must update the priority or cause the old entry
+  to be skipped when popped. Test both equal distances and improvements.
 - The queue is drawn with the heap's array view, and the distance to each
   vertex as a row of sorting's boxes.
 - Each relaxation highlights the edge, and each improved distance updates
@@ -311,12 +336,6 @@ From [`puzzle-ideas.md`](puzzle-ideas.md), in order: "Dijkstra changes its
 mind", "Fool BFS", then the BFS templates (layer sizes, long queue). Each
 template is brute-forced at small sizes and has a panel for the counts it
 scores, as the launch templates do.
-
-## Open questions
-
-1. Is the subcom team taking part 2, or part 1 as well?
-2. Are the circular layout and the graph edge agreed as new parts (2a)?
-3. Does DFS come with BFS in checkpoint 5, or after Dijkstra?
 
 ## Follow-ups
 
