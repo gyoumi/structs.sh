@@ -22,71 +22,26 @@ Graphs are steps 1 to 4 of the visualiser track in
 - Keep #871's deterministic circular layout and straight undirected edges
   for v1. Reuse the BST nodes and animations. Edit the graph through the
   Operations panel. Direct editing on the canvas comes later.
+- Preserve the original generator, vertex labels and animation steps.
+  Disable Insert vertex at 20 vertices. Keep edge edits available.
 - Ship BFS and DFS together, then Dijkstra. A student can run both
   traversals on the same graph and compare the queue with the stack.
 
 ## Where things stand
 
-`graphs-master` branched from upstream before any of this fork's work, at
-`68b98a9e`. It adds about 1,000 lines over 20 files, and is open as
-devsoc-unsw/structs.sh#871 into upstream's `dev`. Most of it is the
-`graph-visualiser/` folder:
-
-| File | What it does |
-|---|---|
-| `data-structure/Graph.ts` | The graph and its rules: no self-loops, no duplicate edges, deleting a vertex deletes its edges. No drawing code |
-| `data-structure/GraphicalGraph.ts` | The four operations. Each asks `Graph` whether it's allowed, then records the animation. Also `data` and `load`, which save the graph as `[vertex count, ...vertices, ...edge pairs]`, and New, which makes a random connected graph |
-| `data-structure/GraphicalGraphNode.ts` | One vertex: a circle and its number |
-| `animation-producer/` | A shared `GraphAnimationProducer` and one producer per operation |
-| `util/util.ts` | `circularPositions` (vertices evenly spaced on a circle whose radius grows with the vertex count) and `getEdgePath` (a line between two vertices, trimmed at both rims) |
-| `util/codeSnippets.ts` | The C code for each operation |
-| `ARCHITECTURE.md` | The team's notes on how the classes connect |
-
-The branch implements the four operations, save and load. Several things
-still need checking before it reaches `dev`.
-
-- **It draws with parts of its own.** `GraphicalGraphNode` draws circles and
-  labels that BST's `GraphicalBSTNode` already draws. `.claude/rules/visualisers.md`
-  doesn't allow that.
-- **Its colours are hex values** (`#EBE8F4`, `#000000`, `#39AF8E`,
-  `#F84F79`) in `util/constants.ts`. `dev`'s lint rejects hex in TypeScript,
-  and the drawing won't follow dark mode.
-- **It borrows the linked list's constants.** `util/constants.ts` re-exports
-  `shapeAttributes`, `textAttributes` and `pathAttributes` from the linked
-  list, so a change there moves the graph.
-- **It has no tests.** Upstream's client has no test runner. The fork has Vitest and
-  Playwright, and every behaviour needs a test (`.claude/rules/testing.md`).
-- **Its save format hasn't met the fork's share links.** The fork puts a
-  structure's data in the URL, and keeps it across theme changes with
-  `snapshotState` and `restoreState`. Nobody has checked the graph's `data`
-  and `load` through them yet.
-- **It registers through files `dev` has replaced.** It adds the topic to
-  `components/Topics/TopicCard.tsx`, which `dev` no longer has. On `dev` a
-  topic appears through the `DataStructure` enum, the factory, the topic
-  registry and the landing page's structure picker.
-- **The C snippets assume consecutive vertex numbers.** The model allows
-  labels such as 5, 6 and 7. For that graph the deletion loop visits 0, 1
-  and 2, missing every actual neighbour.
-- **Its comments explain the code.** `dev`'s CI reports new comments in the
-  visualiser code, and the comment-only edits it makes to the linked list's
-  files can be dropped.
+The editor branch includes [upstream #871](https://github.com/devsoc-unsw/structs.sh/pull/871)
+at `0f933fa0` as a merge parent. The [drawing notes](../client/src/visualiser-src/graph-visualiser/ARCHITECTURE.md)
+describe the port. The graph model, generator and circular layout come
+from the DevSoc team. The fork provides the controls, drawing primitives,
+theme, playback and share links.
 
 ## Branches
 
-- Cut `graphs` from the fork's `dev`. Part 1 PRs target `graphs`.
-- Preserve the original commits at **both** merges. Merge
-  `upstream/graphs-master` into `graphs` with a merge commit. Squashing
-  the import would lose the ancestry even if the final PR used a merge commit.
-  The graph goes to production with the fork after part 1
-  ([`move-to-upstream.md`](move-to-upstream.md), 1a).
-- Continue integration on `graphs`. If `graphs-master` changes, bring in
-  the new commits before finishing part 1.
-- Merge `dev` into `graphs` regularly. The visualiser rewrite and hash table
-  v2 also edit `step_log_wire.rs` and the shared shell.
-- `graphs` merges into `dev` at the end of part 1, with a merge commit so
-  the subcom's commits reach `dev`, and only once it's safe for production.
-  The fork's `dev` goes to production at the move. Pushes to `graphs` don't
-  deploy.
+- [PR #169](https://github.com/gyoumi/structs.sh/pull/169) landed on
+  `graphs` by fast-forward to `e321b4c1`. The import merge `1c77947d`
+  preserves the DevSoc team's original commits.
+- Keep that history when promoting `graphs` to the fork's `dev`. Follow
+  the [ancestry checks](move-to-upstream.md#1a-graphs) before staging.
 - Each part 2 checkpoint gets its own parent branch from `dev`
   (`graphs-weights`, `graphs-traversals`, `graphs-dijkstra`), merged into `dev` when
   the checkpoint is done.
@@ -99,14 +54,18 @@ still need checking before it reaches `dev`.
   operations driven through `VisualiserController`.
 - **`cargo test`** in `game-server/crumbs/tests/` for every Rust algorithm in
   part 2.
-- **Playwright** in `e2e/tests/graphs.spec.ts`, through the page objects in
-  `e2e/support/`.
+- **Playwright** in [the normal suite](../e2e/README.md#graph-editor-baseline).
+  Keep the examples from the original UI and the selectors in `e2e/support/`.
 - **Screenshots** next to the BST visualiser at the same speed and theme,
   shown to the user.
 - Write each failing test first and check the reason it fails. Every
   assertion gives the input, the behaviour and the expected value.
 
 ## Part 1: get it merged
+
+The [graph editor and staging plan](graph-staging.md) covers four
+areas of the editor PR. It includes the screen layout, a worked example for visual
+review and the release checks for the new homepage and browser debugger.
 
 ```
 1. It's in the fork ──► 2. It looks like the others ──► 3. It's in the app ──► Goal: into dev
@@ -121,7 +80,7 @@ CI check green, and `Graph.ts` is covered by unit tests.
 the fork's shell, and `pnpm run tsc`, `pnpm run lint` and `pnpm test` pass in
 `client/`.
 
-**Status:** not started.
+The editor passed all 11 checks on the original integration PR.
 
 #### 1a. Merge and register
 
@@ -130,11 +89,11 @@ the fork's shell, and `pnpm run tsc`, `pnpm run lint` and `pnpm test` pass in
   `TopicCard.tsx` (deleted on `dev`), `GraphicalDataStructureFactory.ts`,
   `typedefs.ts`, and the linked list's `LinkedListAnimationProducer.ts` and
   `util/constants.ts`.
-- Keep `TopicCard.tsx` deleted. Register `DataStructure.GRAPHS`, the
+- Keep `TopicCard.tsx` deleted. Register `DataStructure.GRAPH`, the
   factory entry, the slug and operations in `visualiser/topics.ts`, and a
   drawing in the structure picker.
 - Give the two edge inputs distinct accessible labels such as "Vertex A"
-  and "Vertex B". The shared keypad currently labels both "Value". Keep
+  and "Vertex B". Keep
   labels and input limits consistent across the keypad, typing and loading.
 - Update the C snippets to use the actual vertex labels and neighbours.
   Keep the highlighted lines in sync with the operations.
@@ -170,7 +129,8 @@ keeps itself in share links.
 **Done when** the Vitest suite for `GraphicalGraph` passes, and screenshots
 of the graph next to the BST visualiser have been looked at and agreed.
 
-**Status:** not started.
+The port uses the shared drawing and playback code. Check both themes
+against BST before merging.
 
 #### 2a. Drawing and animation
 
@@ -178,8 +138,8 @@ Every drawn element and every motion, and where it comes from:
 
 | Element or motion | Part |
 |---|---|
-| A vertex | `GraphicalBSTNode.from(key)`, sized by `nodeDiameter` and styled by `nodeStyle` and `textStyle` |
-| A vertex appearing | `BSTInsertAnimationProducer.createNode` |
+| A vertex | `GraphicalBSTNode.vertex(key)`, sized by `nodeDiameter` and styled by `nodeStyle` and `textStyle` |
+| A vertex appearing | `BSTAnimationProducer.createNode` |
 | A vertex disappearing | `BSTAnimationProducer.freeNode` |
 | Vertices moving to the new circle after an insert or delete | `BSTAnimationProducer.updateNode` (400 ms) |
 | A vertex highlighted, and unhighlighted | `highlightNode` (500 ms fade) and `unhighlightNode` |
@@ -187,7 +147,7 @@ Every drawn element and every motion, and where it comes from:
 | An edge appearing and disappearing | `BSTAnimationProducer.showLine` and `hideLine` |
 | An edge highlighted and reset | `BSTAnimationProducer.highlightLine` and `unhighlightLine` |
 | Colours | `canvasTheme` tokens only |
-| The page | `Stage`, `Transport`, `Operations`, `DataActions`, `ZoomControls` and `CodePanel` as they are. The narration line names the operation ("Add edge 2 4") |
+| The page | `Stage`, `Transport`, `Operations`, `DataActions`, `ZoomControls` and `CodePanel`. The narration line names the operation ("Add edge 2, 4") |
 
 Two aspects of the drawing come from #871.
 
@@ -218,7 +178,9 @@ heap's 2c does.
   Open the finished graph directly. Part 1 needs only the snapshot.
 - `snapshotState` and `restoreState` keep the graph across theme changes
   and resizes, as the other visualisers do.
-- New makes a random connected graph each time, which the tests check.
+- Keep #871's New command. It draws 8 to 12 labels, drops duplicates,
+  builds a random spanning tree and may add more edges. Check connectivity
+  without requiring a particular cycle count or retrying duplicate draws.
 
 #### 2d. Tidy
 
@@ -230,7 +192,8 @@ and check the files are under the size limits.
 **Done when** every behaviour in `e2e/tests/graphs.spec.ts` passes in CI, and
 desktop and `390px` phone screenshots in both themes have been checked.
 
-**Status:** not started.
+The [Playwright scenarios](../e2e/tests/graphs.spec.ts) now run with the
+other visualisers, including the 20-vertex limit and the phone layout.
 
 #### 3a. e2e spec
 
@@ -239,25 +202,20 @@ The behaviours `tree-operations.spec.ts` checks for BSTs, for graphs:
 - Each operation, including refused ones: a duplicate edge, an edge to a
   missing vertex, a self-loop.
 - Connect 5 to 6 and 6 to 7. Delete 6. Check that both edges disappear
-  during the highlighted removal loop and only vertices 5 and 7 remain.
+  together during the highlighted removal loop and only vertices 5 and 7 remain.
   Rewind to restore both edges, then play to the end again. Check the
   two input labels by name.
 - Copy a link after deleting 6. Open it in a fresh page and check that
   only 5 and 7 appear, with no edges and no deletion playing.
 - Theme switching keeps the drawing.
+- Insert vertex disables at 20 and becomes available after a deletion.
+  Check that editing an edge still works at capacity.
 - Playback: rewind, step and scrub through a delete that removes edges.
 - Phone layout.
 
-Selectors go in `e2e/support/visualiser-page.ts`, not in the spec.
+Keep selectors in `e2e/support/` and reuse `VisualiserPage` in the new shell.
 
-#### 3b. Bombadil properties
-
-If `bombadil` has merged into `dev`, add the graph to its visualiser
-checkpoint. Once a run settles, every drawn edge joins two drawn vertices,
-the drawn vertex count matches the model, and no coordinate is `NaN`.
-Otherwise this moves to the Bombadil roadmap.
-
-#### 3c. Visual pass and tidy
+#### 3b. Visual pass and tidy
 
 Screenshots next to BST at the same speed and theme, and a 20-vertex graph
 zoomed out, shown to the user.
@@ -342,6 +300,12 @@ scores, as the launch templates do.
 
 ## Follow-ups
 
+- After the current Bombadil work is complete, add graph properties.
+  Once a run settles, every drawn edge joins two drawn vertices, the
+  vertex count matches the model and every coordinate is finite.
+- Revisit adjacency lists and matrices alongside BFS, DFS and Dijkstra.
+  A student could follow the neighbours each algorithm considers and
+  see how weights change the representation.
 - Let users drag vertices to reposition them and click or tap two vertices
   to add an edge. Keep the Operations panel available for keyboard users.
 - Prim and Kruskal, once union-find is in (step 6 of the visualiser track).

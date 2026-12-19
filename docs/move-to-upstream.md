@@ -73,14 +73,23 @@ fork, superseded, or closed by its author, and the table above says which.
 the fork's parts and UI before anyone uses it in production. #871 isn't
 merged into upstream's `dev` as it is.
 
-- We own integration and the later algorithms. Merge `upstream/graphs-master`
-  into the fork's `graphs` branch, then rebuild and test the editor there
-  ([`graphs.md`](graphs.md), part 1). Merge any later changes from
-  `graphs-master` before finishing the editor.
-- Use merge commits for the initial import and for the final PR from
-  `graphs` into the fork's `dev`. Allow merge commits where needed for
-  these two merges, then restore the fork's squash policy. Verify the
-  latest #871 commit is an ancestor of the fork's `dev`.
+- [PR #169](https://github.com/gyoumi/structs.sh/pull/169) brought the
+  editor into `graphs`. The fork disables merge commits in GitHub's PR
+  menu. A fast-forward preserved the original import merge `1c77947d`.
+- Before landing the reviewed PR from `graphs` into the fork's `dev`,
+  fetch both tips and the latest upstream `graphs-master`. Check that
+  the reviewed head contains both `dev` and `graphs-master`. If either
+  has moved ahead, integrate the changes on `graphs` and rerun checks.
+- Preserve the import merge. A fast-forward works when branch rules
+  permit it. Squashing or rebasing loses the original ancestry.
+  After landing, run these checks from the fork. The last command
+  must exit successfully.
+
+  ```sh
+  git fetch origin dev
+  git fetch https://github.com/devsoc-unsw/structs.sh.git refs/pull/871/head
+  git merge-base --is-ancestor FETCH_HEAD origin/dev
+  ```
 - After step 4, check whether GitHub marked #871 as merged. If it remains
   open, confirm its latest head (`0f933fa0` as of 18 December) is in
   upstream's `dev` before closing it with a link to the integration commit.
@@ -116,12 +125,18 @@ merged into `dev` across many PRs, and the hash table and heap run on the
 same `crumbs` engine, so a branch would mean reverting all of that and
 conflicts every time `dev` moves.
 
-**Recommendation:** a build setting that leaves out the `/crumbs` route and
-the landing page's CRUMBS entries (`HeroSection.tsx` and
-`StructurePicker.tsx`). The Deploy workflow builds with it off, and local
-builds and CI build with it on, so the CRUMBS e2e tests keep running. An
-e2e test checks the landing page has no CRUMBS entry when it's off. When
-the game server deploys, the Deploy workflow turns it on.
+**Recommendation.** Pass a build setting from the Deploy workflow through
+`client/Dockerfile.prod` to the client build. With CRUMBS disabled, omit
+the route in `App.tsx`, both links in `HeroSection.tsx`, the destination
+in `StructurePicker.tsx` and the link in `VisualiserHeader.tsx`. Initialise
+the picker and its fallback from the first visible destination. Keep the
+shared wasm engine in the image.
+
+Run the game tests with CRUMBS enabled. Also test the release build with
+it disabled. A fresh landing page must show a working selection, the
+header must still reach the debugger, and a direct visit to `/crumbs`
+must not open the game. Switch it on for deployment once the infrastructure
+is ready.
 
 #### 1e. Close the rest
 
@@ -175,10 +190,10 @@ it.
   `graphs-master` are ancestors of that commit and CI passed for it.
 - Push that commit with `git push upstream <sha>:refs/heads/staging`.
   Confirm staging deployed the image tagged with that commit ID.
-- After it deploys, check staging by hand and with the smoke run
-  from [`roadmaps.md`](roadmaps.md): the landing page loads, each visualiser
-  runs an operation, the debugger compiles and steps through an example, and
-  CRUMBS is hidden (1d).
+- Run the [combined staging walkthrough](graph-staging.md#ship-the-ui-graph-editor-and-browser-debugger-together)
+  and the [smoke tests](roadmaps.md#regression-testing). Verify the new
+  homepage, graph editing and sharing, all other visualisers, the browser
+  debugger and the hidden game (1d).
 - Try the debugger on a first visit with an empty cache, to see how long the
   27 MB compiler takes through Cloudflare.
 
