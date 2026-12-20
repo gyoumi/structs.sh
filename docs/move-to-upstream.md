@@ -1,13 +1,13 @@
 # Moving to the main repo
 
-All work on `structs.sh` since September happens in the fork,
-`gyoumi/structs.sh`. This plan moves it back to the main repo,
+The new UI, graph editor and browser debugger are in the fork,
+`gyoumi/structs.sh`. This plan moves them back to the main repo,
 `devsoc-unsw/structs.sh`: the fork's `dev` becomes upstream's `dev`,
 production serves it, and new work is planned, reviewed and merged upstream.
 
-Before anything moves, the fork holds everything upstream has. Otherwise
-the move would delete other people's work, such as the subcom's graph
-visualiser.
+Before staging, check which upstream changes the fork includes, which it
+supersedes and which should stay on their own branches. A fast-forward
+of `staging` or `dev` leaves the other branches in place.
 
 Everything that reaches upstream's `dev` has to be safe for production,
 because a push there deploys it. That covers the fork's `dev` on the day it
@@ -18,19 +18,20 @@ None of the decisions below are final. Change this document when they change.
 
 ## Where things stand
 
-As of 17 December 2026:
+On 20 December 2026, the fork's `dev` at `83131ab6` contained upstream's
+`dev` (`68b98a9e`), `staging` (`220cb888`) and `graphs-master` (`0f933fa0`).
+That commit was 104 commits ahead of upstream's `dev` and changed 841 files.
+Repeat the ancestry checks before deployment.
 
-- **Upstream's `dev` and `staging` are both inside the fork's `dev`.** The
-  fork branched at `68b98a9e` and has added 50 commits since. Upstream's
-  `dev` hasn't moved in that time.
-- **The fork's `dev` differs from upstream's in 805 files**, with about
-  110,000 lines added and 25,000 removed. It deletes the GDB debugger and
+The move also depends on the following settings and services, last
+checked on 20 December.
+
+- **The fork changes what gets deployed.** It deletes the GDB debugger and
   Grafana, swaps npm for pnpm, and adds the wasm debugger, Structs CRUMBS,
   the hash table, the heap, Rust crates, Playwright, Vitest, CI checks and
   agent config.
-- **One person has full control of upstream**, the same person who runs the
-  fork, so no one else has to agree to or merge any step. The `gyoumi`
-  account that runs the fork's `gh` and git has admin rights upstream.
+- **`gyoumi` can push to both repos** and has admin rights on both.
+  A separate reviewer must approve the production deployment.
 - **Upstream's one ruleset blocks force-pushes to `dev` and deleting it.**
   It doesn't require PRs or checks, so a fast-forward push to `dev` is
   allowed.
@@ -50,11 +51,13 @@ in this plan refer to upstream.
 | #871 `graphs-master` | The subcom's graph visualiser | In the fork's `dev` (1a). Check it on staging with the debugger |
 | #862 Vite 8.1.7, #855 react-router-dom 6.30.6, #820 axios 1.20.0, #823 ws 8.23.0, #825 uuid 11.1.1 | Client security updates | Matched in the fork's `pnpm-lock.yaml` |
 | #864 certifi 2026.10.18, #865 urllib3 2.8.0, #866 wcmatch 11.2 | Security updates to the docs site's Python packages | Matched in the fork's `docs/uv.lock` |
-| Renovate's radix-ui, pigment-css, eslint and svg.js updates | Minor updates against upstream's `package-lock.json`, which the fork deleted | Left to the fork's Renovate config (see [`roadmaps.md`](roadmaps.md)) |
+| #837, #838, #839, #841, #842, #850, #851, #852 | ESLint, Radix UI and SVG.js updates confined to `client/package-lock.json` | The fork uses pnpm. Reassess these versions during the [Renovate changes](roadmaps.md#dependencies-and-front-end-fixes) |
+| #826, #827 | Both request Pigment CSS `^0.0.31` in `client/package.json` | Keep open until the fork covers both updates or maintainers defer them. The [current rules](../renovate.json) skip both packages |
 | #857, #860 `feat-record-visual-*` | Linked list snapshots with their operation history, stored by a new Node server in Postgres. About 8,900 lines | Closed on 17 December. Keep snapshot links and defer replay (step 1c) |
-| #845 `808-create-notification-hook` | A notification hook for `CreateLink.tsx` and `Saving.tsx` | Neither file exists in the fork. Ask the author to close it |
-| #722 draft tree visualisation, #688 draft socket IPC | Both are for the GDB debugger | The fork deleted the GDB debugger. Ask the authors to close them |
-| Branches with no PR (`vite_6`, `setup_zac`, `735-implement-avl-tree-deletion---part-1` and others) | Old work | Check each with its author, then delete it |
+| [#845](https://github.com/devsoc-unsw/structs.sh/pull/845) | Shared notifications for two retired components | Superseded by inline feedback in the new UI |
+| [#688](https://github.com/devsoc-unsw/structs.sh/pull/688) | Socket IPC for the GDB server removed from the fork | Superseded by the browser debugger. Upstream still runs GDB pending step 4 |
+| [#722](https://github.com/devsoc-unsw/structs.sh/pull/722) | Draft client controls for binary tree annotations | Preserve for a browser debugger follow-up |
+| 16 other development branches without an open PR | Four tips already in `dev`, twelve with separate history | See [the branch inventory](#1e-review-the-remaining-work) |
 
 ## Steps
 
@@ -64,8 +67,9 @@ in this plan refer to upstream.
 
 ### 1. The fork has everything
 
-**Done when** every upstream branch with open work is merged into the
-fork, superseded, or closed by its author, and the table above says which.
+**Done when** the inventory accounts for every upstream branch and the
+fork includes all work needed for the release. Keep deferred work on its
+own branches. Maintainers can close superseded PRs separately.
 
 #### 1a. Graphs
 
@@ -122,7 +126,10 @@ merged into `dev` across many PRs, and the hash table and heap run on the
 same `crumbs` engine, so a branch would mean reverting all of that and
 conflicts every time `dev` moves.
 
-Deploy passes `VITE_CRUMBS_ENABLED=false` to `client/Dockerfile.prod`.
+[PR #172](https://github.com/gyoumi/structs.sh/pull/172) merged into the
+fork at `83131ab6`. All 12 checks passed on its head, including the
+release image and full game stack. The fork's Deploy workflow passes
+`VITE_CRUMBS_ENABLED=false` to `client/Dockerfile.prod`.
 The image also defaults to false when built directly. The landing page
 starts on Linked Lists, the game links disappear and `/crumbs` shows the
 missing page. Hash tables and heaps still use the shared wasm engine.
@@ -135,58 +142,149 @@ Once the game infrastructure is ready, set the Deploy build argument to
 `true` and rebuild. Changing an environment variable on a running nginx
 container cannot change the bundled client.
 
-#### 1e. Close the rest
+#### 1e. Review the remaining work
 
-Close #845, #722 and #688, and delete the branches with no PR, each with a
-comment naming the part of the fork that replaces it. Tell their authors
-first, so nobody loses work they meant to finish.
+On 20 December, upstream had 41 branches. Three serve the project
+(`dev`, `staging`, `gh-pages`). The 22 open PRs account for 18 Renovate
+branches, `graphs-master` and the three branches below. The other 16
+branches have no open PR.
+
+**PRs outside the release**
+
+The maintainers can proceed with staging preparations without waiting
+for replies on these three PRs.
+
+- **#722, PolarisXII** (`708-tree-visulization`, `d3515e25`). All five
+  changed files are client code. The draft lets students choose a tree
+  node's value, left and right fields. The fork still has
+  [tree parsing](../client/src/visualiser-debugger/Component/Visualizer/Parser/treeParser.ts),
+  but [the configuration UI](../client/src/visualiser-debugger/Component/Configuration/TypeAnnotation.tsx)
+  only offers field controls for linked lists. Keep the draft as a
+  reference for adding tree controls to the browser debugger after staging.
+- **#845, sushmaviswa** (`808-create-notification-hook`, `c07345b2`).
+  Both callers, `CreateLink.tsx` and `Saving.tsx`, are gone. The
+  [Copy link button](../client/src/visualiser/DataActions.tsx) reports
+  success or failure inline. The new UI has no callers for this hook.
+- **#688, dqna64** (`feature/socket-ipc`, `eda16b98`). The Python server
+  and GDB subprocesses that exchange messages are gone from the fork.
+  The [browser worker](../client/src/Services/debugger/wasm/runner.worker.ts)
+  runs the program, so this IPC change has no role in the release.
+
+**Branches without an open PR**
+
+Keep `feat-sandbox` (`77c22f31`). On 18 December Zackkzz added one commit
+on top of #860, installing nsjail in `debugger/Dockerfile.prod`. The
+browser debugger has no dependency on that image. Preserve the branch
+separately from the release while the GDB service is still running.
+
+| Other branch tips | How the fork handles the work |
+|---|---|
+| `748-command-line-functionalities-for-debugger-terminal` (`a554359d`), `764-set-up-for-graph-visualisation` (`9c0f6ab3`), `781-record-visualisation-sessions-for-all-existing-dsas` (`52cdc7a2`), `chore/update-deps` (`5c3108b5`) | Both repos' `dev` branches contain these tips. The first three issues are still open. |
+| `735-implement-avl-tree-deletion---part-1` (`bec08e19`) | The tip reports a rebalancing bug. The fork already has AVL deletion and [rebalancing tests](../e2e/tests/avl-delete-rebalance.spec.ts). |
+| `742-update-client-communication` (`97e6c648`), `750-refactor-socket-client` (`01f4f1a6`) | The browser debugger handles stdin without the old socket client. Update the toast store import during the [planned Zustand 5 upgrade](roadmaps.md#dependencies-and-front-end-fixes). |
+| `enh/debugger-preemptive-local-var-init` (`92a4747c`), `setup_zac` (`45bd644b`) | The old test expects zero for an uninitialised integer. The browser debugger's [variable tests](../client/src/Services/debugger/wasm/recording.variables.test.ts) expect a nonzero fill pattern. Keep the GDB container separate from the release. |
+| `feat-record-visualisation-session` (`8f1be3e4`), `feat-record-visual` (`e5a971e4`, #853), `feat-record-visual-new` (`74d9c391`, #857), `feat-record-visual-doc` (`0397251d`, #860) | Keep the history available for the deferred replay work alongside `feat-sandbox`. |
+| `sponsor-2025-update` (`c87a344f`), `vite_6` (`fe223ca7`) | Sponsor PRs #731, #733 and #734 merged. The fork uses the lowercase Trade Desk asset. #810 closed and the fork now builds with Vite 8 and Node 22. |
+
+Before retiring a branch, fetch its tip again and compare it with the
+commit above. Review any new commits first. Keep a recoverable copy of
+any history outside `dev`.
 
 ### 2. Upstream is ready
 
-**Done when** the fork's settings are written down ready to copy, the subcom
-knows what changes, and the deployment changes are ready to apply.
+**Done when** the subcom knows the schedule, a production reviewer is
+available and infrastructure can restore the current images if needed.
+The settings and workflow checks below are complete. Coordination is open.
 
-- **How the fork lands: a fast-forward push.** Upstream's `dev` and
-  `staging` are inside the fork's `dev`, so pushing the fork's `dev` to them
-  moves each branch forward without a merge commit or a squash. Upstream
-  ends up with the fork's commits exactly, with the same hashes, so the
-  branches retain their shared history. Check the ancestry again before
-  staging and before production.
-- **Production approvals.** Confirm who can approve the deploy in the
-  `Production` environment. Check that `gyoumi` is a reviewer and whether
-  self-review is allowed. Arrange another reviewer if required.
-- **Tell the subcom.** What the fork changes (the table under "Where things
-  stand") and when the move happens. The GDB debugger's deletion, pnpm, Rust
-  and the agent config each change how contributors work.
-- **Settings**, copied from the fork, added after the push so the push
-  isn't blocked by them:
-  - The `dev` ruleset requiring `e2e`, `sanity-client`,
-    `sanity-instrumenter`, `sanity-e2e`, `repo-checks` and `pr-rules`, with
-    force-pushes blocked.
-  - Squash merges only.
-  - The waiver labels `human-approved`, `no-test-needed` and `removal-ok`.
-  - Copilot code review, next to CodeRabbit, which upstream already runs.
-    The fork has the same `.coderabbit.yaml`.
-- **Fork workflow.** Remove the QEMU step from `docker.yml` while the
-  client image targets amd64 alone.
-- **Deployment**, from the "Deployment" section of
-  [`roadmap.md`](roadmap.md). DevSoc's infrastructure team makes the changes
-  in their private `devsoc-unsw/deployment` repo and Cloudflare account, so
-  they get a message with the dates once staging works:
-  - Remove the GDB debugger's Deployment, Service and `/dapi` route in
-    DevSoc's deployment repo.
-  - Add the Cloudflare cache rule for `structs.sh/assets/*`.
+#### Checked on 20 December 2026
+
+- The fork's `dev` at `effd6aed` contains all three upstream commits listed
+  above. Both deployment branches can fast-forward and keep the original
+  commit IDs. Choose the release commit only after the fork's checks pass.
+- Upstream restricts the `Staging` environment to `staging` with no review.
+  Pushing starts deployment. Only `dev` can deploy to `Production`.
+  Self-review is allowed, but `gyoumi` isn't a listed reviewer. Arrange
+  approval from `goldfish088` or `Pvtrickt` for the tested commit.
+- Upstream requires actions pinned by SHA. Deploy is active. GitHub lists
+  the `DEPLOYMENT_DISPATCHER_APP_ID` variable and the
+  `DEPLOYMENT_DISPATCHER_APP_PRIVATE_KEY` secret for this repo. Verify
+  that dispatch works on staging.
+  The [fork workflow](../.github/workflows/docker.yml) builds just the
+  `linux/amd64` client with Buildx. It needs no ARM64 emulation.
+- The latest successful GitHub deployment records point to
+  staging at `220cb888` and production at `68b98a9e`.
+  Confirm the actual running image tags with infrastructure before each
+  push and record how to restore them without rewriting branch history.
+
+#### Coordination before staging
+
+Agree on a staging window, a provisional production window and a merge
+pause. Send the subcom the dates and this summary before the first push.
+
+> We're staging the new UI, graph editor and browser debugger together.
+> Share links open the finished graph. C runs locally in the browser and
+> we'll retire the GDB server after the production checks. Use pnpm and
+> Rust for local builds and check the new agent instructions. Keep work
+> on feature branches during the merge pause. We'll confirm when to open
+> new PRs against the main repo.
+
+Confirm a rollback contact with DevSoc infrastructure. Once staging
+passes, send the tested commit, the production window and this request.
+
+> Please prepare the changes in `devsoc-unsw/deployment` and Cloudflare.
+> Wait for us to verify the production client before removing the GDB
+> Deployment, Service and `/dapi` route in both environments. Add a cache
+> rule for `structs.sh/assets/*`. Confirm removal and check the compiler
+> asset's cache headers on repeat requests.
+
+#### Settings to apply after the production push
+
+1. Keep upstream's deletion and force-push protections. Copy the fork's
+   [Protect dev](https://github.com/gyoumi/structs.sh/rules/27418640)
+   ruleset to the default branch with no bypasses. Require branches to be
+   up to date and require six checks from GitHub Actions (`15368`):
+   `e2e`, `sanity-client`, `sanity-instrumenter`, `sanity-e2e`,
+   `repo-checks` and `pr-rules`. Verify the effective rules on `dev`.
+2. Allow squash merges only and turn off auto-merge.
+3. Create the three missing labels below. Check that `pr-rules` sees
+   them on the first upstream PR that needs a waiver.
+4. Verify CodeRabbit reviews PRs into `dev`. The incoming
+   [config](../.coderabbit.yaml) drops the GDB review instructions.
+   Check availability before adding Copilot review alongside it.
+
+| Label | Colour | Description |
+|---|---|---|
+| `human-approved` | `0e8a16` | A person reviewed changes to CI, lint config, agent config or the sandbox |
+| `no-test-needed` | `c5def5` | A person agreed this debugger change needs no new test |
+| `removal-ok` | `fbca04` | A person agreed a large removal or deleted test is intended |
 
 ### 3. Staging
 
 **Done when** staging serves the fork's `dev`, and the smoke checks pass on
 it.
 
-- Fetch both remotes. Record the full commit ID of the fork's `origin/dev`
-  as the release candidate. Verify that upstream's `staging`, `dev` and
-  `graphs-master` are ancestors of that commit and CI passed for it.
-- Push that commit with `git push upstream <sha>:refs/heads/staging`.
-  Confirm staging deployed the image tagged with that commit ID.
+- With `origin` pointing to the fork, run these checks in Bash.
+  Stop on any error. Record the full candidate ID.
+
+  ```sh
+  upstream=https://github.com/devsoc-unsw/structs.sh.git
+  git fetch origin dev || exit 1
+  candidate=$(git rev-parse FETCH_HEAD) || exit 1
+  echo "$candidate"
+  for branch in staging dev graphs-master; do
+    git fetch "$upstream" "refs/heads/$branch" || exit 1
+    git merge-base --is-ancestor FETCH_HEAD "$candidate" || exit 1
+  done
+  ```
+
+- Check the merged PR's required checks and compare its tree with the
+  candidate. If they differ, repeat CI for the changed tree. Check the
+  fork's Deploy build and run the [E2E workflow](../.github/workflows/e2e.yml)
+  on the fork's `dev` for the [release checks](../e2e/README.md#release-client).
+  Confirm both runs passed on the recorded commit.
+- After the step 2 handoff, push from the same shell with
+  `git push "$upstream" "${candidate:?}:refs/heads/staging"`.
+  Confirm the live `structs-staging-client` tag matches the full commit ID.
 - Run the [combined staging walkthrough](graph-staging.md#ship-the-ui-graph-editor-and-browser-debugger-together)
   and the [smoke tests](roadmaps.md#regression-testing). Verify the new
   homepage, graph editing and sharing, all other visualisers, the browser
@@ -205,15 +303,14 @@ from DevSoc's cluster.
   contains upstream's latest `dev` and `graphs-master`. If anything needs
   integrating, update the fork and repeat step 3.
 - Confirm graphs part 1 is done, CRUMBS is hidden and staging passed.
-  Push the exact commit from step 3 with
-  `git push upstream <sha>:refs/heads/dev`. Approve the `Production` deploy
-  for that commit.
-- Once the new client is live, tell DevSoc's infrastructure team to make the
-  deployment changes from step 2.
+  Set `candidate` to the full commit ID recorded in step 3 and run
+  `git push https://github.com/devsoc-unsw/structs.sh.git "${candidate:?}:refs/heads/dev"`.
+  Have the arranged reviewer approve the `Production` deploy for that
+  commit. Verify the rebuilt `structs-client` tag and repeat the staging
+  checks on production before asking infrastructure to retire GDB.
 - Copy the fork's settings from step 2 to upstream.
-- Repeat the staging checks on production. Confirm with infrastructure
-  that the old `/dapi` route, Service and Deployment are gone in both
-  environments.
+- Confirm with infrastructure that the old `/dapi` route, Service and
+  Deployment are gone in both environments.
 
 This finishes stage 0 of [`roadmap.md`](roadmap.md).
 
