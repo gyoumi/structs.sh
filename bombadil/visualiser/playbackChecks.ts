@@ -122,15 +122,26 @@ export function isCodePanelConsistent(
   return true;
 }
 
-/** A completed run sits on its last step with the slider at the end. */
+const MIN_STEP_MS = 25;
+
+/**
+ * A completed run sits on its last step with the slider at the end.
+ * VisualiserController treats the final 1ms of a timeline as complete, and
+ * every step adds at least 25ms (`maxRunner.duration() + 25`), so a `total`-step
+ * run has duration >= 25 * total and reaches complete at >= 100 - 100 / (25 * total)
+ * (96% for a 25ms 1-step empty-tree delete, 99.2% for a 5-step run).
+ */
 export function isCompletedPlaybackAtEnd(playback: PlaybackStateInput): boolean {
   if (playback.kind === 'absent') return true;
   const { readout } = playback;
   if (readout.kind !== 'steps' || playback.status !== 'complete') {
     return true;
   }
+  const minSlider = readout.total > 0 ? 100 - 100 / (MIN_STEP_MS * readout.total) : 100;
   return (
-    readout.step === readout.total && playback.sliderValue !== null && playback.sliderValue >= 99
+    readout.step === readout.total &&
+    playback.sliderValue !== null &&
+    playback.sliderValue >= minSlider
   );
 }
 

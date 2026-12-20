@@ -5,15 +5,18 @@ import { extract } from '@antithesishq/bombadil/browser';
 import {
   classifyVisualiserInputKind,
   hasInvalidCssTransform,
+  parseCopyLinkStatus,
   parseNarrationState,
   parsePlaybackStatus,
   parseSpeedValue,
   parseStepReadout,
+  parseVisualiserRoute,
   type NarrationState,
   type PlaybackStatus,
   type StepReadout,
-  type VisualiserInputKind,
+  type VisualiserRoute,
 } from './parsers.ts';
+import type { DataActionsStateInput, OperationInputState } from './shellChecks.ts';
 
 /** Selectors for the shell's landmarks, shared with actions.ts. */
 export const SELECTORS = {
@@ -139,20 +142,17 @@ export const codePanelCell = extract((state): CodePanelSnapshot => {
   };
 });
 
-export type OperationInputSnapshot = {
-  label: string;
-  kind: VisualiserInputKind;
-  value: string;
-  invalid: boolean;
-  focused: boolean;
-};
+export type OperationInputSnapshot = OperationInputState;
 
-export type OperationsSnapshot = {
-  selectedOp: string | null;
-  operationCount: number;
-  inputs: OperationInputSnapshot[];
-  errorText: string;
-};
+export type OperationsSnapshot =
+  | { kind: 'absent' }
+  | {
+      kind: 'present';
+      selectedOp: string | null;
+      operationCount: number;
+      inputs: OperationInputSnapshot[];
+      errorText: string;
+    };
 
 function labelOf(doc: Document, input: HTMLInputElement): string {
   const labelled = input.labels?.[0];
@@ -165,7 +165,7 @@ function labelOf(doc: Document, input: HTMLInputElement): string {
 export const operationsCell = extract((state): OperationsSnapshot => {
   const doc = state.document;
   const section = doc.querySelector(SELECTORS.operations);
-  if (!section) return { selectedOp: null, operationCount: 0, inputs: [], errorText: '' };
+  if (!section) return { kind: 'absent' };
   const checked = section.querySelector('[role="radio"][aria-checked="true"]');
   const inputs = operationInputs(section).map((input): OperationInputSnapshot => {
     const label = labelOf(doc, input);
@@ -179,6 +179,7 @@ export const operationsCell = extract((state): OperationsSnapshot => {
     };
   });
   return {
+    kind: 'present',
     selectedOp: checked ? textOf(checked) : null,
     operationCount: section.querySelectorAll('[role="radio"]').length,
     inputs,
@@ -186,16 +187,74 @@ export const operationsCell = extract((state): OperationsSnapshot => {
   };
 });
 
+/** The New, Clear and Copy link buttons beside the drawing, without the zoom controls. */
+export function dataActionButtonsOf(doc: Document): HTMLButtonElement[] {
+  const frame = doc.querySelector(SELECTORS.drawing)?.parentElement;
+  if (!frame) return [];
+  return Array.from(frame.querySelectorAll('button')).filter(
+    (button) => button.closest('[aria-label="Zoom"]') === null,
+  );
+}
+
+export type DataActionsSnapshot = DataActionsStateInput;
+
+/**
+ * The data actions: New, Clear and Copy link. Copy link is whichever button
+ * is neither New nor Clear, so a broken or unexpected label reads as unknown.
+ */
+export const dataActionsCell = extract((state): DataActionsSnapshot => {
+  const doc = state.document;
+  if (!doc.querySelector(SELECTORS.drawing)?.parentElement) return { kind: 'absent' };
+  const buttons = dataActionButtonsOf(doc);
+  const labelOfButton = (button: Element) => textOf(button).replace(/\s+/g, ' ');
+  const newButton = buttons.find((button) => /^New\b/i.test(labelOfButton(button))) ?? null;
+  const clearButton = buttons.find((button) => /^Clear$/i.test(labelOfButton(button))) ?? null;
+  const copyButton = buttons.find((button) => button !== newButton && button !== clearButton);
+  return {
+    kind: 'present',
+    buttonCount: buttons.length,
+    hasNewButton: newButton !== null,
+    hasClearButton: clearButton !== null,
+    copyStatus: copyButton ? parseCopyLinkStatus(textOf(copyButton)) : 'unknown',
+    anyDisabled: buttons.some(isDisabledControl),
+  };
+});
+
+/** The current route: a visualiser topic and its share-link data segment, or another path. */
+export const routeCell = extract(
+  (state): VisualiserRoute => parseVisualiserRoute(state.window.location.pathname),
+);
+
 export type StageSnapshot = {
   theme: 'light' | 'dark' | 'unknown';
   hasSvg: boolean;
   cameraTransform: string;
   hasInvalidCameraTransform: boolean;
-  drawnCount: number;
+  hasVisibleShapes: boolean;
   hasDialog: boolean;
 };
 
-const DRAWN_ELEMENTS = 'g, rect, circle, ellipse, polygon, path, line, text';
+const VISIBLE_SHAPES = 'circle, ellipse, line, path, polygon, polyline, rect, text, image';
+const NON_RENDERED_SVG = 'defs, marker, clipPath, mask, pattern, symbol';
+
+/** Whether `svg` holds any shown non-empty shape that Stage's camera will fit. */
+function hasVisibleSvgShapes(svg: SVGSVGElement, win: Window): boolean {
+  for (const shape of Array.from(svg.querySelectorAll<SVGGraphicsElement>(VISIBLE_SHAPES))) {
+    if (shape.closest(NON_RENDERED_SVG)) continue;
+    let shown = true;
+    for (let node: Element | null = shape; node && node !== svg; node = node.parentElement) {
+      const style = win.getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) {
+        shown = false;
+        break;
+      }
+    }
+    if (!shown) continue;
+    const box = shape.getBBox();
+    if (box.width > 0 && box.height > 0) return true;
+  }
+  return false;
+}
 
 /** Reads the `style.transform` React last passed to `element`, before CSSOM drops invalid values. */
 function reactIntendedTransform(element: Element): string {
@@ -226,7 +285,7 @@ export const stageCell = extract((state): StageSnapshot => {
       hasInvalidCssTransform(intendedTransform) ||
       hasInvalidCssTransform(cameraTransform) ||
       missingFittedTransform,
-    drawnCount: svg ? svg.querySelectorAll(DRAWN_ELEMENTS).length : 0,
+    hasVisibleShapes: svg ? hasVisibleSvgShapes(svg, state.window) : false,
     hasDialog: doc.querySelector(SELECTORS.dialog) !== null,
   };
 });
