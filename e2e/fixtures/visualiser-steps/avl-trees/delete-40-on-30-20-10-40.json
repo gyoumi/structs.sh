@@ -1,0 +1,112 @@
+{
+ "about": {
+  "page": "/visualiser/avl-trees/30201040",
+  "client": "The production build of client/ as it is at fe3eb05f (last changed in 83131ab6 (\"feat(release): hide CRUMBS until the game server is deployed (#172)\")), served by vite preview.",
+  "recorded": "2026-12-20",
+  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader's notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
+ },
+ "case": {
+  "topic": "avl-trees",
+  "name": "delete-40-on-30-20-10-40",
+  "data": [
+   30,
+   20,
+   10,
+   40
+  ],
+  "before": [],
+  "operation": {
+   "command": "delete",
+   "args": [
+    40
+   ]
+  },
+  "from": [
+   "avl-delete-rebalance"
+  ]
+ },
+ "played": {
+  "ended": {
+   "readout": "Step 7 of 7",
+   "line": 30,
+   "narration": "Delete 40",
+   "drawing": {
+    "nodes": "10@0,1 20@1,0 30@2,1",
+    "edges": "20→10 20→30",
+    "stray": ""
+   }
+  },
+  "steps": [
+   {
+    "readout": "Step 1 of 7",
+    "line": 6,
+    "narration": "Delete 40",
+    "drawing": {
+     "nodes": "10@0,2 20@1,1 30[outline]@2,0 40@3,1",
+     "edges": "20→10 30→20 30→40",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 2 of 7",
+    "line": 7,
+    "narration": "Delete 40",
+    "drawing": {
+     "nodes": "10@0,2 20@1,1 30[outline]@2,0 40@3,1",
+     "edges": "20→10 30→20 30→40[lit]",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 3 of 7",
+    "line": 8,
+    "narration": "Delete 40",
+    "drawing": {
+     "nodes": "10@0,2 20@1,1 30[outline]@2,0 40[lit]@3,1",
+     "edges": "20→10 30→20 30→40[lit]",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 4 of 7",
+    "line": 11,
+    "narration": "Delete 40",
+    "drawing": {
+     "nodes": "10@0,2 20@1,1 30[outline]@2,0",
+     "edges": "20→10 30→20",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 5 of 7",
+    "line": 26,
+    "narration": "Delete 40",
+    "drawing": {
+     "nodes": "10@0,2 20@1,1 30[lit]@2,0",
+     "edges": "20→10 30→20",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 6 of 7",
+    "line": 30,
+    "narration": "Delete 40",
+    "drawing": {
+     "nodes": "10@0,1 20@1,0 30@2,1",
+     "edges": "20→10 20→30",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 7 of 7",
+    "line": 30,
+    "narration": "Delete 40",
+    "drawing": {
+     "nodes": "10@0,1 20@1,0 30@2,1",
+     "edges": "20→10 20→30",
+     "stray": ""
+    }
+   }
+  ]
+ }
+}

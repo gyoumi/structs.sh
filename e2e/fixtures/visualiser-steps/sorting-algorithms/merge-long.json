@@ -1,0 +1,3027 @@
+{
+ "about": {
+  "page": "/visualiser/sorting-algorithms/420793186400553188127603499925610970368415572895046740218052",
+  "client": "The production build of client/ as it is at fe3eb05f (last changed in 83131ab6 (\"feat(release): hide CRUMBS until the game server is deployed (#172)\")), served by vite preview.",
+  "recorded": "2026-12-20",
+  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader's notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
+ },
+ "case": {
+  "topic": "sorting-algorithms",
+  "name": "merge-long",
+  "data": [
+   42,
+   7,
+   93,
+   18,
+   64,
+   0,
+   55,
+   31,
+   88,
+   12,
+   76,
+   3,
+   49,
+   99,
+   25,
+   61,
+   9,
+   70,
+   36,
+   84,
+   15,
+   57,
+   28,
+   95,
+   4,
+   67,
+   40,
+   21,
+   80,
+   52
+  ],
+  "before": [],
+  "operation": {
+   "command": "merge",
+   "args": []
+  },
+  "from": [
+   "sorting-every-input",
+   "sorting-long-list"
+  ]
+ },
+ "played": {
+  "ended": {
+   "readout": "Step 296 of 296",
+   "line": 24,
+   "narration": "Merge sort",
+   "drawing": {
+    "top": "0 3 4 7 9 12 15 18 21 25 28 31 36 40 42 49 52 55 57 61 64 67 70 76 80 84 88 93 95 99",
+    "below": "",
+    "pointers": ""
+   }
+  },
+  "steps": [
+   {
+    "readout": "Step 1 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "42[compare] 7[compare] 93 18 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 2 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "42[pointer] 7[pointer] 93 18 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 3 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "42[pointer] · 93 18 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "7[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 4 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · 93 18 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "7[accent] 42[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 5 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 42 93[compare] 18[compare] 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 6 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 42 93[pointer] 18[pointer] 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 7 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 42 93[pointer] · 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · 18[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 8 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 42 · · 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · 18[accent] 93[accent] · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 9 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7[compare] 42[compare] 18[compare] 93[compare] 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 10 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7[pointer] 42[compare] 18[pointer] 93[compare] 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 11 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· 42[compare] 18[pointer] 93[compare] 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "7[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 12 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· 42[pointer] 18[pointer] 93[compare] 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "7[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 13 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· 42[pointer] · 93[compare] 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "7[accent] 18[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 14 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· 42[pointer] · 93[pointer] 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "7[accent] 18[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 15 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · 93[pointer] 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "7[accent] 18[accent] 42[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 16 of 296",
+    "line": 20,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "7[accent] 18[accent] 42[accent] 93[accent] · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 17 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 18 42 93 64[compare] 0[compare] 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 18 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 18 42 93 64[pointer] 0[pointer] 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 19 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 18 42 93 64[pointer] · 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · 0[accent] · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 20 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 18 42 93 · · 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · 0[accent] 64[accent] · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 21 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 18 42 93 0 64 55[compare] 31[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 22 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 18 42 93 0 64 55[pointer] 31[pointer] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 23 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 18 42 93 0 64 55[pointer] · 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · 31[accent] · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 24 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 18 42 93 0 64 · · 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · 31[accent] 55[accent] · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 25 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 18 42 93 0[compare] 64[compare] 31[compare] 55[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 26 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 18 42 93 0[pointer] 64[compare] 31[pointer] 55[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 27 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 18 42 93 · 64[compare] 31[pointer] 55[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · 0[accent] · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 28 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 18 42 93 · 64[pointer] 31[pointer] 55[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · 0[accent] · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 29 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 18 42 93 · 64[pointer] · 55[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · 0[accent] 31[accent] · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 30 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 18 42 93 · 64[pointer] · 55[pointer] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · 0[accent] 31[accent] · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 31 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 18 42 93 · 64[pointer] · · 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · 0[accent] 31[accent] 55[accent] · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 32 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7 18 42 93 · · · · 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · 0[accent] 31[accent] 55[accent] 64[accent] · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 33 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7[compare] 18[compare] 42[compare] 93[compare] 0[compare] 31[compare] 55[compare] 64[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 34 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7[pointer] 18[compare] 42[compare] 93[compare] 0[pointer] 31[compare] 55[compare] 64[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 35 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7[pointer] 18[compare] 42[compare] 93[compare] · 31[compare] 55[compare] 64[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 36 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "7[pointer] 18[compare] 42[compare] 93[compare] · 31[pointer] 55[compare] 64[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 37 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· 18[compare] 42[compare] 93[compare] · 31[pointer] 55[compare] 64[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 7[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 38 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· 18[pointer] 42[compare] 93[compare] · 31[pointer] 55[compare] 64[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 7[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 39 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · 42[compare] 93[compare] · 31[pointer] 55[compare] 64[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 7[accent] 18[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 40 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · 42[pointer] 93[compare] · 31[pointer] 55[compare] 64[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 7[accent] 18[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 41 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · 42[pointer] 93[compare] · · 55[compare] 64[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 7[accent] 18[accent] 31[accent] · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 42 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · 42[pointer] 93[compare] · · 55[pointer] 64[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 7[accent] 18[accent] 31[accent] · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 43 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · 93[compare] · · 55[pointer] 64[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 7[accent] 18[accent] 31[accent] 42[accent] · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 44 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · 93[pointer] · · 55[pointer] 64[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 7[accent] 18[accent] 31[accent] 42[accent] · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 45 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · 93[pointer] · · · 64[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 7[accent] 18[accent] 31[accent] 42[accent] 55[accent] · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 46 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · 93[pointer] · · · 64[pointer] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 7[accent] 18[accent] 31[accent] 42[accent] 55[accent] · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 47 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · 93[pointer] · · · · 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 7[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[accent] · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 48 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 7[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[accent] 93[accent] · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 49 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 88[compare] 12[compare] 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 50 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 88[pointer] 12[pointer] 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 51 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 88[pointer] · 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 12[accent] · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 52 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 · · 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 12[accent] 88[accent] · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 53 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 12 88 76[compare] 3[compare] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 54 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 12 88 76[pointer] 3[pointer] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 55 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 12 88 76[pointer] · 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · 3[accent] · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 56 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 12 88 · · 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · 3[accent] 76[accent] · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 57 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 12[compare] 88[compare] 3[compare] 76[compare] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 58 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 12[pointer] 88[compare] 3[pointer] 76[compare] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 59 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 12[pointer] 88[compare] · 76[compare] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 3[accent] · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 60 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 12[pointer] 88[compare] · 76[pointer] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 3[accent] · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 61 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 · 88[compare] · 76[pointer] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 3[accent] 12[accent] · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 62 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 · 88[pointer] · 76[pointer] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 3[accent] 12[accent] · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 63 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 · 88[pointer] · · 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 3[accent] 12[accent] 76[accent] · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 64 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 · · · · 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 3[accent] 12[accent] 76[accent] 88[accent] · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 65 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 3 12 76 88 49[compare] 99[compare] 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 66 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 3 12 76 88 49[pointer] 99[pointer] 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 67 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 3 12 76 88 · 99[pointer] 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · 49[accent] · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 68 of 296",
+    "line": 20,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 3 12 76 88 · · 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · 49[accent] 99[accent] · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 69 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 3 12 76 88 49[compare] 99[compare] 25[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 70 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 3 12 76 88 49[pointer] 99[compare] 25[pointer] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 71 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 3 12 76 88 49[pointer] 99[compare] · 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · 25[accent] · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 72 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 3 12 76 88 · 99[compare] · 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · 25[accent] 49[accent] · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 73 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 3 12 76 88 · · · 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · 25[accent] 49[accent] 99[accent] · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 74 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 3[compare] 12[compare] 76[compare] 88[compare] 25[compare] 49[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 75 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 3[pointer] 12[compare] 76[compare] 88[compare] 25[pointer] 49[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 76 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 · 12[compare] 76[compare] 88[compare] 25[pointer] 49[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 3[accent] · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 77 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 · 12[pointer] 76[compare] 88[compare] 25[pointer] 49[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 3[accent] · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 78 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 · · 76[compare] 88[compare] 25[pointer] 49[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 3[accent] 12[accent] · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 79 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 · · 76[pointer] 88[compare] 25[pointer] 49[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 3[accent] 12[accent] · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 80 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 · · 76[pointer] 88[compare] · 49[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 3[accent] 12[accent] 25[accent] · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 81 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 · · 76[pointer] 88[compare] · 49[pointer] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 3[accent] 12[accent] 25[accent] · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 82 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 · · 76[pointer] 88[compare] · · 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 3[accent] 12[accent] 25[accent] 49[accent] · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 83 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 · · 76[pointer] 88[compare] · · 99[pointer] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 3[accent] 12[accent] 25[accent] 49[accent] · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 84 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 · · · 88[compare] · · 99[pointer] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 3[accent] 12[accent] 25[accent] 49[accent] 76[accent] · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 85 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 · · · 88[pointer] · · 99[pointer] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 3[accent] 12[accent] 25[accent] 49[accent] 76[accent] · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 86 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 · · · · · · 99[pointer] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 3[accent] 12[accent] 25[accent] 49[accent] 76[accent] 88[accent] · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 87 of 296",
+    "line": 20,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 7 18 31 42 55 64 93 · · · · · · · 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · 3[accent] 12[accent] 25[accent] 49[accent] 76[accent] 88[accent] 99[accent] · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 88 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0[compare] 7[compare] 18[compare] 31[compare] 42[compare] 55[compare] 64[compare] 93[compare] 3[compare] 12[compare] 25[compare] 49[compare] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 89 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0[pointer] 7[compare] 18[compare] 31[compare] 42[compare] 55[compare] 64[compare] 93[compare] 3[pointer] 12[compare] 25[compare] 49[compare] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 90 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· 7[compare] 18[compare] 31[compare] 42[compare] 55[compare] 64[compare] 93[compare] 3[pointer] 12[compare] 25[compare] 49[compare] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 91 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· 7[pointer] 18[compare] 31[compare] 42[compare] 55[compare] 64[compare] 93[compare] 3[pointer] 12[compare] 25[compare] 49[compare] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 92 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· 7[pointer] 18[compare] 31[compare] 42[compare] 55[compare] 64[compare] 93[compare] · 12[compare] 25[compare] 49[compare] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 93 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· 7[pointer] 18[compare] 31[compare] 42[compare] 55[compare] 64[compare] 93[compare] · 12[pointer] 25[compare] 49[compare] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 94 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · 18[compare] 31[compare] 42[compare] 55[compare] 64[compare] 93[compare] · 12[pointer] 25[compare] 49[compare] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 95 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · 18[pointer] 31[compare] 42[compare] 55[compare] 64[compare] 93[compare] · 12[pointer] 25[compare] 49[compare] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 96 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · 18[pointer] 31[compare] 42[compare] 55[compare] 64[compare] 93[compare] · · 25[compare] 49[compare] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 97 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · 18[pointer] 31[compare] 42[compare] 55[compare] 64[compare] 93[compare] · · 25[pointer] 49[compare] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 98 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · 31[compare] 42[compare] 55[compare] 64[compare] 93[compare] · · 25[pointer] 49[compare] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 99 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · 31[pointer] 42[compare] 55[compare] 64[compare] 93[compare] · · 25[pointer] 49[compare] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 100 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · 31[pointer] 42[compare] 55[compare] 64[compare] 93[compare] · · · 49[compare] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 101 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · 31[pointer] 42[compare] 55[compare] 64[compare] 93[compare] · · · 49[pointer] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 102 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · 42[compare] 55[compare] 64[compare] 93[compare] · · · 49[pointer] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 103 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · 42[pointer] 55[compare] 64[compare] 93[compare] · · · 49[pointer] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 104 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · 55[compare] 64[compare] 93[compare] · · · 49[pointer] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 105 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · 55[pointer] 64[compare] 93[compare] · · · 49[pointer] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 106 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · 55[pointer] 64[compare] 93[compare] · · · · 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 107 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · 55[pointer] 64[compare] 93[compare] · · · · 76[pointer] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 108 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · 64[compare] 93[compare] · · · · 76[pointer] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 109 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · 64[pointer] 93[compare] · · · · 76[pointer] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 110 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · 93[compare] · · · · 76[pointer] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[accent] · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 111 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · 93[pointer] · · · · 76[pointer] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[accent] · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 112 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · 93[pointer] · · · · · 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[accent] 76[accent] · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 113 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · 93[pointer] · · · · · 88[pointer] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[accent] 76[accent] · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 114 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · 93[pointer] · · · · · · 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[accent] 76[accent] 88[accent] · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 115 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · 93[pointer] · · · · · · 99[pointer] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[accent] 76[accent] 88[accent] · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 116 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · · · · 99[pointer] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[accent] 76[accent] 88[accent] 93[accent] · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 117 of 296",
+    "line": 20,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · · · · · 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[accent] 76[accent] 88[accent] 93[accent] 99[accent] · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 118 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 61[compare] 9[compare] 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 119 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 61[pointer] 9[pointer] 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 120 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 61[pointer] · 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 121 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · 70 36 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] 61[accent] · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 122 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 61 70[compare] 36[compare] 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 123 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 61 70[pointer] 36[pointer] 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 124 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 61 70[pointer] · 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · 36[accent] · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 125 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 61 · · 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · 36[accent] 70[accent] · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 126 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9[compare] 61[compare] 36[compare] 70[compare] 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 127 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9[pointer] 61[compare] 36[pointer] 70[compare] 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 128 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · 61[compare] 36[pointer] 70[compare] 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 129 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · 61[pointer] 36[pointer] 70[compare] 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 130 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · 61[pointer] · 70[compare] 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] 36[accent] · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 131 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · 61[pointer] · 70[pointer] 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] 36[accent] · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 132 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · 70[pointer] 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] 36[accent] 61[accent] · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 133 of 296",
+    "line": 20,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · 84 15 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] 36[accent] 61[accent] 70[accent] · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 134 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 84[compare] 15[compare] 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 135 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 84[pointer] 15[pointer] 57 28 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 136 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 84[pointer] · 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · 15[accent] · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 137 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 · · 57 28 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · 15[accent] 84[accent] · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 138 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 15 84 57[compare] 28[compare] 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 139 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 15 84 57[pointer] 28[pointer] 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 140 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 15 84 57[pointer] · 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · · · 28[accent] · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 141 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 15 84 · · 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · · · 28[accent] 57[accent] · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 142 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 15[compare] 84[compare] 28[compare] 57[compare] 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 143 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 15[pointer] 84[compare] 28[pointer] 57[compare] 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 144 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 · 84[compare] 28[pointer] 57[compare] 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · 15[accent] · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 145 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 · 84[pointer] 28[pointer] 57[compare] 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · 15[accent] · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 146 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 · 84[pointer] · 57[compare] 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · 15[accent] 28[accent] · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 147 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 · 84[pointer] · 57[pointer] 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · 15[accent] 28[accent] · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 148 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 · 84[pointer] · · 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · 15[accent] 28[accent] 57[accent] · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 149 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 · · · · 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · 15[accent] 28[accent] 57[accent] 84[accent] · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 150 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9[compare] 36[compare] 61[compare] 70[compare] 15[compare] 28[compare] 57[compare] 84[compare] 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 151 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9[pointer] 36[compare] 61[compare] 70[compare] 15[pointer] 28[compare] 57[compare] 84[compare] 95 4 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 152 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · 36[compare] 61[compare] 70[compare] 15[pointer] 28[compare] 57[compare] 84[compare] 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 153 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · 36[pointer] 61[compare] 70[compare] 15[pointer] 28[compare] 57[compare] 84[compare] 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 154 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · 36[pointer] 61[compare] 70[compare] · 28[compare] 57[compare] 84[compare] 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] 15[accent] · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 155 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · 36[pointer] 61[compare] 70[compare] · 28[pointer] 57[compare] 84[compare] 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] 15[accent] · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 156 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · 36[pointer] 61[compare] 70[compare] · · 57[compare] 84[compare] 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] 15[accent] 28[accent] · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 157 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · 36[pointer] 61[compare] 70[compare] · · 57[pointer] 84[compare] 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] 15[accent] 28[accent] · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 158 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · 61[compare] 70[compare] · · 57[pointer] 84[compare] 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] 15[accent] 28[accent] 36[accent] · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 159 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · 61[pointer] 70[compare] · · 57[pointer] 84[compare] 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] 15[accent] 28[accent] 36[accent] · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 160 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · 61[pointer] 70[compare] · · · 84[compare] 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] 15[accent] 28[accent] 36[accent] 57[accent] · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 161 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · 61[pointer] 70[compare] · · · 84[pointer] 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] 15[accent] 28[accent] 36[accent] 57[accent] · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 162 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · 70[compare] · · · 84[pointer] 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] 15[accent] 28[accent] 36[accent] 57[accent] 61[accent] · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 163 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · 70[pointer] · · · 84[pointer] 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] 15[accent] 28[accent] 36[accent] 57[accent] 61[accent] · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 164 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · · · · 84[pointer] 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] 15[accent] 28[accent] 36[accent] 57[accent] 61[accent] 70[accent] · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 165 of 296",
+    "line": 20,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · · · · · 95 4 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · 9[accent] 15[accent] 28[accent] 36[accent] 57[accent] 61[accent] 70[accent] 84[accent] · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 166 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 95[compare] 4[compare] 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 167 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 95[pointer] 4[pointer] 67 40 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 168 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 95[pointer] · 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 169 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · · 67 40 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] 95[accent] · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 170 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 95 67[compare] 40[compare] 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 171 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 95 67[pointer] 40[pointer] 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 172 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 95 67[pointer] · 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · · · 40[accent] · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 173 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 95 · · 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · · · 40[accent] 67[accent] · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 174 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4[compare] 95[compare] 40[compare] 67[compare] 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 175 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4[pointer] 95[compare] 40[pointer] 67[compare] 21 80 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 176 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · 95[compare] 40[pointer] 67[compare] 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 177 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · 95[pointer] 40[pointer] 67[compare] 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 178 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · 95[pointer] · 67[compare] 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] 40[accent] · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 179 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · 95[pointer] · 67[pointer] 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] 40[accent] · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 180 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · 95[pointer] · · 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] 40[accent] 67[accent] · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 181 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · · · · 21 80 52",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] 40[accent] 67[accent] 95[accent] · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 182 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 40 67 95 21[compare] 80[compare] 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 183 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 40 67 95 21[pointer] 80[pointer] 52",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 184 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 40 67 95 · 80[pointer] 52",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · · · · · 21[accent] · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 185 of 296",
+    "line": 20,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 40 67 95 · · 52",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · · · · · 21[accent] 80[accent] ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 186 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 40 67 95 21[compare] 80[compare] 52[compare]",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 187 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 40 67 95 21[pointer] 80[compare] 52[pointer]",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 188 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 40 67 95 · 80[compare] 52[pointer]",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · · · · · 21[accent] · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 189 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 40 67 95 · 80[pointer] 52[pointer]",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · · · · · 21[accent] · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 190 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 40 67 95 · 80[pointer] ·",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · · · · · 21[accent] 52[accent] ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 191 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 40 67 95 · · ·",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · · · · · 21[accent] 52[accent] 80[accent]",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 192 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4[compare] 40[compare] 67[compare] 95[compare] 21[compare] 52[compare] 80[compare]",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 193 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4[pointer] 40[compare] 67[compare] 95[compare] 21[pointer] 52[compare] 80[compare]",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 194 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · 40[compare] 67[compare] 95[compare] 21[pointer] 52[compare] 80[compare]",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 195 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · 40[pointer] 67[compare] 95[compare] 21[pointer] 52[compare] 80[compare]",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 196 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · 40[pointer] 67[compare] 95[compare] · 52[compare] 80[compare]",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] 21[accent] · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 197 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · 40[pointer] 67[compare] 95[compare] · 52[pointer] 80[compare]",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] 21[accent] · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 198 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · · 67[compare] 95[compare] · 52[pointer] 80[compare]",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] 21[accent] 40[accent] · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 199 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · · 67[pointer] 95[compare] · 52[pointer] 80[compare]",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] 21[accent] 40[accent] · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 200 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · · 67[pointer] 95[compare] · · 80[compare]",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] 21[accent] 40[accent] 52[accent] · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 201 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · · 67[pointer] 95[compare] · · 80[pointer]",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] 21[accent] 40[accent] 52[accent] · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 202 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · · · 95[compare] · · 80[pointer]",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] 21[accent] 40[accent] 52[accent] 67[accent] · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 203 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · · · 95[pointer] · · 80[pointer]",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] 21[accent] 40[accent] 52[accent] 67[accent] · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 204 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · · · 95[pointer] · · ·",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] 21[accent] 40[accent] 52[accent] 67[accent] 80[accent] ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 205 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · · · · · · ·",
+     "below": "· · · · · · · · · · · · · · · · · · · · · · · 4[accent] 21[accent] 40[accent] 52[accent] 67[accent] 80[accent] 95[accent]",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 206 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9[compare] 15[compare] 28[compare] 36[compare] 57[compare] 61[compare] 70[compare] 84[compare] 4[compare] 21[compare] 40[compare] 52[compare] 67[compare] 80[compare] 95[compare]",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 207 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9[pointer] 15[compare] 28[compare] 36[compare] 57[compare] 61[compare] 70[compare] 84[compare] 4[pointer] 21[compare] 40[compare] 52[compare] 67[compare] 80[compare] 95[compare]",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 208 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9[pointer] 15[compare] 28[compare] 36[compare] 57[compare] 61[compare] 70[compare] 84[compare] · 21[compare] 40[compare] 52[compare] 67[compare] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 209 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9[pointer] 15[compare] 28[compare] 36[compare] 57[compare] 61[compare] 70[compare] 84[compare] · 21[pointer] 40[compare] 52[compare] 67[compare] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 210 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · 15[compare] 28[compare] 36[compare] 57[compare] 61[compare] 70[compare] 84[compare] · 21[pointer] 40[compare] 52[compare] 67[compare] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 211 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · 15[pointer] 28[compare] 36[compare] 57[compare] 61[compare] 70[compare] 84[compare] · 21[pointer] 40[compare] 52[compare] 67[compare] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 212 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · 28[compare] 36[compare] 57[compare] 61[compare] 70[compare] 84[compare] · 21[pointer] 40[compare] 52[compare] 67[compare] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 213 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · 28[pointer] 36[compare] 57[compare] 61[compare] 70[compare] 84[compare] · 21[pointer] 40[compare] 52[compare] 67[compare] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 214 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · 28[pointer] 36[compare] 57[compare] 61[compare] 70[compare] 84[compare] · · 40[compare] 52[compare] 67[compare] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 215 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · 28[pointer] 36[compare] 57[compare] 61[compare] 70[compare] 84[compare] · · 40[pointer] 52[compare] 67[compare] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 216 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · 36[compare] 57[compare] 61[compare] 70[compare] 84[compare] · · 40[pointer] 52[compare] 67[compare] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 217 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · 36[pointer] 57[compare] 61[compare] 70[compare] 84[compare] · · 40[pointer] 52[compare] 67[compare] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 218 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · 57[compare] 61[compare] 70[compare] 84[compare] · · 40[pointer] 52[compare] 67[compare] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] 36[accent] · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 219 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · 57[pointer] 61[compare] 70[compare] 84[compare] · · 40[pointer] 52[compare] 67[compare] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] 36[accent] · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 220 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · 57[pointer] 61[compare] 70[compare] 84[compare] · · · 52[compare] 67[compare] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] 36[accent] 40[accent] · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 221 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · 57[pointer] 61[compare] 70[compare] 84[compare] · · · 52[pointer] 67[compare] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] 36[accent] 40[accent] · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 222 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · 57[pointer] 61[compare] 70[compare] 84[compare] · · · · 67[compare] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] 36[accent] 40[accent] 52[accent] · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 223 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · 57[pointer] 61[compare] 70[compare] 84[compare] · · · · 67[pointer] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] 36[accent] 40[accent] 52[accent] · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 224 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · · 61[compare] 70[compare] 84[compare] · · · · 67[pointer] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] 36[accent] 40[accent] 52[accent] 57[accent] · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 225 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · · 61[pointer] 70[compare] 84[compare] · · · · 67[pointer] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] 36[accent] 40[accent] 52[accent] 57[accent] · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 226 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · · · 70[compare] 84[compare] · · · · 67[pointer] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] 36[accent] 40[accent] 52[accent] 57[accent] 61[accent] · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 227 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · · · 70[pointer] 84[compare] · · · · 67[pointer] 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] 36[accent] 40[accent] 52[accent] 57[accent] 61[accent] · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 228 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · · · 70[pointer] 84[compare] · · · · · 80[compare] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] 36[accent] 40[accent] 52[accent] 57[accent] 61[accent] 67[accent] · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 229 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · · · 70[pointer] 84[compare] · · · · · 80[pointer] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] 36[accent] 40[accent] 52[accent] 57[accent] 61[accent] 67[accent] · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 230 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · · · · 84[compare] · · · · · 80[pointer] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] 36[accent] 40[accent] 52[accent] 57[accent] 61[accent] 67[accent] 70[accent] · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 231 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · · · · 84[pointer] · · · · · 80[pointer] 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] 36[accent] 40[accent] 52[accent] 57[accent] 61[accent] 67[accent] 70[accent] · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 232 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · · · · 84[pointer] · · · · · · 95[compare]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] 36[accent] 40[accent] 52[accent] 57[accent] 61[accent] 67[accent] 70[accent] 80[accent] · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 233 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · · · · 84[pointer] · · · · · · 95[pointer]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] 36[accent] 40[accent] 52[accent] 57[accent] 61[accent] 67[accent] 70[accent] 80[accent] · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 234 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · · · · · · · · · · · 95[pointer]",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] 36[accent] 40[accent] 52[accent] 57[accent] 61[accent] 67[accent] 70[accent] 80[accent] 84[accent] ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 235 of 296",
+    "line": 20,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · · · · · · · · · · · ·",
+     "below": "· · · · · · · · · · · · · · · 4[accent] 9[accent] 15[accent] 21[accent] 28[accent] 36[accent] 40[accent] 52[accent] 57[accent] 61[accent] 67[accent] 70[accent] 80[accent] 84[accent] 95[accent]",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 236 of 296",
+    "line": 1,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0[compare] 3[compare] 7[compare] 12[compare] 18[compare] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] 4[compare] 9[compare] 15[compare] 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 237 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0[pointer] 3[compare] 7[compare] 12[compare] 18[compare] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] 4[pointer] 9[compare] 15[compare] 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 238 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· 3[compare] 7[compare] 12[compare] 18[compare] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] 4[pointer] 9[compare] 15[compare] 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 239 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· 3[pointer] 7[compare] 12[compare] 18[compare] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] 4[pointer] 9[compare] 15[compare] 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 240 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · 7[compare] 12[compare] 18[compare] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] 4[pointer] 9[compare] 15[compare] 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 241 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · 7[pointer] 12[compare] 18[compare] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] 4[pointer] 9[compare] 15[compare] 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 242 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · 7[pointer] 12[compare] 18[compare] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · 9[compare] 15[compare] 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 243 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · 7[pointer] 12[compare] 18[compare] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · 9[pointer] 15[compare] 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 244 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · 12[compare] 18[compare] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · 9[pointer] 15[compare] 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 245 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · 12[pointer] 18[compare] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · 9[pointer] 15[compare] 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 246 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · 12[pointer] 18[compare] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · 15[compare] 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 247 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · 12[pointer] 18[compare] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · 15[pointer] 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 248 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · 18[compare] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · 15[pointer] 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 249 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · 18[pointer] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · 15[pointer] 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 250 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · 18[pointer] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 251 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · 18[pointer] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · 21[pointer] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] · · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 252 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · 21[pointer] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 253 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · 25[pointer] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · 21[pointer] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] · · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 254 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · 25[pointer] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 255 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · 25[pointer] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · 28[pointer] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] · · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 256 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · 28[pointer] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 257 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · 31[pointer] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · 28[pointer] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] · · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 258 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · 31[pointer] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 259 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · 31[pointer] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · 36[pointer] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] · · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 260 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · 36[pointer] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 261 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · 42[pointer] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · 36[pointer] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] · · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 262 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · 42[pointer] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 263 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · 42[pointer] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · 40[pointer] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] · · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 264 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · 42[pointer] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · · 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 265 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · 42[pointer] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · · 52[pointer] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] · · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 266 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · · 52[pointer] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 267 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · 49[pointer] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · · 52[pointer] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] · · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 268 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · · 52[pointer] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 269 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · 55[pointer] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · · 52[pointer] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] · · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 270 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · 55[pointer] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · · · 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 271 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · 55[pointer] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · · · 57[pointer] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] · · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 272 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · · · 57[pointer] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 273 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · 64[pointer] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · · · 57[pointer] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] · · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 274 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · 64[pointer] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · · · · 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 275 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · 64[pointer] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · · · · 61[pointer] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] · · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 276 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · 64[pointer] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · · · · · 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 277 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · 64[pointer] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · · · · · 67[pointer] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] · · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 278 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · · · · · 67[pointer] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 279 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · 76[pointer] 88[compare] 93[compare] 99[compare] · · · · · · · · · · 67[pointer] 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] · · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 280 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · 76[pointer] 88[compare] 93[compare] 99[compare] · · · · · · · · · · · 70[compare] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 281 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · 76[pointer] 88[compare] 93[compare] 99[compare] · · · · · · · · · · · 70[pointer] 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] · · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 282 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · 76[pointer] 88[compare] 93[compare] 99[compare] · · · · · · · · · · · · 80[compare] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 283 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · 76[pointer] 88[compare] 93[compare] 99[compare] · · · · · · · · · · · · 80[pointer] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] · · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 284 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · · 88[compare] 93[compare] 99[compare] · · · · · · · · · · · · 80[pointer] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 285 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · · 88[pointer] 93[compare] 99[compare] · · · · · · · · · · · · 80[pointer] 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] · · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 286 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · · 88[pointer] 93[compare] 99[compare] · · · · · · · · · · · · · 84[compare] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 287 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · · 88[pointer] 93[compare] 99[compare] · · · · · · · · · · · · · 84[pointer] 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] · · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 288 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · · 88[pointer] 93[compare] 99[compare] · · · · · · · · · · · · · · 95[compare]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[accent] · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 289 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · · 88[pointer] 93[compare] 99[compare] · · · · · · · · · · · · · · 95[pointer]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[accent] · · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 290 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · · · 93[compare] 99[compare] · · · · · · · · · · · · · · 95[pointer]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[accent] 88[accent] · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 291 of 296",
+    "line": 13,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · · · 93[pointer] 99[compare] · · · · · · · · · · · · · · 95[pointer]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[accent] 88[accent] · · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 292 of 296",
+    "line": 14,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · · · · 99[compare] · · · · · · · · · · · · · · 95[pointer]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[accent] 88[accent] 93[accent] · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 293 of 296",
+    "line": 15,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · · · · 99[pointer] · · · · · · · · · · · · · · 95[pointer]",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[accent] 88[accent] 93[accent] · ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 294 of 296",
+    "line": 16,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · · · · 99[pointer] · · · · · · · · · · · · · · ·",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[accent] 88[accent] 93[accent] 95[accent] ·",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 295 of 296",
+    "line": 19,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "· · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·",
+     "below": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent]",
+     "pointers": ""
+    }
+   },
+   {
+    "readout": "Step 296 of 296",
+    "line": 24,
+    "narration": "Merge sort",
+    "drawing": {
+     "top": "0 3 4 7 9 12 15 18 21 25 28 31 36 40 42 49 52 55 57 61 64 67 70 76 80 84 88 93 95 99",
+     "below": "",
+     "pointers": ""
+    }
+   }
+  ]
+ }
+}

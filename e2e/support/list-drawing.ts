@@ -68,6 +68,9 @@ function listOffScreen({ svg, visible, controls }: StepWork<ListView>): string[]
   return out;
 }
 
+/** The shapes of the list drawing that must hold still before a step counts as settled. */
+export const LIST_SHAPES = ':scope > circle, :scope > path, :scope > text, :scope > g > path, :scope > g > text';
+
 /** Reads the linked list visualiser's drawing (#visualiser-canvas) and steps through a run; list-view.ts says how the drawing is read. */
 export class ListDrawing {
   constructor(private readonly page: Page) {}
@@ -103,7 +106,7 @@ export class ListDrawing {
       read: 'readListView',
       record: 'recordListStep',
       offScreen: 'listOffScreen',
-      shapes: ':scope > circle, :scope > path, :scope > text, :scope > g > path, :scope > g > text',
+      shapes: LIST_SHAPES,
       roles: LIST_ROLES,
     });
   }

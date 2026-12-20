@@ -30,6 +30,15 @@ export interface StepLoopOptions {
    * error, and so is any other step that doesn't mark exactly one, the same with both. Empty by default.
    */
   unmarkedSteps?: number[];
+  /**
+   * How the code panel is checked at each step. `exact` (the default) is as `unmarkedSteps` says. `either` lets
+   * each step mark exactly one line (the same line with both markers) or none (neither marker, recorded as line
+   * 0), for recording a run whose unmarked steps aren't known yet; the marking must still hold while the step
+   * settles. `absent` is for a page with no code panel (/crumbs): nothing is checked, and every line is 0.
+   */
+  codePanel?: 'exact' | 'either' | 'absent';
+  /** The `<svg>` whose shapes must hold still: the visualiser's `#visualiser-canvas` by default, or a crumbs stage's. */
+  canvas?: string;
 }
 
 /** What `offScreen` is given after each step. */
@@ -59,7 +68,8 @@ export interface SteppedBase {
   step: number;
   /**
    * The 1-based code line marked as the current step, with both aria-current="step" and the data-current
-   * highlight; 0 at a step the run lists in `unmarkedSteps`, which marks no line.
+   * highlight; 0 at a step the run lists in `unmarkedSteps`, which marks no line, at a step that marks none
+   * with `codePanel: 'either'`, and at every step with `codePanel: 'absent'`.
    */
   line: number;
   /** What the reader's `offScreen` reported for this step. */
@@ -81,14 +91,20 @@ type BoxIn = typeof drawingBox;
  * from then on must also show the code listing and mark exactly one of its lines with aria-current="step", and
  * the same one line with the data-current highlight (none of either at the steps in `unmarkedSteps`), the same
  * in every sample until the step settles; otherwise it is an error naming the step and both lists of lines, so a
- * marker that flickers while the drawing settles fails too. Returns what each step left. The loop runs
+ * marker that flickers while the drawing settles fails too (`codePanel` loosens this check or turns it off, and
+ * `canvas` names another drawing). Returns what each step left. The loop runs
  * inside the page so a run of a thousand steps doesn't pay a round trip per step. It reads the `Step N of M`
  * readout even where narrow screens hide it. Errors start with `context`.
  */
-export async function stepToTheEnd<Kept>(page: Page, context: string, reader: DrawingReader, { unmarkedSteps = [] }: StepLoopOptions = {}): Promise<(SteppedBase & Kept)[]> {
+export async function stepToTheEnd<Kept>(
+  page: Page,
+  context: string,
+  reader: DrawingReader,
+  { unmarkedSteps = [], codePanel = 'exact', canvas = '#visualiser-canvas' }: StepLoopOptions = {},
+): Promise<(SteppedBase & Kept)[]> {
   const toolbar = page.getByRole('toolbar', { name: 'Playback' });
   const handles = {
-    svg: await page.locator('#visualiser-canvas').elementHandle(),
+    svg: await page.locator(canvas).elementHandle(),
     stage: await page.locator('[role="application"][aria-roledescription="drawing"]').first().elementHandle(),
     next: await toolbar.getByRole('button', { name: 'Next step' }).elementHandle(),
     readout: await toolbar.locator('xpath=..').getByText(/^\s*(No steps yet|Step \d+ of \d+)\s*$/).elementHandle(),
@@ -97,7 +113,7 @@ export async function stepToTheEnd<Kept>(page: Page, context: string, reader: Dr
   await page.addScriptTag({ content: `${reader.script}\nwindow.stepLoopDrawingBox = ${drawingBox.toString()};` });
   const { script: _script, ...names } = reader;
   const result = await page.evaluate(
-    async ({ svg, stage, next, readout, toolbar: bar, unmarkedSteps: unmarkedAt, names: { read, record, offScreen, shapes: selector, roles, options } }) => {
+    async ({ svg, stage, next, readout, toolbar: bar, unmarkedSteps: unmarkedAt, codePanel: codeMode, names: { read, record, offScreen, shapes: selector, roles, options } }) => {
       const inPage = window as unknown as Window;
       const readView = inPage[read] as unknown as (svg: SVGSVGElement, roles: Record<string, string>) => unknown;
       const keep = inPage[record] as unknown as (view: unknown, options: unknown) => Record<string, unknown>;
@@ -141,8 +157,10 @@ export async function stepToTheEnd<Kept>(page: Page, context: string, reader: Dr
       type CodeLines = ReturnType<typeof codeLines>;
       // What is wrong with the markers at a step, or null: one line marked with both, or none of either where unmarked.
       const markerFault = (lines: CodeLines, unmarked: boolean) => {
+        if (codeMode === 'absent') return null;
         const both = `aria-current="step" is on lines [${lines.aria.join(', ')}], data-current on lines [${lines.highlight.join(', ')}]`;
         if (lines.listed === 0) return 'the code panel shows no code listing (no lines in the list "Code for this operation")';
+        if (codeMode === 'either' && lines.aria.length === 0 && lines.highlight.length === 0) return null;
         if (unmarked) {
           return lines.aria.length || lines.highlight.length ? `the code panel should mark no line at this step, as today's build doesn't, with neither aria-current="step" nor data-current; ${both}` : null;
         }
@@ -254,12 +272,12 @@ export async function stepToTheEnd<Kept>(page: Page, context: string, reader: Dr
         const shapes = Array.from(svg.querySelectorAll(selector));
         const off = outside({ svg: drawing, view: settled.view, roles, shapes, before, after: settled.boxes, visible, controls: stageControls() });
         before = settled.boxes;
-        steps.push({ ...keep(settled.view, options), step: want, line: unmarked ? 0 : settled.code.aria[0], offScreen: off });
+        steps.push({ ...keep(settled.view, options), step: want, line: unmarked || codeMode === 'absent' ? 0 : (settled.code.aria[0] ?? 0), offScreen: off });
         at = position() ?? at;
       }
       return { steps };
     },
-    { ...handles, unmarkedSteps, names },
+    { ...handles, unmarkedSteps, codePanel, names },
   );
   if ('error' in result) throw new Error(`${context}: ${result.error}`);
   return result.steps as (SteppedBase & Kept)[];

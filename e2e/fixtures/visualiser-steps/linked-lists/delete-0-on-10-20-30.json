@@ -1,0 +1,91 @@
+{
+ "about": {
+  "page": "/visualiser/linked-lists/102030",
+  "client": "The production build of client/ as it is at fe3eb05f (last changed in 83131ab6 (\"feat(release): hide CRUMBS until the game server is deployed (#172)\")), served by vite preview.",
+  "recorded": "2026-12-20",
+  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader's notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
+ },
+ "case": {
+  "topic": "linked-lists",
+  "name": "delete-0-on-10-20-30",
+  "data": [
+   10,
+   20,
+   30
+  ],
+  "before": [],
+  "operation": {
+   "command": "delete",
+   "args": [
+    0
+   ]
+  },
+  "from": [
+   "linked-list-delete"
+  ]
+ },
+ "played": {
+  "ended": {
+   "readout": "Step 4 of 4",
+   "line": 16,
+   "narration": "Delete at index 0",
+   "drawing": {
+    "head": "→20",
+    "row": "20→30 30",
+    "below": "",
+    "pointers": "",
+    "stray": ""
+   }
+  },
+  "steps": [
+   {
+    "readout": "Step 1 of 4",
+    "line": 3,
+    "narration": "Delete at index 0",
+    "drawing": {
+     "head": "→10",
+     "row": "10→20 20→30 30",
+     "below": "",
+     "pointers": "curr@10",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 2 of 4",
+    "line": 12,
+    "narration": "Delete at index 0",
+    "drawing": {
+     "head": "⌒20",
+     "row": "10→20 20→30 30",
+     "below": "",
+     "pointers": "curr@10",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 3 of 4",
+    "line": 16,
+    "narration": "Delete at index 0",
+    "drawing": {
+     "head": "⌒20",
+     "row": "· 20→30 30",
+     "below": "",
+     "pointers": "curr@place 0",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 4 of 4",
+    "line": 16,
+    "narration": "Delete at index 0",
+    "drawing": {
+     "head": "→20",
+     "row": "20→30 30",
+     "below": "",
+     "pointers": "",
+     "stray": ""
+    }
+   }
+  ]
+ }
+}

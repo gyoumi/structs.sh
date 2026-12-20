@@ -18,7 +18,7 @@ const CANVAS: Record<string, string> = {
   'AVL tree': '#crumbs-avl-canvas',
 };
 
-const canvasOf = (stage?: string): string => {
+export const canvasOf = (stage?: string): string => {
   if (stage === undefined) return '#visualiser-canvas';
   const canvas = CANVAS[stage];
   if (!canvas) throw new Error(`No /crumbs stage region is named "${stage}"; the two-stage regions are ${Object.keys(CANVAS).join(', ')}`);
