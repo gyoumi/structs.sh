@@ -274,6 +274,13 @@ game server's.
    version comment, which `check:workflows` already enforces in CI, so a
    bump changes the SHA and the comment together. Work each PR with the
    `bot-pr` skill.
+
+   Track upstream [#826](https://github.com/devsoc-unsw/structs.sh/pull/826)
+   and [#827](https://github.com/devsoc-unsw/structs.sh/pull/827) here.
+   The fork requests `@pigment-css/react` at `^0.0.29` and
+   `@pigment-css/vite-plugin` at `^0.0.30`. Both updates target
+   `^0.0.31`. Check the debugger in a Windows production build when
+   testing them, including the theme imports in [Vite](../client/vite.config.ts).
 2. **Major upgrades**, one PR each, after the screenshot baselines:
    - zustand 4 to 5. Version 5 drops the default export that
      `onboardingStore.ts` and `toastStateStore.ts` import as `create`.

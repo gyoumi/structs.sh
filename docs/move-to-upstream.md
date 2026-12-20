@@ -52,10 +52,11 @@ in this plan refer to upstream.
 | #871 `graphs-master` | The subcom's graph visualiser | In the fork's `dev` (1a). Check it on staging with the debugger |
 | #862 Vite 8.1.7, #855 react-router-dom 6.30.6, #820 axios 1.20.0, #823 ws 8.23.0, #825 uuid 11.1.1 | Client security updates | Matched in the fork's `pnpm-lock.yaml` |
 | #864 certifi 2026.10.18, #865 urllib3 2.8.0, #866 wcmatch 11.2 | Security updates to the docs site's Python packages | Matched in the fork's `docs/uv.lock` |
-| Renovate's radix-ui, pigment-css, eslint and svg.js updates | Minor updates against upstream's `package-lock.json`, which the fork deleted | Left to the fork's Renovate config (see [`roadmaps.md`](roadmaps.md)) |
+| #837, #838, #839, #841, #842, #850, #851, #852 | ESLint, Radix UI and SVG.js updates confined to `client/package-lock.json` | The fork uses pnpm. Reassess these versions during the [Renovate changes](roadmaps.md#dependencies-and-front-end-fixes) |
+| #826, #827 | Both request Pigment CSS `^0.0.31` in `client/package.json` | Keep open until the fork covers both updates or maintainers defer them. The [current rules](../renovate.json) skip both packages |
 | #857, #860 `feat-record-visual-*` | Linked list snapshots with their operation history, stored by a new Node server in Postgres. About 8,900 lines | Closed on 17 December. Keep snapshot links and defer replay (step 1c) |
 | [#845](https://github.com/devsoc-unsw/structs.sh/pull/845) | Shared notifications for two retired components | Check with the author before closing |
-| [#688](https://github.com/devsoc-unsw/structs.sh/pull/688) | Socket IPC for the retired GDB server | Check with the author before closing |
+| [#688](https://github.com/devsoc-unsw/structs.sh/pull/688) | Socket IPC for the GDB server removed from the fork | Upstream still runs it pending step 4. Check with the author before closing |
 | [#722](https://github.com/devsoc-unsw/structs.sh/pull/722) | Draft client controls for binary tree annotations | Preserve for a browser debugger follow-up |
 | 16 other development branches without an open PR | Four tips already in `dev`, twelve with separate history | See [the branch inventory](#1e-review-the-remaining-work) |
 
