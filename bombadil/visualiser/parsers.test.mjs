@@ -3,10 +3,12 @@ import { describe, it } from 'node:test';
 import {
   classifyVisualiserInputKind,
   hasInvalidCssTransform,
+  parseCopyLinkStatus,
   parseNarrationState,
   parsePlaybackStatus,
   parseSpeedValue,
   parseStepReadout,
+  parseVisualiserRoute,
 } from './parsers.ts';
 
 const show = (value) => (value === undefined ? 'undefined' : JSON.stringify(value));
@@ -201,6 +203,68 @@ describe('hasInvalidCssTransform', () => {
         actual,
         true,
         `hasInvalidCssTransform(${show(transform)}) should be true because it contains NaN or Infinity (possibly unit-suffixed); got ${show(actual)}`,
+      );
+    });
+  }
+});
+
+describe('parseCopyLinkStatus', () => {
+  const cases = [
+    ['Copy link', 'idle'],
+    ['  Copy   link  ', 'idle'],
+    ['Copy', 'idle'],
+    ['copy link', 'idle'],
+    ['Link copied', 'copied'],
+    ['  Link copied  ', 'copied'],
+    ['Couldn\u2019t copy', 'failed'],
+    ["Couldn't copy", 'failed'],
+    [' Couldn\u2019t copy ', 'failed'],
+    ['', 'unknown'],
+    [null, 'unknown'],
+    [undefined, 'unknown'],
+    ['Copying...', 'unknown'],
+    ['Share', 'unknown'],
+    ['undefined', 'unknown'],
+  ];
+
+  for (const [text, expected] of cases) {
+    it(`maps ${show(text)} to ${expected}`, () => {
+      const actual = parseCopyLinkStatus(text);
+      assert.equal(
+        actual,
+        expected,
+        `parseCopyLinkStatus(${show(text)}) should be "${expected}" after trimming and collapsing whitespace (Copy/Copy link -> idle, Link copied -> copied, Couldn't copy with either apostrophe -> failed, anything else -> unknown); got ${show(actual)}`,
+      );
+    });
+  }
+});
+
+describe('parseVisualiserRoute', () => {
+  const visualiser = (topic, dataSegment) => ({ kind: 'visualiser', topic, dataSegment });
+  const cases = [
+    ['/visualiser/linked-lists', visualiser('linked-lists', null), 'a topic with no data segment'],
+    ['/visualiser/linked-lists/', visualiser('linked-lists', null), 'a trailing slash is not a data segment'],
+    ['/visualiser/LINKED-LISTS/010203', visualiser('linked-lists', '010203'), 'the topic is lowercased'],
+    ['/visualiser/Linked-Lists/AbC', visualiser('linked-lists', 'AbC'), 'the data segment keeps its case'],
+    [
+      '/visualiser/hash-tables/s0011xx22--------------',
+      visualiser('hash-tables', 's0011xx22--------------'),
+      'the data segment is passed through verbatim',
+    ],
+    ['/visualiser/sorting-algorithms/empty', visualiser('sorting-algorithms', 'empty'), 'the "empty" segment is kept'],
+    ['/visualiser/avl-trees/NaN', visualiser('avl-trees', 'NaN'), 'malformed segments are kept, not dropped'],
+  ];
+  for (const pathname of ['/', '/visualiser', '/visualiser/', '/debugger', '/crumbs', '/visualiser/linked-lists/01/extra']) {
+    cases.push([pathname, { kind: 'other', pathname }, 'it is not /visualiser/<topic>[/<segment>]']);
+  }
+
+  for (const [pathname, expected, why] of cases) {
+    it(`parses ${show(pathname)} as ${expected.kind}`, () => {
+      const actual = parseVisualiserRoute(pathname);
+      assert.deepEqual(
+        actual,
+        expected,
+        `parseVisualiserRoute(${show(pathname)}) should be ${show(expected)} because ${why}; got ${show(actual)}`,
       );
     });
   }

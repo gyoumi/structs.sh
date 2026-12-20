@@ -1,19 +1,28 @@
 // Guided Bombadil actions for the visualiser shell. Instead of clicking
 // anything on the page, they pick operations, type numbers the inputs expect
 // (and some they don't), run them, seek along the timeline slider, and drive
-// playback, data, zoom and theme controls. An open speed menu or dialog takes
-// priority so a popup never strands the run.
+// playback, data, zoom and theme controls, and visit share links. An open
+// speed menu or dialog takes priority so a popup never strands the run.
 import {
   actions,
   extract,
   getFingerprint,
+  registerCustomAction,
   weighted,
   type ActionTemplate,
   type Fingerprint,
 } from '@antithesishq/bombadil/browser';
 import { reload, waitOnce } from '@antithesishq/bombadil/browser/defaults/actions';
 import type { ActionGenerator } from '@antithesishq/bombadil';
-import { isDisabledControl, operationInputs, operationsCell, SELECTORS } from './extractors.ts';
+import {
+  dataActionButtonsOf,
+  isDisabledControl,
+  operationInputs,
+  operationsCell,
+  routeCell,
+  SELECTORS,
+} from './extractors.ts';
+import { buildSharePath, SHARE_LINK_SEGMENTS } from './shellChecks.ts';
 
 type ClickTarget = { fingerprint: Fingerprint; point: { x: number; y: number } };
 
@@ -90,10 +99,6 @@ const clickableTargets = extract((state): ClickTargets => {
   const all = (selector: string) => Array.from(doc.querySelectorAll(selector));
   const ops = SELECTORS.operations;
   const section = doc.querySelector(ops);
-  const frame = doc.querySelector(SELECTORS.drawing)?.parentElement ?? null;
-  const dataButtons = Array.from(frame?.querySelectorAll('button') ?? []).filter(
-    (button) => button.closest('[aria-label="Zoom"]') === null,
-  );
   return {
     opRadios: targetsOf(all(`${ops} [role="radio"]`)),
     opInputs: targetsOf(section ? operationInputs(section) : []),
@@ -102,7 +107,7 @@ const clickableTargets = extract((state): ClickTargets => {
     playbackButtons: targetsOf(all(`${SELECTORS.playback} button, ${SELECTORS.speed}`)),
     sliderTargets: sliderTargets(doc, state.window),
     speedOptions: targetsOf(all('[role="listbox"] [role="option"]')),
-    dataActionButtons: targetsOf(dataButtons),
+    dataActionButtons: targetsOf(dataActionButtonsOf(doc)),
     zoomButtons: targetsOf(all('[aria-label="Zoom"] button')),
     themeButtons: targetsOf(all('button[aria-label="Dark mode"]')),
     shortcutsButtons: targetsOf(all('button[aria-label="Keyboard shortcuts"]')),
@@ -125,35 +130,78 @@ const typeMatching = (pattern: string): ActionTemplate => ({
   TypeText: { text: { Regexp: pattern } },
 });
 
-/** Lists of values: mostly valid, sometimes a single value or something out of range. */
+/** Lists of values: mostly valid, sometimes one value, a negative, decimal, 100+ or text. */
 const typeValues = weighted([
   [6, typeMatching('[0-9]{1,2}(,[0-9]{1,2}){1,3}')],
   [3, typeMatching('[0-9]{1,2}')],
-  [2, typeMatching('(-[0-9]{1,2}|[0-9]{3}|abc)')],
+  [3, typeMatching('(-[0-9]{1,2}|[0-9]{1,2}\\.[0-9]|[1-9][0-9]{2}|[0-9]{1,2},100|abc|,,,)')],
   [3, ENTER],
   [2, BACKSPACE],
 ]);
 
-/** One value or index: mostly valid, with the 0 and 99 boundaries and some invalid text. */
+/** One value: mostly valid, with the 0 and 99 boundaries and some out-of-range or invalid text. */
 const typeNumber = weighted([
   [6, typeMatching('[0-9]{1,2}')],
   [2, typeMatching('(0|99)')],
-  [2, typeMatching('(-[0-9]|100|[0-9]\\.[0-9]|abc)')],
+  [3, typeMatching('(-[0-9]|100|999|[0-9]\\.[0-9]|abc)')],
   [3, ENTER],
   [2, BACKSPACE],
 ]);
 
+/** One index: mostly small, sometimes likely past the end, negative, decimal or text. */
+const typeIndex = weighted([
+  [6, typeMatching('[0-9]')],
+  [3, typeMatching('(15|99|100)')],
+  [2, typeMatching('(-[0-9]|[0-9]\\.[0-9]|abc)')],
+  [3, ENTER],
+  [2, BACKSPACE],
+]);
+
+const focusedInput = () => {
+  const ops = operationsCell.current;
+  return ops.kind === 'present' ? (ops.inputs.find((input) => input.focused) ?? null) : null;
+};
+
 /** Typing into whichever operation input has focus, shaped by what it takes. */
 const typing = actions(() => {
-  const focused = operationsCell.current.inputs.find((input) => input.focused);
+  const focused = focusedInput();
   if (!focused) return [];
-  return (focused.kind === 'values' ? typeValues : typeNumber).generate();
+  switch (focused.kind) {
+    case 'values':
+      return typeValues.generate();
+    case 'index':
+      return typeIndex.generate();
+    case 'value':
+      return typeNumber.generate();
+  }
+});
+
+/** Navigates in place to a share-link path, mirroring React Router's history state. */
+const visitSharePath = registerCustomAction(
+  'visitSharePath',
+  async (_doc: Document, win: Window, path: string) => {
+    const page = win as Window & typeof globalThis;
+    const prev = page.history.state as { idx?: unknown } | null;
+    const idx = typeof prev?.idx === 'number' ? prev.idx + 1 : 1;
+    const key = Math.random().toString(36).slice(2, 10);
+    page.history.pushState({ usr: null, key, idx }, '', path);
+    page.dispatchEvent(new page.PopStateEvent('popstate'));
+  },
+);
+
+/** Every other share link for the current topic: valid, boundary and malformed data. */
+const shareNavActions = actions(() => {
+  const route = routeCell.current;
+  if (route.kind !== 'visualiser') return [];
+  return SHARE_LINK_SEGMENTS.filter((segment) => segment !== route.dataSegment).map((segment) =>
+    visitSharePath(buildSharePath(route.topic, segment)),
+  );
 });
 
 const isSpeedTrigger = ({ fingerprint }: ClickTarget) =>
   fingerprint.role === 'combobox' || fingerprint.accessibleName === 'Speed';
 
-const inputFocused = () => operationsCell.current.inputs.some((input) => input.focused);
+const inputFocused = () => focusedInput() !== null;
 
 const popupOpen = () => {
   const targets = clickableTargets.current;
@@ -181,6 +229,8 @@ const shellActions = weighted([
   [6, clicksOn((t) => t.sliderTargets)],
   // New, Clear and Copy link.
   [10, clicksOn((t) => t.dataActionButtons)],
+  // Open share links with valid, boundary and malformed data.
+  [4, shareNavActions],
   // Zoom, theme and the shortcuts dialog.
   [5, clicksOn((t) => t.zoomButtons)],
   [3, clicksOn((t) => t.themeButtons)],

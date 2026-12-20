@@ -96,7 +96,7 @@ Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
       (`bombadil/visualiser/extractors.ts`), weighted action generators
       (`bombadil/visualiser/actions.ts`), runnable `visualiser-shell.ts` spec,
       and unit-suffixed SVG geometry detection in `bombadil/shared/geometry.ts`.
-  - **1a.2. Playback, stepping and code-panel temporal properties.**
+  - **1a.2. Playback, stepping and code-panel temporal properties. (Done in #179.)**
     - `always`: idle (`"No steps yet"`) disables transport buttons and the
       `Animation progress` slider; active (`Step N of M`) satisfies `0 <= N <= M`,
       `M >= 1`, finite slider progress in `[0, 100]`, and enabled transport
@@ -109,6 +109,12 @@ Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
     - Fuzz invalid operation inputs (empty, negative, decimals, `> 99`,
       letters, out-of-range index), `Clear`/`New`/`Copy link`, and malformed
       `/visualiser/:topic/:data` share URLs.
+    - `always`: operations panel error text agrees with invalid field markers
+      and never leaks raw engine validation text; `DataActions` renders all
+      three enabled buttons with valid `Copy link` states.
+    - `eventually`: `Copy link` feedback resets back to `"Copy link"` within 5s;
+      every `/visualiser/:topic/:data` share route (including malformed
+      segments) loads a ready workspace with finite stage geometry within 8s.
   - **1a.4. Theme, zoom/pan, shortcuts dialog and 5-topic CI.**
     - Verify theme switches (idle, playing, paused, stepping), `ZoomControls`
       transforms, `ShortcutsDialog`, and `StructureNav` topic switching.

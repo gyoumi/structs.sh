@@ -85,3 +85,31 @@ export function hasInvalidCssTransform(transform: string | null | undefined): bo
   if (transform === null || transform === undefined || transform === '') return false;
   return findInvalidSvgAttributes({ transform }).length > 0;
 }
+
+export type CopyLinkStatus = 'idle' | 'copied' | 'failed' | 'unknown';
+
+/** The Copy link button's label: "Copy link", then "Link copied" or "Couldn’t copy". */
+export function parseCopyLinkStatus(text: string | null | undefined): CopyLinkStatus {
+  const label = (text ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  if (label === 'copy link' || label === 'copy') return 'idle';
+  if (label === 'link copied') return 'copied';
+  if (label === 'couldn\u2019t copy' || label === "couldn't copy") return 'failed';
+  return 'unknown';
+}
+
+/** A visualiser route's topic and share-link data segment, or any other path. */
+export type VisualiserRoute =
+  | { kind: 'visualiser'; topic: string; dataSegment: string | null }
+  | { kind: 'other'; pathname: string };
+
+const VISUALISER_ROUTE = /^\/visualiser\/([^/?#]+)(?:\/([^/?#]*))?\/?$/i;
+
+export function parseVisualiserRoute(pathname: string): VisualiserRoute {
+  const match = VISUALISER_ROUTE.exec(pathname);
+  if (!match) return { kind: 'other', pathname };
+  return {
+    kind: 'visualiser',
+    topic: match[1].toLowerCase(),
+    dataSegment: match[2] ? match[2] : null,
+  };
+}
