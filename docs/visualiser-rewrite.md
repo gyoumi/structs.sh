@@ -555,6 +555,62 @@ the hidden `insertAll` and `runOperations` runs, and at every step the
 counters and quicksort's pivot and comparison card, which only show on the
 crumbs page.
 
+**What each step records.** Each run starts from Back to the start and moves
+one Next step at a time, at 1440x900, light theme, Speed 5x. After every step
+the recording holds:
+
+- the `Step N of M` readout, and the code line marked, or none;
+- the narration line ("Insert 23");
+- the drawing, read with the topic's own reader (`sorting-view.ts`,
+  `list-view.ts`, `tree-view.ts`). That covers every bar or node with its
+  number, colour role and place on today's grid, every edge and arrow, the
+  pointers (`i` and `j`, `curr` and `prev`), and anything faded, off its spot
+  or stray.
+
+Each run also records the drawing after Run plays to the end by itself,
+which must equal the last step's.
+
+**Which runs**
+
+- Every run the 0b to 0e specs make: each topic, starting data and
+  operation, listed once in `e2e/support/visualiser-cases.ts`.
+- On the crumbs page, each of the seven templates on 0f's inputs
+  (`crumbs-sorting-cases.ts`, `crumbs-structure-cases.ts`). At every step the
+  recording holds each stage's drawing, every live readout and the count
+  beside each stage, and quicksort's Step card: the pivot, the comparison,
+  ✓ or ✗, and the swatch's colour role.
+
+**The recording script**
+
+- `pnpm run e2e:record-visualiser` runs under a Playwright config of its own
+  (as `release.config.ts` does), so the normal suite never records. It writes
+  `e2e/fixtures/visualiser-steps/<topic>/<case>.json`, each with an `about`
+  saying how, when and from which commit it was made.
+- It records each case twice at 1440x900 and once on a 390x844 phone. The
+  three must be identical, or it writes nothing and names the case and the
+  step that differed.
+- It records the TypeScript engine only. When 1a adds the engine switch, it
+  passes `?engine=ts`.
+
+**`visualiser-parity.spec.ts`**
+
+- It replays every case and compares every step with its recording exactly.
+  A failure names the case, the step and the first difference.
+- A case with no recording fails, and so does a recording with no case.
+- It runs in the normal suite, in the existing shards.
+- Each of these, in a scratch build, fails it: a wrong code line, a wrong
+  colour, a step dropped, and a step added.
+
+**The hand check.** One run of every operation on every topic, and every
+crumbs template, checked by hand against the C code shown and the TypeScript
+that draws it. The result is written here. Anything that looks wrong is
+still recorded as it is, and goes under "Quirks to fix later".
+
+**Not in 0g.** The earlier partial recordings (`sorting-runs/every-input.json`,
+`list-runs/long.json`, `tree-runs/*.json`) and the specs that read them stay
+as they are. The new recordings cover the same runs, and folding the old ones
+in is a tidy step after the goal.
+
 **Done when:** every behaviour in 0a to 0f has a test, each passes on the
 TypeScript engine, and the parity
 spec passes on the TypeScript engine. The total becomes the count every
