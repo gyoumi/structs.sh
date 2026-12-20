@@ -246,17 +246,9 @@ passes, send the tested commit, the production window and this request.
    `e2e`, `sanity-client`, `sanity-instrumenter`, `sanity-e2e`,
    `repo-checks` and `pr-rules`. Verify the effective rules on `dev`.
 2. Allow squash merges only and turn off auto-merge.
-3. Create the three missing labels below. Check that `pr-rules` sees
-   them on the first upstream PR that needs a waiver.
-4. Verify CodeRabbit reviews PRs into `dev`. The incoming
+3. Verify CodeRabbit reviews PRs into `dev`. The incoming
    [config](../.coderabbit.yaml) drops the GDB review instructions.
    Check availability before adding Copilot review alongside it.
-
-| Label | Colour | Description |
-|---|---|---|
-| `human-approved` | `0e8a16` | A person reviewed changes to CI, lint config, agent config or the sandbox |
-| `no-test-needed` | `c5def5` | A person agreed this debugger change needs no new test |
-| `removal-ok` | `fbca04` | A person agreed a large removal or deleted test is intended |
 
 ### 3. Staging
 

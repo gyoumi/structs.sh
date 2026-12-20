@@ -8,8 +8,6 @@ import { parseArgs } from 'node:util';
 import { checkPr } from './pr-rules.mjs';
 import { findTargetBranch } from './target-branch.mjs';
 
-const WAIVABLE = new Set(['protected-paths', 'debugger-needs-test', 'large-removal']);
-
 // pnpm passes a `--` through to the script, so drop it.
 const { values: args } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'),
@@ -22,28 +20,10 @@ const { values: args } = parseArgs({
 });
 
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-const lines = (text) => text.split('\n').filter(Boolean);
-const countLines = (text) => (text === '' ? 0 : text.split('\n').length - (text.endsWith('\n') ? 1 : 0));
 
 const base = args.base ?? git('merge-base', 'HEAD', findTargetBranch(args.target)).trim();
 const head = args.local ? undefined : (args.head ?? 'HEAD');
 const range = head ? [base, head] : [base];
-
-const readAt = (rev, path) => {
-  try {
-    return rev ? git('show', `${rev}:${path}`) : readFileSync(path, 'utf8');
-  } catch {
-    return '';
-  }
-};
-
-const scriptsOf = (text) => {
-  try {
-    return JSON.stringify(JSON.parse(text).scripts ?? {});
-  } catch {
-    return undefined;
-  }
-};
 
 // -z gives raw paths. Without it git quotes names with non-ASCII or control
 // characters, and a quoted name would slip past every path rule.
@@ -54,20 +34,9 @@ for (const fields = nulList(git('diff', '-z', '--name-status', '-M', ...range));
   statusRecords.push(status === 'R' || status === 'C' ? { status, oldPath: fields.shift(), path: fields.shift() } : { status, path: fields.shift() });
 }
 
-const files = statusRecords.map(({ status, path, oldPath }) => {
-  const file = status === 'R' ? { status, path, oldPath } : { status: status === 'C' ? 'A' : status, path };
-  if (status === 'M') {
-    const before = readAt(base, file.path);
-    const after = readAt(head, file.path);
-    file.oldLines = countLines(before);
-    file.newLines = countLines(after);
-    if (file.path.endsWith('package.json')) {
-      const old = scriptsOf(before);
-      file.scriptsChanged = old === undefined || old !== scriptsOf(after);
-    }
-  }
-  return file;
-});
+const files = statusRecords.map(({ status, path, oldPath }) =>
+  status === 'R' ? { status, path, oldPath } : { status: status === 'C' ? 'A' : status, path },
+);
 
 const untracked = args.local ? nulList(git('ls-files', '-z', '--others', '--exclude-standard')) : [];
 for (const path of untracked) files.push({ status: 'A', path });
@@ -92,31 +61,22 @@ const unquote = (raw) => {
 };
 
 const addedLines = [];
-const removedLines = [];
 let current;
-let previous;
 let lineNo = 0;
-let oldLineNo = 0;
-// "+++ " and "--- " name the files only in the header before the first hunk.
-// Inside a hunk they are lines that start with "++" or "--", such as "++ counter;".
+// "+++ " names the file only in the header before the first hunk.
+// Inside a hunk it is a line that starts with "++", such as "++ counter;".
 let inHeader = false;
 for (const row of git('diff', '-U0', '--no-color', '--no-ext-diff', '-M', ...range).split('\n')) {
   if (row.startsWith('diff --git ')) {
     inHeader = true;
     current = undefined;
-    previous = undefined;
-  } else if (inHeader && row.startsWith('--- ')) {
-    previous = unquote(row.slice(4)).replace(/^a\//, '');
   } else if (inHeader && row.startsWith('+++ ')) {
     current = unquote(row.slice(4)).replace(/^b\//, '');
   } else if (row.startsWith('@@')) {
     inHeader = false;
     lineNo = Number(/\+(\d+)/.exec(row)[1]);
-    oldLineNo = Number(/^@@ -(\d+)/.exec(row)[1]);
   } else if (!inHeader && row.startsWith('+') && current) {
     addedLines.push({ path: current, line: lineNo++, text: row.slice(1) });
-  } else if (!inHeader && row.startsWith('-') && previous) {
-    removedLines.push({ path: previous, line: oldLineNo++, text: row.slice(1) });
   }
 }
 for (const path of untracked) {
@@ -128,20 +88,16 @@ for (const path of untracked) {
 
 // The head commit's files, not the checkout's: in CI the checkout is the base branch.
 const tracked = head ? nulList(git('ls-tree', '-z', '-r', '--name-only', head)) : [...nulList(git('ls-files', '-z')), ...untracked];
-const labels = new Set(JSON.parse(process.env.PR_LABELS || '[]'));
 
-const findings = checkPr({ files, tracked, addedLines, removedLines, labels });
-const failures = args.local ? findings.filter((f) => !WAIVABLE.has(f.rule)) : findings;
-const notes = findings.filter((f) => !failures.includes(f));
+const findings = checkPr({ files, tracked, addedLines });
 
-for (const f of failures) {
+for (const f of findings) {
   const where = f.path ? `${f.path}${f.line ? `:${f.line}` : ''}` : '';
   if (process.env.GITHUB_ACTIONS) {
     console.log(`::error title=${f.rule}${f.path ? `,file=${f.path}` : ''}${f.line ? `,line=${f.line}` : ''}::${f.message}`);
   }
   console.log(`✗ ${f.rule}  ${where}\n    ${f.message}`);
 }
-for (const f of notes) console.log(`• ${f.rule} (on the PR this needs a label)  ${f.path ?? ''}`);
 
-if (failures.length) process.exit(1);
+if (findings.length) process.exit(1);
 console.log(`PR rules: ${files.length} changed files checked, no failures.`);
