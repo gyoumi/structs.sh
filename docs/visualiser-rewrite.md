@@ -644,6 +644,26 @@ steps in `e2e/fixtures/visualiser-steps/` (4.1 MB, one file per case):
   `list-runs/long.json`, `tree-runs/*.json`). They also agree with
   `STEP_CARD_RUN` at all 35 steps.
 
+**Checked by hand.** About 30 recordings were compared step by step with
+the C code shown and the TypeScript that drew them:
+
+- **Sorting:** bubble, insertion, selection, merge and quick sort, Add
+  values and Remove values.
+- **Linked list:** insert, delete, append, prepend and search.
+- **BST:** insert, delete (two children), rotate left, rotate right and
+  in-order.
+- **AVL tree:** an insert with a right-left rotation, and a delete that
+  rotates.
+- **Crumbs:** every template, with counts matching 0f's hand counts, and
+  quicksort's Step card through its first partition.
+
+Each step's code line, drawing and readouts follow the code, apart from the
+quirks already listed. Two new ones are under "Found in 0g".
+
+**The baseline.** With 0g, the suite on the TypeScript engine has 1,115
+tests, and `known-failures/wasm.json` holds the one debugger entry it had
+before. Each checkpoint below is measured against this count.
+
 **Done when:** every behaviour in 0a to 0f has a test, each passes on the
 TypeScript engine, and the parity
 spec passes on the TypeScript engine. The total becomes the count every
@@ -908,6 +928,23 @@ Found in 0e (pinned by the `avl-*.spec.ts` files):
   re-lays out the tree (as on the BST, where it stays lit).
 
 Found in 0f (pinned by the `crumbs-*-counts.spec.ts` files): nothing new.
+
+Found in 0g (pinned by `visualiser-parity.spec.ts` and its recordings):
+
+- **Merge sort takes the left value on a tie, but its C says right.**
+  `merge.ts` compares with `<=`, so equal values take lines 13 and 14
+  (`tmp[k++] = arr[left++]`). The C shown has `if (arr[left] < arr[right])`,
+  which would take lines 15 and 16. See steps 8 and 9 (30 and 30) and 16 and
+  17 (10 and 10) of `sorting-algorithms/merge-repeats`. The crumbs score
+  also takes the left value, so only the C text disagrees.
+- **Upset crumbs stop with one stage part-way through a motion.** Next step
+  stops both stages at one shared time. When that time falls inside the
+  other stage's motion, that stage rests mid-way: a colour between two theme
+  colours, an edge at opacity 0.95, or AVL nodes part-way through a
+  rotation. This shows in every upset recording checked, on between 2 of 17
+  and 171 of 280 steps. Three takes match to the exact colour, so it's what
+  the page shows, not a timing accident. Insertion and merge, which also
+  have two stages, don't do it.
 Every count matched its hand count, and the live counters and the evaluator's
 Score agree on every input tried. The crumbs bubble stage has 0a's "Previous
 step skips a step at the end of bubble sort" too: from "Step 15 of 15" on
