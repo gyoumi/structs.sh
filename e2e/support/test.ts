@@ -1,14 +1,17 @@
 import { test as base, expect } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { CrumbsAboutPage } from './crumbs-about';
+import { CrumbsDrawings } from './crumbs-drawings';
 import { CrumbsHeaderPage } from './crumbs-header';
 import { CrumbsHistoryPage } from './crumbs-history';
 import { CrumbsPage } from './crumbs-page';
+import { CrumbsReadouts } from './crumbs-readouts';
 import { CrumbsStackPage } from './crumbs-stack';
 import { CrumbsStageView } from './crumbs-stage-view';
 import { CrumbsTemplatePage } from './crumbs-template-page';
 import { DebuggerPage } from './debugger-page';
 import { HashTablePage } from './hash-table-page';
+import { HeapPage } from './heap-page';
 import { LandingPage } from './landing-page';
 import { DetailedVisualiserPage } from './visualiser-details';
 
@@ -35,7 +38,9 @@ export const testKey = (titlePath: string[]) => titlePath.slice(1).join(' › ')
 
 export const test = base.extend<{
   crumbsPage: CrumbsPage;
+  crumbsReadouts: CrumbsReadouts;
   crumbsAbout: CrumbsAboutPage;
+  crumbsDrawings: CrumbsDrawings;
   crumbsHeader: CrumbsHeaderPage;
   crumbsHistory: CrumbsHistoryPage;
   crumbsStack: CrumbsStackPage;
@@ -43,6 +48,7 @@ export const test = base.extend<{
   crumbsTemplate: CrumbsTemplatePage;
   debuggerPage: DebuggerPage;
   hashTable: HashTablePage;
+  heap: HeapPage;
   landingPage: LandingPage;
   visualiser: DetailedVisualiserPage;
   knownFailure: void;
@@ -57,6 +63,12 @@ export const test = base.extend<{
   ],
   crumbsPage: async ({ page }, use) => {
     await use(new CrumbsPage(page));
+  },
+  crumbsReadouts: async ({ page }, use) => {
+    await use(new CrumbsReadouts(page));
+  },
+  crumbsDrawings: async ({ page }, use) => {
+    await use(new CrumbsDrawings(page));
   },
   crumbsAbout: async ({ page }, use) => {
     await use(new CrumbsAboutPage(page));
@@ -81,6 +93,9 @@ export const test = base.extend<{
   },
   hashTable: async ({ page }, use) => {
     await use(new HashTablePage(page));
+  },
+  heap: async ({ page }, use) => {
+    await use(new HeapPage(page));
   },
   landingPage: async ({ page }, use) => {
     await use(new LandingPage(page));

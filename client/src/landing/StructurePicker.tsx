@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Radio, RadioGroup } from '@ui-sdk/react/radio';
+import { crumbsEnabled } from '@/features';
 import { ArrowRightIcon } from '@/ui/icons';
 import { debuggerDestination, Destination, topics } from '@/visualiser/topics';
 import StructureArt, { artHostClass } from '@/ui/StructureArt';
@@ -17,7 +18,7 @@ const crumbsDestination: Destination = {
 };
 
 const destinations: Destination[] = [
-  crumbsDestination,
+  ...(crumbsEnabled ? [crumbsDestination] : []),
   ...topics.map((topic) => ({
     key: topic.slug,
     name: topic.title,
@@ -49,9 +50,9 @@ const Detail = ({ destination }: { destination: Destination }) => {
 };
 
 const StructurePicker = () => {
-  const [selectedKey, setSelectedKey] = useState(crumbsDestination.key);
+  const [selectedKey, setSelectedKey] = useState(destinations[0].key);
   const selected =
-    destinations.find((destination) => destination.key === selectedKey) ?? crumbsDestination;
+    destinations.find((destination) => destination.key === selectedKey) ?? destinations[0];
 
   return (
     <section
@@ -74,9 +75,7 @@ const StructurePicker = () => {
             <Radio
               key={destination.key}
               value={destination.key}
-              className={`${styles.tile} ${artHostClass} ${
-                destination === crumbsDestination ? styles.lead : ''
-              }`}
+              className={`${styles.tile} ${artHostClass}`}
             >
               <StructureArt id={destination.key} className={styles.tileArt} />
               <span className={styles.tileName}>{destination.name}</span>

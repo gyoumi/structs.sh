@@ -15,6 +15,7 @@
     "wasm": "pnpm run \"/^(instrumenter|crumbs)$/\"",
     "e2e": "playwright test -c e2e",
     "e2e:strict": "E2E_STRICT=1 playwright test -c e2e",
+    "e2e:record-visualiser": "playwright test -c e2e/record.config.ts",
     "e2e:typecheck": "tsc -p e2e",
     "e2e:report": "playwright show-report e2e/playwright-report",
     "check:changed": "node scripts/check-changed.mjs",

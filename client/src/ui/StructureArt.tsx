@@ -85,6 +85,18 @@ const TreeArt = ({ className }: ArtProps) => (
   </Frame>
 );
 
+const GraphArt = ({ className }: ArtProps) => (
+  <Frame className={className}>
+    <path d="M16 44 48 13 82 30 58 65 16 44M48 13 58 65M82 30 105 57" />
+    <path className={styles.trace} d="M16 44 48 13 82 30 105 57" pathLength={1} />
+    <Node x={16} y={44} highlightDelay={0} />
+    <Node x={48} y={13} highlightDelay={120} />
+    <Node x={82} y={30} highlightDelay={240} />
+    <Node x={58} y={65} />
+    <Node x={105} y={57} highlightDelay={360} />
+  </Frame>
+);
+
 const AvlTreeArt = ({ className }: ArtProps) => (
   <Frame className={className}>
     <path d="M56 18 32 42M56 18l24 24M32 42 20 66M32 42l12 24M80 42l12 24" />
@@ -158,6 +170,42 @@ const HashTableArt = ({ className }: ArtProps) => (
   </Frame>
 );
 
+const heapCells = [
+  { x: 44, to: 76 },
+  { x: 60, to: 60 },
+  { x: 76, to: 44 },
+];
+
+const HeapArt = ({ className }: ArtProps) => (
+  <Frame className={className}>
+    <path d="M60 14 38 36M60 14l22 22" />
+    <path className={styles.trace} d="M82 36 60 14" pathLength={1} />
+    <Node x={38} y={36} />
+    <g className={styles.shift} style={shift(22, 22, 120)}>
+      <Node x={60} y={14} highlightDelay={120} />
+    </g>
+    <g className={styles.shift} style={shift(-22, -22, 120)}>
+      <Node x={82} y={36} highlightDelay={0} />
+    </g>
+    {heapCells.map(({ x, to }) => (
+      <g key={x} className={styles.shift} style={shift(to - x, 0, 120)}>
+        <rect className={styles.node} x={x - 8} y={54} width={16} height={16} rx={2} />
+        {to !== x && (
+          <rect
+            className={cx(styles.node, styles.round, styles.lit)}
+            x={x - 8}
+            y={54}
+            width={16}
+            height={16}
+            rx={2}
+            style={after(x < to ? 120 : 0)}
+          />
+        )}
+      </g>
+    ))}
+  </Frame>
+);
+
 const CrumbBox = ({ x, digit, lit }: { x: number; digit: string; lit?: boolean }) => {
   const place = `translate(${x + 9} 36) scale(1.5)`;
   return (
@@ -224,6 +272,8 @@ const artById: Record<string, (props: ArtProps) => JSX.Element> = {
   'avl-trees': AvlTreeArt,
   'sorting-algorithms': SortArt,
   'hash-tables': HashTableArt,
+  heaps: HeapArt,
+  graphs: GraphArt,
   crumbs: CrumbsArt,
   debugger: DebuggerArt,
 };

@@ -107,8 +107,8 @@ the same with recordings of the TypeScript visualisers.
 
 A script steps the TypeScript engine through each case with Next step and
 saves what the page shows after every step: the highlighted code line, the
-narration, every drawn label with its colour token and rounded position,
-pointer markers, and the running counters. The recordings live in
+narration, every drawn label with its colour role and its place on today's
+grid, pointer markers, and the running counters. The recordings live in
 `e2e/fixtures/visualiser-steps/<topic>/<case>.json`. A sample of them is
 checked by hand before they're trusted.
 
@@ -259,43 +259,291 @@ the code line after every step.
 
 ### 0c. Linked list
 
-- Append and prepend, on an empty list and on a long one.
-- Insert at index 0, in the middle, at the length, and past the length.
-- Delete the head, the tail, a middle node, the only node, an index past the
-  end, and on an empty list.
-- Search for a value that's there, one that repeats (it stops at the first),
-  one that isn't, and in an empty list.
-- `curr` and `prev` walk one node per step and are hidden at the end.
+The page shows the nodes, their arrows, the head arrow, `curr` and `prev`, and
+the code line. 0c pins, after every Next step of each run, the code line and
+the whole drawing: each node's value and colour (plain, lit, red), whether it
+is on the row or below it, each arrow (straight, curved or hidden) and the node
+it reaches, where the head arrow points, and the node `curr` and `prev` sit
+under. Exact colours at every step are 0g's job.
+
+- **Append** on an empty list, on 3 nodes and on 20 (more than New draws):
+  the node appears lit past the tail, `curr` walks from the head to the tail
+  one node per step, the tail's arrow reaches the new node, then `curr` hides
+  and the node goes plain.
+- **Prepend** on an empty list, on 3 nodes and on 20: the node appears lit in
+  front, points to the old head, the head arrow swings to it, then everything
+  slides into place.
+- **Insert** at index 0 on an empty list and on 3 nodes, in the middle (the
+  node appears below the gap, `curr` walks to the node before it, the new
+  node points ahead, `curr`'s node points down to it, then it slides up), and
+  at the length (linked as an append is). An index past the length is
+  refused.
+- **Delete** the head, a middle node, the tail and the only node: `prev` and
+  `curr` take turns moving, each node `prev` passes turns red, the node `curr`
+  stops at lights up; then the head arrow curves to the second node, `prev`'s
+  arrow curves over the node, `prev`'s arrow disappears, or the head arrow
+  disappears; the node fades, and a last step closes the gap. An index past
+  the end, and any delete on an empty list, are refused.
+- **Search** for the head, for a value further in, one that repeats (it stops at the
+  first), one that isn't (every node turns red and `curr` stays on the tail),
+  and in an empty list (code, but no steps).
+- **`curr` and `prev`** move one node per step and are hidden at the end of
+  every operation.
+- **Keeping the work in view:** with 20 nodes, on a desktop and a 390x844
+  phone, the stage fits the whole list at every step of every operation, so
+  every node, arrow and pointer is on screen, clear of the stage's controls.
+  The drawing after every step of these long runs is recorded in
+  `e2e/fixtures/list-runs/long.json`.
 
 ### 0d. BST
 
-- Insert into an empty tree, as a left and a right child, deep in the tree,
-  and a value already there.
-- Delete a leaf, a node with only a left child, only a right child, two
-  children (the in-order successor moves up), the root, a missing value, and
-  from an empty tree.
-- Rotate left and right at the root and at an inner node, on a node without
-  the child the rotation needs, and on a missing value.
-- Each traversal on an empty tree, one node, and a full tree, lighting one
-  node per step.
+The page shows the nodes, the edges between them and the code line. 0d pins,
+after every Next step of each run, the code line and the whole tree: each
+node's value, its spot in the layout (its column in order and its depth) and
+its colour (plain, accent outline, filled, red outline), and each edge (shown
+or hidden, plain or lit, and the two nodes it joins, arrowhead included). The
+tree at rest is at today's exact layout. Exact colours at every step are 0g's
+job.
+
+- **Insert** into an empty tree (the node appears lit, then a step turns it
+  plain), as the root's left and right child, and deep in the tree (left,
+  right, and a path that turns): each node passed gets an accent outline and
+  the edge taken lights; the edge to the missing child lights while it still
+  points at a short stub; then the new node appears lit and the tree re-lays
+  out in the same step, and a last step turns everything plain. A value
+  already there: the walk ends on it with a red outline and nothing is added.
+- **Delete** a leaf (on the left and on the right), a node with only a left
+  child, with only a right child, and with two children (the successor is the
+  right child itself, a leaf further down, or has a right child of its own);
+  the root as the only node, with one child on either side, and with two
+  children; a missing value, past a missing left child and past a missing
+  right child (the walk goes down to where it would be, then all plain); and an empty tree (one step, nothing drawn). The node lights and
+  is freed: a leaf's parent edge goes with it, while a parent's edge to a node
+  with children stays lit, pointing at the empty spot. For two children the
+  successor's edges are rejoined in one step, and it moves up only when the
+  tree re-lays out, in the step that turns everything plain.
+- **Rotate left and right** at the root and at an inner node on either side of
+  the root, each with and without the inner subtree that changes parent, and
+  deeper down on a walk that turns (left then right, right then left): the
+  walk to the node is lit,
+  the node and its child light, the node's edge moves to the inner subtree or
+  is hidden, the child's edge reaches up to the node, then the tree re-lays
+  out and turns plain in one step. A missing value, a leaf, a node with only
+  the other child, and an empty tree show the code but have no steps.
+- **Traversals** (inorder, preorder, postorder) on an empty tree (code, no
+  steps), one node, and a full tree of 7: each node gets an accent outline
+  when entered and fills when visited, in that traversal's order; each edge
+  lights as the walk goes down it; going down to a missing child is a step on
+  its own that changes nothing drawn; a last step turns everything plain.
+- **Colours** read the same in the dark theme (delete of the root with two
+  children).
+- **Keeping the work in view:** a chain of 14 (sorted inserts) and a full
+  tree of 31, on a desktop and a 390x844 phone: insert, delete, rotate and a
+  traversal on each. The stage fits the whole tree at every step, so every
+  node, number, edge and arrowhead is on screen, clear of the stage's
+  controls. The drawing after every step of these long runs is recorded in
+  `e2e/fixtures/tree-runs/long.json`.
 
 ### 0e. AVL tree
 
-- Insert with no rebalance, and each of the four rebalances (left-left,
-  right-right, left-right, right-left), at the root and lower down. A value
-  already there.
-- Delete that needs no rebalance, delete that needs each of the four, delete
-  that rebalances more than one ancestor, a node with two children, and a
-  missing value.
-- After every operation the drawn tree is a valid AVL tree with the expected
-  values.
-- Each traversal, as for the BST.
+The AVL page draws with the BST's tree parts, so 0e reads it the way 0d reads
+the BST: after every Next step of each run, the code line and the whole tree
+(each node's value, its spot in the layout and its colour, each edge shown or
+hidden, plain or lit, and the two nodes it joins). After every operation the
+tree drawn at rest is at today's exact layout, holds the values expected in
+order, and is a valid AVL tree. Exact colours at every step are 0g's job, and
+`insertAll` and the rotation and nodes-passed counters are 0f's.
+
+- **Insert** into an empty tree (the node appears lit, then turns plain, both
+  on line 3), as the root's left and right child, and deep on either side with
+  no rebalance: the walk down and the new node go as on the BST (lines 4 to 7,
+  then 3), a second step on line 3 turns the new node plain, then each
+  ancestor on the way back up fills on line 21 and turns plain with its edges
+  to its children on line 22. A value already there, deep and at the root: a
+  red outline on line 8, then everything plain on line 9, with no walk back
+  up.
+- **Insert rebalances**, each at the root and lower down: left-left and
+  right-right (also with the inner subtree that changes parent) are one
+  rotation, after the node out of balance fills on line 13 or 17; left-right
+  and right-left (with the new node as the inner child's left and its right,
+  and, for right-left, below the inner child, so one rotation or the other
+  hands that new node on to another parent) fill the child on line 14 or 18
+  and rotate it first. Each rotation is one
+  step marking the line of its call (15, 16, 19 or 20): the tree re-lays out,
+  and the rotated subtree turns plain while the nodes above keep their
+  colours. After a rotation below the root the walk carries on up, each
+  ancestor on lines 21 and 22, two levels of them in one test.
+- **Inside one step**, watched on every frame at 1×: the deleted node's number
+  fades out and the successor's fades in on line 19, and a rotation first
+  moves the two edges that change ends (with an inner subtree) or fades the old
+  edge out and the new one in (without), and only then moves the nodes, for a
+  right and a left rotation each.
+- **Heights carried between operations:** a root rotation, then inserts and a
+  delete on the same page with no reload, where whether the root rotates
+  again depends on the height of the node the first rotation demoted. Every
+  other test loads its tree afresh, which works out every height again.
+- **Delete** a leaf on each side (on the right, the rightmost and one that
+  isn't), a node with only a left child (freed on
+  line 15) and with only a right child (line 11), the root as the only node and
+  with one child on either side, and a node with two children, the root
+  included: the walk to the successor on line 18, the deleted node's number
+  fades to the successor's on line 19, its right edge lights on line 20, a
+  second walk down to the successor (lines 4, 5 and 8) changes nothing drawn,
+  and the successor is freed on line 11, also when it has a right child of
+  its own, which stays put until the last step. A leaf's parent edge goes with it; a
+  parent's edge to a node with a child stays lit, pointing at the empty spot.
+  On the way back up each ancestor in balance turns plain on line 37, and a
+  last step re-lays out the tree. A missing value past a missing left child
+  and past a missing right child (line 3 turns everything plain, then a line
+  37 step per ancestor), and an empty tree (one step on line 3).
+- **Delete rebalances:** each of the four at the root (lines 26 and 30, 31 and
+  35, with the child on 27 and 28 or 32 and 33 first), left-left and
+  right-right where the sibling's balance is 0 (one rotation), a rotation below
+  the root followed by line 37 above it, and a delete that rotates at two
+  ancestors in turn.
+- **Traversals** (inorder, preorder, postorder) on an empty tree, one node and
+  a full tree of 7 show exactly the BST's steps (the expectations are shared in
+  `e2e/support/tree-traversals.ts`).
+- **Keeping the work in view:** a tall minimal AVL tree of height 7 (a
+  Fibonacci tree of 33) and a full tree of 31, on a desktop and a 390x844
+  phone: on the tall tree an insert with a double rotation six levels down, a
+  delete that rotates at three ancestors, a delete of the root that rotates
+  after the successor takes its place, and an inorder traversal; on the full
+  tree, which can't rotate after one insert or delete, a deep insert, the
+  root's delete, a leaf's delete and a postorder traversal. The stage fits the
+  whole tree at every step, clear of its controls. The drawing after every
+  step is recorded in `e2e/fixtures/tree-runs/avl-long.json`.
 
 ### 0f. Crumbs
 
-The crumbs tests already cover play. This step checks that each template's
-counters and final drawing are covered on enough inputs that a Rust engine
-getting a count wrong fails a test, and adds what's missing.
+The crumbs tests already cover play, scoring, tries, reloads, tabs and
+themes. They check each template's live counters on one to three inputs, and
+never the final drawing on the stage or quicksort's Step card. This step adds
+inputs that reach every branch that counts something, and checks the result.
+The counters at every step are 0g's job.
+
+The test page serves its own crumb, so an input doesn't have to come from a
+real crumb. The client accepts repeated values and one-value crumbs, so those
+are pinned too.
+
+**For every template**
+
+- After Skip, each live readout (the score card and the count beside each
+  stage) equals the hand-worked count, and each stage draws the final
+  structure: the bars in sorted order, each tree key's parent and side, or the
+  list's values in order.
+- On one input per template, Next step never lowers a counter, Previous step
+  never raises one, and Back to the start resets them all to 0.
+- A crumb with one value (sorts and trees): its counters and drawing.
+- A crumb with a repeated value: how each sort counts and draws it. The tree
+  insert counts the repeated key as a node passed and doesn't add it. The score
+  comes from the crumbs engine, which may count differently. Both are pinned,
+  and a difference goes under "Quirks to fix later".
+
+**Quicksort: most comparisons** (Comparisons, the Step card)
+
+- Comparisons after Skip on a sorted, a reverse-sorted and the existing
+  arrangements.
+- The Step card before Run shows `–` for the pivot and the comparison.
+- While stepping, Pivot shows the pivot of the partition in progress. On a
+  comparison step the card shows the comparison, with its colour swatch and ✓
+  or ✗, for each of the three comparisons (`a[i] ≤ pivot` in the pointer
+  colour, `pivot < a[j]` in the danger colour, and the final `a[i] < pivot` in
+  the compare colour). A step between comparisons keeps the pivot and clears
+  the comparison.
+- At the end both show `–` again. Previous step brings back the earlier
+  step's pivot and comparison.
+- On a phone, the strip above the array shows the same comparison, the
+  primary count against the goal, and the tries left.
+
+**Bubble sort: exactly k passes** (Passes, Swaps)
+
+- A sorted fill (1 pass, 0 swaps), and a fill whose last swapping pass has one
+  swap, plus the existing fills (including n − 1 passes, every one swapping;
+  `bubble.ts`'s outer loop stops at i = n − 2, so there is no empty last
+  iteration to count).
+
+**Insertion beats merge** (Insertion comparisons, Merge comparisons)
+
+- A sorted and a reverse-sorted arrangement, plus one where a merge's left half
+  runs out first and one where its right half does. Both stages end sorted.
+
+**AVL: most rotations** (Rotations)
+
+- An order with no rotation, one with a single left-left, a single right-right,
+  a single left-right (counts 2), a single right-left (counts 2), and the
+  existing mixes. Each one's final tree.
+
+**BST: forced order** (the Increasing run readout is fixed, the stage builds
+the BST)
+
+- The final tree on a solved order equals the target tree, and on an unsolved
+  order it's the tree that order builds. Ascending order draws a path down the
+  right.
+
+**Upset: BST builds cheaper** (BST nodes passed, AVL nodes passed, Margin)
+
+- Ascending order (the BST is a path, the AVL tree rotates), an order that
+  builds the same tree in both (Margin 0), and the existing solved and unsolved
+  orders. What Margin shows when the BST passes more (a negative number today,
+  or not) is pinned. Both stages' final trees.
+
+**Linked list: index drift** (Operations, Nodes walked, Cost)
+
+- One run per branch: insert at 0 into a list with nodes, insert in the middle,
+  insert at the end (index equals the length), insert past the end (it walks
+  the length and appends), delete(0) with nodes after it, delete(1) (it has its
+  own first move), delete in the middle, delete the last node, and delete down
+  to an empty list followed by an insert into it. Each one's counters and final
+  list.
+- A run stops before a delete that's out of range. The page can't reach that,
+  because the operation builder refuses such a delete, so the Rust engine's own
+  tests cover it.
+
+**Pinned by** `crumbs-quicksort-counts.spec.ts`, `crumbs-sort-counts.spec.ts`,
+`crumbs-tree-counts.spec.ts` and `crumbs-list-counts.spec.ts` (58 tests). Their
+inputs, each count worked by hand in a comment, are in
+`e2e/support/crumbs-sorting-cases.ts` and `crumbs-structure-cases.ts`; the
+existing crumbs' counters stay pinned where they were, and these files add
+those crumbs' final drawings (#23's start and doubles orders, both stages of
+#25's start and solved orders).
+
+- After Skip, every live readout and the count beside each stage (which must
+  be visible) are read together once playback settles, and the evaluator's
+  Score text (or, for an unsolved try, the whole Try result text, which names
+  each count beside its algorithm) is checked exactly against the same hand
+  count. They agree on every input, repeated keys included: the crumbs engine
+  also counts the node a repeated key stops on and adds nothing.
+- Each sort's repeated-value input gives a different count if a tie went the
+  other way: quicksort's `a[i] <= pivot`, `pivot < a[j]` and final
+  `a[i] < pivot` each have their own input, bubble's equal neighbours don't
+  swap, insertion stops on an equal key, and merge takes an equal key from the
+  left half. Flipping each of those comparisons in a scratch build failed that
+  input's test and none of the tests on distinct values.
+- Each stage's final drawing is read with the visualisers' own readers
+  (`sorting-view.ts`, `tree-view.ts`, `list-view.ts`, through
+  `e2e/support/crumbs-drawings.ts`) and must be the structure at rest in
+  today's exact layout: plain bars in order with nothing below the row and no
+  pointers, every tree key at its column and depth with every edge, or the
+  list with its head arrow and no pointers. `TreeDrawing` and `SortingDrawing`
+  take the stage's canvas (`#crumbs-bst-canvas` and the like) for two-stage
+  crumbs.
+- One input per template is stepped from Back to the start to the end with Next
+  step and back with Previous step (`stepThrough` and `counterProblems` in
+  `e2e/support/crumbs-readouts.ts`). Each press must move the step readout
+  exactly one step, except bubble's first Previous step from the last step,
+  which moves two (the 0a quirk below). Forced order's Increasing run is
+  checked to stay fixed at every step, and upset's Margin to be AVL − BST at
+  every step and 0 at Back to the start.
+- Quicksort's Step card is pinned at every step of one run on `[2, 4, 1, 3]`
+  (`STEP_CARD_RUN`): Comparisons, the pivot, and each comparison with its
+  operator, ✓ or ✗, swatch colour token and accessible name, all three kinds
+  both true and false. Previous step is checked to bring back each step
+  exactly. The desktop card's comparison and swatch must be visible. On a
+  390x844 phone the strip above the array is checked before Run, at the end
+  (once the try is saved and it reads 2 tries left), and at the first 14 steps,
+  which reach all three comparison kinds: shown, with the count against the
+  goal and the Step card's comparison.
 
 ### 0g. Recordings
 
@@ -306,6 +554,118 @@ It also records the crumbs stages, for every template on fixed inputs:
 the hidden `insertAll` and `runOperations` runs, and at every step the
 counters and quicksort's pivot and comparison card, which only show on the
 crumbs page.
+
+**What each step records.** Each run starts from Back to the start and moves
+one Next step at a time, at 1440x900, light theme, Speed 5x. After every step
+the recording holds:
+
+- the `Step N of M` readout, and the code line marked, or none;
+- the narration line ("Insert 23");
+- the drawing, read with the topic's own reader (`sorting-view.ts`,
+  `list-view.ts`, `tree-view.ts`). That covers every bar or node with its
+  number, colour role and place on today's grid, every edge and arrow, the
+  pointers (`i` and `j`, `curr` and `prev`), and anything faded, off its spot
+  or stray.
+
+Each run also records the drawing after Run plays to the end by itself,
+which must equal the last step's.
+
+**Which runs**
+
+- Every run the 0b to 0e specs make: each topic, starting data and
+  operation, listed once in `e2e/support/visualiser-cases.ts`.
+- On the crumbs page, each of the seven templates on 0f's inputs
+  (`crumbs-sorting-cases.ts`, `crumbs-structure-cases.ts`). At every step the
+  recording holds each stage's drawing, every live readout and the count
+  beside each stage, and quicksort's Step card: the pivot, the comparison,
+  ✓ or ✗, and the swatch's colour role.
+
+**The recording script**
+
+- `pnpm run e2e:record-visualiser` runs under a Playwright config of its own
+  (as `release.config.ts` does), so the normal suite never records. It writes
+  `e2e/fixtures/visualiser-steps/<topic>/<case>.json`, each with an `about`
+  saying how, when and from which commit it was made.
+- It records each case twice at 1440x900 and once on a 390x844 phone. The
+  three must be identical, or it writes nothing and names the case and the
+  step that differed.
+- It records the TypeScript engine only. When 1a adds the engine switch, it
+  passes `?engine=ts`.
+
+**`visualiser-parity.spec.ts`**
+
+- It replays every case and compares every step with its recording exactly.
+  A failure names the case, the step and the first difference.
+- A case with no recording fails, and so does a recording with no case.
+- It runs in the normal suite. It adds about 15 minutes at 4 workers, so CI
+  splits e2e over five shards instead of three, and gives each 30 minutes
+  instead of 20: Playwright splits by test count, and the shard that gets the
+  long sorting recordings takes over 20.
+- Each of these, in a scratch build, fails it: a wrong code line, a wrong
+  colour, a step dropped, and a step added.
+
+**The hand check.** One run of every operation on every topic, and every
+crumbs template, checked by hand against the C code shown and the TypeScript
+that draws it. The result is written here. Anything that looks wrong is
+still recorded as it is, and goes under "Quirks to fix later".
+
+**Not in 0g.** The earlier partial recordings (`sorting-runs/every-input.json`,
+`list-runs/long.json`, `tree-runs/*.json`) and the specs that read them stay
+as they are. The new recordings cover the same runs, and folding the old ones
+in is a tidy step after the goal.
+
+**Pinned by** `e2e/tests/visualiser-parity.spec.ts`, the recorder
+`e2e/record/visualiser-steps.spec.ts` (under `e2e/record.config.ts`), and the
+cases in `e2e/support/visualiser-cases.ts`. 289 cases are recorded at 8,269
+steps in `e2e/fixtures/visualiser-steps/` (4.1 MB, one file per case):
+
+| Topic | Cases | Steps |
+|---|---|---|
+| Sorting | 78 | 4,346 |
+| Linked list | 27 | 299 |
+| BST | 63 | 600 |
+| AVL tree | 69 | 1,007 |
+| Crumbs | 52 | 2,017 |
+
+- The visualiser cases were found by logging every open and Run of the 0b to
+  0e specs. A run made by several specs is listed once, with each spec named.
+  Runs on the same page before the recorded one are kept as `before` (the AVL
+  height chains, sorting after a sort). A refused Run starts no run, so it
+  isn't a case. Runs with no steps, such as Add values, are recorded too.
+- The crumbs cases are every input in `crumbs-sorting-cases.ts` and
+  `crumbs-structure-cases.ts`. The list also has the Index drift order that
+  `crumbs-list-counts.spec.ts` steps through (`DRIFT_26`'s costly order). By
+  template: quicksort 8, bubble 6, insertion and merge 7, AVL 9, forced
+  order 5, upset 7 and Index drift 10.
+- The recorder steps with `stepToTheEnd`, which waits for each step to
+  settle. It plays each case twice at 1440x900 and once on a 390x844 phone.
+  It writes nothing for a case whose three takes differ, or whose end after
+  Run differs from its last step. On /crumbs it waits for both stages to
+  hold still.
+- On the TypeScript engine, the new recordings agree exactly with the older
+  partial recordings for all 83 runs they share (`every-input.json`,
+  `list-runs/long.json`, `tree-runs/*.json`). They also agree with
+  `STEP_CARD_RUN` at all 35 steps.
+
+**Checked by hand.** About 30 recordings were compared step by step with
+the C code shown and the TypeScript that drew them:
+
+- **Sorting:** bubble, insertion, selection, merge and quick sort, Add
+  values and Remove values.
+- **Linked list:** insert, delete, append, prepend and search.
+- **BST:** insert, delete (two children), rotate left, rotate right and
+  in-order.
+- **AVL tree:** an insert with a right-left rotation, and a delete that
+  rotates.
+- **Crumbs:** every template, with counts matching 0f's hand counts, and
+  quicksort's Step card through its first partition.
+
+Each step's code line, drawing and readouts follow the code, apart from the
+quirks already listed. Two new ones are under "Found in 0g".
+
+**The baseline.** With 0g, the suite on the TypeScript engine has 1,115
+tests, and `known-failures/wasm.json` holds the one debugger entry it had
+before. Each checkpoint below is measured against this count.
 
 **Done when:** every behaviour in 0a to 0f has a test, each passes on the
 TypeScript engine, and the parity
@@ -355,6 +715,11 @@ and traversals, and the step player has to drive the tree's layout and its
 delete and rotation motions. It is split small, for example 3a the tree
 engine with insert and traversals, 3b BST delete, 3c rotations, 3d AVL
 insert, 3e AVL delete, 3f the tree crumbs.
+
+The upset crumb's recordings hold one stage part-way through a motion (see
+"Upset crumbs stop with one stage part-way through a motion" under "Quirks
+to fix later"), so 3f's step player has to stop both stages at the same
+shared time as today for those recordings to match.
 
 **Done when:** every test passes on wasm, `engine-wasm.json` is empty, and
 every recording matches.
@@ -408,6 +773,10 @@ Agreed on 13 December 2026:
   still to be discussed.
 
 ### Open before checkpoint 1
+
+[Adding algorithms and visualisers](adding-algorithms.md) proposes trying
+the crate split, generated bindings and named C code markers on the heap
+and graph traversals before porting the older visualisers.
 
 - **The new crate's name**, and the questions that come with it (above).
 - **What a step in the Rust log describes.** Quicksort shows the difference.
@@ -475,6 +844,123 @@ Found in 0a:
   search has no steps, while append, prepend and insert have 3. BST and AVL
   traversals and rotations have none. Pinned by "<command> runs on the
   cleared structure".
+
+Found in 0b (pinned by the `sorting-*.spec.ts` files):
+
+- **Merge sort on one value shows "No steps yet"**, while the other four
+  sorts take a step or two.
+- **Quick sort draws pointers off the row for an empty range.** On
+  `[30, 40, 10, 50, 20]`, `j` appears left of the first bar (step 31) and `i`
+  right of the last (step 48).
+- **Quick sort's sorted bars stay faded, with plain numbers.**
+- **Quick sort's end never shows the sorted marks.** Every bar is marked
+  sorted at the second-to-last step, and the last step turns them all back
+  to plain.
+- **Insertion sort marks a bar sorted a step early.** When 20 stops moving at
+  step 21, the bar before it (10) turns sorted one step before 20 does.
+- **Merge sort moves bars back up in the step that lights the next range**,
+  not in a step of their own.
+
+Found in 0c (pinned by the `linked-list-*.spec.ts` files):
+
+- **The last step of most list operations marks no new code line.** Append,
+  prepend, delete and insert past the head end with a step that only resets
+  the drawing, so the line before stays marked (13, 4, 16 and 20). Insert at
+  index 0 ends on line 9 and search on line 6, each a line of its own.
+- **Insert at the length never marks line 19** (`new_node->next =
+  curr->next`): it goes from line 16 to line 20.
+- **Deleting the head never lights it.** Every other delete lights the node
+  `curr` stops at before unlinking it; at index 0 `curr` doesn't move, and
+  the node stays plain.
+- **A curved head arrow starts left of the word `head`.** After deleting the
+  head, the head arrow curves from (18, 132) in the drawing, drawn as if from
+  a node at x = 0, while a straight one leaves the word at x = 52.
+- **Append's code has no semicolon** after `curr->next = new_tail`. Pinned by
+  the code panel tests.
+- Search on an empty list has no steps while append, prepend and insert take
+  3 (listed under 0a); now also pinned step by step.
+
+Found in 0d (pinned by the `bst-*.spec.ts` files):
+
+- **Inserting the root's value marks no code line** at its first step, where
+  the root turns red. A value further down turns red with no line of its own
+  either, so the line before (8 or 6) stays marked.
+- **Inserting a value already there ends with two steps on line 9**, the
+  second changing nothing drawn.
+- **Delete re-lays out the tree in the step that turns everything plain**
+  (line 22), so a child or successor moves up at the same step the colours
+  clear. Rotations do the same at line 6.
+- **A two-children delete rejoins the successor's edges in one step** (line
+  18): the parent's edge to the successor goes and the successor's new edges
+  appear together, where the code makes two or three moves.
+- **The parent's edge to a freed node with children stays lit, pointing at
+  the empty spot**, until the last step re-lays out the tree. A freed leaf's
+  edge disappears with it.
+- **The last step of every traversal marks no new line**: it turns everything
+  plain with line 7 still marked.
+- **Going down to a missing child is a step that changes nothing drawn** in a
+  traversal, and the edge lit on the way in insert points at a stub before
+  the new node appears.
+- **Delete on an empty tree takes one step** (line 3, nothing drawn), while
+  traversals and rotations on an empty tree have none (listed under 0a).
+
+Found in 0e (pinned by the `avl-*.spec.ts` files):
+
+- **A rotation turns only the rotated subtree plain.** The nodes above it keep
+  their outline, and the parent's lit edge, now reaching the subtree's new
+  root, stays lit until the walk back up reaches the parent. In a double
+  rotation the node out of balance stays filled through the first rotation.
+- **Lines 15, 16, 19, 20 (insert) and 28, 30, 33, 35 (delete) are only marked
+  by the rotation step that follows them.** No step highlights the call on its
+  own; the rotation's re-layout marks it.
+- **Inserting a new node takes two steps on line 3**: it appears lit, then a
+  step marking no new line turns it plain.
+- **Line 22 and line 37 turn a node's edges to its children plain, not the edge
+  to it**, so each lit edge on the walk turns plain one ancestor later.
+- **A delete's walk back up still marks line 37 for every ancestor when the
+  value is missing**, after line 3 has turned everything plain, so each of those
+  steps changes nothing drawn.
+- **A delete that removes a node and leaves a tree ends with a step that
+  re-lays it out with no line of its own** (37, 15, 11, 30 or 35 stays
+  marked). After a rotation it changes nothing drawn, because the rotation
+  already re-laid out the whole tree, and after deleting the rightmost leaf it
+  changes nothing either; after deleting any other leaf, the right leaf 40 in
+  a full tree of 7 included, the nodes to its right move one column left in
+  it. A delete that empties the tree (line 11) or misses (line 3, or 37 when
+  the tree isn't empty) has no such step.
+- **The second walk to a two-children delete's successor changes nothing
+  drawn**: the walk on line 18 already outlined the nodes and lit the edges it
+  passes, so lines 4, 5 and 8 repeat them.
+- **A freed node's parent edge to its child is left pointing at the empty
+  spot**, and line 37 turns it plain still pointing there, until the last step
+  re-lays out the tree (as on the BST, where it stays lit).
+
+Found in 0f (pinned by the `crumbs-*-counts.spec.ts` files): nothing new.
+
+Found in 0g (pinned by `visualiser-parity.spec.ts` and its recordings):
+
+- **Merge sort takes the left value on a tie, but its C says right.**
+  `merge.ts` compares with `<=`, so equal values take lines 13 and 14
+  (`tmp[k++] = arr[left++]`). The C shown has `if (arr[left] < arr[right])`,
+  which would take lines 15 and 16. See steps 8 and 9 (30 and 30) and 16 and
+  17 (10 and 10) of `sorting-algorithms/merge-repeats`. The crumbs score
+  also takes the left value, so only the C text disagrees.
+- **Upset crumbs stop with one stage part-way through a motion.** Next step
+  stops both stages at one shared time. When that time falls inside the
+  other stage's motion, that stage rests mid-way: a colour between two theme
+  colours, an edge at opacity 0.95, or AVL nodes part-way through a
+  rotation. This shows in every upset recording checked, on between 2 of 17
+  and 171 of 280 steps. Three takes match to the exact colour, so it's what
+  the page shows, not a timing accident. Insertion and merge, which also
+  have two stages, don't do it.
+Every count matched its hand count, and the live counters and the evaluator's
+Score agree on every input tried. The crumbs bubble stage has 0a's "Previous
+step skips a step at the end of bubble sort" too: from "Step 15 of 15" on
+`[2, 3, 1, 4]` it lands on step 13, because bubble's last step (line 11) has no
+timestamp of its own and lasts 26 ms. One unevenness is pinned but isn't a quirk to
+fix: a one-value bubble crumb is a single step, so its run is over as soon as
+Run is pressed and Skip is never enabled, while one-value quicksort and
+insertion-vs-merge crumbs play long enough to Skip.
 
 ## Follow-ups
 

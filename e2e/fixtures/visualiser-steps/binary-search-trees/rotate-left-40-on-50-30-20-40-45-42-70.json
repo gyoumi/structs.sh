@@ -1,0 +1,135 @@
+{
+ "about": {
+  "page": "/visualiser/binary-search-trees/50302040454270",
+  "client": "The production build of client/ as it is at fe3eb05f (last changed in 83131ab6 (\"feat(release): hide CRUMBS until the game server is deployed (#172)\")), served by vite preview.",
+  "recorded": "2026-12-20",
+  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader's notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
+ },
+ "case": {
+  "topic": "binary-search-trees",
+  "name": "rotate-left-40-on-50-30-20-40-45-42-70",
+  "data": [
+   50,
+   30,
+   20,
+   40,
+   45,
+   42,
+   70
+  ],
+  "before": [],
+  "operation": {
+   "command": "rotateLeft",
+   "args": [
+    40
+   ]
+  },
+  "from": [
+   "bst-rotate"
+  ]
+ },
+ "played": {
+  "ended": {
+   "readout": "Step 9 of 9",
+   "line": 6,
+   "narration": "Rotate left 40",
+   "drawing": {
+    "nodes": "20@0,2 30@1,1 40@2,3 42@3,4 45@4,2 50@5,0 70@6,1",
+    "edges": "30→20 30→45 40→42 45→40 50→30 50→70",
+    "stray": ""
+   }
+  },
+  "steps": [
+   {
+    "readout": "Step 1 of 9",
+    "line": 7,
+    "narration": "Rotate left 40",
+    "drawing": {
+     "nodes": "20@0,2 30@1,1 40@2,2 42@3,4 45@4,3 50[outline]@5,0 70@6,1",
+     "edges": "30→20 30→40 40→45 45→42 50→30 50→70",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 2 of 9",
+    "line": 8,
+    "narration": "Rotate left 40",
+    "drawing": {
+     "nodes": "20@0,2 30@1,1 40@2,2 42@3,4 45@4,3 50[outline]@5,0 70@6,1",
+     "edges": "30→20 30→40 40→45 45→42 50→30[lit] 50→70",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 3 of 9",
+    "line": 9,
+    "narration": "Rotate left 40",
+    "drawing": {
+     "nodes": "20@0,2 30[outline]@1,1 40@2,2 42@3,4 45@4,3 50[outline]@5,0 70@6,1",
+     "edges": "30→20 30→40 40→45 45→42 50→30[lit] 50→70",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 4 of 9",
+    "line": 10,
+    "narration": "Rotate left 40",
+    "drawing": {
+     "nodes": "20@0,2 30[outline]@1,1 40@2,2 42@3,4 45@4,3 50[outline]@5,0 70@6,1",
+     "edges": "30→20 30→40[lit] 40→45 45→42 50→30[lit] 50→70",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 5 of 9",
+    "line": 2,
+    "narration": "Rotate left 40",
+    "drawing": {
+     "nodes": "20@0,2 30[outline]@1,1 40[lit]@2,2 42@3,4 45@4,3 50[outline]@5,0 70@6,1",
+     "edges": "30→20 30→40[lit] 40→45 45→42 50→30[lit] 50→70",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 6 of 9",
+    "line": 3,
+    "narration": "Rotate left 40",
+    "drawing": {
+     "nodes": "20@0,2 30[outline]@1,1 40[lit]@2,2 42@3,4 45[lit]@4,3 50[outline]@5,0 70@6,1",
+     "edges": "30→20 30→40[lit] 40→45 45→42 50→30[lit] 50→70",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 7 of 9",
+    "line": 4,
+    "narration": "Rotate left 40",
+    "drawing": {
+     "nodes": "20@0,2 30[outline]@1,1 40[lit]@2,2 42@3,4 45[lit]@4,3 50[outline]@5,0 70@6,1",
+     "edges": "30→20 30→40[lit] 40→42 45→42 50→30[lit] 50→70",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 8 of 9",
+    "line": 5,
+    "narration": "Rotate left 40",
+    "drawing": {
+     "nodes": "20@0,2 30[outline]@1,1 40[lit]@2,2 42@3,4 45[lit]@4,3 50[outline]@5,0 70@6,1",
+     "edges": "30→20 30→40[lit] 40→42 45→40 50→30[lit] 50→70",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 9 of 9",
+    "line": 6,
+    "narration": "Rotate left 40",
+    "drawing": {
+     "nodes": "20@0,2 30@1,1 40@2,3 42@3,4 45@4,2 50@5,0 70@6,1",
+     "edges": "30→20 30→45 40→42 45→40 50→30 50→70",
+     "stray": ""
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,812 @@
+{
+ "about": {
+  "page": "/crumbs, serving the case's crumb at /api/crumbs",
+  "client": "The production build of client/ as it is at fe3eb05f (last changed in 83131ab6 (\"feat(release): hide CRUMBS until the game server is deployed (#172)\")), served by vite preview.",
+  "recorded": "2026-12-20",
+  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) served the crumb on /crumbs in a fresh light-theme browser (building Index drift's operations first), set Speed 5x, pressed Run and waited for it to end by itself (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), and read after each step the Step N of M readout, each stage's drawing in its visualiser's notation, every readout of the template, the count beside each stage of a two-stage crumb, and quicksort's Step card. It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
+ },
+ "case": {
+  "name": "forced-order-a-solved-order-crumb-24",
+  "crumb": {
+   "number": 95,
+   "template": "bst-forced-order",
+   "values": [
+    6,
+    3,
+    9,
+    5,
+    1,
+    2,
+    4,
+    7,
+    8,
+    10
+   ],
+   "targetTree": [
+    6,
+    3,
+    1,
+    2,
+    5,
+    4,
+    9,
+    7,
+    8,
+    10
+   ],
+   "goal": 99
+  },
+  "from": "crumbs-structure-cases.ts FORCED_CASES \"a solved order (crumb #24)\""
+ },
+ "played": {
+  "ended": {
+   "readout": "Step 58 of 58",
+   "stages": {
+    "stage": {
+     "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6@5,0 7@6,2 8@7,3 9@8,1 10@9,2",
+     "edges": "1→2 3→1 3→5 5→4 6→3 6→9 7→8 9→7 9→10",
+     "stray": ""
+    }
+   },
+   "readouts": {
+    "Increasing run": "6"
+   }
+  },
+  "steps": [
+   {
+    "readout": "Step 1 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "6[lit]@0,0",
+      "edges": "",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 2 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "6@0,0",
+      "edges": "",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 3 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "6[outline]@0,0",
+      "edges": "",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 4 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "6[outline]@0,0",
+      "edges": "6→↙[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 5 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "3[lit]@0,1 6[outline]@1,0",
+      "edges": "6→3[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 6 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "3@0,1 6@1,0",
+      "edges": "6→3",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 7 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "3@0,1 6[outline]@1,0",
+      "edges": "6→3",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 8 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "3@0,1 6[outline]@1,0",
+      "edges": "6→3 6→↘[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 9 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "3@0,1 6[outline]@1,0 9[lit]@2,1",
+      "edges": "6→3 6→9[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 10 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "3@0,1 6@1,0 9@2,1",
+      "edges": "6→3 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 11 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "3@0,1 6[outline]@1,0 9@2,1",
+      "edges": "6→3 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 12 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "3@0,1 6[outline]@1,0 9@2,1",
+      "edges": "6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 13 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "3[outline]@0,1 6[outline]@1,0 9@2,1",
+      "edges": "6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 14 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "3[outline]@0,1 6[outline]@1,0 9@2,1",
+      "edges": "3→↘[lit] 6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 15 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "3[outline]@0,1 5[lit]@1,2 6[outline]@2,0 9@3,1",
+      "edges": "3→5[lit] 6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 16 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "3@0,1 5@1,2 6@2,0 9@3,1",
+      "edges": "3→5 6→3 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 17 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "3@0,1 5@1,2 6[outline]@2,0 9@3,1",
+      "edges": "3→5 6→3 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 18 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "3@0,1 5@1,2 6[outline]@2,0 9@3,1",
+      "edges": "3→5 6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 19 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "3[outline]@0,1 5@1,2 6[outline]@2,0 9@3,1",
+      "edges": "3→5 6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 20 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "3[outline]@0,1 5@1,2 6[outline]@2,0 9@3,1",
+      "edges": "3→↙[lit] 3→5 6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 21 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1[lit]@0,2 3[outline]@1,1 5@2,2 6[outline]@3,0 9@4,1",
+      "edges": "3→1[lit] 3→5 6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 22 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 3@1,1 5@2,2 6@3,0 9@4,1",
+      "edges": "3→1 3→5 6→3 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 23 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 3@1,1 5@2,2 6[outline]@3,0 9@4,1",
+      "edges": "3→1 3→5 6→3 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 24 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 3@1,1 5@2,2 6[outline]@3,0 9@4,1",
+      "edges": "3→1 3→5 6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 25 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 3[outline]@1,1 5@2,2 6[outline]@3,0 9@4,1",
+      "edges": "3→1 3→5 6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 26 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 3[outline]@1,1 5@2,2 6[outline]@3,0 9@4,1",
+      "edges": "3→1[lit] 3→5 6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 27 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1[outline]@0,2 3[outline]@1,1 5@2,2 6[outline]@3,0 9@4,1",
+      "edges": "3→1[lit] 3→5 6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 28 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1[outline]@0,2 3[outline]@1,1 5@2,2 6[outline]@3,0 9@4,1",
+      "edges": "1→↘[lit] 3→1[lit] 3→5 6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 29 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1[outline]@0,2 2[lit]@1,3 3[outline]@2,1 5@3,2 6[outline]@4,0 9@5,1",
+      "edges": "1→2[lit] 3→1[lit] 3→5 6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 30 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 5@3,2 6@4,0 9@5,1",
+      "edges": "1→2 3→1 3→5 6→3 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 31 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 5@3,2 6[outline]@4,0 9@5,1",
+      "edges": "1→2 3→1 3→5 6→3 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 32 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 5@3,2 6[outline]@4,0 9@5,1",
+      "edges": "1→2 3→1 3→5 6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 33 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3[outline]@2,1 5@3,2 6[outline]@4,0 9@5,1",
+      "edges": "1→2 3→1 3→5 6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 34 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3[outline]@2,1 5@3,2 6[outline]@4,0 9@5,1",
+      "edges": "1→2 3→1 3→5[lit] 6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 35 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3[outline]@2,1 5[outline]@3,2 6[outline]@4,0 9@5,1",
+      "edges": "1→2 3→1 3→5[lit] 6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 36 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3[outline]@2,1 5[outline]@3,2 6[outline]@4,0 9@5,1",
+      "edges": "1→2 3→1 3→5[lit] 5→↙[lit] 6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 37 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3[outline]@2,1 4[lit]@3,3 5[outline]@4,2 6[outline]@5,0 9@6,1",
+      "edges": "1→2 3→1 3→5[lit] 5→4[lit] 6→3[lit] 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 38 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6@5,0 9@6,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 39 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6[outline]@5,0 9@6,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 40 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6[outline]@5,0 9@6,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 41 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6[outline]@5,0 9[outline]@6,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 42 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6[outline]@5,0 9[outline]@6,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9[lit] 9→↙[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 43 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6[outline]@5,0 7[lit]@6,2 9[outline]@7,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9[lit] 9→7[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 44 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6@5,0 7@6,2 9@7,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9 9→7",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 45 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6[outline]@5,0 7@6,2 9@7,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9 9→7",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 46 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6[outline]@5,0 7@6,2 9@7,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9[lit] 9→7",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 47 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6[outline]@5,0 7@6,2 9[outline]@7,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9[lit] 9→7",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 48 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6[outline]@5,0 7@6,2 9[outline]@7,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9[lit] 9→7[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 49 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6[outline]@5,0 7[outline]@6,2 9[outline]@7,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9[lit] 9→7[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 50 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6[outline]@5,0 7[outline]@6,2 9[outline]@7,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9[lit] 7→↘[lit] 9→7[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 51 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6[outline]@5,0 7[outline]@6,2 8[lit]@7,3 9[outline]@8,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9[lit] 7→8[lit] 9→7[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 52 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6@5,0 7@6,2 8@7,3 9@8,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9 7→8 9→7",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 53 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6[outline]@5,0 7@6,2 8@7,3 9@8,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9 7→8 9→7",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 54 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6[outline]@5,0 7@6,2 8@7,3 9@8,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9[lit] 7→8 9→7",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 55 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6[outline]@5,0 7@6,2 8@7,3 9[outline]@8,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9[lit] 7→8 9→7",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 56 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6[outline]@5,0 7@6,2 8@7,3 9[outline]@8,1",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9[lit] 7→8 9→7 9→↘[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 57 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6[outline]@5,0 7@6,2 8@7,3 9[outline]@8,1 10[lit]@9,2",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9[lit] 7→8 9→7 9→10[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   },
+   {
+    "readout": "Step 58 of 58",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,3 3@2,1 4@3,3 5@4,2 6@5,0 7@6,2 8@7,3 9@8,1 10@9,2",
+      "edges": "1→2 3→1 3→5 5→4 6→3 6→9 7→8 9→7 9→10",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "6"
+    }
+   }
+  ]
+ }
+}
