@@ -1,13 +1,13 @@
 # Moving to the main repo
 
-All work on `structs.sh` since September happens in the fork,
-`gyoumi/structs.sh`. This plan moves it back to the main repo,
+The new UI, graph editor and browser debugger are in the fork,
+`gyoumi/structs.sh`. This plan moves them back to the main repo,
 `devsoc-unsw/structs.sh`: the fork's `dev` becomes upstream's `dev`,
 production serves it, and new work is planned, reviewed and merged upstream.
 
-Before anything moves, the fork holds everything upstream has. Otherwise
-the move would delete other people's work, such as the subcom's graph
-visualiser.
+Before staging, check which upstream changes the fork includes and which
+still need a decision from their authors. A fast-forward of `staging` or
+`dev` leaves the other branches in place.
 
 Everything that reaches upstream's `dev` has to be safe for production,
 because a push there deploys it. That covers the fork's `dev` on the day it
@@ -18,13 +18,15 @@ None of the decisions below are final. Change this document when they change.
 
 ## Where things stand
 
-As of 17 December 2026:
+On 20 December 2026, the fork's `dev` at `83131ab6` contained upstream's
+`dev` (`68b98a9e`), `staging` (`220cb888`) and `graphs-master` (`0f933fa0`).
+That commit was 104 commits ahead of upstream's `dev` and changed 841 files.
+Repeat the ancestry checks before deployment.
 
-- **Upstream's `dev` and `staging` are both inside the fork's `dev`.** The
-  fork branched at `68b98a9e` and has added 50 commits since. Upstream's
-  `dev` hasn't moved in that time.
-- **The fork's `dev` differs from upstream's in 805 files**, with about
-  110,000 lines added and 25,000 removed. It deletes the GDB debugger and
+The move also depends on the following settings and services, last
+checked on 17 December.
+
+- **The fork changes what gets deployed.** It deletes the GDB debugger and
   Grafana, swaps npm for pnpm, and adds the wasm debugger, Structs CRUMBS,
   the hash table, the heap, Rust crates, Playwright, Vitest, CI checks and
   agent config.
@@ -52,9 +54,10 @@ in this plan refer to upstream.
 | #864 certifi 2026.10.18, #865 urllib3 2.8.0, #866 wcmatch 11.2 | Security updates to the docs site's Python packages | Matched in the fork's `docs/uv.lock` |
 | Renovate's radix-ui, pigment-css, eslint and svg.js updates | Minor updates against upstream's `package-lock.json`, which the fork deleted | Left to the fork's Renovate config (see [`roadmaps.md`](roadmaps.md)) |
 | #857, #860 `feat-record-visual-*` | Linked list snapshots with their operation history, stored by a new Node server in Postgres. About 8,900 lines | Closed on 17 December. Keep snapshot links and defer replay (step 1c) |
-| #845 `808-create-notification-hook` | A notification hook for `CreateLink.tsx` and `Saving.tsx` | Neither file exists in the fork. Ask the author to close it |
-| #722 draft tree visualisation, #688 draft socket IPC | Both are for the GDB debugger | The fork deleted the GDB debugger. Ask the authors to close them |
-| Branches with no PR (`vite_6`, `setup_zac`, `735-implement-avl-tree-deletion---part-1` and others) | Old work | Check each with its author, then delete it |
+| [#845](https://github.com/devsoc-unsw/structs.sh/pull/845) | Shared notifications for two retired components | Check with the author before closing |
+| [#688](https://github.com/devsoc-unsw/structs.sh/pull/688) | Socket IPC for the retired GDB server | Check with the author before closing |
+| [#722](https://github.com/devsoc-unsw/structs.sh/pull/722) | Draft client controls for binary tree annotations | Preserve for a browser debugger follow-up |
+| 16 other development branches without an open PR | Four tips already in `dev`, twelve with separate history | See [the branch inventory](#1e-review-the-remaining-work) |
 
 ## Steps
 
@@ -122,7 +125,10 @@ merged into `dev` across many PRs, and the hash table and heap run on the
 same `crumbs` engine, so a branch would mean reverting all of that and
 conflicts every time `dev` moves.
 
-Deploy passes `VITE_CRUMBS_ENABLED=false` to `client/Dockerfile.prod`.
+[PR #172](https://github.com/gyoumi/structs.sh/pull/172) merged into the
+fork at `83131ab6`. All 12 checks passed on its head, including the
+release image and full game stack. The fork's Deploy workflow passes
+`VITE_CRUMBS_ENABLED=false` to `client/Dockerfile.prod`.
 The image also defaults to false when built directly. The landing page
 starts on Linked Lists, the game links disappear and `/crumbs` shows the
 missing page. Hash tables and heaps still use the shared wasm engine.
@@ -135,11 +141,50 @@ Once the game infrastructure is ready, set the Deploy build argument to
 `true` and rebuild. Changing an environment variable on a running nginx
 container cannot change the bundled client.
 
-#### 1e. Close the rest
+#### 1e. Review the remaining work
 
-Close #845, #722 and #688, and delete the branches with no PR, each with a
-comment naming the part of the fork that replaces it. Tell their authors
-first, so nobody loses work they meant to finish.
+On 20 December, upstream had 41 branches. Three serve the project
+(`dev`, `staging`, `gh-pages`). The 22 open PRs account for 18 Renovate
+branches, `graphs-master` and the three branches below. The other 16
+branches have no open PR.
+
+**Author decisions still needed**
+
+- **#722, PolarisXII** (`708-tree-visulization`, `d3515e25`). All five
+  changed files are client code. The draft lets students choose a tree
+  node's value, left and right fields. The fork still has
+  [tree parsing](../client/src/visualiser-debugger/Component/Visualizer/Parser/treeParser.ts),
+  but [the configuration UI](../client/src/visualiser-debugger/Component/Configuration/TypeAnnotation.tsx)
+  only offers field controls for linked lists. Keep the draft open while
+  the author decides which parts to carry forward.
+- **#845, sushmaviswa** (`808-create-notification-hook`, `c07345b2`).
+  Both callers, `CreateLink.tsx` and `Saving.tsx`, are gone. The
+  [Copy link button](../client/src/visualiser/DataActions.tsx) reports
+  success or failure inline. Ask whether any other use of the hook remains.
+- **#688, dqna64** (`feature/socket-ipc`, `eda16b98`). The Python server
+  and GDB subprocesses that exchange messages are gone from the fork.
+  The [browser worker](../client/src/Services/debugger/wasm/runner.worker.ts)
+  runs the program. Confirm the author is ready to close the PR.
+
+**Branches without an open PR**
+
+Keep `feat-sandbox` (`77c22f31`). On 18 December Zackkzz added one commit
+on top of #860, installing nsjail in `debugger/Dockerfile.prod`. Check
+whether it supports the running GDB service or a separate project. Closing
+the snapshot PRs left this work on its own branch.
+
+| Other branch tips | What to check with the author |
+|---|---|
+| `748-command-line-functionalities-for-debugger-terminal` (`a554359d`), `764-set-up-for-graph-visualisation` (`9c0f6ab3`), `781-record-visualisation-sessions-for-all-existing-dsas` (`52cdc7a2`), `chore/update-deps` (`5c3108b5`) | Both repos' `dev` branches contain these tips. Confirm nobody still uses the branch names. The first three issues are still open. |
+| `735-implement-avl-tree-deletion---part-1` (`bec08e19`) | The tip reports a rebalancing bug. The fork has AVL deletion and [rebalancing tests](../e2e/tests/avl-delete-rebalance.spec.ts). Ask whether the branch has a failing example worth keeping. |
+| `742-update-client-communication` (`97e6c648`), `750-refactor-socket-client` (`01f4f1a6`) | The browser debugger handles stdin without the old socket client. Check the separate Zustand import change in the toast store before retiring 750. |
+| `enh/debugger-preemptive-local-var-init` (`92a4747c`), `setup_zac` (`45bd644b`) | Compare the GDB fixtures with the browser debugger's [variable tests](../client/src/Services/debugger/wasm/recording.variables.test.ts). Ask whether anyone still uses the standalone GDB container. |
+| `feat-record-visualisation-session` (`8f1be3e4`), `feat-record-visual` (`e5a971e4`, #853), `feat-record-visual-new` (`74d9c391`, #857), `feat-record-visual-doc` (`0397251d`, #860) | Keep the history available for the deferred replay work. Confirm what Zackkzz wants to retain alongside `feat-sandbox`. |
+| `sponsor-2025-update` (`c87a344f`), `vite_6` (`fe223ca7`) | Sponsor PRs #731, #733 and #734 merged. The fork uses the lowercase Trade Desk asset. #810 closed and the fork now builds with Vite 8 and Node 22. Confirm both branches can retire. |
+
+Before retiring a branch, record the author's response, fetch its tip
+again and compare it with the commit above. Review any new commits first.
+Keep a recoverable copy of any history outside `dev`.
 
 ### 2. Upstream is ready
 
