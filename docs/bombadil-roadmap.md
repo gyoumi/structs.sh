@@ -105,7 +105,7 @@ Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
     - `eventually`: while playing, the slider moves or playback stops within 8s,
       so interrupting mid-run (second operation, Rewind, Clear, Step, slider
       scrub) never wedges playback controls.
-  - **1a.3. Input validation, `DataActions` and share-link resilience.**
+  - **1a.3. Input validation, `DataActions` and share-link resilience. (Done in #180.)**
     - Fuzz invalid operation inputs (empty, negative, decimals, `> 99`,
       letters, out-of-range index), `Clear`/`New`/`Copy link`, and malformed
       `/visualiser/:topic/:data` share URLs.
@@ -116,11 +116,16 @@ Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
       every `/visualiser/:topic/:data` share route (including malformed
       segments) loads a ready workspace with finite stage geometry within 8s.
   - **1a.4. Theme, zoom/pan, shortcuts dialog and 5-topic CI.**
-    - Verify theme switches (idle, playing, paused, stepping), `ZoomControls`
-      transforms, `ShortcutsDialog`, and `StructureNav` topic switching.
+    - Verify theme switches (idle, playing, paused, stepping — page theme,
+      root `data-structs-theme`, `ThemeToggle` `aria-pressed`, and transient
+      `data-theme-switching` cleanup), `ZoomControls` and stage drag-pan
+      camera transforms (finite coordinates and scale in `[0.05, 3]`),
+      `ShortcutsDialog` open/close structure, and `StructureNav` topic
+      switching (`bombadil/specs/visualiser-nav.ts`).
     - Wire all five topics into `.github/workflows/bombadil.yml` using a single
       build job (building wasm + production client once and sharing
-      `client/build`) feeding a parallel 5-topic matrix job.
+      `client/build`) feeding a parallel 5-topic matrix job plus landing and
+      cross-topic nav checks.
 - **1b. Linked list and sorting domain properties.**
   - **Linked list** (`append`, `prepend`, `insert`, `search`, `delete`):
     settled node count matches rendered chain; `head`/`curr`/`prev` markers

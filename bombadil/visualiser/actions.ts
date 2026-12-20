@@ -1,8 +1,9 @@
 // Guided Bombadil actions for the visualiser shell. Instead of clicking
 // anything on the page, they pick operations, type numbers the inputs expect
 // (and some they don't), run them, seek along the timeline slider, and drive
-// playback, data, zoom and theme controls, and visit share links. An open
-// speed menu or dialog takes priority so a popup never strands the run.
+// playback, data, zoom and theme controls, drag the drawing, and visit share
+// links. An open speed menu or dialog takes priority so a popup never strands
+// the run.
 import {
   actions,
   extract,
@@ -23,8 +24,9 @@ import {
   SELECTORS,
 } from './extractors.ts';
 import { buildSharePath, SHARE_LINK_SEGMENTS } from './shellChecks.ts';
+import { stageDrags } from './stageDrag.ts';
 
-type ClickTarget = { fingerprint: Fingerprint; point: { x: number; y: number } };
+export type ClickTarget = { fingerprint: Fingerprint; point: { x: number; y: number } };
 
 type ClickTargets = {
   opRadios: ClickTarget[];
@@ -42,7 +44,7 @@ type ClickTargets = {
 };
 
 /** Where to click an element: its centre, if that is on screen and not covered. */
-function clickTarget(doc: Document, win: Window, element: Element): ClickTarget | null {
+export function clickTarget(doc: Document, win: Window, element: Element): ClickTarget | null {
   if (isDisabledControl(element)) return null;
   const style = win.getComputedStyle(element);
   if (style.display === 'none' || style.visibility === 'hidden') return null;
@@ -203,7 +205,8 @@ const isSpeedTrigger = ({ fingerprint }: ClickTarget) =>
 
 const inputFocused = () => focusedInput() !== null;
 
-const popupOpen = () => {
+/** Whether the speed menu or a dialog is open. */
+export const popupOpen = () => {
   const targets = clickableTargets.current;
   return targets.speedOptions.length > 0 || targets.dialogButtons.length > 0;
 };
@@ -231,10 +234,11 @@ const shellActions = weighted([
   [10, clicksOn((t) => t.dataActionButtons)],
   // Open share links with valid, boundary and malformed data.
   [4, shareNavActions],
-  // Zoom, theme and the shortcuts dialog.
+  // Zoom, pan, theme and the shortcuts dialog.
   [5, clicksOn((t) => t.zoomButtons)],
-  [3, clicksOn((t) => t.themeButtons)],
-  [1, clicksOn((t) => t.shortcutsButtons)],
+  [3, stageDrags],
+  [4, clicksOn((t) => t.themeButtons)],
+  [2, clicksOn((t) => t.shortcutsButtons)],
   // Let animations run, and now and then start over.
   [3, waitOnce],
   [1, reload],

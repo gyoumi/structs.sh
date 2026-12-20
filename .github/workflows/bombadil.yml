@@ -1,16 +1,18 @@
 name: Bombadil
 
 # Property-based exploration of the production client with Bombadil
-# (see bombadil/run.mjs). Pull requests into the bombadil branch run a short
-# smoke check immediately; schedule and workflow_dispatch activate once
-# bombadil merges into the default branch (dev).
+# (see bombadil/run.mjs). One job checks the specs and builds the client; the
+# smoke, cross-topic and per-topic visualiser runs then explore that build in
+# parallel. Pull requests into the bombadil branch run short checks
+# immediately; schedule and workflow_dispatch activate once bombadil merges
+# into the default branch (dev).
 on:
   schedule:
     - cron: '0 17 * * *'
   workflow_dispatch:
     inputs:
       time_limit:
-        description: How long each smoke run explores, e.g. 60s or 5m
+        description: How long each Bombadil run explores, e.g. 60s or 5m
         type: string
         default: '60s'
   pull_request:
@@ -22,12 +24,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  bombadil-smoke:
-    name: bombadil-smoke
+  bombadil-build:
+    name: bombadil-build
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      TIME_LIMIT: ${{ github.event_name == 'pull_request' && '20s' || inputs.time_limit || '60s' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -62,27 +62,96 @@ jobs:
       - name: Test the Bombadil harness
         run: pnpm run bombadil:test
 
-      # Built once here; both smoke runs below serve this build.
+      # Built once here; every run below serves this build.
       - name: Build the client
         run: pnpm --dir client run build
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bombadil-client-build
+          path: client/build
+          retention-days: 1
+
+  bombadil-smoke:
+    name: bombadil-smoke
+    needs: bombadil-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TIME_LIMIT: ${{ github.event_name == 'pull_request' && '20s' || inputs.time_limit || '60s' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@22
+          cache: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bombadil-client-build
+          path: client/build
 
       - name: Smoke the landing page
         run: >-
           node bombadil/run.mjs --skip-build --no-sandbox
+          --spec bombadil/specs/smoke.ts
           --path /
           --time-limit "$TIME_LIMIT"
           --output bombadil/traces/smoke-landing.bin
 
-      - name: Smoke the linked list visualiser
+      # Starts on linked lists and switches topics through StructureNav mid-run.
+      - name: Explore across visualiser topics
         run: >-
           node bombadil/run.mjs --skip-build --no-sandbox
-          --path /visualiser/linked-lists --allow-path "/visualiser/linked-lists*"
+          --spec bombadil/specs/visualiser-nav.ts
+          --path /visualiser/linked-lists --allow-path "/visualiser/*"
           --time-limit "$TIME_LIMIT"
-          --output bombadil/traces/smoke-linked-lists.bin
+          --output bombadil/traces/visualiser-nav.bin
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: bombadil-traces
+          name: bombadil-traces-smoke
+          path: bombadil/traces
+          retention-days: 7
+
+  bombadil-visualiser:
+    name: bombadil-visualiser (${{ matrix.topic }})
+    needs: bombadil-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        topic: [linked-lists, binary-search-trees, avl-trees, sorting-algorithms, hash-tables]
+    env:
+      TIME_LIMIT: ${{ github.event_name == 'pull_request' && '20s' || inputs.time_limit || '60s' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@22
+          cache: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bombadil-client-build
+          path: client/build
+
+      - name: Explore the ${{ matrix.topic }} visualiser
+        run: >-
+          node bombadil/run.mjs --skip-build --no-sandbox
+          --spec bombadil/specs/visualiser-shell.ts
+          --path "/visualiser/${{ matrix.topic }}"
+          --allow-path "/visualiser/${{ matrix.topic }}*"
+          --time-limit "$TIME_LIMIT"
+          --output "bombadil/traces/visualiser-${{ matrix.topic }}.bin"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: bombadil-traces-${{ matrix.topic }}
           path: bombadil/traces
           retention-days: 7
