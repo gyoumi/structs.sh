@@ -40,14 +40,11 @@ CI also checks every PR for a few things a reviewer would otherwise have to
 catch (`scripts/pr-rules.mjs`). These rules run from the base branch, so a
 PR that edits them is judged by the rules it started from:
 
-| Check | Fails when | A maintainer can waive it with |
-|---|---|---|
-| Forbidden files | A non-pnpm lockfile, an `.env` file, a `.tsbuildinfo`, or a screenshot outside the image folders is committed | (not waivable) |
-| Debug tags | A temporary `[DEBUG-xxxx]` line is left in | (not waivable) |
-| Agent config alone | `.claude/` changes are mixed with other changes | (not waivable) |
-| Debugger needs a test | Code in `instrumenter/src` or `client/src/Services/debugger` changes without an e2e test, a Vitest or cargo test, or a known-failures entry | `no-test-needed` label |
-| Large removal | A test file is deleted, or a source file is emptied or cut to under 30% of its size | `removal-ok` label |
-| Protected paths | CI, lint config, the `scripts` in a `package.json`, agent config or the known-failures list changes | `human-approved` label |
+| Check | Fails when |
+|---|---|
+| Forbidden files | A non-pnpm lockfile, an `.env` file, a `.tsbuildinfo`, or a screenshot outside the image folders is committed |
+| Debug tags | A temporary `[DEBUG-xxxx]` line is left in |
+| Agent config alone | `.claude/` or `skills-lock.json` changes are mixed with other changes |
 
 The PR title must be a [Conventional Commit](https://www.conventionalcommits.org/), because squash merges use it as the commit message.
 

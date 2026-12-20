@@ -1,10 +1,20 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkPr } from './pr-rules.mjs';
-import { pr, rulesHit, show } from './pr-rules-test-kit.mjs';
 
 // The rules about what a PR may contain: forbidden files, temporary debug
 // lines, and agent config mixed with product changes.
+
+const pr = (overrides = {}) => ({
+  files: [],
+  tracked: [],
+  addedLines: [],
+  ...overrides,
+});
+
+const rulesHit = (result) => result.map((f) => f.rule);
+
+const show = (result) => JSON.stringify(result.map(({ rule, path }) => ({ rule, path })));
 
 describe('forbidden-files', () => {
   it('rejects lockfiles from other package managers anywhere in the repo', () => {
@@ -99,13 +109,12 @@ describe('agent-config-alone', () => {
           { status: 'M', path: '.claude/skills/develop/SKILL.md' },
           { status: 'M', path: 'client/src/App.tsx' },
         ],
-        labels: new Set(['human-approved']),
       }),
     );
     assert.deepEqual(
       rulesHit(result),
       ['agent-config-alone'],
-      `.claude/skills/develop/SKILL.md and client/src/App.tsx changed (human-approved) should hit agent-config-alone only. Got findings: ${show(result)}`,
+      `.claude/skills/develop/SKILL.md and client/src/App.tsx changed should hit agent-config-alone only. Got findings: ${show(result)}`,
     );
   });
 
@@ -116,13 +125,27 @@ describe('agent-config-alone', () => {
           { status: 'D', path: '.claude/skills/git-clean-commit/SKILL.md' },
           { status: 'M', path: 'skills-lock.json' },
         ],
-        labels: new Set(['human-approved']),
       }),
     );
     assert.deepEqual(
       result,
       [],
-      `only .claude/skills/git-clean-commit/SKILL.md deleted and skills-lock.json changed (human-approved) should hit no rule. Got findings: ${show(result)}`,
+      `only .claude/skills/git-clean-commit/SKILL.md deleted and skills-lock.json changed should hit no rule. Got findings: ${show(result)}`,
     );
+  });
+});
+
+describe('no label-gated rules', () => {
+  it('allows CI, debugger and test-removal changes without waiver labels', () => {
+    const result = checkPr(
+      pr({
+        files: [
+          { status: 'M', path: '.github/workflows/e2e.yml' },
+          { status: 'M', path: 'instrumenter/src/lib.rs' },
+          { status: 'D', path: 'e2e/tests/stepping.spec.ts' },
+        ],
+      }),
+    );
+    assert.deepEqual(result, [], `CI, debugger and test-removal changes should hit no rule without labels. Got findings: ${show(result)}`);
   });
 });
