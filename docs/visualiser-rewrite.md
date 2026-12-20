@@ -611,6 +611,39 @@ still recorded as it is, and goes under "Quirks to fix later".
 as they are. The new recordings cover the same runs, and folding the old ones
 in is a tidy step after the goal.
 
+**Pinned by** `e2e/tests/visualiser-parity.spec.ts`, the recorder
+`e2e/record/visualiser-steps.spec.ts` (under `e2e/record.config.ts`), and the
+cases in `e2e/support/visualiser-cases.ts`. 289 cases are recorded at 8,269
+steps in `e2e/fixtures/visualiser-steps/` (4.1 MB, one file per case):
+
+| Topic | Cases | Steps |
+|---|---|---|
+| Sorting | 78 | 4,346 |
+| Linked list | 27 | 299 |
+| BST | 63 | 600 |
+| AVL tree | 69 | 1,007 |
+| Crumbs | 52 | 2,017 |
+
+- The visualiser cases were found by logging every open and Run of the 0b to
+  0e specs. A run made by several specs is listed once, with each spec named.
+  Runs on the same page before the recorded one are kept as `before` (the AVL
+  height chains, sorting after a sort). A refused Run starts no run, so it
+  isn't a case. Runs with no steps, such as Add values, are recorded too.
+- The crumbs cases are every input in `crumbs-sorting-cases.ts` and
+  `crumbs-structure-cases.ts`. The list also has the Index drift order that
+  `crumbs-list-counts.spec.ts` steps through (`DRIFT_26`'s costly order). By
+  template: quicksort 8, bubble 6, insertion and merge 7, AVL 9, forced
+  order 5, upset 7 and Index drift 10.
+- The recorder steps with `stepToTheEnd`, which waits for each step to
+  settle. It plays each case twice at 1440x900 and once on a 390x844 phone.
+  It writes nothing for a case whose three takes differ, or whose end after
+  Run differs from its last step. On /crumbs it waits for both stages to
+  hold still.
+- On the TypeScript engine, the new recordings agree exactly with the older
+  partial recordings for all 83 runs they share (`every-input.json`,
+  `list-runs/long.json`, `tree-runs/*.json`). They also agree with
+  `STEP_CARD_RUN` at all 35 steps.
+
 **Done when:** every behaviour in 0a to 0f has a test, each passes on the
 TypeScript engine, and the parity
 spec passes on the TypeScript engine. The total becomes the count every
