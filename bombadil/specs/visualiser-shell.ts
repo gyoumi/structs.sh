@@ -1,7 +1,8 @@
 // Checkpoint 1a spec for any visualiser topic: the shared defaults and
 // geometry checks, a finite stage camera, consistent playback, code panel,
-// operations and data-action state, share links that always load, and guided
-// shell actions.
+// operations and data-action state, share links that always load, consistent
+// theme, zoom, shortcuts dialog and StructureNav chrome, and guided shell
+// actions.
 //
 //   node bombadil/run.mjs --spec bombadil/specs/visualiser-shell.ts \
 //     --path /visualiser/linked-lists --allow-path "/visualiser/linked-lists*"
@@ -32,6 +33,14 @@ export {
   copyFeedbackResets,
   workspaceLoadsOnVisualiserRoute,
 } from '../visualiser/shellProperties.ts';
+
+export {
+  themeConsistent,
+  themeSynced,
+  zoomControlsConsistent,
+  shortcutsDialogConsistent,
+  structureNavConsistent,
+} from '../visualiser/chromeProperties.ts';
 
 /** The drawing's pan and zoom transform never holds NaN or Infinity. */
 export const noInvalidStageTransform = always(() => !stageCell.current.hasInvalidCameraTransform);
