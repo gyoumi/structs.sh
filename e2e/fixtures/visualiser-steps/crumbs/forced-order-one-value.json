@@ -1,0 +1,66 @@
+{
+ "about": {
+  "page": "/crumbs, serving the case's crumb at /api/crumbs",
+  "client": "The production build of client/ as it is at fe3eb05f (last changed in 83131ab6 (\"feat(release): hide CRUMBS until the game server is deployed (#172)\")), served by vite preview.",
+  "recorded": "2026-12-20",
+  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) served the crumb on /crumbs in a fresh light-theme browser (building Index drift's operations first), set Speed 5x, pressed Run and waited for it to end by itself (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), and read after each step the Step N of M readout, each stage's drawing in its visualiser's notation, every readout of the template, the count beside each stage of a two-stage crumb, and quicksort's Step card. It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
+ },
+ "case": {
+  "name": "forced-order-one-value",
+  "crumb": {
+   "number": 95,
+   "template": "bst-forced-order",
+   "values": [
+    5
+   ],
+   "targetTree": [
+    5
+   ],
+   "goal": 99
+  },
+  "from": "crumbs-structure-cases.ts FORCED_CASES \"one value\""
+ },
+ "played": {
+  "ended": {
+   "readout": "Step 2 of 2",
+   "stages": {
+    "stage": {
+     "nodes": "5@0,0",
+     "edges": "",
+     "stray": ""
+    }
+   },
+   "readouts": {
+    "Increasing run": "1"
+   }
+  },
+  "steps": [
+   {
+    "readout": "Step 1 of 2",
+    "stages": {
+     "stage": {
+      "nodes": "5[lit]@0,0",
+      "edges": "",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "1"
+    }
+   },
+   {
+    "readout": "Step 2 of 2",
+    "stages": {
+     "stage": {
+      "nodes": "5@0,0",
+      "edges": "",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Increasing run": "1"
+    }
+   }
+  ]
+ }
+}

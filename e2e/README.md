@@ -34,6 +34,24 @@ missing page at `/crumbs`, graph sharing, debugger navigation and the
 shared wasm engine in hash tables and heaps. Use
 `docker-compose.crumbs.yml` for the full game stack.
 
+## Visualiser recordings
+
+`e2e/fixtures/visualiser-steps/<topic>/<case>.json` records what today's
+visualisers and /crumbs show after every step of every case in
+`e2e/support/visualiser-cases.ts`. `visualiser-parity.spec.ts` runs with the
+normal suite and replays each case against its recording. To record them
+again, from the repo root:
+
+```sh
+pnpm run e2e:record-visualiser
+```
+
+The recorder has its own config (`e2e/record.config.ts`), so the normal suite
+never writes recordings. It plays each case twice at 1440x900 and once on a
+390x844 phone, and writes nothing for a case whose three takes differ. Check a
+new recording by hand before trusting it, and never edit one to make another
+engine pass.
+
 ## Graph editor baseline
 
 The editor scenarios from [upstream #871](https://github.com/devsoc-unsw/structs.sh/pull/871)

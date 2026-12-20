@@ -1,0 +1,300 @@
+{
+ "about": {
+  "page": "/crumbs, serving the case's crumb at /api/crumbs",
+  "client": "The production build of client/ as it is at fe3eb05f (last changed in 83131ab6 (\"feat(release): hide CRUMBS until the game server is deployed (#172)\")), served by vite preview.",
+  "recorded": "2026-12-20",
+  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) served the crumb on /crumbs in a fresh light-theme browser (building Index drift's operations first), set Speed 5x, pressed Run and waited for it to end by itself (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), and read after each step the Step N of M readout, each stage's drawing in its visualiser's notation, every readout of the template, the count beside each stage of a two-stage crumb, and quicksort's Step card. It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
+ },
+ "case": {
+  "name": "avl-a-single-left-right",
+  "crumb": {
+   "number": 94,
+   "template": "avl-most-rotations",
+   "values": [
+    3,
+    1,
+    2
+   ],
+   "fixed": [],
+   "goal": 99
+  },
+  "from": "crumbs-structure-cases.ts AVL_CASES \"a single left-right\""
+ },
+ "played": {
+  "ended": {
+   "readout": "Step 20 of 20",
+   "stages": {
+    "stage": {
+     "nodes": "1@0,1 2@1,0 3@2,1",
+     "edges": "2→1 2→3",
+     "stray": ""
+    }
+   },
+   "readouts": {
+    "Rotations": "2"
+   }
+  },
+  "steps": [
+   {
+    "readout": "Step 1 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "3[lit]@0,0",
+      "edges": "",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "0"
+    }
+   },
+   {
+    "readout": "Step 2 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "3@0,0",
+      "edges": "",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "0"
+    }
+   },
+   {
+    "readout": "Step 3 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "3[outline]@0,0",
+      "edges": "",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "0"
+    }
+   },
+   {
+    "readout": "Step 4 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "3[outline]@0,0",
+      "edges": "3→↙[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "0"
+    }
+   },
+   {
+    "readout": "Step 5 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "1[lit]@0,1 3[outline]@1,0",
+      "edges": "3→1[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "0"
+    }
+   },
+   {
+    "readout": "Step 6 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,1 3[outline]@1,0",
+      "edges": "3→1[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "0"
+    }
+   },
+   {
+    "readout": "Step 7 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,1 3[lit]@1,0",
+      "edges": "3→1[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "0"
+    }
+   },
+   {
+    "readout": "Step 8 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,1 3@1,0",
+      "edges": "3→1",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "0"
+    }
+   },
+   {
+    "readout": "Step 9 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,1 3[outline]@1,0",
+      "edges": "3→1",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "0"
+    }
+   },
+   {
+    "readout": "Step 10 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,1 3[outline]@1,0",
+      "edges": "3→1[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "0"
+    }
+   },
+   {
+    "readout": "Step 11 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "1[outline]@0,1 3[outline]@1,0",
+      "edges": "3→1[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "0"
+    }
+   },
+   {
+    "readout": "Step 12 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "1[outline]@0,1 3[outline]@1,0",
+      "edges": "1→↘[lit] 3→1[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "0"
+    }
+   },
+   {
+    "readout": "Step 13 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "1[outline]@0,1 2[lit]@1,2 3[outline]@2,0",
+      "edges": "1→2[lit] 3→1[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "0"
+    }
+   },
+   {
+    "readout": "Step 14 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "1[outline]@0,1 2@1,2 3[outline]@2,0",
+      "edges": "1→2[lit] 3→1[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "0"
+    }
+   },
+   {
+    "readout": "Step 15 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "1[lit]@0,1 2@1,2 3[outline]@2,0",
+      "edges": "1→2[lit] 3→1[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "0"
+    }
+   },
+   {
+    "readout": "Step 16 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,1 2@1,2 3[outline]@2,0",
+      "edges": "1→2 3→1[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "0"
+    }
+   },
+   {
+    "readout": "Step 17 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,1 2@1,2 3[lit]@2,0",
+      "edges": "1→2 3→1[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "0"
+    }
+   },
+   {
+    "readout": "Step 18 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "1[lit]@0,1 2@1,2 3[lit]@2,0",
+      "edges": "1→2 3→1[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "0"
+    }
+   },
+   {
+    "readout": "Step 19 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,2 2@1,1 3[lit]@2,0",
+      "edges": "2→1 3→2[lit]",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "1"
+    }
+   },
+   {
+    "readout": "Step 20 of 20",
+    "stages": {
+     "stage": {
+      "nodes": "1@0,1 2@1,0 3@2,1",
+      "edges": "2→1 2→3",
+      "stray": ""
+     }
+    },
+    "readouts": {
+     "Rotations": "2"
+    }
+   }
+  ]
+ }
+}

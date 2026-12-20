@@ -1,0 +1,552 @@
+{
+ "about": {
+  "page": "/visualiser/linked-lists/4217880563297134965013770859249146036835",
+  "client": "The production build of client/ as it is at fe3eb05f (last changed in 83131ab6 (\"feat(release): hide CRUMBS until the game server is deployed (#172)\")), served by vite preview.",
+  "recorded": "2026-12-20",
+  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader's notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
+ },
+ "case": {
+  "topic": "linked-lists",
+  "name": "search-99-on-long-list",
+  "data": [
+   42,
+   17,
+   88,
+   5,
+   63,
+   29,
+   71,
+   34,
+   96,
+   50,
+   13,
+   77,
+   8,
+   59,
+   24,
+   91,
+   46,
+   3,
+   68,
+   35
+  ],
+  "before": [],
+  "operation": {
+   "command": "search",
+   "args": [
+    99
+   ]
+  },
+  "from": [
+   "linked-list-long"
+  ]
+ },
+ "played": {
+  "ended": {
+   "readout": "Step 41 of 41",
+   "line": 6,
+   "narration": "Search 99",
+   "drawing": {
+    "head": "→42",
+    "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+    "below": "",
+    "pointers": "",
+    "stray": ""
+   }
+  },
+  "steps": [
+   {
+    "readout": "Step 1 of 41",
+    "line": 2,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@42",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 2 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@42",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 3 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@17",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 4 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@17",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 5 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@88",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 6 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@88",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 7 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@5",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 8 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@5",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 9 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@63",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 10 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@63",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 11 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@29",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 12 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@29",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 13 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@71",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 14 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@71",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 15 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@34",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 16 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@34",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 17 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@96",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 18 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@96",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 19 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@50",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 20 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@50",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 21 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@13",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 22 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@13",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 23 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@77",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 24 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@77",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 25 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@8",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 26 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@8",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 27 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@59",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 28 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@59",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 29 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@24",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 30 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@24",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 31 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@91",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 32 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@91",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 33 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@46",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 34 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@46",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 35 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@3",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 36 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68→35 35",
+     "below": "",
+     "pointers": "curr@3",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 37 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68→35 35",
+     "below": "",
+     "pointers": "curr@68",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 38 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68[danger]→35 35",
+     "below": "",
+     "pointers": "curr@68",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 39 of 41",
+    "line": 4,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68[danger]→35 35",
+     "below": "",
+     "pointers": "curr@35",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 40 of 41",
+    "line": 3,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68[danger]→35 35[danger]",
+     "below": "",
+     "pointers": "curr@35",
+     "stray": ""
+    }
+   },
+   {
+    "readout": "Step 41 of 41",
+    "line": 6,
+    "narration": "Search 99",
+    "drawing": {
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "",
+     "stray": ""
+    }
+   }
+  ]
+ }
+}

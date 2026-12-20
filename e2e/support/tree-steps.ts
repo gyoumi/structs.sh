@@ -101,6 +101,9 @@ function treeOffScreen({ svg, visible, controls }: StepWork<TreeView>): string[]
   return out;
 }
 
+/** The shapes of the tree drawing that must hold still before a step counts as settled. */
+export const TREE_STEP_SHAPES = ':scope > circle, :scope > line, :scope > text';
+
 /** Reads the tree visualiser's drawing (#visualiser-canvas) and steps through a run; tree-view.ts says how the drawing is read. */
 export class TreeDrawing {
   /** `canvas` is the drawing's `<svg>`: the visualiser's, or a named crumbs stage's such as `#crumbs-bst-canvas`. */
@@ -163,7 +166,7 @@ export class TreeDrawing {
       read: 'readTreeView',
       record: 'recordTreeStep',
       offScreen: 'treeOffScreen',
-      shapes: ':scope > circle, :scope > line, :scope > text',
+      shapes: TREE_STEP_SHAPES,
       roles: TREE_ROLES,
     }, options);
   }

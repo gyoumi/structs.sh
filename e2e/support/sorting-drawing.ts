@@ -105,6 +105,9 @@ function sortingOffScreen({ roles, shapes, before, after, visible }: StepWork<So
   return offScreen;
 }
 
+/** The shapes of the sorting drawing that must hold still before a step counts as settled. */
+export const SORTING_SHAPES = 'rect, polygon, text';
+
 /** Reads the sorting visualiser's drawing (#visualiser-canvas) and steps through a run; sorting-view.ts says how the drawing is read. */
 export class SortingDrawing {
   /** `canvas` is the drawing's `<svg>`: the visualiser's, or a named crumbs stage's such as `#crumbs-bst-canvas`. */
@@ -145,7 +148,7 @@ export class SortingDrawing {
       read: 'readSortingView',
       record: 'recordSortingStep',
       offScreen: 'sortingOffScreen',
-      shapes: 'rect, polygon, text',
+      shapes: SORTING_SHAPES,
       roles: ROLE_OF,
       options: { views },
     });

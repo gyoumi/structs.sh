@@ -107,8 +107,8 @@ the same with recordings of the TypeScript visualisers.
 
 A script steps the TypeScript engine through each case with Next step and
 saves what the page shows after every step: the highlighted code line, the
-narration, every drawn label with its colour token and rounded position,
-pointer markers, and the running counters. The recordings live in
+narration, every drawn label with its colour role and its place on today's
+grid, pointer markers, and the running counters. The recordings live in
 `e2e/fixtures/visualiser-steps/<topic>/<case>.json`. A sample of them is
 checked by hand before they're trusted.
 
@@ -555,6 +555,118 @@ the hidden `insertAll` and `runOperations` runs, and at every step the
 counters and quicksort's pivot and comparison card, which only show on the
 crumbs page.
 
+**What each step records.** Each run starts from Back to the start and moves
+one Next step at a time, at 1440x900, light theme, Speed 5x. After every step
+the recording holds:
+
+- the `Step N of M` readout, and the code line marked, or none;
+- the narration line ("Insert 23");
+- the drawing, read with the topic's own reader (`sorting-view.ts`,
+  `list-view.ts`, `tree-view.ts`). That covers every bar or node with its
+  number, colour role and place on today's grid, every edge and arrow, the
+  pointers (`i` and `j`, `curr` and `prev`), and anything faded, off its spot
+  or stray.
+
+Each run also records the drawing after Run plays to the end by itself,
+which must equal the last step's.
+
+**Which runs**
+
+- Every run the 0b to 0e specs make: each topic, starting data and
+  operation, listed once in `e2e/support/visualiser-cases.ts`.
+- On the crumbs page, each of the seven templates on 0f's inputs
+  (`crumbs-sorting-cases.ts`, `crumbs-structure-cases.ts`). At every step the
+  recording holds each stage's drawing, every live readout and the count
+  beside each stage, and quicksort's Step card: the pivot, the comparison,
+  ✓ or ✗, and the swatch's colour role.
+
+**The recording script**
+
+- `pnpm run e2e:record-visualiser` runs under a Playwright config of its own
+  (as `release.config.ts` does), so the normal suite never records. It writes
+  `e2e/fixtures/visualiser-steps/<topic>/<case>.json`, each with an `about`
+  saying how, when and from which commit it was made.
+- It records each case twice at 1440x900 and once on a 390x844 phone. The
+  three must be identical, or it writes nothing and names the case and the
+  step that differed.
+- It records the TypeScript engine only. When 1a adds the engine switch, it
+  passes `?engine=ts`.
+
+**`visualiser-parity.spec.ts`**
+
+- It replays every case and compares every step with its recording exactly.
+  A failure names the case, the step and the first difference.
+- A case with no recording fails, and so does a recording with no case.
+- It runs in the normal suite. It adds about 15 minutes at 4 workers, so CI
+  splits e2e over five shards instead of three, and gives each 30 minutes
+  instead of 20: Playwright splits by test count, and the shard that gets the
+  long sorting recordings takes over 20.
+- Each of these, in a scratch build, fails it: a wrong code line, a wrong
+  colour, a step dropped, and a step added.
+
+**The hand check.** One run of every operation on every topic, and every
+crumbs template, checked by hand against the C code shown and the TypeScript
+that draws it. The result is written here. Anything that looks wrong is
+still recorded as it is, and goes under "Quirks to fix later".
+
+**Not in 0g.** The earlier partial recordings (`sorting-runs/every-input.json`,
+`list-runs/long.json`, `tree-runs/*.json`) and the specs that read them stay
+as they are. The new recordings cover the same runs, and folding the old ones
+in is a tidy step after the goal.
+
+**Pinned by** `e2e/tests/visualiser-parity.spec.ts`, the recorder
+`e2e/record/visualiser-steps.spec.ts` (under `e2e/record.config.ts`), and the
+cases in `e2e/support/visualiser-cases.ts`. 289 cases are recorded at 8,269
+steps in `e2e/fixtures/visualiser-steps/` (4.1 MB, one file per case):
+
+| Topic | Cases | Steps |
+|---|---|---|
+| Sorting | 78 | 4,346 |
+| Linked list | 27 | 299 |
+| BST | 63 | 600 |
+| AVL tree | 69 | 1,007 |
+| Crumbs | 52 | 2,017 |
+
+- The visualiser cases were found by logging every open and Run of the 0b to
+  0e specs. A run made by several specs is listed once, with each spec named.
+  Runs on the same page before the recorded one are kept as `before` (the AVL
+  height chains, sorting after a sort). A refused Run starts no run, so it
+  isn't a case. Runs with no steps, such as Add values, are recorded too.
+- The crumbs cases are every input in `crumbs-sorting-cases.ts` and
+  `crumbs-structure-cases.ts`. The list also has the Index drift order that
+  `crumbs-list-counts.spec.ts` steps through (`DRIFT_26`'s costly order). By
+  template: quicksort 8, bubble 6, insertion and merge 7, AVL 9, forced
+  order 5, upset 7 and Index drift 10.
+- The recorder steps with `stepToTheEnd`, which waits for each step to
+  settle. It plays each case twice at 1440x900 and once on a 390x844 phone.
+  It writes nothing for a case whose three takes differ, or whose end after
+  Run differs from its last step. On /crumbs it waits for both stages to
+  hold still.
+- On the TypeScript engine, the new recordings agree exactly with the older
+  partial recordings for all 83 runs they share (`every-input.json`,
+  `list-runs/long.json`, `tree-runs/*.json`). They also agree with
+  `STEP_CARD_RUN` at all 35 steps.
+
+**Checked by hand.** About 30 recordings were compared step by step with
+the C code shown and the TypeScript that drew them:
+
+- **Sorting:** bubble, insertion, selection, merge and quick sort, Add
+  values and Remove values.
+- **Linked list:** insert, delete, append, prepend and search.
+- **BST:** insert, delete (two children), rotate left, rotate right and
+  in-order.
+- **AVL tree:** an insert with a right-left rotation, and a delete that
+  rotates.
+- **Crumbs:** every template, with counts matching 0f's hand counts, and
+  quicksort's Step card through its first partition.
+
+Each step's code line, drawing and readouts follow the code, apart from the
+quirks already listed. Two new ones are under "Found in 0g".
+
+**The baseline.** With 0g, the suite on the TypeScript engine has 1,115
+tests, and `known-failures/wasm.json` holds the one debugger entry it had
+before. Each checkpoint below is measured against this count.
+
 **Done when:** every behaviour in 0a to 0f has a test, each passes on the
 TypeScript engine, and the parity
 spec passes on the TypeScript engine. The total becomes the count every
@@ -603,6 +715,11 @@ and traversals, and the step player has to drive the tree's layout and its
 delete and rotation motions. It is split small, for example 3a the tree
 engine with insert and traversals, 3b BST delete, 3c rotations, 3d AVL
 insert, 3e AVL delete, 3f the tree crumbs.
+
+The upset crumb's recordings hold one stage part-way through a motion (see
+"Upset crumbs stop with one stage part-way through a motion" under "Quirks
+to fix later"), so 3f's step player has to stop both stages at the same
+shared time as today for those recordings to match.
 
 **Done when:** every test passes on wasm, `engine-wasm.json` is empty, and
 every recording matches.
@@ -819,6 +936,23 @@ Found in 0e (pinned by the `avl-*.spec.ts` files):
   re-lays out the tree (as on the BST, where it stays lit).
 
 Found in 0f (pinned by the `crumbs-*-counts.spec.ts` files): nothing new.
+
+Found in 0g (pinned by `visualiser-parity.spec.ts` and its recordings):
+
+- **Merge sort takes the left value on a tie, but its C says right.**
+  `merge.ts` compares with `<=`, so equal values take lines 13 and 14
+  (`tmp[k++] = arr[left++]`). The C shown has `if (arr[left] < arr[right])`,
+  which would take lines 15 and 16. See steps 8 and 9 (30 and 30) and 16 and
+  17 (10 and 10) of `sorting-algorithms/merge-repeats`. The crumbs score
+  also takes the left value, so only the C text disagrees.
+- **Upset crumbs stop with one stage part-way through a motion.** Next step
+  stops both stages at one shared time. When that time falls inside the
+  other stage's motion, that stage rests mid-way: a colour between two theme
+  colours, an edge at opacity 0.95, or AVL nodes part-way through a
+  rotation. This shows in every upset recording checked, on between 2 of 17
+  and 171 of 280 steps. Three takes match to the exact colour, so it's what
+  the page shows, not a timing accident. Insertion and merge, which also
+  have two stages, don't do it.
 Every count matched its hand count, and the live counters and the evaluator's
 Score agree on every input tried. The crumbs bubble stage has 0a's "Previous
 step skips a step at the end of bubble sort" too: from "Step 15 of 15" on
