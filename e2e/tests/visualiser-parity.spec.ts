@@ -27,6 +27,9 @@ const compare = (recorded: { ended: unknown; steps: unknown[] }, replayed: { end
   expect(replayed.ended, `${ctx}: once Run had played to the end by itself (${of} steps) the page should show what was recorded; first difference at ${difference}`).toEqual(recorded.ended);
 };
 
+/** A case as the page plays it, as JSON: everything but `from`, which only names the specs the run comes from. */
+const played = ({ from: _from, ...rest }: { from: unknown }): unknown => JSON.parse(JSON.stringify(rest));
+
 /** Room for the slowest step of a long run on a busy CI runner. */
 const timeoutFor = (steps: number) => 120_000 + steps * 1_500;
 
@@ -37,7 +40,7 @@ test.describe('every visualiser case replays as recorded', () => {
     test(`${c.topic}/${c.name}`, async ({ page }) => {
       const ctx = describeCase(c);
       const recording = recordingOf<VisualiserCase, PlayedRun>(c.topic, c.name, ctx);
-      expect(recording.case, `${ctx}: the recording should be of this case as visualiser-cases.ts lists it now`).toEqual(JSON.parse(JSON.stringify(c)));
+      expect(played(recording.case), `${ctx}: the recording should play this case as visualiser-cases.ts lists it now (which specs it comes from may change)`).toEqual(played(c));
       test.setTimeout(timeoutFor(recording.played.steps.length));
       compare(recording.played, await new VisualiserRecording(page).play(c, ctx), ctx);
     });
@@ -51,7 +54,7 @@ crumbsTest.describe('every crumbs case replays as recorded', () => {
     crumbsTest(`crumbs/${c.name}`, async ({ page }) => {
       const ctx = `crumbs/${c.name}: ${c.crumb.template} ${JSON.stringify(c.crumb)}`;
       const recording = recordingOf<CrumbsCase, CrumbsPlayed>('crumbs', c.name, ctx);
-      expect(recording.case, `${ctx}: the recording should be of this case as visualiser-cases.ts lists it now`).toEqual(JSON.parse(JSON.stringify(c)));
+      expect(played(recording.case), `${ctx}: the recording should play this case as visualiser-cases.ts lists it now (which specs it comes from may change)`).toEqual(played(c));
       crumbsTest.setTimeout(timeoutFor(recording.played.steps.length));
       compare(recording.played, await new CrumbsRecording(page, c).play(ctx), ctx);
     });

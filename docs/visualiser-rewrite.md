@@ -107,8 +107,8 @@ the same with recordings of the TypeScript visualisers.
 
 A script steps the TypeScript engine through each case with Next step and
 saves what the page shows after every step: the highlighted code line, the
-narration, every drawn label with its colour token and rounded position,
-pointer markers, and the running counters. The recordings live in
+narration, every drawn label with its colour role and its place on today's
+grid, pointer markers, and the running counters. The recordings live in
 `e2e/fixtures/visualiser-steps/<topic>/<case>.json`. A sample of them is
 checked by hand before they're trusted.
 
@@ -597,7 +597,9 @@ which must equal the last step's.
 - It replays every case and compares every step with its recording exactly.
   A failure names the case, the step and the first difference.
 - A case with no recording fails, and so does a recording with no case.
-- It runs in the normal suite, in the existing shards.
+- It runs in the normal suite. It adds about 15 minutes at 4 workers, so CI
+  splits e2e over five shards instead of three, each still limited to 20
+  minutes.
 - Each of these, in a scratch build, fails it: a wrong code line, a wrong
   colour, a step dropped, and a step added.
 
@@ -712,6 +714,11 @@ and traversals, and the step player has to drive the tree's layout and its
 delete and rotation motions. It is split small, for example 3a the tree
 engine with insert and traversals, 3b BST delete, 3c rotations, 3d AVL
 insert, 3e AVL delete, 3f the tree crumbs.
+
+The upset crumb's recordings hold one stage part-way through a motion (see
+"Upset crumbs stop with one stage part-way through a motion" under "Quirks
+to fix later"), so 3f's step player has to stop both stages at the same
+shared time as today for those recordings to match.
 
 **Done when:** every test passes on wasm, `engine-wasm.json` is empty, and
 every recording matches.

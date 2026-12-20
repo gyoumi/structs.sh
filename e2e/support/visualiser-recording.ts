@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { describeList, type ListView } from './list-notation';
 import { LIST_ROLES, READ_LIST_SOURCE } from './list-view';
 import { LIST_SHAPES } from './list-drawing';
@@ -10,6 +10,15 @@ import { READ_TREE_SOURCE } from './tree-view';
 import { TREE_ROLES, TREE_STEP_SHAPES } from './tree-steps';
 import type { VisualiserCase, VisualiserOperation, VisualiserTopic } from './visualiser-cases';
 import { DetailedVisualiserPage } from './visualiser-details';
+
+/**
+ * How long a run may take to play to its end by itself: 20 s less than the test has (at most 10 minutes), so a run that
+ * never ends fails with the poll's message naming the case and what the page showed, not with the test's own timeout.
+ */
+export const endTimeout = (): number => {
+  const limit = test.info().timeout;
+  return Math.min(600_000, limit > 0 ? Math.max(limit - 20_000, 10_000) : 600_000);
+};
 
 /**
  * Plays a visualiser case (visualiser-cases.ts) on today's page and reads what it shows: once Run has played it to
@@ -133,7 +142,7 @@ export class VisualiserRecording {
           ended = shown;
           return settled ? 'ended' : `ended, settling: ${now}`;
         },
-        { message: `${context}: Run ${operation.command}(${operation.args.join(', ')}) should play to its end by itself (Replay at "Step M of M", or Play and "No steps yet") and hold still`, timeout: 600_000, intervals: [100] },
+        { message: `${context}: Run ${operation.command}(${operation.args.join(', ')}) should play to its end by itself (Replay at "Step M of M", or Play and "No steps yet") and hold still`, timeout: endTimeout(), intervals: [100] },
       )
       .toBe('ended');
     if (!ended) throw new Error(`${context}: no reading of the end of the run`);

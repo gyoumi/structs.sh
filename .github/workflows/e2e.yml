@@ -11,16 +11,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Playwright's --shard splits the suite across three runners. The e2e job
+  # Playwright's --shard splits the suite across five runners. The e2e job
   # below is the one check branch rules require.
   e2e-shard:
-    name: e2e (${{ matrix.shard }}/3)
+    name: e2e (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -61,7 +61,7 @@ jobs:
       # Builds the client for production (type-checking it as `pnpm run
       # build` does) and serves the build, so the tests see what students get.
       - name: Run e2e tests
-        run: pnpm exec playwright test -c e2e/playwright.config.ts --shard=${{ matrix.shard }}/3
+        run: pnpm exec playwright test -c e2e/playwright.config.ts --shard=${{ matrix.shard }}/5
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()

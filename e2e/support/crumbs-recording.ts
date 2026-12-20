@@ -12,6 +12,7 @@ import { stepToTheEnd, type DrawingReader } from './step-loop';
 import { describeTreeView, type TreeView } from './tree-notation';
 import { READ_TREE_SOURCE } from './tree-view';
 import { TREE_ROLES } from './tree-steps';
+import { endTimeout } from './visualiser-recording';
 
 /**
  * Plays a crumbs case (visualiser-cases.ts) on /crumbs and reads, once Run has played it to the end by itself and
@@ -215,7 +216,7 @@ export class CrumbsRecording {
           ended = this.shown(readout, read);
           return settled ? 'ended' : 'ended, settling';
         },
-        { message: `${context}: Run should play to its end by itself (Replay at "Step M of M") and hold still`, timeout: 600_000, intervals: [100] },
+        { message: `${context}: Run should play to its end by itself (Replay at "Step M of M") and hold still`, timeout: endTimeout(), intervals: [100] },
       )
       .toBe('ended');
     if (!ended) throw new Error(`${context}: no reading of the end of the run`);
