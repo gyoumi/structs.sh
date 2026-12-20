@@ -1,0 +1,219 @@
+// Bombadil extractors for the visualiser shell (client/src/visualiser). Each
+// cell reads one area of the page into JSON, using the pure parsers so the
+// parsing itself is unit tested in Node.
+import { extract } from '@antithesishq/bombadil/browser';
+import {
+  classifyVisualiserInputKind,
+  hasInvalidCssTransform,
+  parseNarrationState,
+  parsePlaybackStatus,
+  parseSpeedValue,
+  parseStepReadout,
+  type NarrationState,
+  type PlaybackStatus,
+  type StepReadout,
+  type VisualiserInputKind,
+} from './parsers.ts';
+
+/** Selectors for the shell's landmarks, shared with actions.ts. */
+export const SELECTORS = {
+  playback: '[aria-label="Playback"]',
+  playButton: 'button[aria-label="Play"], button[aria-label="Pause"], button[aria-label="Replay"]',
+  progress: '[aria-label="Animation progress"]',
+  speed: 'button[aria-label="Speed"], [role="combobox"][aria-label="Speed"]',
+  codePanel: 'aside[aria-labelledby="code-title"]',
+  codeList: 'ol[aria-label="Code for this operation"]',
+  operations: 'section[aria-labelledby="ops-title"]',
+  drawing: '[role="application"][aria-roledescription="drawing"]',
+  dialog: '[role="dialog"]:not([hidden]):not([data-closed])',
+} as const;
+
+/**
+ * Whether a control is disabled. The UI SDK keeps disabled toolbar buttons
+ * focusable, so it marks them with `aria-disabled` and `data-disabled` rather
+ * than the `disabled` attribute.
+ */
+export function isDisabledControl(element: Element): boolean {
+  return (
+    element.hasAttribute('disabled') ||
+    element.getAttribute('aria-disabled') === 'true' ||
+    element.hasAttribute('data-disabled')
+  );
+}
+
+/** The operation inputs the user types into, without the radio group's hidden inputs. */
+export function operationInputs(section: ParentNode): HTMLInputElement[] {
+  return Array.from(section.querySelectorAll('input')).filter(
+    (input) =>
+      input.getAttribute('aria-hidden') !== 'true' &&
+      !['radio', 'checkbox', 'hidden'].includes(input.type),
+  );
+}
+
+const textOf = (element: Element | null | undefined): string =>
+  (element?.textContent ?? '').trim();
+
+export type PlaybackSnapshot = {
+  status: PlaybackStatus;
+  readout: StepReadout;
+  allTransportButtonsDisabled: boolean;
+  anyTransportButtonDisabled: boolean;
+  hasSlider: boolean;
+  sliderValue: number | null;
+  sliderDisabled: boolean;
+  speed: number | null;
+};
+
+/** The transport bar: play state, step readout, slider and speed. */
+export const playbackCell = extract((state): PlaybackSnapshot => {
+  const doc = state.document;
+  const toolbar = doc.querySelector(SELECTORS.playback);
+  const buttons = toolbar ? Array.from(toolbar.querySelectorAll('button')) : [];
+  const play = toolbar?.querySelector(SELECTORS.playButton) ?? null;
+  const readoutText = toolbar?.parentElement?.querySelector(':scope > p')?.textContent ?? '';
+
+  const thumb = doc.querySelector(SELECTORS.progress);
+  let sliderValue: number | null = null;
+  if (thumb) {
+    const raw =
+      thumb.getAttribute('aria-valuenow') ??
+      (thumb instanceof HTMLInputElement ? thumb.value : null);
+    const parsed = raw === null || raw === '' ? NaN : Number(raw);
+    sliderValue = Number.isFinite(parsed) ? parsed : null;
+  }
+  const sliderRoot = thumb?.closest('[data-slot="slider"]') ?? null;
+
+  return {
+    status: parsePlaybackStatus(
+      play?.getAttribute('aria-label'),
+      play ? isDisabledControl(play) : true,
+    ),
+    readout: parseStepReadout(readoutText),
+    allTransportButtonsDisabled: buttons.length > 0 && buttons.every(isDisabledControl),
+    anyTransportButtonDisabled: buttons.some(isDisabledControl),
+    hasSlider: thumb !== null,
+    sliderValue,
+    sliderDisabled:
+      (thumb !== null && isDisabledControl(thumb)) ||
+      (sliderRoot !== null && isDisabledControl(sliderRoot)),
+    speed: parseSpeedValue(doc.querySelector(SELECTORS.speed)?.textContent),
+  };
+});
+
+export type CodePanelSnapshot = {
+  hasCode: boolean;
+  lineCount: number;
+  activeLines: number[];
+  narrationState: NarrationState;
+  narrationTitle: string;
+};
+
+/** The code panel: listing size, highlighted lines and narration. */
+export const codePanelCell = extract((state): CodePanelSnapshot => {
+  const panel = state.document.querySelector(SELECTORS.codePanel);
+  const lines = Array.from(panel?.querySelectorAll(`${SELECTORS.codeList} > li`) ?? []);
+  const activeLines: number[] = [];
+  lines.forEach((line, index) => {
+    if (line.hasAttribute('data-current')) activeLines.push(index + 1);
+  });
+  const narration = panel?.querySelector('[data-state]') ?? null;
+  return {
+    hasCode: lines.length > 0,
+    lineCount: lines.length,
+    activeLines,
+    narrationState: parseNarrationState(narration?.getAttribute('data-state')),
+    narrationTitle: textOf(narration?.querySelector('p')),
+  };
+});
+
+export type OperationInputSnapshot = {
+  label: string;
+  kind: VisualiserInputKind;
+  value: string;
+  invalid: boolean;
+  focused: boolean;
+};
+
+export type OperationsSnapshot = {
+  selectedOp: string | null;
+  operationCount: number;
+  inputs: OperationInputSnapshot[];
+  errorText: string;
+};
+
+function labelOf(doc: Document, input: HTMLInputElement): string {
+  const labelled = input.labels?.[0];
+  if (labelled) return textOf(labelled);
+  const ids = (input.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean);
+  return ids.map((id) => textOf(doc.getElementById(id))).join(' ');
+}
+
+/** The operations panel: chosen operation, its inputs and its error message. */
+export const operationsCell = extract((state): OperationsSnapshot => {
+  const doc = state.document;
+  const section = doc.querySelector(SELECTORS.operations);
+  if (!section) return { selectedOp: null, operationCount: 0, inputs: [], errorText: '' };
+  const checked = section.querySelector('[role="radio"][aria-checked="true"]');
+  const inputs = operationInputs(section).map((input): OperationInputSnapshot => {
+    const label = labelOf(doc, input);
+    return {
+      label,
+      kind: classifyVisualiserInputKind(input.getAttribute('inputmode'), label),
+      value: input.value,
+      invalid:
+        input.getAttribute('aria-invalid') === 'true' || input.closest('[data-invalid]') !== null,
+      focused: doc.activeElement === input,
+    };
+  });
+  return {
+    selectedOp: checked ? textOf(checked) : null,
+    operationCount: section.querySelectorAll('[role="radio"]').length,
+    inputs,
+    errorText: textOf(section.querySelector('form [role="status"]')),
+  };
+});
+
+export type StageSnapshot = {
+  theme: 'light' | 'dark' | 'unknown';
+  hasSvg: boolean;
+  cameraTransform: string;
+  hasInvalidCameraTransform: boolean;
+  drawnCount: number;
+  hasDialog: boolean;
+};
+
+const DRAWN_ELEMENTS = 'g, rect, circle, ellipse, polygon, path, line, text';
+
+/** Reads the `style.transform` React last passed to `element`, before CSSOM drops invalid values. */
+function reactIntendedTransform(element: Element): string {
+  const record = element as unknown as Record<string, unknown>;
+  const key = Object.keys(record).find((name) => name.startsWith('__reactProps$'));
+  if (!key) return '';
+  const props = record[key] as { style?: { transform?: unknown } } | undefined;
+  return typeof props?.style?.transform === 'string' ? props.style.transform : '';
+}
+
+/** The stage: theme, the drawing's camera transform and how much is drawn. */
+export const stageCell = extract((state): StageSnapshot => {
+  const doc = state.document;
+  const themeAttr = doc.querySelector('[data-theme]')?.getAttribute('data-theme');
+  const svg = doc.querySelector(SELECTORS.drawing)?.querySelector('svg') ?? null;
+  const cameraTransform = svg?.style.transform ?? '';
+  const intendedTransform = svg ? reactIntendedTransform(svg) : '';
+  // Stage renders `{ opacity: 0 }` while unfitted and `{ transform: ... }` once
+  // fitted. Chrome's CSSOM silently drops `NaN`/`Infinity` style assignments,
+  // either leaving a fitted SVG with an empty transform or keeping the old one;
+  // checking React's intended prop catches post-fit NaN/Infinity updates too.
+  const missingFittedTransform = svg !== null && svg.style.opacity !== '0' && cameraTransform === '';
+  return {
+    theme: themeAttr === 'light' || themeAttr === 'dark' ? themeAttr : 'unknown',
+    hasSvg: svg !== null,
+    cameraTransform: intendedTransform || cameraTransform,
+    hasInvalidCameraTransform:
+      hasInvalidCssTransform(intendedTransform) ||
+      hasInvalidCssTransform(cameraTransform) ||
+      missingFittedTransform,
+    drawnCount: svg ? svg.querySelectorAll(DRAWN_ELEMENTS).length : 0,
+    hasDialog: doc.querySelector(SELECTORS.dialog) !== null,
+  };
+});

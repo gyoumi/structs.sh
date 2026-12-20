@@ -37,9 +37,17 @@ export interface InvalidSvgAttribute {
 
 const GEOMETRY_ATTRIBUTE_SET: ReadonlySet<string> = new Set(SVG_GEOMETRY_ATTRIBUTES);
 
-// A standalone NaN or Infinity, optionally signed. The lookarounds keep words
-// that merely contain the letters, such as "financial", from matching.
-const NON_FINITE_TOKEN = /(?<![A-Za-z0-9_])[+-]?(?:nan|infinity)(?![A-Za-z0-9_])/i;
+// CSS and SVG length and angle units, longest first within each family, so a
+// layout that stringifies NaN before a unit (`NaNpx`, `rotate(NaNdeg)`) is caught.
+const UNIT_SUFFIX = '(?:px|rem|em|ex|ch|vw|vh|vmin|vmax|cm|mm|in|pt|pc|deg|grad|rad|turn|%)';
+
+// A standalone NaN or Infinity, optionally signed and optionally followed by a
+// unit. The lookarounds keep words that merely contain the letters, such as
+// "financial" or "nanometer", from matching.
+const NON_FINITE_TOKEN = new RegExp(
+  `(?<![A-Za-z0-9_])[+-]?(?:nan|infinity)${UNIT_SUFFIX}?(?![A-Za-z0-9_])`,
+  'i',
+);
 
 // Compact SVG path data allows command letters directly adjacent to numbers,
 // e.g. `d="MNaN 0"`, `d="M0 0L-Infinity,5"`, or `d="M0 0LNaNZ"`.

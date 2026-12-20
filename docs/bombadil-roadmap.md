@@ -73,9 +73,9 @@ adds the engine switch.
     exit code `2` (property violation) or `1` (harness error) and upload traces
     on failure.
 
-**Done when** one command locally and in CI serves the production build, runs
-Bombadil's smoke spec against `/` and `/visualiser/linked-lists` (exit `0`),
-and reliably exits `2` with a trace when a seeded violation is introduced.
+**Done in #160.** Harness, shared defaults, production runner (`bombadil/run.mjs`),
+smoke specs, 73 unit tests, and `.github/workflows/bombadil.yml` landed on
+`bombadil`.
 
 ---
 
@@ -85,22 +85,39 @@ and reliably exits `2` with a trace when a seeded violation is introduced.
 1a. Shared shell ──► 1b. Linked list & sorting ──► 1c. BST & AVL ──► 1d. Hash tables, phone & engine flag
 ```
 
-Each sub-checkpoint below will be split into sub-sub-checkpoints before work
-starts.
+Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
 
 - **1a. Shared shell invariants and guided actions.**
-  - Cover `Operations`, `DataActions` (New, Clear, Copy link), `ZoomControls`,
-    `Transport` (Rewind, Prev, Play/Pause/Replay, Next, To end, `StepScrubber`,
-    speeds `0.25x`–`5x`), `CodePanel`, `ShortcutsDialog`, `StructureNav`,
-    `ThemeToggle`, and valid/malformed `/visualiser/:topic/:data` URLs.
-  - Properties: zero uncaught exceptions or console errors; no `NaN`/`Infinity`
-    SVG geometry; `Step N of M` satisfies `0 <= N <= M`; idle disables playback
-    controls; highlighted code line stays in bounds; theme toggle keeps the
-    structure intact; starting a second operation mid-run never wedges
-    playback.
-  - Guided action generators mixing valid/invalid inputs (empty, negative, `0`,
-    `99`, `100`, decimals, letters, lists), playback controls, zoom/pan, theme
-    toggles, and topic switches.
+  ```
+  1a.1 Extractors & actions ──► 1a.2 Playback & code panel ──► 1a.3 Input validation, DataActions & share links ──► 1a.4 Theme, zoom, shortcuts & 5-topic CI
+  ```
+  - **1a.1. Shared visualiser extractors and guided action generators.**
+    - Add pure DOM parsers (`bombadil/visualiser/parsers.ts`) and Bombadil
+      extractors (`bombadil/visualiser/extractors.ts`) for transport state,
+      `Step N of M` readout, slider value, code-panel active line and narration,
+      operation inputs/errors, and stage SVG/theme/camera transform.
+    - Add weighted visualiser action generators (`bombadil/visualiser/actions.ts`)
+      and a runnable `bombadil/specs/visualiser-shell.ts` spec.
+    - Extend `bombadil/shared/geometry.ts` to catch unit-suffixed non-finite
+      SVG lengths (such as `width="NaNpx"` and `transform="rotate(NaNdeg)"`).
+  - **1a.2. Playback, stepping and code-panel temporal properties.**
+    - `always`: idle (`"No steps yet"`) disables transport buttons and the
+      `Animation progress` slider; active (`Step N of M`) satisfies `0 <= N <= M`,
+      `M >= 1`, finite slider progress in `[0, 100]`, and enabled transport
+      buttons; at most one code line is `[data-current]` in `[1, lineCount]`
+      with narration matching completion state.
+    - `eventually`: starting an operation or pressing Play settles cleanly
+      without wedging playback controls when interrupted mid-run.
+  - **1a.3. Input validation, `DataActions` and share-link resilience.**
+    - Fuzz invalid operation inputs (empty, negative, decimals, `> 99`,
+      letters, out-of-range index), `Clear`/`New`/`Copy link`, and malformed
+      `/visualiser/:topic/:data` share URLs.
+  - **1a.4. Theme, zoom/pan, shortcuts dialog and 5-topic CI.**
+    - Verify theme switches (idle, playing, paused, stepping), `ZoomControls`
+      transforms, `ShortcutsDialog`, and `StructureNav` topic switching.
+    - Wire all five topics into `.github/workflows/bombadil.yml` using a single
+      build job (building wasm + production client once and sharing
+      `client/build`) feeding a parallel 5-topic matrix job.
 - **1b. Linked list and sorting domain properties.**
   - **Linked list** (`append`, `prepend`, `insert`, `search`, `delete`):
     settled node count matches rendered chain; `head`/`curr`/`prev` markers
@@ -123,7 +140,11 @@ starts.
     empty bucket in between; tombstones (`DEL`) behave properly on search and
     re-insert; share links round-trip cleanly.
   - **Phone (`390x844`)**: run shell and topic specs at phone width checking no
-    horizontal page overflow and active sorting bars staying in view.
+    horizontal page overflow and active sorting bars staying in view. Extend
+    `bombadil/visualiser/actions.ts` for phone layouts: open the collapsed
+    header's "More" menu to toggle Dark mode (`role="menuitemcheckbox"` inside
+    `[role="menu"]`), and add scrolling so controls below the fold (Run button
+    and lower keypad rows) are exercised.
   - **Engine flag**: allow `?engine=wasm` so the visualiser rewrite can fuzz
     the Rust engine with the same specs.
 

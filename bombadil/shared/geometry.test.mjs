@@ -128,6 +128,43 @@ describe('findInvalidSvgAttributes', () => {
       );
     });
   }
+
+  const unitSuffixedInvalid = [
+    ['width', 'NaNpx'],
+    ['height', '-Infinityrem'],
+    ['r', 'Infinity%'],
+    ['x', 'NaNem'],
+    ['transform', 'rotate(NaNdeg)'],
+    ['transform', 'translate(10px, Infinitypx)'],
+  ];
+
+  for (const [attr, value] of unitSuffixedInvalid) {
+    it(`catches unit-suffixed ${attr}="${value}"`, () => {
+      const found = findInvalidSvgAttributes({ [attr]: value });
+      assert.deepEqual(
+        found,
+        [{ attr, value }],
+        `findInvalidSvgAttributes({ ${attr}: "${value}" }) should report a NaN/Infinity followed directly by a CSS unit; got ${JSON.stringify(found)}`,
+      );
+    });
+  }
+
+  const unitLookalikes = [
+    ['x', 'nanometer'],
+    ['width', 'financial'],
+    ['transform', 'translate(10px, 20px)'],
+  ];
+
+  for (const [attr, value] of unitLookalikes) {
+    it(`does not flag unit lookalike ${attr}="${value}"`, () => {
+      const found = findInvalidSvgAttributes({ [attr]: value });
+      assert.deepEqual(
+        found,
+        [],
+        `findInvalidSvgAttributes({ ${attr}: "${value}" }) should not treat words starting with or containing "nan"/"in" or finite unit lengths as non-finite; got ${JSON.stringify(found)}`,
+      );
+    });
+  }
 });
 
 describe('hasHorizontalOverflow', () => {
