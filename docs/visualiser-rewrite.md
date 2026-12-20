@@ -598,8 +598,9 @@ which must equal the last step's.
   A failure names the case, the step and the first difference.
 - A case with no recording fails, and so does a recording with no case.
 - It runs in the normal suite. It adds about 15 minutes at 4 workers, so CI
-  splits e2e over five shards instead of three, each still limited to 20
-  minutes.
+  splits e2e over five shards instead of three, and gives each 30 minutes
+  instead of 20: Playwright splits by test count, and the shard that gets the
+  long sorting recordings takes over 20.
 - Each of these, in a scratch build, fails it: a wrong code line, a wrong
   colour, a step dropped, and a step added.
 
