@@ -180,9 +180,9 @@ before staging.
 ## Ship the UI, graph editor and browser debugger together
 
 The fork's release image passed the [release checks](../e2e/README.md#release-client)
-in [PR #172](https://github.com/gyoumi/structs.sh/pull/172). Review the
-[remaining upstream work](move-to-upstream.md#1e-review-the-remaining-work)
-and repeat the checks on the candidate selected for staging.
+in [PR #172](https://github.com/gyoumi/structs.sh/pull/172). Check
+[upstream readiness](move-to-upstream.md#2-upstream-is-ready) and repeat
+the release checks on the candidate selected for staging.
 
 1. **Fork release build.** Build the actual client image with CRUMBS
    hidden. Test the landing page's default selection, hero links, every

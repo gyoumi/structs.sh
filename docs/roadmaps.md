@@ -23,12 +23,12 @@ starts, finishes a checkpoint or changes order.
 | [Share links](#share-links) | This page | Links open the finished structure, including graphs | Optional replay comes later |
 | [Monitoring](#monitoring) | This page | Removed with the GDB debugger | Pyroscope in the game server, Faro in the client |
 | [Dependencies and front-end fixes](#dependencies-and-front-end-fixes) | This page | Not started | Renovate config |
-| [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | Graphs, security updates and the release flag merged into the fork | Review remaining work with the authors (step 1e) |
+| [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | Release changes merged into the fork and remaining branches reviewed | Check upstream settings and deployment readiness (step 2) |
 
 ## Order
 
 ```
-Now      Upstream's open work into the fork · Rewrite spec 0f and 0g · Bombadil checkpoint 1 · Renovate config
+Now      Upstream preparation · Rewrite spec 0f and 0g · Bombadil checkpoint 1 · Renovate config
   │
 Soon     The move to the main repo, through staging to production
   │
@@ -310,7 +310,8 @@ The move pushes the fork's `dev` to upstream as a fast-forward, staging
 first and then production. [PR #171](https://github.com/gyoumi/structs.sh/pull/171)
 integrated the security updates and [PR #172](https://github.com/gyoumi/structs.sh/pull/172)
 hid CRUMBS in the release build. The [branch inventory](move-to-upstream.md#1e-review-the-remaining-work)
-lists the remaining decisions. The linked list snapshot PRs (upstream #857 and #860)
+records which PRs the fork supersedes and which work stays on separate
+branches. The linked list snapshot PRs (upstream #857 and #860)
 were closed in favour of client-side sharing. Serving the wasm debugger
 in production and removing the GDB server finishes stage 0 of
 [`roadmap.md`](roadmap.md).
