@@ -91,23 +91,20 @@ Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
   ```
   1a.1 Extractors & actions ──► 1a.2 Playback & code panel ──► 1a.3 Input validation, DataActions & share links ──► 1a.4 Theme, zoom, shortcuts & 5-topic CI
   ```
-  - **1a.1. Shared visualiser extractors and guided action generators.**
-    - Add pure DOM parsers (`bombadil/visualiser/parsers.ts`) and Bombadil
-      extractors (`bombadil/visualiser/extractors.ts`) for transport state,
-      `Step N of M` readout, slider value, code-panel active line and narration,
-      operation inputs/errors, and stage SVG/theme/camera transform.
-    - Add weighted visualiser action generators (`bombadil/visualiser/actions.ts`)
-      and a runnable `bombadil/specs/visualiser-shell.ts` spec.
-    - Extend `bombadil/shared/geometry.ts` to catch unit-suffixed non-finite
-      SVG lengths (such as `width="NaNpx"` and `transform="rotate(NaNdeg)"`).
+  - **1a.1. Shared visualiser extractors and guided action generators. (Done in #176.)**
+    - Pure DOM parsers (`bombadil/visualiser/parsers.ts`), Bombadil extractors
+      (`bombadil/visualiser/extractors.ts`), weighted action generators
+      (`bombadil/visualiser/actions.ts`), runnable `visualiser-shell.ts` spec,
+      and unit-suffixed SVG geometry detection in `bombadil/shared/geometry.ts`.
   - **1a.2. Playback, stepping and code-panel temporal properties.**
     - `always`: idle (`"No steps yet"`) disables transport buttons and the
       `Animation progress` slider; active (`Step N of M`) satisfies `0 <= N <= M`,
       `M >= 1`, finite slider progress in `[0, 100]`, and enabled transport
       buttons; at most one code line is `[data-current]` in `[1, lineCount]`
       with narration matching completion state.
-    - `eventually`: starting an operation or pressing Play settles cleanly
-      without wedging playback controls when interrupted mid-run.
+    - `eventually`: while playing, the slider moves or playback stops within 8s,
+      so interrupting mid-run (second operation, Rewind, Clear, Step, slider
+      scrub) never wedges playback controls.
   - **1a.3. Input validation, `DataActions` and share-link resilience.**
     - Fuzz invalid operation inputs (empty, negative, decimals, `> 99`,
       letters, out-of-range index), `Clear`/`New`/`Copy link`, and malformed

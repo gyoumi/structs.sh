@@ -1,8 +1,8 @@
 // Guided Bombadil actions for the visualiser shell. Instead of clicking
 // anything on the page, they pick operations, type numbers the inputs expect
-// (and some they don't), run them, and drive playback, data, zoom and theme
-// controls. An open speed menu or dialog takes priority so a popup never
-// strands the run.
+// (and some they don't), run them, seek along the timeline slider, and drive
+// playback, data, zoom and theme controls. An open speed menu or dialog takes
+// priority so a popup never strands the run.
 import {
   actions,
   extract,
@@ -23,6 +23,7 @@ type ClickTargets = {
   keypadButtons: ClickTarget[];
   submitButtons: ClickTarget[];
   playbackButtons: ClickTarget[];
+  sliderTargets: ClickTarget[];
   speedOptions: ClickTarget[];
   dataActionButtons: ClickTarget[];
   zoomButtons: ClickTarget[];
@@ -45,6 +46,34 @@ function clickTarget(doc: Document, win: Window, element: Element): ClickTarget 
   const hit = doc.elementFromPoint(x, y);
   if (!hit || (hit !== element && !element.contains(hit))) return null;
   return { fingerprint: getFingerprint(element), point: { x, y } };
+}
+
+const SLIDER_TRACK = '[data-slot="slider"] [data-slot="slider-track"]';
+const SLIDER_PARTS =
+  '[data-slot="slider-control"], [data-slot="slider-track"], [data-slot="slider-indicator"], [data-slot="slider-thumb"]';
+const SCRUB_FRACTIONS = [0.25, 0.5, 0.75];
+
+/** Points a quarter, half and three quarters along each enabled timeline slider track. */
+function sliderTargets(doc: Document, win: Window): ClickTarget[] {
+  const targets: ClickTarget[] = [];
+  for (const track of Array.from(doc.querySelectorAll(SLIDER_TRACK))) {
+    const root = track.closest('[data-slot="slider"]');
+    if (!root || isDisabledControl(root) || isDisabledControl(track)) continue;
+    const style = win.getComputedStyle(track);
+    if (style.display === 'none' || style.visibility === 'hidden') continue;
+    const rect = track.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) continue;
+    const y = rect.top + rect.height / 2;
+    for (const fraction of SCRUB_FRACTIONS) {
+      const x = rect.left + rect.width * fraction;
+      if (x < 0 || y < 0 || x >= win.innerWidth || y >= win.innerHeight) continue;
+      const hit = doc.elementFromPoint(x, y);
+      const part = hit?.closest(SLIDER_PARTS) ?? null;
+      if (!part || !root.contains(part)) continue;
+      targets.push({ fingerprint: getFingerprint(track), point: { x, y } });
+    }
+  }
+  return targets;
 }
 
 /** Every clickable target in the visualiser shell, grouped by what it does. */
@@ -71,6 +100,7 @@ const clickableTargets = extract((state): ClickTargets => {
     keypadButtons: targetsOf(all('[aria-label="Number keys"] button')),
     submitButtons: targetsOf(all(`${ops} button[type="submit"]`)),
     playbackButtons: targetsOf(all(`${SELECTORS.playback} button, ${SELECTORS.speed}`)),
+    sliderTargets: sliderTargets(doc, state.window),
     speedOptions: targetsOf(all('[role="listbox"] [role="option"]')),
     dataActionButtons: targetsOf(dataButtons),
     zoomButtons: targetsOf(all('[aria-label="Zoom"] button')),
@@ -147,6 +177,8 @@ const shellActions = weighted([
   // Playback, and the speed menu, which stays clickable while the transport is idle.
   [16, clicksOn((t) => t.playbackButtons.filter((target) => !isSpeedTrigger(target)))],
   [4, clicksOn((t) => t.playbackButtons.filter(isSpeedTrigger))],
+  // Seek along the timeline, mid-run or after it completes.
+  [6, clicksOn((t) => t.sliderTargets)],
   // New, Clear and Copy link.
   [10, clicksOn((t) => t.dataActionButtons)],
   // Zoom, theme and the shortcuts dialog.
