@@ -53,24 +53,28 @@ export function operationInputs(section: ParentNode): HTMLInputElement[] {
 const textOf = (element: Element | null | undefined): string =>
   (element?.textContent ?? '').trim();
 
-export type PlaybackSnapshot = {
-  status: PlaybackStatus;
-  readout: StepReadout;
-  allTransportButtonsDisabled: boolean;
-  anyTransportButtonDisabled: boolean;
-  hasSlider: boolean;
-  sliderValue: number | null;
-  sliderDisabled: boolean;
-  speed: number | null;
-};
+export type PlaybackSnapshot =
+  | { kind: 'absent' }
+  | {
+      kind: 'present';
+      status: PlaybackStatus;
+      readout: StepReadout;
+      allTransportButtonsDisabled: boolean;
+      anyTransportButtonDisabled: boolean;
+      hasSlider: boolean;
+      sliderValue: number | null;
+      sliderDisabled: boolean;
+      speed: number | null;
+    };
 
 /** The transport bar: play state, step readout, slider and speed. */
 export const playbackCell = extract((state): PlaybackSnapshot => {
   const doc = state.document;
   const toolbar = doc.querySelector(SELECTORS.playback);
-  const buttons = toolbar ? Array.from(toolbar.querySelectorAll('button')) : [];
-  const play = toolbar?.querySelector(SELECTORS.playButton) ?? null;
-  const readoutText = toolbar?.parentElement?.querySelector(':scope > p')?.textContent ?? '';
+  if (!toolbar) return { kind: 'absent' };
+  const buttons = Array.from(toolbar.querySelectorAll('button'));
+  const play = toolbar.querySelector(SELECTORS.playButton);
+  const readoutText = toolbar.parentElement?.querySelector(':scope > p')?.textContent ?? '';
 
   const thumb = doc.querySelector(SELECTORS.progress);
   let sliderValue: number | null = null;
@@ -84,6 +88,7 @@ export const playbackCell = extract((state): PlaybackSnapshot => {
   const sliderRoot = thumb?.closest('[data-slot="slider"]') ?? null;
 
   return {
+    kind: 'present',
     status: parsePlaybackStatus(
       play?.getAttribute('aria-label'),
       play ? isDisabledControl(play) : true,
@@ -100,29 +105,37 @@ export const playbackCell = extract((state): PlaybackSnapshot => {
   };
 });
 
-export type CodePanelSnapshot = {
-  hasCode: boolean;
-  lineCount: number;
-  activeLines: number[];
-  narrationState: NarrationState;
-  narrationTitle: string;
-};
+export type CodePanelSnapshot =
+  | { kind: 'absent' }
+  | {
+      kind: 'present';
+      hasCode: boolean;
+      lineCount: number;
+      activeLines: number[];
+      narrationState: NarrationState;
+      narrationTitle: string;
+      narrationHasDoneBody: boolean;
+    };
 
 /** The code panel: listing size, highlighted lines and narration. */
 export const codePanelCell = extract((state): CodePanelSnapshot => {
   const panel = state.document.querySelector(SELECTORS.codePanel);
-  const lines = Array.from(panel?.querySelectorAll(`${SELECTORS.codeList} > li`) ?? []);
+  if (!panel) return { kind: 'absent' };
+  const lines = Array.from(panel.querySelectorAll(`${SELECTORS.codeList} > li`));
   const activeLines: number[] = [];
   lines.forEach((line, index) => {
     if (line.hasAttribute('data-current')) activeLines.push(index + 1);
   });
-  const narration = panel?.querySelector('[data-state]') ?? null;
+  const narration = panel.querySelector('[data-state]');
   return {
+    kind: 'present',
     hasCode: lines.length > 0,
     lineCount: lines.length,
     activeLines,
     narrationState: parseNarrationState(narration?.getAttribute('data-state')),
     narrationTitle: textOf(narration?.querySelector('p')),
+    // The finished narration adds a summary paragraph under its title.
+    narrationHasDoneBody: narration ? narration.querySelectorAll('p').length > 1 : false,
   };
 });
 
