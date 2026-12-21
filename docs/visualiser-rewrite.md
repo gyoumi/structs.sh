@@ -672,7 +672,29 @@ TypeScript engine, and the parity
 spec passes on the TypeScript engine. The total becomes the count every
 checkpoint below is measured against.
 
+**Done in #177.** The spec (0a to 0g) is complete.
+
 ## Checkpoints
+
+The checkpoints wait for the shared tools in
+[Adding algorithms and visualisers](adding-algorithms.md), agreed on
+22 December 2026. The order is:
+
+1. The fork moves to the main repo, through staging to production
+   ([move-to-upstream.md](move-to-upstream.md)).
+2. Adding algorithms checkpoints 1 to 3:
+   - the `algorithms` crate and the event callback, on the heap;
+   - generated TypeScript types and request dispatch, with the hash table
+     as the second user;
+   - rebuild on save.
+3. Adding algorithms checkpoints 4 to 6, which are graphs part 2:
+   - BFS and DFS, which extract the shared step player helper and the named
+     C code markers;
+   - the contributor tools;
+   - Dijkstra and its CRUMBS puzzles.
+4. Checkpoint 1 below, then the rest, built with those tools and checked
+   against the 0a to 0g spec and recordings. The spec stays on `dev` and
+   protects it in the meantime.
 
 ```
 Spec ──► 1. Sorting plays from Rust ──► 2. Lists play from Rust ──► 3. Trees play from Rust ──► Goal: TypeScript algorithms deleted
@@ -767,37 +789,38 @@ Agreed on 13 December 2026:
   checkpoint 1.
 - **The algorithms move to a crate of their own**, separate from `crumbs`,
   which depends on it. The hash table v1 plan and the hash table v2
-  follow-ups already pointed this way (an `algorithms` crate, and renaming
-  `crumbs.wasm` to `algorithms.wasm`). Its name, whether the hash table and
-  heap move into it, and whether the browser loads one wasm file or two, are
-  still to be discussed.
+  follow-ups already pointed this way. What it's called and what goes in it
+  were settled later (below).
 
-### Open before checkpoint 1
+### Settled before checkpoint 1
 
-[Adding algorithms and visualisers](adding-algorithms.md) proposes trying
-the crate split, generated bindings and named C code markers on the heap
-and graph traversals before porting the older visualisers.
+Agreed on 22 December 2026, following
+[Adding algorithms and visualisers](adding-algorithms.md), which tries each
+choice on the heap, the hash table and graph traversals first.
 
-- **The new crate's name**, and the questions that come with it (above).
-- **What a step in the Rust log describes.** Quicksort shows the difference.
-  The Rust log today has two kinds of step, `Compare` and `Swap`, which is
-  all scoring needs. The visualiser shows more: the pivot lights up (line
-  11), `i` appears (12), `i` and `j` move (14, 15), the two halves are
-  coloured (16), and so on, each a Next step with its own code line. The
-  Rust log has to carry all of that. It can do it in two ways:
-  - **What happened.** Rust logs events like `ChoosePivot`, `MovePointer`,
-    `Compare`, `Swap` and `PlacePivot`, with no line numbers. The step player
-    in TypeScript picks the code line and the motion for each event. This is
-    how the hash table works. The C shown can change without touching Rust,
-    but the step player's table of events to lines can drift from the code.
-  - **Which line ran.** Rust logs each line of the shown C it runs, with its
-    line number and the values that changed. The highlight can't drift, but
-    Rust has to know the line numbers of C that lives in TypeScript, so
-    editing the C means editing Rust too.
-
-  Either way, because the port is one-to-one, each Next step in the
-  TypeScript visualiser becomes exactly one step in the Rust log, with
-  nothing merged or skipped, and the recordings check that at every step.
+- **The crate is `algorithms`.** The heap moves into it first and the hash
+  table second, before any of this rewrite's ports. The browser keeps one
+  wasm file, `crumbs.wasm`, with its `step_log` export. `crumbs` re-exports
+  the algorithms and keeps template rules, scoring and search.
+- **A step in the Rust log says what happened, not which line ran.**
+  Quicksort shows why the question mattered. The Rust log today has two
+  kinds of step, `Compare` and `Swap`, which is all scoring needs, while the
+  visualiser shows more: the pivot lights up (line 11), `i` appears (12),
+  `i` and `j` move (14, 15), the two halves are coloured (16), each a Next
+  step with its own code line.
+  - Rust sends events like `ChoosePivot`, `MovePointer`, `Compare`, `Swap`
+    and `PlacePivot` through a callback, with no line numbers, colours or
+    durations. The hash table's step log already has events without line
+    numbers; the callback is new in adding algorithms.
+  - TypeScript handles every kind of event, and the compiler flags one that
+    has no handler. It picks the motion, and the code line from a named
+    marker in the C (`// @compare`), which is stripped before the C is
+    shown. Moving a statement moves its highlight with it.
+  - The other option, Rust logging the line number of each line of C it
+    runs, would make Rust change whenever the C shown changes.
+  - Because the port is one-to-one, each Next step in the TypeScript
+    visualiser is still exactly one event, including a step that only moves
+    the highlighted line, and the 0g recordings check that at every step.
 
 ## Quirks to fix later
 
