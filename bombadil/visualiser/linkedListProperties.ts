@@ -2,7 +2,8 @@
 // live in linkedListChecks.ts, which is unit tested in Node.
 import { always, eventually, next } from '@antithesishq/bombadil';
 import { operationsCell, playbackCell } from './extractors.ts';
-import { drawingSelfAnimatingCell, linkedListCell } from './linkedListExtractor.ts';
+import { drawingSelfAnimatingCell } from './drawingHelpers.ts';
+import { linkedListCell } from './linkedListExtractor.ts';
 import {
   areLinkedListMarkersValid,
   isIndexRangeError,

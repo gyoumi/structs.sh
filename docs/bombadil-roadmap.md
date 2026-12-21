@@ -130,7 +130,7 @@ Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
   ```
   1b.1 Linked list ──► 1b.2 Sorting
   ```
-  - **1b.1. Linked list (`append`, `prepend`, `insert`, `search`, `delete`).**
+  - **1b.1. Linked list (`append`, `prepend`, `insert`, `search`, `delete`). (Done in #182.)**
     - Dedicated spec (`bombadil/specs/visualiser-linked-lists.ts`), pure SVG
       predicates (`bombadil/visualiser/linkedListChecks.ts`), and extractor:
       settled node count matches rendered chain and `Index` range hint;
