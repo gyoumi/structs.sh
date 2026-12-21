@@ -14,11 +14,11 @@ starts, finishes a checkpoint or changes order.
 | Workstream | Plan | Status | Next |
 |---|---|---|---|
 | [Graphs](#graphs) | [`graphs.md`](graphs.md) | Editor merged into the fork's `dev` (#170) | Verify the editor with the debugger on staging |
-| [Adding algorithms and visualisers](#adding-algorithms-and-visualisers) | [`adding-algorithms.md`](adding-algorithms.md) | Proposed | Try the shared Rust interface on the heap before BFS and DFS |
-| [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec steps 0a to 0e merged | 0f (CRUMBS, #168), then 0g (recordings) |
+| [Adding algorithms and visualisers](#adding-algorithms-and-visualisers) | [`adding-algorithms.md`](adding-algorithms.md) | Agreed | After the move: the heap in an `algorithms` crate, then BFS and DFS |
+| [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec 0a to 0g merged (#177) | Checkpoint 1 (sorting), once adding algorithms checkpoints 1 to 6 are done |
 | [Hash table v2](#hash-table-v2) | [`hash-table-v2.md`](hash-table-v2.md) | Strategy picker merged into `hash-table-v2` (#157) | 3c (re-insert keys on switch) |
 | [Heap](#heap) | [`heap.md`](heap.md) | v1 merged (#163) | Its follow-ups |
-| [Regression testing](#regression-testing) | This page, and `bombadil-roadmap.md` on `bombadil` | e2e suite in CI. Bombadil's checkpoint 0 on `bombadil` (#160) | Rewrite spec 0f and 0g, screenshot baselines, Bombadil checkpoint 1 |
+| [Regression testing](#regression-testing) | This page, and `bombadil-roadmap.md` on `bombadil` | e2e suite in CI, with every visualiser step recorded. Bombadil's checkpoint 0 on `bombadil` (#160) | Screenshot baselines, Bombadil checkpoint 1 |
 | [Debugger tips](#debugger-tips) | To write: `debugger-tips.md` | Not started | Write the plan |
 | [Call stack view](#call-stack-view) | To write: `call-stack.md` | Not started | Write the plan |
 | [Share links](#share-links) | This page | Links open the finished structure, including graphs | Optional replay comes later |
@@ -29,13 +29,15 @@ starts, finishes a checkpoint or changes order.
 ## Order
 
 ```
-Now      Upstream preparation · Rewrite spec 0f and 0g · Bombadil checkpoint 1 · Renovate config
+Now      Upstream preparation · Bombadil checkpoint 1 · Renovate config
   │
 Soon     The move to the main repo, through staging to production
   │
 Next     Screenshot baselines · Dependency majors · Debugger tips · Monitoring
   │
-Then     Call stack view · Graphs part 2 · Bombadil checkpoints 2 and 3
+Then     Call stack view · Adding algorithms 1 to 3 (heap, hash table) · Graphs part 2 (adding algorithms 4 to 6) · Bombadil checkpoints 2 and 3
+  │
+After    Visualiser rewrite checkpoints 1 to 3 and its goal
   │
 Always   Front-end fixes, in small PRs
 ```
@@ -43,8 +45,8 @@ Always   Front-end fixes, in small PRs
 What decides the order:
 
 - **Tests before upgrades.** The dependency majors (MUI, React Router,
-  zustand) change code under every visualiser. The rewrite's remaining spec
-  steps and the screenshot baselines go in first, so an upgrade that changes
+  zustand) change code under every visualiser. The screenshot baselines go
+  in first, after the rewrite's spec, so an upgrade that changes
   what a user sees fails CI.
 - **Tips before Bombadil's debugger checkpoint.** Bombadil's checkpoint 2a
   works around the onboarding tour, which can catch random clicks. The tips
@@ -54,6 +56,10 @@ What decides the order:
   the first time a program calls a function, and the stack view gives it
   something worth pointing at. The two can be built in either order, but
   they ship better together.
+- **Shared tools before the rewrite's ports.** The visualiser rewrite's
+  checkpoints are built with the `algorithms` crate, generated types and
+  shared step player from adding algorithms, after BFS, DFS and Dijkstra
+  have proved them. Its spec (0a to 0g) protects `dev` until then.
 - **Graphs part 2 waits for part 1.** Dijkstra needs a priority queue that
   keeps a vertex with each distance. The existing Rust heap stores integers.
 - **The move waits for a production-ready fork.** Account for the remaining
@@ -75,8 +81,10 @@ then follow with Dijkstra and CRUMBS puzzles.
 The [contributor roadmap](adding-algorithms.md) proposes generating the
 TypeScript interface from Rust and sharing the work of playing a step log.
 Try it on the heap, build BFS and DFS with it, then use Dijkstra to check
-that the animation and a CRUMBS puzzle count the same events. This fits
-with graphs part 2 and can start independently of the staging release.
+that the animation and a CRUMBS puzzle count the same events. Agreed on
+22 December 2026: it starts after the move to the main repo, its
+checkpoints 4 to 6 are graphs part 2, and the visualiser rewrite's
+checkpoints wait for it.
 
 ## Visualiser rewrite
 
@@ -85,9 +93,11 @@ hash table and heap already work, step for step and quirks included. The
 Playwright suite is the spec, and the steps that pin each visualiser's
 behaviour land in `dev` before any code changes.
 
-**Status:** 0a shell (#158), 0b sorting (#159), 0c linked list (#164),
-0d BST (#165) and 0e AVL (#167) are merged. Next come 0f CRUMBS (#168)
-and 0g recordings, then checkpoint 1 on the `visualiser-rewrite` branch.
+**Status:** the spec is merged: 0a shell (#158), 0b sorting (#159), 0c
+linked list (#164), 0d BST (#165), 0e AVL (#167), 0f CRUMBS (#168) and 0g
+recordings (#177). Checkpoint 1, on the `visualiser-rewrite` branch, waits
+for adding algorithms checkpoints 1 to 6, which settle the crate (`algorithms`,
+one `crumbs.wasm`) and the step log (events that say what happened).
 
 [`visualiser-rewrite.md`](visualiser-rewrite.md) has the plan.
 
@@ -111,7 +121,7 @@ Each layer catches a different kind of break:
 | Layer | Catches | State |
 |---|---|---|
 | Vitest and `cargo test` | Logic: parsers, stores, state machines, Rust algorithms | In CI |
-| Playwright e2e | A behaviour a user sees changing: each operation, playback, sharing, the debugger's every-step and GDB comparisons, CRUMBS | In CI. The rewrite's spec steps 0f and 0g are still to come |
+| Playwright e2e | A behaviour a user sees changing: each operation, playback, sharing, the debugger's every-step and GDB comparisons, CRUMBS | In CI, with the rewrite's spec (0a to 0g) and its recordings of every visualiser step |
 | Screenshot baselines | A drawing or layout changing: a node in the wrong place, a colour that ignores the theme | Not started |
 | Bombadil | Sequences nobody scripted: a second operation mid-run, odd input, theme switches during playback. It checks rules that hold on every state, such as "no `NaN` coordinates" or "an AVL tree stays balanced" | Checkpoint 0 on `bombadil` |
 | Other browsers and staging | Firefox and Safari differences, and a broken deploy | Not started |
@@ -122,8 +132,8 @@ finds the interleavings a scripted test doesn't try.
 
 Steps:
 
-1. **Finish the rewrite's spec steps** 0f and 0g. They protect `dev` as
-   soon as they land.
+1. **The rewrite's spec steps** 0a to 0g are merged (#177) and protect
+   `dev`.
 2. **Bombadil checkpoint 1**, the visualisers. Its roadmap lists five topics.
    Add the heap, which merged after it was written. Playwright covers
    the graph editor. Add graph properties after the current
