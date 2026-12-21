@@ -2,8 +2,9 @@
 // canvas draws, in order: the head label and its arrow, then for each node its
 // outgoing arrow (`path`), its `circle` and its value (`text`), plus the
 // `g#current` and `g#prev` marker groups. Faded elements stay in the DOM at
-// opacity 0, so visibility is read from computed opacity.
+// opacity 0, so visibility is read from computed opacity (drawingHelpers.ts).
 import { extract } from '@antithesishq/bombadil/browser';
+import { drawingCenter, isShown, siblingTagged, toDrawingMatrix } from './drawingHelpers.ts';
 import { SELECTORS, labelOf, operationInputs } from './extractors.ts';
 import {
   parseLinkedListExpectedCount,
@@ -14,57 +15,6 @@ import {
   type LinkedListSnapshot,
 } from './linkedListChecks.ts';
 import { classifyVisualiserInputKind } from './parsers.ts';
-
-/**
- * Above this an element counts as shown. At `complete` VisualiserController is
- * within 1ms of the end of a 500ms fade, so faded elements sit at opacity
- * <= 0.002 while shown ones sit at 1.
- */
-const OPACITY_VISIBLE = 0.05;
-
-/**
- * How strongly `el` shows inside the drawing, from 0 to 1. It stops below
- * `rootSvg`, whose `opacity: 0` only means the stage camera has not fitted yet.
- */
-function effectiveOpacity(el: Element, rootSvg: Element, win: Window): number {
-  let value = 1;
-  for (let node: Element | null = el; node && node !== rootSvg; node = node.parentElement) {
-    const style = win.getComputedStyle(node);
-    if (style.display === 'none') return 0;
-    if (style.visibility === 'hidden' || style.visibility === 'collapse') return 0;
-    const opacity = Number(style.opacity);
-    value *= Number.isFinite(opacity) ? opacity : 1;
-  }
-  return value;
-}
-
-const isShown = (el: Element, svg: Element, win: Window): boolean =>
-  effectiveOpacity(el, svg, win) > OPACITY_VISIBLE;
-
-/** Transform from `shape`'s local SVG units into `svg`'s drawing units (camera removed). */
-function toDrawingMatrix(svg: SVGSVGElement, shape: SVGGraphicsElement): DOMMatrix {
-  const fromScreen = svg.getScreenCTM()?.inverse();
-  const onScreen = shape.getScreenCTM();
-  return fromScreen && onScreen ? fromScreen.multiply(onScreen) : new DOMMatrix();
-}
-
-/** `shape`'s centre in the drawing's own units (as `drawingBox` in e2e/support/drawing-geometry.ts). */
-function drawingCenter(svg: SVGSVGElement, shape: SVGGraphicsElement): { cx: number; cy: number } {
-  const box = shape.getBBox();
-  const matrix = toDrawingMatrix(svg, shape);
-  const corners = [
-    [box.x, box.y],
-    [box.x + box.width, box.y],
-    [box.x, box.y + box.height],
-    [box.x + box.width, box.y + box.height],
-  ].map(([x, y]) => new DOMPoint(x, y).matrixTransform(matrix));
-  const xs = corners.map((corner) => corner.x);
-  const ys = corners.map((corner) => corner.y);
-  return {
-    cx: (Math.min(...xs) + Math.max(...xs)) / 2,
-    cy: (Math.min(...ys) + Math.max(...ys)) / 2,
-  };
-}
 
 function readPointer(svg: SVGSVGElement, group: Element | undefined, win: Window): LinkedListPointerState {
   if (!group) return { kind: 'hidden' };
@@ -93,9 +43,6 @@ function readNodeLabel(svg: SVGSVGElement, labelEl: Element | null, win: Window)
   return /^-?\d+$/.test(raw) ? { kind: 'integer', value: Number(raw) } : { kind: 'invalid' };
 }
 
-const siblingTagged = (el: Element | null | undefined, tag: string): Element | null =>
-  el && el.tagName.toLowerCase() === tag ? el : null;
-
 /** How many nodes the operations panel's index input implies the list holds. */
 function expectedCountOf(doc: Document): number | null {
   const section = doc.querySelector(SELECTORS.operations);
@@ -108,23 +55,6 @@ function expectedCountOf(doc: Document): number | null {
   );
   return parseLinkedListExpectedCount(selectedOp, indexInput?.getAttribute('placeholder'));
 }
-
-type SvgJsNode = { instance?: { _timeline?: { active?: () => boolean } } };
-
-/**
- * Whether svg.js is still animating part of the drawing on an element's own
- * timeline. Loading or generating a list (`session.loadData`, `generate`)
- * fades its nodes in this way, outside any run, while the readout is idle;
- * a run's animations play on VisualiserController's timeline instead.
- */
-export const drawingSelfAnimatingCell = extract((state): boolean => {
-  const svg = state.document.querySelector(SELECTORS.drawing)?.querySelector('svg') ?? null;
-  if (!svg) return false;
-  return Array.from(svg.querySelectorAll('*')).some((el) => {
-    const timeline = (el as unknown as SvgJsNode).instance?._timeline;
-    return typeof timeline?.active === 'function' && timeline.active();
-  });
-});
 
 /** The linked list drawing: head, curr and prev markers, and every shown node. */
 export const linkedListCell = extract((state): LinkedListSnapshot => {

@@ -133,7 +133,7 @@ jobs:
           - topic: avl-trees
             spec: bombadil/specs/visualiser-shell.ts
           - topic: sorting-algorithms
-            spec: bombadil/specs/visualiser-shell.ts
+            spec: bombadil/specs/visualiser-sorting.ts
           - topic: hash-tables
             spec: bombadil/specs/visualiser-shell.ts
     env:
