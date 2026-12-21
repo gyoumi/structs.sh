@@ -6,7 +6,7 @@ explores the running app autonomously and checks temporal properties (`always`,
 `eventually`) on every observed state, shrinking violations to a smaller trace.
 
 This roadmap covers bringing Bombadil across everything currently in `dev`:
-the visualiser (five topics), the browser WASM debugger, and Structs CRUMBS
+the visualiser (all seven topics), the browser WASM debugger, and Structs CRUMBS
 (seven templates).
 
 None of the decisions below are final. Change this document when they change.
@@ -79,10 +79,10 @@ smoke specs, 73 unit tests, and `.github/workflows/bombadil.yml` landed on
 
 ---
 
-### 1. Visualiser (all five topics and shared shell)
+### 1. Visualiser (all seven topics and shared shell)
 
 ```
-1a. Shared shell ──► 1b. Linked list & sorting ──► 1c. BST & AVL ──► 1d. Hash tables, phone & engine flag
+1a. Shared shell ──► 1b. Linked list & sorting ──► 1c. BST & AVL ──► 1d. Hash tables, phone & engine flag ──► 1e. Heaps & graphs
 ```
 
 Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
@@ -115,7 +115,7 @@ Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
     - `eventually`: `Copy link` feedback resets back to `"Copy link"` within 5s;
       every `/visualiser/:topic/:data` share route (including malformed
       segments) loads a ready workspace with finite stage geometry within 8s.
-  - **1a.4. Theme, zoom/pan, shortcuts dialog and 5-topic CI.**
+  - **1a.4. Theme, zoom/pan, shortcuts dialog and 5-topic CI. (Done in #181.)**
     - Verify theme switches (idle, playing, paused, stepping — page theme,
       root `data-structs-theme`, `ThemeToggle` `aria-pressed`, and transient
       `data-theme-switching` cleanup), `ZoomControls` and stage drag-pan
@@ -127,14 +127,25 @@ Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
       `client/build`) feeding a parallel 5-topic matrix job plus landing and
       cross-topic nav checks.
 - **1b. Linked list and sorting domain properties.**
-  - **Linked list** (`append`, `prepend`, `insert`, `search`, `delete`):
-    settled node count matches rendered chain; `head`/`curr`/`prev` markers
-    never duplicate or float detached; out-of-range index marks only the
-    invalid input and leaves data unchanged; empty-list operations never throw.
-  - **Sorting** (`append`, `delete`, `bubble`, `insertion`, `selection`,
-    `merge`, `quick`): every sort preserves the multiset of bar values and ends
-    sorted; completed sorts clear `i`/`j` pointers and merge's second row;
-    adding/removing values takes zero steps.
+  ```
+  1b.1 Linked list ──► 1b.2 Sorting
+  ```
+  - **1b.1. Linked list (`append`, `prepend`, `insert`, `search`, `delete`).**
+    - Dedicated spec (`bombadil/specs/visualiser-linked-lists.ts`), pure SVG
+      predicates (`bombadil/visualiser/linkedListChecks.ts`), and extractor:
+      settled node count matches rendered chain and `Index` range hint;
+      `head`/`curr`/`prev` markers never duplicate or float detached and hide
+      once settled; out-of-range index marks only the index input invalid and
+      leaves the rendered list unchanged; empty-list operations never throw.
+    - Wire `linked-lists` in `.github/workflows/bombadil.yml` to run
+      `bombadil/specs/visualiser-linked-lists.ts`.
+  - **1b.2. Sorting (`append`, `delete`, `bubble`, `insertion`, `selection`, `merge`, `quick`).**
+    - Dedicated spec (`bombadil/specs/visualiser-sorting.ts`): every sort
+      preserves the multiset of bar values and ends sorted; completed sorts
+      clear `i`/`j` pointers and merge's second row; adding/removing values
+      takes zero steps.
+    - Wire `sorting-algorithms` in `.github/workflows/bombadil.yml` to run
+      `bombadil/specs/visualiser-sorting.ts`.
 - **1c. BST and AVL domain properties.**
   - **BST** (`insert`, `delete`, `rotateLeft`, `rotateRight`, traversals):
     when settled, rendered tree satisfies BST ordering, every edge connects two
@@ -155,8 +166,17 @@ Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
     and lower keypad rows) are exercised.
   - **Engine flag**: allow `?engine=wasm` so the visualiser rewrite can fuzz
     the Rust engine with the same specs.
+- **1e. Heaps (`crumbs.wasm`) and graphs.**
+  - **Heaps** (`insert`, `pop`, `build`, min/max variant picker): settled tree
+    and array views stay synchronized and satisfy the active min-heap or
+    max-heap invariant; switching min/max variant rebuilds cleanly; share links
+    round-trip cleanly.
+  - **Graphs** (vertex/edge creation, deletion, save/load, random connected
+    graphs): every rendered edge connects two existing vertices, node boxes do
+    not collapse onto `NaN`, and share links round-trip cleanly.
+  - Wire `heaps` and `graphs` into `.github/workflows/bombadil.yml` matrix.
 
-**Done when** all five visualiser topics pass sustained desktop and phone fuzz
+**Done when** all seven visualiser topics pass sustained desktop and phone fuzz
 runs with zero violations, and each domain property catches a seeded mutation.
 
 ---

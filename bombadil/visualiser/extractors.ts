@@ -154,7 +154,7 @@ export type OperationsSnapshot =
       errorText: string;
     };
 
-function labelOf(doc: Document, input: HTMLInputElement): string {
+export function labelOf(doc: Document, input: HTMLInputElement): string {
   const labelled = input.labels?.[0];
   if (labelled) return textOf(labelled);
   const ids = (input.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean);

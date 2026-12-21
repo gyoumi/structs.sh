@@ -4,6 +4,7 @@ import {
   hasPlaybackSettledOrProgressed,
   isCodePanelConsistent,
   isCompletedPlaybackAtEnd,
+  isSettledPlayback,
   isTransportConsistent,
 } from './playbackChecks.ts';
 
@@ -226,4 +227,21 @@ describe('hasPlaybackSettledOrProgressed', () => {
     [null, { ...playing, sliderValue: null }, false, 'still playing with the slider stuck at null'],
   ];
   for (const [start, next, expected, why] of cases) it(`${expected ? 'true' : 'false'} when ${why}`, check(start, next, expected, why));
+});
+
+// ---------- isSettledPlayback ----------
+
+describe('isSettledPlayback', () => {
+  const check = (playback, expected, why) => () =>
+    expectVerdict('isSettledPlayback', isSettledPlayback, [playback], expected, why);
+
+  const cases = [
+    [idlePlayback, true, 'an idle transport has nothing animating'],
+    [complete, true, 'a complete transport has finished animating'],
+    [absent, false, 'a missing transport is still loading'],
+    [playing, false, 'a playing transport is mid-animation'],
+    [paused, false, 'a paused transport is frozen mid-animation'],
+    [{ ...paused, status: 'unknown' }, false, 'an unrecognised status cannot be trusted as settled'],
+  ];
+  for (const [playback, expected, why] of cases) it(`${expected} when ${why}`, check(playback, expected, why));
 });
