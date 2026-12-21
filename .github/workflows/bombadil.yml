@@ -123,8 +123,19 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
+      # Topics with their own spec run it; the rest run the shared shell spec.
       matrix:
-        topic: [linked-lists, binary-search-trees, avl-trees, sorting-algorithms, hash-tables]
+        include:
+          - topic: linked-lists
+            spec: bombadil/specs/visualiser-linked-lists.ts
+          - topic: binary-search-trees
+            spec: bombadil/specs/visualiser-shell.ts
+          - topic: avl-trees
+            spec: bombadil/specs/visualiser-shell.ts
+          - topic: sorting-algorithms
+            spec: bombadil/specs/visualiser-shell.ts
+          - topic: hash-tables
+            spec: bombadil/specs/visualiser-shell.ts
     env:
       TIME_LIMIT: ${{ github.event_name == 'pull_request' && '20s' || inputs.time_limit || '60s' }}
     steps:
@@ -143,7 +154,7 @@ jobs:
       - name: Explore the ${{ matrix.topic }} visualiser
         run: >-
           node bombadil/run.mjs --skip-build --no-sandbox
-          --spec bombadil/specs/visualiser-shell.ts
+          --spec "${{ matrix.spec }}"
           --path "/visualiser/${{ matrix.topic }}"
           --allow-path "/visualiser/${{ matrix.topic }}*"
           --time-limit "$TIME_LIMIT"

@@ -145,6 +145,14 @@ export function isCompletedPlaybackAtEnd(playback: PlaybackStateInput): boolean 
   );
 }
 
+/** No operation is loaded, or the loaded one has played to the end. */
+export function isSettledPlayback(playback: PlaybackStateInput): boolean {
+  return (
+    playback.kind === 'present' &&
+    (playback.readout.kind === 'idle' || playback.status === 'complete')
+  );
+}
+
 /**
  * Whether playback that was playing with the slider at `startSlider` has since
  * stopped playing or moved the slider.
