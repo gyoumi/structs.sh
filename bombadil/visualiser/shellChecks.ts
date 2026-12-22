@@ -142,3 +142,17 @@ export const SHARE_LINK_SEGMENTS: readonly (string | null)[] = [
 export function buildSharePath(topic: string, segment: string | null): string {
   return segment === null ? `/visualiser/${topic}` : `/visualiser/${topic}/${segment}`;
 }
+
+/**
+ * `path` carrying the current page's `?engine=` choice, so share-link visits
+ * stay on the engine the run started with. An engine already in `path` wins.
+ * Note: `StructureNav`'s `<Link>` elements in `visualiser-nav.ts` currently
+ * drop query strings on topic switches until the client preserves them.
+ */
+export function withPreservedEngineQuery(path: string, currentSearch: string): string {
+  const engine = new URLSearchParams(currentSearch).get('engine')?.trim() ?? '';
+  if (!engine) return path;
+  const url = new URL(path, 'http://local.invalid');
+  if (!url.searchParams.has('engine')) url.searchParams.set('engine', engine);
+  return `${url.pathname}${url.search}${url.hash}`;
+}

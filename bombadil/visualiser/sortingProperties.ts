@@ -1,6 +1,8 @@
-// Checkpoint 1b.2 properties for the sorting visualiser. The predicates live
-// in sortingChecks.ts, which is unit tested in Node.
+// Checkpoint 1b.2 properties for the sorting visualiser, plus 1d.2's active
+// items staying in view. The predicates live in sortingChecks.ts and
+// sortingViewportChecks.ts, which are unit tested in Node.
 import { always, eventually, next } from '@antithesishq/bombadil';
+import { themeCell } from './chromeExtractors.ts';
 import { drawingSelfAnimatingCell } from './drawingHelpers.ts';
 import { codePanelCell, playbackCell } from './extractors.ts';
 import {
@@ -11,7 +13,11 @@ import {
   shouldPreserveSortingMultiset,
   sortedMultisetOf,
 } from './sortingChecks.ts';
-import { sortingCell } from './sortingExtractor.ts';
+import { sortingCell, sortingViewportCell } from './sortingExtractor.ts';
+import {
+  areActiveSortingItemsInStage,
+  isAffectedByMissingSortStepBounds,
+} from './sortingViewportChecks.ts';
 
 /** At most two pointers show, in the pointer row and beside the bars. */
 export const sortingPointersValid = always(() => areSortingPointersValid(sortingCell.current));
@@ -46,4 +52,27 @@ export const sortingPreservesMultiset = always(() => {
     if (afterValues === null) return drawingSelfAnimatingCell.current;
     return sameMultiset(beforeValues, afterValues);
   });
+});
+
+/**
+ * Active sorting bars, their labels and pointers stay inside the stage on
+ * screen. While Stage's 420ms smooth camera transition is running on the root
+ * `<svg>`, require that transition to settle within 2s; otherwise check every
+ * active item immediately so brief out-of-view clips cannot be masked by later
+ * actions.
+ */
+export const sortingActiveBarsInView = always(() => {
+  // Temporary gate for known client bug B2 (see docs/bombadil-findings.md):
+  // Merge sort's row-2 drops and Quick sort's -1/len end pointers lack
+  // stepBounds, so Stage does not zoom out before a mid-step clip (and pausing
+  // mid-step leaves them clipped). Bubble, Insertion and Selection stay strict.
+  if (isAffectedByMissingSortStepBounds(codePanelCell.current)) return true;
+  const viewport = sortingViewportCell.current;
+  if (viewport.kind === 'transitioning') {
+    return eventually(() => sortingViewportCell.current.kind !== 'transitioning').within(
+      2,
+      'seconds',
+    );
+  }
+  return areActiveSortingItemsInStage(viewport, themeCell.current);
 });

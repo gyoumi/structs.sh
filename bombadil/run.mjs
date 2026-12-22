@@ -5,7 +5,10 @@
 //
 // Without --base-url it builds the client (unless --skip-build), serves the
 // build with `vite preview` on a free loopback port, runs Bombadil against it
-// and stops the preview server it started. It exits with Bombadil's exit code:
+// and stops the preview server it started. `--engine wasm|ts` adds `?engine=`
+// to the start URL (the client does not read `engine` yet, so `--engine wasm`
+// exercises the current engine until the visualiser rewrite adds the switch).
+// It exits with Bombadil's exit code:
 // 0 when every property held, 2 on a violation, anything else on an error.
 import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -15,6 +18,7 @@ import { awaitOrCancel, sendStopSignal, spawnGroup, stopGroup } from './processG
 import { VIEWPORTS } from './shared/geometry.ts';
 
 const CHROME_VARIANTS = ['full', 'headless-shell'];
+const ENGINES = ['wasm', 'ts'];
 const PREVIEW_TIMEOUT_MS = 30_000;
 const PROBE_TIMEOUT_MS = 2_000;
 const ANSI_ESCAPE = /\u001b\[[0-9;]*m/g;
@@ -40,6 +44,7 @@ const VALUE_FLAGS = {
   '--path': 'path', '--spec': 'spec', '--time-limit': 'timeLimit', '--viewport': 'viewport',
   '--output': 'output', '--base-url': 'baseUrl', '--allow-path': 'allowPaths',
   '--allow-url': 'allowUrls', '--port': 'port', '--chrome-variant': 'chromeVariant',
+  '--engine': 'engine',
 };
 
 const SWITCH_FLAGS = {
@@ -54,7 +59,7 @@ export function parseArgs(argv) {
     path: '/visualiser/linked-lists', spec: 'bombadil/specs/smoke.ts', timeLimit: '20s',
     viewport: 'desktop', exitOnViolation: true, allowPaths: [], allowUrls: [],
     noSandbox: false, skipBuild: false, output: undefined, baseUrl: undefined,
-    port: undefined, chromeVariant: undefined,
+    port: undefined, chromeVariant: undefined, engine: undefined,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -82,6 +87,9 @@ function parseValue(flag, value) {
   if (flag === '--chrome-variant' && !CHROME_VARIANTS.includes(value)) {
     throw new Error(`Invalid --chrome-variant "${value}": use ${CHROME_VARIANTS.join(' or ')}`);
   }
+  if (flag === '--engine' && !ENGINES.includes(value)) {
+    throw new Error(`Invalid --engine "${value}": use ${ENGINES.join(' or ')}`);
+  }
   if (flag === '--port') {
     const port = Number(value);
     if (!/^\d+$/.test(value) || !Number.isInteger(port) || port <= 0 || port > 65535) {
@@ -94,6 +102,14 @@ function parseValue(flag, value) {
 
 const withoutTrailingSlash = (origin) => origin.replace(/\/+$/, '');
 const withLeadingSlash = (path) => (path.startsWith('/') ? path : `/${path}`);
+
+/** `urlString` with `?engine=` set when an engine is chosen, else unchanged. */
+function withEngineQuery(urlString, engine) {
+  if (engine === undefined) return urlString;
+  const url = new URL(urlString);
+  url.searchParams.set('engine', engine);
+  return url.href;
+}
 
 /** The arguments to `bombadil` for these options, testing against `origin`. */
 export function buildBombadilArgs(options, origin) {
@@ -108,11 +124,13 @@ export function buildBombadilArgs(options, origin) {
   }
   if (options.noSandbox) args.push('--no-sandbox');
   if (options.chromeVariant !== undefined) args.push('--chrome-variant', options.chromeVariant);
+  // `--allow-path` entries expand literally; when `--engine` appends `?engine=`,
+  // pass a trailing `*` (e.g. `/visualiser/linked-lists*`) so the pattern matches.
   for (const allowPath of options.allowPaths) {
     args.push('--allow-url', `${base}${withLeadingSlash(allowPath)}`);
   }
   for (const allowUrl of options.allowUrls) args.push('--allow-url', allowUrl);
-  args.push(`${base}${withLeadingSlash(options.path)}`, options.spec);
+  args.push(withEngineQuery(`${base}${withLeadingSlash(options.path)}`, options.engine), options.spec);
   return args;
 }
 

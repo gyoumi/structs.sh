@@ -1,6 +1,7 @@
 // Guided Bombadil actions that switch visualiser topics mid-run: StructureNav's
-// topic links, its More menu and the topics inside that menu, on top of the
-// shell's own actions. An open menu takes priority so it never strands the run.
+// topic links, its More menu and the topics (and, on a phone, the Dark mode
+// item) inside that menu, on top of the shell's own actions. An open menu
+// takes priority so it never strands the run.
 import {
   actions,
   extract,
@@ -8,17 +9,19 @@ import {
   type ActionTemplate,
 } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
-import { clickTarget, popupOpen, visualiserActions, type ClickTarget } from './actions.ts';
-import { isAriaHidden, STRUCTURE_NAV } from './chromeExtractors.ts';
+import { popupOpen, visualiserActions } from './actions.ts';
+import { isAriaHidden, OPEN_MENU, STRUCTURE_NAV } from './chromeExtractors.ts';
+import { clickTarget, type ClickTarget } from './clickTarget.ts';
 
 type NavTargets = {
   topicLinks: ClickTarget[];
   moreButtons: ClickTarget[];
   menuItems: ClickTarget[];
+  themeMenuItems: ClickTarget[];
   hasOpenMenu: boolean;
 };
 
-/** StructureNav's other topics, its More button, and the topics in an open menu. */
+/** StructureNav's other topics, its More button, and the topics and Dark mode item in an open menu. */
 const navTargets = extract((state): NavTargets => {
   const doc = state.document;
   const targetsOf = (selector: string, keep: (element: Element) => boolean = () => true) => {
@@ -37,7 +40,8 @@ const navTargets = extract((state): NavTargets => {
       const href = item.getAttribute('href') ?? item.querySelector('a[href]')?.getAttribute('href');
       return href?.startsWith('/visualiser/') ?? false;
     }),
-    hasOpenMenu: doc.querySelector('[role="menu"]:not([hidden]):not([data-closed])') !== null,
+    themeMenuItems: targetsOf(`${OPEN_MENU} [role="menuitemcheckbox"]`),
+    hasOpenMenu: doc.querySelector(OPEN_MENU) !== null,
   };
 });
 
@@ -50,9 +54,10 @@ const clicksOn = (pick: (targets: NavTargets) => ClickTarget[]) =>
 
 const ESCAPE: ActionTemplate = { PressKey: { code: 27 } };
 
-/** An open More menu: switch to one of its topics, or close it with Escape. */
+/** An open More menu: switch to one of its topics, toggle Dark mode, or close it with Escape. */
 const menuActions = weighted([
   [10, clicksOn((t) => t.menuItems)],
+  [4, clicksOn((t) => t.themeMenuItems)],
   [3, ESCAPE],
 ]);
 
@@ -65,7 +70,8 @@ const navActions = weighted([
 
 /** The cross-topic action generator: an open menu, then popups, then the shell and nav. */
 export const visualiserNavActions: ActionGenerator<ActionTemplate> = actions(() => {
-  if (navTargets.current.hasOpenMenu || navTargets.current.menuItems.length > 0) {
+  const { hasOpenMenu, menuItems, themeMenuItems } = navTargets.current;
+  if (hasOpenMenu || menuItems.length > 0 || themeMenuItems.length > 0) {
     return menuActions.generate();
   }
   if (popupOpen()) return visualiserActions.generate();

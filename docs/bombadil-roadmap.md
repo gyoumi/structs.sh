@@ -169,7 +169,7 @@ Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
   ```
   1d.1 Hash tables ──► 1d.2 Phone viewport & ?engine=wasm
   ```
-  - **1d.1. Hash tables (`insert`, `search`, `delete`).**
+  - **1d.1. Hash tables (`insert`, `search`, `delete`). (Done in #187.)**
     - Dedicated spec (`bombadil/specs/visualiser-hash-tables.ts`), pure checks
       (`bombadil/visualiser/hashTableChecks.ts`), extractor and guided actions:
       always 11 rendered buckets; every occupied key is reachable by linear
@@ -179,8 +179,9 @@ Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
     - Wire `hash-tables` in `.github/workflows/bombadil.yml` to run
       `bombadil/specs/visualiser-hash-tables.ts`.
   - **1d.2. Phone viewport (`390x844`) and `?engine=wasm`.**
-    - Run shell and topic specs at phone width checking no horizontal page
-      overflow and active sorting bars staying in view. Extend
+    - Support `--viewport phone` across visualiser specs and wire cross-topic
+      nav and sorting at phone width into CI (`bombadil-phone`), checking no
+      horizontal page overflow and active sorting bars staying in view. Extend
       `bombadil/visualiser/actions.ts` for phone layouts: open the collapsed
       header's "More" menu to toggle Dark mode (`role="menuitemcheckbox"` inside
       `[role="menu"]`), and add scrolling so controls below the fold (Run button
@@ -284,14 +285,8 @@ visualiser, debugger, and crumbs end-to-end.
 
 ---
 
-## Bugs discovered by Bombadil (deferred until coverage is complete)
+## Bugs discovered by Bombadil
 
-Fix these in a dedicated follow-up phase after Bombadil coverage finishes. Each
-fix must include before/after verification videos proving reproduction and fix,
-and remove any temporary action-generator workaround added below.
-
-- **B1. In-flight `createTree`/`load` fade-in resurrects hidden edges/nodes.**
-  - **Found by:** `bstSettledTreeValid` (`1c.1`, 2/3 live runs on `/visualiser/binary-search-trees` and `/-1-2-3`).
-  - **Repro:** Click `New binary search tree` (or load a tree), then within 400ms run `Rotate right`/`Rotate left`/`Delete` on a node with a child and skip/finish playback before the 400ms fade ends. A permanent `opacity: 1` stub edge (`DEFAULT_STUB_X = 32`, `lineDiffY = 75`) reappears pointing at empty space.
-  - **Root cause:** `VisualiserController.doOperation` calls `this.finish()` on `currentTimeline` only, not element-owned `svg.js` timelines from `BSTCreateAnimationProducer.createTree` / `load` / `addBlock` (unlike `session.retheme`, which calls `finishDrawing(this.target)` first). Also affects linked lists, AVL, and sorting (`Add values` → immediate sort).
-  - **Temporary gate:** `bombadil/visualiser/treeActions.ts` waits while `drawingSelfAnimatingCell.current` is true (`bstSettledTreeValid` and `avlSettledTreeValid` stay strict). Remove that gate when fixing B1.
+Deferred client bugs found during coverage work (with repros, root causes and
+any temporary action-generator gates to remove when fixing them) are tracked in
+[`docs/bombadil-findings.md`](./bombadil-findings.md).

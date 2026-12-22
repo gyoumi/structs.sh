@@ -69,7 +69,7 @@ const shellAndTreeActions = weighted([
 /** The tree action generator: popups first, then the shell's and tree's actions. */
 export const treeActions: ActionGenerator<ActionTemplate> = actions(() => {
   if (popupOpen()) return visualiserActions.generate();
-  // Temporary gate for known client bug B1 (see docs/bombadil-roadmap.md):
+  // Temporary gate for known client bug B1 (see docs/bombadil-findings.md):
   // wait out createTree's 400ms element-owned fade-in so operations don't
   // trigger B1 in CI while bstSettledTreeValid and avlSettledTreeValid stay
   // strict. Remove when fixing B1.

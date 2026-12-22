@@ -2,8 +2,9 @@
 // anything on the page, they pick operations, type numbers the inputs expect
 // (and some they don't), run them, seek along the timeline slider, and drive
 // playback, data, zoom and theme controls, drag the drawing, and visit share
-// links. An open speed menu or dialog takes priority so a popup never strands
-// the run.
+// links. On a phone they also scroll the page and use the collapsed header's
+// More menu. An open speed menu, dialog or menu takes priority so a popup
+// never strands the run.
 import {
   actions,
   extract,
@@ -11,7 +12,6 @@ import {
   registerCustomAction,
   weighted,
   type ActionTemplate,
-  type Fingerprint,
 } from '@antithesishq/bombadil/browser';
 import { reload, waitOnce } from '@antithesishq/bombadil/browser/defaults/actions';
 import type { ActionGenerator } from '@antithesishq/bombadil';
@@ -23,10 +23,15 @@ import {
   routeCell,
   SELECTORS,
 } from './extractors.ts';
-import { buildSharePath, SHARE_LINK_SEGMENTS } from './shellChecks.ts';
+import { clickTarget, type ClickTarget } from './clickTarget.ts';
+import {
+  collapsedMenuActions,
+  collapsedMenuOpen,
+  collapsedMoreButtonActions,
+  pageScrollActions,
+} from './phoneActions.ts';
+import { buildSharePath, SHARE_LINK_SEGMENTS, withPreservedEngineQuery } from './shellChecks.ts';
 import { stageDrags } from './stageDrag.ts';
-
-export type ClickTarget = { fingerprint: Fingerprint; point: { x: number; y: number } };
 
 type ClickTargets = {
   opRadios: ClickTarget[];
@@ -42,22 +47,6 @@ type ClickTargets = {
   shortcutsButtons: ClickTarget[];
   dialogButtons: ClickTarget[];
 };
-
-/** Where to click an element: its centre, if that is on screen and not covered. */
-export function clickTarget(doc: Document, win: Window, element: Element): ClickTarget | null {
-  if (isDisabledControl(element)) return null;
-  const style = win.getComputedStyle(element);
-  if (style.display === 'none' || style.visibility === 'hidden') return null;
-  if (parseFloat(style.opacity || '1') <= 0) return null;
-  const rect = element.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) return null;
-  const x = rect.left + rect.width / 2;
-  const y = rect.top + rect.height / 2;
-  if (x < 0 || y < 0 || x >= win.innerWidth || y >= win.innerHeight) return null;
-  const hit = doc.elementFromPoint(x, y);
-  if (!hit || (hit !== element && !element.contains(hit))) return null;
-  return { fingerprint: getFingerprint(element), point: { x, y } };
-}
 
 const SLIDER_TRACK = '[data-slot="slider"] [data-slot="slider-track"]';
 const SLIDER_PARTS =
@@ -186,7 +175,7 @@ export const visitSharePath = registerCustomAction(
     const prev = page.history.state as { idx?: unknown } | null;
     const idx = typeof prev?.idx === 'number' ? prev.idx + 1 : 1;
     const key = Math.random().toString(36).slice(2, 10);
-    page.history.pushState({ usr: null, key, idx }, '', path);
+    page.history.pushState({ usr: null, key, idx }, '', withPreservedEngineQuery(path, page.location.search));
     page.dispatchEvent(new page.PopStateEvent('popstate'));
   },
 );
@@ -218,46 +207,76 @@ const popupActions = weighted([
   [3, ESCAPE],
 ]);
 
-const shellActions = weighted([
-  // Operations: choose one, fill its inputs by keypad or typing, run it.
-  [12, clicksOn((t) => t.opRadios)],
-  [12, clicksOn((t) => t.opInputs)],
-  [30, typing],
-  [14, clicksOn((t) => t.keypadButtons)],
-  [16, clicksOn((t) => t.submitButtons)],
-  // Playback, and the speed menu, which stays clickable while the transport is idle.
-  [16, clicksOn((t) => t.playbackButtons.filter((target) => !isSpeedTrigger(target)))],
-  [4, clicksOn((t) => t.playbackButtons.filter(isSpeedTrigger))],
-  // Seek along the timeline, mid-run or after it completes.
-  [6, clicksOn((t) => t.sliderTargets)],
-  // New, Clear and Copy link.
-  [10, clicksOn((t) => t.dataActionButtons)],
-  // Open share links with valid, boundary and malformed data.
-  [4, shareNavActions],
-  // Zoom, pan, theme and the shortcuts dialog.
-  [5, clicksOn((t) => t.zoomButtons)],
-  [3, stageDrags],
-  [4, clicksOn((t) => t.themeButtons)],
-  [2, clicksOn((t) => t.shortcutsButtons)],
-  // Let animations run, and now and then start over.
-  [3, waitOnce],
-  [1, reload],
-]);
+type Weighted = [number, ActionGenerator<ActionTemplate>];
 
-const withPopup = weighted([
-  [8, popupActions],
-  [1, shellActions],
-]);
+type VisualiserActionOptions = {
+  /** Whether to fuzz Zoom in/out and stage drags, or only Fit to screen. */
+  allowManualCamera?: boolean;
+};
 
-// Clicking anything else moves focus off the input, so typing goes first.
-const withFocusedInput = weighted([
-  [3, typing],
-  [2, shellActions],
-]);
+const isFitButton = ({ fingerprint }: ClickTarget) =>
+  fingerprint.accessibleName === 'Fit to screen';
 
-/** The visualiser shell's action generator: popups, then typing, then the shell's controls. */
-export const visualiserActions: ActionGenerator<ActionTemplate> = actions(() => {
-  if (popupOpen()) return withPopup.generate();
-  if (inputFocused()) return withFocusedInput.generate();
-  return shellActions.generate();
-});
+function createVisualiserActions({
+  allowManualCamera = true,
+}: VisualiserActionOptions = {}): ActionGenerator<ActionTemplate> {
+  // Stage stops auto-fitting after a manual zoom or drag, so sorting skips
+  // them to stay in auto-fit for sortingActiveBarsInView; visualiser-nav.ts
+  // and the other topic specs still fuzz manual zoom and drag.
+  const zoomButtons = allowManualCamera
+    ? clicksOn((t) => t.zoomButtons)
+    : clicksOn((t) => t.zoomButtons.filter(isFitButton));
+  const shellActions = weighted([
+    // Operations: choose one, fill its inputs by keypad or typing, run it.
+    [12, clicksOn((t) => t.opRadios)],
+    [12, clicksOn((t) => t.opInputs)],
+    [30, typing],
+    [14, clicksOn((t) => t.keypadButtons)],
+    [16, clicksOn((t) => t.submitButtons)],
+    // Playback, and the speed menu, which stays clickable while the transport is idle.
+    [16, clicksOn((t) => t.playbackButtons.filter((target) => !isSpeedTrigger(target)))],
+    [4, clicksOn((t) => t.playbackButtons.filter(isSpeedTrigger))],
+    // Seek along the timeline, mid-run or after it completes.
+    [6, clicksOn((t) => t.sliderTargets)],
+    // New, Clear and Copy link.
+    [10, clicksOn((t) => t.dataActionButtons)],
+    // Open share links with valid, boundary and malformed data.
+    [4, shareNavActions],
+    // Zoom, pan, theme (the toggle, or the collapsed header's More menu) and shortcuts.
+    [5, zoomButtons],
+    ...(allowManualCamera ? [[3, stageDrags] satisfies Weighted] : []),
+    [4, clicksOn((t) => t.themeButtons)],
+    [3, collapsedMoreButtonActions],
+    [2, clicksOn((t) => t.shortcutsButtons)],
+    // Scroll a page taller than the viewport, as on a phone.
+    [8, pageScrollActions],
+    // Let animations run, and now and then start over.
+    [3, waitOnce],
+    [1, reload],
+  ]);
+  const withPopup = weighted([
+    [8, popupActions],
+    [1, shellActions],
+  ]);
+  const withCollapsedMenu = weighted([
+    [8, collapsedMenuActions],
+    [1, shellActions],
+  ]);
+  // Clicking anything else moves focus off the input, so typing goes first.
+  const withFocusedInput = weighted([
+    [3, typing],
+    [2, shellActions],
+  ]);
+  return actions(() => {
+    if (popupOpen()) return withPopup.generate();
+    if (collapsedMenuOpen()) return withCollapsedMenu.generate();
+    if (inputFocused()) return withFocusedInput.generate();
+    return shellActions.generate();
+  });
+}
+
+/** The visualiser shell's action generator: popups, then menus, then typing, then the controls. */
+export const visualiserActions = createVisualiserActions();
+
+/** The sorting spec's actions: the shell's, with Fit to screen as the only camera control. */
+export const sortingVisualiserActions = createVisualiserActions({ allowManualCamera: false });
