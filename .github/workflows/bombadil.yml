@@ -162,6 +162,14 @@ jobs:
           --time-limit "$TIME_LIMIT"
           --output bombadil/traces/phone-visualiser-heaps.bin
 
+      - name: Explore graphs on a phone
+        run: >-
+          node bombadil/run.mjs --skip-build --no-sandbox --viewport phone
+          --spec bombadil/specs/visualiser-graphs.ts
+          --path /visualiser/graphs --allow-path "/visualiser/graphs*"
+          --time-limit "$TIME_LIMIT"
+          --output bombadil/traces/phone-visualiser-graphs.bin
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -191,6 +199,8 @@ jobs:
             spec: bombadil/specs/visualiser-hash-tables.ts
           - topic: heaps
             spec: bombadil/specs/visualiser-heaps.ts
+          - topic: graphs
+            spec: bombadil/specs/visualiser-graphs.ts
     env:
       TIME_LIMIT: ${{ github.event_name == 'pull_request' && '20s' || inputs.time_limit || '60s' }}
     steps:
