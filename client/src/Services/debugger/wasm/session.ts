@@ -15,6 +15,9 @@ import { readVisualSection, type VisualSection } from './visualSection';
 
 const PAGE_BYTES = 65_536;
 
+/** Not at its end, so an operation that reads input stops rather than reading nothing. */
+const NO_INPUT = { text: '', eof: false };
+
 export type OperationEnd = { returned: true } | Exclude<StoppedEnd, { waitingForInput: true }>;
 
 export type OperationRun = {
@@ -57,7 +60,7 @@ type Live = {
 const unsigned = (value: number) => (value < 0 ? value + 2 ** 32 : value);
 
 const asOperationEnd = (end: StoppedEnd): OperationEnd =>
-  'waitingForInput' in end ? { crashed: 'The program read from stdin, which is empty.' } : end;
+  'waitingForInput' in end ? { crashed: 'The operation read input, but a session has none.' } : end;
 
 /**
  * Opens a program compiled by compileSession, with an empty tree. Each
@@ -83,12 +86,13 @@ export const openSession = async (
   const instantiate = (memoryBytes: Uint8Array | null) => {
     const instance = new WebAssembly.Instance(module, host.imports);
     const memory = instance.exports.memory as WebAssembly.Memory;
-    host.useMemory(memory);
     if (memoryBytes) {
       const missing = memoryBytes.byteLength - memory.buffer.byteLength;
       if (missing > 0) memory.grow(missing / PAGE_BYTES);
       new Uint8Array(memory.buffer).set(memoryBytes);
-    } else if (typeof instance.exports._initialize === 'function') {
+    }
+    host.useMemory(memory);
+    if (!memoryBytes && typeof instance.exports._initialize === 'function') {
       const initialize = instance.exports._initialize as () => void;
       host.run(ignoreOutput, initialize);
     }
@@ -142,7 +146,7 @@ export const openSession = async (
       const run = live.exports[operation] as (...params: number[]) => number | undefined;
       let end: OperationEnd;
       try {
-        const returned = host.run(recorder, () => run(live.root, ...args));
+        const returned = host.run({ ...recorder, input: NO_INPUT }, () => run(live.root, ...args));
         if (typeof returned === 'number') live.root = unsigned(returned);
         end = { returned: true };
       } catch (error) {

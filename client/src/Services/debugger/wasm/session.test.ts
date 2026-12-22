@@ -462,11 +462,11 @@ describe('openSession: errors', () => {
   it(
     'fails when the wasm has no structs.visual section',
     async () => {
-      const wasm = await compiledForSession('plain.c', small(''));
+      const wasm = await compiledForSession('plain.c', small('').replaceAll('//@structs', '//'));
       await expect(
         openSession(wasm),
-        'plain.c, with no //@structs annotations: openSession rejects'
-      ).rejects.toThrow();
+        'plain.c, with no //@structs annotations: openSession rejects, naming the section'
+      ).rejects.toThrow(/structs\.visual/);
     },
     CLANG_TIMEOUT
   );

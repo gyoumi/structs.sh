@@ -145,26 +145,26 @@ const sessionWith = async (name: string, data: number[]) => {
 describe('bst.c', () => {
   it('has the seven operations, labelled as the page narrates them', async () => {
     const { visual } = await openSession(bst);
-    const byFunction = <T extends { function: string }>(ops: T[]) =>
-      [...ops].sort((a, b) => a.function.localeCompare(b.function));
     expect(
-      byFunction(
-        visual.operations.map((op) => ({
-          function: op.function,
-          label: op.label,
-          arguments: op.arguments.map((a) => `${a.type} ${a.name}`),
-        }))
-      ),
-      'bst.c: its operations as function, label and arguments, in any order'
+      visual.operations.map((op) => ({
+        function: op.function,
+        label: op.label,
+        arguments: op.arguments.map((a) => `${a.type} ${a.name}`),
+      })),
+      'bst.c: its operations as function, label and arguments, in the order the spec lists them'
     ).toEqual(
-      byFunction(
-        OPERATIONS.map((op) => ({
-          function: op.function,
-          label: op.label,
-          arguments: op.arguments.map((a) => `int ${a}`),
-        }))
-      )
+      OPERATIONS.map((op) => ({
+        function: op.function,
+        label: op.label,
+        arguments: op.arguments.map((a) => `int ${a}`),
+      }))
     );
+    expect(visual.tree, 'bst.c: the tree it declares').toEqual({
+      struct: 'struct node',
+      value: 'value',
+      left: 'left',
+      right: 'right',
+    });
   });
 
   it.each(OPERATIONS)(

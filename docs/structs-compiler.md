@@ -193,7 +193,8 @@ its tree alive between operations.
   keeps the one it gets back.
 - The program is linked without a `main` (WASI's reactor model). Every function
   an `op` annotation names is exported, and stdout isn't buffered, so output
-  arrives on the step that printed it.
+  arrives on the step that printed it. A session has no input, so an operation
+  that reads some ends in `crashed`.
 - `openSession` fails, naming the function, if an operation's function isn't
   exported or takes a different number of parameters than the root plus its
   arguments. It also fails if the wasm has no `structs.visual` section.
