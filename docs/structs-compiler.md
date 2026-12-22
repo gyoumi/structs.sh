@@ -127,10 +127,9 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
   //@structs root(root)
   //@structs op(insert, "Insert", value: int)
   ```
-- The compiler strips `//@structs` lines (and any internal driver/ABI glue)
-  when extracting the displayed function snippets for `CodePanel`, and stores
-  the mapping between Wasm DWARF lines and displayed snippet lines inside the
-  `structs.visual` custom section.
+- `CodePanel` shows only an operation's own function, without `//@structs`
+  lines. Its text, and the source line each displayed line came from, are in the
+  `structs.visual` custom section ([details](#5-instrumenter-extensions-instrumenter)).
 - For arbitrary user C in `/debugger`, `//@structs` annotations are optional.
   When absent, the schema resolver infers a `TreeSchema` from `structs.debug`
   (a `struct` with two self-pointer fields and at least one scalar value field)
@@ -220,12 +219,62 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
   the reads that fall inside a tracked heap allocation, as that node's base
   address, on the step that was running. This gives traversal and comparison
   highlights (`if (value < node->value)`) without highlight calls in the C.
-- **`structs.visual` custom section:**
-  - Parsed from `//@structs` annotations at compile time (or embedded by the
-    build CLI / browser compiler wrapper) and preserved by `walrus`.
-  - Contains: schema bindings (`tree`, `root`), exported operation metadata
-    (C function name, UI label, argument types), and cleaned source text +
-    DWARF-line-to-snippet-line table per operation.
+- **`structs.visual` custom section (step 1b):** the instrumenter takes the C
+  source along with the wasm, reads its `//@structs` annotations, and adds a
+  `structs.visual` section to the wasm it returns.
+  - A program with no annotations gets no section, and comes out exactly as it
+    would have without its source. So does a program with no debug info.
+  - An annotation is a `//` comment that starts with `//@structs` and a space,
+    alone on its line. The same text inside a string or a block comment isn't
+    one. Spaces between the parts don't matter.
+
+    | Annotation | Meaning |
+    |---|---|
+    | `tree(struct node, value: value, left: left, right: right)` | The struct (or a typedef of it) that is a tree node, and its fields for each part. The three parts can be in any order, and all are needed |
+    | `root(root)` | The variable that holds the tree's root |
+    | `op(insert, "Insert", value: int)` | An operation: the C function shown for it, its label, and the arguments the user gives, in order. Arguments are optional, and `int` is the only type |
+
+  - `tree` and `root` can each appear once, and `op` once per function.
+  - The section is JSON. `tree` and `root` are `null` when not annotated, and
+    `operations` keeps the order of the annotations:
+
+    ```json
+    {
+      "tree": { "struct": "struct node", "value": "value", "left": "left", "right": "right" },
+      "root": "root",
+      "operations": [
+        {
+          "function": "insert",
+          "label": "Insert",
+          "arguments": [{ "name": "value", "type": "int" }],
+          "code": "struct node *insert(struct node *node, int value) {\n    ...\n}",
+          "lines": [14, 15, 16]
+        }
+      ]
+    }
+    ```
+
+  - `tree.struct` is the struct's own name, seen through typedefs, which is
+    the `typeName` a recording's heap entries have.
+  - `code` is the function's definition as written, from the line its return
+    type starts on to the line of its closing brace, joined with `\n`.
+    Comments inside it stay, and `//@structs` lines inside it are left out. A
+    comment above the function isn't part of it, and neither is a prototype.
+  - `lines[i]` is the source line that line `i + 1` of `code` came from. DWARF
+    lines are source lines, so this maps a step to the line to highlight. A
+    step on a line that isn't listed is in code the panel doesn't show, such as
+    a helper.
+  - An annotation that can't be used is an error naming its line, such as
+    `line 3: ...`: an unknown annotation, bad syntax, a missing, repeated or
+    unknown part, a struct or field the program doesn't have, an argument that
+    isn't an `int`, a function the source doesn't define, a second `tree` or
+    `root`, a second `op` for a function, or an annotation that shares its line
+    with code. `compileAndInstrument` returns it as a failed compile.
+  - Not checked here: that `root` names a real variable, and that an
+    operation's function is exported. Step 1c does both, as it's the first to
+    use them.
+  - `readVisualSection(module)` (`visualSection.ts`, next to
+    `debugSection.ts`) returns the section, or `null` when there is none.
 - **Backward compatibility:** Existing debugger programs without `structs.visual`
   record and show exactly what they do today. `structs.read` is always
   imported, so every host has to provide it, even if it ignores it.
@@ -284,7 +333,7 @@ shared parts:
 | Step | Scope | Deliverable |
 |---|---|---|
 | **1a** | `instrumenter/` memory-read hooks | Call `structs.read(address)` before each `load` and `memory.copy` in the program's own functions, and pass it on from `run.ts` ([details](#5-instrumenter-extensions-instrumenter)). `cargo test` for the import, Vitest running real C for which addresses are reported and when |
-| **1b** | `//@structs` annotation parser & `structs.visual` custom section | Parse `//@structs` comments from C source, strip them for `CodePanel`, embed `structs.visual` JSON in `.wasm`; unit tests in Rust + Vitest |
+| **1b** | `//@structs` annotation parser & `structs.visual` custom section | The instrumenter takes the C source too, reads its `//@structs` annotations, and embeds the `structs.visual` JSON in the `.wasm` ([details](#5-instrumenter-extensions-instrumenter)). `cargo test` for the section and each error, Vitest compiling annotated C in the browser's pipeline |
 | **1c** | Build-time `bst.c` → `bst.wasm` + `WasmSession` | Write COMP2521 `bst.c` covering all 7 BST operations (`insert`, `delete`, `rotateLeft`, `rotateRight`, `inorder`, `preorder`, `postorder`), compile at build time, run via persistent `WasmSession` with snapshot/restore, and record `step.reads` |
 | **2a** | Tree schema inference + `diffTreeSteps` → `VisualOp[]` | Pure TypeScript projection & state differ from `Step[]` to `VisualStep[]`; Vitest tests against real recorded `bst.wasm` runs (insert, duplicate, delete 0/1/2 children, left/right rotations, traversals) |
 | **2b** | `VisualOp` player (`createNode` and `freeNode` are already on `BSTAnimationProducer`) | Adapt `VisualStep[]` onto `BSTAnimationProducer` + `GraphicalBSTNode` with zero new duration constants or bespoke shapes |
@@ -295,8 +344,14 @@ shared parts:
 stops on `} else {`, which GDB doesn't do (`e2e/known-failures/wasm.json`). The
 compiled BST page would highlight that line too.
 
-**Watch for in step 1c:** each `malloc` is reported as `allocated` twice with
-the same pointer.
+**Watch for in step 1c:**
+
+- Each `malloc` is reported as `allocated` twice with the same pointer.
+- The linker drops functions nothing calls, so operations have to be exported.
+- `structs.debug` lists only variables in a function's frame, so it doesn't say
+  where a global `root` lives.
+- The BST page's `delete` snippet has a leftover comment from a 2025 event
+  (`// DOD{...}`, #762). Decide whether `bst.c` keeps it.
 
 ## How progress is measured
 
