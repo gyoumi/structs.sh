@@ -8,15 +8,12 @@ import { CLANG_TIMEOUT } from './__tests__/recordingTestKit';
 // structs.read(address), step 1a in docs/structs-compiler.md. Needs the
 // instrumenter built first: `pnpm run instrumenter` from the repo root.
 
-type ReadEvent = { type: 'read'; address: number };
-type Event = TraceEvent | ReadEvent;
-
 type Block = { pointer: number; size: number };
 
 type Trace = {
   source: string[];
   debug: DebugSection;
-  events: Event[];
+  events: TraceEvent[];
   output: string;
   end: { exitCode: number } | { error: string };
 };
@@ -30,7 +27,7 @@ const trace = async (source: string): Promise<Trace> => {
   const compiled = await compileAndInstrument('main.c', source);
   if (!compiled.ok) throw new Error(compiled.errors);
   const debug = readDebugSection(await WebAssembly.compile(compiled.wasm));
-  const events: Event[] = [];
+  const events: TraceEvent[] = [];
   let output = '';
   const end = await runWasi(compiled.wasm, {
     onOutput: (text) => {
@@ -69,7 +66,7 @@ const readsWithLines = ({ debug, events }: Trace) => {
   const reads: { address: number; line: number | null }[] = [];
   events.forEach((event) => {
     if (event.type === 'line') line = debug.statements[event.statement]?.line ?? null;
-    else if (event.type === 'read') reads.push({ address: unsigned(event.address), line });
+    else if (event.type === 'read') reads.push({ address: event.address, line });
   });
   return reads;
 };
@@ -437,6 +434,29 @@ int main(void) {
         `line 9 (long long l = m->l;): m+${fields.l}`,
         `line 10 (double d = m->d;): m+${fields.d}`,
       ]);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'reports an address in the upper half of memory as a positive number',
+    async () => {
+      // Too high to exist, so the read is reported and then crashes the program.
+      const source = `int main(void) {
+    return *(volatile int *)0x80000010u;
+}`;
+      const run = await trace(source);
+
+      expect(
+        run.end,
+        'high address program (reads 0x80000010, past the end of memory): how it ended'
+      ).toHaveProperty('error');
+      expect(
+        readsWithLines(run).map(
+          ({ address, line }) => `${describeLine(run, line)}: ${hex(address)}`
+        ),
+        'high address program: reads reported before it crashed'
+      ).toEqual(['line 2 (return *(volatile int *)0x80000010u;): 0x80000010']);
     },
     CLANG_TIMEOUT
   );
