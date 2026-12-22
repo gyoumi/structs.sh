@@ -224,9 +224,10 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
   `structs.visual` section to the wasm it returns.
   - A program with no annotations gets no section, and comes out exactly as it
     would have without its source. So does a program with no debug info.
-  - An annotation is a `//` comment that starts with `//@structs` and a space,
-    alone on its line. The same text inside a string or a block comment isn't
-    one. Spaces between the parts don't matter.
+  - An annotation is a `//` comment that starts with `//@structs`, followed by
+    a space, a tab or the end of the line, with no code before it on its line.
+    The same text inside a string or a block comment isn't one. Spaces between
+    the parts don't matter, and a label is any text without a double quote.
 
     | Annotation | Meaning |
     |---|---|
@@ -269,10 +270,13 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
     unknown part, a struct or field the program doesn't have, an argument that
     isn't an `int`, a function the source doesn't define, a second `tree` or
     `root`, a second `op` for a function, or an annotation that shares its line
-    with code. `compileAndInstrument` returns it as a failed compile.
-  - Not checked here: that `root` names a real variable, and that an
-    operation's function is exported. Step 1c does both, as it's the first to
-    use them.
+    with code. When there are several, the error is for the first line with one.
+    `compileAndInstrument` returns it as a failed compile.
+  - Only the source has to define an operation's function: a prototype or a
+    call doesn't count, and the compiled program may have dropped it.
+  - Not checked here: that `root` names a real variable, that an operation's
+    arguments match its function's parameters, and that its function is
+    exported. Step 1c does these, as it's the first to use them.
   - `readVisualSection(module)` (`visualSection.ts`, next to
     `debugSection.ts`) returns the section, or `null` when there is none.
 - **Backward compatibility:** Existing debugger programs without `structs.visual`
