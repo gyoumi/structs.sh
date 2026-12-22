@@ -462,15 +462,21 @@ side, so it stays lit when that side points at another node.
 
 A line can do several of these, and still gives one step.
 
-**Lines that do none of them:** the call's latest step takes the line's number, if
-that step is also the latest of all. So an insert's step for entering a node is on
-the comparison it ends up at (line 5 or 7), not on `if (node == NULL)`. Lines that
-start with `return`, walk to a child, or are the call's last stop don't do this.
+**Lines that do none of them** move the latest step's line to their own, if this
+same call drew that step. So an insert's step for entering a node is on the
+comparison it ends up at (line 5 or 7), not on `if (node == NULL)`. These stops
+move nothing:
 
-**The last step** draws the tree after, all plain. Its line is the first stop
-after the latest step that starts with `return`, or the latest step's own line if
-there is none. A run with no stops gives no steps, and so does one where neither
-line exists.
+- one on a line that starts with `return`;
+- one after the call has recursed, since C is on its way back up;
+- one on a line that starts with `}` or `else` and that read nothing from the heap
+  (`reads` is empty). C also stops on `} else if (...) {` when it leaves the branch
+  above, without checking the condition.
+
+**The last step** draws the tree after, all plain. For its line, look at the stops
+that come after the latest step, or at all of them if there are no steps yet. It
+is the first of those lines that starts with `return`, or the latest step's own
+line if none does. If there is no such line either, the run gives no steps.
 
 **Limits for now:** node values are numbers, and an operation has to recurse to
 show its walk. A loop's created, freed and relinked nodes are still drawn. Working
@@ -486,7 +492,7 @@ has to be the same.
 | Where | The page | `treeSteps` | Why |
 |---|---|---|---|
 | `delete`, any line after 3 | One higher | One lower | `bst.c` has no `// DOD{...}` line |
-| `delete`, the step that finds the node | `} else {` | The line that picks the case, such as `new_root = NULL;` | C never stops on `} else {` |
+| `delete`, the step that finds the node | `} else {` | With no child or one, the line that picks the case, such as `new_root = NULL;`. With two, the last check, `} else if (node->right == NULL) {` | C doesn't stop on `} else {` as it enters that branch |
 | Inserting a value already there, the red step | The line that walked to it, or none at the root | `else if (value > node->value)`, the comparison that failed | C has stopped there |
 | Inserting a value already there, the end | The plain tree twice, both on `return node;` | Once | The second changes nothing |
 

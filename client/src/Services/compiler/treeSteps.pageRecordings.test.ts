@@ -102,9 +102,8 @@ const adjustmentsFor = (recording: Recording, operation: VisualOperation): Adjus
 
   if (command === 'delete') {
     const found = find(bstOf(recording.case.data), args[0]);
-    // With two children the spec names no line: the case's own line,
-    // tree_join's, is a step of its own as it changes links. Only that one
-    // step's line is left open.
+    // With two children, tree_join's line is a step of its own as it changes
+    // links, so the step is on the check before it.
     const caseLine =
       found && !found.left && !found.right
         ? lineOf(operation, 'new_root = NULL;')
@@ -112,22 +111,16 @@ const adjustmentsFor = (recording: Recording, operation: VisualOperation): Adjus
           ? lineOf(operation, 'new_root = node->right;')
           : found && !found.right
             ? lineOf(operation, 'new_root = node->left;')
-            : null;
+            : lineOf(operation, '} else if (node->right == NULL) {');
     const findsNode = (step: WrittenStep) =>
       step.line !== null && pageCode[step.line - 1].trim() === '} else {';
-    const caseLineSaid =
-      caseLine === null
-        ? `any line for ${args[0]}, as it has two children and the spec names none`
-        : `line ${caseLine} for ${args[0]}'s children`;
     if (found)
       adjustments.push({
         why:
-          'delete, the step that finds the node: the page marks `} else {`, which C never stops on; ' +
-          `treeSteps marks the line that picks the case, ${caseLineSaid}`,
+          'delete, the step that finds the node: the page marks `} else {`, which C passes without stopping as it enters that branch; ' +
+          `treeSteps marks the line that picks the case, line ${caseLine} for ${args[0]}'s children`,
         apply: (steps) =>
-          steps.map((step) =>
-            findsNode(step) ? { ...step, line: caseLine ?? expect.any(Number) } : step
-          ),
+          steps.map((step) => (findsNode(step) ? { ...step, line: caseLine } : step)),
       });
     adjustments.push({
       why: 'delete, any other line after 3: one lower, as bst.c has no `// DOD{...}` line',

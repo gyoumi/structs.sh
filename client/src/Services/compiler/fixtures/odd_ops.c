@@ -1,7 +1,8 @@
 // Operations whose runs bst.c's don't cover: two that don't return (a crash
 // after inserting, and a loop the statement limit stops), two walks down the
-// left side that differ only in taking an argument, one with no stops, and an
-// insert by a loop instead of recursion.
+// left side that differ only in taking an argument, a third that carries on
+// after it recurses, one with no stops, and an insert by a loop instead of
+// recursion.
 #include <stdlib.h>
 
 //@structs tree(struct node, value: value, left: left, right: right)
@@ -58,6 +59,16 @@ void walk_left_to(struct node *node, int target) {
     if (node == NULL)
         return;
     walk_left_to(node->left, target);
+}
+
+int total = 0;
+
+//@structs op(walk_left_and_add, "Walk left, adding up")
+void walk_left_and_add(struct node *node) {
+    if (node == NULL)
+        return;
+    walk_left_and_add(node->left);
+    total += node->value;
 }
 
 //@structs op(nothing, "Nothing")

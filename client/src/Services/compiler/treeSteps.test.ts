@@ -243,6 +243,23 @@ describe('treeSteps’ wanted value', () => {
 });
 
 describe('treeSteps for other runs', () => {
+  it('gives no step or line to what a call does after it recurses', async () => {
+    const walks = async (fn: string) =>
+      stepsFor(await sessionWith('odd_ops.c', oddOps, 'insert', FULL_7), fn);
+    const { written: plain } = await walks('walk_left');
+    const { written: adding, run } = await walks('walk_left_and_add');
+    expect(plain.length, `odd_ops.c walk_left() on [${FULL_7}]: has steps`).toBeGreaterThan(0);
+    expect(
+      adding,
+      [
+        `odd_ops.c walk_left_and_add() on [${FULL_7}]: walk_left()'s steps and lines, though each call runs one more line on its way back up`,
+        `walk_left():\n${describeSteps(plain)}`,
+        `walk_left_and_add():\n${describeSteps(adding)}`,
+        `The run: ${describeRun(run)}`,
+      ].join('\n')
+    ).toEqual(plain);
+  });
+
   it('gives no steps for a run with no stops', async () => {
     const session = await sessionWith('odd_ops.c', oddOps, 'insert', FULL_7);
     const { run, written } = stepsFor(session, 'nothing');
