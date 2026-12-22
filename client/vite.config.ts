@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import checker from 'vite-plugin-checker';
 import { pigment, type PigmentOptions } from '@pigment-css/vite-plugin';
 import { structsTheme } from './src/structsThemes';
+import { sessionPlugin } from './src/Services/debugger/wasm/sessionPlugin';
 
 const pigmentConfig: PigmentOptions = {
   transformLibraries: ['@mui/material'],
@@ -32,6 +33,7 @@ export default defineConfig(({ mode }) => ({
     mode === 'production' && process.platform === 'win32' && windowsPigmentImports,
     ...(mode === 'production' ? [pigment(pigmentConfig)] : []),
     react(),
+    sessionPlugin(),
     checker({ typescript: true }),
   ],
   resolve: {
