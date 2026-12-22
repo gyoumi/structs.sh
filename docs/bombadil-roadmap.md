@@ -223,7 +223,7 @@ both before fuzzing deeper debugger workflows.
   ```
   2a.1 Compile lifecycle ──► 2a.2 Editor edits, onboarding tour & broken code
   ```
-  - **2a.1. Extractors, guided actions and the compile lifecycle.**
+  - **2a.1. Extractors, guided actions and the compile lifecycle. (Done in #191.)**
     - Dedicated spec (`bombadil/specs/debugger.ts`). Actions skip the Joyride
       tour, open the bundled examples and every program in `e2e/programs/`
       (including `compile_error.c`), and click Compile, both waiting for the
@@ -238,12 +238,27 @@ both before fuzzing deeper debugger workflows.
       its result; the console never reports a crashed compiler or runner.
     - Wire a `bombadil-debugger` job into `.github/workflows/bombadil.yml`.
   - **2a.2. Editor edits, the onboarding tour and broken code.**
-    - Type into the Ace editor (valid edits, intentional syntax errors, edits
-      during a compile), walk the onboarding tour instead of skipping it, and
-      toggle theme and tabs mid-compile.
-    - Properties: edited code either starts a session or reports an error;
-      edits survive a reload and file switches; the tour always ends and never
-      blocks the page afterwards.
+    - `bombadil/specs/debugger.ts` also edits the open file: it appends
+      snippets that keep or break compilation (`programEdits.ts`), types short
+      C fragments into Ace, undoes its own edits (gated on B4), restores a
+      program's source, and clicks the theme and the inspector tabs, also
+      during a compile. Each compile's expected outcome comes from the text
+      compiled (`starts`, `compileError`, or `either` for hand-typed code).
+    - A second pure reducer (`bombadil/debugger/editorWatch.ts`) follows the
+      open file and how many edits may be undone.
+    - Properties: edited code starts a session or reports its own error, and
+      an edit during a compile never changes its outcome; Ace's text is the
+      stored file; stored files change only by the open file's edits and
+      survive reloads and file switches; a file never shows another file's
+      code (B4); some inspector tab stays selected (B5) and theme and tab
+      change only when clicked, surviving reloads.
+    - A new spec (`bombadil/specs/debugger-tour.ts`) walks the Joyride tour
+      instead of skipping it (Next, Back, X, Skip, the beacon and the three
+      task steps) and restarts it. Properties: the tour never dead-ends,
+      settles on another step within 6s of a click, ends within 30s but only by Skip or its
+      last step (so it comes back after a task), and leaves Compile
+      clickable within 2s of closing.
+    - Run both specs as a matrix in the `bombadil-debugger` job.
 - **2b. Stepping, buffering, timeline scrubbing and console I/O.**
   - Exercise `Step forward`, `Step backward`, `Play`/`Pause`, `Buffer` (30
     steps), timeline `Slider` jumps, and `Console` stdin (`sum_input.c`).

@@ -129,6 +129,12 @@ describe('transition sequences', () => {
     expectNext(s, click(4, COUNTER), compiling(4, COUNTER, false, 0), 'interruptions restart after a settled compile');
   });
 
+  it("carries an 'either' program like any other", () => {
+    const typed = deepFreeze({ name: 'counter.c', expected: 'either' });
+    const s = expectNext(IDLE_WATCH, click(1, typed), compiling(1, typed, false, 0), 'hand-typed code compiles like a known program');
+    expectNext(s, settled(1, 'rejected'), rejected(1, typed), 'either may be rejected; the reducer does not judge outcomes');
+  });
+
   it('never lets a superseded compile show its late result', () => {
     let s = expectNext(IDLE_WATCH, click(1, COUNTER), compiling(1, COUNTER, false, 0), 'compile counter.c');
     s = expectNext(s, click(2, BROKEN), compiling(2, BROKEN, false, 1), 'compile_error.c supersedes counter.c');

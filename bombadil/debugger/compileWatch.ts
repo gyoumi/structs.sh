@@ -2,7 +2,8 @@
 // pure reducer over what the page showed. Each state carries only the fields
 // valid in it; a newer Compile click supersedes an older one by requestId.
 
-export type ExpectedOutcome = 'starts' | 'compileError';
+/** `either` is for hand-typed code whose result is not known. */
+export type ExpectedOutcome = 'starts' | 'compileError' | 'either';
 export type Program = { name: string; expected: ExpectedOutcome };
 
 export type CompileWatch =

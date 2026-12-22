@@ -2,8 +2,8 @@ name: Bombadil
 
 # Property-based exploration of the production client with Bombadil
 # (see bombadil/run.mjs). One job checks the specs and builds the client; the
-# smoke, cross-topic, phone, debugger and per-topic visualiser runs then
-# explore that build in parallel. Pull requests into the bombadil branch run
+# smoke, cross-topic, phone, debugger (compile and tour) and per-topic
+# visualiser runs then explore that build in parallel. Pull requests into the bombadil branch run
 # short checks immediately; schedule and workflow_dispatch activate once
 # bombadil merges into the default branch (dev).
 on:
@@ -116,12 +116,21 @@ jobs:
           path: bombadil/traces
           retention-days: 7
 
-  # The debugger: compiles real C with clang in a worker, so it runs on its own.
+  # The debugger: compiles real C with clang in a worker, so it runs on its
+  # own. The compile and editor spec and the onboarding tour spec run in parallel.
   bombadil-debugger:
-    name: bombadil-debugger
+    name: bombadil-debugger (${{ matrix.spec }})
     needs: bombadil-build
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - spec: debugger
+            what: compile lifecycle and editor edits
+          - spec: debugger-tour
+            what: onboarding tour
     env:
       # Longer than the other PR runs: a hung compiler or compile only fails after 30s.
       TIME_LIMIT: ${{ inputs.time_limit || '60s' }}
@@ -138,18 +147,18 @@ jobs:
           name: bombadil-client-build
           path: client/build
 
-      - name: Explore the debugger's compile lifecycle
+      - name: Explore the debugger's ${{ matrix.what }}
         run: >-
           node bombadil/run.mjs --skip-build --no-sandbox
-          --spec bombadil/specs/debugger.ts
+          --spec "bombadil/specs/${{ matrix.spec }}.ts"
           --path /debugger --allow-path "/debugger*"
           --time-limit "$TIME_LIMIT"
-          --output bombadil/traces/debugger.bin
+          --output "bombadil/traces/${{ matrix.spec }}.bin"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: bombadil-traces-debugger
+          name: bombadil-traces-${{ matrix.spec }}
           path: bombadil/traces
           retention-days: 7
 

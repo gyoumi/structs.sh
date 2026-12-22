@@ -10,13 +10,16 @@ import {
   isSessionCommandForProgram,
   parseSessionCommands,
 } from './debuggerChecks.ts';
+import type { CompileWatch } from './compileWatch.ts';
 import {
-  compileWatchCell,
   debuggerCell,
   debuggerRouteCell,
   tourOpenCell,
+  sessionCell,
   tourSkipClickedCell,
 } from './debuggerExtractor.ts';
+
+const compileWatch = (): CompileWatch => sessionCell.current.compile;
 
 const isLoadingCompiler = (): boolean => {
   const page = debuggerCell.current;
@@ -40,12 +43,12 @@ export const debuggerControlsConsistent = always(() => areControlsConsistent(deb
 
 /** While compiling, the session is cleared and the console is empty. */
 export const compilingPageReset = always(() =>
-  isCompilingPageReset(compileWatchCell.current, debuggerCell.current),
+  isCompilingPageReset(compileWatch(), debuggerCell.current),
 );
 
-/** Valid programs start a session; compile_error.c reports its error with the controls idle. */
+/** Valid code starts a session, broken code reports its own error with the controls idle, and hand-typed code does either. */
 export const compileOutcomeExpected = always(() =>
-  isOutcomeExpected(compileWatchCell.current, debuggerCell.current),
+  isOutcomeExpected(compileWatch(), debuggerCell.current),
 );
 
 /**
@@ -53,12 +56,12 @@ export const compileOutcomeExpected = always(() =>
  * `fileSwitched` until B3 is fixed (see docs/bombadil-findings.md).
  */
 export const sessionCommandMatchesProgram = always(() =>
-  isSessionCommandForProgram(compileWatchCell.current, debuggerCell.current),
+  isSessionCommandForProgram(compileWatch(), debuggerCell.current),
 );
 
 /** The compile whose session has started without its gcc line in the console yet, or null. */
 const requestAwaitingCommand = (): number | null => {
-  const watch = compileWatchCell.current;
+  const watch = compileWatch();
   const page = debuggerCell.current;
   if (watch.status !== 'started' || page.kind === 'absent') return null;
   return parseSessionCommands(page.consoleLines).length === 0 ? watch.requestId : null;
@@ -77,11 +80,11 @@ export const sessionCommandPrinted = always(() => {
 
 /** Every compile stops compiling within 30s: it settles, is superseded or the page reloads. */
 export const compileSettles = always(() => {
-  const watch = compileWatchCell.current;
+  const watch = compileWatch();
   if (watch.status !== 'compiling') return true;
   const { requestId } = watch;
   return eventually(() => {
-    const now = compileWatchCell.current;
+    const now = compileWatch();
     return now.status !== 'compiling' || now.requestId !== requestId;
   }).within(30, 'seconds');
 });
