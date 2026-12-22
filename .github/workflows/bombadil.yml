@@ -131,7 +131,7 @@ jobs:
           - topic: binary-search-trees
             spec: bombadil/specs/visualiser-bst.ts
           - topic: avl-trees
-            spec: bombadil/specs/visualiser-shell.ts
+            spec: bombadil/specs/visualiser-avl.ts
           - topic: sorting-algorithms
             spec: bombadil/specs/visualiser-sorting.ts
           - topic: hash-tables
