@@ -40,6 +40,8 @@ const compiling = (requestId = 5, program = COUNTER, fileSwitched = false, inter
 });
 const started = (requestId = 5, program = COUNTER, fileSwitched = false) => ({ status: 'started', requestId, program, fileSwitched });
 const rejected = (requestId = 5, program = BROKEN) => ({ status: 'rejected', requestId, program });
+const cancelled = (requestId = 5, program = COUNTER) => ({ status: 'cancelled', requestId, program });
+const INTERRUPTED = { type: 'interrupted' };
 
 describe('IDLE_WATCH', () => {
   it('is the idle state', () => {
@@ -145,5 +147,40 @@ describe('transition sequences', () => {
     s = expectSame(s, click(2, COUNTER), 'a replayed click for request 2 is stale');
     s = expectNext(s, click(3, COUNTER), compiling(3, COUNTER, false, 0), 'a fresh compile after the rejection');
     expectNext(s, settled(3, 'started'), started(3, COUNTER, false), 'the fresh compile starts');
+  });
+});
+
+describe('transition on interrupted (Ctrl+C during a compile, 2b.3)', () => {
+  it('cancels a running compile, keeping its requestId and program', () => {
+    expectNext(compiling(5, COUNTER, false, 0), INTERRUPTED, cancelled(5, COUNTER), 'Ctrl+C dropped the compile; fileSwitched and interruptions are dropped');
+    expectNext(compiling(7, BROKEN, true, 2), INTERRUPTED, cancelled(7, BROKEN), 'Ctrl+C after two interruptions and a file switch');
+  });
+  it('changes nothing in any other status', () => {
+    for (const [state, why] of [
+      [idle(), 'no compile is running'],
+      [started(5), 'a session runs: Ctrl+C stops the program, not the compile'],
+      [rejected(5), 'the compile is over'],
+      [cancelled(5), 'already cancelled'],
+    ]) expectSame(state, INTERRUPTED, why);
+  });
+});
+
+describe('transition from cancelled', () => {
+  it('a newer compileClicked starts a fresh compile as from idle (interruptions 0)', () => {
+    expectNext(cancelled(5), click(6, BROKEN), compiling(6, BROKEN, false, 0), 'measured: the next Compile works normally');
+    expectNext(cancelled(5), click(6, null), idle(), 'Compile with no file open');
+  });
+  it('ignores stale clicks, settled and fileOpened', () => {
+    expectSame(cancelled(5), click(5, COUNTER), 'requestId 5 is not newer than 5');
+    expectSame(cancelled(5), click(3, COUNTER), 'requestId 3 is older than 5');
+    expectSame(cancelled(5), settled(5, 'started'), 'the dropped compile never settles: the page stays cleared');
+    expectSame(cancelled(5), settled(5, 'rejected'), 'the dropped compile never settles');
+    expectSame(cancelled(5), opened('hello.c'), 'no compile or session to switch away from');
+  });
+  it('a whole Compile, Ctrl+C, late result, Compile sequence', () => {
+    let s = expectNext(IDLE_WATCH, click(1, COUNTER), compiling(1, COUNTER, false, 0), 'Compile');
+    s = expectNext(s, INTERRUPTED, cancelled(1, COUNTER), 'Ctrl+C in the same tick');
+    s = expectSame(s, settled(1, 'started'), 'the dropped compile must not start a session');
+    expectNext(s, click(2, COUNTER), compiling(2, COUNTER, false, 0), 'the next Compile');
   });
 });

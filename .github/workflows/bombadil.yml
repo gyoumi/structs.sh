@@ -136,6 +136,8 @@ jobs:
             what: stepping forward and back
           - spec: debugger-timeline
             what: Play, the buffer and the timeline slider
+          - spec: debugger-console
+            what: console input and recompiling while a program waits
     env:
       # Longer than the other PR runs: a hung compiler or compile only fails after 30s.
       TIME_LIMIT: ${{ inputs.time_limit || '60s' }}

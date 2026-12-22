@@ -62,6 +62,7 @@ const page = (base, overrides) => ({ ...base, ...overrides });
 const compiling = (program = COUNTER) => ({ status: 'compiling', requestId: 2, program, fileSwitched: false, interruptions: 0 });
 const started = (program = COUNTER, fileSwitched = false) => ({ status: 'started', requestId: 2, program, fileSwitched });
 const rejected = (program = BROKEN) => ({ status: 'rejected', requestId: 2, program });
+const cancelled = (program = COUNTER) => ({ status: 'cancelled', requestId: 2, program });
 const IDLE = { status: 'idle' };
 
 describe('parseCompilerLoad', () => {
@@ -348,5 +349,45 @@ describe("isSessionCommandForProgram for 'either' programs", () => {
     const name = 'isSessionCommandForProgram';
     expectResult(name, isSessionCommandForProgram, [started(EITHER), page(STARTED_PAGE, { consoleLines: [gccLine(EITHER.name)] })], true, 'its own command');
     expectResult(name, isSessionCommandForProgram, [started(EITHER), page(STARTED_PAGE, { consoleLines: [gccLine('hello.c')] })], false, 'another file\'s command');
+  });
+});
+
+describe('isCompilingPageReset for a cancelled compile (Ctrl+C during a compile, 2b.3)', () => {
+  const name = 'isCompilingPageReset';
+  it('holds on a cleared page with an empty console, as long as it lasts', () => {
+    expectResult(name, isCompilingPageReset, [cancelled(), EMPTY], true, 'measured: the page stays cleared and the console empty for good');
+    expectResult(name, isCompilingPageReset, [cancelled(), absent], true, 'no debugger on the page');
+  });
+  it('fails when anything shows up', () => {
+    for (const [overrides, why] of [
+      [{ playDisabled: false }, 'a session started after all'],
+      [{ timelineMax: 0 }, 'a step showed up'],
+      [{ highlightedLine: 4 }, 'a line highlighted'],
+      [{ consoleLines: [COUNTER_CMD] }, 'the dropped compile printed its gcc line'],
+      [{ consoleLines: ['The program was stopped.'] }, 'a stop line: Ctrl+C during a compile stops no program'],
+      [{ consoleLines: ERROR_CONSOLE }, 'a clang error from the dropped compile'],
+    ]) expectResult(name, isCompilingPageReset, [cancelled(), page(EMPTY, overrides)], false, why);
+  });
+});
+
+describe('isOutcomeExpected for cancelled and stopped sessions (2b.3)', () => {
+  const name = 'isOutcomeExpected';
+  it('is true for a cancelled compile, whatever the page (isCompilingPageReset judges it)', () => {
+    for (const [pg, why] of [[EMPTY, 'cleared'], [SESSION, 'a session showing'], [REJECTED_PAGE, 'an error showing'], [absent, 'no page']]) {
+      expectResult(name, isOutcomeExpected, [cancelled(), pg], true, `cancelled: ${why}`);
+    }
+  });
+  it('started: a session stopped with Ctrl+C counts as on, even with no steps', () => {
+    const STOPPED = 'The program was stopped.';
+    for (const [pg, expected, why] of [
+      [page(EMPTY, { consoleLines: [COUNTER_CMD, STOPPED] }), true, 'Ctrl+C before any step (max -1): Play disabled, the stop line shown'],
+      [page(EMPTY, { consoleLines: [COUNTER_CMD, '5', STOPPED, `${PROMPT}9`] }), true, 'with a typed line before and a prompt line after'],
+      [page(EMPTY, { consoleLines: [COUNTER_CMD] }), false, 'Play disabled with no steps and no stop line: it never ran'],
+      [page(EMPTY, { consoleLines: [COUNTER_CMD, 'The program finished with exit code 0.'] }), false, 'no steps and only another end line: it never ran'],
+      [page(EMPTY, { consoleLines: [COUNTER_CMD, 'The program was stopped after 100,000 steps, the most the debugger records.'] }), false, 'not the Ctrl+C line'],
+      [page(EMPTY, { consoleLines: [COUNTER_CMD, 'The program was stopped'] }), false, 'the stop line without its full stop'],
+      [page(EMPTY, { consoleLines: [COUNTER_CMD, STOPPED, RUNNER_FAILED] }), false, 'a stop does not excuse a broken runner'],
+      [page(EMPTY, { timelineMax: 1, timelineIndex: 1, highlightedLine: 6, backDisabled: false, consoleLines: [COUNTER_CMD, STOPPED] }), true, 'stopped after two steps'],
+    ]) expectResult(name, isOutcomeExpected, [started(), pg], expected, why);
   });
 });

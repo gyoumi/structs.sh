@@ -288,7 +288,7 @@ both before fuzzing deeper debugger workflows.
       apply; a started compile may now show Play disabled once the program has
       been stepped to an end the console reports.
     - Run it as a third entry in the `bombadil-debugger` matrix.
-  - **2b.2. Play, the 30-step buffer and the timeline slider.**
+  - **2b.2. Play, the 30-step buffer and the timeline slider. (Done in #194.)**
     - `Play` does not animate: it loads up to 30 more steps (a buffer) without
       moving the index, or nothing with 30 or more steps ahead.
     - A new spec (`bombadil/specs/debugger-timeline.ts`) skips the tour,
@@ -326,9 +326,60 @@ both before fuzzing deeper debugger workflows.
       session of the same source (`sameProgramSameSteps`).
     - Run it as a fourth entry in the `bombadil-debugger` matrix.
   - **2b.3. Console input and recompiling while a program waits.**
-    - Type into `Console` for programs that read stdin (`sum_input.c`,
-      `list_length_recursive.c`), and recompile while one waits for input;
-      `StackInspector` never crashes on empty or uninitialized frames.
+    - A new spec (`bombadil/specs/debugger-console.ts`) skips the tour, seeds
+      the file system and opens every folder, then mostly compiles the two
+      programs that read stdin (`sum_input.c`, `list_length_recursive.c`),
+      sometimes one that reads nothing. It focuses `Console`, types a line
+      (small numbers, a list size from 0 to 3 then values, negatives and
+      rarely junk or a blank line), presses Enter and follows the program
+      with `Step forward`, `Play` and a click at the slider's end until it
+      waits again or ends; now and then it ends the input (Ctrl+D), rarely
+      stops the program (Ctrl+C), recompiles or opens another file while a
+      program waits (also with a half-typed line), and types digits at the
+      prompt after the end (words are shell commands, 2c). Bombadil's
+      `PressKey` has no modifiers, so Ctrl+D and Ctrl+C are keydowns
+      dispatched on the console's input, and custom actions press Enter on
+      the draft together with `Step forward` (`enterAndStep`, either order, or
+      with Ctrl+D while that step is still being fetched),
+      `Play` (`playThenEnter`, only while the program must stop for more
+      input, and waiting inside the page until the buffer is over) or `Compile` (`enterThenCompile`), and Ctrl+C after
+      `Step forward` (`stepThenInterrupt`) or `Compile`
+      (`compileThenInterrupt`) (`bombadil/debugger/consoleActions.ts`,
+      `consoleKeys.ts`). It never presses Home, ArrowLeft, ArrowUp or Delete
+      in the console (B12), and never clicks Compile with a line half-typed
+      at the prompt after the end: Compile resets the input only when it
+      ends a running session.
+    - Pure models: `stdinRun.ts` (how `sum_input.c` and
+      `list_length_recursive.c` run on the input so far: they wait for more,
+      or end with these lines and exit code), `consoleWatch.ts` (the draft,
+      the input that reached the program, the echoed lines, and the session
+      closed by its end or Ctrl+C) and `consoleChecks.ts` (the console lines
+      must interleave the echoed lines and the program's own, in order). The
+      timeline model gains `waiting` (Step forward or a buffer found the
+      program waiting for input; `mayWait` comes from the console), `stopped`
+      (Ctrl+C) and the actions `input`, `interrupt`, `inputAndForward` and
+      `playThenInput` (`inputWatch.ts`); the compile watch gains `cancelled`
+      (Ctrl+C during a compile drops it and the page stays cleared).
+      `consoleExtractor.ts` turns the last action into console events, and
+      `stepExtractor.ts` runs, per state, the session change, the typing,
+      the step model with `mayWait`, then the program's own end.
+    - Properties: the console shows the typed lines and the program's output
+      for that input, in order, with its end line exactly when it ended
+      (`consoleShowsRun`); the console's input holds the prompt, the draft or
+      both, and its mirror shows exactly that (`consoleInputKept`, B12);
+      the input may lag one state, as the page resets it just after a session
+      starts or ends.
+      Every stepping, timeline, compile and editor property still applies:
+      a step that finds the program waiting must show nothing new until
+      input comes, Ctrl+C must end the session with the same steps,
+      `sameProgramSameSteps` is keyed by source and the path the input so far
+      leads to (how many numbers were read and the list's size, not the other
+      numbers), and compares the step where it waits, and `endReported`
+      covers waiting and stopped sessions.
+    - `StackInspector` (the Inspect tab) is a placeholder with fixed text
+      and reads no stack data, so only `noUncaughtExceptions` with the
+      Inspect tab open applies to it until it does.
+    - Run it as a fifth entry in the `bombadil-debugger` matrix.
 - **2c. `FileManager`, `Configuration` annotations and `VisualizerMain` SVG.**
   - Exercise file/folder create, rename, switch, and delete in `LocalStorageFS`
     (including full-storage fallback), `Configure`/`Inspect` tabs, Linked List

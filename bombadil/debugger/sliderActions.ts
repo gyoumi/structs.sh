@@ -58,6 +58,13 @@ export const sliderClicks = actions((): ActionTemplate[] => {
   return [{ Click: { fingerprint: g.fingerprint, point: { x: [Math.ceil(g.left + 1), Math.floor(g.right - 1)], y: g.y } } }];
 });
 
+/** A click at the rail's right end: the slider jumps to the last step. */
+export const sliderEndClick = actions((): ActionTemplate[] => {
+  const g = sliderGeometry.current;
+  if (g.kind === 'none') return [];
+  return [{ Click: { fingerprint: g.fingerprint, point: { x: Math.floor(g.right - 1), y: g.y } } }];
+});
+
 /** Fractions of the rail where drags start and end. */
 const DRAG_STARTS = [0.25, 0.75] as const;
 const DRAG_ENDS = [0.05, 0.4, 0.6, 0.95] as const;

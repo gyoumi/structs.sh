@@ -8,7 +8,7 @@ import * as stepWatch from './stepWatch.ts';
 import {
   BLANK, BROKEN, buffering, busy, COUNTER, COUNTER_LINES, deepFreeze, ended, expectObserve, fetching,
   fetchingThenPlay, finished, HELLO, HELLO_LINES, known, LONG, LONG_LINES, ready, SAME, session, show,
-  spinning, SUM, SUM_LINES, view,
+  spinning, SUM, SUM_LINES, view, waiting,
 } from './stepWatchTestKit.mjs';
 
 // long.c's first n steps; K: as the watch knows them (lines at the indexes shown, null where only loaded).
@@ -100,15 +100,15 @@ describe('observe a buffer as it goes on (rule 4)', () => {
   });
 });
 
-describe('observe a program that reads input in a buffer', () => {
-  it('ends ready with fewer than 30 added, which breaks any other program', () => {
+describe('observe a program that reads input in a buffer (2b.3 rule 2: the session has mayWait true)', () => {
+  it('ends waiting with fewer than 30 added, which breaks a session without mayWait', () => {
     table([
       [ready(SUM, [], -1), 'play', spinning([], -1), buffering(SUM, [], -1, 0), 'just started on a fresh session'],
       [ready(SUM, [], -1), 'play', spinning(SUM_LINES, -1), buffering(SUM, [null, null], -1, 0), '2 steps, then it waits'],
-      [ready(SUM, [], -1), 'play', view(SUM_LINES, -1), ready(SUM, [null, null], -1), 'the whole buffer: 2 steps, waiting for input'],
-      [buffering(SUM, [null, null], -1, 0), 'other', view(SUM_LINES, -1), ready(SUM, [null, null], -1), 'the spinner went at the input'],
-      [buffering(SUM, SUM_LINES, 1, 2), 'other', view(SUM_LINES, 1), ready(SUM, SUM_LINES, 1), 'nothing added: it already waited'],
-      [ready(SUM, SUM_LINES, 1), 'play', view(SUM_LINES, 1), ready(SUM, SUM_LINES, 1), 'a buffer that added nothing'],
+      [ready(SUM, [], -1), 'play', view(SUM_LINES, -1), waiting(SUM, [null, null], -1), 'the whole buffer: 2 steps, waiting for input'],
+      [buffering(SUM, [null, null], -1, 0), 'other', view(SUM_LINES, -1), waiting(SUM, [null, null], -1), 'the spinner went at the input'],
+      [buffering(SUM, SUM_LINES, 1, 2), 'other', view(SUM_LINES, 1), waiting(SUM, SUM_LINES, 1), 'nothing added: it already waited'],
+      [ready(SUM, SUM_LINES, 1), 'play', view(SUM_LINES, 1), waiting(SUM, SUM_LINES, 1), 'a buffer that added nothing'],
       [buffering(COUNTER, known(COUNTER_LINES, 5, 3), 2, 3), 'other', view(COUNTER_LINES.slice(0, 5), 2), BROKEN, 'counter.c reads no input: the buffer stopped early'],
     ]);
   });
@@ -320,9 +320,9 @@ describe('observe stepThenPlay at the latest step (rule 7)', () => {
     table([
       [ready(HELLO, HELLO_LINES, 1), 'stepThenPlay', ended(HELLO_LINES), finished(HELLO, HELLO_LINES, 1), 'hello.c ended: nothing added'],
       [fetchingThenPlay(HELLO, HELLO_LINES, 1), 'other', ended(HELLO_LINES), finished(HELLO, HELLO_LINES, 1), 'hello.c ended while fetching'],
-      [fetchingThenPlay(SUM, SUM_LINES, 1), 'other', view(SUM_LINES, 1), ready(SUM, SUM_LINES, 1), 'no step at the input: already ready'],
+      [fetchingThenPlay(SUM, SUM_LINES, 1), 'other', view(SUM_LINES, 1), waiting(SUM, SUM_LINES, 1), 'no step at the input, forward enabled: waiting (mayWait true)'],
       [fetchingThenPlay(SUM, SUM_LINES, 1), 'other', spinning(SUM_LINES, 1), buffering(SUM, SUM_LINES, 1, 2), 'no step at the input: a buffer from 2'],
-      [ready(SUM, SUM_LINES, 1), 'stepThenPlay', view(SUM_LINES, 1), ready(SUM, SUM_LINES, 1), 'no step and no buffer at the input'],
+      [ready(SUM, SUM_LINES, 1), 'stepThenPlay', view(SUM_LINES, 1), waiting(SUM, SUM_LINES, 1), 'no step and no buffer at the input: waiting (mayWait true)'],
     ]);
   });
   it('breaks on a wrong line, no buffer or a step that did nothing', () => {
@@ -407,7 +407,8 @@ describe('observe a whole walk through long.c', () => {
 });
 
 describe('mergeRuns with steps loaded but not shown (line null)', () => {
-  const run = (lines, ended = false) => ({ lines, ended });
+  // A run's stop: null, 'ended' or 'waiting' (2b.3).
+  const run = (lines, stop = null) => ({ lines, stop });
   const merge = (known, seen) => mergeRuns(deepFreeze(known), deepFreeze(seen));
   const call = (known, seen) => `mergeRuns(${show(known)}, ${show(seen)})`;
   it('fills holes from the other run, both ways round', () => {
@@ -416,23 +417,31 @@ describe('mergeRuns with steps loaded but not shown (line null)', () => {
       [run([2, 3]), run([null, null, 4]), run([2, 3, 4]), 'the holes in the seen run are filled'],
       [run([null, 3, null]), run([2, null, 4, 5]), run([2, 3, 4, 5]), 'holes in both, at different steps'],
       [run([null, null]), run([null, 5]), run([null, 5]), 'a hole in both stays a hole'],
-      [run([2, null, 4], true), run([null, 3, null]), run([2, 3, 4], true), 'the end is kept'],
-      [run([2, null]), run([null, 3], true), run([2, 3], true), 'the end is learned'],
-    ]) assert.deepEqual(merge(known, seen), expected, `${call(known, seen)} should be ${show(expected)} because ${why}`);
+      [run([2, null, 4], 'ended'), run([null, 3, null]), run([2, 3, 4], 'ended'), 'the end is kept'],
+      [run([2, null]), run([null, 3], 'ended'), run([2, 3], 'ended'), 'the end is learned'],
+      [run([2, null], 'waiting'), run([null, 3]), run([2, 3], 'waiting'), 'the wait is kept'],
+    ]) {
+      const actual = merge(known, seen);
+      assert.deepEqual(actual, expected, `${call(known, seen)} should be ${show(expected)} because ${why}; got ${show(actual)}`);
+    }
   });
   it('is null when known lines differ or a run goes past an end', () => {
     for (const [known, seen, why] of [
       [run([2, null, 4]), run([2, 3, 5]), 'step 2 was 4, now 5'],
       [run([null, 3]), run([2, 4]), 'step 1 was 3, now 4'],
-      [run([null, null], true), run([2, 3, 4]), 'past the known end'],
-      [run([2, null, 4]), run([null, null], true), 'ended before a step seen earlier'],
-    ]) assert.equal(merge(known, seen), null, `${call(known, seen)} should be null because ${why}`);
+      [run([null, null], 'ended'), run([2, 3, 4]), 'past the known end'],
+      [run([2, null, 4]), run([null, null], 'ended'), 'ended before a step seen earlier'],
+      [run([null, null], 'waiting'), run([2, 3, 4]), 'past a known wait'],
+    ]) {
+      const actual = merge(known, seen);
+      assert.equal(actual, null, `${call(known, seen)} should be null because ${why}; got ${show(actual)}`);
+    }
   });
   it('returns the known run itself when nothing changes, else a new run', () => {
     for (const [known, seen, why] of [
       [run([2, 3, 4]), run([2, null]), 'a shorter run with a hole'],
       [run([2, null]), run([null, null]), 'holes where the known run has holes'],
-      [run([2, 3], true), run([2, 3]), 'the same run, not ended yet'],
+      [run([2, 3], 'ended'), run([2, 3]), 'the same run, not ended yet'],
       [run([]), run([]), 'nothing at all'],
     ]) {
       const k = deepFreeze(known);

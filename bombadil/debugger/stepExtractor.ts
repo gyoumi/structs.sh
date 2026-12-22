@@ -1,8 +1,12 @@
 // Bombadil extractor for stepping, playing and moving the slider through a
-// debugger session (2b.1, 2b.2): runs stepWatch.ts's observe once per state,
-// fed by the compile watch sessionCell has just updated and by the last
-// action. Its module state resets on reload, as the page's session does.
+// debugger session (2b.1, 2b.2) and typing into its console (2b.3): runs
+// stepWatch.ts's observe once per state, fed by the compile watch sessionCell
+// has just updated, by the last action and by the console
+// (consoleExtractor.ts), whose model it also returns, as whether the program
+// may wait for input links the two. Its module state resets on reload, as
+// the page's session does.
 import { extract, type Action, type State } from '@antithesishq/bombadil/browser';
+import { consoleAfterStep, consoleBeforeStep, type ConsoleModel } from './consoleExtractor.ts';
 import { compiledSession, DEBUGGER_SELECTORS, readDebugger } from './debuggerExtractor.ts';
 import { CUSTOM_ACTIONS, customActionOf, SLIDER_INPUT, textHash } from './editorExtractor.ts';
 import { jumpFromKey, jumpsFromPointer } from './sliderJumps.ts';
@@ -86,13 +90,18 @@ function readVariables(doc: Document): string[] | null {
 
 const lineCountOf = (text: string): number => text.split('\n').length;
 
-/** The started session from the compile watch, with its compiled source's hash. */
-function sessionOf(): { session: StepSession; source: string | null } {
-  const { watch, text } = compiledSession();
-  if (watch.status !== 'started') return { session: null, source: null };
-  const { name } = watch.program;
-  const program = { name, lineCount: lineCountOf(text), readsInput: READS_INPUT.test(text) };
-  return { session: { requestId: watch.requestId, program }, source: textHash(text) };
+/**
+ * The started session from the compile watch, with its compiled source's
+ * hash, after the console has taken this state's typing (which decides
+ * whether the program may wait), and the timeline action the console made.
+ */
+function sessionOf(state: State): { session: StepSession; source: string | null; consoleAction: StepAction | null } {
+  const { watch, text, otherFileOpened } = compiledSession();
+  const readsInput = READS_INPUT.test(text);
+  const { action, mayWait } = consoleBeforeStep(state, watch, readsInput, otherFileOpened);
+  if (watch.status !== 'started') return { session: null, source: null, consoleAction: action };
+  const program = { name: watch.program.name, lineCount: lineCountOf(text), readsInput };
+  return { session: { requestId: watch.requestId, program, mayWait }, source: textHash(text), consoleAction: action };
 }
 
 /** A type with mutable arrays, as extract's JSON type needs. The values are never mutated. */
@@ -110,6 +119,7 @@ export type StepModel = {
   moment: StepWatch['status'] | null;
   /** The hash of the source the session runs, or null without a session. */
   source: string | null;
+  console: Writable<ConsoleModel>;
 };
 
 /** What the timeline shows, or null while the debugger is not on the page. */
@@ -145,7 +155,12 @@ let shownBefore = -1;
 let sessionBefore: StepSession = null;
 
 /** The watch after this state, observing first the buffer moment playThenMove recorded, if it was the last action. */
-function nextWatch(state: State, page: StepPage, session: StepSession): { action: StepAction; moment: StepWatch['status'] | null } {
+function nextWatch(
+  state: State,
+  page: StepPage,
+  session: StepSession,
+  consoleAction: StepAction | null,
+): { action: StepAction; moment: StepWatch['status'] | null } {
   const moment = customActionOf(state.lastAction)?.name === CUSTOM_ACTIONS.playThenMove ? bufferMoment : null;
   bufferMoment = null;
   if (moment !== null) {
@@ -155,21 +170,33 @@ function nextWatch(state: State, page: StepPage, session: StepSession): { action
     stepWatch = observe(stepWatch, session, moment.action, page);
     return { action: moment.action, moment: between };
   }
-  const action = stepActionOf(state.lastAction, state.document, page.max, shownBefore);
+  const action = consoleAction ?? stepActionOf(state.lastAction, state.document, page.max, shownBefore);
   stepWatch = observe(stepWatch, session, action, page);
   return { action, moment: null };
 }
 
 function nextStepModel(state: State): StepModel {
-  const { session, source } = sessionOf();
+  const { session, source, consoleAction } = sessionOf(state);
   const page = readStepPage(state.document);
+  let action: StepAction = 'other';
+  let moment: StepWatch['status'] | null = null;
   // While the page is loading there is nothing to compare; a reload has reset the watch anyway.
-  if (page === null) return { watch: stepWatch as Writable<StepWatch>, action: 'other', moment: null, source };
-  const { action, moment } = nextWatch(state, page, session);
-  shownBefore = page.index;
-  sessionBefore = session;
-  return { watch: stepWatch as Writable<StepWatch>, action: action as Writable<StepAction>, moment, source };
+  if (page !== null) {
+    ({ action, moment } = nextWatch(state, page, session, consoleAction));
+    shownBefore = page.index;
+    sessionBefore = session;
+  }
+  const debuggerPage = readDebugger(state.document);
+  const consoleLines = debuggerPage.kind === 'present' ? debuggerPage.consoleLines : [];
+  const consoleModel = consoleAfterStep(compiledSession().watch, stepWatch, consoleLines);
+  return {
+    watch: stepWatch as Writable<StepWatch>,
+    action: action as Writable<StepAction>,
+    moment,
+    source,
+    console: consoleModel as Writable<ConsoleModel>,
+  };
 }
 
-/** The step watch, the last timeline action and the session's source. Registered after sessionCell, which it reads. */
+/** The step watch, the last timeline action, the session's source and the console model. Registered after sessionCell, which it reads. */
 export const stepCell = extract((state): StepModel => nextStepModel(state));

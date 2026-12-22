@@ -2,7 +2,7 @@
 // status and console text, and the predicates debuggerProperties.ts asserts.
 // They run in Node too, so they are unit tested there.
 import type { CompileWatch, Program } from './compileWatch.ts';
-import { endLineOf } from './stepWatch.ts';
+import { endLineOf, STOPPED_LINE } from './stepWatch.ts';
 
 export type CompilerLoad =
   | { kind: 'quiet' }
@@ -22,6 +22,9 @@ export function parseCompilerLoad(statusText: string | null): CompilerLoad {
 
 // The console prompt is `structs.sh/<path> % `, followed by the command.
 const SESSION_COMMAND = /^structs\.sh\/.*? % gcc -g (.+) -o a$/;
+
+/** Whether a console line is a `<prompt> % gcc -g NAME -o a` command. */
+export const isSessionCommand = (line: string): boolean => SESSION_COMMAND.test(line);
 
 /** File names from console lines that are a `<prompt> % gcc -g NAME -o a` command, in order. */
 export function parseSessionCommands(consoleLines: readonly string[]): string[] {
@@ -117,16 +120,25 @@ export function areControlsConsistent(page: DebuggerSnapshot): boolean {
   return true;
 }
 
-/** While compiling, the session is cleared and the console is empty: any text is a stale or unrecognised result. */
+/**
+ * While compiling, the session is cleared and the console is empty: any text
+ * is a stale or unrecognised result. A compile cancelled by Ctrl+C leaves the
+ * page so for as long as it lasts.
+ */
 export function isCompilingPageReset(watch: CompileWatch, page: DebuggerSnapshot): boolean {
-  if (watch.status !== 'compiling' || page.kind === 'absent') return true;
+  if ((watch.status !== 'compiling' && watch.status !== 'cancelled') || page.kind === 'absent') return true;
   return isSessionCleared(page) && page.consoleLines.length === 0;
 }
 
-/** A session is on: Play is enabled, or its program was stepped to an end the console reports. One without steps never ran. */
+/**
+ * A session is on: Play is enabled, its program was stepped to an end the
+ * console reports (one without steps never ran), or Ctrl+C stopped it, even
+ * before any step.
+ */
 const isSessionOn = (page: PresentSnapshot): boolean =>
   !page.playDisabled ||
-  (page.timelineMax >= 0 && page.consoleLines.some((line) => endLineOf(line) !== null));
+  (page.timelineMax >= 0 && page.consoleLines.some((line) => endLineOf(line) !== null)) ||
+  page.consoleLines.includes(STOPPED_LINE);
 
 /**
  * A settled compile went the way its program should: a session starts, or
@@ -138,6 +150,8 @@ export function isOutcomeExpected(watch: CompileWatch, page: DebuggerSnapshot): 
   switch (watch.status) {
     case 'idle':
     case 'compiling':
+    // isCompilingPageReset judges a cancelled compile's page.
+    case 'cancelled':
       return true;
     case 'started':
       return (
