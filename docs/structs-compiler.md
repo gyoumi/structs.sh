@@ -217,11 +217,13 @@ its tree alive between operations.
   limit, the tree is as it was before the call, and the session still works.
   The steps up to that point are returned.
 - Each call records on its own: `call` runs synchronously and gives the
-  recording back whole. Nothing carries over between calls but the heap and the
-  root.
+  recording back whole. Nothing carries over between calls but the program's
+  memory (its heap and globals) and the root, and a call that doesn't return
+  puts back both. Two sessions given the same wasm and the same calls behave
+  the same, addresses included.
 
 **`bst.c`** (`binary-search-tree-visualiser/c/bst.c`) has all seven operations,
-labelled as the page's narration names them:
+in this order and labelled as the page's narration names them:
 
 | Function | Label | Argument |
 |---|---|---|
@@ -278,7 +280,8 @@ labelled as the page's narration names them:
   - A read belongs to the statement that made it. In
     `return 1 + count(n->left) + count(n->right);`, the read of `n->right`
     comes after the first call returns, and is still on that line's step in
-    that call.
+    that call. A loop on one line is one step, so that step has the reads of
+    every pass.
   - Reads count towards the recording's size limit. Nothing else in a recording
     changes.
   - This gives traversal and comparison highlights
@@ -414,6 +417,13 @@ shared parts:
 **Fix before step 3:** after a recursive `insert` returns, the debugger also
 stops on `} else {`, which GDB doesn't do (`e2e/known-failures/wasm.json`). The
 compiled BST page would highlight that line too.
+
+**Before running C a user wrote in a session** (such as "Edit algorithm"): a loop
+on one line whose condition isn't constant, such as `while (a == 1) i++;`,
+reports no statements as it repeats, so neither the statement limit nor the time
+limit stops it. The debugger has this too, but it runs programs in a worker that
+the page stops after a while. A session runs on the page itself and would freeze
+it.
 
 **For step 3:** the page's recordings of `delete` count the `// DOD{...}` line, so
 its later lines move up by one and need re-recording.
