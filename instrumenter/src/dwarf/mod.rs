@@ -12,8 +12,8 @@ use std::ops::Range;
 use gimli::{EndianSlice, LittleEndian, UnitOffset};
 use walrus::Module;
 
-pub(crate) use debug_section::debug_section_json;
-use types::Type;
+pub(crate) use debug_section::{debug_section_json, json_string};
+pub(crate) use types::Type;
 
 type Dwarf<'a> = gimli::Dwarf<EndianSlice<'a, LittleEndian>>;
 type Unit<'a> = gimli::Unit<EndianSlice<'a, LittleEndian>>;

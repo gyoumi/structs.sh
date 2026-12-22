@@ -10,6 +10,12 @@ It also writes a `structs.debug` section describing each statement's line,
 the variables in scope there and where they live, and their types, named the
 way C writes a type on its own, such as `int [3]` or `struct node *`
 (`src/dwarf/`).
+It takes the program's C source too, and turns its `//@structs` annotations
+into a `structs.visual` section: the tree's struct and fields, the root
+variable, and each operation's function, with its definition's text and the
+source line of each of its lines (`src/visual/`). A source without
+annotations gets no section, and an annotation that can't be used fails with
+`line N: ...`. `client/src/Services/debugger/wasm/visualSection.ts` reads it.
 `client/src/Services/debugger/wasm/recording.ts` turns the calls into the
 steps a user sees, and `variables.ts` next to it reads each step's
 variables from memory. `src/lib.rs` has the details.

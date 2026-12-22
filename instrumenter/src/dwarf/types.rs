@@ -54,7 +54,7 @@ pub(crate) struct Field {
 pub(super) const POINTER_SIZE: u64 = 4;
 
 impl Type {
-    pub(super) fn name(&self) -> &str {
+    pub(crate) fn name(&self) -> &str {
         match self {
             Type::Int { name, .. }
             | Type::Float { name, .. }
