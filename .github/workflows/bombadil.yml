@@ -129,7 +129,7 @@ jobs:
           - topic: linked-lists
             spec: bombadil/specs/visualiser-linked-lists.ts
           - topic: binary-search-trees
-            spec: bombadil/specs/visualiser-shell.ts
+            spec: bombadil/specs/visualiser-bst.ts
           - topic: avl-trees
             spec: bombadil/specs/visualiser-shell.ts
           - topic: sorting-algorithms

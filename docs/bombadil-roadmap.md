@@ -139,7 +139,7 @@ Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
       leaves the rendered list unchanged; empty-list operations never throw.
     - Wire `linked-lists` in `.github/workflows/bombadil.yml` to run
       `bombadil/specs/visualiser-linked-lists.ts`.
-  - **1b.2. Sorting (`append`, `delete`, `bubble`, `insertion`, `selection`, `merge`, `quick`).**
+  - **1b.2. Sorting (`append`, `delete`, `bubble`, `insertion`, `selection`, `merge`, `quick`). (Done in #183.)**
     - Dedicated spec (`bombadil/specs/visualiser-sorting.ts`): every sort
       preserves the multiset of bar values and ends sorted; completed sorts
       clear `i`/`j` pointers and merge's second row; adding/removing values
@@ -147,12 +147,24 @@ Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
     - Wire `sorting-algorithms` in `.github/workflows/bombadil.yml` to run
       `bombadil/specs/visualiser-sorting.ts`.
 - **1c. BST and AVL domain properties.**
-  - **BST** (`insert`, `delete`, `rotateLeft`, `rotateRight`, traversals):
-    when settled, rendered tree satisfies BST ordering, every edge connects two
-    existing nodes, and node bounding boxes do not overlap.
-  - **AVL** (`insert`, `delete`, traversals): all BST properties plus every
-    node's balance factor stays in `[-1, 0, 1]` after every settled insert or
-    delete sequence.
+  ```
+  1c.1 BST ──► 1c.2 AVL
+  ```
+  - **1c.1. BST (`insert`, `delete`, `rotateLeft`, `rotateRight`, traversals).**
+    - Shared tree checks/extractor/actions (`bombadil/visualiser/treeChecks.ts`,
+      `treeExtractor.ts`, `treeActions.ts`, `treeProperties.ts`) and dedicated
+      spec (`bombadil/specs/visualiser-bst.ts`): when settled, every edge
+      connects two existing nodes, node bounding boxes do not overlap, the
+      rendered graph forms a single valid binary tree satisfying strict BST
+      ordering, and traversals/rotations preserve the set of node values.
+    - Wire `binary-search-trees` in `.github/workflows/bombadil.yml` to run
+      `bombadil/specs/visualiser-bst.ts`.
+  - **1c.2. AVL (`insert`, `delete`, traversals).**
+    - Dedicated spec (`bombadil/specs/visualiser-avl.ts`) reusing the shared
+      tree layer: all BST properties plus every node's balance factor stays in
+      `[-1, 0, 1]` after every settled insert or delete sequence.
+    - Wire `avl-trees` in `.github/workflows/bombadil.yml` to run
+      `bombadil/specs/visualiser-avl.ts`.
 - **1d. Hash tables (`crumbs.wasm`), phone viewport and `?engine=wasm`.**
   - **Hash tables** (`insert`, `search`, `delete`): always 11 rendered buckets;
     every occupied key is reachable by linear probing from `key % 11` with no
@@ -260,3 +272,17 @@ wedged workers, deadlocked controls, or broken SVGs.
 **Done when** all seven Crumbs templates plus reload and error states pass
 Bombadil runs on desktop and phone, and `.github/workflows/bombadil.yml` covers
 visualiser, debugger, and crumbs end-to-end.
+
+---
+
+## Bugs discovered by Bombadil (deferred until coverage is complete)
+
+Fix these in a dedicated follow-up phase after Bombadil coverage finishes. Each
+fix must include before/after verification videos proving reproduction and fix,
+and remove any temporary action-generator workaround added below.
+
+- **B1. In-flight `createTree`/`load` fade-in resurrects hidden edges/nodes.**
+  - **Found by:** `bstSettledTreeValid` (`1c.1`, 2/3 live runs on `/visualiser/binary-search-trees` and `/-1-2-3`).
+  - **Repro:** Click `New binary search tree` (or load a tree), then within 400ms run `Rotate right`/`Rotate left`/`Delete` on a node with a child and skip/finish playback before the 400ms fade ends. A permanent `opacity: 1` stub edge (`DEFAULT_STUB_X = 32`, `lineDiffY = 75`) reappears pointing at empty space.
+  - **Root cause:** `VisualiserController.doOperation` calls `this.finish()` on `currentTimeline` only, not element-owned `svg.js` timelines from `BSTCreateAnimationProducer.createTree` / `load` / `addBlock` (unlike `session.retheme`, which calls `finishDrawing(this.target)` first). Also affects linked lists, AVL, and sorting (`Add values` → immediate sort).
+  - **Temporary gate:** `bombadil/visualiser/treeActions.ts` waits while `drawingSelfAnimatingCell.current` is true (`bstSettledTreeValid` itself stays strict). Remove that gate when fixing B1.
