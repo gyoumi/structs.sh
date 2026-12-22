@@ -1,0 +1,145 @@
+// Reads the debugger's file manager from the page (2c.1): the tree pane's
+// rows with their paths and rectangles, the toolbar buttons, the dialog open
+// and the stored file system. Stateless; filesExtractor.ts keeps the model.
+import type { ShownDialog, ShownRow } from './filesChecks.ts';
+import type { Path } from './filesWatch.ts';
+
+export const FILES_SELECTORS = {
+  tree: '.Onboarding-rootContent',
+  createFile: '.Onboarding-fileButton',
+  createFolder: '.Onboarding-folderButton',
+  delete: '.Onboarding-deleteButton',
+  dialog: '[role="dialog"]',
+  nameField: '#name',
+} as const;
+
+/** localStorage keys the spec writes: its tree was written once, and the filler that fills storage. */
+export const SEEDED_KEY = 'bombadilFilesSeeded';
+export const FILLER_KEY = 'bombadilFiller';
+
+export const DIALOG_TITLES = {
+  file: 'Create New File',
+  folder: 'Create New Folder',
+  delete: 'Are you sure you want to delete this file?',
+} as const;
+
+export type Rect = { left: number; top: number; right: number; bottom: number };
+
+export const rectOf = (el: Element): Rect => {
+  const { left, top, right, bottom } = el.getBoundingClientRect();
+  return { left, top, right, bottom };
+};
+
+export const isInside = (point: { x: number; y: number }, rect: Rect): boolean =>
+  point.x >= rect.left && point.x < rect.right && point.y >= rect.top && point.y < rect.bottom;
+
+/** A row as shown, with the path its place in the tree gives, its rectangle and whether its label can be clicked now. */
+export type TreeRow = ShownRow & { path: Path; rect: Rect; clickable: boolean };
+
+const isTransparent = (color: string): boolean => color === 'transparent' || /^rgba\(.*,\s*0\)$/.test(color);
+
+/** The background the row's own emotion class gives it, without `:hover`. */
+function baseBackground(doc: Document, row: Element): string {
+  const selectors = new Set(Array.from(row.classList, (c) => `.${c}`));
+  for (const sheet of Array.from(doc.styleSheets)) {
+    let rules: CSSRuleList;
+    try {
+      rules = sheet.cssRules;
+    } catch {
+      continue;
+    }
+    for (const rule of Array.from(rules)) {
+      if (rule instanceof CSSStyleRule && selectors.has(rule.selectorText) && rule.style.backgroundColor) {
+        return rule.style.backgroundColor;
+      }
+    }
+  }
+  return 'transparent';
+}
+
+/**
+ * Whether the row is highlighted as the open file. Hovering colours a row the
+ * same way and Bombadil's mouse stays where it clicked, so a hovered row is
+ * judged by its class's own background.
+ */
+function isHighlighted(doc: Document, win: Window, row: Element): boolean {
+  const color = row.matches(':hover') ? baseBackground(doc, row) : win.getComputedStyle(row).backgroundColor;
+  return !isTransparent(color);
+}
+
+/** The row's path: the names of the folders around it. A folder's row sits in a box with its children's box. */
+function pathOf(pane: Element, row: Element, kind: ShownRow['kind']): Path {
+  const names = [row.querySelector('p')?.textContent ?? ''];
+  let self: Element | null = kind === 'folder' ? row.parentElement : row;
+  while (self && self.parentElement !== pane) {
+    const folder: Element | null | undefined = self.parentElement?.parentElement;
+    if (!folder) break;
+    names.unshift(folder.firstElementChild?.querySelector('p')?.textContent ?? '');
+    self = folder;
+  }
+  return names.join('/');
+}
+
+/** Whether the label's centre is on screen and not covered (rows scrolled out of the pane are not). */
+function isClickable(doc: Document, label: Element): boolean {
+  const { left, top, width, height } = label.getBoundingClientRect();
+  if (width <= 0 || height <= 0) return false;
+  const hit = doc.elementFromPoint(left + width / 2, top + height / 2);
+  return hit !== null && (hit === label || label.contains(hit));
+}
+
+/** Each row's label, top to bottom: rows of collapsed folders' children are not rendered. */
+export const rowLabels = (pane: Element): Element[] => Array.from(pane.querySelectorAll('p'));
+
+/** The rows shown, top to bottom, or null while the tree pane is not on the page. */
+export function readRows(doc: Document, win: Window): TreeRow[] | null {
+  const pane = doc.querySelector(FILES_SELECTORS.tree);
+  if (!pane) return null;
+  return rowLabels(pane).map((label): TreeRow | null => {
+    const row = label.parentElement;
+    if (!row) return null;
+    const kind = row.querySelector('[data-testid="InsertDriveFileIcon"]') ? 'file' : 'folder';
+    const margin = parseFloat(win.getComputedStyle(row).marginLeft) || 0;
+    const depth = Math.round(kind === 'folder' ? margin / 12 : (margin - 10) / 12);
+    return {
+      name: label.textContent ?? '',
+      kind,
+      depth,
+      open: isHighlighted(doc, win, row),
+      path: pathOf(pane, row, kind),
+      rect: rectOf(row),
+      clickable: isClickable(doc, label),
+    };
+  }).filter((row): row is TreeRow => row !== null);
+}
+
+/** The last dialog in the page (a closing one fades for about 205ms), or null. */
+export const dialogOf = (doc: Document): Element | null => Array.from(doc.querySelectorAll(FILES_SELECTORS.dialog)).at(-1) ?? null;
+
+/** The dialog's button with this label, or null. */
+export const dialogButton = (dialog: Element, label: string): HTMLButtonElement | null =>
+  Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent?.trim() === label) ?? null;
+
+/** The dialog shown, as filesChecks.ts compares it. */
+export function readDialog(doc: Document): ShownDialog {
+  const dialog = dialogOf(doc);
+  if (!dialog) return { status: 'none' };
+  const title = dialog.querySelector('h2')?.textContent?.trim() ?? '';
+  if (title === DIALOG_TITLES.delete) return { status: 'delete' };
+  if (title !== DIALOG_TITLES.file && title !== DIALOG_TITLES.folder) return { status: 'unknown', title };
+  const name = dialog.querySelector<HTMLInputElement>(FILES_SELECTORS.nameField)?.value ?? '';
+  const confirmDisabled = dialogButton(dialog, 'Create')?.disabled ?? true;
+  return { status: 'create', what: title === DIALOG_TITLES.file ? 'file' : 'folder', name, confirmDisabled };
+}
+
+export const isNameFocused = (doc: Document): boolean => doc.activeElement?.matches(FILES_SELECTORS.nameField) ?? false;
+
+/** The stored `fileSystem` value parsed, `undefined` when missing, or a problem when it is not JSON. */
+export function readStored(win: Window): { value: unknown } | { problem: string } {
+  try {
+    const raw = win.localStorage.getItem('fileSystem');
+    return { value: raw === null ? undefined : JSON.parse(raw) };
+  } catch (error) {
+    return { problem: `fileSystem: expected JSON, got an error: ${String(error)}` };
+  }
+}

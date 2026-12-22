@@ -325,7 +325,7 @@ both before fuzzing deeper debugger workflows.
       (`endReported`); steps loaded by a buffer show the same lines in every
       session of the same source (`sameProgramSameSteps`).
     - Run it as a fourth entry in the `bombadil-debugger` matrix.
-  - **2b.3. Console input and recompiling while a program waits.**
+  - **2b.3. Console input and recompiling while a program waits. (Done in #195.)**
     - A new spec (`bombadil/specs/debugger-console.ts`) skips the tour, seeds
       the file system and opens every folder, then mostly compiles the two
       programs that read stdin (`sum_input.c`, `list_length_recursive.c`),
@@ -380,13 +380,68 @@ both before fuzzing deeper debugger workflows.
       and reads no stack data, so only `noUncaughtExceptions` with the
       Inspect tab open applies to it until it does.
     - Run it as a fifth entry in the `bombadil-debugger` matrix.
-- **2c. `FileManager`, `Configuration` annotations and `VisualizerMain` SVG.**
-  - Exercise file/folder create, rename, switch, and delete in `LocalStorageFS`
-    (including full-storage fallback), `Configure`/`Inspect` tabs, Linked List
-    and Tree role/stack annotations, and pointer-heavy C programs.
-  - Properties: `FileManager` never corrupts `localStorage` or leaves a broken
-    active file; `VisualizerMain` SVG never renders `NaN` coordinates or
-    dangling edges under any annotation combo.
+- **2c. Files, console shell, `Configuration` annotations and `VisualizerMain` SVG.**
+  ```
+  2c.1 File manager & full storage ──► 2c.2 Console shell commands ──► 2c.3 Configure annotations ──► 2c.4 List & tree drawing
+  ```
+  There is no rename in the client, so none is tested.
+  - **2c.1. The file manager and full storage.**
+    - A new spec (`bombadil/specs/debugger-files.ts`) skips the tour, writes
+      its own small tree once (`root` > `work` with `hello.c` and
+      `counter.c`, `lists` with `linked_list.c`, `empty`, and a second
+      `hello.c` holding another program) and opens the root folder. Files
+      sharing a name are opened one after the other often, as each must show
+      its own text. It then clicks folder rows (expanding selects the folder
+      Create uses, collapsing forgets the folders inside) and file rows,
+      creates files and folders and deletes the open file or, with no file
+      open since load, the selected folder (`bombadil/debugger/filesActions.ts`).
+      Names are typed one or two pieces at a time: plain names, names used in
+      other folders, duplicates (refused with an alert, which Bombadil
+      closes), spaces inside and around, unicode, dots, upper case, `<b>x`,
+      blanks (Create stays disabled) and Backspace (`filesNames.ts`). Dialogs
+      are closed by Cancel, Escape or a click outside, and Create is also
+      double-clicked. It writes known programs into the open file and
+      compiles them, reloads, toggles the theme, and fills `localStorage` to
+      the last character and frees it with work in between, also reloading
+      while full (`filesCustom.ts`). At most about 9 rows stay visible, so
+      every row can be clicked.
+    - A pure model (`bombadil/debugger/filesWatch.ts`) holds the tree, the
+      expanded folders, the selection (`nothing`, `folder`, `file`, and
+      `fileDeleted` and `folderDeleted` for B14) and the dialog; checks
+      (`filesChecks.ts`) read the stored `fileSystem` into a tree (every
+      `name`, `path`, `parentPath`, `data` and `children` must agree) and
+      name the first difference between the model and the stored tree, the
+      rows shown or the dialog shown. `filesExtractor.ts` turns each action
+      into events by where it clicked in the state before (two folders can
+      hold the same name). Two more reducers follow what storage holds while
+      full (`filesStorage.ts`) and the last Compile (`filesCompile.ts`): a save
+      fits only when it is no longer than what is stored, and writing a
+      program over a file saves it emptied first (Ace sends a removal, then
+      the insertion).
+    - Properties (`bombadil/debugger/filesProperties.ts`): the rows shown are
+      the model's, in order, with their depth, kind and highlighted open file
+      (`treeShown`; the row under Bombadil's mouse is judged by its class's own
+      background, as hovering colours rows the same way); the stored tree
+      reads cleanly and is the model's, or while full exactly the last one
+      stored (`treeStored`); Ace shows the open file's text, and nothing with
+      no file open (`openFileShown`); the dialog open is shown with the name
+      typed and Create disabled exactly while it is blank, and a closed one
+      is gone within 2s (`dialogShown`); a reload brings back the tree stored
+      before it (`filesSurviveReload`); Compile on a file holding a valid
+      program prints its `gcc` line, naming that file, within 30s unless another Compile, file
+      click, delete or reload came first (`fileCompiles`). The compile and
+      engine defaults still apply.
+    - Gates in the generator only: B14, B16, B17 and B18. `fileCompiles` expects
+      nothing of a file named `.` or `..` (B21).
+    - Run it as a sixth entry in the `bombadil-debugger` matrix.
+  - **2c.2. Console shell commands.** `ls`, `mkdir`, `touch`, `rm`, `cd` and
+    the other commands the console understands at the prompt, checked against
+    the same file model and stored tree.
+  - **2c.3. `Configure` annotations.** Linked List and Tree role and stack
+    annotations on pointer-heavy C programs, and the `Configure`/`Inspect`
+    tabs.
+  - **2c.4. The list and tree drawing (`VisualizerMain`).** Its SVG never
+    renders `NaN` coordinates or dangling edges under any annotation combo.
 
 **Done when** `/debugger` passes sustained Bombadil runs across valid C, syntax
 errors, stdin, file operations, annotations, and timeline scrubbing with no
