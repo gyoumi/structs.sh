@@ -7,7 +7,12 @@ const INSTRUMENTER_URL = new URL('./generated/instrumenter.wasm', import.meta.ur
 type InstrumenterExports = {
   memory: WebAssembly.Memory;
   alloc: (length: number) => number;
-  instrument: (pointer: number, length: number) => number;
+  instrument: (
+    wasmPointer: number,
+    wasmLength: number,
+    sourcePointer: number,
+    sourceLength: number
+  ) => number;
   result_ptr: () => number;
   result_len: () => number;
   free_result: () => void;
@@ -41,12 +46,18 @@ export const loadInstrumenter = () => {
 };
 
 export const instrumentProgram = async (
-  wasm: Uint8Array<ArrayBuffer>
+  wasm: Uint8Array<ArrayBuffer>,
+  source: string
 ): Promise<Uint8Array<ArrayBuffer>> => {
   const instrumenter = await loadInstrumenter();
-  const input = instrumenter.alloc(wasm.length);
-  new Uint8Array(instrumenter.memory.buffer, input, wasm.length).set(wasm);
-  const status = instrumenter.instrument(input, wasm.length);
+  const sourceBytes = new TextEncoder().encode(source);
+  const wasmInput = instrumenter.alloc(wasm.length);
+  const sourceInput = instrumenter.alloc(sourceBytes.length);
+  // Copy after both allocs: the second may have grown memory.
+  const { buffer } = instrumenter.memory;
+  new Uint8Array(buffer, wasmInput, wasm.length).set(wasm);
+  new Uint8Array(buffer, sourceInput, sourceBytes.length).set(sourceBytes);
+  const status = instrumenter.instrument(wasmInput, wasm.length, sourceInput, sourceBytes.length);
   // Read after the call: the instrumenter's memory may have grown.
   const output = new Uint8Array(
     instrumenter.memory.buffer,
@@ -67,7 +78,7 @@ export const compileAndInstrument = async (
   const compiled = await compileC(fileName, source);
   if (!compiled.ok) return compiled;
   try {
-    return { ok: true, wasm: await instrumentProgram(compiled.wasm) };
+    return { ok: true, wasm: await instrumentProgram(compiled.wasm, source) };
   } catch (error) {
     return { ok: false, errors: error instanceof Error ? error.message : String(error) };
   }

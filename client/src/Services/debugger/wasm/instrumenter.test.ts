@@ -53,7 +53,7 @@ describe('instrumentProgram', () => {
     const notWasm = new TextEncoder().encode('int main(void) { return 0; }');
 
     await expect(
-      instrumentProgram(notWasm),
+      instrumentProgram(notWasm, ''),
       'instrumentProgram(C source text as bytes): how it settles'
     ).rejects.toThrow(/instrument/i);
   });

@@ -13,12 +13,19 @@ pub extern "C" fn alloc(len: usize) -> *mut u8 {
 }
 
 /// # Safety
-/// `pointer` and `len` must come from one `alloc` call, filled by the
-/// caller. The input is freed here.
+/// Each pointer and length must come from one `alloc` call, filled by the
+/// caller. Both inputs are freed here.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn instrument(pointer: *mut u8, len: usize) -> u32 {
-    let input = unsafe { Vec::from_raw_parts(pointer, len, len) };
-    let (status, output) = match super::instrument(&input) {
+pub unsafe extern "C" fn instrument(
+    wasm_pointer: *mut u8,
+    wasm_len: usize,
+    source_pointer: *mut u8,
+    source_len: usize,
+) -> u32 {
+    let wasm = unsafe { Vec::from_raw_parts(wasm_pointer, wasm_len, wasm_len) };
+    let source = unsafe { Vec::from_raw_parts(source_pointer, source_len, source_len) };
+    let source = String::from_utf8_lossy(&source);
+    let (status, output) = match super::instrument(&wasm, &source) {
         Ok(module) => (0, module),
         Err(message) => (1, message.into_bytes()),
     };
