@@ -264,7 +264,7 @@ both before fuzzing deeper debugger workflows.
   2b.1 Stepping forward and back ──► 2b.2 Play/pause, buffer & slider ──► 2b.3 Console input & recompiling while waiting
   ```
   GDB-exact line parity remains owned by Playwright (`e2e/known-failures/wasm.json`).
-  - **2b.1. Stepping forward and back.**
+  - **2b.1. Stepping forward and back. (Done in #193.)**
     - A new spec (`bombadil/specs/debugger-stepping.ts`) skips the tour,
       seeds the file system and compiles programs, then mostly clicks
       `Step forward` until each program ends (short programs several times a
@@ -288,10 +288,43 @@ both before fuzzing deeper debugger workflows.
       apply; a started compile may now show Play disabled once the program has
       been stepped to an end the console reports.
     - Run it as a third entry in the `bombadil-debugger` matrix.
-  - **2b.2. Play/pause, the 30-step buffer and the timeline slider.**
-    - Exercise `Play`/`Pause`, `Buffer` (30 steps) and timeline `Slider`
-      jumps; `Controls` never wedges in `fetchingStep` or `buffering`, and a
-      step arriving after a slider jump lands where it should (B10).
+  - **2b.2. Play, the 30-step buffer and the timeline slider.**
+    - `Play` does not animate: it loads up to 30 more steps (a buffer) without
+      moving the index, or nothing with 30 or more steps ahead.
+    - A new spec (`bombadil/specs/debugger-timeline.ts`) skips the tour,
+      seeds the file system and opens every folder, then compiles short and
+      long programs and mostly clicks `Play` (also on a fresh session and with
+      30 or more steps ahead), `Step forward` and `Play` in one go
+      (`stepThenPlay`), the slider (clicks, drags released inside, past either
+      end or above it, and the arrow, Page and Home/End keys while its input
+      has focus) and the step buttons, also after the end, and now and then
+      `Play` and `Compile` in one go (`playThenCompile`)
+      (`bombadil/debugger/timelineActions.ts`, `sliderActions.ts`). While a
+      single step is fetched it only waits, so the slider never moves during a
+      fetch (B10).
+    - A buffer keeps the page busy for its 60-110ms: Bombadil captures a state
+      only once the page stops repainting, and timers and real input wait
+      until the buffer is over. So `playThenMove` (`bufferMoves.ts`) clicks
+      `Play`, waits inside the page until the buffer has loaded some steps,
+      records what the page shows then, and at once clicks a step button,
+      `Play` or `Compile`, or moves the slider with the mouse and key events
+      MUI listens for; `stepExtractor.ts` observes the recorded page as a
+      state of its own.
+    - The pure timeline model gains `fetchingThenPlay` and `buffering` (with
+      `from`, the number of steps when it started; `bufferWatch.ts`), slider
+      jumps (`{ jumpTo }`, the steps the pointer or key may land on, from
+      `sliderJumps.ts`), and steps a buffer loaded but nothing has shown yet
+      (`line: null`), which are filled in when first shown.
+    - Properties: every stepping property, now checking that a buffer loads
+      exactly 30 steps unless the program ends or waits for input, never moves
+      the index or shrinks the timeline, keeps `Play` and the step buttons
+      right while the spinner shows, and that jumps land where the pointer or
+      key says (`steppingConsistent`); a buffer is over within 15s
+      (`bufferSettles`); a step fetched before a buffer arrives within 15s
+      (`stepSettles`); the end is reported once a buffer reaches it
+      (`endReported`); steps loaded by a buffer show the same lines in every
+      session of the same source (`sameProgramSameSteps`).
+    - Run it as a fourth entry in the `bombadil-debugger` matrix.
   - **2b.3. Console input and recompiling while a program waits.**
     - Type into `Console` for programs that read stdin (`sum_input.c`,
       `list_length_recursive.c`), and recompile while one waits for input;

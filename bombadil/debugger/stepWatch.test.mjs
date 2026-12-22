@@ -1,69 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { endLineOf, mergeRuns, NO_SESSION, observe } from './stepWatch.ts';
+import { endLineOf, mergeRuns, NO_SESSION } from './stepWatch.ts';
+import {
+  BLANK, BROKEN, broken, busy, COUNTER, COUNTER_LINES, deepFreeze, ended, expectObserve, fetching, finished,
+  HELLO, HELLO_LINES, ready, SAME, session, show, SUM, SUM_LINES, view,
+} from './stepWatchTestKit.mjs';
 
-const show = (value) => (value === undefined ? 'undefined' : JSON.stringify(value));
-const deepFreeze = (value) => {
-  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
-    Object.values(value).forEach(deepFreeze);
-    Object.freeze(value);
-  }
-  return value;
-};
-
-const SAME = Symbol('the same state object');
-const BROKEN = Symbol('broken');
-const sessionOf = (state) => ({ requestId: state.requestId, program: state.program });
-
-/**
- * Frozen inputs: observe must never mutate them. `expected` is a whole state, SAME (the
- * very same object back) or BROKEN (status broken with the session's requestId and a reason).
- */
-const expectObserve = (state, action, page, expected, why, session = sessionOf(state)) => {
-  const [s, sess, p] = [deepFreeze(state), deepFreeze(session), deepFreeze(page)];
-  const actual = observe(s, sess, action, p);
-  const call = `observe(${show(s)}, ${show(sess)}, ${show(action)}, ${show(p)})`;
-  if (expected === SAME) {
-    assert.equal(actual, s, `${call} should return the same state object because ${why}; got ${show(actual)}${actual === s ? '' : ' (a different object)'}`);
-  } else if (expected === BROKEN) {
-    assert.equal(actual?.status, 'broken', `${call} should be broken because ${why}; got ${show(actual)}`);
-    assert.equal(actual.requestId, sess.requestId, `${call} should be broken for requestId ${sess.requestId}; got ${show(actual)}`);
-    assert.ok(typeof actual.reason === 'string' && actual.reason.length > 0, `${call} should give a non-empty reason; got ${show(actual.reason)}`);
-  } else {
-    assert.deepEqual(actual, expected, `${call} should be ${show(expected)} because ${why}; got ${show(actual)}`);
-  }
-  return actual;
-};
-
-// Programs as measured: hello.c steps on lines 4 5, counter.c on 2 3 4 3 4 3 4 3 6,
-// sum_input.c waits for input at step index 1 (lines 4 6).
-const HELLO = deepFreeze({ name: 'hello.c', lineCount: 6, readsInput: false });
-const COUNTER = deepFreeze({ name: 'counter.c', lineCount: 7, readsInput: false });
-const SUM = deepFreeze({ name: 'sum_input.c', lineCount: 11, readsInput: true });
-const HELLO_LINES = [4, 5];
-const COUNTER_LINES = [2, 3, 4, 3, 4, 3, 4, 3, 6];
-const SUM_LINES = [4, 6];
+// Pages are built by view() and its variants, which show no spinner (buffering: false).
 const L3 = COUNTER_LINES.slice(0, 3);
 const L4 = COUNTER_LINES.slice(0, 4);
-
-const session = (requestId, program) => ({ requestId, program });
-const toStep = (step) => (typeof step === 'number' ? { line: step, variables: null } : step);
-const inStatus = (status) => (program, steps, index, requestId = 1) => ({ status, requestId, program, steps: steps.map(toStep), index });
-const ready = inStatus('ready');
-const fetching = inStatus('fetching');
-const finished = inStatus('finished');
-const broken = (requestId = 1) => ({ status: 'broken', requestId, reason: 'max went from 2 to 4' });
-
-/** The page at `index` of a timeline of `steps`, in a running session with the buttons as they should be. */
-const view = (steps, index, extra = {}) => ({
-  max: steps.length - 1, index, line: index >= 0 ? toStep(steps[index]).line : null, variables: null,
-  active: true, backDisabled: index <= 0, forwardDisabled: false, ...extra,
-});
-/** Forward clicked at the latest step, nothing arrived yet: both buttons disabled. */
-const busy = (steps, index = steps.length - 1) => view(steps, index, { backDisabled: true, forwardDisabled: true });
-/** A finished session: Play off, forward disabled exactly at the latest step. */
-const ended = (steps, index = steps.length - 1) => view(steps, index, { active: false, forwardDisabled: index === steps.length - 1 });
-const BLANK = view([], -1);
 
 const ACTIONS = ['forward', 'back', 'other'];
 const SOME_STATES = [

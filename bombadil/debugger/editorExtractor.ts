@@ -15,7 +15,13 @@ export const CUSTOM_ACTIONS = {
   restore: 'restoreProgram',
   undo: 'undoEdit',
   stepThenCompile: 'stepThenCompile',
+  stepThenPlay: 'stepThenPlay',
+  playThenCompile: 'playThenCompile',
+  playThenMove: 'playThenMove',
 } as const;
+
+/** The timeline slider's input. Keys pressed while it has focus move the slider, not the editor. */
+export const SLIDER_INPUT = '.MuiSlider-root input[type="range"]';
 
 export const ONBOARDING_BUTTON = '.onboardingButton';
 const ONBOARDING_LABEL = 'Start Onboardings';
@@ -148,6 +154,7 @@ export function pageActionOf(action: Action | null, doc: Document): PageAction {
   if (action === null) return 'none';
   if (action === 'Reload') return 'reload';
   if (typeof action !== 'object') return 'other';
+  if ('PressKey' in action && doc.activeElement?.matches(SLIDER_INPUT)) return 'other';
   if ('TypeText' in action || 'PressKey' in action) return 'type';
   const custom = customActionOf(action);
   if (custom?.name === CUSTOM_ACTIONS.seed) return 'seed';
