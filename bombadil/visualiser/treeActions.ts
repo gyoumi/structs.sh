@@ -71,7 +71,8 @@ export const treeActions: ActionGenerator<ActionTemplate> = actions(() => {
   if (popupOpen()) return visualiserActions.generate();
   // Temporary gate for known client bug B1 (see docs/bombadil-roadmap.md):
   // wait out createTree's 400ms element-owned fade-in so operations don't
-  // trigger B1 in CI while bstSettledTreeValid stays strict. Remove when fixing B1.
+  // trigger B1 in CI while bstSettledTreeValid and avlSettledTreeValid stay
+  // strict. Remove when fixing B1.
   if (drawingSelfAnimatingCell.current) return ['Wait'];
   return shellAndTreeActions.generate();
 });

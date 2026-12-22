@@ -1,6 +1,7 @@
-// Checkpoint 1c.1 properties for the tree visualisers. The predicates live in
-// treeChecks.ts, which is unit tested in Node.
+// Checkpoint 1c properties for the tree visualisers. The predicates live in
+// treeChecks.ts and avlChecks.ts, which are unit tested in Node.
 import { always, eventually, next } from '@antithesishq/bombadil';
+import { isSettledAvlValid } from './avlChecks.ts';
 import { drawingSelfAnimatingCell } from './drawingHelpers.ts';
 import { codePanelCell, playbackCell } from './extractors.ts';
 import { isSettledPlayback } from './playbackChecks.ts';
@@ -27,6 +28,17 @@ export const bstSettledTreeValid = always(() => {
     return eventually(() => !drawingSelfAnimatingCell.current).within(4, 'seconds');
   }
   return isSettledBstValid(treeCell.current, playbackCell.current);
+});
+
+/**
+ * Once playback settles the drawing is a tidy, strict, height-balanced AVL
+ * tree. Waits out the load fade-in as `bstSettledTreeValid` does.
+ */
+export const avlSettledTreeValid = always(() => {
+  if (drawingSelfAnimatingCell.current) {
+    return eventually(() => !drawingSelfAnimatingCell.current).within(4, 'seconds');
+  }
+  return isSettledAvlValid(treeCell.current, playbackCell.current);
 });
 
 /** A step of a traversal or rotation never adds, drops or changes a drawn value. */
