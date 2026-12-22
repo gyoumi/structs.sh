@@ -79,3 +79,29 @@ export function hasHorizontalOverflow(
 ): boolean {
   return scrollWidth > clientWidth + tolerancePx;
 }
+
+/**
+ * The pan destinations from `origin` along `vectors` that stay inside the
+ * viewport `[0, width) × [0, height)` (so drag endpoints are never negative).
+ */
+export function stagePanDestinations(
+  origin: { x: number; y: number },
+  viewport: { width: number; height: number },
+  vectors: readonly (readonly [number, number])[],
+): { x: number; y: number }[] {
+  if (
+    ![origin.x, origin.y, viewport.width, viewport.height].every(Number.isFinite) ||
+    viewport.width <= 0 ||
+    viewport.height <= 0
+  ) {
+    return [];
+  }
+  const destinations: { x: number; y: number }[] = [];
+  for (const [dx, dy] of vectors) {
+    const x = origin.x + dx;
+    const y = origin.y + dy;
+    if (x < 0 || y < 0 || x >= viewport.width || y >= viewport.height) continue;
+    destinations.push({ x, y });
+  }
+  return destinations;
+}
