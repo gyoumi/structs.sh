@@ -2,7 +2,7 @@ name: Bombadil
 
 # Property-based exploration of the production client with Bombadil
 # (see bombadil/run.mjs). One job checks the specs and builds the client; the
-# smoke, cross-topic, phone, debugger (compile, tour and stepping) and per-topic
+# smoke, cross-topic, phone, debugger (compile, tour, stepping and timeline) and per-topic
 # visualiser runs then explore that build in parallel. Pull requests into the bombadil branch run
 # short checks immediately; schedule and workflow_dispatch activate once
 # bombadil merges into the default branch (dev).
@@ -117,8 +117,8 @@ jobs:
           retention-days: 7
 
   # The debugger: compiles real C with clang in a worker, so it runs on its
-  # own. The compile and editor spec, the onboarding tour spec and the
-  # stepping spec run in parallel.
+  # own. The compile and editor spec, the onboarding tour spec, the stepping
+  # spec and the timeline (Play, buffer and slider) spec run in parallel.
   bombadil-debugger:
     name: bombadil-debugger (${{ matrix.spec }})
     needs: bombadil-build
@@ -134,6 +134,8 @@ jobs:
             what: onboarding tour
           - spec: debugger-stepping
             what: stepping forward and back
+          - spec: debugger-timeline
+            what: Play, the buffer and the timeline slider
     env:
       # Longer than the other PR runs: a hung compiler or compile only fails after 30s.
       TIME_LIMIT: ${{ inputs.time_limit || '60s' }}

@@ -11,6 +11,7 @@ import {
   aceEditorOf,
   clickLabel,
   CUSTOM_ACTIONS,
+  customActionOf,
   editorEventOf,
   editorTextOf,
   isOnboardingRestart,
@@ -76,13 +77,21 @@ export function readDebugger(doc: Document): DebuggerSnapshot {
   };
 }
 
+/** Custom actions that click Compile on the open file after another control; playThenMove only for its 'compile' move. */
+const isCompilingCustomAction = (action: Action): boolean => {
+  const custom = customActionOf(action);
+  if (custom?.name === CUSTOM_ACTIONS.playThenMove) return custom.args[1] === 'compile';
+  return custom?.name === CUSTOM_ACTIONS.stepThenCompile || custom?.name === CUSTOM_ACTIONS.playThenCompile;
+};
+
 /** `text` is the source compiled. */
 type CompileRequest = { kind: 'none' } | { kind: 'compile'; program: Program | null; text: string };
 
 /**
  * What the last action compiled. supersedeCompile opens a file and compiles
  * it in one go, so its program comes from that file's stored text; a Compile
- * click, also within stepThenCompile, compiles the open file as Ace shows it.
+ * click, also within stepThenCompile, playThenCompile or playThenMove,
+ * compiles the open file as Ace shows it.
  */
 function compileRequestOf(
   action: Action | null,
@@ -91,7 +100,7 @@ function compileRequestOf(
 ): CompileRequest {
   const openFile = { kind: 'compile', program: openProgram, text: editorTextOf(doc) } as const;
   if (action && typeof action === 'object' && 'Custom' in action) {
-    if (action.Custom.name === CUSTOM_ACTIONS.stepThenCompile) return openFile;
+    if (isCompilingCustomAction(action)) return openFile;
     if (action.Custom.name !== CUSTOM_ACTIONS.supersede) return { kind: 'none' };
     const event = editorEventOf(action, doc);
     if (event?.type !== 'fileOpened') return { kind: 'compile', program: null, text: '' };

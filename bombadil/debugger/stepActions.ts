@@ -25,38 +25,44 @@ import { E2E_PROGRAM_NAMES } from './programs.ts';
 import { STEP_ICONS, stepCell } from './stepExtractor.ts';
 import type { StepWatch } from './stepWatch.ts';
 
-type Stepping = Extract<StepWatch, { status: 'ready' | 'finished' }>;
+export type Stepping = Extract<StepWatch, { status: 'ready' | 'finished' }>;
 
-/** The step button with this icon in the Controls bar, when it can be clicked. */
-const stepTargets = extract((state): { back: ClickTarget[]; forward: ClickTarget[] } => {
+/** The Controls bar's button with this icon, enabled or not. */
+export const stepButton = (doc: Document, icon: string): HTMLButtonElement | null =>
+  doc.querySelector(DEBUGGER_SELECTORS.compile)?.parentElement?.querySelector(icon)?.closest('button') ?? null;
+
+/** The step buttons and Play, when they can be clicked. */
+export const stepTargets = extract((state): { back: ClickTarget[]; forward: ClickTarget[]; play: ClickTarget[] } => {
   const doc = state.document;
-  const bar = doc.querySelector(DEBUGGER_SELECTORS.compile)?.parentElement;
-  const targetOf = (icon: string): ClickTarget[] => {
-    const button = bar?.querySelector(icon)?.closest('button');
+  const targetsOf = (button: Element | null): ClickTarget[] => {
     const target = button ? clickTarget(doc, state.window, button) : null;
     return target ? [target] : [];
   };
-  return { back: targetOf(STEP_ICONS.back), forward: targetOf(STEP_ICONS.forward) };
+  return {
+    back: targetsOf(stepButton(doc, STEP_ICONS.back)),
+    forward: targetsOf(stepButton(doc, STEP_ICONS.forward)),
+    play: targetsOf(doc.querySelector(DEBUGGER_SELECTORS.play)),
+  };
 });
 
-const back = actions(() => stepTargets.current.back.map(toClick));
-const forward = actions(() => stepTargets.current.forward.map(toClick));
-const compile = clicksOn((t) => t.compile);
-const files = clicksOn((t) => t.files);
-const validFiles = clicksOn((t) => t.validFiles);
-const isNamed = (names: readonly string[]) => (target: ClickTarget) =>
-  names.includes(fingerprintLabel(target.fingerprint) ?? '');
+export const back = actions(() => stepTargets.current.back.map(toClick));
+export const forward = actions(() => stepTargets.current.forward.map(toClick));
+export const compile = clicksOn((t) => t.compile);
+export const files = clicksOn((t) => t.files);
+export const validFiles = clicksOn((t) => t.validFiles);
+/** Clicks on the valid files with these names. */
+export const filesNamed = (names: readonly string[]) =>
+  clicksOn((t) => t.validFiles.filter((target) => names.includes(fingerprintLabel(target.fingerprint) ?? '')));
 /** The e2e programs end within 41 steps; the bundled examples run far longer. */
-const e2eFiles = clicksOn((t) => t.validFiles.filter(isNamed(E2E_PROGRAM_NAMES)));
-const inputFile = clicksOn((t) => t.validFiles.filter(isNamed(['sum_input.c'])));
+const e2eFiles = filesNamed(E2E_PROGRAM_NAMES);
+export const inputFile = filesNamed(['sum_input.c']);
 
 /**
  * Clicks Step forward, then Compile while that step is still being fetched:
  * the page starts the fetch in a microtask, so Compile is clicked just after it.
  */
 const stepThenCompile = registerCustomAction(CUSTOM_ACTIONS.stepThenCompile, async (doc: Document) => {
-  const bar = doc.querySelector(DEBUGGER_SELECTORS.compile)?.parentElement;
-  bar?.querySelector(STEP_ICONS.forward)?.closest('button')?.click();
+  stepButton(doc, STEP_ICONS.forward)?.click();
   await Promise.resolve();
   doc.querySelector<HTMLElement>(DEBUGGER_SELECTORS.compile)?.click();
 });
@@ -64,7 +70,7 @@ const stepThenCompile = registerCustomAction(CUSTOM_ACTIONS.stepThenCompile, asy
 const stepThenCompileAction = actions(() => (stepTargets.current.forward.length > 0 ? [stepThenCompile()] : []));
 
 /** Odds of the rarer actions during a session: file switches, edits, theme, tabs and waiting. */
-const sideActions: [number, ActionGenerator<ActionTemplate>][] = [
+export const sideActions: [number, ActionGenerator<ActionTemplate>][] = [
   [2, files],
   [2, editorActions],
   [2, theme],
@@ -114,7 +120,7 @@ const finishedActions = weighted([
 ]);
 
 /** Whether the step buttons are still disabled after a step or the end arrived (stepControlsRecover). */
-function isRecovering(watch: Stepping): boolean {
+export function isRecovering(watch: Stepping): boolean {
   const { back: backTargets, forward: forwardTargets } = stepTargets.current;
   if (watch.status === 'ready') return forwardTargets.length === 0;
   const latest = watch.steps.length - 1;
@@ -122,7 +128,7 @@ function isRecovering(watch: Stepping): boolean {
 }
 
 /** The compiler status sits left of the step buttons, which shift when it goes: a click then misses them. */
-function isCompilerLoading(): boolean {
+export function isCompilerLoading(): boolean {
   const page = debuggerCell.current;
   return page.kind === 'present' && page.compilerLoad.kind === 'loading';
 }
@@ -138,7 +144,10 @@ export const steppingActions: ActionGenerator<ActionTemplate> = actions(() => {
   switch (watch.status) {
     case 'noSession':
       return startingActions().generate();
+    // Play is never clicked here, so no buffer starts.
     case 'fetching':
+    case 'fetchingThenPlay':
+    case 'buffering':
     case 'broken':
       return ['Wait'];
     case 'ready':

@@ -66,8 +66,14 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `Configuration.tsx` lists `latestProgramState.variables` rather than the current step's.
   - **Temporary gate:** `withVariables` in `bombadil/debugger/stepWatch.ts` compares the variable list only at the latest step. Remove that gate when fixing B9, so every step's list is compared with the one first seen.
 
-- **B10. A step that arrives after the slider moved lands on the wrong step.** (Belongs to `2b.2`.)
-  - **Found by:** `2b.1` probes on `/debugger`.
+- **B10. A step that arrives after the slider moved lands on the wrong step.**
+  - **Found by:** `2b.1` probes on `/debugger`; in `2b.2` a temporary `stepThenSlide` action (`Step forward`, then `Home` on the slider in the same tick) made `steppingConsistent` fail within 42s of a live `debugger-timeline` run (`expected step 30 of 30, shown step 1 of 30`).
   - **Repro:** Click `Step forward` at the latest step and move the timeline slider to step 1 before the new step arrives (it takes 4-20ms). The page ends on step 2: neither the step chosen nor the new one.
   - **Root cause:** `fetchNextStep` in `Controls.tsx` calls `stepForward()` once the step arrives, which moves on from wherever the index is by then instead of jumping to the new step.
-  - **Temporary gate:** none yet; `2b.1` never moves the slider. `2b.2` must gate it when it adds slider actions.
+  - **Temporary gate:** `timelineActions.ts` only waits while a single step is fetched (`fetching` and `fetchingThenPlay`), so the slider never moves during a fetch, and `stepWatch.ts` ignores a jump in those states. When fixing B10, add a `stepThenSlide` custom action (click `Step forward`, then press `Home` on the slider's input in the same tick) to `timelineActions.ts`, and teach `stepWatch.ts` that a jump during a fetch ends on the step jumped to once the new step has arrived.
+
+- **B11. After `Play` on a fresh session the slider says step 0 while no step is shown.** (Minor.)
+  - **Found by:** `2b.2` probes on `/debugger`.
+  - **Repro:** Compile a program and click `Play` before any step. The timeline has 30 steps but the index stays -1: the slider's `aria-valuenow` (and thumb) say 0, no line is highlighted and `Step back` is disabled. Pressing `ArrowRight` on the slider then goes to step 1, so step 0 is never shown.
+  - **Root cause:** `Controls.tsx` passes `currentIndex` (-1) to the MUI slider as its value, which MUI clamps to its minimum, 0, for display and as the base for key presses.
+  - **Temporary gate:** none needed: `stepWatch.ts` expects the slider to say 0 (or -1) with no line before the first step is shown, and `sliderJumps.ts` moves keys from the value shown.

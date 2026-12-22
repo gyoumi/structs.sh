@@ -1,10 +1,11 @@
-// Bombadil extractor for stepping through a debugger session (2b.1): runs
-// stepWatch.ts's observe once per state, fed by the compile watch sessionCell
-// has just updated and by the last action. Its module state resets on
-// reload, as the page's session does.
+// Bombadil extractor for stepping, playing and moving the slider through a
+// debugger session (2b.1, 2b.2): runs stepWatch.ts's observe once per state,
+// fed by the compile watch sessionCell has just updated and by the last
+// action. Its module state resets on reload, as the page's session does.
 import { extract, type Action, type State } from '@antithesishq/bombadil/browser';
-import { compiledSession, readDebugger } from './debuggerExtractor.ts';
-import { textHash } from './editorExtractor.ts';
+import { compiledSession, DEBUGGER_SELECTORS, readDebugger } from './debuggerExtractor.ts';
+import { CUSTOM_ACTIONS, customActionOf, SLIDER_INPUT, textHash } from './editorExtractor.ts';
+import { jumpFromKey, jumpsFromPointer } from './sliderJumps.ts';
 import { NO_SESSION, observe, type StepAction, type StepPage, type StepSession, type StepWatch } from './stepWatch.ts';
 
 /** The step buttons' icons; the buttons have no label. */
@@ -13,20 +14,59 @@ export const STEP_ICONS = {
   forward: '[data-testid="RedoIcon"]',
 } as const;
 
+export const SLIDER = '.MuiSlider-root';
+
 /**
  * Source that reads stdin: sum_input.c and the bundled list_length_recursive.c
  * call scanf. Such a program may wait at a step for console input.
  */
 const READS_INPUT = /\b(?:scanf|getchar|fgets|gets|getline|fgetc|getc|fread)\s*\(|\bstdin\b/;
 
-/** The step buttons' fingerprints are the same, so a click is told apart by the button under its point. */
-function stepActionOf(action: Action | null, doc: Document): StepAction {
-  if (!action || typeof action !== 'object' || !('Click' in action)) return 'other';
-  const { x, y } = action.Click.point;
-  const button = doc.elementFromPoint(x, y)?.closest('button');
+/** Whether Play shows its spinner: a buffer is loading steps. */
+export const isBuffering = (doc: Document): boolean =>
+  doc.querySelector(DEBUGGER_SELECTORS.play)?.querySelector('[role="progressbar"]') != null;
+
+/** Whether the slider's input has keyboard focus, so keys move it. */
+export const isSliderFocused = (doc: Document): boolean => doc.activeElement?.matches(SLIDER_INPUT) ?? false;
+
+/** Where a pointer at `x` puts the slider, from its box and last step now (unchanged by the action, or final once a buffer is over). */
+function pointerJump(x: number, doc: Document, max: number): StepAction {
+  const box = doc.querySelector(SLIDER)?.getBoundingClientRect();
+  return box && max >= 0 ? { jumpTo: jumpsFromPointer(x, box, max) } : 'other';
+}
+
+/**
+ * Whether a drag started on the slider. Its box, not the element now under
+ * the point: a drag from the thumb at either end moves the thumb away.
+ */
+function isOnSlider(point: { x: number; y: number }, doc: Document): boolean {
+  const box = doc.querySelector(SLIDER)?.getBoundingClientRect();
+  return box !== undefined && point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom;
+}
+
+/** A click, told apart by the control under its point: the step buttons' fingerprints are the same. */
+function clickActionOf(point: { x: number; y: number }, doc: Document, max: number): StepAction {
+  const hit = doc.elementFromPoint(point.x, point.y);
+  const button = hit?.closest('button');
   if (button?.querySelector(STEP_ICONS.forward)) return 'forward';
   if (button?.querySelector(STEP_ICONS.back)) return 'back';
-  return 'other';
+  if (hit?.closest(DEBUGGER_SELECTORS.play)) return 'play';
+  return hit?.closest(SLIDER) ? pointerJump(point.x, doc, max) : 'other';
+}
+
+/** The last action, as far as the timeline goes. `shownBefore` is the slider value before it, which keys move from. */
+function stepActionOf(action: Action | null, doc: Document, max: number, shownBefore: number): StepAction {
+  if (!action || typeof action !== 'object') return 'other';
+  if ('Click' in action) return clickActionOf(action.Click.point, doc, max);
+  if ('MouseDrag' in action) {
+    const { from, to } = action.MouseDrag;
+    return isOnSlider(from, doc) ? pointerJump(to.x, doc, max) : 'other';
+  }
+  if ('PressKey' in action && isSliderFocused(doc) && max >= 0) {
+    const jump = jumpFromKey(action.PressKey.code, shownBefore, max);
+    return jump === null ? 'other' : { jumpTo: [jump] };
+  }
+  return customActionOf(action)?.name === CUSTOM_ACTIONS.stepThenPlay ? 'stepThenPlay' : 'other';
 }
 
 /**
@@ -64,33 +104,72 @@ type Writable<T> = T extends readonly (infer U)[]
 
 export type StepModel = {
   watch: Writable<StepWatch>;
-  /** The last action, as far as stepping goes. */
-  action: StepAction;
+  /** The last action, as far as the timeline goes. */
+  action: Writable<StepAction>;
+  /** After playThenMove: the watch's status at the moment it moved (buffering, unless the buffer was already over). */
+  moment: StepWatch['status'] | null;
   /** The hash of the source the session runs, or null without a session. */
   source: string | null;
 };
 
-let stepWatch: StepWatch = NO_SESSION;
-
-function nextStepModel(state: State): StepModel {
-  const action = stepActionOf(state.lastAction, state.document);
-  const { session, source } = sessionOf();
-  const page = readDebugger(state.document);
-  // While the page is loading there is nothing to compare; a reload has reset the watch anyway.
-  if (page.kind === 'present') {
-    const shown: StepPage = {
-      max: page.timelineMax,
-      index: page.timelineIndex,
-      line: page.highlightedLine,
-      variables: readVariables(state.document),
-      active: !page.playDisabled,
-      backDisabled: page.backDisabled,
-      forwardDisabled: page.forwardDisabled,
-    };
-    stepWatch = observe(stepWatch, session, action, shown);
-  }
-  return { watch: stepWatch as Writable<StepWatch>, action, source };
+/** What the timeline shows, or null while the debugger is not on the page. */
+export function readStepPage(doc: Document): StepPage | null {
+  const page = readDebugger(doc);
+  if (page.kind !== 'present') return null;
+  return {
+    max: page.timelineMax,
+    index: page.timelineIndex,
+    line: page.highlightedLine,
+    variables: readVariables(doc),
+    active: !page.playDisabled,
+    backDisabled: page.backDisabled,
+    forwardDisabled: page.forwardDisabled,
+    buffering: isBuffering(doc),
+  };
 }
 
-/** The step watch, the last step action and the session's source. Registered after sessionCell, which it reads. */
+/** The page a custom action saw during a buffer, and the timeline action it then took. */
+export type BufferMoment = { page: StepPage; action: StepAction };
+
+// Custom actions run in the page like extractors, so they share this module's state.
+let bufferMoment: BufferMoment | null = null;
+
+/** Records what playThenMove saw just before its move, for the next state to observe first. */
+export function recordBufferMoment(moment: BufferMoment): void {
+  bufferMoment = moment;
+}
+
+let stepWatch: StepWatch = NO_SESSION;
+/** The slider value (aria-valuenow) and the session the last state showed. */
+let shownBefore = -1;
+let sessionBefore: StepSession = null;
+
+/** The watch after this state, observing first the buffer moment playThenMove recorded, if it was the last action. */
+function nextWatch(state: State, page: StepPage, session: StepSession): { action: StepAction; moment: StepWatch['status'] | null } {
+  const moment = customActionOf(state.lastAction)?.name === CUSTOM_ACTIONS.playThenMove ? bufferMoment : null;
+  bufferMoment = null;
+  if (moment !== null) {
+    // The moment came before the move, which may have been Compile.
+    stepWatch = observe(stepWatch, sessionBefore, 'play', moment.page);
+    const between = stepWatch.status;
+    stepWatch = observe(stepWatch, session, moment.action, page);
+    return { action: moment.action, moment: between };
+  }
+  const action = stepActionOf(state.lastAction, state.document, page.max, shownBefore);
+  stepWatch = observe(stepWatch, session, action, page);
+  return { action, moment: null };
+}
+
+function nextStepModel(state: State): StepModel {
+  const { session, source } = sessionOf();
+  const page = readStepPage(state.document);
+  // While the page is loading there is nothing to compare; a reload has reset the watch anyway.
+  if (page === null) return { watch: stepWatch as Writable<StepWatch>, action: 'other', moment: null, source };
+  const { action, moment } = nextWatch(state, page, session);
+  shownBefore = page.index;
+  sessionBefore = session;
+  return { watch: stepWatch as Writable<StepWatch>, action: action as Writable<StepAction>, moment, source };
+}
+
+/** The step watch, the last timeline action and the session's source. Registered after sessionCell, which it reads. */
 export const stepCell = extract((state): StepModel => nextStepModel(state));
