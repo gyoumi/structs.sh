@@ -1,6 +1,7 @@
 // Checkpoint 2b.1 and 2b.2 properties for stepping, playing and moving the
-// slider through a debugger session. The timeline model lives in
-// stepWatch.ts and bufferWatch.ts (unit tested in Node), the extractor in
+// slider through a debugger session, which 2b.3 extends to programs waiting
+// for console input and Ctrl+C. The timeline model lives in stepWatch.ts,
+// bufferWatch.ts and inputWatch.ts (unit tested in Node), the extractor in
 // stepExtractor.ts. B8 (the highlight shown in other files) has no property
 // yet: see docs/bombadil-findings.md.
 import { always, eventually } from '@antithesishq/bombadil';
@@ -42,8 +43,10 @@ function controlsRecovered(): boolean {
   if (page.kind === 'absent') return true;
   switch (watch.status) {
     case 'ready':
+    case 'waiting':
       return !page.forwardDisabled;
-    case 'finished': {
+    case 'finished':
+    case 'stopped': {
       const latest = watch.steps.length - 1;
       return (watch.index <= 0 || !page.backDisabled) && (watch.index >= latest || !page.forwardDisabled);
     }
@@ -63,7 +66,7 @@ export const stepControlsRecover = always(
   () => controlsRecovered() || eventually(controlsRecovered).within(5, 'seconds'),
 );
 
-/** A finished session's console says once how the program ended; a running one says nothing of it, nor a buffer until Play is disabled. */
+/** An ended session's console says once how the program ended (Ctrl+C's own line when stopped); a running or waiting one says nothing of it, nor a buffer until Play is disabled. */
 export const endReported = always(() => {
   const watch = stepWatch();
   const page = debuggerCell.current;
@@ -71,8 +74,10 @@ export const endReported = always(() => {
   const ends = page.consoleLines.filter((line) => endLineOf(line) !== null).length;
   switch (watch.status) {
     case 'finished':
+    case 'stopped':
       return ends === 1;
     case 'ready':
+    case 'waiting':
     case 'fetching':
     case 'fetchingThenPlay':
       return ends === 0;
@@ -87,17 +92,44 @@ export const endReported = always(() => {
   }
 });
 
-// The run known per compiled source (by textHash). Property closures survive
-// reloads, unlike extractor state.
-const runBySource = new Map<string, Run>();
+/** How the session stopped after its last step: by its own end, waiting for input, or not known (still going, or Ctrl+C). */
+function stopOf(watch: StepWatch): Run['stop'] {
+  switch (watch.status) {
+    case 'finished':
+      return 'ended';
+    case 'waiting':
+      return 'waiting';
+    case 'noSession':
+    case 'ready':
+    case 'fetching':
+    case 'fetchingThenPlay':
+    case 'buffering':
+    case 'stopped':
+    case 'broken':
+      return null;
+    default:
+      return watch satisfies never;
+  }
+}
 
-/** Two sessions of the same source text visit the same lines in the same order, as far as both got (steps a buffer loaded included), and end at the same step. */
+// The run known per compiled source (by textHash) and the path its console
+// input so far leads to (stdinRun.ts), so sessions with other numbers compare too.
+// Property closures survive reloads, unlike extractor state.
+const runBySourceAndPath = new Map<string, Run>();
+
+/**
+ * Two sessions of the same source text whose input so far leads the program
+ * the same way (stdinRun.ts's pathOf: the numbers themselves may differ) visit
+ * the same lines in the same order, as far as both got (steps a buffer loaded
+ * included), and end or wait for input at the same step.
+ */
 export const sameProgramSameSteps = always(() => {
-  const { watch, source } = stepCell.current;
+  const { watch, source, console: typed } = stepCell.current;
   if (source === null || !('steps' in watch)) return true;
-  const seen: Run = { lines: watch.steps.map((step) => step.line), ended: watch.status === 'finished' };
-  const merged = mergeRuns(runBySource.get(source) ?? { lines: [], ended: false }, seen);
+  const key = `${source} ${typed.path}`;
+  const seen: Run = { lines: watch.steps.map((step) => step.line), stop: stopOf(watch) };
+  const merged = mergeRuns(runBySourceAndPath.get(key) ?? { lines: [], stop: null }, seen);
   if (merged === null) return false;
-  runBySource.set(source, merged);
+  runBySourceAndPath.set(key, merged);
   return true;
 });

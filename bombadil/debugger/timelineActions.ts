@@ -149,9 +149,12 @@ export const timelineActions: ActionGenerator<ActionTemplate> = actions(() => {
     case 'buffering':
     case 'broken':
       return ['Wait'];
+    // A program waiting for input is stepped as any reading program; one stopped by Ctrl+C as one that finished.
     case 'ready':
+    case 'waiting':
       return isRecovering(watch) ? ['Wait'] : readyActions(watch).generate();
     case 'finished':
+    case 'stopped':
       return isRecovering(watch) ? ['Wait'] : finishedActions.generate();
     default:
       return watch satisfies never;

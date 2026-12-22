@@ -18,10 +18,21 @@ export const CUSTOM_ACTIONS = {
   stepThenPlay: 'stepThenPlay',
   playThenCompile: 'playThenCompile',
   playThenMove: 'playThenMove',
+  sendKey: 'sendKey',
+  enterAndStep: 'enterAndStep',
+  playThenEnter: 'playThenEnter',
+  enterThenCompile: 'enterThenCompile',
+  stepThenInterrupt: 'stepThenInterrupt',
+  compileThenInterrupt: 'compileThenInterrupt',
 } as const;
 
 /** The timeline slider's input. Keys pressed while it has focus move the slider, not the editor. */
 export const SLIDER_INPUT = '.MuiSlider-root input[type="range"]';
+
+/** The debugger console: its lines, a visible mirror of its input and the 1px hidden `<input>` a click focuses. */
+export const CONSOLE = '.Onboarding-codeEditor [role="button"][tabindex="0"]';
+/** The console's hidden input. Keys typed while it has focus go to the console, not the editor. */
+export const CONSOLE_INPUT = `${CONSOLE} input`;
 
 export const ONBOARDING_BUTTON = '.onboardingButton';
 const ONBOARDING_LABEL = 'Start Onboardings';
@@ -155,6 +166,7 @@ export function pageActionOf(action: Action | null, doc: Document): PageAction {
   if (action === 'Reload') return 'reload';
   if (typeof action !== 'object') return 'other';
   if ('PressKey' in action && doc.activeElement?.matches(SLIDER_INPUT)) return 'other';
+  if (('TypeText' in action || 'PressKey' in action) && doc.activeElement?.matches(CONSOLE_INPUT)) return 'other';
   if ('TypeText' in action || 'PressKey' in action) return 'type';
   const custom = customActionOf(action);
   if (custom?.name === CUSTOM_ACTIONS.seed) return 'seed';

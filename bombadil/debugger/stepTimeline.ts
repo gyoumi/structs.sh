@@ -3,6 +3,7 @@
 
 /** One step as first seen. `line` is null for a step a buffer loaded that has not been shown yet; `variables` while the list is not on screen. */
 export type Step = { line: number | null; variables: readonly string[] | null };
+/** `readsInput`: the source reads stdin; only the action generators use it (the watch goes by the session's `mayWait`). */
 export type SteppedProgram = { name: string; lineCount: number; readsInput: boolean };
 
 type Timeline = { requestId: number; program: SteppedProgram; steps: readonly Step[]; index: number };
@@ -11,6 +12,8 @@ export type StepWatch =
   | { status: 'noSession' }
   // index is -1 before the first step is shown.
   | ({ status: 'ready' } & Timeline)
+  // Step forward or a buffer found the program waiting for console input.
+  | ({ status: 'waiting' } & Timeline)
   // Step forward was clicked at the latest step and the page has not moved to a new one yet.
   | ({ status: 'fetching' } & Timeline)
   // The same, with Play clicked in the same tick: a buffer follows the step.
@@ -18,6 +21,8 @@ export type StepWatch =
   // Play loads up to BUFFER_STEPS more steps; `from` is how many there were when it started.
   | ({ status: 'buffering'; from: number } & Timeline)
   | ({ status: 'finished' } & Timeline)
+  // Ctrl+C ended the session.
+  | ({ status: 'stopped' } & Timeline)
   | { status: 'broken'; requestId: number; reason: string };
 
 /** What the page shows. `active` is Play being enabled, `buffering` its spinner. */
@@ -32,11 +37,30 @@ export type StepPage = {
   buffering: boolean;
 };
 
-/** `jumpTo`: the indexes the slider may now be at (two when the pointer was halfway between steps). */
-export type StepAction = 'forward' | 'back' | 'play' | 'stepThenPlay' | 'other' | { jumpTo: readonly number[] };
+/**
+ * `jumpTo`: the indexes the slider may now be at (two when the pointer was
+ * halfway between steps). `input`: a line or the end of input reached the
+ * program. `interrupt`: Ctrl+C, also with Step forward in the same tick.
+ * `inputAndForward`: input and Step forward in one tick, either order.
+ * `playThenInput`: input sent just after Play.
+ */
+export type StepAction =
+  | 'forward'
+  | 'back'
+  | 'play'
+  | 'stepThenPlay'
+  | 'input'
+  | 'interrupt'
+  | 'inputAndForward'
+  | 'playThenInput'
+  | 'other'
+  | { jumpTo: readonly number[] };
 
-/** The session the page is in, from compileWatch: null unless its compile has started. */
-export type StepSession = { requestId: number; program: SteppedProgram } | null;
+/**
+ * The session the page is in, from compileWatch: null unless its compile has
+ * started. `mayWait`: the program may be waiting for console input now.
+ */
+export type StepSession = { requestId: number; program: SteppedProgram; mayWait: boolean } | null;
 
 /** Steps one Play loads at most. */
 export const BUFFER_STEPS = 30;
@@ -50,6 +74,9 @@ export type Plain = Exclude<Live, Buffering>;
 export const broken = (requestId: number, reason: string): Broken => ({ status: 'broken', requestId, reason });
 
 export const latestOf = (state: Live): number => state.steps.length - 1;
+
+/** The session ended, by the program's own end or by Ctrl+C; both behave alike. */
+export const isEnded = (state: Live): boolean => state.status === 'finished' || state.status === 'stopped';
 
 /** The same timeline in another status without a buffer; the same object when the status is unchanged. */
 export function withStatus(state: Live, status: Plain['status']): Plain {

@@ -1,7 +1,8 @@
 // Play, the buffer it starts and slider jumps, as stepWatch.ts's observe
 // follows them. Play never moves the index: it loads up to BUFFER_STEPS more
 // steps, which stay unseen (line null) until shown. While the spinner shows,
-// the slider ignores jumps and only forward and back move the index.
+// the slider ignores jumps and only forward and back move the index. A buffer
+// that stops early with Play enabled found the program waiting for input.
 import {
   broken,
   BUFFER_STEPS,
@@ -40,8 +41,18 @@ function movedInBuffer(state: Buffering, action: StepAction, page: StepPage): Bu
 const isAboutToStart = (state: Buffering, page: StepPage): boolean =>
   page.max + 1 === state.from && page.active && page.backDisabled && page.forwardDisabled;
 
+/**
+ * What a buffer that is over with Play enabled and fewer than BUFFER_STEPS
+ * steps means: the program waits for input (`waiting`), which breaks one that
+ * cannot wait (`broken`). After playThenInput Play may have asked before the
+ * input came, so any early stop is `ready`.
+ */
+export type EarlyStop = 'waiting' | 'broken' | 'ready';
+
+export const earlyStopOf = (mayWait: boolean): EarlyStop => (mayWait ? 'waiting' : 'broken');
+
 /** One moment of a buffer: the steps loaded so far and whether it is over, and how. */
-export function inBuffer(state: Buffering, action: StepAction, page: StepPage): Live | Broken {
+export function inBuffer(state: Buffering, action: StepAction, page: StepPage, early: EarlyStop): Live | Broken {
   const { requestId, program, from } = state;
   const latest = latestOf(state);
   if (page.max < latest) return broken(requestId, `expected the last step to stay at ${latest} or more in a buffer, shown ${page.max}`);
@@ -56,7 +67,8 @@ export function inBuffer(state: Buffering, action: StepAction, page: StepPage): 
     if (count <= from + BUFFER_STEPS - 1) return withStatus(loaded, 'finished');
     return broken(requestId, `expected a buffer that ended the program to load fewer than ${BUFFER_STEPS} steps, shown ${count - from}`);
   }
-  if (count === from + BUFFER_STEPS || program.readsInput) return withStatus(loaded, 'ready');
+  if (count === from + BUFFER_STEPS || early === 'ready') return withStatus(loaded, 'ready');
+  if (early === 'waiting') return withStatus(loaded, 'waiting');
   return broken(
     requestId,
     `expected a buffer from ${from} steps of ${program.name} to load ${BUFFER_STEPS}, shown ${count - from} with the spinner gone and Play enabled: the buffer stopped early`,
@@ -64,29 +76,39 @@ export function inBuffer(state: Buffering, action: StepAction, page: StepPage): 
 }
 
 /** Play in a running session: a buffer, unless BUFFER_STEPS or more steps lie ahead. */
-export function playFrom(state: Plain, page: StepPage): Live | Broken {
+export function playFrom(state: Plain, page: StepPage, early: EarlyStop): Live | Broken {
   const ahead = state.steps.length - state.index;
   if (ahead >= BUFFER_STEPS) return state;
   const { requestId, program, steps, index } = state;
-  return inBuffer({ status: 'buffering', requestId, program, steps, index, from: steps.length }, 'other', page);
+  return inBuffer({ status: 'buffering', requestId, program, steps, index, from: steps.length }, 'other', page, early);
+}
+
+/** Ctrl+C during a buffer: the session ends with at least the steps known and at most the buffer's, the index unmoved. */
+export function stoppedInBuffer(state: Buffering, page: StepPage): Live | Broken {
+  const { requestId, from } = state;
+  const latest = latestOf(state);
+  if (page.max < latest || page.max > from + BUFFER_STEPS - 1) {
+    return broken(requestId, `expected Ctrl+C in a buffer from ${from} steps to keep from ${latest + 1} to ${from + BUFFER_STEPS} steps, shown ${page.max + 1}`);
+  }
+  return withStatus({ ...state, steps: withLoaded(state.steps, page.max + 1) }, 'stopped');
 }
 
 /**
  * Step forward and Play in one tick at the latest step: the step is fetched
  * first, then a buffer starts there. The page may show any moment of it.
  */
-export function fetchedThenPlay(state: Plain, page: StepPage): Live | Broken {
+export function fetchedThenPlay(state: Plain, page: StepPage, mayWait: boolean): Live | Broken {
   const latest = latestOf(state);
   const { requestId, program } = state;
   if (page.max === latest) {
     if (page.buffering) {
       // The program waits for input: Play starts a buffer that loads nothing.
-      if (program.readsInput) return playFrom(withStatus(state, 'ready'), page);
+      if (mayWait) return playFrom(withStatus(state, 'waiting'), page, 'waiting');
       return broken(requestId, `expected Step forward and Play at step ${latest} to fetch a step first, shown the spinner with no new step`);
     }
     if (!page.active) return withStatus(state, 'finished');
     if (page.forwardDisabled) return withStatus(state, 'fetchingThenPlay');
-    if (program.readsInput) return withStatus(state, 'ready');
+    if (mayWait) return withStatus(state, 'waiting');
     return broken(
       requestId,
       `expected a new step, the end or a fetch after Step forward and Play at step ${latest} of ${program.name}, shown nothing new with forward enabled: the step did nothing`,
@@ -95,10 +117,10 @@ export function fetchedThenPlay(state: Plain, page: StepPage): Live | Broken {
   if (page.max < latest) return broken(requestId, `expected ${latest} or more as the last step after Step forward and Play, shown ${page.max}`);
   const steps = withLoaded(state.steps, latest + 2);
   const arrived: Buffering = { status: 'buffering', requestId, program, steps, index: latest + 1, from: steps.length };
-  return inBuffer(arrived, 'other', page);
+  return inBuffer(arrived, 'other', page, earlyStopOf(mayWait));
 }
 
-/** A slider jump in a ready or finished session: the page must be at one of the indexes it allows. */
+/** A slider jump outside a buffer: the page must be at one of the indexes it allows. */
 export function jumped(state: Plain, jumpTo: readonly number[], page: StepPage): Plain | Broken {
   const shown = shownIndexOf(page);
   if (jumpTo.includes(shown)) return withIndex(state, shown);

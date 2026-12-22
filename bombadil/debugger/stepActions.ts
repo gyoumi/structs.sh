@@ -25,7 +25,7 @@ import { E2E_PROGRAM_NAMES } from './programs.ts';
 import { STEP_ICONS, stepCell } from './stepExtractor.ts';
 import type { StepWatch } from './stepWatch.ts';
 
-export type Stepping = Extract<StepWatch, { status: 'ready' | 'finished' }>;
+export type Stepping = Extract<StepWatch, { status: 'ready' | 'waiting' | 'finished' | 'stopped' }>;
 
 /** The Controls bar's button with this icon, enabled or not. */
 export const stepButton = (doc: Document, icon: string): HTMLButtonElement | null =>
@@ -122,7 +122,7 @@ const finishedActions = weighted([
 /** Whether the step buttons are still disabled after a step or the end arrived (stepControlsRecover). */
 export function isRecovering(watch: Stepping): boolean {
   const { back: backTargets, forward: forwardTargets } = stepTargets.current;
-  if (watch.status === 'ready') return forwardTargets.length === 0;
+  if (watch.status === 'ready' || watch.status === 'waiting') return forwardTargets.length === 0;
   const latest = watch.steps.length - 1;
   return (watch.index > 0 && backTargets.length === 0) || (watch.index < latest && forwardTargets.length === 0);
 }
@@ -150,9 +150,12 @@ export const steppingActions: ActionGenerator<ActionTemplate> = actions(() => {
     case 'buffering':
     case 'broken':
       return ['Wait'];
+    // A program waiting for input is stepped as any reading program; one stopped by Ctrl+C as one that finished.
     case 'ready':
+    case 'waiting':
       return isRecovering(watch) ? ['Wait'] : readyActions(watch).generate();
     case 'finished':
+    case 'stopped':
       return isRecovering(watch) ? ['Wait'] : finishedActions.generate();
     default:
       return watch satisfies never;

@@ -10,6 +10,7 @@ import type { PageAction } from './editorChecks.ts';
 import {
   aceEditorOf,
   clickLabel,
+  CONSOLE,
   CUSTOM_ACTIONS,
   customActionOf,
   editorEventOf,
@@ -26,7 +27,7 @@ import { E2E_FOLDER, E2E_PROGRAM_NAMES, programOfFile } from './programs.ts';
 export const DEBUGGER_SELECTORS = {
   compile: '.Onboarding-compileButton',
   play: '.Onboarding-playButton',
-  console: '.Onboarding-codeEditor [role="button"][tabindex="0"]',
+  console: CONSOLE,
   fileTree: '.Onboarding-rootContent',
   tourSkip: '.react-joyride__tooltip button[data-action="skip"]',
   theme: 'button.darkmodeButton',
@@ -77,12 +78,26 @@ export function readDebugger(doc: Document): DebuggerSnapshot {
   };
 }
 
-/** Custom actions that click Compile on the open file after another control; playThenMove only for its 'compile' move. */
+const COMPILING_CUSTOM_ACTIONS: readonly string[] = [
+  CUSTOM_ACTIONS.stepThenCompile,
+  CUSTOM_ACTIONS.playThenCompile,
+  CUSTOM_ACTIONS.enterThenCompile,
+  CUSTOM_ACTIONS.compileThenInterrupt,
+];
+
+/** Custom actions that click Compile on the open file after (or before) another control; playThenMove only for its 'compile' move. */
 const isCompilingCustomAction = (action: Action): boolean => {
   const custom = customActionOf(action);
   if (custom?.name === CUSTOM_ACTIONS.playThenMove) return custom.args[1] === 'compile';
-  return custom?.name === CUSTOM_ACTIONS.stepThenCompile || custom?.name === CUSTOM_ACTIONS.playThenCompile;
+  return custom !== null && COMPILING_CUSTOM_ACTIONS.includes(custom.name);
 };
+
+/** Whether the last action pressed Ctrl+C in the console, which drops a running compile. */
+function isInterrupt(action: Action | null): boolean {
+  const custom = customActionOf(action);
+  if (custom?.name === CUSTOM_ACTIONS.sendKey) return custom.args[0] === 'c';
+  return custom?.name === CUSTOM_ACTIONS.stepThenInterrupt || custom?.name === CUSTOM_ACTIONS.compileThenInterrupt;
+}
 
 /** `text` is the source compiled. */
 type CompileRequest = { kind: 'none' } | { kind: 'compile'; program: Program | null; text: string };
@@ -132,13 +147,20 @@ let watch: CompileWatch = IDLE_WATCH;
 let lastRequestId = 0;
 let tabBlankedByError = false;
 let compiledText = '';
+let otherFileOpened = false;
 
 /**
- * The compile watch and the source last compiled, as sessionCell left them
- * for this state. Only extractors registered after sessionCell (in modules
- * importing this one) may read it, as extractors run in registration order.
+ * The compile watch, the source last compiled and whether this state's action
+ * selected a file other than the one open (which clears the console's
+ * draft, B3), as sessionCell left them for this state. Only extractors
+ * registered after sessionCell (in modules importing this one) may read it,
+ * as extractors run in registration order.
  */
-export const compiledSession = (): { watch: CompileWatch; text: string } => ({ watch, text: compiledText });
+export const compiledSession = (): { watch: CompileWatch; text: string; otherFileOpened: boolean } => ({
+  watch,
+  text: compiledText,
+  otherFileOpened,
+});
 
 /** The compile watch after this state's action and what the page shows. */
 function nextWatch(state: State, openProgram: Program | null, opened: string | null): CompileWatch {
@@ -151,6 +173,7 @@ function nextWatch(state: State, openProgram: Program | null, opened: string | n
   } else if (opened !== null) {
     next = transition(next, { type: 'fileOpened', name: opened });
   }
+  if (isInterrupt(state.lastAction)) next = transition(next, { type: 'interrupted' });
   if (next.status === 'compiling') {
     const outcome = readOutcome(next.program, readDebugger(state.document));
     if (outcome !== null) next = transition(next, { type: 'settled', requestId: next.requestId, outcome });
@@ -174,12 +197,14 @@ const isUnfollowedFailure = (before: CompileWatch, after: CompileWatch): boolean
 function nextModel(state: State): SessionModel {
   const action = pageActionOf(state.lastAction, state.document);
   const event = editorEventOf(state.lastAction, state.document);
+  const openBefore = editor.status === 'open' ? editor.name : null;
   if (event !== null) editor = editorTransition(editor, event);
   const openProgram =
     editor.status === 'open' ? programOfFile(editor.name, editorTextOf(state.document)) : null;
   // The onboarding restart selects the root folder, which prints its own gcc line (B3).
   const opened =
     event?.type === 'fileOpened' ? event.name : isOnboardingRestart(state.lastAction) ? 'root' : null;
+  otherFileOpened = opened !== null && opened !== openBefore;
   const before = watch;
   watch = nextWatch(state, openProgram, opened);
   if (action === 'tab' || action === 'reload') tabBlankedByError = false;

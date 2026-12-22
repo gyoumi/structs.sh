@@ -16,13 +16,17 @@ export type CompileWatch =
       interruptions: number;
     }
   | { status: 'started'; requestId: number; program: Program; fileSwitched: boolean }
-  | { status: 'rejected'; requestId: number; program: Program };
+  | { status: 'rejected'; requestId: number; program: Program }
+  // Ctrl+C in the console during the compile dropped it: the page stays cleared.
+  | { status: 'cancelled'; requestId: number; program: Program };
 
 export type CompileEvent =
   // program is null when no known file is open.
   | { type: 'compileClicked'; requestId: number; program: Program | null }
   | { type: 'settled'; requestId: number; outcome: 'started' | 'rejected' }
-  | { type: 'fileOpened'; name: string };
+  | { type: 'fileOpened'; name: string }
+  // Ctrl+C in the console.
+  | { type: 'interrupted' };
 
 export const IDLE_WATCH: CompileWatch = { status: 'idle' };
 
@@ -69,6 +73,7 @@ function onFileOpened(
   switch (state.status) {
     case 'idle':
     case 'rejected':
+    case 'cancelled':
       return state;
     case 'compiling':
     case 'started':
@@ -89,6 +94,9 @@ export function transition(state: CompileWatch, event: CompileEvent): CompileWat
       return onSettled(state, event);
     case 'fileOpened':
       return onFileOpened(state, event);
+    case 'interrupted':
+      if (state.status !== 'compiling') return state;
+      return { status: 'cancelled', requestId: state.requestId, program: state.program };
     default:
       return assertNever(event);
   }
