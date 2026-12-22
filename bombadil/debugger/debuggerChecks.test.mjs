@@ -279,3 +279,70 @@ describe('isSessionCommandForProgram', () => {
     expectResult(name, isSessionCommandForProgram, [started(), absent], true, 'no debugger on the page');
   });
 });
+
+// ---------- 'either': hand-typed code whose result is not known ----------
+
+const EITHER = { name: 'linked_list_delete.c', expected: 'either' };
+const OWN_ERROR = 'linked_list_delete.c:95:14: error: expected expression';
+const HEADER_ERROR = "/include/stdio.h:12:3: error: unknown type name 'size_t'";
+const HEADER_FATAL = "/usr/include/stdlib.h:1:10: fatal error: 'x.h' file not found";
+const NO_SLASH_ERROR = "stdio.h:12:3: error: unknown type name 'size_t'";
+const rejectedWith = (lines) => page(REJECTED_PAGE, { consoleLines: [...lines, '1 error generated.', PROMPT] });
+
+describe("readOutcome for 'either' programs and header errors", () => {
+  const name = 'readOutcome';
+  it('a header error line is the either program\'s own error, and only its', () => {
+    for (const [program, pg, expected, why] of [
+      [EITHER, STARTED_PAGE, 'started', 'Play is enabled'],
+      [EITHER, rejectedWith([OWN_ERROR]), 'rejected', 'its own clang error'],
+      [EITHER, rejectedWith([HEADER_ERROR]), 'rejected', 'for either, an error inside a header (path with /) is its own'],
+      [EITHER, rejectedWith([HEADER_FATAL]), 'rejected', 'a fatal error inside a header counts too'],
+      [EITHER, rejectedWith(OTHER_FILE_ERROR.slice(0, 1)), null, 'an error for hello.c is still foreign'],
+      [EITHER, rejectedWith([NO_SLASH_ERROR]), null, 'stdio.h without a / is a program name, not a header path'],
+      [COUNTER, rejectedWith([HEADER_ERROR]), null, 'for starts programs header errors stay foreign'],
+      [BROKEN, rejectedWith([HEADER_ERROR]), null, 'for compileError programs header errors stay foreign'],
+    ]) expectResult(name, readOutcome, [program, pg], expected, why);
+  });
+});
+
+describe("isOutcomeExpected for 'either' programs and header errors", () => {
+  const name = 'isOutcomeExpected';
+  it('either accepts a clean start or its own rejection, nothing stale', () => {
+    for (const [watch, pg, expected, why] of [
+      [started(EITHER), STARTED_PAGE, true, 'either may start'],
+      [started(EITHER), page(STARTED_PAGE, { consoleLines: [COUNTER_CMD, ...WARNING_CONSOLE] }), true, 'warnings do not count'],
+      [started(EITHER), page(STARTED_PAGE, { consoleLines: [COUNTER_CMD, ...OTHER_FILE_ERROR] }), false, 'a stale error from hello.c next to a started session'],
+      [started(EITHER), page(STARTED_PAGE, { consoleLines: [COUNTER_CMD, HEADER_ERROR] }), false, 'a started program shows no error, header ones included'],
+      [started(EITHER), page(STARTED_PAGE, { consoleLines: [COUNTER_CMD, RUNNER_FAILED] }), false, 'the runner broke'],
+      [rejected(EITHER), rejectedWith([OWN_ERROR]), true, 'either may be rejected with its own error'],
+      [rejected(EITHER), rejectedWith([HEADER_ERROR]), true, 'a header error is its own'],
+      [rejected(EITHER), rejectedWith([HEADER_ERROR, OWN_ERROR, HEADER_FATAL]), true, 'own and header errors together'],
+      [rejected(EITHER), rejectedWith([OWN_ERROR, OTHER_FILE_ERROR[0]]), false, 'a stale error from hello.c next to its own'],
+      [rejected(EITHER), rejectedWith([HEADER_ERROR, OTHER_FILE_ERROR[0]]), false, 'a stale error from hello.c next to a header error'],
+      [rejected(EITHER), rejectedWith([OWN_ERROR, NO_SLASH_ERROR]), false, 'stdio.h without a / is another program'],
+      [rejected(EITHER), rejectedWith(OTHER_FILE_ERROR.slice(0, 1)), false, 'only another program\'s error'],
+      [rejected(EITHER), page(REJECTED_PAGE, { consoleLines: [PROMPT] }), false, 'no error shown'],
+      [rejected(EITHER), page(REJECTED_PAGE, { consoleLines: WARNING_CONSOLE }), false, 'warnings only'],
+      [rejected(EITHER), page(rejectedWith([OWN_ERROR]), { playDisabled: false }), false, 'Play enabled'],
+      [rejected(EITHER), page(rejectedWith([OWN_ERROR]), { forwardDisabled: false }), false, 'Forward enabled'],
+      [rejected(EITHER), page(rejectedWith([OWN_ERROR]), { timelineMax: 0 }), false, 'timeline not empty'],
+      [rejected(EITHER), rejectedWith([OWN_ERROR, gccLine(EITHER.name)]), false, 'a session command was printed'],
+      [rejected(EITHER), rejectedWith([OWN_ERROR, COMPILER_FAILED]), false, 'the compiler broke'],
+    ]) expectResult(name, isOutcomeExpected, [watch, pg], expected, why);
+  });
+  it('header errors stay foreign for starts and compileError programs', () => {
+    for (const [watch, pg, why] of [
+      [rejected(), rejectedWith([CLANG_ERROR, HEADER_ERROR]), 'compile_error.c: the header error is not its own'],
+      [rejected(), rejectedWith([HEADER_ERROR]), 'compile_error.c: a header error alone is not its error'],
+      [started(), page(STARTED_PAGE, { consoleLines: [COUNTER_CMD, HEADER_ERROR] }), 'counter.c started next to a header error'],
+    ]) expectResult(name, isOutcomeExpected, [watch, pg], false, why);
+  });
+});
+
+describe("isSessionCommandForProgram for 'either' programs", () => {
+  it('judges either like any other started program', () => {
+    const name = 'isSessionCommandForProgram';
+    expectResult(name, isSessionCommandForProgram, [started(EITHER), page(STARTED_PAGE, { consoleLines: [gccLine(EITHER.name)] })], true, 'its own command');
+    expectResult(name, isSessionCommandForProgram, [started(EITHER), page(STARTED_PAGE, { consoleLines: [gccLine('hello.c')] })], false, 'another file\'s command');
+  });
+});

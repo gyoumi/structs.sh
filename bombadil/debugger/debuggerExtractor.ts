@@ -1,12 +1,25 @@
 // Bombadil extractors for the debugger page (/debugger): the Controls bar,
-// the console, Ace's text and highlighted line, the file tree, and the
-// compile watch, which follows each Compile click through compileWatch.ts.
-import type { JSON as JSONValue } from '@antithesishq/bombadil';
+// the console, the highlighted line, the file tree, and the session model,
+// which follows the open file (editorWatch.ts) and each Compile click
+// (compileWatch.ts) from the actions taken.
 import { extract, type Action, type State } from '@antithesishq/bombadil/browser';
 import { isDisabledControl } from '../visualiser/extractors.ts';
 import { IDLE_WATCH, transition, type CompileWatch, type Program } from './compileWatch.ts';
 import { parseCompilerLoad, readOutcome, type DebuggerSnapshot } from './debuggerChecks.ts';
-import { E2E_FOLDER, E2E_PROGRAM_NAMES, programNamed, programOfSource } from './programs.ts';
+import type { PageAction } from './editorChecks.ts';
+import {
+  aceEditorOf,
+  clickLabel,
+  CUSTOM_ACTIONS,
+  editorEventOf,
+  editorTextOf,
+  isOnboardingRestart,
+  pageActionOf,
+  readStoredFiles,
+  type AceEditor,
+} from './editorExtractor.ts';
+import { NO_FILE, transition as editorTransition, type EditorWatch } from './editorWatch.ts';
+import { E2E_FOLDER, E2E_PROGRAM_NAMES, programOfFile } from './programs.ts';
 
 /** Selectors for the debugger's controls, shared with debuggerActions.ts. */
 export const DEBUGGER_SELECTORS = {
@@ -17,15 +30,6 @@ export const DEBUGGER_SELECTORS = {
   tourSkip: '.react-joyride__tooltip button[data-action="skip"]',
   theme: 'button.darkmodeButton',
 } as const;
-
-type AceEditor = {
-  getValue(): string;
-  session: { getMarkers(front: boolean): Record<string, { clazz: string; range: { start: { row: number } } }> };
-};
-
-const aceEditorOf = (doc: Document): AceEditor | null =>
-  (doc.querySelector('.ace_editor') as (Element & { env?: { editor?: AceEditor } }) | null)?.env
-    ?.editor ?? null;
 
 /** The highlighted source line, or null. Before the first step the marker sits on row -1. */
 function highlightedLine(editor: AceEditor | null): number | null {
@@ -71,39 +75,24 @@ function readDebugger(doc: Document): DebuggerSnapshot {
   };
 }
 
-/** The program open in Ace, or null when no known program is open. */
-const openProgramOf = (doc: Document): Program | null => {
-  const editor = aceEditorOf(doc);
-  return editor ? programOfSource(editor.getValue()) : null;
-};
-
-// Bombadil 0.8.1's runtime JSON uses snake_case (`text_content`,
-// `accessible_name`) even though its TypeScript types declare camelCase.
-function clickLabel(action: Action | null): string | null {
-  if (!action || typeof action !== 'object' || !('Click' in action)) return null;
-  const fp = action.Click.fingerprint as unknown as Record<string, unknown>;
-  const label = fp.accessibleName ?? fp.accessible_name ?? fp.textContent ?? fp.text_content;
-  return typeof label === 'string' ? label.trim() : null;
-}
-
-/** The custom action that compiles one program and at once supersedes it with another. */
-export const SUPERSEDE_ACTION = 'supersedeCompile';
-
-// Likewise, a custom action's `args` are called `arguments` at runtime.
-function customArguments(custom: { args: JSONValue[] }): JSONValue[] {
-  return (custom as { arguments?: JSONValue[] }).arguments ?? custom.args;
-}
-
 type CompileRequest = { kind: 'none' } | { kind: 'compile'; program: Program | null };
 
 /**
- * What the last action compiled. supersedeCompile opens a file and compiles it
- * in one go, before Ace shows the new file, so its program is read by name.
+ * What the last action compiled. supersedeCompile opens a file and compiles
+ * it in one go, so its program comes from that file's stored text; a Compile
+ * click compiles the open file as Ace shows it.
  */
-function compileRequestOf(action: Action | null, openProgram: Program | null): CompileRequest {
+function compileRequestOf(
+  action: Action | null,
+  openProgram: Program | null,
+  { document: doc, window: win }: State,
+): CompileRequest {
   if (action && typeof action === 'object' && 'Custom' in action) {
-    if (action.Custom.name !== SUPERSEDE_ACTION) return { kind: 'none' };
-    return { kind: 'compile', program: programNamed(String(customArguments(action.Custom)[1])) };
+    if (action.Custom.name !== CUSTOM_ACTIONS.supersede) return { kind: 'none' };
+    const event = editorEventOf(action, doc);
+    if (event?.type !== 'fileOpened') return { kind: 'compile', program: null };
+    const text = readStoredFiles(win)[event.name] ?? '';
+    return { kind: 'compile', program: programOfFile(event.name, text) };
   }
   return clickLabel(action) === 'Compile'
     ? { kind: 'compile', program: openProgram }
@@ -113,38 +102,73 @@ function compileRequestOf(action: Action | null, openProgram: Program | null): C
 /** The Controls bar, console and highlighted line. */
 export const debuggerCell = extract((state): DebuggerSnapshot => readDebugger(state.document));
 
-/** The program open in the editor, if it is one of programs.ts. */
-export const openProgramCell = extract((state): Program | null => openProgramOf(state.document));
+/** What the spec knows about the page beyond the DOM, rebuilt from the actions taken. */
+export type SessionModel = {
+  /** The last action, classified. */
+  action: PageAction;
+  editor: EditorWatch;
+  /** The open file as Ace shows it, when it is one of programs.ts. */
+  openProgram: Program | null;
+  compile: CompileWatch;
+  /** A compile was rejected since the last tab click or reload (B5). */
+  tabBlankedByError: boolean;
+};
 
 // Extractors run once per state and their module state resets on reload,
-// as the page's compile does.
+// as the page's open file and compile do.
+let editor: EditorWatch = NO_FILE;
 let watch: CompileWatch = IDLE_WATCH;
 let lastRequestId = 0;
+let tabBlankedByError = false;
 
-function nextWatch(state: State): CompileWatch {
-  const openProgram = openProgramOf(state.document);
-  const request = compileRequestOf(state.lastAction, openProgram);
+/** The compile watch after this state's action and what the page shows. */
+function nextWatch(state: State, openProgram: Program | null, opened: string | null): CompileWatch {
+  const request = compileRequestOf(state.lastAction, openProgram, state);
+  let next = watch;
   if (request.kind === 'compile') {
     lastRequestId += 1;
-    watch = transition(watch, {
-      type: 'compileClicked',
-      requestId: lastRequestId,
-      program: request.program,
-    });
-  } else if (openProgram !== null) {
-    watch = transition(watch, { type: 'fileOpened', name: openProgram.name });
+    next = transition(next, { type: 'compileClicked', requestId: lastRequestId, program: request.program });
+  } else if (opened !== null) {
+    next = transition(next, { type: 'fileOpened', name: opened });
   }
-  if (watch.status === 'compiling') {
-    const outcome = readOutcome(watch.program, readDebugger(state.document));
-    if (outcome !== null) {
-      watch = transition(watch, { type: 'settled', requestId: watch.requestId, outcome });
-    }
+  if (next.status === 'compiling') {
+    const outcome = readOutcome(next.program, readDebugger(state.document));
+    if (outcome !== null) next = transition(next, { type: 'settled', requestId: next.requestId, outcome });
   }
-  return watch;
+  return next;
 }
 
-/** The compile being followed: idle, compiling, started or rejected. */
-export const compileWatchCell = extract((state): CompileWatch => nextWatch(state));
+/** A compile was rejected in this state; it can be clicked and rejected within one. */
+const isNewlyRejected = (before: CompileWatch, after: CompileWatch): boolean =>
+  after.status === 'rejected' && (before.status !== 'rejected' || before.requestId !== after.requestId);
+
+/**
+ * A compile that could fail stopped being followed before it settled, as when
+ * another Compile supersedes it: its error may still land and blank the tab.
+ */
+const isUnfollowedFailure = (before: CompileWatch, after: CompileWatch): boolean =>
+  before.status === 'compiling' &&
+  before.program.expected !== 'starts' &&
+  (after.status === 'idle' || after.requestId !== before.requestId);
+
+function nextModel(state: State): SessionModel {
+  const action = pageActionOf(state.lastAction, state.document);
+  const event = editorEventOf(state.lastAction, state.document);
+  if (event !== null) editor = editorTransition(editor, event);
+  const openProgram =
+    editor.status === 'open' ? programOfFile(editor.name, editorTextOf(state.document)) : null;
+  // The onboarding restart selects the root folder, which prints its own gcc line (B3).
+  const opened =
+    event?.type === 'fileOpened' ? event.name : isOnboardingRestart(state.lastAction) ? 'root' : null;
+  const before = watch;
+  watch = nextWatch(state, openProgram, opened);
+  if (action === 'tab' || action === 'reload') tabBlankedByError = false;
+  if (isNewlyRejected(before, watch) || isUnfollowedFailure(before, watch)) tabBlankedByError = true;
+  return { action, editor, openProgram, compile: watch, tabBlankedByError };
+}
+
+/** The session model: last action, open file, compile watch and the B5 flag. */
+export const sessionCell = extract((state): SessionModel => nextModel(state));
 
 /** Whether the last action clicked the onboarding tour's Skip button. */
 export const tourSkipClickedCell = extract(

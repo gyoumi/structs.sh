@@ -17,7 +17,8 @@ import hello from '../../e2e/programs/hello.c' with { type: 'text' };
 import linkedList from '../../e2e/programs/linked_list.c' with { type: 'text' };
 import loopPrepend from '../../e2e/programs/loop_prepend.c' with { type: 'text' };
 import sumInput from '../../e2e/programs/sum_input.c' with { type: 'text' };
-import type { Program } from './compileWatch.ts';
+import type { ExpectedOutcome, Program } from './compileWatch.ts';
+import { programOfText } from './programEdits.ts';
 
 /** The folder under root that holds the e2e programs. */
 export const E2E_FOLDER = 'e2e';
@@ -68,19 +69,28 @@ export const SEEDED_FILE_SYSTEM: IFileDirNode = {
 /** File names the e2e folder must hold for the file system to count as seeded. */
 export const E2E_PROGRAM_NAMES: readonly string[] = Object.keys(E2E_SOURCES);
 
-const PROGRAM_BY_SOURCE = new Map<string, Program>(
-  filesIn(SEEDED_FILE_SYSTEM).map(({ name, data }): [string, Program] => [
-    data,
-    { name, expected: name === 'compile_error.c' ? 'compileError' : 'starts' },
+/** A seeded file as first written: its name, source and how compiling it should end. */
+export type OriginalProgram = { name: string; source: string; expected: ExpectedOutcome };
+
+const ORIGINALS = new Map<string, OriginalProgram>(
+  filesIn(SEEDED_FILE_SYSTEM).map(({ name, data }): [string, OriginalProgram] => [
+    name,
+    { name, source: data, expected: name === 'compile_error.c' ? 'compileError' : 'starts' },
   ]),
 );
 
-/** The program with this file name, or null for an unknown name. */
-export function programNamed(name: string): Program | null {
-  return Array.from(PROGRAM_BY_SOURCE.values()).find((program) => program.name === name) ?? null;
+/** Every seeded file name -> its original source. */
+export const PROGRAM_SOURCES: Record<string, string> = Object.fromEntries(
+  Array.from(ORIGINALS.values(), ({ name, source }) => [name, source]),
+);
+
+/** The seeded file with this name, or null for an unknown name. */
+export function originalNamed(name: string): OriginalProgram | null {
+  return ORIGINALS.get(name) ?? null;
 }
 
-/** The program whose full source is `text`, or null for unknown text. */
-export function programOfSource(text: string): Program | null {
-  return PROGRAM_BY_SOURCE.get(text) ?? null;
+/** What compiling `text` in the file `name` should do, or null for an unknown file. */
+export function programOfFile(name: string, text: string): Program | null {
+  const original = originalNamed(name);
+  return original ? programOfText(original, text) : null;
 }

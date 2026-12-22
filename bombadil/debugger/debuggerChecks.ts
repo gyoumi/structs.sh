@@ -40,10 +40,25 @@ export function compileErrorsFor(fileName: string, consoleLines: readonly string
 
 const ANY_COMPILE_ERROR = /^[^:]+:\d+:\d+: (?:fatal )?error:/;
 
-/** Whether every clang error line is for this file. Others are left over from a superseded compile. */
-const hasOnlyErrorsFor = (fileName: string, consoleLines: readonly string[]): boolean =>
+// clang reports errors inside headers by path; program names never hold a `/`.
+const HEADER_COMPILE_ERROR = /^[^:]*\/[^:]*:\d+:\d+: (?:fatal )?error:/;
+
+/**
+ * This program's own error lines. For hand-typed (`either`) code, errors
+ * inside headers count too, since broken code can make clang fail there.
+ */
+function ownErrors(program: Program, consoleLines: readonly string[]): string[] {
+  const own = new Set(compileErrorsFor(program.name, consoleLines));
+  return consoleLines.filter(
+    (line) =>
+      own.has(line) || (program.expected === 'either' && HEADER_COMPILE_ERROR.test(line)),
+  );
+}
+
+/** Whether every clang error line is this program's own. Others are left over from a superseded compile. */
+const hasOnlyOwnErrors = (program: Program, consoleLines: readonly string[]): boolean =>
   consoleLines.filter((line) => ANY_COMPILE_ERROR.test(line)).length ===
-  compileErrorsFor(fileName, consoleLines).length;
+  ownErrors(program, consoleLines).length;
 
 const ENGINE_FAILURES = ['The compiler failed', 'The program runner failed'];
 
@@ -82,7 +97,7 @@ export function readOutcome(program: Program, page: DebuggerSnapshot): 'started'
   if (page.kind === 'absent') return null;
   if (!page.playDisabled) return 'started';
   const failed =
-    compileErrorsFor(program.name, page.consoleLines).length > 0 ||
+    ownErrors(program, page.consoleLines).length > 0 ||
     hasEngineFailure(page.consoleLines);
   return failed ? 'rejected' : null;
 }
@@ -107,7 +122,10 @@ export function isCompilingPageReset(watch: CompileWatch, page: DebuggerSnapshot
   return isSessionCleared(page) && page.consoleLines.length === 0;
 }
 
-/** A settled compile went the way its program should: a session starts, or clang reports its error. */
+/**
+ * A settled compile went the way its program should: a session starts, or
+ * clang reports its error. Hand-typed (`either`) code may do either.
+ */
 export function isOutcomeExpected(watch: CompileWatch, page: DebuggerSnapshot): boolean {
   if (page.kind === 'absent') return true;
   const lines = page.consoleLines;
@@ -117,17 +135,17 @@ export function isOutcomeExpected(watch: CompileWatch, page: DebuggerSnapshot): 
       return true;
     case 'started':
       return (
-        watch.program.expected === 'starts' &&
+        watch.program.expected !== 'compileError' &&
         !page.playDisabled &&
-        compileErrorsFor(watch.program.name, lines).length === 0 &&
-        hasOnlyErrorsFor(watch.program.name, lines) &&
+        ownErrors(watch.program, lines).length === 0 &&
+        hasOnlyOwnErrors(watch.program, lines) &&
         !hasEngineFailure(lines)
       );
     case 'rejected':
       return (
-        watch.program.expected === 'compileError' &&
-        compileErrorsFor(watch.program.name, lines).length > 0 &&
-        hasOnlyErrorsFor(watch.program.name, lines) &&
+        watch.program.expected !== 'starts' &&
+        ownErrors(watch.program, lines).length > 0 &&
+        hasOnlyOwnErrors(watch.program, lines) &&
         page.playDisabled &&
         page.backDisabled &&
         page.forwardDisabled &&

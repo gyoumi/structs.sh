@@ -1,11 +1,13 @@
 // Guided Bombadil actions for the debugger page (/debugger). The onboarding
 // tour, an unseeded file system and a closed root folder are dealt with first.
-// Then they open folders and files, click Compile, wait, toggle the theme and
-// now and then reload. A running compile is mostly left to finish, but is
-// sometimes interrupted by another Compile (at most twice per compile, since
-// each one queues real clang work), a file switch or a reload; supersedeCompile
-// does so within one action. They never click Play, the step buttons or the
-// slider, or type into the console: stepping is checkpoint 2b.
+// Then they open folders and files, edit and type into the open file
+// (editorActions.ts), click Compile, wait, toggle the theme and inspector
+// tabs and now and then reload. A running compile is mostly left to finish,
+// but is sometimes interrupted by another Compile (at most twice per compile,
+// since each one queues real clang work), a file switch or a reload;
+// supersedeCompile does so within one action. Edits, theme and tab clicks may
+// run during any compile without using that budget. They never click Play,
+// the step buttons or the slider, or type into the console: stepping is 2b.
 import {
   actions,
   extract,
@@ -16,15 +18,11 @@ import {
 import { reload, waitOnce } from '@antithesishq/bombadil/browser/defaults/actions';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
-import {
-  compileWatchCell,
-  DEBUGGER_SELECTORS,
-  fileSystemSeededCell,
-  openProgramCell,
-  SUPERSEDE_ACTION,
-} from './debuggerExtractor.ts';
+import { DEBUGGER_SELECTORS, fileSystemSeededCell, sessionCell } from './debuggerExtractor.ts';
 import type { CompileWatch, ExpectedOutcome } from './compileWatch.ts';
-import { SEEDED_FILE_SYSTEM } from './programs.ts';
+import { editorActions, isTypingInFile, outcomeChangingEdits, tabClicks, typeKeys } from './editorActions.ts';
+import { CUSTOM_ACTIONS, readStoredFiles } from './editorExtractor.ts';
+import { programOfFile, SEEDED_FILE_SYSTEM } from './programs.ts';
 
 type Compiling = Extract<CompileWatch, { status: 'compiling' }>;
 
@@ -34,21 +32,23 @@ const MAX_COMPILE_INTERRUPTIONS = 2;
 /** Only every this many compile requests may be interrupted. */
 const INTERRUPTIBLE_EVERY = 3;
 
-type ClickTargets = {
+export type ClickTargets = {
   tourSkip: ClickTarget[];
   rootFolder: { target: ClickTarget | null; expanded: boolean } | null;
   closedFolders: ClickTarget[];
   openFolders: ClickTarget[];
   files: ClickTarget[];
-  compileErrorFile: ClickTarget[];
+  /** Files whose stored text should fail to compile, or start a session. */
+  brokenFiles: ClickTarget[];
   validFiles: ClickTarget[];
+  brokenFileNames: string[];
   validFileNames: string[];
   compile: ClickTarget[];
   theme: ClickTarget[];
 };
 
 /** Every clickable target on the debugger page, grouped by what it does. */
-const clickableTargets = extract((state): ClickTargets => {
+export const clickableTargets = extract((state): ClickTargets => {
   const doc = state.document;
   const target = (el: Element | null | undefined) =>
     el ? clickTarget(doc, state.window, el) : null;
@@ -66,39 +66,46 @@ const clickableTargets = extract((state): ClickTargets => {
   const fileNames = all(`${tree} [data-testid="InsertDriveFileIcon"]`).map((icon) =>
     icon.parentElement?.querySelector('p'),
   );
+  // Expected outcomes come from the stored text, which edits change.
+  const stored = readStoredFiles(state.window);
+  const expectedOf = (p: Element | null | undefined): ExpectedOutcome | null => {
+    const name = p?.textContent ?? '';
+    return Object.hasOwn(stored, name) ? (programOfFile(name, stored[name])?.expected ?? null) : null;
+  };
+  const named = (expected: ExpectedOutcome) => fileNames.filter((p) => expectedOf(p) === expected);
+  const namesOf = (ps: (Element | null | undefined)[]) => ps.flatMap((p) => (p?.textContent ? [p.textContent] : []));
   return {
     tourSkip: targetsOf(all(DEBUGGER_SELECTORS.tourSkip)),
     rootFolder: root ? { target: target(root.name), expanded: root.expanded } : null,
     closedFolders: targetsOf(subfolders.filter((f) => !f.expanded).map((f) => f.name)),
     openFolders: targetsOf(subfolders.filter((f) => f.expanded).map((f) => f.name)),
     files: targetsOf(fileNames),
-    compileErrorFile: targetsOf(fileNames.filter((p) => p?.textContent === 'compile_error.c')),
-    validFiles: targetsOf(fileNames.filter((p) => p?.textContent !== 'compile_error.c')),
-    validFileNames: fileNames.flatMap((p) =>
-      p?.textContent && p.textContent !== 'compile_error.c' ? [p.textContent] : [],
-    ),
+    brokenFiles: targetsOf(named('compileError')),
+    validFiles: targetsOf(named('starts')),
+    brokenFileNames: namesOf(named('compileError')),
+    validFileNames: namesOf(named('starts')),
     compile: targetsOf(all(DEBUGGER_SELECTORS.compile)),
     theme: targetsOf(all(DEBUGGER_SELECTORS.theme)),
   };
 });
 
-const toClick = ({ fingerprint, point }: ClickTarget): ActionTemplate => ({
+export const toClick = ({ fingerprint, point }: ClickTarget): ActionTemplate => ({
   Click: { fingerprint, point },
 });
 
-const clicksOn = (pick: (targets: ClickTargets) => ClickTarget[]) =>
+export const clicksOn = (pick: (targets: ClickTargets) => ClickTarget[]) =>
   actions(() => pick(clickableTargets.current).map(toClick));
 
 /** Waiting again and again, unlike `waitOnce`, which never waits twice in a row. */
-const wait = actions((): ActionTemplate[] => ['Wait']);
+export const wait = actions((): ActionTemplate[] => ['Wait']);
 
 /**
  * Writes the seeded file system (bundled examples plus e2e programs) and
  * reloads. The tour only runs on a first visit and may not have appeared yet,
  * so it is made to run again.
  */
-const seedFileSystem = registerCustomAction(
-  'seedFileSystem',
+export const seedFileSystem = registerCustomAction(
+  CUSTOM_ACTIONS.seed,
   async (_doc: Document, win: Window) => {
     win.localStorage.setItem('fileSystem', JSON.stringify(SEEDED_FILE_SYSTEM));
     win.localStorage.removeItem('Onboarding');
@@ -112,7 +119,7 @@ const seedFileSystem = registerCustomAction(
  * supersedes a compile before it settles.
  */
 const supersedeCompile = registerCustomAction(
-  SUPERSEDE_ACTION,
+  CUSTOM_ACTIONS.supersede,
   async (doc: Document, _win: Window, first: string, second: string) => {
     const rows = Array.from(doc.querySelectorAll<HTMLElement>(`${DEBUGGER_SELECTORS.fileTree} p`));
     for (const name of [first, second]) {
@@ -122,30 +129,31 @@ const supersedeCompile = registerCustomAction(
   },
 );
 
-/** Supersedes compile_error.c with a valid program and the reverse, so a stale result never looks right. */
+/** Supersedes a broken program with a valid one and the reverse, so a stale result never looks right. */
 const supersedes = actions((): ActionTemplate[] => {
-  const { compileErrorFile, validFileNames } = clickableTargets.current;
-  if (compileErrorFile.length === 0) return [];
-  return validFileNames.flatMap((name) => [
-    supersedeCompile('compile_error.c', name),
-    supersedeCompile(name, 'compile_error.c'),
-  ]);
+  const { brokenFileNames, validFileNames } = clickableTargets.current;
+  return brokenFileNames.flatMap((broken) =>
+    validFileNames.flatMap((valid) => [supersedeCompile(broken, valid), supersedeCompile(valid, broken)]),
+  );
 });
 
 const files = clicksOn((t) => t.files);
 const compile = clicksOn((t) => t.compile);
 
-/** Exploring while no compile runs: open folders and files, compile, wait, theme, reload. */
+export const theme = clicksOn((t) => t.theme);
+
+/** Exploring while no compile runs: open folders and files, edit, compile, wait, theme, tabs, reload. */
 const exploreActions = (compileWeight: number) =>
   weighted([
     [4, clicksOn((t) => t.closedFolders)],
     [1, clicksOn((t) => t.openFolders)],
     [6, files],
-    [2, clicksOn((t) => t.compileErrorFile)],
+    [1, clicksOn((t) => t.brokenFiles)],
     [compileWeight, compile],
     [3, supersedes],
     [3, waitOnce],
-    [2, clicksOn((t) => t.theme)],
+    [2, theme],
+    [8, editorActions],
     [1, reload],
   ]);
 
@@ -153,11 +161,28 @@ const exploreActions = (compileWeight: number) =>
 const withProgramActions = exploreActions(7);
 const withoutProgramActions = exploreActions(1);
 
+/** Once Ace has focus, a short burst of typing is likely before anything else. */
+const typingActions = weighted([
+  [2, typeKeys],
+  [2, withProgramActions],
+]);
+
 /** Files whose compile should end the other way, so a stale result would be noticed. */
 const oppositeFiles: Record<ExpectedOutcome, ActionGenerator<ActionTemplate>> = {
-  starts: clicksOn((t) => t.compileErrorFile),
+  starts: clicksOn((t) => t.brokenFiles),
   compileError: clicksOn((t) => t.validFiles),
+  either: files,
 };
+
+/** Edits, theme and tab clicks during a compile: they must not change its outcome. */
+const sideActions = (watch: Compiling) =>
+  weighted([
+    // With another file open, an edit cannot touch the running compile.
+    [5, watch.fileSwitched ? wait : outcomeChangingEdits[watch.program.expected]],
+    [2, editorActions],
+    [1, theme],
+    [1, tabClicks],
+  ]);
 
 /** Interrupting a compile with a file switch, another Compile or a reload, or just waiting. */
 const interruptingActions = (watch: Compiling) =>
@@ -166,16 +191,26 @@ const interruptingActions = (watch: Compiling) =>
     [4, oppositeFiles[watch.program.expected]],
     [1, files],
     [1, reload],
+    [1, sideActions(watch)],
     // Once another file is open, compiling it supersedes the running compile.
     [watch.fileSwitched ? 12 : 2, compile],
   ]);
 
 /** The same, once another Compile may not interrupt it. */
-const interruptingNoCompileActions = weighted([
-  [1, wait],
-  [2, files],
-  [1, reload],
-]);
+const interruptingNoCompileActions = (watch: Compiling) =>
+  weighted([
+    [1, wait],
+    [2, files],
+    [1, reload],
+    [1, sideActions(watch)],
+  ]);
+
+/** A compile left to settle: mostly waiting, sometimes an edit, theme or tab click. */
+const settlingActions = (watch: Compiling) =>
+  weighted([
+    [3, wait],
+    [1, sideActions(watch)],
+  ]);
 
 /**
  * Actions take tens of milliseconds, faster than clang, so most compiles are
@@ -185,10 +220,10 @@ const interruptingNoCompileActions = weighted([
  */
 function compilingActions(watch: Compiling): ActionGenerator<ActionTemplate> {
   const { requestId, interruptions } = watch;
-  if ((requestId - interruptions) % INTERRUPTIBLE_EVERY !== 0) return wait;
+  if ((requestId - interruptions) % INTERRUPTIBLE_EVERY !== 0) return settlingActions(watch);
   return interruptions < MAX_COMPILE_INTERRUPTIONS
     ? interruptingActions(watch)
-    : interruptingNoCompileActions;
+    : interruptingNoCompileActions(watch);
 }
 
 /** The debugger action generator: tour, seeding and root folder first, then exploring. */
@@ -199,9 +234,10 @@ export const debuggerActions: ActionGenerator<ActionTemplate> = actions(() => {
   if (targets.rootFolder && !targets.rootFolder.expanded) {
     return targets.rootFolder.target ? [toClick(targets.rootFolder.target)] : ['Wait'];
   }
-  const watch = compileWatchCell.current;
+  const { compile: watch, openProgram } = sessionCell.current;
   if (watch.status === 'compiling') {
     return compilingActions(watch).generate();
   }
-  return (openProgramCell.current ? withProgramActions : withoutProgramActions).generate();
+  if (isTypingInFile()) return typingActions.generate();
+  return (openProgram ? withProgramActions : withoutProgramActions).generate();
 });
