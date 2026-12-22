@@ -1,0 +1,281 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  areControlsConsistent,
+  compileErrorsFor,
+  hasEngineFailure,
+  isCompilingPageReset,
+  isOutcomeExpected,
+  isSessionCommandForProgram,
+  parseCompilerLoad,
+  parseSessionCommands,
+  readOutcome,
+} from './debuggerChecks.ts';
+
+const replacer = (_key, x) => (typeof x === 'number' && !Number.isFinite(x) ? String(x) : x);
+const show = (value) => (value === undefined ? 'undefined' : JSON.stringify(value, replacer));
+const expectResult = (name, fn, args, expected, why) => {
+  const actual = fn(...args);
+  assert.deepEqual(
+    actual,
+    expected,
+    `${name}(${args.map(show).join(', ')}) should be ${show(expected)} because ${why}; got ${show(actual)}`,
+  );
+};
+
+// ---------- Real console text measured on /debugger ----------
+
+const PROMPT = 'structs.sh/root % ';
+const gccLine = (name) => `structs.sh/root % gcc -g ${name} -o a`;
+const COUNTER_CMD = gccLine('counter.c');
+const CLANG_ERROR = "compile_error.c:2:13: error: use of undeclared identifier 'undeclared_variable'";
+const ERROR_CONSOLE = [CLANG_ERROR, '    2 |     int x = undeclared_variable;', '      |             ^~~~', '1 error generated.', PROMPT];
+const WARNING_CONSOLE = [
+  "compile_error.c:3:9: warning: unused variable 'y' [-Wunused-variable]",
+  "compile_error.c:1:1: note: previous definition is here",
+  '1 warning generated.',
+  PROMPT,
+];
+const OTHER_FILE_ERROR = ["hello.c:2:13: error: use of undeclared identifier 'undeclared_variable'", '1 error generated.', PROMPT];
+const COMPILER_FAILED = 'The compiler failed: RuntimeError: unreachable';
+const RUNNER_FAILED = 'The program runner failed: worker terminated';
+
+const COUNTER = { name: 'counter.c', expected: 'starts' };
+const BROKEN = { name: 'compile_error.c', expected: 'compileError' };
+const absent = { kind: 'absent' };
+
+/** A valid page mid-session; each case below changes one field. */
+const SESSION = {
+  kind: 'present', compilerLoad: { kind: 'quiet' }, compileDisabled: false, playDisabled: false,
+  backDisabled: false, forwardDisabled: false, timelineMax: 5, timelineIndex: 2,
+  consoleLines: [COUNTER_CMD], highlightedLine: 7,
+};
+/** A page with nothing on it: what Compile leaves behind, and what a rejected compile shows apart from the console. */
+const EMPTY = {
+  ...SESSION, playDisabled: true, backDisabled: true, forwardDisabled: true,
+  timelineMax: -1, timelineIndex: -1, consoleLines: [], highlightedLine: null,
+};
+const REJECTED_PAGE = { ...EMPTY, consoleLines: ERROR_CONSOLE };
+const STARTED_PAGE = { ...EMPTY, playDisabled: false, forwardDisabled: false, consoleLines: [COUNTER_CMD] };
+const page = (base, overrides) => ({ ...base, ...overrides });
+
+const compiling = (program = COUNTER) => ({ status: 'compiling', requestId: 2, program, fileSwitched: false, interruptions: 0 });
+const started = (program = COUNTER, fileSwitched = false) => ({ status: 'started', requestId: 2, program, fileSwitched });
+const rejected = (program = BROKEN) => ({ status: 'rejected', requestId: 2, program });
+const IDLE = { status: 'idle' };
+
+describe('parseCompilerLoad', () => {
+  const name = 'parseCompilerLoad';
+  it('reads quiet and in-range loading percents', () => {
+    expectResult(name, parseCompilerLoad, [null], { kind: 'quiet' }, 'no status element means the compiler is not loading');
+    for (const [text, percent] of [['Loading compiler 0%', 0], ['Loading compiler 42%', 42], ['Loading compiler 100%', 100]]) {
+      expectResult(name, parseCompilerLoad, [text], { kind: 'loading', percent }, `${percent} is within 0..100`);
+    }
+  });
+  it('flags anything else as invalid, keeping the text', () => {
+    for (const [text, why] of [
+      ['Loading compiler 101%', '101 is above 100'],
+      ['Loading compiler NaN%', 'NaN is not a percent'],
+      ['Loading compiler Infinity%', 'Infinity is not a percent'],
+      ['Loading compiler -1%', '-1 is below 0'],
+      ['Compiler crashed', 'not a loading message'],
+      ['', 'empty status text'],
+    ]) expectResult(name, parseCompilerLoad, [text], { kind: 'invalid', text }, why);
+  });
+});
+
+describe('parseSessionCommands', () => {
+  const name = 'parseSessionCommands';
+  it('lists prompted gcc commands in order', () => {
+    for (const [lines, expected, why] of [
+      [[COUNTER_CMD], ['counter.c'], 'the real success line'],
+      [[COUNTER_CMD, 'count: 1', gccLine('hello.c')], ['counter.c', 'hello.c'], 'two commands, in console order'],
+      [[gccLine('my prog-v2.final.c')], ['my prog-v2.final.c'], 'names may contain spaces, dots and dashes'],
+      [[], [], 'empty console'],
+      [ERROR_CONSOLE, [], 'a rejected compile prints clang text and a bare prompt, no command'],
+      [[PROMPT], [], 'a bare prompt is not a command'],
+    ]) expectResult(name, parseSessionCommands, [lines], expected, why);
+  });
+  it('ignores program output that mentions gcc without the prompt', () => {
+    for (const [lines, expected, why] of [
+      [[COUNTER_CMD, 'gcc -g evil.c -o a'], ['counter.c'], 'program printed a gcc command without the prompt'],
+      [['I compile with gcc -g'], [], 'only a mention of gcc'],
+    ]) expectResult(name, parseSessionCommands, [lines], expected, why);
+  });
+});
+
+describe('compileErrorsFor', () => {
+  const name = 'compileErrorsFor';
+  it('returns error and fatal error lines for exactly this file', () => {
+    const fatal = "compile_error.c:1:10: fatal error: 'missing.h' file not found";
+    for (const [file, lines, expected, why] of [
+      ['compile_error.c', ERROR_CONSOLE, [CLANG_ERROR], 'the real clang error; context lines and the summary do not count'],
+      ['compile_error.c', [fatal, '1 error generated.'], [fatal], 'fatal errors count'],
+      ['compile_error.c', [...ERROR_CONSOLE, fatal], [CLANG_ERROR, fatal], 'all matching lines, in order'],
+      ['compile_error.c', WARNING_CONSOLE, [], 'warnings and notes are not errors'],
+      ['compile_error.c', OTHER_FILE_ERROR, [], 'an error for hello.c is not one for compile_error.c'],
+      ['compile_error.c', ['xcompile_error.c:2:13: error: boom'], [], 'xcompile_error.c is a different file'],
+      ['compile_error.c', [], [], 'empty console'],
+    ]) expectResult(name, compileErrorsFor, [file, lines], expected, why);
+  });
+  it('treats regex-special characters in the name literally', () => {
+    const special = 'a+b(1).c';
+    const line = `${special}:4:2: error: expected ';'`;
+    for (const [file, lines, expected, why] of [
+      [special, [line], [line], 'literal match on a+b(1).c'],
+      [special, ["aab1xc:4:2: error: expected ';'"], [], 'aab1xc matches a+b(1).c only as a regex'],
+      ['counter.c', ['counterXc:1:1: error: boom'], [], 'the dot in counter.c is literal'],
+    ]) expectResult(name, compileErrorsFor, [file, lines], expected, why);
+  });
+});
+
+describe('hasEngineFailure', () => {
+  const name = 'hasEngineFailure';
+  it('detects compiler and runner breakage anywhere in the console', () => {
+    for (const [lines, expected, why] of [
+      [[COMPILER_FAILED], true, 'compiler breakage'],
+      [[COUNTER_CMD, RUNNER_FAILED], true, 'runner breakage after the command'],
+      [ERROR_CONSOLE, false, 'a clang error is the program failing, not the engine'],
+      [[COUNTER_CMD, 'count: 3'], false, 'ordinary output'],
+      [[], false, 'empty console'],
+    ]) expectResult(name, hasEngineFailure, [lines], expected, why);
+  });
+});
+
+describe('readOutcome', () => {
+  const name = 'readOutcome';
+  it('decides started, rejected or undecided', () => {
+    for (const [program, pg, expected, why] of [
+      [COUNTER, STARTED_PAGE, 'started', 'Play is enabled'],
+      [BROKEN, page(STARTED_PAGE, { consoleLines: ERROR_CONSOLE }), 'started', 'Play enabled decides started even with error text'],
+      [BROKEN, REJECTED_PAGE, 'rejected', 'Play disabled and a clang error for compile_error.c'],
+      [COUNTER, page(EMPTY, { consoleLines: [COMPILER_FAILED] }), 'rejected', 'Play disabled and the compiler broke'],
+      [COUNTER, page(EMPTY, { consoleLines: [RUNNER_FAILED] }), 'rejected', 'Play disabled and the runner broke'],
+      [COUNTER, EMPTY, null, 'nothing on the page yet'],
+      [COUNTER, REJECTED_PAGE, null, 'the clang error is for compile_error.c, not counter.c'],
+      [BROKEN, page(EMPTY, { consoleLines: WARNING_CONSOLE }), null, 'warnings alone do not reject'],
+      [BROKEN, page(EMPTY, { consoleLines: OTHER_FILE_ERROR }), null, 'the error is for hello.c'],
+      [COUNTER, absent, null, 'no debugger on the page'],
+    ]) expectResult(name, readOutcome, [program, pg], expected, why);
+  });
+});
+
+describe('areControlsConsistent', () => {
+  const name = 'areControlsConsistent';
+  it('accepts valid pages', () => {
+    for (const [pg, why] of [
+      [absent, 'nothing to check'],
+      [SESSION, 'baseline mid-session'],
+      [EMPTY, 'empty timeline with everything idle'],
+      [REJECTED_PAGE, 'rejected compile'],
+      [STARTED_PAGE, 'empty timeline with Play enabled may enable Forward'],
+      [page(STARTED_PAGE, { highlightedLine: 3 }), 'the highlight rule applies only when Play is disabled'],
+      [page(SESSION, { compilerLoad: { kind: 'loading', percent: 42 } }), 'loading is a valid compiler state'],
+      [page(SESSION, { timelineIndex: 5 }), 'index may equal max'],
+      [page(SESSION, { timelineIndex: 1 }), 'index 1 may enable Back'],
+      [page(SESSION, { timelineIndex: 0, backDisabled: true }), 'index 0 with Back disabled'],
+      [page(SESSION, { timelineIndex: -1, backDisabled: true }), 'index -1 is in [-1, max]'],
+      [page(SESSION, { timelineMax: 0, timelineIndex: 0, backDisabled: true }), 'one-state timeline'],
+    ]) expectResult(name, areControlsConsistent, [pg], true, why);
+  });
+  it('rejects each broken rule on its own', () => {
+    for (const [overrides, why, base = SESSION] of [
+      [{ compileDisabled: true }, 'Compile must stay enabled'],
+      [{ compilerLoad: { kind: 'invalid', text: 'Loading compiler 101%' } }, 'compiler status is invalid'],
+      [{ timelineMax: 5.5 }, 'max is not an integer'],
+      [{ timelineMax: -2, timelineIndex: -2, backDisabled: true }, 'max below -1'],
+      [{ timelineMax: NaN }, 'max is NaN'],
+      [{ timelineIndex: 2.5 }, 'index is not an integer'],
+      [{ timelineIndex: 6 }, 'index above max'],
+      [{ timelineIndex: -2, backDisabled: true }, 'index below -1'],
+      [{ timelineIndex: 0 }, 'index 0 with Back enabled'],
+      [{ timelineIndex: -1 }, 'index -1 with Back enabled'],
+      [{ forwardDisabled: false }, 'empty timeline, Play disabled, Forward enabled', EMPTY],
+      [{ highlightedLine: 3 }, 'empty timeline, Play disabled, a line highlighted', EMPTY],
+    ]) expectResult(name, areControlsConsistent, [page(base, overrides)], false, why);
+  });
+});
+
+describe('isCompilingPageReset', () => {
+  const name = 'isCompilingPageReset';
+  it('only judges compiling watches on present pages', () => {
+    for (const [watch, pg, why] of [
+      [IDLE, SESSION, 'not compiling'],
+      [started(), SESSION, 'not compiling'],
+      [rejected(), SESSION, 'not compiling'],
+      [compiling(), absent, 'no debugger on the page'],
+      [compiling(), EMPTY, 'a fully reset page'],
+    ]) expectResult(name, isCompilingPageReset, [watch, pg], true, why);
+  });
+  it('fails when any part of an earlier session is left', () => {
+    for (const [overrides, why] of [
+      [{ playDisabled: false }, 'Play enabled'],
+      [{ backDisabled: false }, 'Back enabled'],
+      [{ forwardDisabled: false }, 'Forward enabled'],
+      [{ timelineMax: 0 }, 'timeline not empty'],
+      [{ highlightedLine: 3 }, 'a line still highlighted'],
+      [{ consoleLines: [COUNTER_CMD] }, 'the earlier gcc command is still in the console'],
+      [{ consoleLines: OTHER_FILE_ERROR }, 'a superseded compile of hello.c reported its error'],
+      [{ consoleLines: ['wasm-ld: error: undefined symbol: foo'] }, 'a linker error is output too, though it names no file'],
+    ]) expectResult(name, isCompilingPageReset, [compiling(), page(EMPTY, overrides)], false, why);
+  });
+});
+
+describe('isOutcomeExpected', () => {
+  const name = 'isOutcomeExpected';
+  it('skips undecided watches and absent pages', () => {
+    for (const [watch, pg, why] of [
+      [IDLE, SESSION, 'idle'], [compiling(), REJECTED_PAGE, 'still compiling'], [started(), absent, 'no page'],
+    ]) expectResult(name, isOutcomeExpected, [watch, pg], true, why);
+  });
+  it('started: an expected-to-start program runs cleanly', () => {
+    for (const [watch, pg, expected, why] of [
+      [started(), STARTED_PAGE, true, 'counter.c started'],
+      [started(), page(STARTED_PAGE, { consoleLines: [COUNTER_CMD, ...OTHER_FILE_ERROR] }), false, 'an error for hello.c is left over from a superseded compile'],
+      [started(), page(STARTED_PAGE, { consoleLines: [COUNTER_CMD, ...WARNING_CONSOLE] }), true, 'warnings do not count as errors'],
+      [started({ name: 'counter.c', expected: 'compileError' }), STARTED_PAGE, false, 'program was expected to fail to compile'],
+      [started(), page(STARTED_PAGE, { playDisabled: true }), false, 'Play disabled'],
+      [started(), page(STARTED_PAGE, { consoleLines: [COUNTER_CMD, 'counter.c:1:1: error: boom'] }), false, 'clang error for counter.c'],
+      [started(), page(STARTED_PAGE, { consoleLines: [COUNTER_CMD, RUNNER_FAILED] }), false, 'the runner broke'],
+    ]) expectResult(name, isOutcomeExpected, [watch, pg], expected, why);
+  });
+  it('rejected: an expected-to-fail program reports its error with idle controls', () => {
+    const special = { name: 'a+b(1).c', expected: 'compileError' };
+    for (const [watch, pg, expected, why] of [
+      [rejected(), REJECTED_PAGE, true, 'compile_error.c rejected with its real clang error'],
+      [rejected(special), page(REJECTED_PAGE, { consoleLines: ['a+b(1).c:1:1: error: boom', PROMPT] }), true, 'regex-special name matched literally'],
+      [rejected(special), page(REJECTED_PAGE, { consoleLines: ['aab1xc:1:1: error: boom', PROMPT] }), false, 'aab1xc is not a+b(1).c'],
+      [rejected({ name: 'compile_error.c', expected: 'starts' }), REJECTED_PAGE, false, 'program was expected to start'],
+      [rejected(), page(REJECTED_PAGE, { consoleLines: [PROMPT] }), false, 'no clang error shown'],
+      [rejected(), page(REJECTED_PAGE, { consoleLines: WARNING_CONSOLE }), false, 'warnings only'],
+      [rejected(), page(REJECTED_PAGE, { consoleLines: OTHER_FILE_ERROR }), false, 'error for a different file'],
+      [rejected(), page(REJECTED_PAGE, { consoleLines: [...ERROR_CONSOLE, ...OTHER_FILE_ERROR] }), false, 'an error for hello.c is left over next to its own'],
+      [rejected(), page(REJECTED_PAGE, { playDisabled: false }), false, 'Play enabled'],
+      [rejected(), page(REJECTED_PAGE, { backDisabled: false }), false, 'Back enabled'],
+      [rejected(), page(REJECTED_PAGE, { forwardDisabled: false }), false, 'Forward enabled'],
+      [rejected(), page(REJECTED_PAGE, { timelineMax: 0 }), false, 'timeline not empty'],
+      [rejected(), page(REJECTED_PAGE, { consoleLines: [...ERROR_CONSOLE, gccLine('compile_error.c')] }), false, 'a session command was printed'],
+      [rejected(), page(REJECTED_PAGE, { consoleLines: [...ERROR_CONSOLE, COMPILER_FAILED] }), false, 'the compiler broke'],
+    ]) expectResult(name, isOutcomeExpected, [watch, pg], expected, why);
+  });
+});
+
+describe('isSessionCommandForProgram', () => {
+  const name = 'isSessionCommandForProgram';
+  it('requires exactly the started program in the console (B3)', () => {
+    for (const [watch, lines, expected, why] of [
+      [started(), [COUNTER_CMD], true, 'exactly counter.c'],
+      [started(), [COUNTER_CMD, 'gcc -g evil.c -o a', 'I love gcc'], true, 'program output mentioning gcc is not a command'],
+      [started({ name: 'my prog.c', expected: 'starts' }), [gccLine('my prog.c')], true, 'name with a space'],
+      [started(), [], true, 'the command is printed just after the session starts'],
+      [started(), [gccLine('hello.c')], false, 'command for another file'],
+      [started(), [COUNTER_CMD, gccLine('hello.c')], false, 'B3: a second command for a file that was never compiled'],
+      [started(), [COUNTER_CMD, COUNTER_CMD], false, 'the command must appear exactly once'],
+      [started(COUNTER, true), [COUNTER_CMD, gccLine('hello.c')], true, 'gated: a file was switched (B3)'],
+      [IDLE, [gccLine('hello.c')], true, 'idle is not judged'],
+      [compiling(), [gccLine('hello.c')], true, 'compiling is not judged'],
+      [rejected(), [gccLine('hello.c')], true, 'rejected is not judged'],
+    ]) expectResult(name, isSessionCommandForProgram, [watch, page(STARTED_PAGE, { consoleLines: lines })], expected, why);
+    expectResult(name, isSessionCommandForProgram, [started(), absent], true, 'no debugger on the page');
+  });
+});

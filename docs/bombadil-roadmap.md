@@ -199,7 +199,7 @@ Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
       labels and satisfy the active min-heap or max-heap invariant; switching
       min/max variant rebuilds cleanly; share links round-trip cleanly.
     - Wire `heaps` into `.github/workflows/bombadil.yml` matrix.
-  - **1e.2. Graphs (vertex/edge creation, deletion, save/load, share links).**
+  - **1e.2. Graphs (vertex/edge creation, deletion, save/load, share links). (Done in #190.)**
     - Every rendered edge connects two existing vertices, node boxes do not
       collapse onto `NaN`, and share links round-trip cleanly.
     - Wire `graphs` into `.github/workflows/bombadil.yml` matrix.
@@ -220,13 +220,30 @@ onboarding tour can intercept clicks if triggered randomly, so `2a` addresses
 both before fuzzing deeper debugger workflows.
 
 - **2a. Compile lifecycle and editor resilience.**
-  - Guided actions loading bundled example C programs, snippets from
-    `e2e/programs/`, edits, and intentional syntax errors, plus Compile/Run
-    clicks (both waiting for completion and interrupting mid-compile).
-  - Handle Joyride explicitly so it does not stall sessions.
-  - Properties: zero uncaught or worker errors; compile errors surface in
-    `Console` and return `Controls` to `idle`; valid C programs eventually
-    start an active debug session.
+  ```
+  2a.1 Compile lifecycle ──► 2a.2 Editor edits, onboarding tour & broken code
+  ```
+  - **2a.1. Extractors, guided actions and the compile lifecycle.**
+    - Dedicated spec (`bombadil/specs/debugger.ts`). Actions skip the Joyride
+      tour, open the bundled examples and every program in `e2e/programs/`
+      (including `compile_error.c`), and click Compile, both waiting for the
+      result and interrupting it with another Compile, a file switch or a
+      reload.
+    - A pure `transition(state, event)` reducer
+      (`bombadil/debugger/compileWatch.ts`) follows each compile as `idle`,
+      `compiling`, `started` or `rejected`.
+    - Properties: the compiler download finishes; every compile settles; valid
+      programs start a session and `compile_error.c` reports its error in
+      `Console` with the step controls idle; a superseded compile never shows
+      its result; the console never reports a crashed compiler or runner.
+    - Wire a `bombadil-debugger` job into `.github/workflows/bombadil.yml`.
+  - **2a.2. Editor edits, the onboarding tour and broken code.**
+    - Type into the Ace editor (valid edits, intentional syntax errors, edits
+      during a compile), walk the onboarding tour instead of skipping it, and
+      toggle theme and tabs mid-compile.
+    - Properties: edited code either starts a session or reports an error;
+      edits survive a reload and file switches; the tour always ends and never
+      blocks the page afterwards.
 - **2b. Stepping, buffering, timeline scrubbing and console I/O.**
   - Exercise `Step forward`, `Step backward`, `Play`/`Pause`, `Buffer` (30
     steps), timeline `Slider` jumps, and `Console` stdin (`sum_input.c`).
