@@ -251,6 +251,20 @@ fn an_annotation_sharing_its_line_with_code_is_an_error() {
         1,
         None,
     );
+    check(
+        "a block comment that ends on line 2, before `//@structs root(tree)`",
+        BST,
+        &first_line("/* a note\n*/ //@structs root(tree)"),
+        2,
+        None,
+    );
+    check(
+        "a string continued with a backslash that ends on line 2, before `//@structs root(tree)`",
+        BST,
+        &first_line("const char *s = \"a\\\nb\" //@structs root(tree)\n;"),
+        2,
+        None,
+    );
 }
 
 #[test]

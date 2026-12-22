@@ -72,9 +72,9 @@ impl VisualSection {
         source: &Source,
         info: &DebugInfo,
     ) -> Result<(), String> {
-        if found.placement == Placement::AfterCode {
+        if found.placement == Placement::SharedLine {
             return Err(format!(
-                "`//@structs {}` shares its line with code; put it on a line of its own",
+                "`//@structs {}` needs a line of its own",
                 found.text
             ));
         }

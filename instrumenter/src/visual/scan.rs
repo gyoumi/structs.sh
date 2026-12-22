@@ -16,7 +16,7 @@ pub(super) struct Annotation {
 #[derive(PartialEq)]
 pub(super) enum Placement {
     OwnLine,
-    AfterCode,
+    SharedLine,
 }
 
 const MARKER: &[u8] = b"//@structs";
@@ -42,10 +42,10 @@ pub(super) fn scan(source: &str) -> Scanned {
             b'/' if bytes.get(i + 1) == Some(&b'/') => {
                 i = end_of_line(bytes, i);
                 if let Some(text) = annotation_text(&bytes[start..i]) {
-                    let placement = if code_on_line {
-                        Placement::AfterCode
-                    } else {
+                    let placement = if only_space_before(bytes, start) {
                         Placement::OwnLine
+                    } else {
+                        Placement::SharedLine
                     };
                     annotations.push(Annotation {
                         line,
@@ -92,6 +92,14 @@ pub(super) fn scan(source: &str) -> Scanned {
         }
     }
     Scanned { code, annotations }
+}
+
+fn only_space_before(bytes: &[u8], at: usize) -> bool {
+    bytes[..at]
+        .iter()
+        .rev()
+        .take_while(|&&byte| byte != b'\n')
+        .all(u8::is_ascii_whitespace)
 }
 
 fn annotation_text(comment: &[u8]) -> Option<String> {
