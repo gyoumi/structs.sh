@@ -192,7 +192,7 @@ Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
   ```
   1e.1 Heaps ──► 1e.2 Graphs
   ```
-  - **1e.1. Heaps (`insert`, `pop`, min/max variant picker & rebuild).**
+  - **1e.1. Heaps (`insert`, `pop`, min/max variant picker & rebuild). (Done in #189.)**
     - Dedicated spec (`bombadil/specs/visualiser-heaps.ts`), pure checks
       (`bombadil/visualiser/heapChecks.ts`), extractor and guided actions:
       settled tree and array views stay synchronized with `[0..n-1]` index
