@@ -182,6 +182,7 @@ export const recordRun = async (
         else outputBeforeFirstStep += kept;
       },
       onTrace: (event, memory) => {
+        if (event.type === 'read') return;
         latestMemory = memory;
         if (event.type === 'enter') {
           const name = debug.functions[event.function] ?? `function ${event.function}`;
