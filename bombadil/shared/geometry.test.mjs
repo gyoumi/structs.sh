@@ -5,6 +5,7 @@ import {
   VIEWPORTS,
   findInvalidSvgAttributes,
   hasHorizontalOverflow,
+  stagePanDestinations,
 } from './geometry.ts';
 
 describe('VIEWPORTS', () => {
@@ -187,4 +188,48 @@ describe('hasHorizontalOverflow', () => {
       );
     });
   }
+});
+
+describe('stagePanDestinations', () => {
+  const vectors = [[60, 0], [-60, 0], [0, 45], [0, -45]];
+  const phone = { width: 390, height: 844 };
+
+  it('keeps all four pan destinations when well inside the viewport', () => {
+    const got = stagePanDestinations({ x: 195, y: 300 }, phone, vectors);
+    assert.deepEqual(
+      got,
+      [{ x: 255, y: 300 }, { x: 135, y: 300 }, { x: 195, y: 345 }, { x: 195, y: 255 }],
+      `stagePanDestinations({195,300}, 390x844) should keep all 4 vectors; got ${JSON.stringify(got)}`,
+    );
+  });
+
+  it('drops destinations that go negative or past the viewport edge on a scrolled phone', () => {
+    const got = stagePanDestinations({ x: 195, y: 20 }, phone, vectors);
+    assert.deepEqual(
+      got,
+      [{ x: 255, y: 20 }, { x: 135, y: 20 }, { x: 195, y: 65 }],
+      `stagePanDestinations({195,20}, 390x844) should drop y=-25 so drags never go negative; got ${JSON.stringify(got)}`,
+    );
+    const corner = stagePanDestinations({ x: 350, y: 820 }, phone, vectors);
+    assert.deepEqual(
+      corner,
+      [{ x: 290, y: 820 }, { x: 350, y: 775 }],
+      `stagePanDestinations({350,820}, 390x844) should drop x>=390 and y>=844; got ${JSON.stringify(corner)}`,
+    );
+  });
+
+  it('returns [] when no direction stays in bounds or geometry is invalid', () => {
+    for (const [origin, viewport, why] of [
+      [{ x: 10, y: 10 }, { width: 30, height: 30 }, 'every vector leaves the tiny viewport'],
+      [{ x: NaN, y: 100 }, phone, 'origin x is NaN'],
+      [{ x: 100, y: 100 }, { width: 0, height: 844 }, 'viewport width is zero'],
+    ]) {
+      const got = stagePanDestinations(origin, viewport, vectors);
+      assert.deepEqual(
+        got,
+        [],
+        `stagePanDestinations(${JSON.stringify(origin)}, ${JSON.stringify(viewport)}) should be [] because ${why}; got ${JSON.stringify(got)}`,
+      );
+    }
+  });
 });

@@ -116,7 +116,11 @@ function settledNodeProblem({ cx, cy, radius, opacity, label }: TreeNodeState): 
  * (getPointerStartEndCoordinates in common/helpers.ts): from the parent's rim
  * to just short of the child's rim, leaving room for the arrowhead.
  */
-function edgeJoins(edge: TreeEdgeState, parent: TreeNodeState, child: TreeNodeState): boolean {
+export function edgeJoins(
+  edge: TreeEdgeState,
+  parent: Pick<TreeNodeState, 'cx' | 'cy'>,
+  child: Pick<TreeNodeState, 'cx' | 'cy'>,
+): boolean {
   const dx = child.cx - parent.cx;
   const dy = child.cy - parent.cy;
   const length = Math.hypot(dx, dy) || 1;

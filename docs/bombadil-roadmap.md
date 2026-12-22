@@ -178,7 +178,7 @@ Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
       round-trip cleanly.
     - Wire `hash-tables` in `.github/workflows/bombadil.yml` to run
       `bombadil/specs/visualiser-hash-tables.ts`.
-  - **1d.2. Phone viewport (`390x844`) and `?engine=wasm`.**
+  - **1d.2. Phone viewport (`390x844`) and `?engine=wasm`. (Done in #188.)**
     - Support `--viewport phone` across visualiser specs and wire cross-topic
       nav and sorting at phone width into CI (`bombadil-phone`), checking no
       horizontal page overflow and active sorting bars staying in view. Extend
@@ -189,14 +189,20 @@ Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
     - Allow `?engine=wasm` in the runner/specs so the visualiser rewrite can
       fuzz the Rust engine with the same specs.
 - **1e. Heaps (`crumbs.wasm`) and graphs.**
-  - **Heaps** (`insert`, `pop`, `build`, min/max variant picker): settled tree
-    and array views stay synchronized and satisfy the active min-heap or
-    max-heap invariant; switching min/max variant rebuilds cleanly; share links
-    round-trip cleanly.
-  - **Graphs** (vertex/edge creation, deletion, save/load, random connected
-    graphs): every rendered edge connects two existing vertices, node boxes do
-    not collapse onto `NaN`, and share links round-trip cleanly.
-  - Wire `heaps` and `graphs` into `.github/workflows/bombadil.yml` matrix.
+  ```
+  1e.1 Heaps ──► 1e.2 Graphs
+  ```
+  - **1e.1. Heaps (`insert`, `pop`, min/max variant picker & rebuild).**
+    - Dedicated spec (`bombadil/specs/visualiser-heaps.ts`), pure checks
+      (`bombadil/visualiser/heapChecks.ts`), extractor and guided actions:
+      settled tree and array views stay synchronized with `[0..n-1]` index
+      labels and satisfy the active min-heap or max-heap invariant; switching
+      min/max variant rebuilds cleanly; share links round-trip cleanly.
+    - Wire `heaps` into `.github/workflows/bombadil.yml` matrix.
+  - **1e.2. Graphs (vertex/edge creation, deletion, save/load, share links).**
+    - Every rendered edge connects two existing vertices, node boxes do not
+      collapse onto `NaN`, and share links round-trip cleanly.
+    - Wire `graphs` into `.github/workflows/bombadil.yml` matrix.
 
 **Done when** all seven visualiser topics pass sustained desktop and phone fuzz
 runs with zero violations, and each domain property catches a seeded mutation.
