@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { compileAndInstrument, instrumentProgram } from './instrumenter';
+import { compileAndInstrument, compileSession, instrumentProgram } from './instrumenter';
 import { runWasi } from './run';
 
 // Needs the instrumenter built first: `pnpm run instrumenter` from the repo root.
@@ -43,6 +43,24 @@ describe('compileAndInstrument', () => {
       expect(result.errors, 'compile_error.c: errors, as clang gave them').toContain(
         'undeclared_variable'
       );
+    },
+    CLANG_TIMEOUT
+  );
+});
+
+describe('compileSession', () => {
+  it(
+    'fails when the only operation names a function the source does not define',
+    async () => {
+      const source = '//@structs op(isnert, "Insert")\nint insert(int root) { return root; }\n';
+      const result = await compileSession('typo.c', source);
+
+      expect(
+        result,
+        'typo.c, whose only op names isnert but which defines insert: compile result'
+      ).toMatchObject({ ok: false });
+      if (result.ok) return;
+      expect(result.errors, 'typo.c: errors, naming isnert').toContain('isnert');
     },
     CLANG_TIMEOUT
   );

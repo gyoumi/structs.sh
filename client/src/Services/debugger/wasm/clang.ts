@@ -86,8 +86,8 @@ __attribute__((constructor)) static void unbuffered_stdout(void) {
 let unbufferedObject: Promise<Uint8Array> | null = null;
 
 /**
- * Compiles C without a main as a WASI reactor that exports `functions` where
- * the source defines them, with stdout unbuffered.
+ * Compiles C without a main as a WASI reactor that exports `functions`, which
+ * the source has to define, with stdout unbuffered.
  */
 export const compileReactorC = async (
   fileName: string,
@@ -104,7 +104,7 @@ export const compileReactorC = async (
       '-g',
       '-O0',
       '-mexec-model=reactor',
-      ...functions.map((name) => `-Wl,--export-if-defined=${name}`),
+      ...functions.map((name) => `-Wl,--export=${name}`),
       ...sourceArgs(fileName),
       '-x',
       'none',
