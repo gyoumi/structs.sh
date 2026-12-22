@@ -235,6 +235,10 @@ describe('isOutcomeExpected', () => {
       [started(), page(STARTED_PAGE, { consoleLines: [COUNTER_CMD, ...WARNING_CONSOLE] }), true, 'warnings do not count as errors'],
       [started({ name: 'counter.c', expected: 'compileError' }), STARTED_PAGE, false, 'program was expected to fail to compile'],
       [started(), page(STARTED_PAGE, { playDisabled: true }), false, 'Play disabled'],
+      [started(), page(STARTED_PAGE, { timelineMax: 8, timelineIndex: 8, playDisabled: true, consoleLines: [COUNTER_CMD, 'The program finished with exit code 0.'] }), true, 'Play disabled because the program ended'],
+      [started(), page(STARTED_PAGE, { playDisabled: true, consoleLines: [COUNTER_CMD, 'The program could not be run: out of memory'] }), false, 'the session ended without a single step'],
+      [started(), page(STARTED_PAGE, { timelineMax: 8, timelineIndex: 8, playDisabled: true, consoleLines: [COUNTER_CMD, 'The program is waiting for input.'] }), false, 'Play disabled, but no end reported'],
+      [started(), page(STARTED_PAGE, { timelineMax: 8, timelineIndex: 8, playDisabled: true, consoleLines: [COUNTER_CMD, RUNNER_FAILED, 'The program finished with exit code 0.'] }), false, 'an end does not excuse a broken runner'],
       [started(), page(STARTED_PAGE, { consoleLines: [COUNTER_CMD, 'counter.c:1:1: error: boom'] }), false, 'clang error for counter.c'],
       [started(), page(STARTED_PAGE, { consoleLines: [COUNTER_CMD, RUNNER_FAILED] }), false, 'the runner broke'],
     ]) expectResult(name, isOutcomeExpected, [watch, pg], expected, why);

@@ -53,3 +53,21 @@ and remove any temporary action-generator workaround recorded below.
     - *After Back:* from "The Code Editor", click `Back` to "Opening a file" and open another file. The tour goes back to "Root Directory Content" instead of forward.
   - **Root cause:** the "Opening a file" step advances from an effect on `onboardingCurrFile` (`DevelopmentMode.tsx`), which does not change when the same file is chosen again. After a task, `handleJoyrideCallback` computes the next index from joyride's last `action`, which is still `prev` from the `Back` click.
   - **Temporary gate:** `tourAdvances` does not count a click on the file the editor already shows as a click that should move "Opening a file" on (`otherFileLabels` in `bombadil/debugger/tourExtractor.ts`). The backwards step needs no gate. Remove that gate when fixing B7.
+
+- **B8. The highlighted line ignores which file is open.**
+  - **Found by:** `2b.1` probes on `/debugger`; a temporary, ungated `highlightInOwnFile` property (no highlighted line while a file other than the compiled one is open) failed within 2s of a live `debugger-stepping` run.
+  - **Repro:** Compile `linked_list.c` and step to line 10, then select `hello.c` (7 lines). Line 10 stays highlighted in `hello.c`.
+  - **Root cause:** `CodeEditor.tsx` builds its `current-line-marker` from the current step's `location.lineNumber` only, whatever file `currFocusFilePath` shows.
+  - **Temporary gate:** none, and no property yet: gated on another file being open, `highlightInOwnFile` would only check that nothing is highlighted without a session, which `debuggerControlsConsistent` and `compilingPageReset` already do. When fixing B8, add `highlightInOwnFile` to `bombadil/debugger/stepProperties.ts` (while the step watch has a session and the editor shows a file other than `watch.program.name`, `highlightedLine` is null) and make `stepExtractor.ts` stop comparing the highlighted line with the remembered step while another file is open.
+
+- **B9. The Configure tab's Stack Variable list always shows the latest step's variables.**
+  - **Found by:** `2b.1` probes on `/debugger`; `steppingConsistent` fails within seconds when the gate is removed.
+  - **Repro:** Compile `linked_list.c`, step forward to index 7 (inside `prepend`), then step back to index 1. The list still shows `head`, `value` and `n`; at index 1 it had shown `list` and `done`.
+  - **Root cause:** `Configuration.tsx` lists `latestProgramState.variables` rather than the current step's.
+  - **Temporary gate:** `withVariables` in `bombadil/debugger/stepWatch.ts` compares the variable list only at the latest step. Remove that gate when fixing B9, so every step's list is compared with the one first seen.
+
+- **B10. A step that arrives after the slider moved lands on the wrong step.** (Belongs to `2b.2`.)
+  - **Found by:** `2b.1` probes on `/debugger`.
+  - **Repro:** Click `Step forward` at the latest step and move the timeline slider to step 1 before the new step arrives (it takes 4-20ms). The page ends on step 2: neither the step chosen nor the new one.
+  - **Root cause:** `fetchNextStep` in `Controls.tsx` calls `stepForward()` once the step arrives, which moves on from wherever the index is by then instead of jumping to the new step.
+  - **Temporary gate:** none yet; `2b.1` never moves the slider. `2b.2` must gate it when it adds slider actions.

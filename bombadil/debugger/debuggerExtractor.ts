@@ -55,7 +55,8 @@ function consoleLines(doc: Document): string[] {
   return lines ? Array.from(lines.children, (line) => line.textContent ?? '') : [];
 }
 
-function readDebugger(doc: Document): DebuggerSnapshot {
+/** The Controls bar, console and highlighted line, as debuggerCell extracts them. */
+export function readDebugger(doc: Document): DebuggerSnapshot {
   const compile = doc.querySelector(DEBUGGER_SELECTORS.compile);
   const bar = compile?.parentElement;
   if (!compile || !bar) return { kind: 'absent' };
@@ -75,28 +76,29 @@ function readDebugger(doc: Document): DebuggerSnapshot {
   };
 }
 
-type CompileRequest = { kind: 'none' } | { kind: 'compile'; program: Program | null };
+/** `text` is the source compiled. */
+type CompileRequest = { kind: 'none' } | { kind: 'compile'; program: Program | null; text: string };
 
 /**
  * What the last action compiled. supersedeCompile opens a file and compiles
  * it in one go, so its program comes from that file's stored text; a Compile
- * click compiles the open file as Ace shows it.
+ * click, also within stepThenCompile, compiles the open file as Ace shows it.
  */
 function compileRequestOf(
   action: Action | null,
   openProgram: Program | null,
   { document: doc, window: win }: State,
 ): CompileRequest {
+  const openFile = { kind: 'compile', program: openProgram, text: editorTextOf(doc) } as const;
   if (action && typeof action === 'object' && 'Custom' in action) {
+    if (action.Custom.name === CUSTOM_ACTIONS.stepThenCompile) return openFile;
     if (action.Custom.name !== CUSTOM_ACTIONS.supersede) return { kind: 'none' };
     const event = editorEventOf(action, doc);
-    if (event?.type !== 'fileOpened') return { kind: 'compile', program: null };
+    if (event?.type !== 'fileOpened') return { kind: 'compile', program: null, text: '' };
     const text = readStoredFiles(win)[event.name] ?? '';
-    return { kind: 'compile', program: programOfFile(event.name, text) };
+    return { kind: 'compile', program: programOfFile(event.name, text), text };
   }
-  return clickLabel(action) === 'Compile'
-    ? { kind: 'compile', program: openProgram }
-    : { kind: 'none' };
+  return clickLabel(action) === 'Compile' ? openFile : { kind: 'none' };
 }
 
 /** The Controls bar, console and highlighted line. */
@@ -120,6 +122,14 @@ let editor: EditorWatch = NO_FILE;
 let watch: CompileWatch = IDLE_WATCH;
 let lastRequestId = 0;
 let tabBlankedByError = false;
+let compiledText = '';
+
+/**
+ * The compile watch and the source last compiled, as sessionCell left them
+ * for this state. Only extractors registered after sessionCell (in modules
+ * importing this one) may read it, as extractors run in registration order.
+ */
+export const compiledSession = (): { watch: CompileWatch; text: string } => ({ watch, text: compiledText });
 
 /** The compile watch after this state's action and what the page shows. */
 function nextWatch(state: State, openProgram: Program | null, opened: string | null): CompileWatch {
@@ -127,6 +137,7 @@ function nextWatch(state: State, openProgram: Program | null, opened: string | n
   let next = watch;
   if (request.kind === 'compile') {
     lastRequestId += 1;
+    compiledText = request.text;
     next = transition(next, { type: 'compileClicked', requestId: lastRequestId, program: request.program });
   } else if (opened !== null) {
     next = transition(next, { type: 'fileOpened', name: opened });
