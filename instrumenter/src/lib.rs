@@ -1,7 +1,7 @@
 //! Rewrites a user's program, compiled to wasm by clang in the browser,
 //! so the debugger can record it as it runs.
 //!
-//! For each of the program's functions, it adds calls to three functions the
+//! For each of the program's functions, it adds calls to four functions the
 //! runner provides (see `client/src/Services/debugger/wasm/run.ts`):
 //!
 //! - `structs.enter(function)` when the function starts.
@@ -9,6 +9,10 @@
 //!   from the DWARF line table, with the function's frame base, from which
 //!   its variables can be found.
 //! - `structs.exit()` when the function returns.
+//! - `structs.read(address)` before each `load` and `memory.copy` clang
+//!   compiled, with the address the read starts at: the load's address plus
+//!   its offset, or the copy's source. It comes after the NULL check below,
+//!   so a read through NULL isn't reported.
 //!
 //! Before each of those functions sets up its stack frame, it fills the frame
 //! with the byte 0xAA, so an uninitialised local holds garbage, as it can in
@@ -35,6 +39,8 @@ mod dwarf;
 mod function_transforms;
 mod parse;
 
+use std::collections::HashSet;
+
 use walrus::{FunctionId, Module, RawCustomSection, ValType};
 
 struct Imports {
@@ -45,6 +51,7 @@ struct Imports {
     freed: FunctionId,
     reallocated: FunctionId,
     null: FunctionId,
+    read: FunctionId,
 }
 
 impl Imports {
@@ -62,6 +69,7 @@ impl Imports {
         let (freed, _) = module.add_import_func("structs", "freed", i32_type);
         let (reallocated, _) = module.add_import_func("structs", "reallocated", three_i32_type);
         let (null, _) = module.add_import_func("structs", "null", no_type);
+        let (read, _) = module.add_import_func("structs", "read", i32_type);
         Imports {
             line,
             enter,
@@ -70,6 +78,7 @@ impl Imports {
             freed,
             reallocated,
             null,
+            read,
         }
     }
 }
@@ -83,7 +92,7 @@ pub fn instrument(wasm: &[u8]) -> Result<Vec<u8>, String> {
 
     let imports = Imports::add(&mut module);
     let compiled = instrument_source_functions(&mut module, &info, &indices, &imports);
-    check_nulls_and_track_allocations(&mut module, &compiled, &imports);
+    check_memory_and_track_allocations(&mut module, &compiled, &imports);
 
     module.customs.add(RawCustomSection {
         name: "structs.debug".to_string(),
@@ -94,6 +103,7 @@ pub fn instrument(wasm: &[u8]) -> Result<Vec<u8>, String> {
 
 struct CompiledFunctions {
     all_function_ids: Vec<FunctionId>,
+    source_function_ids: HashSet<FunctionId>,
     source_function_names: Vec<String>,
 }
 
@@ -105,6 +115,7 @@ fn instrument_source_functions(
 ) -> CompiledFunctions {
     let all_function_ids: Vec<FunctionId> = module.funcs.iter_local().map(|(id, _)| id).collect();
     let memory = module.memories.iter().next().map(|memory| memory.id());
+    let mut source_function_ids = HashSet::new();
     let mut source_function_names = Vec::new();
     for &id in &all_function_ids {
         if let Some(name) = function_transforms::source_function::instrument(
@@ -116,22 +127,29 @@ fn instrument_source_functions(
             imports,
             memory,
         ) {
+            source_function_ids.insert(id);
             source_function_names.push(name);
         }
     }
     CompiledFunctions {
         all_function_ids,
+        source_function_ids,
         source_function_names,
     }
 }
 
-fn check_nulls_and_track_allocations(
+fn check_memory_and_track_allocations(
     module: &mut Module,
     compiled: &CompiledFunctions,
     imports: &Imports,
 ) {
     let functions = &compiled.all_function_ids;
-    function_transforms::null_checks::add_null_checks(module, functions, imports.null);
+    function_transforms::null_checks::add_null_checks_and_read_reports(
+        module,
+        functions,
+        &compiled.source_function_ids,
+        imports,
+    );
     function_transforms::allocations::track_allocations(module, functions, imports);
 }
 

@@ -33,7 +33,12 @@ export type TraceEvent =
   /** The C library's malloc, calloc, realloc and free. */
   | { type: 'allocated'; pointer: number; size: number }
   | { type: 'freed'; pointer: number }
-  | { type: 'reallocated'; old: number; pointer: number; size: number };
+  | { type: 'reallocated'; old: number; pointer: number; size: number }
+  /**
+   * Each load and memory.copy the program's own functions make, after its
+   * NULL check: where the read starts, unsigned.
+   */
+  | { type: 'read'; address: number };
 
 export const NULL_DEREFERENCE_MESSAGE = 'NULL pointer dereference';
 
@@ -197,6 +202,8 @@ export const runWasi = async (
     freed: (pointer: number) => onTrace?.({ type: 'freed', pointer }, view),
     reallocated: (old: number, pointer: number, size: number) =>
       onTrace?.({ type: 'reallocated', old, pointer, size }, view),
+    read: (address: number) =>
+      onTrace?.({ type: 'read', address: address < 0 ? address + 2 ** 32 : address }, view),
     null: () => {
       throw new Error(NULL_DEREFERENCE_MESSAGE);
     },

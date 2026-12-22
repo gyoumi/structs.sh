@@ -199,8 +199,11 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
     `load` and `memory.copy` that clang compiled is preceded by a call to
     `structs.read(address)`. The C library's reads aren't reported.
   - `address` is where the read starts: the load's address operand plus its
-    own offset, or the source of a `memory.copy` (clang uses one to copy a
-    struct). `node->left` reports the field's address, not the node's.
+    own offset, or the source of a `memory.copy`. `node->left` reports the
+    field's address, not the node's.
+  - Copying a struct (`*a = *b`) is one `memory.copy` only above 64 bytes. A
+    smaller struct, such as a tree node, is copied with several loads, last
+    one first, and each is reported.
   - Every such read is reported, including reads of locals, parameters and
     globals. The instrumenter can't tell the heap from the stack, so the host
     picks out the reads it wants.

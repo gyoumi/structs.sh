@@ -1,11 +1,12 @@
-//! The instrumenter adds calls to `structs.line`, `structs.enter` and
-//! `structs.exit` to the program's functions, and describes their statements,
-//! variables and types in a `structs.debug` section. Whether the calls happen
-//! in the right places, and the variables read right, is tested by running
-//! programs: see client/src/Services/debugger/wasm/recording.*.test.ts.
+//! The instrumenter adds calls to `structs.line`, `structs.enter`,
+//! `structs.exit`, `structs.read` and others to the program's functions, and
+//! describes their statements, variables and types in a `structs.debug`
+//! section. Whether the calls happen in the right places, and the variables
+//! read right, is tested by running programs: see
+//! client/src/Services/debugger/wasm/recording.*.test.ts and run.reads.test.ts.
 
 use structs_instrumenter::instrument;
-use wasmparser::{Parser, Payload, Validator};
+use wasmparser::{Parser, Payload, TypeRef, ValType, Validator};
 
 /// Programs from e2e/programs, compiled as the browser compiles them (see
 /// fixtures/README.md).
@@ -16,13 +17,14 @@ const FIXTURES: [(&str, &[u8]); 3] = [
 ];
 
 /// Calls the instrumenter adds, which every instrumented program imports.
-const TRACE_IMPORTS: [&str; 7] = [
+const TRACE_IMPORTS: [&str; 8] = [
     "structs.allocated",
     "structs.enter",
     "structs.exit",
     "structs.freed",
     "structs.line",
     "structs.null",
+    "structs.read",
     "structs.reallocated",
 ];
 
@@ -84,6 +86,48 @@ fn every_program_gains_the_trace_imports_and_keeps_its_exports() {
         assert_eq!(
             new_exports, exports,
             "{name}.wasm: exports after instrumenting should be unchanged"
+        );
+    }
+}
+
+/// The parameter and result types of the function a module imports as `name`
+/// ("module.name"), if it imports one.
+fn imported_function_type(wasm: &[u8], name: &str) -> Option<(Vec<ValType>, Vec<ValType>)> {
+    let mut types = Vec::new();
+    let mut imported = None;
+    for payload in Parser::new(0).parse_all(wasm) {
+        match payload.expect("a readable module") {
+            Payload::TypeSection(section) => {
+                for group in section {
+                    for sub_type in group.expect("a readable type").into_types() {
+                        let function = sub_type.unwrap_func();
+                        types.push((function.params().to_vec(), function.results().to_vec()));
+                    }
+                }
+            }
+            Payload::ImportSection(section) => {
+                for import in section.into_imports() {
+                    let import = import.expect("a readable import");
+                    if format!("{}.{}", import.module, import.name) == name
+                        && let TypeRef::Func(index) = import.ty
+                    {
+                        imported = Some(index as usize);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    imported.map(|index| types[index].clone())
+}
+
+#[test]
+fn structs_read_takes_the_address_read_from() {
+    for (name, wasm) in FIXTURES {
+        assert_eq!(
+            imported_function_type(&instrument(wasm).unwrap(), "structs.read"),
+            Some((vec![ValType::I32], vec![])),
+            "{name}.wasm: after instrumenting, structs.read should be imported as a function taking one i32 (the address) and returning nothing"
         );
     }
 }
