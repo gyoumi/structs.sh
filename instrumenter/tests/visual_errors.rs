@@ -282,3 +282,34 @@ fn line_numbers_count_past_block_comments_strings_and_crlf() {
         Some("remove"),
     );
 }
+
+#[test]
+fn a_name_starts_with_a_letter_or_underscore() {
+    check(
+        "root naming 1tree, which starts with a digit, on line 2",
+        BST,
+        &annotated(&[TREE, "//@structs root(1tree)"], BST_C),
+        2,
+        None,
+    );
+    check(
+        "an op argument named 2value, which starts with a digit, on line 3",
+        BST,
+        &third_line(r#"//@structs op(insert, "Insert", 2value: int)"#),
+        3,
+        None,
+    );
+    let underscores = annotated(
+        &[
+            TREE,
+            "//@structs root(_tree)",
+            r#"//@structs op(insert, "Insert", _value: int)"#,
+        ],
+        BST_C,
+    );
+    assert!(
+        instrument(BST, &underscores).is_ok(),
+        "root(_tree) and an op argument named _value, each starting with an underscore, should be accepted; got {:?}",
+        instrument(BST, &underscores).err()
+    );
+}

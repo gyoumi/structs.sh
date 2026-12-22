@@ -44,7 +44,9 @@ export const WASM = new Uint8Array([0, 97, 115, 109]);
 export const TIME_LIMIT = 5_000;
 
 export const RECORDING: Recording = {
-  steps: [{ function: 'main', line: 2, depth: 0, output: 'hi\n', variables: {}, heap: {} }],
+  steps: [
+    { function: 'main', line: 2, depth: 0, output: 'hi\n', variables: {}, heap: {}, reads: [] },
+  ],
   outputBeforeFirstStep: '',
   end: { exitCode: 3 },
   types: [],

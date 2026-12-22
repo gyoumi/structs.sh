@@ -1,4 +1,4 @@
-import { compileC } from './clang';
+import { compileC, compileReactorC } from './clang';
 import { CompileResult } from './compilerTypes';
 
 const INSTRUMENTER_URL = new URL('./generated/instrumenter.wasm', import.meta.url);
@@ -71,15 +71,31 @@ export const instrumentProgram = async (
   return output;
 };
 
-export const compileAndInstrument = async (
-  fileName: string,
+const instrumentCompiled = async (
+  compiled: CompileResult,
   source: string
 ): Promise<CompileResult> => {
-  const compiled = await compileC(fileName, source);
   if (!compiled.ok) return compiled;
   try {
     return { ok: true, wasm: await instrumentProgram(compiled.wasm, source) };
   } catch (error) {
     return { ok: false, errors: error instanceof Error ? error.message : String(error) };
   }
+};
+
+export const compileAndInstrument = async (
+  fileName: string,
+  source: string
+): Promise<CompileResult> => instrumentCompiled(await compileC(fileName, source), source);
+
+// The instrumenter checks the annotations properly; this only finds the names.
+const OPERATION_FUNCTION = /^[ \t]*\/\/@structs[ \t]+op[ \t]*\([ \t]*([A-Za-z_]\w*)/gm;
+
+/**
+ * Compiles annotated C without a main to instrumented wasm for openSession:
+ * every function an `op` annotation names is exported.
+ */
+export const compileSession = async (fileName: string, source: string): Promise<CompileResult> => {
+  const functions = [...source.matchAll(OPERATION_FUNCTION)].map(([, name]) => name);
+  return instrumentCompiled(await compileReactorC(fileName, source, functions), source);
 };

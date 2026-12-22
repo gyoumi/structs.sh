@@ -82,7 +82,13 @@ fn tokenize(text: &str) -> Result<Vec<Token>, String> {
             {
                 end = i + next.len_utf8();
             }
-            tokens.push(Token::Word(text[start..end].to_string()));
+            let word = &text[start..end];
+            if c.is_ascii_digit() {
+                return Err(format!(
+                    "`{word}` isn't a name: a name starts with a letter or `_`"
+                ));
+            }
+            tokens.push(Token::Word(word.to_string()));
         } else if "(),:*".contains(c) {
             tokens.push(Token::Punct(c));
         } else {

@@ -26,3 +26,16 @@ the pool stays allocated to the end.
 to the `struct inner` inside it. `embedded_parent.c` does the reverse: a
 `struct inner` is shown first, then the `struct box` around it is reached.
 Neither frees its block.
+
+`session_tree.c` is the tree that `session.test.ts` opens a session on. It
+has no `main`, and its `//@structs` annotations make `insert`, `show`,
+`remove_min`, `mess` and `grow` operations. `mess(node, depth, how)` recurses
+`depth` times, then writes a node, frees one, mallocs two, and stops as `how`
+says: 0 dereferences NULL, 1 loops on one line, 2 loops over two lines (a new
+step each time), and anything else returns. `grow` mallocs `megabytes` blocks
+of 1 MB, so the wasm memory grows.
+
+Its one-line loop is `while (1)` inside an `if`: a one-line loop with a
+condition that isn't constant, such as `while (how == 1) i++;`, reports no
+statements as it repeats, so neither the statement limit nor the time limit
+stops it.

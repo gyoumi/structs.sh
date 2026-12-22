@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { compileAndInstrument, instrumentProgram } from './instrumenter';
+import { compileAndInstrument, compileSession, instrumentProgram } from './instrumenter';
 import { runWasi } from './run';
 
 // Needs the instrumenter built first: `pnpm run instrumenter` from the repo root.
@@ -43,6 +43,38 @@ describe('compileAndInstrument', () => {
       expect(result.errors, 'compile_error.c: errors, as clang gave them').toContain(
         'undeclared_variable'
       );
+    },
+    CLANG_TIMEOUT
+  );
+});
+
+describe('compileSession', () => {
+  // With no operation exported, nothing calls insert, so the linker could drop
+  // it and leave no function to check the annotation against.
+  it.each([
+    ['an unknown annotation', '//@structs opp(insert, "Insert", value: int)', 'opp'],
+    ['an op for an undefined function', '//@structs op(isnert, "Insert", value: int)', 'isnert'],
+    [
+      'a field the struct lacks',
+      '//@structs tree(struct node, value: key, left: left, right: right)',
+      'key',
+    ],
+  ])(
+    'fails on %s when it is the only annotation, naming its line',
+    async (what, annotation, named) => {
+      const source = [
+        'struct node { int value; struct node *left; struct node *right; };',
+        annotation,
+        'struct node *insert(struct node *node, int value) { return node; }',
+      ].join('\n');
+      const result = await compileSession('typo.c', source);
+
+      expect(result, `typo.c with ${what} on line 2: compile result`).toMatchObject({ ok: false });
+      if (result.ok) return;
+      expect(result.errors, `typo.c with ${what} on line 2: errors, naming the line`).toMatch(
+        /\bline 2: /
+      );
+      expect(result.errors, `typo.c with ${what}: errors, naming ${named}`).toContain(named);
     },
     CLANG_TIMEOUT
   );
