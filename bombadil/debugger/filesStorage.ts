@@ -26,13 +26,14 @@ function assertNever(value: never): never {
 
 /**
  * The trees the page saves for one event, in order. A refused create and a
- * delete that does nothing save the same tree. Writing a program replaces the
+ * delete that does nothing save the same tree; a console command saves its
+ * tree. Writing a program replaces the
  * selected text, which Ace sends as two changes: the file emptied, then the
  * program.
  */
 export function savedTrees(event: FilesEvent, before: Loaded, after: Loaded): FolderNode[] {
   if (after === before) return [];
-  if (event.type === 'confirmed') return [after.tree];
+  if (event.type === 'confirmed' || event.type === 'shellRan') return [after.tree];
   if (event.type !== 'edited') return [];
   const emptied = filesTransition(before, { type: 'edited', text: EMPTY_TEXT });
   if (openText(before) === EMPTY_TEXT || emptied.status !== 'loaded') return [after.tree];

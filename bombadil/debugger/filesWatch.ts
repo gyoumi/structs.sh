@@ -38,6 +38,7 @@ type Loaded = Extract<FilesWatch, { status: 'loaded' }>;
  * `typedName` appends; `erasedName` (Backspace) drops the last code point.
  * `cancelled`: Cancel, Escape or a click outside; `confirmed`: the dialog's
  * Create or Delete button. `edited`: the open file's whole text replaced.
+ * `shellRan` applies with a dialog open too.
  */
 export type FilesEvent =
   | { type: 'loaded'; tree: FolderNode }
@@ -49,7 +50,9 @@ export type FilesEvent =
   | { type: 'erasedName' }
   | { type: 'cancelled' }
   | { type: 'confirmed' }
-  | { type: 'edited'; text: string };
+  | { type: 'edited'; text: string }
+  /** A console command replaced the tree; `removed`: the file rm took away (2c.2). */
+  | { type: 'shellRan'; tree: FolderNode; removed: Path | null };
 
 export const NO_FILES: FilesWatch = { status: 'unloaded' };
 
@@ -64,7 +67,7 @@ function assertNever(value: never): never {
 }
 
 /** The folder Create would use, or null (nothing selected, or a deleted folder). */
-function createFolder(selection: Selection): Path | null {
+export function createFolder(selection: Selection): Path | null {
   switch (selection.status) {
     case 'folder':
     case 'file':
@@ -192,6 +195,14 @@ function onEdited(state: Loaded, text: string): Loaded {
   return { ...state, tree };
 }
 
+/** B14: rm of the open file leaves it selected, as Delete does. */
+function onShellRan(state: Loaded, tree: FolderNode, removed: Path | null): Loaded {
+  if (tree === state.tree) return state;
+  const { selection } = state;
+  const deleted = selection.status === 'file' && selection.file === removed;
+  return { ...state, tree, selection: deleted ? { ...selection, status: 'fileDeleted' } : selection };
+}
+
 const fresh = (tree: FolderNode): Loaded => ({ status: 'loaded', tree, expanded: [], selection: NOTHING, dialog: CLOSED });
 
 /** Events a modal dialog blocks. */
@@ -218,6 +229,8 @@ function onLoaded(state: Loaded, event: Exclude<FilesEvent, { type: 'loaded' }>)
       return onConfirmed(state);
     case 'edited':
       return onEdited(state, event.text);
+    case 'shellRan':
+      return onShellRan(state, event.tree, event.removed);
     default:
       return assertNever(event);
   }

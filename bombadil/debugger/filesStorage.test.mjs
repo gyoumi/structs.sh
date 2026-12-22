@@ -42,6 +42,7 @@ test('the trees saved for one event', () => {
   const emptyOpen = after({ status: 'unloaded' }, { type: 'loaded', tree: emptied }, { type: 'fileClicked', path: 'root/work/hello.c' });
   assert.deepEqual(saved(emptyOpen, edited('NEW')), [rewritten], 'a program written into an empty file is saved once');
   assert.deepEqual(saved(helloOpen, { type: 'folderClicked', path: 'root/lists' }), [], 'clicking a folder saves nothing');
+  assert.deepEqual(saved(helloOpen, { type: 'shellRan', tree: newFile, removed: null }), [newFile], 'a console command that changes the tree saves it');
 });
 
 test('while full, a delete with nothing unsaved must be stored, whatever the page holds', () => {

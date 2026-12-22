@@ -11,12 +11,12 @@
 // half-typed line), and type digits at the prompt after the end. Words would
 // be shell commands (2c), and Home, ArrowLeft, ArrowUp and Delete are never
 // pressed in the console (B12).
-import { actions, extract, weighted, type ActionTemplate } from '@antithesishq/bombadil/browser';
+import { actions, weighted, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
-import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
 import { clicksOn, closedFolderClicks, setupActions, theme, toClick } from './debuggerActions.ts';
-import { DEBUGGER_SELECTORS, sessionCell } from './debuggerExtractor.ts';
-import { isConsoleFocused } from './consoleExtractor.ts';
+import { sessionCell } from './debuggerExtractor.ts';
+import { consoleTargets, inConsole, typeLine } from './consoleFocus.ts';
+import { sendKey } from './consoleKeyDown.ts';
 import {
   compileThenInterrupt,
   ENTER_AFTER_PLAY,
@@ -24,7 +24,6 @@ import {
   enterThenCompile,
   INTERRUPT_AFTER_COMPILE,
   playThenEnter,
-  sendKey,
   stepThenInterrupt,
 } from './consoleKeys.ts';
 import type { ConsoleWatch } from './consoleWatch.ts';
@@ -52,23 +51,6 @@ const isReadingFileOpen = (): boolean => {
 
 const ENTER: ActionTemplate = { PressKey: { code: 13 } };
 const BACKSPACE: ActionTemplate = { PressKey: { code: 8 } };
-
-type ConsoleTargets = { console: ClickTarget[]; focused: boolean };
-
-const consoleTargets = extract((state): ConsoleTargets => {
-  const doc = state.document;
-  const box = doc.querySelector(DEBUGGER_SELECTORS.console);
-  const target = box ? clickTarget(doc, state.window, box) : null;
-  return { console: target ? [target] : [], focused: isConsoleFocused(doc) };
-});
-
-const focusConsole = actions(() => consoleTargets.current.console.map(toClick));
-
-/** A real key or text for the console, once its input has focus; until then a click to focus it. */
-const inConsole = (templates: () => ActionTemplate[]) =>
-  actions(() => (consoleTargets.current.focused ? templates() : focusConsole.generate()));
-
-const typeLine = (regexp: string): ActionTemplate => ({ TypeText: { text: { Regexp: regexp } } });
 
 /** Whether the list program has been given its size yet: a line with more than blanks. */
 const hasSize = (watch: Extract<ConsoleWatch, { status: 'open' }>): boolean => watch.input.lines.some((line) => line.trim() !== '');

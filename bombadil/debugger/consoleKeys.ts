@@ -1,11 +1,11 @@
-// Custom actions for the debugger console (2b.3). Bombadil's PressKey has no
-// modifiers, so Ctrl+D and Ctrl+C are keydowns dispatched on the console's
-// input, which React hears; the others press Enter on the draft already typed
-// together with Step forward, Play or Compile in the same tick. None types
-// anything itself.
+// Custom actions for the debugger console (2b.3). Ctrl+D and Ctrl+C are in
+// consoleKeyDown.ts; these press Enter on the draft already typed together
+// with Step forward, Play or Compile in the same tick. None types anything
+// itself.
 import { registerCustomAction } from '@antithesishq/bombadil/browser';
+import { keyDown } from './consoleKeyDown.ts';
 import { DEBUGGER_SELECTORS } from './debuggerExtractor.ts';
-import { CONSOLE_INPUT, CUSTOM_ACTIONS } from './editorExtractor.ts';
+import { CUSTOM_ACTIONS } from './editorExtractor.ts';
 import { stepButton } from './stepActions.ts';
 import { isBuffering, readStepPage, STEP_ICONS } from './stepExtractor.ts';
 import { shownIndexOf } from './stepTimeline.ts';
@@ -13,13 +13,6 @@ import { BUFFER_STEPS } from './stepWatch.ts';
 
 /** A custom action gives up waiting for a buffer after this; bufferSettles judges a buffer that never ends. */
 const GIVE_UP_MS = 5_000;
-
-const consoleInput = (doc: Document): HTMLInputElement | null => doc.querySelector<HTMLInputElement>(CONSOLE_INPUT);
-
-/** A keydown on the console's input, as useCursor.ts listens for it (React hears dispatched events). */
-function keyDown(doc: Document, key: string, ctrlKey: boolean): void {
-  consoleInput(doc)?.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey, bubbles: true, cancelable: true }));
-}
 
 const pressEnter = (doc: Document): void => keyDown(doc, 'Enter', false);
 const clickForward = (doc: Document): void => stepButton(doc, STEP_ICONS.forward)?.click();
@@ -29,11 +22,6 @@ const clickCompile = (doc: Document): void => doc.querySelector<HTMLElement>(DEB
 async function microtasks(count: number): Promise<void> {
   for (let i = 0; i < count; i += 1) await Promise.resolve();
 }
-
-/** Ctrl+D (end of input) or Ctrl+C (stop the program, or drop a running compile). */
-export const sendKey = registerCustomAction(CUSTOM_ACTIONS.sendKey, async (doc: Document, _win: Window, key: string) => {
-  keyDown(doc, key, true);
-});
 
 /**
  * Enter on the draft and Step forward in the same tick, in either order.
