@@ -291,6 +291,13 @@ shared parts:
 | **3** | Wire compiled `bst.wasm` into the BST visualiser | Replace hand-coded TS BST operations & `codeSnippets.ts` with `bst.wasm` + `VisualOp` player; verify parity against all existing BST unit & Playwright e2e tests, plus side-by-side screenshots/video against AVL tree |
 | **4** | Wire tree schema + SVG.js tree player into `/debugger` | Run `e2e/programs/bst.c` in `/debugger`, auto-infer tree schema from `structs.debug`, render and step through it with the shared tree renderer; add Playwright e2e + visual checks |
 
+**Fix before step 3:** after a recursive `insert` returns, the debugger also
+stops on `} else {`, which GDB doesn't do (`e2e/known-failures/wasm.json`). The
+compiled BST page would highlight that line too.
+
+**Watch for in step 1c:** each `malloc` is reported as `allocated` twice with
+the same pointer.
+
 ## How progress is measured
 
 `.claude/rules/testing.md` applies to every step: tests come first, and a
