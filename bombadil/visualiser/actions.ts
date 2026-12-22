@@ -179,7 +179,7 @@ const typing = actions(() => {
 });
 
 /** Navigates in place to a share-link path, mirroring React Router's history state. */
-const visitSharePath = registerCustomAction(
+export const visitSharePath = registerCustomAction(
   'visitSharePath',
   async (_doc: Document, win: Window, path: string) => {
     const page = win as Window & typeof globalThis;

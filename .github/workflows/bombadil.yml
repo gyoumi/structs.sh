@@ -123,7 +123,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      # Topics with their own spec run it; the rest run the shared shell spec.
+      # Each topic runs its own domain spec (plus the shared shell properties).
       matrix:
         include:
           - topic: linked-lists
@@ -135,7 +135,7 @@ jobs:
           - topic: sorting-algorithms
             spec: bombadil/specs/visualiser-sorting.ts
           - topic: hash-tables
-            spec: bombadil/specs/visualiser-shell.ts
+            spec: bombadil/specs/visualiser-hash-tables.ts
     env:
       TIME_LIMIT: ${{ github.event_name == 'pull_request' && '20s' || inputs.time_limit || '60s' }}
     steps:

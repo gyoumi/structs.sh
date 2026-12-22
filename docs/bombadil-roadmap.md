@@ -159,25 +159,34 @@ Each sub-checkpoint below splits into sub-sub-checkpoints before work starts.
       ordering, and traversals/rotations preserve the set of node values.
     - Wire `binary-search-trees` in `.github/workflows/bombadil.yml` to run
       `bombadil/specs/visualiser-bst.ts`.
-  - **1c.2. AVL (`insert`, `delete`, traversals).**
+  - **1c.2. AVL (`insert`, `delete`, traversals). (Done in #186.)**
     - Dedicated spec (`bombadil/specs/visualiser-avl.ts`) reusing the shared
       tree layer: all BST properties plus every node's balance factor stays in
       `[-1, 0, 1]` after every settled insert or delete sequence.
     - Wire `avl-trees` in `.github/workflows/bombadil.yml` to run
       `bombadil/specs/visualiser-avl.ts`.
 - **1d. Hash tables (`crumbs.wasm`), phone viewport and `?engine=wasm`.**
-  - **Hash tables** (`insert`, `search`, `delete`): always 11 rendered buckets;
-    every occupied key is reachable by linear probing from `key % 11` with no
-    empty bucket in between; tombstones (`DEL`) behave properly on search and
-    re-insert; share links round-trip cleanly.
-  - **Phone (`390x844`)**: run shell and topic specs at phone width checking no
-    horizontal page overflow and active sorting bars staying in view. Extend
-    `bombadil/visualiser/actions.ts` for phone layouts: open the collapsed
-    header's "More" menu to toggle Dark mode (`role="menuitemcheckbox"` inside
-    `[role="menu"]`), and add scrolling so controls below the fold (Run button
-    and lower keypad rows) are exercised.
-  - **Engine flag**: allow `?engine=wasm` so the visualiser rewrite can fuzz
-    the Rust engine with the same specs.
+  ```
+  1d.1 Hash tables ──► 1d.2 Phone viewport & ?engine=wasm
+  ```
+  - **1d.1. Hash tables (`insert`, `search`, `delete`).**
+    - Dedicated spec (`bombadil/specs/visualiser-hash-tables.ts`), pure checks
+      (`bombadil/visualiser/hashTableChecks.ts`), extractor and guided actions:
+      always 11 rendered buckets; every occupied key is reachable by linear
+      probing from `key % 11` with no empty bucket in between; tombstones
+      (`DEL`) behave properly on search, delete and re-insert; share links
+      round-trip cleanly.
+    - Wire `hash-tables` in `.github/workflows/bombadil.yml` to run
+      `bombadil/specs/visualiser-hash-tables.ts`.
+  - **1d.2. Phone viewport (`390x844`) and `?engine=wasm`.**
+    - Run shell and topic specs at phone width checking no horizontal page
+      overflow and active sorting bars staying in view. Extend
+      `bombadil/visualiser/actions.ts` for phone layouts: open the collapsed
+      header's "More" menu to toggle Dark mode (`role="menuitemcheckbox"` inside
+      `[role="menu"]`), and add scrolling so controls below the fold (Run button
+      and lower keypad rows) are exercised.
+    - Allow `?engine=wasm` in the runner/specs so the visualiser rewrite can
+      fuzz the Rust engine with the same specs.
 - **1e. Heaps (`crumbs.wasm`) and graphs.**
   - **Heaps** (`insert`, `pop`, `build`, min/max variant picker): settled tree
     and array views stay synchronized and satisfy the active min-heap or
