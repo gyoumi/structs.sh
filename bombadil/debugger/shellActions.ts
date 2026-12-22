@@ -124,7 +124,7 @@ function commandActions(watch: Loaded, shell: Prompt): ActionGenerator<ActionTem
   // Weights must be whole numbers.
   const scaled = (kind: CommandKind, weight: number): number => {
     // Both stay in root there.
-    if (shell.cwd === 'root' && (kind === 'cdUp' || kind === 'cdRoot')) return 1;
+    if (shell.cwd === 'root' && (kind === 'cdUp' || kind === 'cdRoot')) return 3;
     if (REMOVING.includes(kind)) return weight * (crowded ? 3 : shell.cwd === 'root' ? 1 : 2);
     return crowded && MAKING.includes(kind) ? Math.ceil(weight / 4) : weight;
   };
