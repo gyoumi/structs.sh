@@ -94,8 +94,8 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
 ```
 
 1. **Multi-op wasm + schema.** `instrumenter/` emits memory-read hooks and a
-   `structs.visual` custom section from `//@structs` comments. A build script
-   compiles `bst.c` to `bst.wasm` at build time, and a persistent Wasm session
+   `structs.visual` custom section from `//@structs` comments. Vite compiles
+   `bst.c` to instrumented wasm, and a persistent Wasm session
    runner invokes exported BST operations on a live heap and records `Step[]`
    per call.
 2. **Visual IR + BST player.** A pure state differ turns consecutive `Step[]`
@@ -105,7 +105,7 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
    existing shared visualiser parts.
 3. **Compiled BST visualiser.** The BST visualiser runs `insert`, `delete`,
    `rotateLeft`, `rotateRight`, and `inorder`/`preorder`/`postorder` traversals
-   from `bst.wasm`. `CodePanel` renders the exact C functions from `bst.c`,
+   from a session running `bst.c`. `CodePanel` renders the exact C functions from `bst.c`,
    with line highlights driven straight from DWARF. All existing BST e2e tests
    pass without weakening.
 4. **BST in the visual debugger.** The exact same tree schema + state differ
@@ -124,7 +124,6 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
   unmodified with any C compiler (`clang`, `gcc`, browser `clang.wasm`):
   ```c
   //@structs tree(struct node, value: value, left: left, right: right)
-  //@structs root(root)
   //@structs op(insert, "Insert", value: int)
   ```
 - `CodePanel` shows only an operation's own function, without `//@structs`
@@ -137,10 +136,17 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
 
 ### 2. Build-time compilation for built-in visualisers; runtime for user C
 
-- **Built-in visualisers** compile at build time via `pnpm run algorithms` (or
-  an extended `pnpm run instrumenter` script) using local `clang
-  --target=wasm32-wasi -g -O0` + `instrumenter`. The client loads only a tiny
-  pre-instrumented `.wasm` (~10–30 KB), with zero `clang.wasm` download.
+- **Built-in visualisers** compile when Vite loads them (step 1c). Importing
+  `./c/bst.c?session` gives the instrumented wasm as a `Uint8Array`, in the
+  dev server, the production build and Vitest alike. A small Vite plugin
+  compiles the file with the browser's own compiler (`@yowasp/clang`, run in
+  Node) and the instrumenter, in under a second. So there's no generated file
+  to go stale and no extra build step for CI or Docker. The page loads only the
+  small finished wasm, never the compiler. A C file that doesn't compile, or
+  has an annotation that can't be used, fails the build with the compiler's
+  message.
+- The plugin uses the same functions a browser could, so "Edit algorithm" can
+  build a session from edited C later.
 - **User code** (in `/debugger`, and in a future v1 "Edit algorithm" mode on
   the visualiser page) compiles in the browser through the existing
   `clang.wasm` worker + `instrumenter.wasm`, producing the exact same
@@ -176,20 +182,70 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
   existing linked-list debugger intact until the post-v0 decision on whether to
   migrate linked lists onto the same renderer).
 
-### 4. Persistent Wasm session for interactive operations
+### 4. Persistent Wasm session for interactive operations (step 1c)
 
-- Add a `WasmSession` wrapper next to `client/src/Services/debugger/wasm/recording.ts`:
-  - Instantiates the instrumented `.wasm` once (WASI reactor style: `_initialize`
-    instead of `_start`, or a no-op `main` plus exported `structs_*` entry
-    points).
-  - Keeps the linear memory, `allocations`, and `rememberedStructs` alive
-    between user operations (`insert`, `delete`, `rotateLeft`, `rotateRight`,
-    traversals, `load`/`clear`).
-  - Each `call(opName, ...args)` resets only the per-operation `steps[]`
-    buffer, invokes the exported C function, and returns a `Recording` for that
-    single operation.
-  - Exposes `snapshot()` / `restore(snap)` (cloning `memory.buffer` and
-    allocator metadata) for deterministic reset and share-link loading.
+`openSession(wasm)` (`session.ts`, next to `recording.ts`) keeps one program and
+its tree alive between operations.
+
+- **The C has no glue code.** An operation's function takes the tree's root
+  first, then the arguments its annotation lists, and returns the new root, or
+  nothing if the root can't change. The session passes in the current root and
+  keeps the one it gets back.
+- The program is linked without a `main` (WASI's reactor model). Every function
+  an `op` annotation names is exported, and stdout isn't buffered, so output
+  arrives on the step that printed it.
+- `openSession` fails, naming the function, if an operation's function isn't
+  exported or takes a different number of parameters than the root plus its
+  arguments. It also fails if the wasm has no `structs.visual` section.
+- A session has:
+  - `visual`: the program's `VisualSection`.
+  - `root()`: the tree's root, as its key in a step's `heap`, or `null` when
+    the tree is empty. A new session's tree is empty.
+  - `call(function, ...args)`: runs one operation and returns
+    `{ steps, outputBeforeFirstStep, end, root }`. The steps are what the
+    debugger would record for the function: the same `Step`, starting at
+    `depth` 0, with the same limits, counted afresh for each call. `end` is
+    `{ returned: true }`, or how it stopped: `crashed`, `stepLimit`,
+    `timeLimit` or `sizeLimit`, as in a `Recording`. `root` is the root after
+    the call. A function that isn't one of the operations, or the wrong number of
+    arguments, throws without running anything.
+  - `snapshot()` and `restore(snapshot)`: save the tree and go back to it. A
+    snapshot isn't changed by later operations and can be restored any number of
+    times. After a restore, the same calls give the same recordings, addresses
+    included.
+- **A call that doesn't return changes nothing.** If it crashes or hits a
+  limit, the tree is as it was before the call, and the session still works.
+  The steps up to that point are returned.
+- Each call records on its own: `call` runs synchronously and gives the
+  recording back whole. Nothing carries over between calls but the heap and the
+  root.
+
+**`bst.c`** (`binary-search-tree-visualiser/c/bst.c`) has all seven operations,
+labelled as the page's narration names them:
+
+| Function | Label | Argument |
+|---|---|---|
+| `insert` | Insert | `value` |
+| `delete` | Delete | `value` |
+| `rotate_left` | Rotate left | `value` |
+| `rotate_right` | Rotate right | `value` |
+| `inorder_traversal` | In-order | |
+| `preorder_traversal` | Pre-order | |
+| `postorder_traversal` | Post-order | |
+
+- Their code is the page's code today, line for line
+  (`e2e/fixtures/visualiser-code/binary-search-trees.json`), with two changes:
+  `struce` in `rotate_right` is corrected, because it doesn't compile, and
+  `delete` loses its leftover `// DOD{...}` comment from a 2025 event (#762).
+- The helpers they call, `create_new_node` and `tree_join`, aren't shown.
+  `tree_join` makes the smallest node of the right subtree the new root, as the
+  page does.
+- Rotating a value that isn't in the tree, or a node without the child that
+  would move up, reads through NULL and crashes, because the code on the page
+  has no check for it. The page checks first and shows the code with no steps. With a
+  session, the call ends in `crashed` and the tree doesn't change. Adding the
+  check to the C would change the code students see, so that's a separate
+  decision for after step 3.
 
 ### 5. Instrumenter extensions (`instrumenter/`)
 
@@ -213,12 +269,20 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
     and is never reported.
   - `run.ts` provides the import and passes each read to `onTrace` as
     `{ type: 'read', address }`, with `address` unsigned.
-  - `recordRun` ignores reads for now, so what the debugger records and shows
-    doesn't change.
-- **Reads in a recording (`step.reads: Addr[]`, step 1c):** the recorder keeps
-  the reads that fall inside a tracked heap allocation, as that node's base
-  address, on the step that was running. This gives traversal and comparison
-  highlights (`if (value < node->value)`) without highlight calls in the C.
+- **Reads in a recording (`step.reads: string[]`, step 1c):** every step lists
+  the heap allocations its statement read from, each once, in the order first
+  read. A read is recorded as the start of the allocation it falls in, written
+  like the keys of `step.heap`, so for a `malloc`ed node it's the node's key.
+  - Reads outside the heap, such as of locals, and reads of freed memory are
+    left out.
+  - A read belongs to the statement that made it. In
+    `return 1 + count(n->left) + count(n->right);`, the read of `n->right`
+    comes after the first call returns, and is still on that line's step in
+    that call.
+  - Reads count towards the recording's size limit. Nothing else in a recording
+    changes.
+  - This gives traversal and comparison highlights
+    (`if (value < node->value)`) without highlight calls in the C.
 - **`structs.visual` custom section (step 1b):** the instrumenter takes the C
   source along with the wasm, reads its `//@structs` annotations, and adds a
   `structs.visual` section to the wasm it returns.
@@ -274,9 +338,12 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
     `compileAndInstrument` returns it as a failed compile.
   - Only the source has to define an operation's function: a prototype or a
     call doesn't count, and the compiled program may have dropped it.
-  - Not checked here: that `root` names a real variable, that an operation's
-    arguments match its function's parameters, and that its function is
-    exported. Step 1c does these, as it's the first to use them.
+  - Not checked here: that `root` names a real variable, and that an
+    operation's function is exported and takes the right parameters.
+    `openSession` checks the function (step 1c). A session keeps the root
+    itself and doesn't need `root`, so step 4 checks that, for programs with a
+    `main`.
+  - A name starts with a letter or `_`, as in C (checked since step 1c).
   - `readVisualSection(module)` (`visualSection.ts`, next to
     `debugSection.ts`) returns the section, or `null` when there is none.
 - **Backward compatibility:** Existing debugger programs without `structs.visual`
@@ -338,24 +405,18 @@ shared parts:
 |---|---|---|
 | **1a** | `instrumenter/` memory-read hooks | Call `structs.read(address)` before each `load` and `memory.copy` in the program's own functions, and pass it on from `run.ts` ([details](#5-instrumenter-extensions-instrumenter)). `cargo test` for the import, Vitest running real C for which addresses are reported and when |
 | **1b** | `//@structs` annotation parser & `structs.visual` custom section | The instrumenter takes the C source too, reads its `//@structs` annotations, and embeds the `structs.visual` JSON in the `.wasm` ([details](#5-instrumenter-extensions-instrumenter)). `cargo test` for the section and each error, Vitest compiling annotated C in the browser's pipeline |
-| **1c** | Build-time `bst.c` → `bst.wasm` + `WasmSession` | Write COMP2521 `bst.c` covering all 7 BST operations (`insert`, `delete`, `rotateLeft`, `rotateRight`, `inorder`, `preorder`, `postorder`), compile at build time, run via persistent `WasmSession` with snapshot/restore, and record `step.reads` |
-| **2a** | Tree schema inference + `diffTreeSteps` → `VisualOp[]` | Pure TypeScript projection & state differ from `Step[]` to `VisualStep[]`; Vitest tests against real recorded `bst.wasm` runs (insert, duplicate, delete 0/1/2 children, left/right rotations, traversals) |
+| **1c** | `bst.c`, compiled by Vite, and the session that runs it | Write `bst.c` with all 7 BST operations, compile it through a `?session` import, run operations on one live tree with `openSession`, and record `step.reads` ([details](#4-persistent-wasm-session-for-interactive-operations-step-1c)). Vitest running the real `bst.c` |
+| **2a** | Tree schema inference + `diffTreeSteps` → `VisualOp[]` | Pure TypeScript projection & state differ from `Step[]` to `VisualStep[]`; Vitest tests against recordings of the real `bst.c` (insert, duplicate, delete 0/1/2 children, left/right rotations, traversals) |
 | **2b** | `VisualOp` player (`createNode` and `freeNode` are already on `BSTAnimationProducer`) | Adapt `VisualStep[]` onto `BSTAnimationProducer` + `GraphicalBSTNode` with zero new duration constants or bespoke shapes |
-| **3** | Wire compiled `bst.wasm` into the BST visualiser | Replace hand-coded TS BST operations & `codeSnippets.ts` with `bst.wasm` + `VisualOp` player; verify parity against all existing BST unit & Playwright e2e tests, plus side-by-side screenshots/video against AVL tree |
+| **3** | Wire the `bst.c` session into the BST visualiser | Replace hand-coded TS BST operations & `codeSnippets.ts` with the session + `VisualOp` player; verify parity against all existing BST unit & Playwright e2e tests, plus side-by-side screenshots/video against AVL tree |
 | **4** | Wire tree schema + SVG.js tree player into `/debugger` | Run `e2e/programs/bst.c` in `/debugger`, auto-infer tree schema from `structs.debug`, render and step through it with the shared tree renderer; add Playwright e2e + visual checks |
 
 **Fix before step 3:** after a recursive `insert` returns, the debugger also
 stops on `} else {`, which GDB doesn't do (`e2e/known-failures/wasm.json`). The
 compiled BST page would highlight that line too.
 
-**Watch for in step 1c:**
-
-- Each `malloc` is reported as `allocated` twice with the same pointer.
-- The linker drops functions nothing calls, so operations have to be exported.
-- `structs.debug` lists only variables in a function's frame, so it doesn't say
-  where a global `root` lives.
-- The BST page's `delete` snippet has a leftover comment from a 2025 event
-  (`// DOD{...}`, #762). Decide whether `bst.c` keeps it.
+**For step 3:** the page's recordings of `delete` count the `// DOD{...}` line, so
+its later lines move up by one and need re-recording.
 
 ## How progress is measured
 
@@ -365,7 +426,7 @@ different agent writes the tests from the spec than writes the implementation.
 | Layer | Command | What it checks |
 |---|---|---|
 | Rust instrumenter | `cd instrumenter && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` | Read hooks on `Instr::Load`, no hooks in libc, `structs.visual` round-trip, existing DWARF/null/alloc tests |
-| Client unit tests | `pnpm run instrumenter && cd client && pnpm test` | `WasmSession` multi-op state & snapshots, schema inference, `diffTreeSteps` on real `bst.wasm` recordings, `VisualOp` → `BSTAnimationProducer` playback |
+| Client unit tests | `pnpm run instrumenter && cd client && pnpm test` | `openSession` multi-op state & snapshots, schema inference, `diffTreeSteps` on recordings of the real `bst.c`, `VisualOp` → `BSTAnimationProducer` playback |
 | Client types, lint, build | `cd client && pnpm run tsc && pnpm run lint && pnpm run build` | Type safety, explicit state machines, bundle build |
 | Playwright e2e | `pnpm run e2e:typecheck && pnpm run e2e` | All existing BST visualiser behaviours (insert, delete, rotations, traversals, stepping, share links) + new debugger BST stepping & no-vanishing-node checks |
 | Visual check | `ui-visual-test` (1440×900, 1280×800, 390×844; light + dark) | Side-by-side comparison of compiled BST vs existing AVL tree at the same speed and theme |
