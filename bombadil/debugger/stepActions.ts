@@ -1,0 +1,151 @@
+// Guided Bombadil actions for stepping through debugger sessions (2b.1).
+// After the tour, seeding and the root folder (debuggerActions.ts) they open
+// every folder, as the short e2e programs are in one of them, then open
+// a program and compile it, then mostly step forward, so short programs end
+// several times a minute, and step back and forward again, also after the
+// end. Now and then they open another file, edit, toggle the theme and tabs,
+// recompile, or click Step forward and Compile in one go (stepThenCompile).
+// While a step is fetched or the step buttons recover they only wait, so a
+// later action never hides a time-limited property's subject.
+import {
+  actions,
+  extract,
+  registerCustomAction,
+  weighted,
+  type ActionTemplate,
+} from '@antithesishq/bombadil/browser';
+import { waitOnce } from '@antithesishq/bombadil/browser/defaults/actions';
+import type { ActionGenerator } from '@antithesishq/bombadil';
+import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
+import { clicksOn, closedFolderClicks, setupActions, theme, toClick } from './debuggerActions.ts';
+import { DEBUGGER_SELECTORS, debuggerCell, sessionCell } from './debuggerExtractor.ts';
+import { editorActions, tabClicks } from './editorActions.ts';
+import { CUSTOM_ACTIONS, fingerprintLabel } from './editorExtractor.ts';
+import { E2E_PROGRAM_NAMES } from './programs.ts';
+import { STEP_ICONS, stepCell } from './stepExtractor.ts';
+import type { StepWatch } from './stepWatch.ts';
+
+type Stepping = Extract<StepWatch, { status: 'ready' | 'finished' }>;
+
+/** The step button with this icon in the Controls bar, when it can be clicked. */
+const stepTargets = extract((state): { back: ClickTarget[]; forward: ClickTarget[] } => {
+  const doc = state.document;
+  const bar = doc.querySelector(DEBUGGER_SELECTORS.compile)?.parentElement;
+  const targetOf = (icon: string): ClickTarget[] => {
+    const button = bar?.querySelector(icon)?.closest('button');
+    const target = button ? clickTarget(doc, state.window, button) : null;
+    return target ? [target] : [];
+  };
+  return { back: targetOf(STEP_ICONS.back), forward: targetOf(STEP_ICONS.forward) };
+});
+
+const back = actions(() => stepTargets.current.back.map(toClick));
+const forward = actions(() => stepTargets.current.forward.map(toClick));
+const compile = clicksOn((t) => t.compile);
+const files = clicksOn((t) => t.files);
+const validFiles = clicksOn((t) => t.validFiles);
+const isNamed = (names: readonly string[]) => (target: ClickTarget) =>
+  names.includes(fingerprintLabel(target.fingerprint) ?? '');
+/** The e2e programs end within 41 steps; the bundled examples run far longer. */
+const e2eFiles = clicksOn((t) => t.validFiles.filter(isNamed(E2E_PROGRAM_NAMES)));
+const inputFile = clicksOn((t) => t.validFiles.filter(isNamed(['sum_input.c'])));
+
+/**
+ * Clicks Step forward, then Compile while that step is still being fetched:
+ * the page starts the fetch in a microtask, so Compile is clicked just after it.
+ */
+const stepThenCompile = registerCustomAction(CUSTOM_ACTIONS.stepThenCompile, async (doc: Document) => {
+  const bar = doc.querySelector(DEBUGGER_SELECTORS.compile)?.parentElement;
+  bar?.querySelector(STEP_ICONS.forward)?.closest('button')?.click();
+  await Promise.resolve();
+  doc.querySelector<HTMLElement>(DEBUGGER_SELECTORS.compile)?.click();
+});
+
+const stepThenCompileAction = actions(() => (stepTargets.current.forward.length > 0 ? [stepThenCompile()] : []));
+
+/** Odds of the rarer actions during a session: file switches, edits, theme, tabs and waiting. */
+const sideActions: [number, ActionGenerator<ActionTemplate>][] = [
+  [2, files],
+  [2, editorActions],
+  [2, theme],
+  [1, tabClicks],
+  [1, waitOnce],
+];
+
+/** No session: compile the open program if it should start, else open one that does or fix the text. */
+function startingActions(): ActionGenerator<ActionTemplate> {
+  const expected = sessionCell.current.openProgram?.expected;
+  const compileWeight = expected === 'starts' ? 12 : expected === 'either' ? 2 : 0;
+  return weighted([
+    [compileWeight, compile],
+    [6, e2eFiles],
+    [2, inputFile],
+    [1, validFiles],
+    [expected === 'starts' ? 1 : 3, editorActions],
+    [1, theme],
+    [1, tabClicks],
+  ]);
+}
+
+/**
+ * In a running session: mostly forward, rarely restarting, so programs reach
+ * their end. A program waiting for input is soon left for another.
+ */
+function readyActions(watch: Stepping): ActionGenerator<ActionTemplate> {
+  const latest = watch.steps.length - 1;
+  const waitingForInput = watch.program.readsInput && latest >= 0 && watch.index === latest;
+  return weighted([
+    [waitingForInput ? 10 : 80, forward],
+    [waitingForInput ? 3 : 10, back],
+    [waitingForInput ? 3 : 1, compile],
+    [watch.index === latest ? 1 : 0, stepThenCompileAction],
+    [waitingForInput ? 3 : 0, e2eFiles],
+    ...sideActions,
+  ]);
+}
+
+/** After the end: step back and forward again, recompile, or move on to another program. */
+const finishedActions = weighted([
+  [8, back],
+  [8, forward],
+  [3, compile],
+  [3, e2eFiles],
+  ...sideActions,
+]);
+
+/** Whether the step buttons are still disabled after a step or the end arrived (stepControlsRecover). */
+function isRecovering(watch: Stepping): boolean {
+  const { back: backTargets, forward: forwardTargets } = stepTargets.current;
+  if (watch.status === 'ready') return forwardTargets.length === 0;
+  const latest = watch.steps.length - 1;
+  return (watch.index > 0 && backTargets.length === 0) || (watch.index < latest && forwardTargets.length === 0);
+}
+
+/** The compiler status sits left of the step buttons, which shift when it goes: a click then misses them. */
+function isCompilerLoading(): boolean {
+  const page = debuggerCell.current;
+  return page.kind === 'present' && page.compilerLoad.kind === 'loading';
+}
+
+/** The stepping action generator: setup first, then starting, stepping or waiting on the session. */
+export const steppingActions: ActionGenerator<ActionTemplate> = actions(() => {
+  const setup = setupActions();
+  if (setup !== null) return setup;
+  const folders = closedFolderClicks();
+  if (folders.length > 0) return folders;
+  if (sessionCell.current.compile.status === 'compiling' || isCompilerLoading()) return ['Wait'];
+  const { watch } = stepCell.current;
+  switch (watch.status) {
+    case 'noSession':
+      return startingActions().generate();
+    case 'fetching':
+    case 'broken':
+      return ['Wait'];
+    case 'ready':
+      return isRecovering(watch) ? ['Wait'] : readyActions(watch).generate();
+    case 'finished':
+      return isRecovering(watch) ? ['Wait'] : finishedActions.generate();
+    default:
+      return watch satisfies never;
+  }
+});

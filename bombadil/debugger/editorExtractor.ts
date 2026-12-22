@@ -14,6 +14,7 @@ export const CUSTOM_ACTIONS = {
   edit: 'editProgram',
   restore: 'restoreProgram',
   undo: 'undoEdit',
+  stepThenCompile: 'stepThenCompile',
 } as const;
 
 export const ONBOARDING_BUTTON = '.onboardingButton';

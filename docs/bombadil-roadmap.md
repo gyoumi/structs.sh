@@ -237,7 +237,7 @@ both before fuzzing deeper debugger workflows.
       `Console` with the step controls idle; a superseded compile never shows
       its result; the console never reports a crashed compiler or runner.
     - Wire a `bombadil-debugger` job into `.github/workflows/bombadil.yml`.
-  - **2a.2. Editor edits, the onboarding tour and broken code.**
+  - **2a.2. Editor edits, the onboarding tour and broken code. (Done in #192.)**
     - `bombadil/specs/debugger.ts` also edits the open file: it appends
       snippets that keep or break compilation (`programEdits.ts`), types short
       C fragments into Ace, undoes its own edits (gated on B4), restores a
@@ -260,13 +260,42 @@ both before fuzzing deeper debugger workflows.
       clickable within 2s of closing.
     - Run both specs as a matrix in the `bombadil-debugger` job.
 - **2b. Stepping, buffering, timeline scrubbing and console I/O.**
-  - Exercise `Step forward`, `Step backward`, `Play`/`Pause`, `Buffer` (30
-    steps), timeline `Slider` jumps, and `Console` stdin (`sum_input.c`).
-  - Properties: timeline index stays within `[0, states.length - 1]`;
-    `StackInspector` never crashes on empty or uninitialized frames; stepping
-    back then forward restores the same highlighted line and visible state;
-    `Controls` never wedges in `fetchingStep` or `buffering`.
-  - GDB-exact line parity remains owned by Playwright (`e2e/known-failures/wasm.json`).
+  ```
+  2b.1 Stepping forward and back ──► 2b.2 Play/pause, buffer & slider ──► 2b.3 Console input & recompiling while waiting
+  ```
+  GDB-exact line parity remains owned by Playwright (`e2e/known-failures/wasm.json`).
+  - **2b.1. Stepping forward and back.**
+    - A new spec (`bombadil/specs/debugger-stepping.ts`) skips the tour,
+      seeds the file system and compiles programs, then mostly clicks
+      `Step forward` until each program ends (short programs several times a
+      minute, a long one at least once), steps back and forward again, also
+      after the end, and now and then opens another file, edits, toggles theme
+      and tabs, recompiles, or clicks `Step forward` and `Compile` in one go
+      (`stepThenCompile`). While a step is fetched or the step buttons recover
+      it only waits (`bombadil/debugger/stepActions.ts`).
+    - A pure model of the timeline (`bombadil/debugger/stepWatch.ts`, states
+      `noSession`, `ready`, `fetching`, `finished`, `broken`) remembers each
+      step's line and variables as first seen and checks every state against
+      them; `stepExtractor.ts` feeds it the compile watch and the step clicks.
+    - Properties (`bombadil/debugger/stepProperties.ts`): stepping never
+      contradicts the timeline (`steppingConsistent`: index and last step,
+      lines, the session ending only after `Step forward`, the step buttons,
+      and variables at the latest step, gated on B9); a fetched step arrives
+      within 15s (`stepSettles`); the step buttons recover within 5s
+      (`stepControlsRecover`); a finished session's console reports its end
+      exactly once (`endReported`); the same source steps through the same
+      lines and ends at the same step (`sameProgramSameSteps`). The compile and editor properties still
+      apply; a started compile may now show Play disabled once the program has
+      been stepped to an end the console reports.
+    - Run it as a third entry in the `bombadil-debugger` matrix.
+  - **2b.2. Play/pause, the 30-step buffer and the timeline slider.**
+    - Exercise `Play`/`Pause`, `Buffer` (30 steps) and timeline `Slider`
+      jumps; `Controls` never wedges in `fetchingStep` or `buffering`, and a
+      step arriving after a slider jump lands where it should (B10).
+  - **2b.3. Console input and recompiling while a program waits.**
+    - Type into `Console` for programs that read stdin (`sum_input.c`,
+      `list_length_recursive.c`), and recompile while one waits for input;
+      `StackInspector` never crashes on empty or uninitialized frames.
 - **2c. `FileManager`, `Configuration` annotations and `VisualizerMain` SVG.**
   - Exercise file/folder create, rename, switch, and delete in `LocalStorageFS`
     (including full-storage fallback), `Configure`/`Inspect` tabs, Linked List

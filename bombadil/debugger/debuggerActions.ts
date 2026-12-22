@@ -7,7 +7,8 @@
 // since each one queues real clang work), a file switch or a reload;
 // supersedeCompile does so within one action. Edits, theme and tab clicks may
 // run during any compile without using that budget. They never click Play,
-// the step buttons or the slider, or type into the console: stepping is 2b.
+// the step buttons or the slider, or type into the console: stepping has its
+// own spec (stepActions.ts, specs/debugger-stepping.ts).
 import {
   actions,
   extract,
@@ -226,14 +227,24 @@ function compilingActions(watch: Compiling): ActionGenerator<ActionTemplate> {
     : interruptingNoCompileActions(watch);
 }
 
-/** The debugger action generator: tour, seeding and root folder first, then exploring. */
-export const debuggerActions: ActionGenerator<ActionTemplate> = actions(() => {
+/** Skipping the tour, seeding the file system and opening the root folder, or null once done. */
+export function setupActions(): ActionTemplate[] | null {
   const targets = clickableTargets.current;
   if (targets.tourSkip.length > 0) return targets.tourSkip.map(toClick);
   if (!fileSystemSeededCell.current) return [seedFileSystem()];
   if (targets.rootFolder && !targets.rootFolder.expanded) {
     return targets.rootFolder.target ? [toClick(targets.rootFolder.target)] : ['Wait'];
   }
+  return null;
+}
+
+/** Clicks opening each folder still closed below the root. */
+export const closedFolderClicks = (): ActionTemplate[] => clickableTargets.current.closedFolders.map(toClick);
+
+/** The debugger action generator: tour, seeding and root folder first, then exploring. */
+export const debuggerActions: ActionGenerator<ActionTemplate> = actions(() => {
+  const setup = setupActions();
+  if (setup !== null) return setup;
   const { compile: watch, openProgram } = sessionCell.current;
   if (watch.status === 'compiling') {
     return compilingActions(watch).generate();
