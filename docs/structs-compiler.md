@@ -81,9 +81,10 @@ The [visualiser rewrite](visualiser-rewrite.md) also replaces the BST's
 TypeScript algorithms, with Rust in its checkpoint 3. This plan replaces them
 with compiled C. Only one of them should ship for BST.
 
-**To decide before checkpoint 3 here starts:** which one BST uses. Checkpoints
-1 and 2 don't depend on the answer, because they add to the instrumenter and
-build a player without changing the BST page. Either way, the rewrite's BST
+**Leaning:** compiled C replaces the Rust plan. This is confirmed or dropped
+before checkpoint 3 here starts, when there is a working C version to judge.
+Checkpoints 1 and 2 don't depend on the answer, because they add to the
+instrumenter and build a player without changing the BST page. Either way, the rewrite's BST
 spec (its 0d) and recordings (0g) are what the new BST page is checked against.
 
 ## Checkpoints
@@ -193,17 +194,29 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
 
 ### 5. Instrumenter extensions (`instrumenter/`)
 
-- **Memory-read tracking (`structs.read(address)`):**
-  - `instrumenter/src/function_transforms/null_checks.rs` already visits every
-    `Instr::Load` and `Instr::Store`.
-  - Add a companion pass on **source functions only** (never libc) that calls
-    `structs.read(effective_address)` before `Instr::Load` instructions.
-  - During `recordRun` / `WasmSession`, the runner checks whether `address`
-    falls inside a tracked heap allocation (e.g., `node->value` or
-    `node->left`). If so, it records that node's base address in
-    `step.reads: Addr[]` for the current statement.
-  - This gives automatic traversal/comparison highlights (`if (value < node->value)`)
-    without manual highlight calls in C.
+- **Memory-read tracking (`structs.read(address)`, step 1a):**
+  - In the program's own functions (the ones the line table covers), every
+    `load` and `memory.copy` that clang compiled is preceded by a call to
+    `structs.read(address)`. The C library's reads aren't reported.
+  - `address` is where the read starts: the load's address operand plus its
+    own offset, or the source of a `memory.copy` (clang uses one to copy a
+    struct). `node->left` reports the field's address, not the node's.
+  - Every such read is reported, including reads of locals, parameters and
+    globals. The instrumenter can't tell the heap from the stack, so the host
+    picks out the reads it wants.
+  - Stores aren't reported, and neither is anything the instrumenter itself
+    adds.
+  - A read comes after the `structs.line` call of its statement, and in the
+    order the program makes them. A read through NULL calls `structs.null()`
+    and is never reported.
+  - `run.ts` provides the import and passes each read to `onTrace` as
+    `{ type: 'read', address }`, with `address` unsigned.
+  - `recordRun` ignores reads for now, so what the debugger records and shows
+    doesn't change.
+- **Reads in a recording (`step.reads: Addr[]`, step 1c):** the recorder keeps
+  the reads that fall inside a tracked heap allocation, as that node's base
+  address, on the step that was running. This gives traversal and comparison
+  highlights (`if (value < node->value)`) without highlight calls in the C.
 - **`structs.visual` custom section:**
   - Parsed from `//@structs` annotations at compile time (or embedded by the
     build CLI / browser compiler wrapper) and preserved by `walrus`.
@@ -211,8 +224,8 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
     (C function name, UI label, argument types), and cleaned source text +
     DWARF-line-to-snippet-line table per operation.
 - **Backward compatibility:** Existing debugger programs without `structs.visual`
-  and existing `instrumenter` tests remain completely unchanged (`structs.read`
-  is optional/no-op when a host doesn't inspect reads, or gated by an option).
+  record and show exactly what they do today. `structs.read` is always
+  imported, so every host has to provide it, even if it ignores it.
 
 ### 6. Visual IR & Tree State Differ
 
@@ -267,9 +280,9 @@ shared parts:
 
 | Step | Scope | Deliverable |
 |---|---|---|
-| **1a** | `instrumenter/` memory-read hooks | Add `structs.read(addr)` on `Instr::Load` in source functions; `cargo test` fixture verifying reads on `node->value` and `node->left` |
+| **1a** | `instrumenter/` memory-read hooks | Call `structs.read(address)` before each `load` and `memory.copy` in the program's own functions, and pass it on from `run.ts` ([details](#5-instrumenter-extensions-instrumenter)). `cargo test` for the import, Vitest running real C for which addresses are reported and when |
 | **1b** | `//@structs` annotation parser & `structs.visual` custom section | Parse `//@structs` comments from C source, strip them for `CodePanel`, embed `structs.visual` JSON in `.wasm`; unit tests in Rust + Vitest |
-| **1c** | Build-time `bst.c` → `bst.wasm` + `WasmSession` | Write COMP2521 `bst.c` covering all 7 BST operations (`insert`, `delete`, `rotateLeft`, `rotateRight`, `inorder`, `preorder`, `postorder`), compile at build time, run via persistent `WasmSession` with snapshot/restore |
+| **1c** | Build-time `bst.c` → `bst.wasm` + `WasmSession` | Write COMP2521 `bst.c` covering all 7 BST operations (`insert`, `delete`, `rotateLeft`, `rotateRight`, `inorder`, `preorder`, `postorder`), compile at build time, run via persistent `WasmSession` with snapshot/restore, and record `step.reads` |
 | **2a** | Tree schema inference + `diffTreeSteps` → `VisualOp[]` | Pure TypeScript projection & state differ from `Step[]` to `VisualStep[]`; Vitest tests against real recorded `bst.wasm` runs (insert, duplicate, delete 0/1/2 children, left/right rotations, traversals) |
 | **2b** | `VisualOp` player (`createNode` and `freeNode` are already on `BSTAnimationProducer`) | Adapt `VisualStep[]` onto `BSTAnimationProducer` + `GraphicalBSTNode` with zero new duration constants or bespoke shapes |
 | **3** | Wire compiled `bst.wasm` into the BST visualiser | Replace hand-coded TS BST operations & `codeSnippets.ts` with `bst.wasm` + `VisualOp` player; verify parity against all existing BST unit & Playwright e2e tests, plus side-by-side screenshots/video against AVL tree |
