@@ -16,6 +16,9 @@ import type {
 /** The StructureNav landmark, shared with navActions.ts. */
 export const STRUCTURE_NAV = 'nav[aria-label="Data structures"]';
 
+/** An open menu, such as StructureNav's More menu. */
+export const OPEN_MENU = '[role="menu"]:not([hidden]):not([data-closed])';
+
 const textOf = (element: Element | null | undefined): string =>
   (element?.textContent ?? '').trim();
 
@@ -29,20 +32,28 @@ function readThemeAttr(element: Element | null, attr: string): ThemeValue {
   return value === 'light' || value === 'dark' ? value : 'unknown';
 }
 
-/** The page's theme, the document root's theme, the Dark mode toggle and any switch in progress. */
+/**
+ * The Dark mode control: the header's toggle, or, when the header collapses
+ * (<= 560px), the Dark mode item in an open More menu.
+ */
+function readToggleState(doc: Document): ThemeToggleState {
+  const toggle = doc.querySelector('button[aria-label="Dark mode"]');
+  if (toggle) return toggleStateOf(toggle.getAttribute('aria-pressed'));
+  const menuItem = doc.querySelector(`${OPEN_MENU} [role="menuitemcheckbox"]`);
+  if (menuItem) return toggleStateOf(menuItem.getAttribute('aria-checked'));
+  return 'absent';
+}
+
+const toggleStateOf = (value: string | null): ThemeToggleState =>
+  value === 'true' ? 'pressed' : value === 'false' ? 'unpressed' : 'invalid';
+
+/** The page's theme, the document root's theme, the Dark mode control and any switch in progress. */
 export const themeCell = extract((state): ThemeStateInput => {
   const doc = state.document;
-  const toggle = doc.querySelector('button[aria-label="Dark mode"]');
-  const pressed = toggle?.getAttribute('aria-pressed');
-  let toggleState: ThemeToggleState;
-  if (!toggle) toggleState = 'absent';
-  else if (pressed === 'true') toggleState = 'pressed';
-  else if (pressed === 'false') toggleState = 'unpressed';
-  else toggleState = 'invalid';
   return {
     pageTheme: readThemeAttr(doc.querySelector('[data-theme]'), 'data-theme'),
     rootTheme: readThemeAttr(doc.documentElement, 'data-structs-theme'),
-    toggleState,
+    toggleState: readToggleState(doc),
     isSwitching: doc.documentElement.hasAttribute('data-theme-switching'),
   };
 });

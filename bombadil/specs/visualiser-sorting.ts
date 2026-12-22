@@ -1,7 +1,8 @@
 // Checkpoint 1b.2 spec for the sorting visualiser: every visualiser-shell
 // property and action, plus the sorting drawing's own properties (pointers,
-// the settled bar row, zero-step Add/Remove values edits, and sorts that
-// preserve the drawn values).
+// the settled bar row, zero-step Add/Remove values edits, sorts that
+// preserve the drawn values, and active bars that stay in view). Its actions
+// keep Fit to screen but skip manual zoom and drag, which stop auto-fitting.
 //
 //   node bombadil/run.mjs --spec bombadil/specs/visualiser-sorting.ts \
 //     --path /visualiser/sorting-algorithms --allow-path "/visualiser/sorting-algorithms*"
@@ -12,7 +13,6 @@ export {
   noConsoleErrors,
   noInvalidSvgGeometry,
   noHorizontalOverflow,
-  visualiserActions,
   transportConsistent,
   codePanelConsistent,
   completedPlaybackAtEnd,
@@ -34,4 +34,7 @@ export {
   sortingSettledLayoutValid,
   sortingEditOpsHaveZeroSteps,
   sortingPreservesMultiset,
+  sortingActiveBarsInView,
 } from '../visualiser/sortingProperties.ts';
+
+export { sortingVisualiserActions } from '../visualiser/actions.ts';
