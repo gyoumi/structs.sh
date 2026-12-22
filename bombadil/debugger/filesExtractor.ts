@@ -1,34 +1,25 @@
 // Bombadil extraction for the debugger's file manager (2c.1). It keeps the
 // file manager model (filesWatch.ts), what storage holds while it is full,
 // and the last Compile of a valid program, turning each action into events
-// by where it clicked in the state before. Its module state resets on
+// by where it clicked in the state before. Console commands (2c.2,
+// shellExtractor.ts) change the same tree. Its module state resets on
 // reload, as the page's does: the first state after a load starts the model
 // from the stored tree. Self-contained: sessionCell keys files by bare name.
 import { extract, type Action, type State } from '@antithesishq/bombadil/browser';
 import { readDebugger } from './debuggerExtractor.ts';
 import { parseSessionCommands } from './debuggerChecks.ts';
 import { aceEditorOf, clickLabel, customActionOf, editorTextOf, textHash } from './editorExtractor.ts';
+import { dialogProblem, readTree, storedProblem, type ShownDialog, type StorageWatch } from './filesChecks.ts';
 import {
-  dialogProblem,
-  readTree,
-  rowsDifference,
-  storedProblem,
-  type ShownDialog,
-  type StorageWatch,
-} from './filesChecks.ts';
-import {
-  dialogButton,
-  dialogOf,
-  FILES_SELECTORS,
+  clickEvents,
   FILLER_KEY,
-  isInside,
   isNameFocused,
+  readAreas,
   readDialog,
   readRows,
   readStored,
-  rectOf,
   SEEDED_KEY,
-  type Rect,
+  type Areas,
   type TreeRow,
 } from './filesPage.ts';
 import { NO_COMPILE, transition as compileTransition, type FileCompile } from './filesCompile.ts';
@@ -41,11 +32,11 @@ import {
   nodeAt,
   openText,
   transition,
-  visibleRows,
   type FilesEvent,
   type FilesWatch,
   type FolderNode,
 } from './filesWatch.ts';
+import { followShell, shellModel, shownRowsProblem, type ShellModel } from './shellExtractor.ts';
 
 /** The same type with mutable arrays, as Bombadil's JSON cells need. */
 type Writable<T> = T extends readonly (infer U)[] ? Writable<U>[] : T extends object ? { -readonly [K in keyof T]: Writable<T[K]> } : T;
@@ -70,15 +61,10 @@ type Model =
       openFileShown: string | null;
       dialogShown: string | null;
       dialog: ShownDialog;
+      shell: ShellModel;
     };
 
 export type FilesModel = Writable<Model>;
-
-type Areas = {
-  rows: TreeRow[];
-  buttons: { label: 'createFile' | 'createFolder' | 'delete'; rect: Rect }[];
-  dialog: { paper: Rect; buttons: { label: string; rect: Rect }[] } | null;
-};
 
 type Loaded = Extract<FilesWatch, { status: 'loaded' }>;
 
@@ -90,47 +76,6 @@ let areas: Areas | null = null;
 
 const ESCAPE = 27;
 const BACKSPACE = 8;
-const TOOLBAR = ['createFile', 'createFolder', 'delete'] as const;
-
-function readAreas(doc: Document, rows: TreeRow[]): Areas {
-  const dialog = dialogOf(doc);
-  return {
-    rows,
-    buttons: TOOLBAR.flatMap((label) => {
-      const button = doc.querySelector(FILES_SELECTORS[label]);
-      return button ? [{ label, rect: rectOf(button) }] : [];
-    }),
-    dialog: dialog && {
-      paper: rectOf(dialog),
-      buttons: ['Cancel', 'Create', 'Delete'].flatMap((label) => {
-        const button = dialogButton(dialog, label);
-        return button ? [{ label, rect: rectOf(button) }] : [];
-      }),
-    },
-  };
-}
-
-const TOOLBAR_EVENTS: Record<Areas['buttons'][number]['label'], FilesEvent> = {
-  createFile: { type: 'createClicked', what: 'file' },
-  createFolder: { type: 'createClicked', what: 'folder' },
-  delete: { type: 'deleteClicked' },
-};
-
-/** What a click at this point did, by the rectangles of the state before. A dialog takes every click. */
-function clickEvents(point: { x: number; y: number }, before: Areas): FilesEvent[] {
-  if (before.dialog) {
-    if (!isInside(point, before.dialog.paper)) return [{ type: 'cancelled' }];
-    const label = before.dialog.buttons.find((b) => isInside(point, b.rect))?.label;
-    if (label === undefined) return [];
-    return [{ type: label === 'Cancel' ? 'cancelled' : 'confirmed' }];
-  }
-  const button = before.buttons.find((b) => isInside(point, b.rect));
-  if (button) return [TOOLBAR_EVENTS[button.label]];
-  const row = before.rows.find((r) => r.clickable && isInside(point, r.rect));
-  if (!row) return [];
-  return [{ type: row.kind === 'file' ? 'fileClicked' : 'folderClicked', path: row.path }];
-}
-
 /** The file manager events the last action stands for. Keys count only while the name field has focus. */
 function eventsOf(action: Action | null, doc: Document, before: Areas | null): FilesEvent[] {
   if (action === null || typeof action !== 'object') return [];
@@ -168,7 +113,7 @@ function wordOf(before: Loaded, after: Loaded, event: FilesEvent): string | null
 const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 
 /** Names clang reads as a folder, so such a file never compiles (B21). */
-const FOLDER_NAMES: readonly string[] = ['.', '..'];
+export const FOLDER_NAMES: readonly string[] = ['.', '..'];
 
 /** The open file's name when it holds a valid program and can compile, else null. */
 function openValidFile(): string | null {
@@ -188,20 +133,28 @@ function nextCompile(action: Action | null, overtaken: boolean, consoleLines: re
   return compileTransition(next, { type: 'consoleShown', names: parseSessionCommands(consoleLines) });
 }
 
-/** Applies this state's action to the model; returns what it did. */
+/** One event applied to the model and storage; returns whether it overtakes a pending compile. */
+function apply(event: FilesEvent, stored: FolderNode | null, did: string[]): boolean {
+  const before = watch as Loaded;
+  watch = transition(watch, event);
+  const after = watch as Loaded;
+  const word = wordOf(before, after, event);
+  if (word) did.push(word);
+  storage = storageTransition(storage, { type: 'worked', event, before, after, stored });
+  if (event.type === 'shellRan') return event.removed !== null;
+  return event.type === 'fileClicked' || (event.type === 'confirmed' && before.dialog.status === 'delete');
+}
+
+/** Applies this state's action to the model, the pane's events first, then the console's; returns what it did. */
 function follow(state: State, stored: FolderNode | null): string[] {
-  const events = eventsOf(state.lastAction, state.document, areas);
   const did: string[] = [];
+  const first = watch as Loaded;
   let overtaken = false;
-  for (const event of events) {
-    const before = watch as Loaded;
-    watch = transition(watch, event);
-    const after = watch as Loaded;
-    const word = wordOf(before, after, event);
-    if (word) did.push(word);
-    storage = storageTransition(storage, { type: 'worked', event, before, after, stored });
-    overtaken ||= event.type === 'fileClicked' || (event.type === 'confirmed' && before.dialog.status === 'delete');
-  }
+  for (const event of eventsOf(state.lastAction, state.document, areas)) overtaken = apply(event, stored, did) || overtaken;
+  const compiled = clickLabel(state.lastAction) === 'Compile' ? openValidFile() : null;
+  const shell = followShell(state, first, watch as Loaded, compiled);
+  did.push(...shell.did);
+  if (shell.ran) overtaken = apply(shell.ran, stored, did) || overtaken;
   const page = readDebugger(state.document);
   const compileBefore = compile;
   compile = nextCompile(state.lastAction, overtaken, page.kind === 'present' ? page.consoleLines : []);
@@ -225,9 +178,9 @@ function editorProblem(doc: Document): string | null {
   return shown === expected ? null : `editor, ${what}: expected text ${expected}, shown ${shown}`;
 }
 
-/** The first difference in the rows shown. A pane missing from a rendered page is one. */
+/** The first difference in the rows shown (which may lag a command, B25). A pane missing from a rendered page is one. */
 function rowsProblem(doc: Document, loaded: Loaded, rows: TreeRow[] | null): string | null {
-  if (rows) return rowsDifference(visibleRows(loaded), rows);
+  if (rows) return shownRowsProblem(loaded, rows);
   return readDebugger(doc).kind === 'present' ? 'file tree: expected on the page, missing' : null;
 }
 
@@ -268,6 +221,7 @@ function nextModel(state: State): Model {
     openFileShown: editorProblem(doc),
     dialogShown: loaded ? dialogProblem(loaded.dialog, dialog) : null,
     dialog,
+    shell: shellModel(doc),
   };
 }
 

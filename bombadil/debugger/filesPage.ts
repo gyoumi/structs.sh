@@ -1,8 +1,9 @@
 // Reads the debugger's file manager from the page (2c.1): the tree pane's
-// rows with their paths and rectangles, the toolbar buttons, the dialog open
-// and the stored file system. Stateless; filesExtractor.ts keeps the model.
+// rows with their paths and rectangles, the toolbar buttons, the dialog open,
+// the stored file system, and what a click at a point hit. Stateless;
+// filesExtractor.ts keeps the model.
 import type { ShownDialog, ShownRow } from './filesChecks.ts';
-import type { Path } from './filesWatch.ts';
+import type { FilesEvent, Path } from './filesWatch.ts';
 
 export const FILES_SELECTORS = {
   tree: '.Onboarding-rootContent',
@@ -142,4 +143,52 @@ export function readStored(win: Window): { value: unknown } | { problem: string 
   } catch (error) {
     return { problem: `fileSystem: expected JSON, got an error: ${String(error)}` };
   }
+}
+
+/** Where the rows, toolbar buttons and dialog were, so the next state can tell what a click hit. */
+export type Areas = {
+  rows: TreeRow[];
+  buttons: { label: 'createFile' | 'createFolder' | 'delete'; rect: Rect }[];
+  dialog: { paper: Rect; buttons: { label: string; rect: Rect }[] } | null;
+};
+
+const TOOLBAR = ['createFile', 'createFolder', 'delete'] as const;
+
+export function readAreas(doc: Document, rows: TreeRow[]): Areas {
+  const dialog = dialogOf(doc);
+  return {
+    rows,
+    buttons: TOOLBAR.flatMap((label) => {
+      const button = doc.querySelector(FILES_SELECTORS[label]);
+      return button ? [{ label, rect: rectOf(button) }] : [];
+    }),
+    dialog: dialog && {
+      paper: rectOf(dialog),
+      buttons: ['Cancel', 'Create', 'Delete'].flatMap((label) => {
+        const button = dialogButton(dialog, label);
+        return button ? [{ label, rect: rectOf(button) }] : [];
+      }),
+    },
+  };
+}
+
+const TOOLBAR_EVENTS: Record<Areas['buttons'][number]['label'], FilesEvent> = {
+  createFile: { type: 'createClicked', what: 'file' },
+  createFolder: { type: 'createClicked', what: 'folder' },
+  delete: { type: 'deleteClicked' },
+};
+
+/** What a click at this point did, by the rectangles of the state before. A dialog takes every click. */
+export function clickEvents(point: { x: number; y: number }, before: Areas): FilesEvent[] {
+  if (before.dialog) {
+    if (!isInside(point, before.dialog.paper)) return [{ type: 'cancelled' }];
+    const label = before.dialog.buttons.find((b) => isInside(point, b.rect))?.label;
+    if (label === undefined) return [];
+    return [{ type: label === 'Cancel' ? 'cancelled' : 'confirmed' }];
+  }
+  const button = before.buttons.find((b) => isInside(point, b.rect));
+  if (button) return [TOOLBAR_EVENTS[button.label]];
+  const row = before.rows.find((r) => r.clickable && isInside(point, r.rect));
+  if (!row) return [];
+  return [{ type: row.kind === 'file' ? 'fileClicked' : 'folderClicked', path: row.path }];
 }

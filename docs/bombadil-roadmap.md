@@ -385,7 +385,7 @@ both before fuzzing deeper debugger workflows.
   2c.1 File manager & full storage ──► 2c.2 Console shell commands ──► 2c.3 Configure annotations ──► 2c.4 List & tree drawing
   ```
   There is no rename in the client, so none is tested.
-  - **2c.1. The file manager and full storage.**
+  - **2c.1. The file manager and full storage. (Done in #198.)**
     - A new spec (`bombadil/specs/debugger-files.ts`) skips the tour, writes
       its own small tree once (`root` > `work` with `hello.c` and
       `counter.c`, `lists` with `linked_list.c`, `empty`, and a second
@@ -434,9 +434,51 @@ both before fuzzing deeper debugger workflows.
     - Gates in the generator only: B14, B16, B17 and B18. `fileCompiles` expects
       nothing of a file named `.` or `..` (B21).
     - Run it as a sixth entry in the `bombadil-debugger` matrix.
-  - **2c.2. Console shell commands.** `ls`, `mkdir`, `touch`, `rm`, `cd` and
-    the other commands the console understands at the prompt, checked against
-    the same file model and stored tree.
+  - **2c.2. Console shell commands.**
+    - A new spec (`bombadil/specs/debugger-shell.ts`) skips the tour, writes
+      the file manager spec's small tree once and opens the root folder, then
+      mostly clicks the console, types a command and presses Enter
+      (`bombadil/debugger/shellActions.ts`). Commands come from the model
+      (`shellCommands.ts`): names to make (`NAME_PIECES`) and names already in
+      the working folder, files and folders in it or below (also through a
+      folder path, and the open file), folders for `rm`, files for `cd`,
+      missing names, `cd ..` and `cd root`, `ls`, `pwd`, `clear`, unknown
+      words (`foo`, `cat hello.c`, `CD work`) and blank lines. A command is
+      typed whole, in two texts, or with a stray letter erased by Backspace,
+      and Enter waits until it is whole. In between it clicks folder and file
+      rows, creates and deletes in the pane (so items made in one place show
+      in the other), writes a program into a file made with `touch`, compiles
+      it and stops the session with Ctrl+C, reloads, opens another file over a
+      half-typed line and toggles the theme. While compiling it only waits; in
+      a session only Ctrl+C, a reload or a wait, and after Ctrl+C it waits for
+      the prompt, as a reload would hide a lost one. It never presses Home,
+      ArrowLeft, ArrowUp or Delete in the console (B12).
+    - Pure models: `shellRun.ts` (what a line should do to the tree and the
+      working folder, and what it prints; where a client bug makes the page
+      wrong it says what is right), `shellWatch.ts` (`prompt`, `compiling`,
+      `running`, `stopping`: the working folder, the draft and the console's lines, a
+      last line without a newline continued by the next text) and
+      `treeLag.ts` (the pane one command behind until it redraws, B25);
+      `shellChecks.ts` compares the console's input, mirror and lines, and a
+      session's gcc line. `filesWatch.ts` gains `shellRan` (the tree
+      replaced; `rm` of the open file leaves it selected, as Delete does,
+      B14). `shellExtractor.ts` keeps the shell watch and the lag, and
+      `filesExtractor.ts` calls it after the pane's events, so commands and
+      the pane change one model of the tree.
+    - Properties (`bombadil/debugger/shellProperties.ts`): at the prompt and
+      while compiling the console's input and mirror are the prompt and the
+      draft, and its lines the model's, after a session its gcc line and
+      `The program was stopped.` (`consoleShown`); a session at once shows its
+      one prompt-led gcc line, naming the file compiled after the prompt of
+      the working folder (`sessionLineShown`); after Ctrl+C the prompt is
+      back within 2s (`promptReturns`).
+      Every file manager property applies; `treeShown` accepts the pane one
+      command behind until it redraws, so it also covers the pane catching
+      up.
+    - Gates in the generator only (`shellCommands.ts`): B14, B17, B22, B23,
+      B24, B26 and B28; it never clicks a row the pane still shows after `rm`
+      (B25). B27 and the missing newlines of B24 are expected by the model.
+    - Run it as a seventh entry in the `bombadil-debugger` matrix.
   - **2c.3. `Configure` annotations.** Linked List and Tree role and stack
     annotations on pointer-heavy C programs, and the `Configure`/`Inspect`
     tabs.

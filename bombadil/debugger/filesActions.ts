@@ -45,7 +45,7 @@ type FilesTargets = {
 /** A point near the top-left corner, on the dialog's backdrop. */
 const OUTSIDE = { x: 8, y: 8 };
 
-const filesTargets = extract((state): FilesTargets => {
+export const filesTargets = extract((state): FilesTargets => {
   const { document: doc, window: win } = state;
   const targetsOf = (el: Element | null | undefined): ClickTarget[] => {
     const target = el ? clickTarget(doc, win, el) : null;
@@ -70,9 +70,9 @@ const filesTargets = extract((state): FilesTargets => {
   };
 });
 
-const clicks = (pick: (targets: FilesTargets) => ClickTarget[]) => actions(() => pick(filesTargets.current).map(toClick));
+export const clicks = (pick: (targets: FilesTargets) => ClickTarget[]) => actions(() => pick(filesTargets.current).map(toClick));
 
-const rowClicks = (pick: (row: FilesTargets['rows'][number]) => boolean) =>
+export const rowClicks = (pick: (row: FilesTargets['rows'][number]) => boolean) =>
   actions(() => filesTargets.current.rows.filter(pick).map((row) => toClick(row.target)));
 
 const ESCAPE: ActionTemplate = { PressKey: { code: 27 } };
@@ -83,12 +83,12 @@ const cancel = clicks((t) => t.cancel);
 const confirm = clicks((t) => t.confirm);
 const outside = clicks((t) => t.outside);
 const escape = actions((): ActionTemplate[] => [ESCAPE]);
-const compile = clicksOn((t) => t.compile);
+export const compile = clicksOn((t) => t.compile);
 
 /** Create clicked twice 40ms apart, as a person's double-click (never Delete, B14). */
 const doubleConfirm = actions(() => (filesTargets.current.confirm.length > 0 ? [doubleConfirmAction()] : []));
 
-const isCompilerLoading = (): boolean => {
+export const isCompilerLoading = (): boolean => {
   const page = debuggerCell.current;
   return page.kind === 'present' && page.compilerLoad.kind === 'loading';
 };
@@ -122,7 +122,7 @@ const twinPaths = (watch: Loaded): Path[] =>
     .filter((path) => twinsOf(watch, path).some((twin) => textAt(watch, twin) !== textAt(watch, path)));
 
 /** Typing a name, then Create (B14 and B17 gated), a double-click on it, Cancel, Escape or a click outside. */
-function createDialogActions(watch: Loaded, dialog: Extract<Dialog, { status: 'create' }>): ActionGenerator<ActionTemplate> {
+export function createDialogActions(watch: Loaded, dialog: Extract<Dialog, { status: 'create' }>): ActionGenerator<ActionTemplate> {
   const folder = createFolder(watch) ?? '';
   const { name } = dialog;
   const focused = filesTargets.current.nameFocused;
@@ -154,7 +154,7 @@ function createDialogActions(watch: Loaded, dialog: Extract<Dialog, { status: 'c
 }
 
 /** Delete or Cancel, Escape or a click outside. Never a double-click on Delete (B14). */
-const deleteDialogActions = weighted([
+export const deleteDialogActions = weighted([
   [8, confirm],
   [2, cancel],
   [1, escape],
@@ -179,7 +179,7 @@ const twinTexts = (watch: Loaded): (string | null)[] =>
   watch.selection.status === 'file' ? twinsOf(watch, watch.selection.file).map((path) => textAt(watch, path)) : [];
 
 /** Writing a program neither the open file nor a twin of it holds, so showing the twin's text is noticed. */
-const programs = (watch: Loaded) =>
+export const programs = (watch: Loaded) =>
   actions(() => {
     const held = [openText(watch), ...twinTexts(watch)];
     return PROGRAM_NAMES.filter((_, i) => !held.includes(VALID_TEXTS[i])).map((name) => writeProgram(name));
@@ -231,7 +231,7 @@ function pageActions(watch: Loaded, model: Seeded): ActionGenerator<ActionTempla
 }
 
 /** Tour, the spec's tree and a loaded model first; waits while a closed dialog fades. Null once done. */
-function setupActions(model: FilesModel): ActionTemplate[] | null {
+export function setupActions(model: FilesModel): ActionTemplate[] | null {
   const { tourSkip } = clickableTargets.current;
   if (tourSkip.length > 0) return tourSkip.map(toClick);
   if (model.status === 'unseeded') return [seedFiles()];
