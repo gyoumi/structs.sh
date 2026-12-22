@@ -1,0 +1,122 @@
+import type { Step } from '../debugger/wasm/recorder';
+import type { VisualOperation } from '../debugger/wasm/visualSection';
+import { asKey } from './treeShape';
+
+/** One activation of the operation's function. */
+export type Call = {
+  /** The value of the operation's first parameter as the call starts, or null for NULL. */
+  node: string | null;
+  depth: number;
+  caller: Call | null;
+  stops: Stop[];
+  /** The calls of the operation this call made, in order. */
+  callees: Call[];
+};
+
+/** A step in the operation's own function, on a line that isn't only `}` or `return;`. */
+export type Stop = {
+  /** Its place among all the run's stops. */
+  order: number;
+  call: Call;
+  /** The line of the operation's `code`, from 1. */
+  line: number;
+  /** That line's text, trimmed. */
+  text: string;
+  step: Step;
+  /**
+   * The state once the line has run, helpers it called included: the next step
+   * in the operation's function, or the run's last step if there is none.
+   */
+  after: Step;
+  /** Whether the call had already called the operation when it got here. */
+  afterRecursing: boolean;
+  /** The call of the operation this line made, if it made one. */
+  callee: Call | null;
+  /** The calls that returned while this line ran, innermost first. */
+  returned: Call[];
+  /** What this line printed, helpers it called included. */
+  output: string;
+};
+
+export const isOnlyClosingBrace = (text: string) => text === '}';
+export const isBareReturn = (text: string) => /^return\s*;$/.test(text);
+export const startsWithReturn = (text: string) => /^return\b/.test(text);
+export const startsWithBraceOrElse = (text: string) => /^(}|else\b)/.test(text);
+
+const codeLines = (operation: VisualOperation) => {
+  const text = operation.code.split('\n');
+  const bySourceLine = new Map<number, { line: number; text: string }>();
+  operation.lines.forEach((source, index) => {
+    if (!bySourceLine.has(source)) {
+      bySourceLine.set(source, { line: index + 1, text: (text[index] ?? '').trim() });
+    }
+  });
+  return bySourceLine;
+};
+
+/**
+ * The run's calls of the operation and their stops, in the order the run made
+ * them. `parameter` names the operation's first parameter.
+ */
+export const readCalls = (
+  steps: Step[],
+  operation: VisualOperation,
+  parameter: string
+): { calls: Call[]; stops: Stop[] } => {
+  const lines = codeLines(operation);
+  const calls: Call[] = [];
+  const stops: Stop[] = [];
+  const active: Call[] = [];
+  let running: Omit<Stop, 'after' | 'returned'> | null = null;
+
+  const finishRunning = (after: Step, returned: Call[]) => {
+    if (running !== null) stops.push({ ...running, after, returned });
+    running = null;
+  };
+
+  const callAt = (step: Step) => {
+    const returned: Call[] = [];
+    while ((active.at(-1)?.depth ?? -1) > step.depth) returned.push(active.pop()!);
+    const current = active.at(-1);
+    if (current !== undefined && current.depth === step.depth) return { call: current, returned };
+    const call: Call = {
+      node: asKey(step.variables[parameter]?.value),
+      depth: step.depth,
+      caller: current ?? null,
+      stops: [],
+      callees: [],
+    };
+    call.caller?.callees.push(call);
+    if (running !== null && running.call === call.caller && running.callee === null) {
+      running.callee = call;
+    }
+    calls.push(call);
+    active.push(call);
+    return { call, returned };
+  };
+
+  steps.forEach((step) => {
+    if (step.function !== operation.function) {
+      if (running !== null) running.output += step.output;
+      return;
+    }
+    const { call, returned } = callAt(step);
+    finishRunning(step, returned);
+    const code = lines.get(step.line);
+    if (code === undefined || isOnlyClosingBrace(code.text) || isBareReturn(code.text)) return;
+    running = {
+      order: stops.length,
+      call,
+      line: code.line,
+      text: code.text,
+      step,
+      afterRecursing: call.callees.length > 0,
+      callee: null,
+      output: step.output,
+    };
+  });
+  const last = steps.at(-1);
+  if (last !== undefined) finishRunning(last, [...active].reverse());
+  stops.forEach((stop) => stop.call.stops.push(stop));
+  return { calls, stops };
+};
