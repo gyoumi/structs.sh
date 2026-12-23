@@ -23,6 +23,7 @@ const DEFAULTS = {
   baseUrl: undefined,
   port: undefined,
   chromeVariant: undefined,
+  crumbsApi: false,
 };
 
 const options = (overrides = {}) => ({ ...DEFAULTS, ...overrides });

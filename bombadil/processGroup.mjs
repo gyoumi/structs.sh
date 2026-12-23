@@ -7,9 +7,9 @@ import { spawn } from 'node:child_process';
 
 export const STOP_GRACE_MS = 3_000;
 
-/** Spawns a command in its own process group with a configurable graceful stop signal. */
-export function spawnGroup(command, args, { stdio = 'inherit', stopSignal = 'SIGTERM' } = {}) {
-  const child = spawn(command, args, { stdio, detached: true });
+/** Spawns a command in its own process group with a configurable graceful stop signal; `env` replaces the child's environment when given. */
+export function spawnGroup(command, args, { stdio = 'inherit', stopSignal = 'SIGTERM', env } = {}) {
+  const child = spawn(command, args, { stdio, detached: true, env });
   const exited = new Promise((resolve) => {
     child.on('exit', (code, signal) => resolve({ code, signal }));
     child.on('error', (error) => resolve({ code: null, signal: null, error }));

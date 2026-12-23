@@ -1,9 +1,22 @@
 // Where Bombadil should click an element, shared by the shell, nav and phone
-// actions so none of them import each other just for this.
+// actions so none of them import each other just for this. It registers no
+// extractor, so any spec can use it without the visualiser's cells.
 import { getFingerprint, type Fingerprint } from '@antithesishq/bombadil/browser';
-import { isDisabledControl } from './extractors.ts';
 
 export type ClickTarget = { fingerprint: Fingerprint; point: { x: number; y: number } };
+
+/**
+ * Whether a control is disabled. The UI SDK keeps disabled toolbar buttons
+ * focusable, so it marks them with `aria-disabled` and `data-disabled` rather
+ * than the `disabled` attribute.
+ */
+export function isDisabledControl(element: Element): boolean {
+  return (
+    element.hasAttribute('disabled') ||
+    element.getAttribute('aria-disabled') === 'true' ||
+    element.hasAttribute('data-disabled')
+  );
+}
 
 /** Where to click an element: its centre, if that is on screen and not covered. */
 export function clickTarget(doc: Document, win: Window, element: Element): ClickTarget | null {

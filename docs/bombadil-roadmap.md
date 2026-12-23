@@ -580,7 +580,7 @@ both before fuzzing deeper debugger workflows.
       nodes on one), B42 in `configPage.ts` (`seenGroups`: fully see-through
       parts are not read).
     - Run it as a ninth entry in the `bombadil-debugger` matrix.
-  - **2c.5. The drawing's view: lock, zoom, panning and dragging.**
+  - **2c.5. The drawing's view: lock, zoom, panning and dragging. (Done in #206.)**
     - A new spec (`bombadil/specs/debugger-view.ts`) runs the drawing spec's
       sessions (`drawingActions.ts`, unchanged) and now and then a move of the
       view (`bombadil/debugger/viewActions.ts`), only while a session with a
@@ -643,22 +643,89 @@ wedged workers, deadlocked controls, or broken SVGs.
 ### 3. Structs CRUMBS (`/crumbs`)
 
 ```
-3a. Fixture API proxy & playMachine ──► 3b. Array & tree templates (6) ──► 3c. Index-drift, persistence & failures
+3a.1 Fixture API & loading ──► 3a.2 Playing ──► 3a.3 Around a running game ──► 3b. Array & tree templates (6) ──► 3c. Index-drift, persistence & failures
 ```
 
-`/crumbs` fetches `/api/crumbs` on mount, which returns `404` under plain
-`vite preview`.
+`/crumbs` fetches `/api/crumbs` on mount. Under plain `vite preview` that
+request goes to Vite's `/api` proxy (`server.proxy`, `127.0.0.1:8080`), which
+answers 502. No proxy in front of `vite preview` is needed: with
+`VITE_CRUMBS_SERVER_URL` set, Vite's own `preview.proxy` sends `/api` there,
+cookies and `Server-Timing` included.
 
-- **3a. Local fixture API proxy and core `playMachine` invariants.**
-  - Add a local proxy in front of `vite preview` serving `/api/crumbs` from the
-    existing template fixtures in `e2e/support/crumbs-*-fixtures.ts`, plus
-    injectable `404`/`503`/malformed-JSON modes.
-  - Properties: tries used never exceeds `MAX_TRIES`; while `running` or
-    `scoring`, the editor is frozen; locked slots in `CrumbArray` never move;
-    `AboutCrumbs` opens and closes without losing run state; theme switch
-    mid-run keeps tries and scores intact; pressing Run (with or without Skip)
-    eventually updates score and tries; spending the final try enters `ended`
-    with `ScoreCard` and share controls.
+- **3a. The fixture API and the core game, in three steps.** 3a.1 never clicks
+  Run, a slot, About or the theme.
+  - **3a.1. The crumbs fixture API and loading today's crumb.**
+    - `bombadil/crumbs/crumbReplies.ts` (pure) names every reply the fixture
+      API can give: each e2e fixture crumb (`e2e/support/crumbs-*-fixtures.ts`,
+      one per template) with its own date, `undated`, the failed statuses
+      404, 502, 503, 504, 400, 429 and 500 with the real server's
+      `{"error": ...}` body, and 200s whose body is no crumb (an HTML page, an
+      empty or cut-off body, `null`, `[]`, and crumbs with one fault each: an
+      unknown template, no or empty or text values, a fixed index out of
+      range, no goal, no target passes, a target tree that is no BST
+      preorder or of other keys, values on an index drift crumb, a blank or
+      number date). `slow-<name>` is any of them after 1.5s. Each says what
+      the page must show and whether the client logs an error. No reply holds
+      `best`.
+    - `bombadil/fixtureApi.mjs` serves `GET /api/crumbs` with the reply the
+      `bombadil-crumbs` cookie names (quicksort without one), names it in
+      `Server-Timing: reply;desc="<name>"`, and also sets the answer cookie
+      `bombadil-crumbs-answer` with its per-browser counts (requests
+      received, error-logging replies sent, requests abandoned during a
+      delay; browsers are told apart by a `bombadil-crumbs-client` cookie).
+      The spec reads answers from that cookie, not from resource timing:
+      Chrome leaves a `no-store` answer out of it until its body is read, and
+      the client has no need to read a failed one's. `run.mjs --crumbs-api`
+      starts it before the preview server (which gets its URL in
+      `VITE_CRUMBS_SERVER_URL`) and closes it at the end, also after a
+      failure or a signal; the preview server parts moved to
+      `bombadil/previewServer.mjs`. Run alone,
+      `node bombadil/fixtureApi.mjs --port 6409` serves until stopped.
+    - A pure reducer (`bombadil/crumbs/loadWatch.ts`) holds what the page
+      must show: away, asking (loading) or answered by a named reply, and
+      `loadDifference` compares it with the page (`crumbsPage.ts`): the
+      notice's exact text and a Try again button that can be clicked, or the
+      crumb's eyebrow, title and rule (written out by hand, never imported
+      from `client/`), goal, three tries left, every slot's value and lock,
+      the index drift lists and the target tree's keys.
+      `loadExtractor.ts` makes a document arriving on `/crumbs` (a load, a
+      link, Back or Forward) and a click on Try again a request, counts in
+      the trace each reply seen and each way of asking, and the server's
+      count of interrupted requests is in every state.
+    - The generator (`loadActions.ts`) chooses a reply (`chooseReply` in
+      `crumbsCustom.ts`), favouring replies not seen yet, one in five slow,
+      then asks by Reload, Try again while a notice is shown, or by leaving
+      (Go back, the home link, browser Back) and coming back (a landing
+      link, Back or Forward). A third of the slow requests is interrupted by
+      a reload or by leaving, at the latest 0.4s before the answer is due
+      (B51). Otherwise it waits while a check is open (at most 6s). Browser
+      Back is never taken from the first entry.
+    - Properties (`bombadil/crumbs/loadProperties.ts`): the page shows what
+      the reducer says within 4s of each request (`crumbLoads`), and says it
+      is loading within 1s, before a 1.5s answer could hide that it did not
+      (`loadingShown`); the server
+      never gets more requests than the page was asked for, and each request
+      is answered within 4s (`oneRequestPerAsk`); Go back and the home link
+      lead to `/`, a landing link to `/crumbs`, within 2s
+      (`headerLeadsHome`); the only console errors are the client's three
+      for a body that is no crumb, never more than such replies sent
+      (`consoleErrorsExpected`, instead of `noConsoleErrors`); a landing
+      link, Go back and the home link can be clicked within 4s, and the
+      generator waits while they cannot, rather than going another way
+      (`crumbsReachable`). The other shared defaults apply.
+    - Not covered: a fetch that fails without any answer (the page then
+      shows the `unreachable` notice), as Vite answers 502 in its place.
+    - Run it in a new `bombadil-crumbs` job (matrix entry `crumbs-loading`),
+      with `--crumbs-api`.
+  - **3a.2. Playing.** Swaps, Run, Skip, tries and scores, and the end:
+    tries used never exceed `MAX_TRIES`; while `running` or `scoring` the
+    editor is frozen; locked slots never move; Run (with or without Skip)
+    eventually updates the score and tries; the final try enters `ended` with
+    `ScoreCard` and the share controls.
+  - **3a.3. Around a running game.** The theme, About, the keyboard and the
+    phone: `AboutCrumbs` opens and closes without losing run state, a theme
+    switch mid-run keeps tries and scores, keyboard swaps match clicks, and
+    the phone layout holds.
 - **3b. Array and tree templates (six templates, single and dual stages).**
   - Guided `CrumbArray` click-swap and keyboard-swap actions covering:
     `quicksort-most-comparisons`, `bubble-exact-passes`,

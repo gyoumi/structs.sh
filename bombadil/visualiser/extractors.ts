@@ -17,6 +17,9 @@ import {
   type VisualiserRoute,
 } from './parsers.ts';
 import type { DataActionsStateInput, OperationInputState } from './shellChecks.ts';
+import { isDisabledControl } from './clickTarget.ts';
+
+export { isDisabledControl };
 
 /** Selectors for the shell's landmarks, shared with actions.ts. */
 export const SELECTORS = {
@@ -30,19 +33,6 @@ export const SELECTORS = {
   drawing: '[role="application"][aria-roledescription="drawing"]',
   dialog: '[role="dialog"]:not([hidden]):not([data-closed])',
 } as const;
-
-/**
- * Whether a control is disabled. The UI SDK keeps disabled toolbar buttons
- * focusable, so it marks them with `aria-disabled` and `data-disabled` rather
- * than the `disabled` attribute.
- */
-export function isDisabledControl(element: Element): boolean {
-  return (
-    element.hasAttribute('disabled') ||
-    element.getAttribute('aria-disabled') === 'true' ||
-    element.hasAttribute('data-disabled')
-  );
-}
 
 /** The operation inputs the user types into, without the radio group's hidden inputs. */
 export function operationInputs(section: ParentNode): HTMLInputElement[] {
