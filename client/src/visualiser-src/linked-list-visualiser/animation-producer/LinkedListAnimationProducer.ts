@@ -1,6 +1,6 @@
 import { SVG, Path, Element } from '@svgdotjs/svg.js';
 import { topOffset, nodePathWidth, insertedNodeTopOffset, CURRENT, PREV } from '../util/constants';
-import { actualNodeDiameter, strokeWidth, nodeDiameter } from '../../common/constants';
+import { actualNodeDiameter, nodeDiameter } from '../../common/constants';
 import AnimationProducer, { DrawingBounds } from '../../common/AnimationProducer';
 import { getCanvasTarget } from '../../common/canvasTarget';
 import GraphicalLinkedListNode from '../data-structure/GraphicalLinkedListNode';
@@ -19,10 +19,7 @@ const nodePosition = (index: number): [number, number] => [
   topOffset,
 ];
 
-const pointerPosition = (index: number): [number, number] => [
-  10 + (index + 1) * nodePathWidth + strokeWidth / 2,
-  topOffset + actualNodeDiameter / 2,
-];
+const pointerTop = topOffset + actualNodeDiameter / 2;
 
 // Class that produces SVG.Runners animating general linked list operations
 export default class LinkedListAnimationProducer extends AnimationProducer {
@@ -88,18 +85,18 @@ export default class LinkedListAnimationProducer extends AnimationProducer {
   public initialisePointer(pointerId: string) {
     const pointerSvg = this.pointer(pointerId);
     this.pointerIndexes.set(pointerId, 0);
-    if (pointerId === CURRENT) this.focusOn(nodePosition(0));
-    const [x, y] = pointerPosition(0);
-    this.addSequenceAnimation(pointerSvg.animate(1).move(x, y));
+    const [cx, cy] = nodePosition(0);
+    if (pointerId === CURRENT) this.focusOn([cx, cy]);
+    this.addSequenceAnimation(pointerSvg.animate(1).cx(cx).y(pointerTop));
     this.addSequenceAnimation(pointerSvg.animate().attr({ opacity: 1 }));
   }
 
   public movePointerToNext(pointerId: string) {
     const index = (this.pointerIndexes.get(pointerId) ?? 0) + 1;
     this.pointerIndexes.set(pointerId, index);
-    if (pointerId === CURRENT) this.focusOn(nodePosition(index));
-    const [x, y] = pointerPosition(index);
-    this.addSequenceAnimation(this.pointer(pointerId).animate().move(x, y));
+    const [cx, cy] = nodePosition(index);
+    if (pointerId === CURRENT) this.focusOn([cx, cy]);
+    this.addSequenceAnimation(this.pointer(pointerId).animate().cx(cx).y(pointerTop));
   }
 
   public resetPointers() {
