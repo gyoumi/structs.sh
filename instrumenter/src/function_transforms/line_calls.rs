@@ -1,9 +1,10 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use walrus::ir::{self, Instr, InstrLocId, InstrSeqId};
 use walrus::{FunctionId, LocalFunction};
 
 use super::const_i32;
+use crate::dwarf::DebugInfo;
 
 /// Statements that start on a `loop` instruction, by the loop's body. A
 /// branch back to a loop goes to the start of its body, not to the `loop`
@@ -24,11 +25,26 @@ pub(super) fn loop_statements(
     found
 }
 
+pub(super) fn loop_bodies(
+    function: &LocalFunction,
+    sequences: &[InstrSeqId],
+) -> HashSet<InstrSeqId> {
+    sequences
+        .iter()
+        .flat_map(|&seq| &function.block(seq).instrs)
+        .filter_map(|(instr, _)| match instr {
+            Instr::Loop(body) => Some(body.seq),
+            _ => None,
+        })
+        .collect()
+}
+
 pub(super) fn add_line_calls(
     function: &mut LocalFunction,
     seq: InstrSeqId,
-    statements: &BTreeMap<u32, usize>,
+    info: &DebugInfo,
     loop_start: Option<usize>,
+    loops: &HashSet<InstrSeqId>,
     frame_base: &Instr,
     line: FunctionId,
 ) {
@@ -45,12 +61,28 @@ pub(super) fn add_line_calls(
         rewritten.extend(call_line(statement));
     }
     for (instr, loc) in instrs {
-        if let Some(&statement) = statements.get(&loc.data())
+        if let Some(&statement) = info.statement_at_offset.get(&loc.data())
             && !matches!(instr, Instr::Loop(_))
+            && !jumps_out_at_closing_brace(
+                &instr,
+                info.statements[statement].at_closing_brace,
+                loops,
+            )
         {
             rewritten.extend(call_line(statement));
         }
         rewritten.push((instr, loc));
     }
     function.block_mut(seq).instrs = rewritten;
+}
+
+/// The jump clang puts on a branch's `}` to go over its `else`. Nothing of the
+/// user's runs there, so it gets no stop. A jump back to a loop keeps its call,
+/// as the statement and time limits need one on every pass.
+fn jumps_out_at_closing_brace(
+    instr: &Instr,
+    at_closing_brace: bool,
+    loops: &HashSet<InstrSeqId>,
+) -> bool {
+    at_closing_brace && matches!(instr, Instr::Br(br) if !loops.contains(&br.block))
 }

@@ -1,13 +1,7 @@
 import type { OperationRun } from '../debugger/wasm/session';
 import type { VisualOperation, VisualTree } from '../debugger/wasm/visualSection';
 import { apply, drawTree, picture } from './drawing';
-import {
-  type Call,
-  isReturningLine,
-  readCalls,
-  startsWithBraceOrElse,
-  type Stop,
-} from './runCalls';
+import { type Call, isReturningLine, readCalls, type Stop } from './runCalls';
 import { type OperationContext, type StopOutcome, stopOutcomes } from './stopEffects';
 import { readTree, sameTree } from './treeShape';
 
@@ -51,10 +45,7 @@ export type TreeStep = {
 /** The step drawn most recently, and the stop and call that drew it. */
 type Latest = { step: TreeStep; stop: Stop; call: Call };
 
-const movesLatestLine = (stop: Stop) =>
-  !isReturningLine(stop) &&
-  !stop.afterRecursing &&
-  !(startsWithBraceOrElse(stop.text) && stop.step.reads.length === 0);
+const movesLatestLine = (stop: Stop) => !isReturningLine(stop) && !stop.afterRecursing;
 
 const lastLine = (stops: Stop[], latest: Latest | null) => {
   const later = latest === null ? stops : stops.slice(latest.stop.order + 1);

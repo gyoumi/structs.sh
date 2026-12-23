@@ -7,7 +7,10 @@
 //! - `structs.enter(function)` when the function starts.
 //! - `structs.line(statement, frame_base)` at the start of each statement,
 //!   from the DWARF line table, with the function's frame base, from which
-//!   its variables can be found.
+//!   its variables can be found. A statement that is only the jump clang
+//!   puts on a branch's closing `}`, to go over its `else`, gets no call: its
+//!   first instruction is a `br` out of a block, not back to a loop, and its
+//!   line table row points at a `}` in the source.
 //! - `structs.exit()` when the function returns.
 //! - `structs.read(address)` before each `load` and `memory.copy` clang
 //!   compiled, with the address the read starts at: the load's address plus
@@ -93,7 +96,7 @@ impl Imports {
 
 pub fn instrument(wasm: &[u8], source: &str) -> Result<Vec<u8>, String> {
     let (mut module, indices) = parse::parse(wasm)?;
-    let info = dwarf::read_debug_info(&module, parse::code_section_start(wasm)?)?;
+    let info = dwarf::read_debug_info(&module, parse::code_section_start(wasm)?, source)?;
     if info.statement_at_offset.is_empty() {
         return Ok(module.emit_wasm());
     }

@@ -31,6 +31,7 @@ pub(crate) struct DebugInfo {
 
 pub(crate) struct Statement {
     pub line: u32,
+    pub at_closing_brace: bool,
     pub variables: Vec<Variable>,
 }
 
@@ -59,16 +60,22 @@ pub(crate) enum FrameBase {
 // walrus keeps the DWARF as a `Dwarf<Vec<u8>>`, not the `DwarfSections` gimli
 // now prefers, so the older `Dwarf::borrow` is the way to read it.
 #[allow(deprecated)]
-pub(crate) fn read_debug_info(module: &Module, code_start: u32) -> Result<DebugInfo, String> {
+pub(crate) fn read_debug_info(
+    module: &Module,
+    code_start: u32,
+    source: &str,
+) -> Result<DebugInfo, String> {
     let dwarf: Dwarf = module
         .debug
         .dwarf
         .borrow(|section| EndianSlice::new(section.as_slice(), LittleEndian));
-    read(&dwarf, code_start).map_err(|error| format!("could not read the debug info: {error}"))
+    read(&dwarf, code_start, source)
+        .map_err(|error| format!("could not read the debug info: {error}"))
 }
 
-fn read(dwarf: &Dwarf, code_start: u32) -> gimli::Result<DebugInfo> {
+fn read(dwarf: &Dwarf, code_start: u32, source: &str) -> gimli::Result<DebugInfo> {
     let mut info = DebugInfo::default();
+    let source: Vec<&str> = source.lines().collect();
     let mut headers = dwarf.units();
     while let Some(header) = headers.next()? {
         let unit = dwarf.unit(header)?;
@@ -93,7 +100,7 @@ fn read(dwarf: &Dwarf, code_start: u32) -> gimli::Result<DebugInfo> {
             }
         }
 
-        for (address, line) in rows {
+        for (address, line, column) in rows {
             let offset = code_start + address as u32;
             if info.statement_at_offset.contains_key(&offset) {
                 continue;
@@ -105,13 +112,31 @@ fn read(dwarf: &Dwarf, code_start: u32) -> gimli::Result<DebugInfo> {
                 .unwrap_or_default();
             info.statement_at_offset
                 .insert(offset, info.statements.len());
-            info.statements.push(Statement { line, variables });
+            info.statements.push(Statement {
+                line,
+                at_closing_brace: at_closing_brace(&source, line, column),
+                variables,
+            });
         }
 
         info.functions
             .extend(functions.into_iter().map(|(function, _)| function));
     }
     Ok(info)
+}
+
+/// Whether byte `column` of `line`, both counted from 1, is a `}`.
+fn at_closing_brace(source: &[&str], line: u32, column: u64) -> bool {
+    let (Some(line), Some(column)) = (
+        (line as usize).checked_sub(1),
+        (column as usize).checked_sub(1),
+    ) else {
+        return false;
+    };
+    source
+        .get(line)
+        .and_then(|text| text.as_bytes().get(column))
+        == Some(&b'}')
 }
 
 struct UnitReader<'a, 'u> {

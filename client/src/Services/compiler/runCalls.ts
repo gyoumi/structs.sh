@@ -40,7 +40,6 @@ export type Stop = {
 
 export const isOnlyClosingBrace = (text: string) => text === '}';
 export const isBareReturn = (text: string) => /^return\s*;$/.test(text);
-export const startsWithBraceOrElse = (text: string) => /^(}|else\b)/.test(text);
 
 const COMMENT_OR_QUOTED = /\/\/.*|\/\*.*?(?:\*\/|$)|(["'])(?:\\.|(?!\1).)*\1/g;
 

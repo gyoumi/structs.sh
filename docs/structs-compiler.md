@@ -290,8 +290,9 @@ in this order and labelled as the page's narration names them:
 - **`structs.visual` custom section (step 1b):** the instrumenter takes the C
   source along with the wasm, reads its `//@structs` annotations, and adds a
   `structs.visual` section to the wasm it returns.
-  - A program with no annotations gets no section, and comes out exactly as it
-    would have without its source. So does a program with no debug info.
+  - A program with no annotations gets no section. Neither does a program
+    with no debug info. The source is also used for
+    [stops on a closing brace](#9-no-stop-on-a-branchs-closing-brace-step-4a).
   - An annotation is a `//` comment that starts with `//@structs`, followed by
     a space, a tab or the end of the line, with only spaces before it.
     The same text inside a string or a block comment isn't one. Spaces between
@@ -474,10 +475,7 @@ comparison it ends up at (line 5 or 7), not on `if (node == NULL)`. These stops
 move nothing:
 
 - a call's returning line;
-- one after the call has recursed, since C is on its way back up;
-- one on a line that starts with `}` or `else` and that read nothing from the heap
-  (`reads` is empty). C also stops on `} else if (...) {` when it leaves the branch
-  above, without checking the condition.
+- one after the call has recursed, since C is on its way back up.
 
 **The last step** draws the tree after, all plain. For its line, look at the stops
 that come after the latest step, or at all of them if there are no steps yet. It
@@ -717,7 +715,8 @@ With no source, or a row that points outside it, nothing is skipped.
 Not part of this step: after `continue;` in a `while` loop, the debugger goes straight
 to the body, with no stop on the condition. It was like that before.
 
-`treeSteps` ignores these stops already, so the BST page doesn't change.
+The BST page doesn't change. `treeSteps` used to ignore these stops with a rule of its
+own, which isn't needed any more.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 

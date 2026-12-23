@@ -1,7 +1,8 @@
 use super::UnitReader;
 
 impl UnitReader<'_, '_> {
-    pub(super) fn statement_rows(&self) -> gimli::Result<Vec<(u64, u32)>> {
+    /// Each statement's address, line and column, with 0 for no column.
+    pub(super) fn statement_rows(&self) -> gimli::Result<Vec<(u64, u32, u64)>> {
         let mut found = Vec::new();
         let Some(program) = self.unit.line_program.clone() else {
             return Ok(found);
@@ -18,7 +19,11 @@ impl UnitReader<'_, '_> {
                 && !row.end_sequence()
                 && file.map(|name| name.slice().to_vec()) == unit_file
             {
-                found.push((row.address(), line.get() as u32));
+                let column = match row.column() {
+                    gimli::ColumnType::LeftEdge => 0,
+                    gimli::ColumnType::Column(column) => column.get(),
+                };
+                found.push((row.address(), line.get() as u32, column));
             }
         }
         Ok(found)

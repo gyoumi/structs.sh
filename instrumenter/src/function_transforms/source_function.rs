@@ -2,7 +2,7 @@ use walrus::ir::{self, Instr, InstrSeqType};
 use walrus::{FunctionId, MemoryId, Module};
 
 use super::frame_fill::frame_fill_instrs;
-use super::line_calls::{add_line_calls, loop_statements};
+use super::line_calls::{add_line_calls, loop_bodies, loop_statements};
 use super::wrap_body::wrap_body;
 use super::{const_i32, sequences};
 use crate::Imports;
@@ -53,12 +53,14 @@ pub(crate) fn instrument(
         .and_then(|memory| frame_fill_instrs(function, memory))
         .unwrap_or_default();
     let loop_starts = loop_statements(function, &sequences, &info.statement_at_offset);
+    let loops = loop_bodies(function, &sequences);
     for &seq in &sequences {
         add_line_calls(
             function,
             seq,
-            &info.statement_at_offset,
+            info,
             loop_starts.get(&seq).copied(),
+            &loops,
             &frame_base,
             imports.line,
         );
