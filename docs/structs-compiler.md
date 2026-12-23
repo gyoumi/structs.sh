@@ -726,7 +726,7 @@ own, which isn't needed any more.
 ### 10. Finding the trees in any C program (step 4b)
 
 Two pure functions in `client/src/Services/compiler/` work out what the debugger will
-draw. Nothing calls them until step 4c, so nothing on the page changes in this step.
+draw. Nothing calls them until [step 4c](#11-trees-in-the-debugger-step-4c), so nothing on the page changes in this step.
 
 **`findTrees(debug, annotated)`** (`findTrees.ts`) takes a program's `DebugSection` and
 the `tree` of its `structs.visual` section (or `null`), and returns a `VisualTree[]`: each
@@ -793,18 +793,182 @@ One long branch can have thousands of nodes, so neither function recurses over n
 one slow case is thousands of roots that all link into the same long branch, because each
 root's nodes are counted separately: 2,500 roots over 2,500 nodes take about half a second.
 
-**For step 4c to settle:**
-
-- The debugger shows `??` for a node whose value isn't set yet, and decides that from the
-  value being 0, so a node that holds a real 0 shows `??` too. Fresh memory from `malloc`
-  is 0, so a recording can't tell the two apart.
-- What to draw when a program has both a tree and a linked list.
-- How to show a `char` value. The recording has it as a number, with the field's type beside
-  it.
-
 **Not found yet:** a tree whose only value is a `char *` (the recording has its address, not
 its text), children in an array (`struct node *child[2]`), links named like `child_l` and
 `child_r`, and an annotated `typedef struct { … } Node;` with no name of its own.
+
+### 11. Trees in the debugger (step 4c)
+
+`/debugger` draws the trees of the program it's stepping through, with the same nodes,
+edges and motions as the BST page. Linked lists are drawn as before, in the same places.
+
+**Agreed on 24 December 2026:**
+
+- A program with both a tree and a list shows them on one canvas, the tree above the list,
+  with the one zoom and lock.
+- A node holding a real 0 shows `??`, as lists do, until the recorder can tell it from a
+  value that was never set. That's step 4d, for trees and lists together.
+- A `char` value is shown as C writes it, `'a'`, in trees only.
+- The Configure panel gets a "Binary Tree Node" role.
+
+**What the page is told.** A `TypeDeclaration` gets an optional `tree`, for a struct that
+could be drawn as a tree. The recorder adds it, because only the recorder has the types:
+
+```ts
+type TreeField = { name: string; typeName: string; isChar: boolean };
+
+type TreeOptions = {
+  /** Fields that can be the value: numbers, `char`, enums, `_Bool` and arrays of `char`. */
+  values: TreeField[];
+  /** Fields that point to the struct itself. */
+  links: TreeField[];
+  /** What findTrees picked, or null when it's not a tree node by itself. */
+  found: { value: string; left: string; right: string } | null;
+};
+
+type TypeDeclaration = { typeName: string; fields: …; tree?: TreeOptions };
+```
+
+- `treeOptions(debug, annotated)` in `findTrees.ts` returns a `Map` from the struct's name
+  to its `TreeOptions`. A struct is in it with at least one value and two links, seen through
+  typedefs and qualifiers. Fields are in the order they're declared. A `union` never is.
+- `annotated` is the `tree` of the program's `structs.visual`, or `null`. A field it names is
+  always in the options.
+- `isChar` is true for plain `char`, also through a typedef or `const`. `signed char` and
+  `unsigned char` are usually small numbers, so they stay numbers.
+- Only the declaration with the struct's own name (`struct node`) gets `tree`, not a typedef
+  of it, because the heap has the struct's own name.
+- `tree` is left out, not `null`, for every other struct.
+
+**Which structs are drawn, and as what.** The store's `typeAnnotation` is the only record of
+it, and the panel shows what's there. `structRoles.ts` in `Component/Configuration/` has the
+rules as pure functions:
+
+```ts
+/** What a struct is drawn as when the program is compiled. Null: not drawn. */
+defaultAnnotation(type: TypeDeclaration): DataStructureAnnotation | null;
+/** The struct drawn as `role`, with its first choice of fields. Null: it can't be. */
+annotationFor(type: TypeDeclaration, role: StructRole): DataStructureAnnotation | null;
+```
+
+- The default is a tree when `tree.found` is set, else a list when
+  `findLinkedListFieldCandidates` finds one, else nothing. So `prev` and `next` stay a list.
+- `StructRole.BinaryTree` is `'Binary Tree Node'`. Its first choice of fields is `tree.found`,
+  or else the first value and the first two links.
+- `addTypeDeclaration` adds the declaration and its default annotation in one update, before
+  the first step arrives. Until now the panel did it after the first drawing, and not at all
+  while its tab was closed.
+- The panel shows a select for "Node Data", "Left Child" and "Right Child". Picking for one
+  child the field the other has swaps the two.
+- Picking a role the struct can't have draws nothing for it and says "No possible binary tree
+  annotation can be made", in the list's words.
+- **"Not Visualized" now works.** Today the struct is still drawn after picking it, because
+  only the panel's own copy changes. It works for lists too.
+- As today, a change redraws the latest step, not the ones before it.
+
+A pointer variable's role reads "Binary Tree Node" when it points to a tree's struct, by its
+type or by where it points. When neither says, it reads that if the program has trees and no
+lists. A variable counts as a pointer by its value being an address, so `Tree t` with
+`typedef struct node *Tree;` gets its name drawn like `struct node *t`. Lists get this too:
+today `List l` has no name.
+
+**What's drawn at a step.** `drawTrees(programState, annotation)` in
+`Component/Visualizer/Trees/` is pure. It returns `undefined` when no struct is a tree:
+
+```ts
+type DrawnTrees = {
+  nodes: { key: string; label: string; x: number; y: number }[];
+  edges: Forest['edges'];
+  /** The variables pointing at a node, in the order they're declared. */
+  names: { key: string; names: string[] }[];
+};
+```
+
+It's `drawForest`'s forest with labels, names and places. A parse gives it as `trees`, beside
+the list's graph.
+
+- **Labels:** `??` for a value of 0 or none, as lists do. `'a'` for a `char` from 32 to 126,
+  with `'\''` and `'\\'` escaped. `'\n'`, `'\t'` and the other escapes C has a letter for. Any
+  other `char` is its number. Everything else is its value as recorded. A label over 11
+  characters, the length of the smallest `int`, is cut to 10 and `…`.
+- **Names:** every labelled pointer variable of the current function that points at a drawn
+  node. A pointer to anything else has no name.
+- **Places,** in the tree parts' own units: 64 across for a column, 75 down for a depth, as on
+  the BST page. The first column is at x = 200, over the first node of a list.
+  - With no struct drawn as a list, a root is at y = 0.
+  - With one, the deepest row is at y = −100 and roots are above it, so a list never moves
+    for the tree. It goes by what the structs are drawn as and not by what's on the heap, so
+    the tree doesn't jump when the first list node appears.
+
+**How it's drawn.** `TreeLayer`, a `<g>` at scale 2 as the first thing in `SvgComponent`'s
+`<svg>`, so its nodes are the size of a list's. Lock, pan, zoom and the scale bar work on both.
+
+- The view is centred on the middle of the box around every node, of trees and lists. With no
+  tree on the canvas it's the average of the list's nodes, as today.
+- The `<g>` starts with an empty `<defs>`. svg.js puts arrowheads in the first `<defs>` of the
+  `<svg>`, which would otherwise be a list pointer's, and React removes that one with it.
+- Colours are `canvasThemes` for the debugger's own light or dark mode. Changing the mode
+  redraws the step in the new colours with no motion.
+- The debugger imports Fredoka, and `loadFonts` loads it, so names and values don't change
+  font on their first step or offline.
+
+**Motion between steps.** `Component/Visualizer/Trees/GraphicalForest.ts` draws into the
+current canvas target:
+
+```ts
+class GraphicalForest {
+  /** Plays from what's drawn to `trees`. Undefined is the same as no trees. */
+  show(trees: DrawnTrees | undefined): void;
+  /** Ends any motion that's running, with everything where it was going. */
+  finish(): void;
+  /** Draws the last step shown from nothing, with no motion, in the current theme. */
+  redraw(): void;
+}
+```
+
+`show` finishes any motion still running, compares what's drawn with the new step by key, and plays the difference as one phase through a
+`VisualiserController` at its default speed, the BST page's 1×. The same comparison serves
+stepping forward, back, and jumping on the slider.
+
+| What changed | Motion | Existing method |
+|---|---|---|
+| A node is new | It fades in at its place | `createNode` |
+| A node is gone | It, its edges and its names fade out. They leave the page by the next `show`, or at `finish` | `freeNode` |
+| A node moved | It moves, with its names | `updateNode` |
+| An edge is new | Its hidden line is put where its two ends are now, then fades in as it moves with them | `showLine`, `updateLine` |
+| An edge is gone | It fades out | `hideLine` |
+| An edge points somewhere else, or an end moved | Its line moves | `updateLine` |
+| A value changed | The label changes at once, as in lists | none |
+| Nothing | Nothing plays | |
+
+Nothing is highlighted: the editor's highlighted line shows where the program is.
+
+**Pointer names.** New, as agreed (see [the parts](#drawn-elements-and-motions-clauderulesvisualisersmd)).
+18 px, weight 600, in `pointerLabelColor`, centred above the node with the last name's baseline
+34 above the node's centre and 20 between baselines.
+
+- The first declared is on top. There are no commas.
+- A node under a parent has the parent's edge coming in at one side. When the widest name
+  reaches more than 18 past the node's centre line, the whole stack moves away from that side
+  until it reaches exactly 18. A root's names are always centred. A name's width is its
+  `getBBox().width`.
+- A name fades in and out like a node, and moves to its new node when its variable does, all
+  in the 400 ms of the node moves it goes with. Names are matched by variable name.
+
+**Known limits:** a tree wider or deeper than the pane needs unlocking and zooming out, as a
+long list does. A node's link to itself is hidden behind the node. A link back up a cycle, or a
+second link to a shared node, can cross other nodes and names.
+
+`treeParser.ts`, which nothing used, is removed.
+
+**Checked by:**
+
+- Vitest: `treeOptions` on compiled C; `structRoles`; the store and the panel; `drawTrees` on
+  every step of recorded programs; `GraphicalForest` in jsdom, going forward, back and jumping,
+  with the page after each show equal to drawing that step from nothing.
+- Playwright: every node, edge and name of `bst.c` at chosen lines, a tree beside a list,
+  letters, each role in the panel, both modes, and the existing every-step comparison with GDB.
+- Screenshots with long and stacked names, and a video beside the BST page.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
@@ -837,7 +1001,8 @@ shared parts:
 | **3** | The BST page on `bst.c` | `GraphicalBST` runs `bst.c` and plays its steps, in place of the hand-written operations ([details](#8-the-bst-page-on-bstc-step-3)). Vitest plays it beside the hand-written BST, and every existing unit and Playwright test passes unweakened. A video of the page beside the AVL tree at the same speed and theme |
 | **4a** | No stop on a branch's closing brace | The debugger no longer stops on `} else {` as it leaves the branch above ([details](#9-no-stop-on-a-branchs-closing-brace-step-4a)). Vitest stepping through every kind of branch and loop, and the GDB comparison of `e2e/programs/bst.c` comes off the known failures |
 | **4b** | Find the trees in any C program | `findTrees` works out which structs are tree nodes when nothing is annotated, and `drawForest` lays out every tree on a step's heap ([details](#10-finding-the-trees-in-any-c-program-step-4b)). Vitest compiling and recording real C, with the nodes at every step of `e2e/programs/bst.c` compared with the GDB recording |
-| **4c** | Draw it in `/debugger` | Run `e2e/programs/bst.c` in `/debugger` and step through it with the shared tree parts, in SVG.js. Playwright e2e and visual checks. Spec to be written |
+| **4c** | Draw it in `/debugger` | Run `e2e/programs/bst.c` in `/debugger` and step through it with the shared tree parts, in SVG.js. A program with a tree and a list shows both ([details](#11-trees-in-the-debugger-step-4c)). Vitest, Playwright e2e and visual checks |
+| **4d** | Tell a real 0 from a value never set | The recorder notes which memory the program has written, so `??` only means "not set yet", in trees and lists. Spec to be written |
 
 **Before running C a user wrote in a session** (such as "Edit algorithm"): a loop
 on one line whose condition isn't constant, such as `while (a == 1) i++;`,
