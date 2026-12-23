@@ -38,9 +38,9 @@ const namesNow = () => {
       })
     | undefined;
   return {
-    tree: (graph?.trees?.names ?? [])
-      .filter(({ names }) => names.length > 0)
-      .map(({ key, names }) => `${key}: ${names.join(' ')}`),
+    tree: (graph?.trees?.names ?? []).map(
+      ({ key, names }) => `${key}: ${names.join(' ') || '(no names)'}`
+    ),
     list: (graph?.pointers ?? []).map(({ label }) => label),
   };
 };
@@ -95,12 +95,12 @@ describe('stack variable roles', () => {
 });
 
 describe('names drawn on tree nodes', () => {
-  it('every labelled pointer at the node, in the order declared, including a typedef’d pointer', async () => {
+  it('every labelled pointer at the node, in the order of the step’s variables, including a typedef’d pointer', async () => {
     loadProgram();
     await renderPanel();
     expect(
       namesNow(),
-      `${AT_STATE}: parsing the step with the store’s annotation. Tree t and Node *root are named on the tree node ${TREE_NODE} (t declared first); l is a list pointer label`
+      `${AT_STATE}: parsing the step with the store’s annotation. Tree t and Node *root are named on the tree node ${TREE_NODE} (t first, as in the step’s variables); l is a list pointer label`
     ).toEqual({ tree: [`${TREE_NODE}: t root`], list: ['l'] });
   });
 

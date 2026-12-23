@@ -92,7 +92,7 @@ describe('a new edge', () => {
           if (!line) return 'no visible line yet';
           const b = circleOf('3');
           seen = `line ${ends(line).map(Math.round).join(',')}, A at ${JSON.stringify(circleOf('5'))}, B at ${JSON.stringify(b)}`;
-          return b.x < 328 - 5 && b.x > 200 + 5 ? 'mid-motion' : seen;
+          return b.x < 228 - 5 && b.x > 100 + 5 ? 'mid-motion' : seen;
         },
         { interval: 5, timeout: 5000 }
       )
@@ -104,7 +104,7 @@ describe('a new edge', () => {
     const toB = Math.round(Math.hypot(x2 - b.x, y2 - b.y));
     expect(
       { fromA: Math.abs(fromA - 26) <= 6, toB: Math.abs(toB - 33.5) <= 6 },
-      `show(${describeStep(APART)}) then show(${describeStep(JOINED)}): while B moves from 328,0 to 200,75, the new edge A↙B fades in from where A and B are drawn. Caught mid-motion: ${seen}. Its start is ${fromA} from A’s centre (26 expected), its end ${toB} from B’s (33.5 expected), each within 6`
+      `show(${describeStep(APART)}) then show(${describeStep(JOINED)}): while B moves from 228,0 to 100,75, the new edge A↙B fades in from where A and B are drawn. Caught mid-motion: ${seen}. Its start is ${fromA} from A’s centre (26 expected), its end ${toB} from B’s (33.5 expected), each within 6`
     ).toEqual({ fromA: true, toB: true });
   });
 });
@@ -145,7 +145,7 @@ describe('a name', () => {
           seen = all
             .map((t) => `${JSON.stringify(textPlace(t))} opacity ${opacityOf(t).toFixed(2)}`)
             .join('; ');
-          return all.some((t) => textPlace(t).x > 200 + 5 && textPlace(t).x < 328 - 5)
+          return all.some((t) => textPlace(t).x > 100 + 5 && textPlace(t).x < 228 - 5)
             ? 'between'
             : seen;
         },
@@ -154,7 +154,7 @@ describe('a name', () => {
       .toBe('between');
     expect(
       { count: names().length, opaque: names().every((t) => opacityOf(t) > 0.9) },
-      `show(${describeStep(before)}) then show(${describeStep(after)}): caught between B (x 200) and C (x 328), the visible texts "n": ${seen}. One, fully opaque, moving rather than one fading out and another in`
+      `show(${describeStep(before)}) then show(${describeStep(after)}): caught between B (x 100) and C (x 228), the visible texts "n": ${seen}. One, fully opaque, moving rather than one fading out and another in`
     ).toEqual({ count: 1, opaque: true });
   });
 

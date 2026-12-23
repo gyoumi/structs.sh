@@ -131,6 +131,13 @@ test.describe('trees in the debugger', () => {
       lowestTree < highestList,
       `tree_and_list.c line 41: the tree's lowest node (y ${lowestTree}) is above the list's highest (y ${highestList})`,
     ).toBe(true);
+    const leftmostTree = [...tree.nodes].sort((a, b) => a.x - b.x)[0];
+    const firstList = list.find(({ label }) => label === '1');
+    expect(
+      Math.abs((leftmostTree?.x ?? NaN) - (firstList?.x ?? NaN)),
+      `tree_and_list.c line 41: the tree's first column sits over the list's first node, so the tree's leftmost node ` +
+        `(${JSON.stringify(leftmostTree)}) and the list's first node (${JSON.stringify(firstList)}) have the same x on the page, within 2px`,
+    ).toBeLessThanOrEqual(2);
     expect(
       await debuggerPage.settledPointerLabels(),
       'tree_and_list.c line 41: every name and its node: root above 20, list below 1',

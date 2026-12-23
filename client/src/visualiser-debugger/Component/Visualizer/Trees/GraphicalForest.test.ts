@@ -20,7 +20,7 @@ import {
 // steps"): after any run of shows, going forward, back or jumping, the page
 // once finish() has run is what drawing that step from nothing gives
 // (redraw()), and what the section's rules say is drawn. Steps are written by
-// hand (see step() in ./__tests__/forestPage.ts); x = 200 + 64 × column and
+// hand (see step() in ./__tests__/forestPage.ts); x = 100 + 64 × column and
 // y = 75 × depth. Keys are letters; labels are numbers.
 
 setUpForestStages();

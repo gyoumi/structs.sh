@@ -40,7 +40,7 @@ const byTheRules = (state: ProgramState) => {
     nodes: forest.nodes.map(({ key, value, column, depth }) => ({
       key,
       label: intLabel(value),
-      x: 200 + 64 * column,
+      x: 100 + 64 * column,
       y: 75 * depth,
     })),
     edges: forest.edges,
@@ -59,12 +59,12 @@ describe('every step of e2e/programs/bst.c', () => {
     const differences = program.states.flatMap((state, index) => {
       const trees = drawTrees(state, program.annotation);
       const expected = byTheRules(state);
-      const actual = trees && {
-        nodes: trees.nodes,
-        edges: trees.edges,
-        names: trees.names.filter(({ names }) => names.length > 0),
-      };
-      if (JSON.stringify(actual) === JSON.stringify(expected)) return [];
+      // Which node's entry comes first isn't specified; the names within each are.
+      const byKey = (names: { key: string; names: string[] }[]) =>
+        [...names].sort((a, b) => a.key.localeCompare(b.key));
+      const actual = trees && { nodes: trees.nodes, edges: trees.edges, names: byKey(trees.names) };
+      if (JSON.stringify(actual) === JSON.stringify({ ...expected, names: byKey(expected.names) }))
+        return [];
       return [
         `step ${index + 1} (${describeState(state)}):\n` +
           `      expected nodes ${showNodes(expected)}, edges ${showEdges(expected)}, names [${showNames(expected).join('; ')}]\n` +
@@ -73,17 +73,17 @@ describe('every step of e2e/programs/bst.c', () => {
     });
     expect(
       differences,
-      `bst.c (inserts 5, 3, 8 into a BST of struct node { int value; left; right; }), ${program.states.length} steps, struct node drawn as a tree by default and nothing as a list. Steps where drawTrees differs from the rules: nodes as label@x,y with x = 200 + 64 × column and y = 75 × depth, edges by drawForest, and names (pointer variables at a drawn node, in the order the step lists them)`
+      `bst.c (inserts 5, 3, 8 into a BST of struct node { int value; left; right; }), ${program.states.length} steps, struct node drawn as a tree by default and nothing as a list. Steps where drawTrees differs from the rules: nodes as label@x,y with x = 100 + 64 × column and y = 75 × depth, edges by drawForest, and names (only nodes with at least one, each the pointer variables at it in the order the step’s variables has them)`
     ).toEqual([]);
   });
 
   it.each([
     [27, 1, '(none)', '(none)', []],
-    [12, 1, '??@200,0', '(none)', ['??: n']],
-    [28, 1, '5@200,0', '(none)', ['5: tree']],
-    [18, 1, '5@200,0', '(none)', ['5: root']],
-    [29, 1, '3@200,75 5@264,0', '5↙3', ['5: tree']],
-    [30, 1, '3@200,75 5@264,0 8@328,75', '5↙3 5↘8', ['5: tree']],
+    [12, 1, '??@100,0', '(none)', ['??: n']],
+    [28, 1, '5@100,0', '(none)', ['5: tree']],
+    [18, 1, '5@100,0', '(none)', ['5: root']],
+    [29, 1, '3@100,75 5@164,0', '5↙3', ['5: tree']],
+    [30, 1, '3@100,75 5@164,0 8@228,75', '5↙3 5↘8', ['5: tree']],
   ])('line %i (visit %i): nodes %s, edges %s', (line, nth, nodes, edges, names) => {
     const state = program.states.filter((s) => s.location.lineNumber === line)[nth - 1];
     if (!state) throw new Error(`bst.c has no step ${nth} on line ${line}`);
@@ -113,7 +113,7 @@ describe('e2e/programs/tree_and_list.c, a tree beside a list', () => {
       { nodes: showNodes(trees), edges: showEdges(trees), names: showNames(trees) },
       `tree_and_list.c at ${describeState(state)}, ${when}. struct tnode is a tree and struct lnode a list by default, so the deepest row is at y = -100 and the root above it; only root names a tree node`
     ).toEqual({
-      nodes: '10@200,-100 20@264,-175 30@328,-100',
+      nodes: '10@100,-100 20@164,-175 30@228,-100',
       edges: '20↙10 20↘30',
       names: ['20: root'],
     });

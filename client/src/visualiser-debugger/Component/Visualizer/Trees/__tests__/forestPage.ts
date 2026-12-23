@@ -69,12 +69,12 @@ export const onStage = <T>(target: CanvasTarget, act: () => T) => withCanvasTarg
 
 // ------------------------------------------------------------- steps
 
-/** A node: key, label, column, depth. x = 200 + 64 × column, y = 75 × depth. */
+/** A node: key, label, column, depth. x = 100 + 64 × column, y = 75 × depth. */
 export type HandNode = [string, string, number, number];
 
 /**
  * A step by hand: nodes, edges as 'A↙B' (A's left is B) or 'A↘B', and the
- * names on each node, first declared first.
+ * names on each node, the first on top.
  */
 export const step = (
   nodes: HandNode[],
@@ -84,7 +84,7 @@ export const step = (
   nodes: nodes.map(([key, label, column, depth]) => ({
     key,
     label,
-    x: 200 + 64 * column,
+    x: 100 + 64 * column,
     y: 75 * depth,
   })),
   edges: edges

@@ -82,12 +82,13 @@ describe('names and places, on __tests__/names.c', () => {
     ).toEqual(['3 5', '5↙3']);
   });
 
-  it('names every labelled pointer of the current function at a drawn node, in the order declared', () => {
+  it('names every labelled pointer of the current function at a drawn node, in the order of the step’s variables', () => {
     const state = stepAtMarker(program, source, 'names');
+    const atFive = Object.keys(state.variables).filter((name) => name === 'root' || name === 'n');
     expect(
       showNames(drawTrees(state, program.annotation)),
-      `names.c at @names (${describeState(state)}): root and n point at 5, Tree t at 3; l points at a list node, px at an int and gone is NULL, so none of them is named`
-    ).toEqual(['3: t', '5: root n']);
+      `names.c at @names (${describeState(state)}): root and n point at 5 (the step’s variables list them as ${atFive.join(', ')}), Tree t at 3; l points at a list node, px at an int and gone is NULL, so none of them is named`
+    ).toEqual(['3: t', `5: ${atFive.join(' ')}`]);
   });
 
   it('names only the current function’s variables', () => {
@@ -111,8 +112,8 @@ describe('names and places, on __tests__/names.c', () => {
     const state = stepAtMarker(program, source, 'names');
     expect(
       showNodes(drawTrees(state, program.annotation)),
-      'names.c at @names, struct list drawn as a list (its default): 3 is at depth 1, 5 at depth 0. x = 200 + 64 × column, y = -100 - 75 × (deepest depth - depth)'
-    ).toBe('3@200,-100 5@264,-175');
+      'names.c at @names, struct list drawn as a list (its default): 3 is at depth 1, 5 at depth 0. x = 100 + 64 × column, y = -100 - 75 × (deepest depth - depth)'
+    ).toBe('3@100,-100 5@164,-175');
   });
 
   it('with no struct drawn as a list, a root is at y = 0', () => {
@@ -126,8 +127,8 @@ describe('names and places, on __tests__/names.c', () => {
     };
     expect(
       showNodes(drawTrees(state, treesOnly)),
-      'names.c at @names with only struct node annotated (as a tree): x = 200 + 64 × column, y = 75 × depth'
-    ).toBe('3@200,75 5@264,0');
+      'names.c at @names with only struct node annotated (as a tree): x = 100 + 64 × column, y = 75 × depth'
+    ).toBe('3@100,75 5@164,0');
   });
 
   it('places go by the roles, not the heap: a list role with no list node on the heap still lifts the tree', () => {
@@ -141,7 +142,7 @@ describe('names and places, on __tests__/names.c', () => {
     expect(
       showNodes(drawTrees(listless, program.annotation)),
       'names.c at @names with the list node taken off the heap, struct list still drawn as a list: the tree doesn’t move when the first list node appears'
-    ).toBe('3@200,-100 5@264,-175');
+    ).toBe('3@100,-100 5@164,-175');
   });
 });
 

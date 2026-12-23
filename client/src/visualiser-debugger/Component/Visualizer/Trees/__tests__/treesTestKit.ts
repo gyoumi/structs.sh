@@ -83,14 +83,16 @@ export const showEdges = (trees: DrawnTrees | undefined) => {
   );
 };
 
-/** Each named node as `label: name name`, leaving out nodes with no names. */
+/**
+ * Each entry of `names` as `label: name name`, sorted. An entry with no names
+ * shows as `label: (no names)`: `names` has only nodes with at least one.
+ */
 export const showNames = (trees: DrawnTrees | undefined) => {
   if (trees === undefined) return ['undefined'];
   const label = (key: string) =>
     trees.nodes.find((node) => node.key === key)?.label ?? `(undrawn ${key})`;
   return trees.names
-    .filter(({ names }) => names.length > 0)
-    .map(({ key, names }) => `${label(key)}: ${names.join(' ')}`)
+    .map(({ key, names }) => `${label(key)}: ${names.join(' ') || '(no names)'}`)
     .sort();
 };
 
