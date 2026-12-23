@@ -532,7 +532,7 @@ both before fuzzing deeper debugger workflows.
       does not press, and B34 to B37 programs it does not have; the model
       expects B38. B42 in `configPage.ts` (`seenGroups`, added in 2c.4).
     - Run it as an eighth entry in the `bombadil-debugger` matrix.
-  - **2c.4. The drawing at every step.**
+  - **2c.4. The drawing at every step. (Done in #204.)**
     - A new spec (`bombadil/specs/debugger-drawing.ts`) skips the tour, writes
       its own tree once (`root` with `drawing.c` and four known programs:
       `bst.c`, `delete.c`, `append.c`, `loop_prepend.c`) and opens the root
@@ -580,8 +580,59 @@ both before fuzzing deeper debugger workflows.
       nodes on one), B42 in `configPage.ts` (`seenGroups`: fully see-through
       parts are not read).
     - Run it as a ninth entry in the `bombadil-debugger` matrix.
-  - **2c.5. The drawing's view: lock, zoom, panning and dragging.** Not built
-    yet.
+  - **2c.5. The drawing's view: lock, zoom, panning and dragging.**
+    - A new spec (`bombadil/specs/debugger-view.ts`) runs the drawing spec's
+      sessions (`drawingActions.ts`, unchanged) and now and then a move of the
+      view (`bombadil/debugger/viewActions.ts`), only while a session with a
+      few steps is open, nothing is on its way and the view has been compared
+      (about 45% of those times). Locked, it mostly unlocks, and sometimes
+      sends one wheel event (`ScrollUp`, `ScrollDown`), three wheel notches
+      (`zoomBy` in `viewCustom.ts`) or a drag, which must all do nothing (not
+      after a pan and a lock, until the next step: its place is unknown, B43);
+      each comes once before the first unlock. Unlocked, it zooms by one notch
+      or by 3, 12 or 40 (so 25% and 400% are reached), pans by dragging from
+      the background or a node (first at 140% or more or 50% or less, where a
+      pan that ignored the scale would show), and locks about one move in six,
+      so steps are also shown while unlocked. Until a lock after a pan has
+      come in the run, an unlocked view gets only view moves, as B43 needs an
+      unlock, a pan and a lock with no step between. Kinds of moves not yet
+      made in the run are favoured. After a move it only waits until the view
+      has been compared, after a pan until the view has kept still for 300ms
+      (at most 6s).
+    - A pure model (`bombadil/debugger/viewWatch.ts`) holds the view: absent,
+      locked, unlocked (its box and scale) or panning (the box before the
+      drag, the scale and the drag), and where locking goes (the drawing's
+      centre, or `shifted` after a pan until the next step, B43). It says
+      what the page must show: locked, 100% on the mean place of the drawn
+      nodes, `2*max(pane,500)` on each side; unlocked, the box and
+      `Math.round(scale)%`, each notch 1.045 about the view's centre (25% to
+      400%); after a drag, the box moved against it by 175/scale units per px
+      (B48), at least 60% of the way as the last moves of a drag can be lost.
+      `viewPage.ts` reads the viewBox, the lock button and the percent label,
+      and `viewExtractor.ts` turns each action into events by the places of
+      the state before, and counts in the trace each kind of move and how
+      often the check was met, settled or cancelled.
+    - Properties (`bombadil/debugger/viewProperties.ts`): the view shows what
+      the model says within 4s, unless the step shown or the view changes
+      (`viewMatches`); the lock icon, the button's label and the cursor agree
+      within 4s (`viewControlsAgree`); and while the debugger is shown, the
+      viewBox, the lock icon and a whole-number percent label can be read
+      within 4s, as the other two judge nothing without them
+      (`viewReadable`). With no tour and no select open, the lock button can
+      be clicked and a drag can start on the drawing within 4s
+      (`viewReachable`): the generator otherwise leaves out unlocking, or
+      drags and single wheel events, and the run would still pass.
+      The drawing must still be the heap at the line shown, hold together and
+      keep its nodes apart (`drawingMatches`, `nextNodeShown`,
+      `drawingHoldsTogether`, `nodesApart`); `valuesFit` is left out, as
+      browsers measure text wrongly when zoomed far out. The compile and
+      engine defaults still apply.
+    - Gates: B43 in `viewWatch.ts` (`shifted`), B45 in `viewExtractor.ts`
+      (drags start only on the background or a node), B46 in the generator
+      (it unlocks only once the view is still), B49 (one viewport). Bombadil
+      does not see B44, B47 is not generated, the model expects B48, and B50
+      is not checked.
+    - Run it as a tenth entry in the `bombadil-debugger` matrix.
 
 **Done when** `/debugger` passes sustained Bombadil runs across valid C, syntax
 errors, stdin, file operations, annotations, and timeline scrubbing with no

@@ -72,6 +72,15 @@ const checks: Record<Obligation, Check> = { drawing: NO_CHECK, together: NO_CHEC
 /** The way of the last stepping action, until a step is reached by it. */
 let way: Way | null = null;
 let shown = { index: -1, latest: -1, field: null as PointerField | null, requestId: -1 };
+/** The subject of this state's drawing, once drawingCell has run. */
+let subjectShown: string | null = null;
+
+/**
+ * The drawing's subject in this state. Extractors may not read another
+ * cell, so one registered after drawingCell (in modules importing this one)
+ * reads it here, as extractors run in registration order.
+ */
+export const drawingSubject = (): string | null => subjectShown;
 
 /** The way the last action steps, or null. */
 function wayOf(state: State, max: number): Way | null {
@@ -143,6 +152,7 @@ function nextModel(state: State): DrawingModel {
   }
   shown = { index, latest, field, requestId };
   const subject = present ? `${LOAD}:${requestId}:${index}:${field}` : null;
+  subjectShown = subject;
   const compiling = watch.status === 'compiling' || (started && latest < 0);
   const expected = compiling ? [] : started && line !== null && index >= 0 ? treesAt(watch.program.name, text, line, field) : null;
   const graph = readDrawnGraph(doc);

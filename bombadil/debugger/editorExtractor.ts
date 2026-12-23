@@ -25,6 +25,7 @@ export const CUSTOM_ACTIONS = {
   stepThenInterrupt: 'stepThenInterrupt',
   compileThenInterrupt: 'compileThenInterrupt',
   writeDrawing: 'writeDrawing',
+  zoomBy: 'zoomBy',
 } as const;
 
 /** The timeline slider's input. Keys pressed while it has focus move the slider, not the editor. */

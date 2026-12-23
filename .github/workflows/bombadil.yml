@@ -120,7 +120,7 @@ jobs:
   # own. The compile and editor spec, the onboarding tour spec, the stepping
   # spec, the timeline (Play, buffer and slider) spec, the console spec, the
   # file manager spec, the console's shell commands spec, the Configure
-  # tab spec and the drawing spec run in parallel.
+  # tab spec, the drawing spec and the drawing's view spec run in parallel.
   bombadil-debugger:
     name: bombadil-debugger (${{ matrix.spec }})
     needs: bombadil-build
@@ -148,6 +148,8 @@ jobs:
             what: Configure tab annotations
           - spec: debugger-drawing
             what: the drawing at every step
+          - spec: debugger-view
+            what: the drawing's view
     env:
       # Longer than the other PR runs: a hung compiler or compile only fails after 30s.
       TIME_LIMIT: ${{ inputs.time_limit || '60s' }}
