@@ -211,3 +211,35 @@ fn bytes_that_are_not_wasm_are_an_error() {
         "instrument(C source text as bytes): the error should say why"
     );
 }
+
+#[test]
+fn a_jump_on_a_branchs_closing_brace_is_marked_and_nothing_else_is() {
+    let bst = include_bytes!("fixtures/bst.wasm");
+    let source = include_str!("../../e2e/programs/bst.c");
+    let jumps = |source: &str| -> Vec<u64> {
+        let output = instrument(bst, source).unwrap();
+        Validator::new()
+            .validate_all(&output)
+            .unwrap_or_else(|error| {
+                panic!("bst.wasm: the instrumented module should be valid wasm, but: {error}")
+            });
+        let debug: serde_json::Value = serde_json::from_str(&read(&output).2.unwrap()).unwrap();
+        debug["statements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|statement| statement["onlyJumps"] == true)
+            .map(|statement| statement["line"].as_u64().unwrap())
+            .collect()
+    };
+    assert_eq!(
+        jumps(source),
+        [19],
+        "bst.wasm with bst.c: lines of statements marked onlyJumps; line 19 is `}} else {{`"
+    );
+    assert_eq!(
+        jumps(""),
+        Vec::<u64>::new(),
+        "bst.wasm with no source: lines of statements marked onlyJumps"
+    );
+}

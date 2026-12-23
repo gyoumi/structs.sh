@@ -1,7 +1,7 @@
 use std::fmt::Write;
 
-use super::DebugInfo;
 use super::types::{POINTER_SIZE, Type, size_of};
+use super::{DebugInfo, StatementKind};
 
 pub(crate) fn debug_section_json(function_names: &[String], info: &DebugInfo) -> String {
     let mut out = String::from("{\"functions\":[");
@@ -16,7 +16,11 @@ pub(crate) fn debug_section_json(function_names: &[String], info: &DebugInfo) ->
         if index > 0 {
             out.push(',');
         }
-        let _ = write!(out, "{{\"line\":{},\"variables\":[", statement.line);
+        let _ = write!(out, "{{\"line\":{},", statement.line);
+        if statement.kind == StatementKind::OnlyJumps {
+            out.push_str("\"onlyJumps\":true,");
+        }
+        out.push_str("\"variables\":[");
         for (index, variable) in statement.variables.iter().enumerate() {
             if index > 0 {
                 out.push(',');

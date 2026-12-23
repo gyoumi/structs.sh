@@ -692,12 +692,13 @@ the user's runs on that stop, and it looks as if the `else` branch is about to r
 The GDB recording of `e2e/programs/bst.c` goes from line 18 straight to line 22
 (`e2e/fixtures/gdb-steps/bst.json`).
 
-The instrumenter adds no `structs.line` call for a statement when all of these are
-true:
+The instrumenter marks a statement `"onlyJumps": true` in `structs.debug` when its
+first instruction is an unconditional branch (`br`) and its row in the line table
+points at a `}` in the source. The recorder makes no step for it.
 
-- its first instruction is an unconditional branch (`br`);
-- the branch leaves a block, and doesn't go back to the start of a loop;
-- its row in the line table points at a `}` in the source.
+It still calls `structs.line`, and the recorder still counts it towards the statement
+and time limits. An endless loop can have no other call: clang makes one from a
+backward `goto` into a branch that has an `else`.
 
 Everything else keeps its stops:
 
@@ -707,10 +708,10 @@ Everything else keeps its stops:
   `} while (x);` when the loop is.
 - A function's closing `}` is still a stop where it is one today, because it loads
   the value to return.
-- A jump back to the start of a loop always keeps its call. The statement and time
-  limits only work if every pass of a loop makes one.
 
-With no source, or a row that points outside it, nothing is skipped.
+With no source, or a row that points outside it, nothing is marked. A `#line`
+directive makes rows point at the wrong place in the source, so stops in a program
+that uses one can be off.
 
 Not part of this step: after `continue;` in a `while` loop, the debugger goes straight
 to the body, with no stop on the condition. It was like that before.

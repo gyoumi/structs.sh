@@ -31,8 +31,17 @@ pub(crate) struct DebugInfo {
 
 pub(crate) struct Statement {
     pub line: u32,
-    pub at_closing_brace: bool,
+    pub kind: StatementKind,
     pub variables: Vec<Variable>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum StatementKind {
+    Ordinary,
+    /// Its line table row points at a `}` in the source.
+    AtClosingBrace,
+    /// It's only the jump clang puts on a branch's `}`, and so not a step.
+    OnlyJumps,
 }
 
 #[derive(Clone)]
@@ -114,7 +123,11 @@ fn read(dwarf: &Dwarf, code_start: u32, source: &str) -> gimli::Result<DebugInfo
                 .insert(offset, info.statements.len());
             info.statements.push(Statement {
                 line,
-                at_closing_brace: at_closing_brace(&source, line, column),
+                kind: if at_closing_brace(&source, line, column) {
+                    StatementKind::AtClosingBrace
+                } else {
+                    StatementKind::Ordinary
+                },
                 variables,
             });
         }

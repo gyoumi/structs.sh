@@ -26,6 +26,8 @@ export type DebugSection = {
   /** Each statement `structs.line` reports: its line and the variables in scope. */
   statements: {
     line: number;
+    /** It's only the jump on a branch's closing brace, over its `else`, so it isn't a step. */
+    onlyJumps?: true;
     /** Innermost scope first. `offset` is from the call's frame base. */
     variables: { name: string; type: number; offset: number }[];
   }[];

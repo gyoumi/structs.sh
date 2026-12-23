@@ -193,6 +193,20 @@ const LEAVING_A_BRANCH: Case[] = [
     ],
   },
   {
+    name: 'an if with an else, indented with tabs',
+    lines: [
+      '\tint r = 0;', // 2
+      '\tif (x > 0) {', // 3
+      '\t\tr = 1;', // 4
+      '\t} else {', // 5
+      '\t\tr = 2;', // 6
+      '\t}', // 7
+      '\treturn r;', // 8
+    ],
+    argument: 1,
+    stops: ['2 `int r = 0;`', '3 `if (x > 0) {`', '4 `r = 1;`', '8 `return r;`'],
+  },
+  {
     // The line table counts columns in bytes, and é is two.
     name: 'a closing brace after a comment that isn’t ASCII',
     lines: [
@@ -388,6 +402,35 @@ describe('recordRun: jumps the user wrote keep their step', () => {
       expect(end, `the run ends at the statement limit of 1000, in\n${source}`).toEqual({
         stepLimit: 1000,
       });
+    },
+    CLANG_TIMEOUT
+  );
+
+  // clang makes this a loop whose only row in the line table is the jump on
+  // line 6, so that jump has to count towards the limit without being a step.
+  it(
+    'stops an endless loop that only jumps over an else',
+    async () => {
+      const source = [
+        'int main(void) {', // 1
+        '    int x = 1;', // 2
+        '    if (x) {', // 3
+        '    again:', // 4
+        '        ;', // 5
+        '    } else {', // 6
+        '        x = 2;', // 7
+        '    }', // 8
+        '    goto again;', // 9
+        '}', // 10
+      ].join('\n');
+      const { end, steps } = await record('again.c', source, { statementLimit: 1000 });
+      expect(end, `the run ends at the statement limit of 1000, in\n${source}`).toEqual({
+        stepLimit: 1000,
+      });
+      expect(
+        steps.map((step) => step.line).filter((line) => line === 6),
+        `steps on line 6, \`} else {\`, in\n${source}`
+      ).toEqual([]);
     },
     CLANG_TIMEOUT
   );
