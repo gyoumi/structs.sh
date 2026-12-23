@@ -124,10 +124,11 @@ export default class BSTAnimationProducer extends AnimationProducer {
     line: Line,
     from: Pick<NodeDrawing, 'x' | 'y'>,
     to: Pick<NodeDrawing, 'x' | 'y'>,
-    withArrow = true
+    withArrow = true,
+    duration = 400
   ): void {
     const points = getPointerStartEndCoordinates(from.x, from.y, to.x, to.y, withArrow);
-    this.addSequenceAnimation(line.animate(400).plot(points));
+    this.addSequenceAnimation(line.animate(duration).plot(points));
   }
 
   /** Target endpoint for a node's left or right edge: its child's position, or a short stub when absent. */

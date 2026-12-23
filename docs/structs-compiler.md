@@ -530,6 +530,81 @@ differences allowed, and that 1 to 3 change only those deletes and inserts.
 `bst.test.ts` checks the code. To drop a case later, delete its function or line
 here and in the code, then re-record the page.
 
+### 7. Playing the steps (step 2b)
+
+`BSTStepAnimationProducer`
+(`binary-search-tree-visualiser/animation-producer/BSTStepAnimationProducer.ts`)
+plays `bstSteps`' steps on the drawn tree, and the result has to look exactly like
+today's page: the same drawing at every moment, the same step times, and the same
+highlighted line.
+
+```ts
+export default class BSTStepAnimationProducer extends BSTInsertAnimationProducer {
+  /** `tree.root` is the tree as drawn. It holds the new tree once `play` returns. */
+  constructor(tree: BSTRoot);
+  /** Adds one operation's steps to the timeline. Can be called again for the next one. */
+  play(steps: BstStep[]): void;
+}
+```
+
+The caller shows the code first, with `renderCode(operation.code)`. No page uses the
+producer yet. Step 3 does that.
+
+It extends the insert producer because that has `createAndLayoutNode` and the
+count of nodes passed. It adds no shapes, colours or durations: every motion below
+is an existing method.
+
+**Matching keys to the drawing.** A step names nodes by address, and the drawn
+tree has `GraphicalBSTNode`s. They're matched by value, which is unique in a BST.
+A key whose value isn't drawn is a new node (`GraphicalBSTNode.from`). The root is
+the node at depth 0.
+
+**From two steps to motions.** Each step is compared with the one before it, and
+the first with the tree at rest. A step plays as one or more **phases**, one after
+another, and "Next step" stops only after the last.
+
+| What changed | Motion | Existing method |
+|---|---|---|
+| A node's tone | Fade to outline, lit or red | `halfHighlightNode`, `highlightNode`, `halfHighlightNodeRed` |
+| An edge is lit | Fade to lit, and appear if it was hidden | `highlightLine` |
+| A node is new | Appear at its place, and the whole tree moves to its new layout with it | `createAndLayoutNode` |
+| A node is gone | It and its own edges fade out | `freeNode` |
+| An edge is gone, but its parent isn't | It fades out | `hideLine` |
+| An edge points somewhere else | Its line moves there | `updateLine` |
+| An edge is there that wasn't, unlit | Its hidden line is put in place, then fades in: two phases | `updateLine`'s plot over 1 ms, as `assignNewRootLeftPointerToOldRoot` does, then `showLine` |
+| Nodes changed places | The whole tree moves to its new layout, edges included | `updateBST` |
+| No tone or lit edge is left, even if there was none before | The whole tree fades to plain | `unhighlightBST` |
+| Nothing, with some tones or lit edges | The step keeps its time: the tones it has are set again | The tone methods above |
+
+How they combine:
+
+1. Changes play together in one phase, except for 2 and 3.
+2. **Edges changed by one line, with no node moving,** play one after another, from
+   the rightmost parent to the leftmost, and a parent's right edge before its left.
+   This is `tree_join`, whose three links play in turn. Edges that go because their
+   node was freed aren't part of this: they fade with it.
+3. **The step after a node was freed** closes up the tree first (`updateBST`, even if
+   nothing has to move), then plays the rest, if there is any, as a second phase.
+4. An empty tree has nothing to fade, so its step is only the change of line.
+5. A step's line is highlighted along with the motions of its first phase, if it
+   isn't already. It only gets a phase of its own when the step has no motions. A step
+   with `line: null` leaves the highlight alone.
+
+**Beside the drawing**, as an insert has today:
+
+- `nodesPassed` goes up by one when a node that isn't new is first given a tone.
+- The stage's target bounds are the layout with the new node, from the step that
+  gives the new node's parent its first tone, or from the step that creates it if
+  it has no parent. Other steps leave them as they were. Finding that step means
+  looking ahead to the one that creates the node.
+
+**Checked against today's page.** The test plays today's `GraphicalBST` and this
+producer side by side in jsdom, for the page's 63 recordings and for random trees,
+runs of several operations, and `insertAll`. At moments all through each
+animation, everything visible has to be the same: every circle, label, edge and
+arrowhead, with its place, colour and opacity. So do the step times, the duration,
+the highlighted line, the stage's bounds, and an insert's count.
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST visualiser comes from existing
@@ -557,7 +632,7 @@ shared parts:
 | **1b** | `//@structs` annotation parser & `structs.visual` custom section | The instrumenter takes the C source too, reads its `//@structs` annotations, and embeds the `structs.visual` JSON in the `.wasm` ([details](#5-instrumenter-extensions-instrumenter)). `cargo test` for the section and each error, Vitest compiling annotated C in the browser's pipeline |
 | **1c** | `bst.c`, compiled by Vite, and the session that runs it | Write `bst.c` with all 7 BST operations, compile it through a `?session` import, run operations on one live tree with `openSession`, and record `step.reads` ([details](#4-persistent-wasm-session-for-interactive-operations-step-1c)). Vitest running the real `bst.c` |
 | **2a** | `treeSteps`: from an operation's run to the steps the page shows | A pure function from `OperationRun` to `TreeStep[]` ([details](#6-from-a-run-to-the-steps-the-page-shows-step-2a)). `bstSteps` adds the page's [special cases](#special-cases-on-the-bst-page). Vitest runs the real `bst.c` and compares every step with the page's 63 recordings |
-| **2b** | `BstStep` player (`createNode` and `freeNode` are already on `BSTAnimationProducer`) | Play `bstSteps`' steps, including one with no line, with `BSTAnimationProducer` + `GraphicalBSTNode` with zero new duration constants or bespoke shapes |
+| **2b** | `BSTStepAnimationProducer`: play the steps | Turns `bstSteps`' steps into the page's own animations, with existing motions only ([details](#7-playing-the-steps-step-2b)). Vitest plays it beside today's page and compares the drawing all through each animation. A side-by-side video |
 | **3** | Wire the `bst.c` session into the BST visualiser | Replace hand-coded TS BST operations & `codeSnippets.ts` with the session + `TreeStep` player; verify parity against all existing BST unit & Playwright e2e tests, plus side-by-side screenshots/video against AVL tree |
 | **4** | Wire tree schema + SVG.js tree player into `/debugger` | Run `e2e/programs/bst.c` in `/debugger`, auto-infer tree schema from `structs.debug`, render and step through it with the shared tree renderer; add Playwright e2e + visual checks |
 
