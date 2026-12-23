@@ -41,11 +41,17 @@ struct node *leave(struct node *node) {
 `;
 
 it.each([
-  { what: 'reads input', file: 'reads_input.c', source: READS_INPUT, operation: 'read_value' },
-  { what: 'calls exit(3)', file: 'exits.c', source: EXITS, operation: 'leave' },
+  {
+    what: 'reads input',
+    file: 'reads_input.c',
+    source: READS_INPUT,
+    operation: 'read_value',
+    says: 'input',
+  },
+  { what: 'calls exit(3)', file: 'exits.c', source: EXITS, operation: 'leave', says: 'exit(3)' },
 ])(
   'apply ends an operation that $what as call does, and changes nothing',
-  async ({ file, source, operation }) => {
+  async ({ file, source, operation, says }) => {
     const compiled = await compileSession(file, source);
     if (!compiled.ok) throw new Error(compiled.errors);
     const called = openSession(compiled.wasm).call(operation).end;
@@ -53,7 +59,7 @@ it.each([
     const before = session.snapshot();
 
     expect(called, `${file}: call('${operation}').end, which can't return`).toEqual({
-      crashed: expect.any(String),
+      crashed: expect.stringContaining(says),
     });
     expect(
       session.apply(operation),

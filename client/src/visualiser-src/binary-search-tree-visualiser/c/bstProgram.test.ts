@@ -14,6 +14,7 @@ import {
   rotateLeftCodeSnippet,
   rotateRightCodeSnippet,
 } from '@/test/handWrittenBst/codeSnippets';
+import { NULL_DEREFERENCE_MESSAGE } from '@/Services/debugger/wasm/run';
 import type { Session, SessionSnapshot } from '@/Services/debugger/wasm/session';
 import {
   inorderTraversalCodeSnippet,
@@ -152,8 +153,8 @@ describe('program.run', () => {
       ).toThrow(operation);
       expect(
         () => program.run(operation, data, ...args),
-        `program.${call}: the error says how it ended (crashed)`
-      ).toThrow(/crash/i);
+        `program.${call}: the error says how it ended, a crash reading through NULL`
+      ).toThrow(NULL_DEREFERENCE_MESSAGE);
       await expectLikeDirect('preorder_traversal', data, []);
     }
   );

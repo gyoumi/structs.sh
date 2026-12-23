@@ -12,6 +12,8 @@ import { stubSvgLayout } from '@/test/svgLayout';
 
 const FAILED = 'Couldn’t load the C code. Try again.';
 
+const REFUSED = 'The test refused to compile it.';
+
 const TREE = [50, 30, 70];
 const noop = () => {};
 
@@ -22,9 +24,9 @@ const drawing = () => document.querySelector(DEFAULT_CANVAS_TARGET.canvas)!.inne
 /** The BST page's controller with `data` loaded, from modules that have just been imported. */
 const freshPage = async (data: number[]) => {
   vi.resetModules();
+  const { DataStructure } = await import('@/visualiser-src/common/typedefs');
   const { default: VisualiserController } =
     await import('@/visualiser-src/controller/VisualiserController');
-  const { DataStructure } = await import('@/visualiser-src/common/typedefs');
   const { container, canvas, code, codeContainer } = DEFAULT_CANVAS_TARGET;
   const id = (selector: string) => selector.replace(/^#/, '');
   document.body.innerHTML = `<div id="${container}"><svg id="${id(canvas)}"></svg></div><svg id="${id(code)}"></svg><div id="${codeContainer}"></div>`;
@@ -36,7 +38,7 @@ const freshPage = async (data: number[]) => {
 
 class RefusedModule {
   constructor() {
-    throw new RangeError('The test refused to compile it.');
+    throw new RangeError(REFUSED);
   }
 }
 
@@ -72,6 +74,7 @@ describe('the first operation on a page', () => {
     expect(controller.data, `the tree’s data after insert(20) on [${TREE}]`).toEqual([
       50, 30, 20, 70,
     ]);
+    expect(console.error, 'insert(20) that ran: errors logged').not.toHaveBeenCalled();
   });
 
   it('runs insertAll at once, as Structs CRUMBS restores a saved try when it loads', async () => {
@@ -110,6 +113,10 @@ describe('when the browser can’t compile bst.c', () => {
       expect(shown(controller), `${what}: the drawing, data, code and timeline as before`).toEqual(
         before
       );
+      expect(
+        console.error,
+        `${what}: the reason, logged for whoever looks`
+      ).toHaveBeenLastCalledWith(expect.objectContaining({ message: REFUSED }));
     });
     compile.mockRestore();
     expect(

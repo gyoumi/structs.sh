@@ -117,7 +117,7 @@ describe('rotations the page refuses', () => {
   });
 });
 
-describe('documentation and validateOperation once bst.c is open', () => {
+describe('documentation and validateOperation', () => {
   it('offers the same operations, and lets every one run', () => {
     const { bst, page } = loadedPair(FULL);
     // injectIds numbers every visualiser's operations from one counter, so ids differ.
