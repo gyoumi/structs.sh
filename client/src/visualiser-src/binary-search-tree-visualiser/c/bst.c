@@ -1,6 +1,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+// The page's rotate_right says struce. Special case 5 in docs/structs-compiler.md.
+#define struce struct
+
 //@structs tree(struct node, value: value, left: left, right: right)
 struct node {
     int value;
@@ -49,6 +52,7 @@ struct node *insert(struct node *node, int value) {
 struct node *delete(struct node *node, int value) {
     if (node == NULL)
         return node;
+    // DOD{u_xahq_mxsaduftye!!}
     struct node *new_root = node;
     if (value < node->value) {
         node->left = delete(node->left, value);
@@ -88,7 +92,7 @@ struct node *rotate_left(struct node *node, int value) {
 }
 
 //@structs op(rotate_right, "Rotate right", value: int)
-struct node *rotate_right(struct node *node, int value) {
+struct node *rotate_right(struce node *node, int value) {
     if (value == node->value) {
         struct node *new_root = node->left;
         node->left = new_root->right;

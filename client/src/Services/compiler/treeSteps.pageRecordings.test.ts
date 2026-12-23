@@ -1,7 +1,17 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { VisualOperation } from '../debugger/wasm/visualSection';
 import bst from '../../visualiser-src/binary-search-tree-visualiser/c/bst.c?session';
+import {
+  FILES,
+  fixture,
+  FUNCTIONS,
+  type Recording,
+  RECORDING_COUNT,
+  RECORDINGS,
+  RECORDINGS_DIR,
+  writtenRecording,
+} from './__tests__/pageRecordings';
 import {
   describeRun,
   describeSteps,
@@ -10,44 +20,12 @@ import {
   type WrittenStep,
 } from './__tests__/treeStepsTestKit';
 
-// treeSteps against the BST page's own steps: the 63 recordings in
-// e2e/fixtures/visualiser-steps/binary-search-trees, made from the production
-// page by e2e/record/visualiser-steps.spec.ts (each file's `about` says how).
-// The tree is built and the operation run by the real bst.c. Every step's
-// line, nodes and edges must match, but for the differences the spec lists in
-// "Where the steps differ from the page's" (docs/structs-compiler.md, section
-// 6), each made below to the expected steps only, and only where it belongs.
-
-const fixture = (path: string) => new URL(`../../../../e2e/fixtures/${path}`, import.meta.url);
-
-const RECORDINGS_DIR = 'visualiser-steps/binary-search-trees';
-const RECORDING_COUNT = 63;
-
-/** The page's command names, as its recordings use them, and bst.c's functions. */
-const FUNCTIONS: Record<string, string> = {
-  insert: 'insert',
-  delete: 'delete',
-  rotateLeft: 'rotate_left',
-  rotateRight: 'rotate_right',
-  inorderTraversal: 'inorder_traversal',
-  preorderTraversal: 'preorder_traversal',
-  postorderTraversal: 'postorder_traversal',
-};
-
-type RecordedStep = { line: number | null; drawing: { nodes: string; edges: string } };
-
-type Recording = {
-  name: string;
-  case: { data: number[]; before: unknown[]; operation: { command: string; args: number[] } };
-  played: { steps: RecordedStep[] };
-};
-
-const FILES = readdirSync(fixture(RECORDINGS_DIR)).filter((file) => file.endsWith('.json'));
-
-const RECORDINGS: Recording[] = FILES.map((file) => ({
-  name: file.replace(/\.json$/, ''),
-  ...JSON.parse(readFileSync(fixture(`${RECORDINGS_DIR}/${file}`), 'utf8')),
-}));
+// treeSteps' general rules against the BST page's own steps
+// (./__tests__/pageRecordings.ts). The tree is built and the operation run by
+// the real bst.c. Every step's line, nodes and edges must match, but for the
+// page's special cases (docs/structs-compiler.md, section 6), each undone below
+// in the expected steps only, and only where it belongs. bstSteps, which adds
+// the special cases, is checked against the same recordings with none undone.
 
 /** The page's code for each command, as it showed it when the recordings were made. */
 const PAGE_CODE: Record<string, { code: string[] }> = JSON.parse(
@@ -81,23 +59,15 @@ const bstOf = (data: number[]) => {
 const find = (at: Bst | undefined, value: number): Bst | undefined =>
   !at || at.value === value ? at : find(value < at.value ? at.left : at.right, value);
 
-const writtenRecording = (recording: Recording): WrittenStep[] =>
-  recording.played.steps.map(({ line, drawing }) => ({
-    line,
-    nodes: drawing.nodes,
-    edges: drawing.edges,
-  }));
-
 type Adjustment = { why: string; apply: (steps: WrittenStep[]) => WrittenStep[] };
 
 /**
- * The spec's differences that apply to this recording, each changing the
+ * The page's special cases that apply to this recording, each changing the
  * page's steps into what treeSteps should give instead.
  */
 const adjustmentsFor = (recording: Recording, operation: VisualOperation): Adjustment[] => {
   const { command, args } = recording.case.operation;
   const pageCode = PAGE_CODE[command].code;
-  const recordedSteps = writtenRecording(recording);
   const adjustments: Adjustment[] = [];
 
   if (command === 'delete') {
@@ -122,15 +92,6 @@ const adjustmentsFor = (recording: Recording, operation: VisualOperation): Adjus
         apply: (steps) =>
           steps.map((step) => (findsNode(step) ? { ...step, line: caseLine } : step)),
       });
-    adjustments.push({
-      why: 'delete, any other line after 3: one lower, as bst.c has no `// DOD{...}` line',
-      apply: (steps) =>
-        steps.map((step, i) =>
-          step.line !== null && step.line > 3 && !findsNode(recordedSteps[i])
-            ? { ...step, line: step.line - 1 }
-            : step
-        ),
-    });
   }
 
   if (command === 'insert' && recording.case.data.includes(args[0])) {

@@ -237,9 +237,8 @@ in this order and labelled as the page's narration names them:
 | `postorder_traversal` | Post-order | |
 
 - Their code is the page's code today, line for line
-  (`e2e/fixtures/visualiser-code/binary-search-trees.json`), with two changes:
-  `struce` in `rotate_right` is corrected, because it doesn't compile, and
-  `delete` loses its leftover `// DOD{...}` comment from a 2025 event (#762).
+  (`e2e/fixtures/visualiser-code/binary-search-trees.json`), including a typo and
+  a leftover comment ([special cases](#special-cases-on-the-bst-page) 4 and 5).
 - The helpers they call, `create_new_node` and `tree_join`, aren't shown.
   `tree_join` makes the smallest node of the right subtree the new root, as the
   page does.
@@ -413,7 +412,8 @@ out the motions from each step and the one before.
 of 7 nodes takes 8 steps on the page, where C stops on 23 lines. The rules below
 give the page's steps. None of them names an operation. A trial of them drew the same
 trees as the page in 60 of its 63 recordings, and the other 3 are the duplicate
-inserts [below](#where-the-steps-differ-from-the-pages).
+inserts. The page's few exceptions are kept apart, as
+[special cases](#special-cases-on-the-bst-page).
 
 **What it reads:**
 
@@ -506,18 +506,29 @@ Step 4 runs users' C, so it has to lift these or detect them. Working out the
 tree's struct for C with no annotations moves there too, as the first step that
 needs it.
 
-#### Where the steps differ from the page's
+#### Special cases on the BST page
 
-The page's steps are the 63 recordings in
-`e2e/fixtures/visualiser-steps/binary-search-trees/`. Every other step and line
-has to be the same.
+The compiled page has to look exactly like today's, so the BST page doesn't use
+`treeSteps` directly. It uses `bstSteps` in
+`client/src/visualiser-src/binary-search-tree-visualiser/c/bstSteps.ts`, which
+takes the same three arguments, calls `treeSteps`, and changes what the page does
+differently. `treeSteps` itself has no special cases, so step 4 and other trees
+don't pick these up.
 
-| Where | The page | `treeSteps` | Why |
-|---|---|---|---|
-| `delete`, any line after 3 | One higher | One lower | `bst.c` has no `// DOD{...}` line |
-| `delete`, the step that finds the node | `} else {` | With no child or one, the line that picks the case, such as `new_root = NULL;`. With two, the last check, `} else if (node->right == NULL) {` | C doesn't stop on `} else {` as it enters that branch |
-| Inserting a value already there, the red step | The line that walked to it, or none at the root | `else if (value > node->value)`, the comparison that failed | C has stopped there |
-| Inserting a value already there, the end | The plain tree twice, both on `return node;` | Once | The second changes nothing |
+These are all of them:
+
+| # | When | What the page shows | What C gives | Handled in |
+|---|---|---|---|---|
+| 1 | `delete` finds the node | The step is on `} else {` | With no child or one, the line that picks the case, such as `new_root = NULL;`. With two, the last check, `} else if (node->right == NULL) {`. C doesn't stop on `} else {` as it enters that branch | `findOnElse` in `bstSteps.ts` |
+| 2 | `insert` finds the value already there | The red step stays on the line that walked to the node, or on no line at the root (`line: null`) | `else if (value > node->value)`, the comparison that failed | `insertDuplicate` in `bstSteps.ts` |
+| 3 | The same insert ends | The plain tree twice, both on `return node;` | Once | `insertDuplicate` in `bstSteps.ts` |
+| 4 | `delete`'s code | A leftover comment from a 2025 event, `// DOD{...}` (#762), which moves every later line down by one | Nothing: it's a comment | Kept in `bst.c` |
+| 5 | `rotate_right`'s code | A typo, `struce node *node` | It doesn't compile | Kept in `bst.c`, with `#define struce struct` above the operations. The code panel doesn't show that line |
+
+`bstSteps.test.ts` checks every step of the page's 63 recordings with no
+differences allowed, and that 1 to 3 change only those deletes and inserts.
+`bst.test.ts` checks the code. To drop a case later, delete its function or line
+here and in the code, then re-record the page.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
@@ -545,8 +556,8 @@ shared parts:
 | **1a** | `instrumenter/` memory-read hooks | Call `structs.read(address)` before each `load` and `memory.copy` in the program's own functions, and pass it on from `run.ts` ([details](#5-instrumenter-extensions-instrumenter)). `cargo test` for the import, Vitest running real C for which addresses are reported and when |
 | **1b** | `//@structs` annotation parser & `structs.visual` custom section | The instrumenter takes the C source too, reads its `//@structs` annotations, and embeds the `structs.visual` JSON in the `.wasm` ([details](#5-instrumenter-extensions-instrumenter)). `cargo test` for the section and each error, Vitest compiling annotated C in the browser's pipeline |
 | **1c** | `bst.c`, compiled by Vite, and the session that runs it | Write `bst.c` with all 7 BST operations, compile it through a `?session` import, run operations on one live tree with `openSession`, and record `step.reads` ([details](#4-persistent-wasm-session-for-interactive-operations-step-1c)). Vitest running the real `bst.c` |
-| **2a** | `treeSteps`: from an operation's run to the steps the page shows | A pure function from `OperationRun` to `TreeStep[]` ([details](#6-from-a-run-to-the-steps-the-page-shows-step-2a)). Vitest runs the real `bst.c` and compares every step with the page's 63 recordings |
-| **2b** | `TreeStep` player (`createNode` and `freeNode` are already on `BSTAnimationProducer`) | Play `TreeStep[]` with `BSTAnimationProducer` + `GraphicalBSTNode` with zero new duration constants or bespoke shapes |
+| **2a** | `treeSteps`: from an operation's run to the steps the page shows | A pure function from `OperationRun` to `TreeStep[]` ([details](#6-from-a-run-to-the-steps-the-page-shows-step-2a)). `bstSteps` adds the page's [special cases](#special-cases-on-the-bst-page). Vitest runs the real `bst.c` and compares every step with the page's 63 recordings |
+| **2b** | `BstStep` player (`createNode` and `freeNode` are already on `BSTAnimationProducer`) | Play `bstSteps`' steps, including one with no line, with `BSTAnimationProducer` + `GraphicalBSTNode` with zero new duration constants or bespoke shapes |
 | **3** | Wire the `bst.c` session into the BST visualiser | Replace hand-coded TS BST operations & `codeSnippets.ts` with the session + `TreeStep` player; verify parity against all existing BST unit & Playwright e2e tests, plus side-by-side screenshots/video against AVL tree |
 | **4** | Wire tree schema + SVG.js tree player into `/debugger` | Run `e2e/programs/bst.c` in `/debugger`, auto-infer tree schema from `structs.debug`, render and step through it with the shared tree renderer; add Playwright e2e + visual checks |
 
@@ -561,9 +572,6 @@ reports no statements as it repeats, so neither the statement limit nor the time
 limit stops it. The debugger has this too, but it runs programs in a worker that
 the page stops after a while. A session runs on the page itself and would freeze
 it.
-
-**For step 3:** the page's recordings of `delete` count the `// DOD{...}` line, so
-its later lines move up by one and need re-recording.
 
 ## How progress is measured
 

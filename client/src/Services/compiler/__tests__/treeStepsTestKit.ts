@@ -18,7 +18,7 @@ const SIDE_STUB = { left: '↙', right: '↘' } as const;
  * child, or `·column,depth` for a freed node's gap. Each in the order the
  * TreeStep gives them. A key that isn't a drawn node is written `?key`.
  */
-export const written = (step: TreeStep): WrittenStep => {
+export const written = (step: Omit<TreeStep, 'line'> & { line: number | null }): WrittenStep => {
   const valueOf = (key: string) => {
     const node = step.nodes.find((n) => n.key === key);
     return node ? `${node.value}` : `?${key}`;

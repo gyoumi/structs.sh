@@ -167,21 +167,15 @@ describe('bst.c', () => {
     });
   });
 
-  it.each(OPERATIONS)(
-    'shows the page’s code for $function, but for the two documented changes',
-    async (op) => {
-      const session = await openSession(bst);
-      const expected = PAGE_CODE[op.command].code
-        .map((line) => line.replace('struce node', 'struct node'))
-        .filter((line) => !line.startsWith('// DOD{'));
-      expect(
-        operation(session, op.function)
-          .code.split('\n')
-          .map((line) => line.trim()),
-        `bst.c ${op.function}: its code, each line trimmed, against the page's (struce corrected in rotate_right, the DOD comment gone from delete)`
-      ).toEqual(expected);
-    }
-  );
+  it.each(OPERATIONS)('shows exactly the page’s code for $function', async (op) => {
+    const session = await openSession(bst);
+    expect(
+      operation(session, op.function)
+        .code.split('\n')
+        .map((line) => line.trim()),
+      `bst.c ${op.function}: its code, each line trimmed, against the page's, its comments and typos included`
+    ).toEqual(PAGE_CODE[op.command].code);
+  });
 });
 
 describe('bst.c against the page’s recordings', () => {
