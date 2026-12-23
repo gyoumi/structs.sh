@@ -1,12 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { WrittenStep } from './treeStepsTestKit';
 
 // The BST page's own steps: the 63 recordings in
 // e2e/fixtures/visualiser-steps/binary-search-trees, made from the production
 // page by e2e/record/visualiser-steps.spec.ts (each file's `about` says how).
 
+// A path, not `new URL(..., import.meta.url)`, which Vite rewrites for jsdom tests.
 export const fixture = (path: string) =>
-  new URL(`../../../../../e2e/fixtures/${path}`, import.meta.url);
+  resolve(dirname(fileURLToPath(import.meta.url)), '../../../../../e2e/fixtures', path);
 
 export const RECORDINGS_DIR = 'visualiser-steps/binary-search-trees';
 export const RECORDING_COUNT = 63;
