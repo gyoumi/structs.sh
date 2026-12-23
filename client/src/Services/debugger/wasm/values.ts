@@ -13,7 +13,7 @@ export const formatAddress = (address: number) => `0x${address.toString(16)}`;
 
 const CHAR_TYPES = ['char', 'signed char', 'unsigned char'];
 
-const isChar = (type: DebugType) => type.kind === 'int' && CHAR_TYPES.includes(type.name);
+export const isChar = (type: DebugType) => type.kind === 'int' && CHAR_TYPES.includes(type.name);
 
 const ESCAPES: Record<number, string> = {
   7: '\\a',
