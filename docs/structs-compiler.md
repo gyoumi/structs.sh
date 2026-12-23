@@ -567,7 +567,7 @@ another, and "Next step" stops only after the last.
 | What changed | Motion | Existing method |
 |---|---|---|
 | A node's tone | Fade to outline, lit or red | `halfHighlightNode`, `highlightNode`, `halfHighlightNodeRed` |
-| An edge is lit | Fade to lit, and appear if it was hidden | `highlightLine` |
+| An edge is lit | Fade to lit, and appear if it was hidden. An edge already drawn only changes colour: setting its opacity again would make a step differ from today's | `highlightLine`, with `create` only for a hidden edge |
 | A node is new | Appear at its place, and the whole tree moves to its new layout with it | `createAndLayoutNode` |
 | A node is gone | It and its own edges fade out | `freeNode` |
 | An edge is gone, but its parent isn't | It fades out | `hideLine` |
@@ -648,11 +648,16 @@ export const bstLoadReducer: (state: BstLoadState, event: BstLoadEvent) => BstLo
 
 export const bstLoadState: () => BstLoadState;
 
-/** Resolves once the program is open. After a failure, it tries again. */
+/**
+ * Resolves once the program is open, and rejects if this attempt fails. While
+ * opening, every call shares the attempt. After a failure, a call starts another.
+ */
 export const openBst: () => Promise<BstProgram>;
 ```
 
-`attempt` starts at 1, and `retry` after a failure adds one.
+`attempt` starts at 1, and `retry` after a failure adds one. The state is already
+`opening` again when `openBst` returns. Nothing may leave an unhandled rejection,
+including the attempt made as the module loads.
 
 `GraphicalBST.validateOperation` is how a page refuses an operation. It returns `''`
 when the program is open, and otherwise:
@@ -681,7 +686,7 @@ apply(operation: string, ...args: number[]): OperationEnd;
 ```
 
 An operation that doesn't return is a bug in `bst.c`, so `run` throws, naming the
-operation and how it ended.
+operation and how it ended, such as "crashed".
 
 **What the page checks first**, because the C would dereference NULL: a rotation of
 a value that isn't in the tree, or of a node without the child that takes its place
