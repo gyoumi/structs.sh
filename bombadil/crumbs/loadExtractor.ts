@@ -10,16 +10,17 @@
 // does, so the run-wide counts (asks, console errors) are kept by
 // loadProperties.ts.
 import { extract, type Action, type State } from '@antithesishq/bombadil/browser';
-import { NO_CHECK, checkTransition, checkWords, type Check, type CheckEvent } from '../debugger/configProgress.ts';
+import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from '../debugger/configProgress.ts';
 import { clickLabel, fingerprintOf } from '../shared/actionOf.ts';
 import { answerNoteOf, type AnswerNote } from './crumbReplies.ts';
+import { historyOf, pathOf, type History } from './crumbsNav.ts';
 import { crumbsTargets, CRUMBS_PATH, HOME_PATH, LABELS, readCrumbsPage, type CrumbsTargets } from './crumbsPage.ts';
 import { AWAY, loadDifference, loadTransition, type LoadEvent, type LoadWatch, type SeenPage } from './loadWatch.ts';
 
 /** A path a click on the header or a landing link must lead to, and its number in this document. */
 type Heading = { to: string; subject: string; since: number };
 
-export type LoadModel = {
+export type LoadModel = History & {
   path: string;
   /** Unique per state, so run-wide counts add each state once. */
   stamp: string;
@@ -40,10 +41,6 @@ export type LoadModel = {
   targets: CrumbsTargets;
   /** On /, no landing link to /crumbs can be clicked; on /crumbs, Go back or the home link cannot. */
   blocked: boolean;
-  /** The previous history entry's path when it is in the app (history.state.idx > 0), else null. */
-  back: string | null;
-  /** The next history entry's path when it is on this origin, else null. */
-  forward: string | null;
   /** When the current request was made (Date.now()), while asking. */
   askedAt: number | null;
   /** The generator only waits: for an answer, the page to match, a path, or blocked controls. */
@@ -65,15 +62,6 @@ let states = 0;
 let askedAt: number | null = null;
 /** Since when the controls are blocked. */
 let blockedAt: number | null = null;
-
-/** The path of a URL, relative ones too, or null when it does not parse. */
-const pathOf = (url: string): string | null => {
-  try {
-    return new URL(url, 'http://127.0.0.1').pathname;
-  } catch {
-    return null;
-  }
-};
 
 /** The path a click must lead to, or null when it was no header or landing link click. */
 function clickHeading(action: Action | null): string | null {
@@ -104,21 +92,6 @@ function noteAnswer(note: AnswerNote | null, started: number, did: string[]): vo
   if (note.receivedAt < started) return;
   answers = [...answers, note.name];
   did.push(`reply:${note.name}`);
-}
-
-const checkEvent = (subject: string | null, differs: boolean, now: number): CheckEvent =>
-  subject === null ? { type: 'gone' } : differs ? { type: 'differed', subject, now } : { type: 'matched', subject };
-
-function historyOf(state: State): { back: string | null; forward: string | null } {
-  const { back, forward } = state.navigationHistory;
-  const idx = (state.window.history.state as { idx?: unknown } | null)?.idx;
-  const previous = back.at(-1);
-  const next = forward[0];
-  const sameOrigin = next !== undefined && next.url.startsWith(`${state.window.location.origin}/`);
-  return {
-    back: typeof idx === 'number' && idx > 0 && previous !== undefined ? pathOf(previous.url) : null,
-    forward: sameOrigin ? pathOf(next.url) : null,
-  };
 }
 
 function nextModel(state: State): LoadModel {

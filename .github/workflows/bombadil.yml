@@ -195,6 +195,8 @@ jobs:
         include:
           - spec: crumbs-loading
             what: loading today's crumb
+          - spec: crumbs-swapping
+            what: swapping its numbers
     env:
       TIME_LIMIT: ${{ inputs.time_limit || '60s' }}
     steps:

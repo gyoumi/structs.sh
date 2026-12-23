@@ -9,10 +9,10 @@
 // which would leave the site.
 import { actions, weighted, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
-import type { ClickTarget } from '../visualiser/clickTarget.ts';
 import { REPLIES, SLOW_MS, SLOW_PREFIX } from './crumbReplies.ts';
 import { chooseReply } from './crumbsCustom.ts';
-import { CRUMBS_PATH, HOME_PATH } from './crumbsPage.ts';
+import { backToCrumbs, clicks, leaving } from './crumbsNav.ts';
+import { CRUMBS_PATH } from './crumbsPage.ts';
 import { loadCell, type LoadModel } from './loadExtractor.ts';
 
 const SLOW_CHANCE = 0.2;
@@ -80,22 +80,6 @@ function chooseNext(): ActionTemplate[] {
   return [chooseReply(slow ? `${SLOW_PREFIX}${name}` : name)];
 }
 
-const click = (target: ClickTarget): ActionTemplate => ({ Click: { fingerprint: target.fingerprint, point: target.point } });
-const clicks = (targets: (ClickTarget | null)[]): ActionTemplate[] => targets.flatMap((target) => (target ? [click(target)] : []));
-
-/** Ways to leave /crumbs for /: Go back, the home link, and browser Back when the entry before is in the app. */
-const leaving = (view: LoadModel): ActionTemplate[] => [
-  ...clicks([view.targets.goBack, view.targets.home]),
-  ...(view.back === HOME_PATH ? (['Back'] as ActionTemplate[]) : []),
-];
-
-/** Ways back to /crumbs from /: a landing link, or Back or Forward to it. */
-const comingBack = (view: LoadModel): ActionTemplate[] => [
-  ...clicks(view.targets.links),
-  ...(view.back === CRUMBS_PATH ? (['Back'] as ActionTemplate[]) : []),
-  ...(view.forward === CRUMBS_PATH ? (['Forward'] as ActionTemplate[]) : []),
-];
-
 /** A request from /crumbs: Reload, Try again while a notice is shown, or leaving (to come back). */
 function onCrumbs(view: LoadModel): ActionGenerator<ActionTemplate> {
   const out = leaving(view);
@@ -126,8 +110,5 @@ export const loadActions: ActionGenerator<ActionTemplate> = actions(() => {
   if (view.path === CRUMBS_PATH) {
     return onCrumbs(view).generate();
   }
-  const back = comingBack(view);
-  // Nothing leads back, even after waiting (crumbsReachable has failed by then): Back to any page in the app, else reload.
-  if (back.length > 0) return back;
-  return view.back !== null ? ['Back'] : ['Reload'];
+  return backToCrumbs(view);
 });

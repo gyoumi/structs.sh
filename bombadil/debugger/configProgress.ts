@@ -52,6 +52,10 @@ export function checkTransition(state: Check, event: CheckEvent): Check {
   }
 }
 
+/** The event for a check this state: none without a subject, else whether the page differs. */
+export const checkEvent = (subject: string | null, differs: boolean, now: number): CheckEvent =>
+  subject === null ? { type: 'gone' } : differs ? { type: 'differed', subject, now } : { type: 'matched', subject };
+
 /**
  * What became of a check, for the trace: `Cancelled` when another subject (or
  * none) took the place of an open one, `Settled` when an open one was met, and

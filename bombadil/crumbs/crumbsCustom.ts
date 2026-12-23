@@ -1,6 +1,7 @@
-// The loading spec's custom action (3a.1): choose the reply the fixture API
-// gives the next request to /api/crumbs, by its cookie. It changes nothing
-// else; the spec learns the reply a request really got from the server.
+// The custom action of the loading (3a.1) and swapping (3a.2) specs: choose
+// the reply the fixture API gives the next request to /api/crumbs, by its
+// cookie. It changes nothing else; the specs learn the reply a request really
+// got from the server.
 import { registerCustomAction } from '@antithesishq/bombadil/browser';
 import { REPLY_COOKIE } from './crumbReplies.ts';
 

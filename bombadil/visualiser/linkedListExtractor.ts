@@ -2,9 +2,10 @@
 // canvas draws, in order: the head label and its arrow, then for each node its
 // outgoing arrow (`path`), its `circle` and its value (`text`), plus the
 // `g#current` and `g#prev` marker groups. Faded elements stay in the DOM at
-// opacity 0, so visibility is read from computed opacity (drawingHelpers.ts).
+// opacity 0, so visibility is read from computed opacity (shared/opacity.ts).
 import { extract } from '@antithesishq/bombadil/browser';
-import { drawingCenter, isShown, siblingTagged, toDrawingMatrix } from './drawingHelpers.ts';
+import { drawingCenter, siblingTagged, toDrawingMatrix } from './drawingHelpers.ts';
+import { isShown } from '../shared/opacity.ts';
 import { SELECTORS, labelOf, operationInputs } from './extractors.ts';
 import {
   parseLinkedListExpectedCount,

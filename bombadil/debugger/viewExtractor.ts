@@ -11,7 +11,7 @@
 // resets on reload, as the page's does.
 import { extract, type Action, type State } from '@antithesishq/bombadil/browser';
 import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
-import { NO_CHECK, checkTransition, checkWords, type Check, type CheckEvent } from './configProgress.ts';
+import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from './configProgress.ts';
 import { drawingSubject } from './drawingExtractor.ts';
 import { readTrees } from './drawingGraph.ts';
 import { readDrawnGraph } from './drawingPage.ts';
@@ -147,9 +147,6 @@ function dragStartsOf(doc: Document, svg: SVGSVGElement, rect: Rect): Point[] {
   // Too many: every so many of them, so they still spread over the whole svg.
   return Array.from({ length: MAX_DRAG_STARTS }, (_, i) => points[Math.floor((i * points.length) / MAX_DRAG_STARTS)]);
 }
-
-const checkEvent = (subject: string | null, differs: boolean, now: number): CheckEvent =>
-  subject === null ? { type: 'gone' } : differs ? { type: 'differed', subject, now } : { type: 'matched', subject };
 
 function nextModel(state: State): ViewModel {
   const doc = state.document;

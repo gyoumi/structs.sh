@@ -4,14 +4,8 @@
 // Deleted vertices and edges fade to opacity 0 and may stay in the DOM, so
 // visibility is read from computed opacity.
 import { extract, type Action } from '@antithesishq/bombadil/browser';
-import {
-  drawingBox,
-  drawingCenter,
-  effectiveOpacity,
-  isShown,
-  siblingTagged,
-  toDrawingMatrix,
-} from './drawingHelpers.ts';
+import { drawingBox, drawingCenter, siblingTagged, toDrawingMatrix } from './drawingHelpers.ts';
+import { effectiveOpacity, isShown } from '../shared/opacity.ts';
 import { isDisabledControl, SELECTORS } from './extractors.ts';
 import type {
   GraphCapacityControlSnapshot,

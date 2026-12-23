@@ -643,7 +643,8 @@ wedged workers, deadlocked controls, or broken SVGs.
 ### 3. Structs CRUMBS (`/crumbs`)
 
 ```
-3a.1 Fixture API & loading ──► 3a.2 Playing ──► 3a.3 Around a running game ──► 3b. Array & tree templates (6) ──► 3c. Index-drift, persistence & failures
+3a.1 Fixture API & loading ──► 3a.2 Swapping ──► 3a.3 Running & scoring ──► 3a.4 The end & sharing ──► 3a.5 Around a running game
+  ──► 3b. Array & tree templates (6) ──► 3c. Index-drift, persistence & failures
 ```
 
 `/crumbs` fetches `/api/crumbs` on mount. Under plain `vite preview` that
@@ -652,9 +653,9 @@ answers 502. No proxy in front of `vite preview` is needed: with
 `VITE_CRUMBS_SERVER_URL` set, Vite's own `preview.proxy` sends `/api` there,
 cookies and `Server-Timing` included.
 
-- **3a. The fixture API and the core game, in three steps.** 3a.1 never clicks
-  Run, a slot, About or the theme.
-  - **3a.1. The crumbs fixture API and loading today's crumb.**
+- **3a. The fixture API and the core game, in five steps.** 3a.1 never clicks
+  Run, a slot, About or the theme, and 3a.2 only the slots.
+  - **3a.1. The crumbs fixture API and loading today's crumb.** (Done in #208.)
     - `bombadil/crumbs/crumbReplies.ts` (pure) names every reply the fixture
       API can give: each e2e fixture crumb (`e2e/support/crumbs-*-fixtures.ts`,
       one per template) with its own date, `undated`, the failed statuses
@@ -717,12 +718,43 @@ cookies and `Server-Timing` included.
       shows the `unreachable` notice), as Vite answers 502 in its place.
     - Run it in a new `bombadil-crumbs` job (matrix entry `crumbs-loading`),
       with `--crumbs-api`.
-  - **3a.2. Playing.** Swaps, Run, Skip, tries and scores, and the end:
-    tries used never exceed `MAX_TRIES`; while `running` or `scoring` the
-    editor is frozen; locked slots never move; Run (with or without Skip)
-    eventually updates the score and tries; the final try enters `ended` with
+  - **3a.2. Swapping the numbers of today's crumb.**
+    - A pure reducer (`bombadil/crumbs/swapWatch.ts`) holds the game: away,
+      loading, free (nothing picked) or picked, with the arrangement and what
+      the live line says. A click on a free slot picks it, on the picked slot
+      unpicks it, and on another free slot swaps the two values; a click on a
+      locked slot does nothing. `swapChecks.ts` works out what the page must
+      show for it, with ids, labels and the two formulas (out-of-order pairs,
+      increasing run) written out by hand.
+    - `swapExtractor.ts` tells which slot was clicked by where the click
+      landed, and learns which crumb is played from the answer cookie.
+    - The generator (`swapActions.ts`) plays all six array templates (and the
+      undated crumb), 6 to 14 swaps each: near and far, either way. Now and
+      then it unpicks, clicks a locked slot, or reloads or leaves with a slot
+      picked. After about one swap in four it clicks on without waiting for
+      the values to slide into place, but it waits (up to 3s) before it
+      reloads or leaves: on a slow machine that would else look like a slide
+      that never ends.
+    - Properties (`swapProperties.ts`): the crumb is shown within 4s
+      (`crumbShown`); within 1s of each click the slots (value, lock,
+      `aria-pressed`) and the live line are right (`slotsMatch`), the numbers
+      under the bars of the sorting drawings follow the arrangement, the tree
+      drawings stay empty and the readouts follow (`stagesMatch`), and no try was used: three left, Run on,
+      Skip off, no Share and no score (`triesUntouched`); within 1s of a swap
+      every number sits in its slot (`valuesSettle`); every free slot, and Go
+      back or the home link, can be clicked within 4s, and the generator waits
+      while they cannot (`slotsReachable`). The shared defaults apply,
+      `noConsoleErrors` included.
+    - A reload, or leaving and coming back, must start again from the crumb's
+      own arrangement, as no try was run.
+    - Not covered: the bars' heights (3b).
+    - Run it as a second `bombadil-crumbs` matrix entry (`crumbs-swapping`).
+  - **3a.3. Running and scoring.** Run, Skip, tries and scores: tries used
+    never exceed `MAX_TRIES`; while `running` or `scoring` the editor is
+    frozen; Run (with or without Skip) eventually updates the score and tries.
+  - **3a.4. The end and sharing.** The final try enters `ended` with
     `ScoreCard` and the share controls.
-  - **3a.3. Around a running game.** The theme, About, the keyboard and the
+  - **3a.5. Around a running game.** The theme, About, the keyboard and the
     phone: `AboutCrumbs` opens and closes without losing run state, a theme
     switch mid-run keeps tries and scores, keyboard swaps match clicks, and
     the phone layout holds.
@@ -731,9 +763,10 @@ cookies and `Server-Timing` included.
     `quicksort-most-comparisons`, `bubble-exact-passes`,
     `insertion-beats-merge`, `avl-most-rotations`, `bst-forced-order`
     (including `TargetTree`), and `upset-bst-beats-avl`.
-  - Properties: live readouts stay finite and follow template rules (such as
-    settled `margin === avl - bst`); dual stages stay synchronized with
-    `NaN`-free SVGs; `ScoreCard` totals stay consistent across tries.
+  - Properties: bar heights follow their numbers; live readouts stay finite
+    and follow template rules (such as settled `margin === avl - bst`); dual
+    stages stay synchronized with `NaN`-free SVGs; `ScoreCard` totals stay
+    consistent across tries.
 - **3c. `linked-list-index-drift`, `localStorage` persistence and failures.**
   - Guided `OperationBuilder` actions (add, edit, reorder, remove insert and
     delete ops, boundary indices, clear, run).

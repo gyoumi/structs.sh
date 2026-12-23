@@ -18,9 +18,13 @@ export function isDisabledControl(element: Element): boolean {
   );
 }
 
-/** Where to click an element: its centre, if that is on screen and not covered. */
-export function clickTarget(doc: Document, win: Window, element: Element): ClickTarget | null {
-  if (isDisabledControl(element)) return null;
+/**
+ * Where to click an element: its centre, if that is on screen and not
+ * covered. A disabled control has none, unless `disabledToo` (to check that a
+ * click on it does nothing).
+ */
+export function clickTarget(doc: Document, win: Window, element: Element, disabledToo = false): ClickTarget | null {
+  if (!disabledToo && isDisabledControl(element)) return null;
   const style = win.getComputedStyle(element);
   if (style.display === 'none' || style.visibility === 'hidden') return null;
   if (parseFloat(style.opacity || '1') <= 0) return null;
