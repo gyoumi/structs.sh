@@ -879,7 +879,7 @@ today `List l` has no name.
 type DrawnTrees = {
   nodes: { key: string; label: string; x: number; y: number }[];
   edges: Forest['edges'];
-  /** The variables pointing at a node, in the order they're declared. */
+  /** The variables pointing at a node, in the order the step's `variables` has them. Only nodes with one. */
   names: { key: string; names: string[] }[];
 };
 ```
@@ -894,7 +894,7 @@ the list's graph.
 - **Names:** every labelled pointer variable of the current function that points at a drawn
   node. A pointer to anything else has no name.
 - **Places,** in the tree parts' own units: 64 across for a column, 75 down for a depth, as on
-  the BST page. The first column is at x = 200, over the first node of a list.
+  the BST page. The first column is at x = 100, which is 200 on the page, over the first node of a list.
   - With no struct drawn as a list, a root is at y = 0.
   - With one, the deepest row is at y = −100 and roots are above it, so a list never moves
     for the tree. It goes by what the structs are drawn as and not by what's on the heap, so
@@ -947,7 +947,7 @@ Nothing is highlighted: the editor's highlighted line shows where the program is
 18 px, weight 600, in `pointerLabelColor`, centred above the node with the last name's baseline
 34 above the node's centre and 20 between baselines.
 
-- The first declared is on top. There are no commas.
+- The first in `names` is on top. There are no commas.
 - A node under a parent has the parent's edge coming in at one side. When the widest name
   reaches more than 18 past the node's centre line, the whole stack moves away from that side
   until it reaches exactly 18. A root's names are always centred. A name's width is its
