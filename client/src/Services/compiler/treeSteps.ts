@@ -3,9 +3,9 @@ import type { VisualOperation, VisualTree } from '../debugger/wasm/visualSection
 import { apply, drawTree, picture } from './drawing';
 import {
   type Call,
+  isReturningLine,
   readCalls,
   startsWithBraceOrElse,
-  startsWithReturn,
   type Stop,
 } from './runCalls';
 import { type OperationContext, type StopOutcome, stopOutcomes } from './stopEffects';
@@ -52,13 +52,13 @@ export type TreeStep = {
 type Latest = { step: TreeStep; stop: Stop; call: Call };
 
 const movesLatestLine = (stop: Stop) =>
-  !startsWithReturn(stop.text) &&
+  !isReturningLine(stop) &&
   !stop.afterRecursing &&
   !(startsWithBraceOrElse(stop.text) && stop.step.reads.length === 0);
 
 const lastLine = (stops: Stop[], latest: Latest | null) => {
   const later = latest === null ? stops : stops.slice(latest.stop.order + 1);
-  return later.find(({ text }) => startsWithReturn(text))?.line ?? latest?.step.line ?? null;
+  return later.find(isReturningLine)?.line ?? latest?.step.line ?? null;
 };
 
 /** The steps the page shows for one operation's run, each with the whole tree as drawn. */
@@ -71,17 +71,14 @@ export const treeSteps = (
   const final = run.steps.at(-1);
   if (!('returned' in run.end) || first === undefined || final === undefined) return [];
 
-  const [parameter] = Object.keys(first.variables);
+  const [parameter, argument] = Object.keys(first.variables);
   const { calls, stops } = readCalls(run.steps, operation, parameter);
-  const wantedName = operation.arguments[0]?.name;
-  const wanted = wantedName === undefined ? undefined : first.variables[wantedName]?.value;
+  const wanted = operation.arguments.length === 0 ? null : first.variables[argument]?.value;
   const before = readTree(first.heap, tree, calls[0]?.node ?? null);
   const after = readTree(final.heap, tree, run.root);
   const context: OperationContext = {
     tree,
     wanted: typeof wanted === 'number' ? wanted : null,
-    before,
-    after,
     unchanged: sameTree(before, after),
   };
 

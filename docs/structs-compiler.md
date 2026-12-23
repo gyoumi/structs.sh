@@ -423,10 +423,14 @@ inserts [below](#where-the-steps-differ-from-the-pages).
 - A **call** is one activation of the operation's function. Its **node** is the
   value of the operation's first parameter, which is always the root for the
   first call. The parameter's name is the first variable in the run's first step.
+- A call's **returning line** is its last stop, if that line returns a value. It
+  can be `return node;` or `if (node == NULL) return node;`.
 - The **tree before** is the first step's heap from the first call's node. The
   **tree after** is the last step's heap from `run.root`. Heap entries of other
   structs are ignored.
-- The **wanted value** is the operation's first argument, if it has one.
+- The **wanted value** is the operation's first argument, if it has one: the
+  second variable in the run's first step. The annotation's name for it can differ
+  from the C parameter's.
 - A run that didn't return gives no steps, because the session undid it. That
   matches the page, which plays nothing for a rotation it can't do.
 
@@ -446,14 +450,15 @@ side, so it stays lit when that side points at another node.
    `new_root = node->right` in a rotation.
 4. **Walks to a child.** The line calls the operation on the node's left or right
    child, and that edge is `lit`.
-   - If the child is missing and the operation puts a new node there, the edge is
+   - If the child is missing and has been filled once the line is done, the edge is
      lit and its end is `missing`.
-   - If the child is missing and nothing is put there, the step draws nothing new,
-     as a traversal's does. There is no step at all if the call for the missing
-     child stops on a `return` with a value, as `delete`'s does.
+   - If the child is missing and stays so, the step draws nothing new, as a
+     traversal's does. There is no step at all if the call for the missing child has
+     a returning line, as `delete`'s does. The latest step's line doesn't move
+     either.
 5. **Creates a node.** The whole tree is drawn as it is after the operation, with
    nodes at their new places and the new node `lit`.
-6. **Frees a node.** The node and its edges go. Everything else stays where it is.
+6. **Frees a node.** The node and its edges go, lit or not. Everything else stays where it is.
    The edge that led to it goes too if its parent has no child on that side after
    the operation. Otherwise its end is a `gap` at the freed node's place.
 7. **Changes a link** in any other way. The edges follow the links and the nodes
@@ -467,7 +472,7 @@ same call drew that step. So an insert's step for entering a node is on the
 comparison it ends up at (line 5 or 7), not on `if (node == NULL)`. These stops
 move nothing:
 
-- one on a line that starts with `return`;
+- a call's returning line;
 - one after the call has recursed, since C is on its way back up;
 - one on a line that starts with `}` or `else` and that read nothing from the heap
   (`reads` is empty). C also stops on `} else if (...) {` when it leaves the branch
@@ -475,13 +480,29 @@ move nothing:
 
 **The last step** draws the tree after, all plain. For its line, look at the stops
 that come after the latest step, or at all of them if there are no steps yet. It
-is the first of those lines that starts with `return`, or the latest step's own
-line if none does. If there is no such line either, the run gives no steps.
+is the first returning line among them, or the latest step's own line if there is
+none. If there is no such line either, the run gives no steps.
 
-**Limits for now:** node values are numbers, and an operation has to recurse to
-show its walk. A loop's created, freed and relinked nodes are still drawn. Working
-out the tree's struct for C with no annotations moves to step 4, the first step
-that needs it.
+**Limits for now.** Until step 4, this only reads C we write for a page, and
+`bst.c` keeps to all of these. C that doesn't gets missing or wrong steps, not an
+error:
+
+- Node values are numbers.
+- An operation has to recurse to show its walk. A loop's created, freed and
+  relinked nodes are still drawn.
+- It calls itself directly, not through a helper, and at most once on a line, as
+  in `count(n->left) + count(n->right)`. Steps don't say which call they belong to,
+  so two calls that follow each other look like one.
+- A line that recurses does nothing else that the page shows after the call
+  returns, such as passing the result to a helper that prints.
+- It creates at most one node, and no line frees a node and creates another that
+  gets the same address.
+- Its first line isn't inside a nested block that declares variables, since those
+  come before the parameters in a step.
+
+Step 4 runs users' C, so it has to lift these or detect them. Working out the
+tree's struct for C with no annotations moves there too, as the first step that
+needs it.
 
 #### Where the steps differ from the page's
 

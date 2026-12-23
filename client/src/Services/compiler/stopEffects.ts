@@ -1,6 +1,6 @@
 import type { VisualTree } from '../debugger/wasm/visualSection';
-import { type Call, type Stop, startsWithReturn } from './runCalls';
-import { asKey, isTreeNode, linkOf, type Side, SIDES, type TreeShape } from './treeShape';
+import { type Call, isReturningLine, type Stop } from './runCalls';
+import { asKey, isTreeNode, linkOf, type Side, SIDES } from './treeShape';
 
 export type Link = { from: string; side: Side; to: string | null };
 
@@ -19,8 +19,7 @@ export type OperationContext = {
   tree: VisualTree;
   /** The operation's first argument, if it has one. */
   wanted: number | null;
-  before: TreeShape;
-  after: TreeShape;
+  /** Whether the tree is the same after the operation as before it. */
   unchanged: boolean;
 };
 
@@ -57,7 +56,7 @@ const heapChange = ({ step, after, returned }: Stop, tree: VisualTree): HeapChan
   return change;
 };
 
-const recursesOrReturns = (stop: Stop) => stop.callee !== null || startsWithReturn(stop.text);
+const recursesOrReturns = (stop: Stop) => stop.callee !== null || isReturningLine(stop);
 
 /**
  * Whether a later line of the stop's call, before the call recurses or
@@ -131,14 +130,15 @@ const walks = (stop: Stop, context: OperationContext): Walk => {
   }
   const missing = SIDES.filter((side) => linkOf(parent, context.tree, side) === null);
   if (missing.length === 0) return { to: 'noChild' };
-  const filled = missing.find((side) => {
-    const child = context.after.nodes.get(from)?.[side] ?? null;
-    return child !== null && context.after.nodes.has(child) && !context.before.nodes.has(child);
-  });
+  const parentAfter = callee.returnedTo.heap[from];
+  const filled = missing.find(
+    (side) =>
+      isTreeNode(parentAfter, context.tree) && linkOf(parentAfter, context.tree, side) !== null
+  );
   if (filled !== undefined) {
     return { to: 'child', effect: { does: 'walk', from, side: filled, end: 'missing' } };
   }
-  if (callee.stops.some(({ text }) => startsWithReturn(text))) return { to: 'childUnshown' };
+  if (callee.stops.some(isReturningLine)) return { to: 'childUnshown' };
   return { to: 'child', effect: { does: 'walkToNothing' } };
 };
 

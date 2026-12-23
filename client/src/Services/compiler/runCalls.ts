@@ -11,6 +11,8 @@ export type Call = {
   stops: Stop[];
   /** The calls of the operation this call made, in order. */
   callees: Call[];
+  /** The caller's first step once this call has returned, or the run's last step. */
+  returnedTo: Step;
 };
 
 /** A step in the operation's own function, on a line that isn't only `}` or `return;`. */
@@ -40,8 +42,13 @@ export type Stop = {
 
 export const isOnlyClosingBrace = (text: string) => text === '}';
 export const isBareReturn = (text: string) => /^return\s*;$/.test(text);
-export const startsWithReturn = (text: string) => /^return\b/.test(text);
 export const startsWithBraceOrElse = (text: string) => /^(}|else\b)/.test(text);
+
+const returnsValue = (text: string) => /\breturn\b(?!\s*;)/.test(text);
+
+/** Whether the stop is its call's returning line: the last one, returning a value. */
+export const isReturningLine = (stop: Stop) =>
+  stop.call.stops.at(-1) === stop && returnsValue(stop.text);
 
 const codeLines = (operation: VisualOperation) => {
   const text = operation.code.split('\n');
@@ -67,6 +74,7 @@ export const readCalls = (
   const calls: Call[] = [];
   const stops: Stop[] = [];
   const active: Call[] = [];
+  const last = steps[steps.length - 1];
   let running: Omit<Stop, 'after' | 'returned'> | null = null;
 
   const finishRunning = (after: Step, returned: Call[]) => {
@@ -76,7 +84,11 @@ export const readCalls = (
 
   const callAt = (step: Step) => {
     const returned: Call[] = [];
-    while ((active.at(-1)?.depth ?? -1) > step.depth) returned.push(active.pop()!);
+    while ((active.at(-1)?.depth ?? -1) > step.depth) {
+      const call = active.pop()!;
+      call.returnedTo = step;
+      returned.push(call);
+    }
     const current = active.at(-1);
     if (current !== undefined && current.depth === step.depth) return { call: current, returned };
     const call: Call = {
@@ -85,6 +97,7 @@ export const readCalls = (
       caller: current ?? null,
       stops: [],
       callees: [],
+      returnedTo: last,
     };
     call.caller?.callees.push(call);
     if (running !== null && running.call === call.caller && running.callee === null) {
@@ -115,7 +128,6 @@ export const readCalls = (
       output: step.output,
     };
   });
-  const last = steps.at(-1);
   if (last !== undefined) finishRunning(last, [...active].reverse());
   stops.forEach((stop) => stop.call.stops.push(stop));
   return { calls, stops };

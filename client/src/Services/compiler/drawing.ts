@@ -44,7 +44,10 @@ const free = (drawing: Drawing, after: TreeShape, key: string) => {
   const freed = drawing.nodes.get(key);
   if (freed === undefined) return;
   drawing.nodes.delete(key);
-  SIDES.forEach((side) => drawing.edges.delete(edgeId(key, side)));
+  SIDES.forEach((side) => {
+    drawing.edges.delete(edgeId(key, side));
+    drawing.lit.delete(edgeId(key, side));
+  });
   const gap: Place = { column: freed.column, depth: freed.depth };
   [...drawing.edges].forEach(([id, { from, side, end }]) => {
     if (end.at !== 'node' || end.key !== key) return;
