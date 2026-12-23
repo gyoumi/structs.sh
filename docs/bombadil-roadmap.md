@@ -382,7 +382,7 @@ both before fuzzing deeper debugger workflows.
     - Run it as a fifth entry in the `bombadil-debugger` matrix.
 - **2c. Files, console shell, `Configuration` annotations and `VisualizerMain` SVG.**
   ```
-  2c.1 File manager & full storage ──► 2c.2 Console shell commands ──► 2c.3 Configure annotations ──► 2c.4 List & tree drawing
+  2c.1 File manager & full storage ──► 2c.2 Console shell commands ──► 2c.3 Configure annotations ──► 2c.4 The drawing at every step ──► 2c.5 The drawing's view
   ```
   There is no rename in the client, so none is tested.
   - **2c.1. The file manager and full storage. (Done in #198.)**
@@ -479,7 +479,7 @@ both before fuzzing deeper debugger workflows.
       B24, B26 and B28; it never clicks a row the pane still shows after `rm`
       (B25). B27 and the missing newlines of B24 are expected by the model.
     - Run it as a seventh entry in the `bombadil-debugger` matrix.
-  - **2c.3. `Configure` annotations.**
+  - **2c.3. `Configure` annotations. (Done in #202.)**
     - The client has only two roles, Linked List Node and Not Visualized:
       there is no Tree role (`BinaryTree` exists in its types and an unused
       `treeParser.ts` only), so none is tested.
@@ -530,10 +530,58 @@ both before fuzzing deeper debugger workflows.
     - Gates: B29 (`configDrawing.ts`), B32 (`configExtractor.ts`), and B30
       and B31 in the generator (`configActions.ts`). B33 needs keys the spec
       does not press, and B34 to B37 programs it does not have; the model
-      expects B38.
+      expects B38. B42 in `configPage.ts` (`seenGroups`, added in 2c.4).
     - Run it as an eighth entry in the `bombadil-debugger` matrix.
-  - **2c.4. The list and tree drawing (`VisualizerMain`).** Its SVG never
-    renders `NaN` coordinates or dangling edges under any annotation combo.
+  - **2c.4. The drawing at every step.**
+    - A new spec (`bombadil/specs/debugger-drawing.ts`) skips the tour, writes
+      its own tree once (`root` with `drawing.c` and four known programs:
+      `bst.c`, `delete.c`, `append.c`, `loop_prepend.c`) and opens the root
+      folder. It writes a random straight-line C program into `drawing.c`
+      (`drawingProgram.ts`: a seed from 0 to 9999; a list for an even seed, a
+      tree for an odd one; 16 to 34 statements that allocate, set values,
+      link, relink, copy, NULL and free nodes), compiles it and makes the
+      first step with a normal click. For a tree it sets Next Node to `right`
+      (always in the run's first tree, then about half of the time) while the
+      latest step is step 0 (B32). Then it steps on in every way the page
+      offers (`bombadil/debugger/drawingActions.ts`): single steps, runs of
+      steps (`stepTo`), Play, the slider, steps back, hurries of quick steps
+      0, 40 or 150 ms apart (`drawingCustom.ts`) and the theme. A session is
+      left once its end was reached and about 8 comparisons ran, or about 12
+      without (`drawingSession.ts`; a comparison with an empty drawing counts
+      too); every fifth session or so runs an unedited known program instead,
+      which needs 4. The first two programs written are a list and a tree, in
+      either order. Ways of reaching a step not yet used in the run are
+      favoured. While a step is on its way or a check is still open it only
+      waits, at most 6s. Configure stays selected and its sections open (B30,
+      B31).
+    - Pure models: `drawingHeap.ts` (the heap just before a line, from the C
+      text alone: a tiny interpreter of the generated statements),
+      `drawingGraph.ts` (the heap and the drawing written as trees, one string
+      per end node, read only once the drawing is in the client's layout:
+      edges 64 from one node and 80 before the next, 200 to its right, labels
+      90 below, all fully visible) and `drawingPrograms.ts` (the trees at a
+      line, for a generated program from its heap, for a known one from a
+      table written by hand). `drawingPage.ts` reads the svg and Next Node's
+      field, and `drawingExtractor.ts` counts in the trace how often each
+      comparison was met, settled or cancelled, and by what way each step was
+      reached.
+    - Properties (`bombadil/debugger/drawingProperties.ts`): the drawing is
+      the heap at the line shown within 4s (`drawingMatches`); Next Node is
+      shown within 4s once there is a step, as without it nothing could be
+      compared (`nextNodeShown`); for any program it settles into the client's
+      layout within 4s (`drawingHoldsTogether`); no two nodes are less than a
+      circle apart within 4s (`nodesApart`); every value fits its circle at
+      once (`valuesFit`). The three about the drawing's shape hold unless the
+      session, the step shown or the field changes. The compile and engine
+      defaults still apply.
+    - Gates: B39 and B41 in the generated programs (no pointer to freed memory
+      in a live node, only calloc after the first free, values -99 to 999),
+      B40 in `drawingGraph.ts` (`overlaps`) and the generator (at most two
+      nodes on one), B42 in `configPage.ts` (`seenGroups`: fully see-through
+      parts are not read).
+    - Run it as a ninth entry in the `bombadil-debugger` matrix.
+  - **2c.5. The drawing's view: lock, zoom, panning and dragging.** Not built
+    yet.
 
 **Done when** `/debugger` passes sustained Bombadil runs across valid C, syntax
 errors, stdin, file operations, annotations, and timeline scrubbing with no

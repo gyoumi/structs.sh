@@ -21,7 +21,8 @@ export type Field = 'data' | 'next';
 const SECTION_TITLES: Record<Section, string> = { types: 'Types', stack: 'Stack Variable' };
 const FIELDS: readonly Field[] = ['data', 'next'];
 
-const textOf = (el: Element | null | undefined): string => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+/** An element's text with its white space collapsed. */
+export const textOf = (el: Element | null | undefined): string => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 /** The selected inspector tab, or null. */
 function selectedTab(doc: Document): View['tab'] | null {
@@ -83,7 +84,7 @@ export function menusShown(doc: Document): { menus: number; select: boolean; bod
 }
 
 /** The translate of a framer-motion group, in the svg's units; NaN when it has none. */
-function translateOf(el: Element): { x: number; y: number } {
+export function translateOf(el: Element): { x: number; y: number } {
   const transform = (el as HTMLElement).style?.transform ?? '';
   const read = (axis: 'X' | 'Y') => {
     const match = new RegExp(`translate${axis}\\((-?[\\d.e+-]+)px\\)`).exec(transform);
@@ -94,12 +95,23 @@ function translateOf(el: Element): { x: number; y: number } {
 
 const EDGE_MARKER = /^arrow-(0x[0-9a-f]+-0x[0-9a-f]+)$/i;
 
+/** The svg the heap is drawn in: the one beside the panel with a node, an edge or a label (which have markers), or null. */
+export function drawingSvg(doc: Document): SVGSVGElement | null {
+  const svgs = Array.from(doc.querySelectorAll<SVGSVGElement>(`${CONFIG_SELECTORS.visualiser} svg`));
+  return svgs.find((s) => s.querySelector('circle, marker')) ?? null;
+}
+
+/** How much of a group can be seen, 0 to 1. The client's animations write opacity as an attribute, which the computed style includes. */
+export const opacityOf = (g: Element): number => Number(g.ownerDocument.defaultView?.getComputedStyle(g).opacity ?? 1);
+
+/** The groups of the drawing that can be seen at all: parts that left can stay in the page, fully see-through (B42). */
+export const seenGroups = (svg: SVGSVGElement): SVGGElement[] => Array.from(svg.querySelectorAll('g')).filter((g) => opacityOf(g) >= 0.01);
+
 /** The drawing: nodes with their text, edges by their markers, and pointer labels below their nodes. */
 export function readDrawing(doc: Document): Drawing {
-  const svgs = Array.from(doc.querySelectorAll(`${CONFIG_SELECTORS.visualiser} svg`));
-  const svg = svgs.find((s) => s.querySelector('circle')) ?? null;
+  const svg = drawingSvg(doc);
   if (!svg) return { nodes: [], edges: [], labels: [] };
-  const groups = Array.from(svg.querySelectorAll('g'));
+  const groups = seenGroups(svg);
   const nodes = groups
     .filter((g) => g.querySelector(':scope > circle'))
     .map((g) => ({ text: textOf(g.querySelector(':scope > text')), ...translateOf(g) }));
@@ -110,7 +122,7 @@ export function readDrawing(doc: Document): Drawing {
       return { names: text.split(',').map((name) => name.trim()).filter((name) => name !== ''), ...translateOf(g) };
     })
     .filter((label) => label.names.length > 0);
-  const edges = Array.from(svg.querySelectorAll('marker'), (m) => EDGE_MARKER.exec(m.id)?.[1] ?? null).filter((e): e is string => e !== null);
+  const edges = groups.flatMap((g) => EDGE_MARKER.exec(g.querySelector('marker')?.id ?? '')?.[1] ?? []);
   return { nodes, edges, labels };
 }
 

@@ -1,7 +1,9 @@
 // The C programs the debugger spec opens: every e2e/programs/*.c (only
 // compile_error.c fails to compile) and the examples the debugger is bundled
 // with. The seeded file system holds both, as LocalStorageFS stores it.
-// annotate.c is known too, but only the Configure spec (2c.3) writes it.
+// annotate.c is known too, but only the Configure spec (2c.3) writes it, and
+// drawing.c, which the drawing spec (2c.4) writes and fills with generated
+// programs.
 import {
   INITIAL_LOCAL_STORAGE_FS,
   type IFileDirNode,
@@ -20,6 +22,7 @@ import loopPrepend from '../../e2e/programs/loop_prepend.c' with { type: 'text' 
 import sumInput from '../../e2e/programs/sum_input.c' with { type: 'text' };
 import annotate from './annotate.c' with { type: 'text' };
 import type { ExpectedOutcome, Program } from './compileWatch.ts';
+import { drawingSource, isDrawingSource } from './drawingProgram.ts';
 import { programOfText } from './programEdits.ts';
 
 /** The folder under root that holds the e2e programs. */
@@ -75,7 +78,7 @@ export const E2E_PROGRAM_NAMES: readonly string[] = Object.keys(E2E_SOURCES);
 export type OriginalProgram = { name: string; source: string; expected: ExpectedOutcome };
 
 /** Programs a spec writes itself, outside the seeded file system. */
-const OWN_SOURCES: Record<string, string> = { 'annotate.c': annotate };
+const OWN_SOURCES: Record<string, string> = { 'annotate.c': annotate, 'drawing.c': drawingSource(0) };
 
 const ORIGINALS = new Map<string, OriginalProgram>([
   ...filesIn(SEEDED_FILE_SYSTEM).map(({ name, data }): [string, OriginalProgram] => [
@@ -88,7 +91,7 @@ const ORIGINALS = new Map<string, OriginalProgram>([
   ]),
 ]);
 
-/** Every seeded file name, and annotate.c, -> its original source. */
+/** Every seeded file name, annotate.c and drawing.c -> its original source. */
 export const PROGRAM_SOURCES: Record<string, string> = Object.fromEntries(
   Array.from(ORIGINALS.values(), ({ name, source }) => [name, source]),
 );
@@ -100,6 +103,8 @@ export function originalNamed(name: string): OriginalProgram | null {
 
 /** What compiling `text` in the file `name` should do, or null for an unknown file. */
 export function programOfFile(name: string, text: string): Program | null {
+  // drawing.c holds any generated program, and every one of them runs.
+  if (name === 'drawing.c' && isDrawingSource(text)) return { name, expected: 'starts' };
   const original = originalNamed(name);
   return original ? programOfText(original, text) : null;
 }

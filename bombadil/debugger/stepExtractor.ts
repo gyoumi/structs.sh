@@ -59,7 +59,7 @@ function clickActionOf(point: { x: number; y: number }, doc: Document, max: numb
 }
 
 /** The last action, as far as the timeline goes. `shownBefore` is the slider value before it, which keys move from. */
-function stepActionOf(action: Action | null, doc: Document, max: number, shownBefore: number): StepAction {
+export function stepActionOf(action: Action | null, doc: Document, max: number, shownBefore: number): StepAction {
   if (!action || typeof action !== 'object') return 'other';
   if ('Click' in action) return clickActionOf(action.Click.point, doc, max);
   if ('MouseDrag' in action) {
