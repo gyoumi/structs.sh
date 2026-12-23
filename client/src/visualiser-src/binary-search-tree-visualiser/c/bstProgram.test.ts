@@ -20,7 +20,7 @@ import {
   postorderTraversalCodeSnippet,
   preorderTraversalCodeSnippet,
 } from '../util/codeSnippets';
-import { type BstOperation, type BstProgram, bstLoadState, openBst } from './bstProgram';
+import { type BstOperation, type BstProgram, openBst } from './bstProgram';
 import { bstSteps } from './bstSteps';
 import bst from './bst.c?session';
 
@@ -90,22 +90,13 @@ const expectLikeDirect = async (operation: BstOperation, values: number[], args:
   return got;
 };
 
-beforeAll(async () => {
-  program = await openBst();
+beforeAll(() => {
+  program = openBst();
 });
 
 describe('opening bst.c', () => {
-  it('openBst resolves to the open program, and bstLoadState() is open with it', async () => {
-    const state = bstLoadState();
-    expect(state.status, 'bstLoadState() once openBst() has resolved: status').toBe('open');
-    expect(
-      state.status === 'open' && state.program,
-      'bstLoadState().program, the program openBst() resolved to'
-    ).toBe(program);
-  });
-
-  it('opens bst.c once for the app: openBst gives the same program every time', async () => {
-    expect(await openBst(), 'openBst() called again: the same program object').toBe(program);
+  it('opens bst.c once for the app: openBst gives the same program every time', () => {
+    expect(openBst(), 'openBst() called again: the same program object').toBe(program);
   });
 });
 

@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { formatArray, seededCases, setUpParityEnvironment } from '@/test/sortingParity';
 import {
   FORCED_24_TARGET,
@@ -10,7 +10,6 @@ import {
   wasmForcedSolved,
   wasmTreeCounts,
 } from '@/test/treeParity';
-import { openBst } from './c/bstProgram';
 
 /** Needs the crumbs wasm built first: `pnpm run crumbs` from the repo root. */
 
@@ -57,10 +56,6 @@ const checkForced = async (context: string, values: number[], targets: number[][
 };
 
 setUpParityEnvironment();
-// GraphicalBST runs bst.c, which opens asynchronously.
-beforeAll(async () => {
-  await openBst();
-});
 
 describe('BST and AVL nodes-passed parity (GraphicalBST/GraphicalAVL.insertAll vs wasm)', () => {
   it.each(TREE_CASES)('matches for $label', async (expected) => {

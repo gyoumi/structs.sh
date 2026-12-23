@@ -2,7 +2,7 @@ import GraphicalDataStructure from '@/visualiser-src/common/GraphicalDataStructu
 import { Documentation } from '@/visualiser-src/common/typedefs';
 import { injectIds } from '@/visualiser-src/common/helpers';
 import BSTStepAnimationProducer from '../animation-producer/BSTStepAnimationProducer';
-import { type BstOperation, bstLoadState, openBst } from '../c/bstProgram';
+import { type BstOperation, openBst } from '../c/bstProgram';
 import GraphicalBSTNode from './GraphicalBSTNode';
 import GraphicalTreeGenerate from './GraphicalTreeGenerate';
 
@@ -47,19 +47,14 @@ class GraphicalBST extends GraphicalDataStructure {
 
   public root: GraphicalBSTNode | null = null;
 
-  /** Every operation runs bst.c, so none can run until it's open. */
+  /** Every operation runs bst.c, so none can run in a browser that can't open it. */
   public validateOperation(_command: string, _args: string[]): string {
-    const state = bstLoadState();
-    switch (state.status) {
-      case 'open':
-        return '';
-      case 'opening':
-        return 'The C code is still loading. Try again in a moment.';
-      case 'failed':
-        openBst().catch(() => {});
-        return 'Couldn’t load the C code. Try again.';
-      default:
-        return state satisfies never;
+    try {
+      openBst();
+      return '';
+    } catch (error) {
+      console.error(error);
+      return 'Couldn’t load the C code. Try again.';
     }
   }
 
@@ -101,11 +96,10 @@ class GraphicalBST extends GraphicalDataStructure {
 
   /** Shows the operation's code, then plays one run of it per list of arguments, in turn. */
   private runAll(operation: BstOperation, runs: number[][]): BSTStepAnimationProducer {
-    const state = bstLoadState();
-    if (state.status !== 'open') throw new Error(`bst.c isn't open: ${state.status}.`);
+    const program = openBst();
     const producer = new BSTStepAnimationProducer(this);
-    producer.renderCode(state.program.code(operation));
-    runs.forEach((args) => producer.play(state.program.run(operation, this.data, ...args)));
+    producer.renderCode(program.code(operation));
+    runs.forEach((args) => producer.play(program.run(operation, this.data, ...args)));
     return producer;
   }
 

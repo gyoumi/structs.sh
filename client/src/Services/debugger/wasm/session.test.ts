@@ -436,10 +436,10 @@ describe('openSession: errors', () => {
         `${small('//@structs op(insert, "Insert", value: int)')}\nint main(void) {\n    return 0;\n}\n`
       );
       if (!compiled.ok) throw new Error(compiled.errors);
-      await expect(
-        openSession(compiled.wasm),
-        'with_main.c, compiled with a main by compileAndInstrument, so insert isn’t exported: openSession rejects naming insert'
-      ).rejects.toThrow(/insert/);
+      expect(
+        () => openSession(compiled.wasm),
+        'with_main.c, compiled with a main by compileAndInstrument, so insert isn’t exported: openSession throws naming insert'
+      ).toThrow(/insert/);
     },
     CLANG_TIMEOUT
   );
@@ -451,10 +451,10 @@ describe('openSession: errors', () => {
     'fails, naming the function, when it takes the root and one int but the annotation lists %s',
     async (what, op) => {
       const wasm = await compiledForSession('params.c', small(op));
-      await expect(
-        openSession(wasm),
-        `params.c, insert(struct node *, int) annotated ${op}: openSession rejects naming insert`
-      ).rejects.toThrow(/insert/);
+      expect(
+        () => openSession(wasm),
+        `params.c, insert(struct node *, int) annotated ${op}: openSession throws naming insert`
+      ).toThrow(/insert/);
     },
     CLANG_TIMEOUT
   );
@@ -463,10 +463,10 @@ describe('openSession: errors', () => {
     'fails when the wasm has no structs.visual section',
     async () => {
       const wasm = await compiledForSession('plain.c', small('').replaceAll('//@structs', '//'));
-      await expect(
-        openSession(wasm),
-        'plain.c, with no //@structs annotations: openSession rejects, naming the section'
-      ).rejects.toThrow(/structs\.visual/);
+      expect(
+        () => openSession(wasm),
+        'plain.c, with no //@structs annotations: openSession throws, naming the section'
+      ).toThrow(/structs\.visual/);
     },
     CLANG_TIMEOUT
   );

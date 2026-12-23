@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { namedCanvasTarget, withCanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import { canvasThemes } from '@/visualiser/canvasThemes';
@@ -24,7 +24,6 @@ import {
 } from '@/test/bstStepParity';
 import HandWrittenBST from '@/test/handWrittenBst/HandWrittenBST';
 import { stubSvgLayout } from '@/test/svgLayout';
-import { openBst } from '../c/bstProgram';
 import GraphicalBST from './GraphicalBST';
 
 // The BST page on bst.c (step 3 in docs/structs-compiler.md) against the
@@ -41,9 +40,6 @@ const OTHER = namedCanvasTarget('other');
 const bare = (selector: string) => selector.replace(/^#/, '');
 
 stubSvgLayout();
-beforeAll(async () => {
-  await openBst();
-});
 beforeEach(() => {
   setCanvasTheme(canvasThemes.light);
   freshStages();

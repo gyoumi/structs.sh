@@ -619,7 +619,9 @@ tree only draw it, so they work as before and the page appears at once. Only an
 operation needs the program.
 
 **Opening the program.** `c/bstProgram.ts` opens `bst.c?session` once for the app,
-as soon as the module loads. Opening takes about 1 ms, so there is no loading view.
+at the first operation. It opens synchronously, in about 1 ms, so there is nothing to
+wait for. That matters to CRUMBS: it replays a saved try, or joins another tab's run,
+as soon as its stage is drawn, and drops a run that the stage refuses.
 
 ```ts
 export type BstOperation =
@@ -633,39 +635,16 @@ export type BstProgram = {
   run(operation: BstOperation, values: number[], ...args: number[]): BstStep[];
 };
 
-export type BstLoadState =
-  | { status: 'opening'; attempt: number }
-  | { status: 'open'; program: BstProgram }
-  | { status: 'failed'; attempt: number };
-
-export type BstLoadEvent =
-  | { type: 'opened'; attempt: number; program: BstProgram }
-  | { type: 'failed'; attempt: number }
-  | { type: 'retry' };
-
-/** Pure. A result from an earlier attempt, or an event the state has no use for, returns the same state. */
-export const bstLoadReducer: (state: BstLoadState, event: BstLoadEvent) => BstLoadState;
-
-export const bstLoadState: () => BstLoadState;
-
-/**
- * Resolves once the program is open, and rejects if this attempt fails. While
- * opening, every call shares the attempt. After a failure, a call starts another.
- */
-export const openBst: () => Promise<BstProgram>;
+/** Opens bst.c the first time it's called. Throws if the browser can't, and the next call tries again. */
+export const openBst: () => BstProgram;
 ```
 
-`attempt` starts at 1, and `retry` after a failure adds one. The state is already
-`opening` again when `openBst` returns. Nothing may leave an unhandled rejection,
-including the attempt made as the module loads.
-
-`GraphicalBST.validateOperation` is how a page refuses an operation. It returns `''`
-when the program is open, and otherwise:
-
-| State | Message under the boxes | Also |
-|---|---|---|
-| `opening` | The C code is still loading. Try again in a moment. | |
-| `failed` | Couldn’t load the C code. Try again. | Starts another attempt |
+So `openSession` is synchronous too, and throws where it used to reject. Chrome once
+refused to compile more than 4 KB of wasm synchronously on a page's main thread, and
+[raised that to 8 MB](https://chromium.googlesource.com/chromium/src/+/d1a1a8fdd9b28feaf5d3accc0578092444a1083e).
+`bst.c` is 64 KB. If a browser still refuses, `GraphicalBST.validateOperation` returns
+"Couldn’t load the C code. Try again.", which the page shows under the boxes, and
+nothing else changes.
 
 **Running an operation.** `run` restores the empty tree, inserts the drawn tree's
 values in preorder (`GraphicalBST.data`), which builds the same tree, and then

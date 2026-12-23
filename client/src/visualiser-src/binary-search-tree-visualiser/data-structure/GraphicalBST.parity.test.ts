@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import { RECORDINGS } from '@/Services/compiler/__tests__/pageRecordings';
@@ -13,18 +13,13 @@ import {
 } from '@/test/bstPageParity';
 import { describeOp, freshStages, onPage, type Op } from '@/test/bstStepParity';
 import { stubSvgLayout } from '@/test/svgLayout';
-import { openBst } from '../c/bstProgram';
 
 // The BST page on bst.c (step 3 in docs/structs-compiler.md) against the
 // hand-written BST it replaced, for the page's 63 recordings and every
-// rotation the page refuses. GraphicalBST runs bst.c, which opens
-// asynchronously, so each test waits for openBst() first. Needs the
-// instrumenter built first: `pnpm run instrumenter`.
+// rotation the page refuses. Needs the instrumenter built first:
+// `pnpm run instrumenter`.
 
 stubSvgLayout();
-beforeAll(async () => {
-  await openBst();
-});
 beforeEach(() => {
   setCanvasTheme(canvasThemes.light);
   freshStages();

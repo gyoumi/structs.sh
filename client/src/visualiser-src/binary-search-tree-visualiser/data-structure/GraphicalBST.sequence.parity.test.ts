@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import {
@@ -11,7 +11,6 @@ import {
 import { CLASSES, classOf, randomCases, randomInserts, randomSequences } from '@/test/bstStepCases';
 import { describeOp, freshStages, type Op } from '@/test/bstStepParity';
 import { stubSvgLayout } from '@/test/svgLayout';
-import { openBst } from '../c/bstProgram';
 
 // The BST page on bst.c (step 3 in docs/structs-compiler.md) against the
 // hand-written BST it replaced, over random trees, runs of several operations
@@ -19,9 +18,6 @@ import { openBst } from '../c/bstProgram';
 // instrumenter built first: `pnpm run instrumenter`.
 
 stubSvgLayout();
-beforeAll(async () => {
-  await openBst();
-});
 beforeEach(() => {
   setCanvasTheme(canvasThemes.light);
   freshStages();

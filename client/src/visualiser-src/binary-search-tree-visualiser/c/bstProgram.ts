@@ -22,36 +22,6 @@ export type BstProgram = {
   run(operation: BstOperation, values: number[], ...args: number[]): BstStep[];
 };
 
-export type BstLoadState =
-  | { status: 'opening'; attempt: number }
-  | { status: 'open'; program: BstProgram }
-  | { status: 'failed'; attempt: number };
-
-export type BstLoadEvent =
-  | { type: 'opened'; attempt: number; program: BstProgram }
-  | { type: 'failed'; attempt: number }
-  | { type: 'retry' };
-
-/** Pure. A result from an earlier attempt, or an event the state has no use for, returns the same state. */
-export const bstLoadReducer = (state: BstLoadState, event: BstLoadEvent): BstLoadState => {
-  switch (event.type) {
-    case 'opened':
-      return state.status === 'opening' && state.attempt === event.attempt
-        ? { status: 'open', program: event.program }
-        : state;
-    case 'failed':
-      return state.status === 'opening' && state.attempt === event.attempt
-        ? { status: 'failed', attempt: event.attempt }
-        : state;
-    case 'retry':
-      return state.status === 'failed' ? { status: 'opening', attempt: state.attempt + 1 } : state;
-    default:
-      return event satisfies never;
-  }
-};
-
-const howItEnded = (end: Exclude<OperationEnd, { returned: true }>) => Object.keys(end)[0];
-
 const programOf = (session: Session): BstProgram => {
   const { tree } = session.visual;
   if (tree === null) throw new Error('bst.c has no tree annotation.');
@@ -63,7 +33,7 @@ const programOf = (session: Session): BstProgram => {
   };
   const mustReturn = (operation: BstOperation, end: OperationEnd) => {
     if ('returned' in end) return;
-    throw new Error(`bst.c's ${operation} didn't return: it ended with ${howItEnded(end)}.`);
+    throw new Error(`bst.c's ${operation} didn't return: ${JSON.stringify(end)}`);
   };
   return {
     code: (operation) => operationOf(operation).code,
@@ -78,42 +48,10 @@ const programOf = (session: Session): BstProgram => {
   };
 };
 
-let state: BstLoadState = { status: 'opening', attempt: 1 };
+let program: BstProgram | null = null;
 
-const dispatch = (event: BstLoadEvent) => {
-  state = bstLoadReducer(state, event);
-};
-
-const startAttempt = (attempt: number): Promise<BstProgram> => {
-  const opened = openSession(bstWasm).then(programOf);
-  opened.then(
-    (program) => dispatch({ type: 'opened', attempt, program }),
-    () => dispatch({ type: 'failed', attempt })
-  );
-  return opened;
-};
-
-let opening = startAttempt(1);
-
-export const bstLoadState = (): BstLoadState => state;
-
-/**
- * Resolves once the program is open, and rejects if this attempt fails. While
- * opening, every call shares the attempt. After a failure, a call starts another.
- */
-export const openBst = (): Promise<BstProgram> => {
-  switch (state.status) {
-    case 'open':
-      return Promise.resolve(state.program);
-    case 'opening':
-      return opening;
-    case 'failed': {
-      const attempt = state.attempt + 1;
-      dispatch({ type: 'retry' });
-      opening = startAttempt(attempt);
-      return opening;
-    }
-    default:
-      return state satisfies never;
-  }
+/** Opens bst.c the first time it's called. Throws if the browser can't, and the next call tries again. */
+export const openBst = (): BstProgram => {
+  program ??= programOf(openSession(bstWasm));
+  return program;
 };

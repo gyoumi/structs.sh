@@ -80,16 +80,16 @@ const asOperationEnd = (end: StoppedEnd): OperationEnd =>
  * operation's function takes the root and then its arguments, and returns the
  * new root, or nothing if the root can't change.
  */
-export const openSession = async (
+export const openSession = (
   wasm: Uint8Array<ArrayBuffer>,
   {
     statementLimit = STATEMENT_LIMIT,
     timeLimitMs = TIME_LIMIT_MS,
     sizeLimit = RECORDING_SIZE_LIMIT_BYTES,
   }: Partial<Limits> = {}
-): Promise<Session> => {
+): Session => {
   const limits = { statementLimit, timeLimitMs, sizeLimit };
-  const module = await WebAssembly.compile(wasm);
+  const module = new WebAssembly.Module(wasm);
   const visual = readVisualSection(module);
   if (!visual) throw new Error('The program has no structs.visual section to open a session on.');
   const debug = readDebugSection(module);
