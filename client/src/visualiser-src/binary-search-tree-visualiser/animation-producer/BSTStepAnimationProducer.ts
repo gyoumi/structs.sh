@@ -1,7 +1,6 @@
 import type { DrawnEdge, DrawnNode, EdgeEnd, NodeTone } from '../../../Services/compiler/treeSteps';
 import type { BstStep } from '../c/bstSteps';
-import GraphicalBSTNode from '../data-structure/GraphicalBSTNode';
-import type { BSTRoot } from '../data-structure/bstInsert';
+import GraphicalBSTNode, { type BSTRoot } from '../data-structure/GraphicalBSTNode';
 import { boundsAround, nodeSpot, type Spot } from '../util/helpers';
 import { type Drawing, type Motion, planSteps, type Side, type StepPlan } from '../util/stepPhases';
 import BSTAnimationProducer from './BSTAnimationProducer';
@@ -176,7 +175,7 @@ export default class BSTStepAnimationProducer extends BSTInsertAnimationProducer
         return;
       case 'lightEdge': {
         const { line, arrow } = this.lineOf(motion.from, motion.side);
-        this.highlightLine(line, arrow, true);
+        this.highlightLine(line, arrow, motion.hidden);
         return;
       }
       case 'unlightEdge': {

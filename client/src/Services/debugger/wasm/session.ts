@@ -1,4 +1,5 @@
 import { type Allocations, createAllocations } from './allocations';
+import { createCounter } from './counter';
 import { readDebugSection } from './debugSection';
 import {
   createRecorder,
@@ -9,7 +10,7 @@ import {
   type StoppedEnd,
   TIME_LIMIT_MS,
 } from './recorder';
-import { createWasiHost, ProcExit } from './run';
+import { createWasiHost, ProcExit, type RunOptions } from './run';
 import { formatAddress } from './values';
 import { readVisualSection, type VisualSection } from './visualSection';
 
@@ -46,6 +47,13 @@ export type Session = {
    * isn't an operation or the wrong number of arguments.
    */
   call(operation: string, ...args: number[]): OperationRun;
+  /**
+   * Runs one operation like `call`, but records nothing. The tree, the
+   * addresses and what a later `call` records are the same as after `call`.
+   * The same limits and errors apply, except the recording's size, and an
+   * operation that doesn't return changes nothing.
+   */
+  apply(operation: string, ...args: number[]): OperationEnd;
   snapshot(): SessionSnapshot;
   restore(snapshot: SessionSnapshot): void;
 };
@@ -58,6 +66,11 @@ type Live = {
 };
 
 const unsigned = (value: number) => (value < 0 ? value + 2 ** 32 : value);
+
+/** What follows a run of an operation, and how it ended once it threw. */
+type Tracer = Pick<RunOptions, 'onOutput' | 'onTrace'> & {
+  stoppedBy: (error: unknown) => StoppedEnd;
+};
 
 const asOperationEnd = (end: StoppedEnd): OperationEnd =>
   'waitingForInput' in end ? { crashed: 'The operation read input, but a session has none.' } : end;
@@ -130,39 +143,57 @@ export const openSession = async (
 
   const rootKey = () => (live.root === 0 ? null : formatAddress(live.root));
 
+  type Operation = (...params: number[]) => number | undefined;
+
+  const operationNamed = (operation: string, args: number[]) => {
+    const op = visual.operations.find(({ function: name }) => name === operation);
+    if (!op) throw new Error(`${operation} isn't one of the program's operations.`);
+    if (args.length !== op.arguments.length) {
+      throw new Error(
+        `${operation} takes ${op.arguments.length} argument(s), but was given ${args.length}.`
+      );
+    }
+    return live.exports[operation] as Operation;
+  };
+
+  const runOperation = (run: Operation, args: number[], tracer: Tracer): OperationEnd => {
+    const before = snapshot();
+    const { stoppedBy, ...options } = tracer;
+    try {
+      const returned = host.run({ ...options, input: NO_INPUT }, () => run(live.root, ...args));
+      if (typeof returned === 'number') live.root = unsigned(returned);
+      return { returned: true };
+    } catch (error) {
+      const end = asOperationEnd(
+        stoppedBy(
+          error instanceof ProcExit ? new Error(`The program called exit(${error.code}).`) : error
+        )
+      );
+      restore(before);
+      return end;
+    }
+  };
+
   return {
     visual,
     root: rootKey,
     call(operation, ...args) {
-      const op = visual.operations.find(({ function: name }) => name === operation);
-      if (!op) throw new Error(`${operation} isn't one of the program's operations.`);
-      if (args.length !== op.arguments.length) {
-        throw new Error(
-          `${operation} takes ${op.arguments.length} argument(s), but was given ${args.length}.`
-        );
-      }
-      const before = snapshot();
+      const run = operationNamed(operation, args);
       const recorder = createRecorder(debug, live.allocations, limits);
-      const run = live.exports[operation] as (...params: number[]) => number | undefined;
-      let end: OperationEnd;
-      try {
-        const returned = host.run({ ...recorder, input: NO_INPUT }, () => run(live.root, ...args));
-        if (typeof returned === 'number') live.root = unsigned(returned);
-        end = { returned: true };
-      } catch (error) {
-        end = asOperationEnd(
-          recorder.stoppedBy(
-            error instanceof ProcExit ? new Error(`The program called exit(${error.code}).`) : error
-          )
-        );
-        restore(before);
-      }
+      const end = runOperation(run, args, recorder);
       return {
         steps: recorder.steps,
         outputBeforeFirstStep: recorder.outputBeforeFirstStep(),
         end,
         root: rootKey(),
       };
+    },
+    apply(operation, ...args) {
+      const run = operationNamed(operation, args);
+      return runOperation(run, args, {
+        ...createCounter(live.allocations, limits),
+        ...ignoreOutput,
+      });
     },
     snapshot,
     restore,

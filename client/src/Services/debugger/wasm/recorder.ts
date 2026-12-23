@@ -1,4 +1,5 @@
 import type { Allocations } from './allocations';
+import { createStatementLimits, endOf, LimitReached, trackAllocation } from './counter';
 import { createHeapSharing } from './heapSharing';
 import { createOutputLimit } from './outputLimit';
 import { createRememberedStructs } from './rememberedStructs';
@@ -63,17 +64,8 @@ export type RunEnd =
 /** How a run that threw ended, without `exitCode`, which only a finished run has. */
 export type StoppedEnd = Exclude<RunEnd, { exitCode: number }>;
 
-/** wasm passes pointers and sizes as signed 32-bit numbers. */
-const unsigned = (value: number) => (value < 0 ? value + 2 ** 32 : value);
-
 /** A read's quotes and comma in JSON. */
 const READ_OVERHEAD_BYTES = 3;
-
-class LimitReached extends Error {
-  constructor(readonly end: StoppedEnd) {
-    super();
-  }
-}
 
 /** A call's latest step, and the allocations it has read, by start. */
 type Latest = { step: Step; read: Set<number> };
@@ -102,24 +94,21 @@ const latestOf = (stage: CallStage) => (stage.stage === 'entered' ? null : stage
 export const createRecorder = (
   debug: DebugSection,
   { allocationOf, ...allocations }: Allocations,
-  { statementLimit, timeLimitMs, sizeLimit }: Limits
+  limits: Limits
 ) => {
   const steps: Step[] = [];
   const calls: Call[] = [];
   let outputBeforeFirstStep = '';
-  let statementsRun = 0;
   const limitOutput = createOutputLimit();
-  const deadline = performance.now() + timeLimitMs;
-
-  const checkTime = () => {
-    if (performance.now() > deadline) throw new LimitReached({ timeLimit: timeLimitMs });
-  };
+  const { checkTime, countStatement } = createStatementLimits(limits);
 
   const remembered = createRememberedStructs(debug.types, allocationOf);
   const shareUnchanged = createHeapSharing();
   let recordedSize = 0;
   const countSize = (size: number) => {
-    if (recordedSize + size > sizeLimit) throw new LimitReached({ sizeLimit });
+    if (recordedSize + size > limits.sizeLimit) {
+      throw new LimitReached({ sizeLimit: limits.sizeLimit });
+    }
     recordedSize += size;
   };
 
@@ -190,9 +179,7 @@ export const createRecorder = (
       const name = debug.functions[event.function] ?? `function ${event.function}`;
       calls.push({ function: name, at: null, stage: { stage: 'entered' } });
     } else if (event.type === 'line') {
-      statementsRun += 1;
-      if (statementsRun > statementLimit) throw new LimitReached({ stepLimit: statementLimit });
-      checkTime();
+      countStatement();
       const call = calls.at(-1);
       if (!call) return;
       call.at = {
@@ -205,18 +192,8 @@ export const createRecorder = (
       calls.pop();
       const caller = calls.at(-1);
       if (caller) caller.stage = { stage: 'returnedFromCallee', latest: latestOf(caller.stage) };
-    } else if (event.type === 'allocated') {
-      if (event.pointer !== 0) allocations.add(unsigned(event.pointer), unsigned(event.size));
-    } else if (event.type === 'freed') {
-      allocations.remove(unsigned(event.pointer));
-      remembered.freed(unsigned(event.pointer));
-    } else if (event.pointer !== 0) {
-      const old = unsigned(event.old);
-      const start = unsigned(event.pointer);
-      const size = unsigned(event.size);
-      allocations.remove(old);
-      remembered.reallocated(old, start, size);
-      allocations.add(start, size);
+    } else {
+      trackAllocation(allocations, event, remembered);
     }
   };
 
@@ -239,7 +216,7 @@ export const createRecorder = (
       }
       const at = captureStepAfterReturn();
       if (at) steps.push(at);
-      return { crashed: error instanceof Error ? error.message : String(error) };
+      return endOf(error);
     },
   };
 };
