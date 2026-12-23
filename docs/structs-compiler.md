@@ -730,9 +730,12 @@ draw. Nothing calls them until step 4c, so nothing on the page changes in this s
 
 **`findTrees(debug, annotated)`** (`findTrees.ts`) takes a program's `DebugSection` and
 the `tree` of its `structs.visual` section (or `null`), and returns a `VisualTree[]`: each
-struct that is a tree node, once, in the order of `debug.types`.
+struct that is a tree node, once, in the order of `debug.types`. When two functions each
+define a struct with the same name, it's the first that is a tree node, because a recording
+only has the name.
 
-- A struct is a tree node when it has a left link, a right link and a value.
+- A struct is a tree node when it has a left link, a right link and a value. A `union` never
+  is one, because its fields share the same memory.
 - A **link** is a field that points to the struct itself, seen through typedefs and
   qualifiers, so `Tree left;` counts with `typedef struct node *Tree;`.
 - The left and right links are told apart by their names, ignoring case. A left link's
@@ -740,13 +743,15 @@ struct that is a tree node, once, in the order of `debug.types`.
   (`left`/`right`, `leftChild`/`rightChild`, `p_left`/`p_right`), or its first letter `l`
   with `r` (`l`/`r`, `lchild`/`rchild`). With several pairs, it's the one whose left link
   is declared first. The right link may be declared before its left.
+  An `lchild` with no `rchild` isn't a left link.
 - Any other links are ignored, such as `parent`. Two links with other names aren't a tree:
   `prev` and `next` are a doubly linked list, which the debugger draws as a list today. An
   annotation can still name them.
-- The **value** is the first field that is a number, seen through typedefs and qualifiers:
-  an integer, `char`, `enum`, `_Bool` or floating-point field. With none, it's the first
-  array of `char`. A struct with neither isn't a tree node. So `int height; int key;`
-  picks `height`, and needs an annotation or a choice in the panel.
+- The **value**, seen through typedefs and qualifiers, is the first field that is an integer,
+  `char` or floating-point number. With none, it's the first array of `char`, signed or not.
+  With neither, it's the first `enum` or `_Bool`, which are usually flags about the node,
+  such as a red-black tree's colour. A struct with none of these isn't a tree node. So
+  `int height; int key;` picks `height`, and needs an annotation or a choice in the panel.
 - The annotated struct uses its annotation instead, in the same place in the order.
   Others are still worked out.
 
@@ -784,7 +789,9 @@ is drawn at every step, exactly once.
   each, the tree holding the node with the lowest address comes first. So a new node appears
   to the right of the tree, and the tree doesn't move. One empty column separates two trees.
 
-One long branch can have thousands of nodes, so neither function recurses over nodes.
+One long branch can have thousands of nodes, so neither function recurses over nodes. The
+one slow case is thousands of roots that all link into the same long branch, because each
+root's nodes are counted separately: 2,500 roots over 2,500 nodes take about half a second.
 
 **For step 4c to settle:**
 
@@ -792,6 +799,12 @@ One long branch can have thousands of nodes, so neither function recurses over n
   value being 0, so a node that holds a real 0 shows `??` too. Fresh memory from `malloc`
   is 0, so a recording can't tell the two apart.
 - What to draw when a program has both a tree and a linked list.
+- How to show a `char` value. The recording has it as a number, with the field's type beside
+  it.
+
+**Not found yet:** a tree whose only value is a `char *` (the recording has its address, not
+its text), children in an array (`struct node *child[2]`), links named like `child_l` and
+`child_r`, and an annotated `typedef struct { … } Node;` with no name of its own.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 

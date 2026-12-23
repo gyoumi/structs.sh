@@ -93,8 +93,23 @@ const TREES: [string, VisualTree][] = [
     tree('struct heights', 'height', 'left', 'right'),
   ],
   ['a char value, declared after a link', tree('struct letter', 'letter', 'left', 'right')],
-  ['an enum before an int', tree('struct coloured', 'colour', 'left', 'right')],
-  ['a _Bool', tree('struct flagged', 'flag', 'left', 'right')],
+  [
+    'an enum before an int: the int, as an enum is usually a flag',
+    tree('struct coloured', 'value', 'left', 'right'),
+  ],
+  [
+    'two bools before a float: the float, as a bool is usually a flag',
+    tree('struct threaded', 'weight', 'left', 'right'),
+  ],
+  [
+    'an unnamed enum before a char array: the char array',
+    tree('struct tinted', 'name', 'left', 'right'),
+  ],
+  ['only a _Bool', tree('struct flagged', 'flag', 'left', 'right')],
+  [
+    'only a _Bool and an enum: the first of them, the _Bool',
+    tree('struct hued', 'seen', 'left', 'right'),
+  ],
   ['a double', tree('struct weighed', 'weight', 'left', 'right')],
   ['a bit-field before an int: the first bit-field', tree('struct bits', 'tag', 'left', 'right')],
   ['a const typedef of int, `const Key key;`', tree('struct keyed', 'key', 'left', 'right')],
@@ -123,6 +138,7 @@ const NOT_TREES: [string, string][] = [
   ['struct only_left', 'a left link with no right'],
   ['struct elsewhere', 'left and right point to another struct, struct plain'],
   ['struct indirect', 'left and right are pointers to pointers'],
+  ['union overlaid', 'its value and links share the same memory'],
   ['struct no_value', 'no number and no char array: a char *, an int array and a struct'],
 ];
 
@@ -227,6 +243,34 @@ struct camel { int value; struct camel *leftChild; struct camel *rightChild; };
         found,
         `structs plain, dlist, pair, heights and camel with \`${annotation}\`: ${behaviour}. The annotated struct is in its debug.types place, the others are found as without it (heights with value height), and pair isn’t a tree\n  findTrees found:\n    ${show(found)}`
       ).toEqual(order.map((name) => all.find((t) => t.struct === name)));
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'a struct name two functions each define is found once, as the first that is a tree node',
+    async () => {
+      const source = `#include <stddef.h>
+void first(void) { struct node { int x; }; struct node *a = NULL; }
+void second(void) { struct node { int value; struct node *left, *right; }; struct node *b = NULL; }
+void third(void) { struct node { int key; struct node *l, *r; }; struct node *c = NULL; }
+int main(void) { first(); second(); third(); return 0; }
+`;
+      const { debug } = await compile('same_name.c', source);
+      const nodes = debug.types.filter(
+        (type) => type.kind === 'struct' && type.name === 'struct node'
+      );
+      expect(nodes, 'precondition: debug.types has all three `struct node`s').toHaveLength(3);
+      const second = tree('struct node', 'value', 'left', 'right');
+      expect(
+        findTrees(debug, null),
+        'three functions each define `struct node`: not a tree, value/left/right, key/l/r. Only the second is found'
+      ).toEqual([second]);
+      const annotated = tree('struct node', 'key', 'l', 'r');
+      expect(
+        findTrees(debug, annotated),
+        'the same program with `struct node` annotated as key/l/r: only the annotation, once'
+      ).toEqual([annotated]);
     },
     CLANG_TIMEOUT
   );

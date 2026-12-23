@@ -36,6 +36,9 @@ struct heights { int height; int key; struct heights *left; struct heights *righ
 struct letter { struct letter *left; char letter; struct letter *right; };
 struct coloured { struct coloured *left, *right; enum colour colour; int value; };
 struct flagged { struct flagged *left; _Bool flag; struct flagged *right; };
+struct threaded { bool lthread, rthread; float weight; struct threaded *left, *right; };
+struct tinted { enum { PALE, DARK } tint; char name[8]; struct tinted *left, *right; };
+struct hued { _Bool seen; enum colour hue; struct hued *left, *right; };
 struct weighed { struct weighed *left, *right; double weight; };
 struct bits { unsigned tag : 4; unsigned more : 4; struct bits *left, *right; int value; };
 struct keyed { const Key key; struct keyed *left, *right; };
@@ -51,6 +54,7 @@ struct pair { int value; struct pair *a; struct pair *b; };
 struct only_left { int value; struct only_left *left; };
 struct elsewhere { int value; struct plain *left; struct plain *right; };
 struct indirect { int value; struct indirect **left; struct indirect **right; };
+union overlaid { int value; union overlaid *left, *right; };
 struct no_value { struct no_value *left, *right; char *label; int counts[3]; struct plain inside; };
 
 int main(void) {
@@ -76,6 +80,9 @@ int main(void) {
     struct letter *letter = NULL;
     struct coloured *coloured = NULL;
     struct flagged *flagged = NULL;
+    struct threaded *threaded = NULL;
+    struct tinted *tinted = NULL;
+    struct hued *hued = NULL;
     struct weighed *weighed = NULL;
     struct bits *bits = NULL;
     struct keyed *keyed = NULL;
@@ -89,6 +96,7 @@ int main(void) {
     struct only_left *only_left = NULL;
     struct elsewhere *elsewhere = NULL;
     struct indirect *indirect = NULL;
+    union overlaid *overlaid = NULL;
     struct no_value *no_value = NULL;
     return 0;
 }

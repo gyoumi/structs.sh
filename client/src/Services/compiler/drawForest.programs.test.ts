@@ -331,7 +331,6 @@ describe('drawForest on fixtures/forest_shapes.c', () => {
       Object.values(mixed).filter((entry) => entry.typeName === 'struct list').length,
       `precondition: mixed() has two list nodes on the heap\n${showHeap(mixed)}`
     ).toBe(2);
-    expectAscending(mixed, [5], 'trivially');
     const twig = Object.keys(mixed).find((key) => mixed[key].typeName === 'struct twig')!;
     expect(
       Number(keyOf(mixed, 5)) < Number(twig),

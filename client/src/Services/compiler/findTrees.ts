@@ -33,15 +33,16 @@ const childLinks = (types: DebugType[], struct: Struct) => {
   })[0];
 };
 
+const isFlag = ({ name }: DebugType) => name === '_Bool' || name.startsWith('enum ');
+
 const valueField = (types: DebugType[], struct: Struct) => {
-  const isNumber = (index: number) => ['int', 'float'].includes(resolveType(types, index).kind);
-  const isText = (index: number) => {
-    const type = resolveType(types, index);
-    return type.kind === 'array' && isChar(resolveType(types, type.of));
-  };
+  const typeOf = (field: Struct['fields'][number]) => resolveType(types, field.type);
+  const isNumber = (type: DebugType) => type.kind === 'int' || type.kind === 'float';
+  const isText = (type: DebugType) => type.kind === 'array' && isChar(resolveType(types, type.of));
   const field =
-    struct.fields.find(({ type }) => isNumber(type)) ??
-    struct.fields.find(({ type }) => isText(type));
+    struct.fields.find((each) => isNumber(typeOf(each)) && !isFlag(typeOf(each))) ??
+    struct.fields.find((each) => isText(typeOf(each))) ??
+    struct.fields.find((each) => isFlag(typeOf(each)));
   return field?.name;
 };
 
@@ -52,10 +53,15 @@ const inferTree = (types: DebugType[], struct: Struct): VisualTree | null => {
   return { struct: struct.name, value, ...links };
 };
 
+const isUnion = (struct: Struct) => struct.name.startsWith('union ');
+
 /** The program's structs that are tree nodes, worked out from their fields unless `annotated`. */
-export const findTrees = ({ types }: DebugSection, annotated: VisualTree | null): VisualTree[] =>
-  types.flatMap((type) => {
-    if (type.kind !== 'struct') return [];
+export const findTrees = ({ types }: DebugSection, annotated: VisualTree | null): VisualTree[] => {
+  const found = new Map<string, VisualTree>();
+  types.forEach((type) => {
+    if (type.kind !== 'struct' || isUnion(type) || found.has(type.name)) return;
     const tree = type.name === annotated?.struct ? annotated : inferTree(types, type);
-    return tree === null ? [] : [tree];
+    if (tree !== null) found.set(type.name, tree);
   });
+  return [...found.values()];
+};
