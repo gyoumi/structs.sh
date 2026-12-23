@@ -274,3 +274,51 @@ and remove any temporary action-generator workaround recorded below.
   - **Repro:** it depends on timing, and can happen at any step, not only step 0. A program with more nodes shows it best: write `drawingSource(7521)` (`bombadil/debugger/drawingProgram.ts`) into a file, compile it, step to the end, press the left arrow on the slider and at once drag it from about 40% to step 0. Generated programs did it in 7 of 80 tries. With `bst.c` (its last steps, left arrow, then a drag to step 0 in three moves 10ms apart) one script did it in 13 of 78 tries and another in none of 173. The nodes, arrows and labels are then still in the page seconds later, all at opacity 0 (nodes at scale 0.7). Nothing shows on screen.
   - **Root cause:** not traced further than `AnimatePresence` in `linkedListVisualizer.tsx`: it keeps every leaving part until all have finished leaving, and one whose animation was cut short seems never to finish.
   - **Temporary gate:** `bombadil/debugger/configPage.ts` (`seenGroups`): the drawing is read without its fully see-through parts, as a user sees it. Count them again when fixing B42.
+
+- **B43. Locking after a pan does not go back to the drawing's centre.**
+  - **Found by:** `2c.5` probes on `/debugger`; with the check of a lock after a pan made as strict as any other lock, `viewMatches` fails in 3 of 3 60s `debugger-view` runs (expected the view `-233.3 -337.5 1000 1000`, seen it settle at `-258.2 -380.1 1000 1000`).
+  - **Repro:** unlock the view, drag the drawing, and lock it again with no new step shown since unlocking: the view glides back to a place off the drawing's centre by the drag's first move. Each more round of unlock, drag and lock adds to it (three rounds of a drag of 80px in 2 moves: x -166.7, -236.7, -306.7, -376.7), until another step is shown. With a step shown between unlocking and dragging, locking goes back to the centre.
+  - **Root cause:** `handleDrag` in `svgComponent.tsx` changes `centerCoord` in place (`centerCoord.x -= ...`). Right after unlocking that is the same object as the `centerCoord` prop, which locking goes back to.
+  - **Temporary gate:** `bombadil/debugger/viewWatch.ts`: after a pan the view's home is `shifted` until the next step, and a lock then only checks the view's size (`lockedDifference`). Treat `shifted` like `drawing` when fixing B43.
+
+- **B44. Every wheel event over the drawing logs a console error.** (Minor.)
+  - **Found by:** `2c.5` probes on `/debugger`, also while locked: `Unable to preventDefault inside passive event listener invocation.`. Chrome logs it through its Log domain, not through `console.error`, and Bombadil 0.8 reads only `console` calls, so no run sees it: `debugger-view` runs pass with wheel actions in every one, and no state holds a console error.
+  - **Repro:** turn the mouse wheel over the drawing, or dispatch a `wheel` event on its svg, with the browser's console open.
+  - **Root cause:** `handleWheel` in `svgComponent.tsx` calls `event.preventDefault()`, but React's `onWheel` listener is passive.
+  - **Temporary gate:** none needed, as `noConsoleErrors` does not see it.
+
+- **B45. Arrows and labels can be dragged off their nodes, also while locked.**
+  - **Found by:** `2c.5` probes on `/debugger`; with drags allowed to start anywhere on the drawing, a 60s `debugger-view` run fails (`drawingHoldsTogether`: `edge 0x10290-0x102b0 does not run from one node to another`, after a drag from an arrow while locked; `drawingMatches` and `viewMatches` too).
+  - **Repro:** drag an arrow or a pointer label: it leaves its node and stays there until a step moves it. It moves 1 viewBox unit per px, so it lags behind the pointer. Unlocked, the view does not pan with it.
+  - **Root cause:** `drag` on the `motion.g` in `drawableEdge.tsx` and `drawablePointer.tsx`.
+  - **Temporary gate:** `bombadil/debugger/viewExtractor.ts` (`dragStartsOf`): drags and wheel events start only on the svg itself or on a node. Allow arrows and labels when fixing B45.
+
+- **B46. Zooming or panning just after unlocking can be undone by the glide.**
+  - **Found by:** `2c.5`; the first 60s `debugger-view` run, which unlocked as soon as the view matched, failed `viewMatches` (a drag of -98,30px just after unlocking did not move the view). With the gate removed, 1 of 2 runs fails the same way.
+  - **Repro:** while locked, show a new step (or lock, or load the page) and within 1.25s unlock and zoom or pan: the glide wins, so the label says 105% and the view stays at 100%, or a pan does nothing, until the next zoom or pan. A step starts a glide of 1.25s also when the view does not move, so nothing on screen tells it is running.
+  - **Root cause:** `handlePosSimulation` in `svgComponent.tsx` calls `controls.set` while the `controls.start` of the glide still runs, and the glide's later frames overwrite it.
+  - **Temporary gate:** `bombadil/debugger/viewActions.ts` unlocks only once the view is `still` (`viewExtractor.ts`: locked, and no step, lock, load or move of the drawing or view for 1.5s); it waits for that, at most 4s. Unlock at any time when fixing B46.
+
+- **B47. Scrolling sideways over the unlocked drawing zooms in.** (Minor.)
+  - **Found by:** `2c.5`, reading `svgComponent.tsx`, and a probe: a wheel event of `deltaX` 100 and `deltaY` 0 takes the view from 100% to 105%.
+  - **Repro:** unlock the view and scroll sideways over the drawing (a trackpad's two-finger swipe).
+  - **Root cause:** `handleWheel` counts `deltaY <= 0` as up, so 0 zooms in.
+  - **Temporary gate:** none: Bombadil scrolls only up and down, and `zoomBy` (`viewCustom.ts`) never sends a sideways event. Add one when fixing B47.
+
+- **B48. While panning, the drawing does not follow the pointer.** (Minor.)
+  - **Found by:** `2c.5` probes on `/debugger`: at 1280x800 the drawing moves 0.61px per px of the drag.
+  - **Repro:** unlock the view and drag the drawing: it slides less far than the pointer.
+  - **Root cause:** `handleDrag` in `svgComponent.tsx` moves the view by 175/scale units per px, which does not depend on the pane's size (the viewBox is `2*max(pane,500)*100/scale` wide).
+  - **Temporary gate:** none. `viewWatch.ts` expects 175/scale (`PAN_UNITS`). When fixing B48, expect the larger of the viewBox's width over the svg's width and its height over the svg's height instead.
+
+- **B49. The view's size is measured only once, when the page loads.** (Minor.)
+  - **Found by:** `2c.5` probes on `/debugger`: going from 1280x800 to 1900x1300 keeps a viewBox of 1000x1000, but a reload then gives 1598x1200.
+  - **Repro:** load `/debugger`, make the window bigger or smaller, and show a step: the drawing stays scaled for the old pane until a reload.
+  - **Root cause:** the `useEffect` in `svgComponent.tsx` that reads the svg's size has no dependencies and no resize listener.
+  - **Temporary gate:** the view spec keeps one viewport (no `SetViewport`), and `viewWatch.ts`'s `centredBox` uses the pane read in each state. Resize the window in the view spec when fixing B49.
+
+- **B50. The locked view cuts off long lists.** (Minor.)
+  - **Found by:** `2c.5` probes on `/debugger`.
+  - **Repro:** draw a list of 9 nodes at 1280x800 (pane 489x350, about 1400 units across): the locked view shows only 7 of them, and the first and last are out of sight with nothing to say so. With 8, about half of each outer node is cut off. Unlocking and zooming out shows them all.
+  - **Root cause:** locking always goes to 100% (a viewBox of `2*max(pane,500)`), whatever the drawing's size.
+  - **Temporary gate:** none: nothing checks that the whole drawing is seen. Add a check when fixing B50.
