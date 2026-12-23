@@ -114,21 +114,6 @@ const CASES: Case[] = [
       at(11, '20@0,2 40@1,1 50@2,0', '40→20 50→40'),
     ],
   },
-  {
-    behaviour:
-      'storing what a call returned has no step when the call’s last line is `return node; }`',
-    data: [50, 30],
-    fn: 'tight_insert',
-    args: [40],
-    expected: [
-      at(4, '30@0,1 50[outline]@1,0', '50→30'),
-      at(5, '30@0,1 50[outline]@1,0', '50→30[lit]'),
-      at(4, '30[outline]@0,1 50[outline]@1,0', '50→30[lit]'),
-      at(7, '30[outline]@0,1 50[outline]@1,0', '30→↘[lit] 50→30[lit]'),
-      at(3, '30[outline]@0,1 40[lit]@1,2 50[outline]@2,0', '30→40[lit] 50→30[lit]'),
-      at(8, '30@0,1 40@1,2 50@2,0', '30→40 50→30'),
-    ],
-  },
 ];
 
 describe('treeSteps on other ways of writing C', () => {
@@ -159,6 +144,26 @@ describe('treeSteps on other ways of writing C', () => {
         `Actual:\n${describeSteps(written)}`,
       ].join('\n')
     ).toEqual(inBst.written);
+  });
+
+  it.each([
+    { fn: 'walk_left_with_comments', says: 'comments that say return' },
+    { fn: 'walk_left_printing', says: 'a string that says return' },
+  ])('$fn(): $says don’t make a line return', async ({ fn, says }) => {
+    const data = [50, 30];
+    const walk = async (name: string) =>
+      stepsFor(await sessionWith('odd_ops.c', oddOps, 'insert', data), name);
+    const plain = await walk('walk_left');
+    const { run, written } = await walk(fn);
+    expect(
+      written,
+      [
+        `odd_ops.c ${fn}() on [${data}], walk_left() with ${says}: the same steps`,
+        `Expected (walk_left()):\n${describeSteps(plain.written)}`,
+        `Actual:\n${describeSteps(written)}`,
+        `The run: ${describeRun(run)}`,
+      ].join('\n')
+    ).toEqual(plain.written);
   });
 
   it('note_then_rotate(): a node isn’t picked out to move when its links change only after the call recurses', async () => {

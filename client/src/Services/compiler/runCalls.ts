@@ -22,7 +22,7 @@ export type Stop = {
   call: Call;
   /** The line of the operation's `code`, from 1. */
   line: number;
-  /** That line's text, trimmed. */
+  /** That line's text, trimmed, without comments or what its strings say. */
   text: string;
   step: Step;
   /**
@@ -34,8 +34,6 @@ export type Stop = {
   afterRecursing: boolean;
   /** The call of the operation this line made, if it made one. */
   callee: Call | null;
-  /** The calls that returned while this line ran, innermost first. */
-  returned: Call[];
   /** What this line printed, helpers it called included. */
   output: string;
 };
@@ -43,6 +41,11 @@ export type Stop = {
 export const isOnlyClosingBrace = (text: string) => text === '}';
 export const isBareReturn = (text: string) => /^return\s*;$/.test(text);
 export const startsWithBraceOrElse = (text: string) => /^(}|else\b)/.test(text);
+
+const COMMENT_OR_QUOTED = /\/\/.*|\/\*.*?(?:\*\/|$)|(["'])(?:\\.|(?!\1).)*\1/g;
+
+const codeOnly = (text: string) =>
+  text.replace(COMMENT_OR_QUOTED, (_, quote?: string) => (quote ? quote + quote : ' ')).trim();
 
 const returnsValue = (text: string) => /\breturn\b(?!\s*;)/.test(text);
 
@@ -55,7 +58,7 @@ const codeLines = (operation: VisualOperation) => {
   const bySourceLine = new Map<number, { line: number; text: string }>();
   operation.lines.forEach((source, index) => {
     if (!bySourceLine.has(source)) {
-      bySourceLine.set(source, { line: index + 1, text: (text[index] ?? '').trim() });
+      bySourceLine.set(source, { line: index + 1, text: codeOnly(text[index] ?? '') });
     }
   });
   return bySourceLine;
@@ -75,22 +78,19 @@ export const readCalls = (
   const stops: Stop[] = [];
   const active: Call[] = [];
   const last = steps[steps.length - 1];
-  let running: Omit<Stop, 'after' | 'returned'> | null = null;
+  let running: Omit<Stop, 'after'> | null = null;
 
-  const finishRunning = (after: Step, returned: Call[]) => {
-    if (running !== null) stops.push({ ...running, after, returned });
+  const finishRunning = (after: Step) => {
+    if (running !== null) stops.push({ ...running, after });
     running = null;
   };
 
   const callAt = (step: Step) => {
-    const returned: Call[] = [];
     while ((active.at(-1)?.depth ?? -1) > step.depth) {
-      const call = active.pop()!;
-      call.returnedTo = step;
-      returned.push(call);
+      active.pop()!.returnedTo = step;
     }
     const current = active.at(-1);
-    if (current !== undefined && current.depth === step.depth) return { call: current, returned };
+    if (current !== undefined && current.depth === step.depth) return current;
     const call: Call = {
       node: asKey(step.variables[parameter]?.value),
       depth: step.depth,
@@ -105,7 +105,7 @@ export const readCalls = (
     }
     calls.push(call);
     active.push(call);
-    return { call, returned };
+    return call;
   };
 
   steps.forEach((step) => {
@@ -113,8 +113,8 @@ export const readCalls = (
       if (running !== null) running.output += step.output;
       return;
     }
-    const { call, returned } = callAt(step);
-    finishRunning(step, returned);
+    const call = callAt(step);
+    finishRunning(step);
     const code = lines.get(step.line);
     if (code === undefined || isOnlyClosingBrace(code.text) || isBareReturn(code.text)) return;
     running = {
@@ -128,7 +128,7 @@ export const readCalls = (
       output: step.output,
     };
   });
-  if (last !== undefined) finishRunning(last, [...active].reverse());
+  if (last !== undefined) finishRunning(last);
   stops.forEach((stop) => stop.call.stops.push(stop));
   return { calls, stops };
 };

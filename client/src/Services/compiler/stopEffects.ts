@@ -25,14 +25,7 @@ export type OperationContext = {
 
 type HeapChange = { created: string[]; freed: string[]; links: Link[] };
 
-/**
- * Whether the caller of a call that returned stored what it gave back over the
- * call's node, which rule 7 leaves to the last step.
- */
-const isStoredReturn = (link: Link, old: string | null, returned: Call[]) =>
-  returned.some(({ node, caller }) => caller !== null && caller.node === link.from && node === old);
-
-const heapChange = ({ step, after, returned }: Stop, tree: VisualTree): HeapChange => {
+const heapChange = ({ step, after }: Stop, tree: VisualTree): HeapChange => {
   const change: HeapChange = { created: [], freed: [], links: [] };
   Object.values(step.heap).forEach((entry) => {
     if (!isTreeNode(entry, tree)) return;
@@ -45,7 +38,7 @@ const heapChange = ({ step, after, returned }: Stop, tree: VisualTree): HeapChan
     SIDES.forEach((side) => {
       const old = linkOf(entry, tree, side);
       const link = { from: entry.addr, side, to: linkOf(then, tree, side) };
-      if (link.to !== old && !isStoredReturn(link, old, returned)) change.links.push(link);
+      if (link.to !== old) change.links.push(link);
     });
   });
   Object.values(after.heap).forEach((entry) => {
@@ -99,8 +92,8 @@ const picksToMove = (
   context: OperationContext,
   relinkedLater: (stop: Stop, node: string) => boolean
 ): Effect[] => {
-  const { step, after, callee, returned, call } = stop;
-  if (callee !== null || returned.length > 0) return [];
+  const { step, after, callee, call } = stop;
+  if (callee !== null) return [];
   return Object.entries(after.variables).flatMap(([name, { value }]): Effect[] => {
     const key = asKey(value);
     const given =

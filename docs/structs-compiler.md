@@ -497,6 +497,8 @@ error:
   returns, such as passing the result to a helper that prints.
 - It creates at most one node, and no line frees a node and creates another that
   gets the same address.
+- Its closing `}` is on a line of its own. Every `return` also stops there, so on
+  `return node; }` that would look like a second `return`.
 - Its first line isn't inside a nested block that declares variables, since those
   come before the parameters in a step.
 

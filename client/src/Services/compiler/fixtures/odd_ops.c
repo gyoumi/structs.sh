@@ -3,8 +3,8 @@
 // left side that differ only in taking an argument, a third that carries on
 // after it recurses, one with no stops, an insert by a loop instead of
 // recursion, and ordinary C written another way than bst.c's: returns on the
-// same line as their check or as the closing brace, arguments with other names,
-// helpers that print and free, and children filled right before left.
+// same line as their check, comments and strings that say return, arguments with
+// other names, helpers that print and free, and children filled right before left.
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -181,15 +181,19 @@ void show_all(struct node *node) {
     show_all(node->right);
 }
 
-//@structs op(tight_insert, "Insert, tightly written", value: int)
-struct node *tight_insert(struct node *node, int value) {
-    if (node == NULL)
-        return create_new_node(value);
-    if (value < node->value)
-        node->left = tight_insert(node->left, value);
-    else
-        node->right = tight_insert(node->right, value);
-    return node; }
+//@structs op(walk_left_with_comments, "Walk left, commented")
+void walk_left_with_comments(struct node *node) {
+    if (node == NULL) // return if empty
+        return; /* return to the caller */
+    walk_left_with_comments(node->left);
+}
+
+//@structs op(walk_left_printing, "Walk left, printing return")
+void walk_left_printing(struct node *node) {
+    if (node == NULL && printf("return x") > 0)
+        return;
+    walk_left_printing(node->left);
+}
 
 //@structs op(note_then_rotate, "Look, walk, then rotate left")
 struct node *note_then_rotate(struct node *node) {
