@@ -129,9 +129,9 @@ page is checked against.
   lines. Its text, and the source line each displayed line came from, are in the
   `structs.visual` custom section ([details](#5-instrumenter-extensions-instrumenter)).
 - For arbitrary user C in `/debugger`, `//@structs` annotations are optional.
-  When absent, the schema resolver infers a `VisualTree` from `structs.debug`
-  (a `struct` with two self-pointer fields and at least one scalar value field)
-  and respects any manual override in the Configure panel.
+  Without them, the tree's struct and fields are worked out from
+  `structs.debug` ([details](#10-finding-the-trees-in-any-c-program-step-4b)),
+  and a choice made in the Configure panel wins (step 4c).
 
 ### 2. Build-time compilation for built-in visualisers; runtime for user C
 
@@ -345,9 +345,9 @@ in this order and labelled as the page's narration names them:
     call doesn't count, and the compiled program may have dropped it.
   - Not checked here: that `root` names a real variable, and that an
     operation's function is exported and takes the right parameters.
-    `openSession` checks the function (step 1c). A session keeps the root
-    itself and doesn't need `root`, so step 4 checks that, for programs with a
-    `main`.
+    `openSession` checks the function (step 1c). Nothing needs `root` yet: a
+    session keeps the root itself, and the debugger finds each tree's root from
+    its nodes ([step 4b](#10-finding-the-trees-in-any-c-program-step-4b)).
   - A name starts with a letter or `_`, as in C (checked since step 1c).
   - `readVisualSection(module)` (`visualSection.ts`, next to
     `debugSection.ts`) returns the section, or `null` when there is none.
@@ -723,6 +723,74 @@ to the body, with no stop on the condition. It was like that before.
 The BST page doesn't change. `treeSteps` used to ignore these stops with a rule of its
 own, which isn't needed any more.
 
+### 10. Finding the trees in any C program (step 4b)
+
+Two pure functions in `client/src/Services/compiler/` work out what the debugger will
+draw. Nothing calls them until step 4c, so nothing on the page changes in this step.
+
+**`findTrees(debug, annotated)`** (`findTrees.ts`) takes a program's `DebugSection` and
+the `tree` of its `structs.visual` section (or `null`), and returns a `VisualTree[]`: each
+struct that is a tree node, once, in the order of `debug.types`.
+
+- A struct is a tree node when it has a left link, a right link and a value.
+- A **link** is a field that points to the struct itself, seen through typedefs and
+  qualifiers, so `Tree left;` counts with `typedef struct node *Tree;`.
+- The left and right links are told apart by their names, ignoring case. They're the first
+  two links, in field order, where one name is the other with `left` in place of `right`
+  (`left`/`right`, `leftChild`/`rightChild`, `p_left`/`p_right`), or with a first letter
+  `l` in place of `r` (`l`/`r`, `lchild`/`rchild`). The right link may be declared first.
+- Any other links are ignored, such as `parent`. Two links with other names aren't a tree:
+  `prev` and `next` are a doubly linked list, which the debugger draws as a list today. An
+  annotation can still name them.
+- The **value** is the first field that is a number, seen through typedefs and qualifiers:
+  an integer, `char`, `enum`, `_Bool` or floating-point field. With none, it's the first
+  array of `char`. A struct with neither isn't a tree node. So `int height; int key;`
+  picks `height`, and needs an annotation or a choice in the panel.
+- The annotated struct uses its annotation instead, in the same place in the order.
+  Others are still worked out.
+
+**`drawForest(heap, trees)`** (`drawForest.ts`) takes a step's `heap` and those trees, and
+returns every tree on the heap at that step, laid out:
+
+```ts
+type Forest = {
+  /** By column. */
+  nodes: { key: string; value: Value; column: number; depth: number }[];
+  /** By the parent's column, left before right. */
+  edges: { from: string; side: 'left' | 'right'; to: string }[];
+};
+```
+
+While a program runs, its nodes often aren't one tidy tree: a new node isn't linked yet, a
+rotation leaves a node with two parents for a line, and a bug can make a cycle. Every node
+is drawn at every step, exactly once.
+
+- **Nodes:** every heap entry whose struct is one of `trees`. `value` is the value field as
+  the recording has it. Nodes on the stack aren't drawn, as today.
+- **Edges:** every link to a node of the same struct, including the second link to a shared
+  node, a link back up a cycle and a link to the node itself. NULL, a freed node's address
+  or any other address has no edge.
+- **Roots:** a node that no other node links to. Roots take the nodes they reach, starting
+  with the root that reaches the most, and a node already taken stays where it is. So a new
+  node whose memory still holds an old link doesn't pull part of the tree over to itself.
+  If nodes are left, they're in or below a cycle: the one that reaches the most becomes a
+  root, until none are left. Ties go to the lowest address.
+- **Places in a tree:** columns in order (left subtree, node, right subtree), as on the BST
+  page, and a depth from 0 at the root. A node that can be reached in two ways is placed
+  where a walk from the root, going left before right, first meets it.
+- **Order of trees:** trees of two or more nodes first, then single nodes. Within each, the
+  tree with the lowest address comes first. So a new node appears to the right of the tree,
+  and the tree doesn't move. One empty column separates two trees.
+
+One long branch can have thousands of nodes, so neither function recurses over nodes.
+
+**For step 4c to settle:**
+
+- The debugger shows `??` for a node whose value isn't set yet, and decides that from the
+  value being 0, so a node that holds a real 0 shows `??` too. Fresh memory from `malloc`
+  is 0, so a recording can't tell the two apart.
+- What to draw when a program has both a tree and a linked list.
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST visualiser comes from existing
@@ -740,7 +808,7 @@ shared parts:
 | Node deletion fade-out | `BSTAnimationProducer.freeNode` |
 | Colours, strokes, sizes, timings | `canvasTheme` tokens, `common/settings.ts`, `common/constants.ts`, existing 400 ms / 500 ms durations only |
 | Page chrome & playback | `Stage`, `Transport`, `Operations`, `DataActions`, `ZoomControls`, `CodePanel` unchanged |
-| Debugger pointer labels (checkpoint 4 only, if shown on tree nodes) | **New small part (only if enabled in debugger mode):** pointer tag under a `GraphicalBSTNode`, styled with `canvasTheme.pointer` and `textStyle` — needed only because the BST visualiser has no stack-variable pointer labels today, whereas the debugger shows local variables like `root` / `n`. |
+| Pointer names on tree nodes in the debugger (step 4c) | **New small part, agreed on 23 December 2026:** the names of the variables pointing at a node, such as `root` and `n`, centred above it with no arrow. Several names stack. A name moves to the side away from the edge coming in when it would touch it. It uses the font, size and `pointerLabelColor` of the linked list's `curr` and `prev` labels. The linked list's own marker goes below a node, where a tree has edges to its children |
 
 ## Step-by-step plan
 
@@ -753,7 +821,7 @@ shared parts:
 | **2b** | `BSTStepAnimationProducer`: play the steps | Turns `bstSteps`' steps into the page's own animations, with existing motions only ([details](#7-playing-the-steps-step-2b)). Vitest plays it beside today's page and compares the drawing all through each animation. A side-by-side video |
 | **3** | The BST page on `bst.c` | `GraphicalBST` runs `bst.c` and plays its steps, in place of the hand-written operations ([details](#8-the-bst-page-on-bstc-step-3)). Vitest plays it beside the hand-written BST, and every existing unit and Playwright test passes unweakened. A video of the page beside the AVL tree at the same speed and theme |
 | **4a** | No stop on a branch's closing brace | The debugger no longer stops on `} else {` as it leaves the branch above ([details](#9-no-stop-on-a-branchs-closing-brace-step-4a)). Vitest stepping through every kind of branch and loop, and the GDB comparison of `e2e/programs/bst.c` comes off the known failures |
-| **4b** | Find the tree in any C program | A pure function from a program's types and a step to the trees to draw, with the schema inferred from `structs.debug` when nothing is annotated. Spec to be written |
+| **4b** | Find the trees in any C program | `findTrees` works out which structs are tree nodes when nothing is annotated, and `drawForest` lays out every tree on a step's heap ([details](#10-finding-the-trees-in-any-c-program-step-4b)). Vitest compiling and recording real C, with the nodes at every step of `e2e/programs/bst.c` compared with the GDB recording |
 | **4c** | Draw it in `/debugger` | Run `e2e/programs/bst.c` in `/debugger` and step through it with the shared tree parts, in SVG.js. Playwright e2e and visual checks. Spec to be written |
 
 **Before running C a user wrote in a session** (such as "Edit algorithm"): a loop
