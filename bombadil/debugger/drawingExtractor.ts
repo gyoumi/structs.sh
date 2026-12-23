@@ -9,7 +9,7 @@
 // the page's does.
 import { extract, type State } from '@antithesishq/bombadil/browser';
 import { readShownConfig } from './configPage.ts';
-import { NO_CHECK, checkTransition, checkWords, type Check, type CheckEvent } from './configProgress.ts';
+import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check, type CheckEvent } from './configProgress.ts';
 import { cutValues, overlaps, readTrees, treesDifference } from './drawingGraph.ts';
 import { readDrawnGraph, readNextField } from './drawingPage.ts';
 import { isDrawingSource, type PointerField } from './drawingProgram.ts';
@@ -91,9 +91,6 @@ function wayOf(state: State, max: number): Way | null {
   if (action === 'forward' || action === 'back' || action === 'play') return action;
   return typeof action === 'object' ? 'slider' : null;
 }
-
-const checkEvent = (subject: string | null, differs: boolean, now: number): CheckEvent =>
-  subject === null ? { type: 'gone' } : differs ? { type: 'differed', subject, now } : { type: 'matched', subject };
 
 /** Moves one check on; returns what became of it, for the trace. */
 function followCheck(kind: Obligation, event: CheckEvent): string[] {

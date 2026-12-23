@@ -73,3 +73,50 @@ export function expectCall(name, fn, args, expected, why) {
   assert.deepEqual(actual, expected, `${name}(${frozen.map(show).join(', ')}) should be ${show(expected)} because ${why}; got ${show(actual)}`);
   return actual;
 }
+
+// Array crumbs (3a.2) ------------------------------------------------------------
+/** The replies whose crumb is played by swapping numbers, and the slots each locks, by hand. */
+export const LOCKED_OF = {
+  quicksort: [1, 4, 6],
+  undated: [1, 4, 6],
+  bubble: [1, 4, 6],
+  insertion: [1, 4],
+  avl: [0, 5],
+  'forced-order': [],
+  upset: [0, 1, 5, 9, 11, 12],
+};
+export const ARRAY_NAMES = Object.keys(LOCKED_OF);
+/** Each array reply's starting values, by hand (undated is quicksort's crumb). */
+export const START_OF = {
+  quicksort: [8, 1, 6, 3, 2, 7, 4, 5],
+  undated: [8, 1, 6, 3, 2, 7, 4, 5],
+  bubble: [6, 2, 8, 1, 5, 3, 7, 4],
+  insertion: [5, 3, 8, 1, 7, 2, 6, 4],
+  avl: [5, 1, 3, 8, 6, 7, 2, 4],
+  'forced-order': [3, 6, 9, 1, 2, 5, 4, 7, 8, 10],
+  upset: [3, 2, 13, 6, 14, 1, 8, 10, 5, 12, 11, 7, 4, 9],
+};
+/** Replies that serve no array crumb, and names no reply has. */
+export const NOT_ARRAY_NAMES = ['index-drift', 'slow-index-drift', 'status-404', 'slow-status-500', 'html', 'cut-off', 'nope', 'slow-nope', '', 'Quicksort', '__proto__'];
+
+/** A small seeded random number generator (mulberry32), so a random walk is the same every run. */
+export function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/** `values` with the free slots shuffled by `random`; locked slots stay put. */
+export function shuffledFree(values, locked, random) {
+  const free = values.map((_, i) => i).filter((i) => !locked.includes(i));
+  const out = [...values];
+  for (let k = free.length - 1; k > 0; k -= 1) {
+    const j = Math.floor(random() * (k + 1));
+    [out[free[k]], out[free[j]]] = [out[free[j]], out[free[k]]];
+  }
+  return out;
+}

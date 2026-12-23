@@ -5,13 +5,8 @@
 // Heap order picker is a radio group in the header. Faded elements stay in the
 // DOM at opacity 0, so visibility is read from computed opacity.
 import { extract, type Action } from '@antithesishq/bombadil/browser';
-import {
-  drawingCenter,
-  effectiveOpacity,
-  isShown,
-  siblingTagged,
-  toDrawingMatrix,
-} from './drawingHelpers.ts';
+import { drawingCenter, siblingTagged, toDrawingMatrix } from './drawingHelpers.ts';
+import { effectiveOpacity, isShown } from '../shared/opacity.ts';
 import { isDisabledControl, SELECTORS } from './extractors.ts';
 import type {
   HeapBarState,

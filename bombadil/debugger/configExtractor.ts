@@ -12,7 +12,7 @@ import { ANNOTATE_PROGRAMS, SETTLED_LINE } from './annotatePrograms.ts';
 import { configDifference, optionsDifference, rolesDifference, type ShownConfig } from './configChecks.ts';
 import { drawingDifference, expectedDrawing, wrongLabels, type Expected } from './configDrawing.ts';
 import { areaAt, menusShown, readAreas, readDrawing, readOpenSelect, readShownConfig, type Area, type AreaWhat } from './configPage.ts';
-import { NEW_SESSION, NO_CHECK, checkTransition, checkWords, sessionTransition, workOf, type Check, type CheckEvent, type Session } from './configProgress.ts';
+import { NEW_SESSION, NO_CHECK, checkEvent, checkTransition, checkWords, sessionTransition, workOf, type Check, type CheckEvent, type Session } from './configProgress.ts';
 import { areTypesDefault, FRESH_CONFIG, isFieldChanged, transition, type ConfigEvent, type ConfigWatch } from './configWatch.ts';
 import { compiledSession, readDebugger } from './debuggerExtractor.ts';
 import { clickLabel } from './editorExtractor.ts';
@@ -182,9 +182,6 @@ function follow(state: State, latest: number, line: number | null): { did: strin
   }
   return { did, chose };
 }
-
-const checkEvent = (subject: string | null, differs: boolean, now: number): CheckEvent =>
-  subject === null ? { type: 'gone' } : differs ? { type: 'differed', subject, now } : { type: 'matched', subject };
 
 /** Moves one check on; returns what became of it, for the trace. */
 function followCheck(kind: Obligation, event: CheckEvent): string[] {

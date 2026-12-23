@@ -1,15 +1,10 @@
 // Bombadil extractor for the sorting drawing (GraphicalSorts). Each value is a
 // `rect` bar followed by its `text` label, and the comparison pointers are
 // `polygon` triangles below the labels. Faded elements stay in the DOM at
-// opacity 0, so visibility is read from computed opacity (drawingHelpers.ts).
+// opacity 0, so visibility is read from computed opacity (shared/opacity.ts).
 import { extract } from '@antithesishq/bombadil/browser';
-import {
-  drawingBox,
-  drawingCenter,
-  effectiveOpacity,
-  isShown,
-  siblingTagged,
-} from './drawingHelpers.ts';
+import { drawingBox, drawingCenter, siblingTagged } from './drawingHelpers.ts';
+import { effectiveOpacity, isShown } from '../shared/opacity.ts';
 import { SELECTORS } from './extractors.ts';
 import type {
   SortingBarLabel,

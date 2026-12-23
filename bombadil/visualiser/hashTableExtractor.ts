@@ -2,9 +2,10 @@
 // bucket is a `g[data-hash-slot]` holding its box, key text and index text;
 // the wrap-around arrow is a `g[data-hash-wrap]` and the probe pointer a
 // `polygon[data-hash-pointer]`. Faded elements stay in the DOM at opacity 0,
-// so visibility is read from computed opacity (drawingHelpers.ts).
+// so visibility is read from computed opacity (shared/opacity.ts).
 import { extract } from '@antithesishq/bombadil/browser';
-import { drawingBox, drawingCenter, effectiveOpacity, isShown } from './drawingHelpers.ts';
+import { drawingBox, drawingCenter } from './drawingHelpers.ts';
+import { effectiveOpacity, isShown } from '../shared/opacity.ts';
 import { SELECTORS } from './extractors.ts';
 import type {
   HashBucketState,

@@ -11,12 +11,12 @@ export const HOME_PATH = '/';
 export const LABELS = { tryAgain: 'Try again', goBack: 'Go back', home: 'structs.sh home' } as const;
 const LOADING_TEXT = 'Loading today’s crumb…';
 
-const textOf = (el: Element | null | undefined): string => el?.textContent?.trim() ?? '';
+export const textOf = (el: Element | null | undefined): string => el?.textContent?.trim() ?? '';
 
 type Slot = { value: string; locked: boolean };
 
 /** A slot's value and lock. A lock icon without `disabled`, or `disabled` without the icon, is shown in the value, so it differs. */
-function slotOf(button: HTMLButtonElement): Slot {
+export function slotOf(button: HTMLButtonElement): Slot {
   const icon = button.querySelector('svg') !== null;
   const value = textOf(button);
   return { value: icon === button.disabled ? value : `${value} (disabled ${button.disabled}, lock icon ${icon})`, locked: button.disabled };

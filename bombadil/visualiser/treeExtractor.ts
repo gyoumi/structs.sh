@@ -2,16 +2,10 @@
 // by the binary search and AVL tree visualisers). Each node is a `circle`
 // followed by its value `text`, and each edge a `line` with an arrowhead
 // marker. Faded elements stay in the DOM at opacity 0, so visibility is read
-// from computed opacity (drawingHelpers.ts).
+// from computed opacity (shared/opacity.ts).
 import { extract } from '@antithesishq/bombadil/browser';
-import {
-  drawingBox,
-  drawingCenter,
-  effectiveOpacity,
-  isShown,
-  siblingTagged,
-  toDrawingMatrix,
-} from './drawingHelpers.ts';
+import { drawingBox, drawingCenter, siblingTagged, toDrawingMatrix } from './drawingHelpers.ts';
+import { effectiveOpacity, isShown } from '../shared/opacity.ts';
 import { SELECTORS } from './extractors.ts';
 import type { TreeEdgeState, TreeNodeLabel, TreeNodeState, TreeSnapshot } from './treeChecks.ts';
 

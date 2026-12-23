@@ -11,6 +11,12 @@ export function fingerprintOf(action: Action | null): Record<string, unknown> | 
   return action.Click.fingerprint as unknown as Record<string, unknown>;
 }
 
+/** Where a click landed, in px from the viewport's top left, or null when the action was no click. */
+export function clickPointOf(action: Action | null): { x: number; y: number } | null {
+  if (!action || typeof action !== 'object' || !('Click' in action)) return null;
+  return action.Click.point;
+}
+
 /** A fingerprint's accessible name, else its text, trimmed; null when it has neither. */
 export function fingerprintLabel(fingerprint: object): string | null {
   const fp = fingerprint as Record<string, unknown>;
