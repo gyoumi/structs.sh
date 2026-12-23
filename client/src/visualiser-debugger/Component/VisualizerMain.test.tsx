@@ -8,7 +8,11 @@ import { stubSvgLayout } from '@/test/svgLayout';
 import { ThemeContext } from '../Contexts/ThemeContexts';
 import { useFrontendStateStore } from '../Store/frontendStateStore';
 import { useGlobalStore } from '../Store/globalStateStore';
-import { DataStructureType, type UserAnnotation } from '../Types/annotationType';
+import {
+  type BinaryTreeAnnotation,
+  DataStructureType,
+  type UserAnnotation,
+} from '../Types/annotationType';
 import type { ProgramState } from '../Types/programState';
 import type { DrawnTrees } from './Visualizer/Trees/drawTrees';
 import STATES from './Visualizer/__tests__/recordedStates.json';
@@ -38,15 +42,17 @@ afterAll(() => {
 
 const states = STATES as unknown as Record<string, ProgramState>;
 
+const TNODE_AS_TREE: BinaryTreeAnnotation = {
+  typeName: 'struct tnode',
+  type: DataStructureType.BinaryTree,
+  value: { name: 'key', typeName: 'int', isChar: false },
+  left: { name: 'left', typeName: 'struct tnode *', isChar: false },
+  right: { name: 'right', typeName: 'struct tnode *', isChar: false },
+};
+
 const TREE_AND_LIST: UserAnnotation = {
   typeAnnotation: {
-    'struct tnode': {
-      typeName: 'struct tnode',
-      type: DataStructureType.BinaryTree,
-      value: { name: 'key', typeName: 'int' },
-      left: { name: 'left', typeName: 'struct tnode *' },
-      right: { name: 'right', typeName: 'struct tnode *' },
-    },
+    'struct tnode': TNODE_AS_TREE,
     'struct lnode': {
       typeName: 'struct lnode',
       type: DataStructureType.LinkedList,

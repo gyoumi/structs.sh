@@ -2,7 +2,10 @@
 import '@/test/setup';
 import { describe, expect, it } from 'vitest';
 import { useGlobalStore } from '@/visualiser-debugger/Store/globalStateStore';
-import { DataStructureType } from '@/visualiser-debugger/Types/annotationType';
+import {
+  type BinaryTreeAnnotation,
+  DataStructureType,
+} from '@/visualiser-debugger/Types/annotationType';
 import type { DrawnTrees } from '../Visualizer/Trees/drawTrees';
 import {
   fieldCaptions,
@@ -63,13 +66,14 @@ describe('roles', () => {
 
   it('shows what the store has, not a role of its own', async () => {
     loadProgram();
-    useGlobalStore.getState().updateTypeAnnotation({
+    const pairAsTree: BinaryTreeAnnotation = {
       typeName: 'struct pair',
       type: DataStructureType.BinaryTree,
-      value: { name: 'value', typeName: 'int' },
-      left: { name: 'b', typeName: 'struct pair *' },
-      right: { name: 'a', typeName: 'struct pair *' },
-    });
+      value: { name: 'value', typeName: 'int', isChar: false },
+      left: { name: 'b', typeName: 'struct pair *', isChar: false },
+      right: { name: 'a', typeName: 'struct pair *', isChar: false },
+    };
+    useGlobalStore.getState().updateTypeAnnotation(pairAsTree);
     await renderPanel();
     expect(
       [
