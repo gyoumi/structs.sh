@@ -252,7 +252,7 @@ describe('drawForest on fixtures/forest_shapes.c', () => {
     [
       'cycles',
       'cycle',
-      '1 left → 2, 2 right → 1: no root, so 1, at the lower address, becomes one',
+      '1 left → 2, 2 right → 1: nothing outside leads into the cycle, so its lowest address, 1, is its root',
       at('2@0,1 1@1,0', '2↘1 1↙2'),
     ],
     [
@@ -276,7 +276,7 @@ describe('drawForest on fixtures/forest_shapes.c', () => {
     [
       'two_cycles',
       'cycle-above-cycle',
-      'and 1 right → 3: 1 and 2 reach all four nodes, so 1 is the root, though 3 has the lowest address',
+      'and 1 right → 3: that leads into the cycle 3 ⇄ 4, so it has no root of its own, and 1, the lower address of 1 ⇄ 2, is the only root, though 3 has the lowest address',
       at('2@0,1 1@1,0 4@2,2 3@3,1', '2↘1 1↙2 1↘3 4↘3 3↙4'),
     ],
     [

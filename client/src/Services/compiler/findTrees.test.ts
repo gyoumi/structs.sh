@@ -65,8 +65,28 @@ const TREES: [string, VisualTree][] = [
   ['LeftChild / rightCHILD', tree('struct mixed_case', 'value', 'LeftChild', 'rightCHILD')],
   ['a parent link is ignored', tree('struct parented', 'value', 'left', 'right')],
   [
-    'left, right, lchild, rchild: the first two links that pair up',
+    'left, right, lchild, rchild: two pairs, and left is the left link declared first',
     tree('struct four_links', 'value', 'left', 'right'),
+  ],
+  [
+    'lchild, left, right, rchild: lchild is the left link declared first, though left / right is complete earlier',
+    tree('struct lchild_first', 'value', 'lchild', 'rchild'),
+  ],
+  [
+    'right, lchild, left, rchild: a right link declared before every left, and lchild is the left link declared first',
+    tree('struct right_first', 'value', 'lchild', 'rchild'),
+  ],
+  [
+    'rchild, right, left, lchild: both right links declared first, and left is the left link declared first',
+    tree('struct rights_first', 'value', 'left', 'right'),
+  ],
+  [
+    'left, lchild, rchild, right: left is the left link declared first, though lchild / rchild is complete earlier',
+    tree('struct nested_pairs', 'value', 'left', 'right'),
+  ],
+  [
+    'lchild, left, right: lchild has no rchild, so it isn’t a left link, and left / right is the pair',
+    tree('struct lone_lchild', 'value', 'left', 'right'),
   ],
   [
     'int height before int key: the first number, height',
@@ -85,6 +105,14 @@ const TREES: [string, VisualTree][] = [
   [
     'a long after a char array: a number wins',
     tree('struct number_later', 'count', 'left', 'right'),
+  ],
+  [
+    'no number, a char * and a signed char array: the signed char array',
+    tree('struct signed_name', 'name', 'left', 'right'),
+  ],
+  [
+    'no number, an unsigned char array before a char array: the unsigned char array',
+    tree('struct unsigned_name', 'name', 'left', 'right'),
   ],
 ];
 

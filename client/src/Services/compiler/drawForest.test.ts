@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { drawForest } from './drawForest';
 import {
@@ -6,17 +5,21 @@ import {
   deepFreeze,
   drawingOf,
   checkDrawing,
+  firstDifference,
   forestProblems,
   heapOf,
   NODE,
   showDrawing,
+  type HandNode,
   type Heap,
 } from './__tests__/forestTestKit';
 
 // drawForest on hand-written heaps (docs/structs-compiler.md, section 10), for
 // what's awkward to reach in C: addresses picked so that comparing them as
 // text and as numbers disagree, shapes too big to record, and heaps a test
-// controls exactly. Recorded C programs are in drawForest.programs.test.ts.
+// controls exactly. Which root takes which node, cycles' roots and the order
+// of trees are in drawForest.roots.test.ts, and recorded C programs in
+// drawForest.programs.test.ts.
 // Each heap is [address, value, left, right] with 0 for NULL, and each
 // drawing was worked out by hand from the spec.
 
@@ -123,7 +126,7 @@ describe('drawForest orders trees by address as numbers, not text', () => {
     ]);
     const check = checkDrawing(
       'tree 1(left 2) at 0x10000, unlinked 3 at 0x9000',
-      'trees of two or more nodes first',
+      'trees that took two or more nodes first',
       heap,
       { nodes: '2@0,1 1@1,0 3@3,0', edges: '1↙2' }
     );
@@ -152,7 +155,7 @@ describe('drawForest orders trees by address as numbers, not text', () => {
     ]);
     const check = checkDrawing(
       '1 at 0x10000 left → 2, 2 at 0x9000 right → 1',
-      'both reach two nodes, so 2 at 0x9000 is the root and the link back up is still an edge',
+      'nothing outside the cycle leads into it, so its lowest address, 2 at 0x9000, is its root, and the link back up is still an edge',
       heap,
       { nodes: '2@0,0 1@1,1', edges: '2↘1 1↙2' }
     );
@@ -220,14 +223,6 @@ describe('drawForest on a long branch', () => {
       })
     );
 
-  /** The first place `actual` differs from `expected`, or null. */
-  const firstDifference = <T>(actual: T[], expected: (i: number) => T) => {
-    const i = actual.findIndex((item, j) => !isDeepStrictEqual(item, expected(j)));
-    return i < 0
-      ? null
-      : `item ${i} is ${JSON.stringify(actual[i])}, expected ${JSON.stringify(expected(i))}`;
-  };
-
   it.each(['left', 'right'] as const)(
     'a %s-only branch of 20,000 nodes is drawn without overflowing the stack, in under 2 s',
     (side) => {
@@ -258,6 +253,65 @@ describe('drawForest on a long branch', () => {
       expect(took, `${input}: drawing took ${Math.round(took)} ms`).toBeLessThan(TIME_LIMIT_MS);
     }
   );
+});
+
+describe('drawForest on 20,000 nodes in a cycle or apart', () => {
+  const COUNT = 20_000;
+  // Work done for every node once per root or per tree takes far longer.
+  const TIME_LIMIT_MS = 2_000;
+  const at = (i: number) => address(0x10000 + 16 * i);
+
+  const timed = (nodes: HandNode[]) => {
+    const heap = heapOf(nodes);
+    const started = performance.now();
+    const forest = drawForest(heap, [NODE]);
+    return { forest, took: performance.now() - started };
+  };
+
+  it('a cycle of 20,000 nodes is rooted at its lowest address, in under 2 s', () => {
+    const input = 'nodes 0..19999 at 0x10000 + 16i, each right → the next, and 19999 right → 0';
+    const { forest, took } = timed(
+      Array.from({ length: COUNT }, (_, i) => [
+        0x10000 + 16 * i,
+        i,
+        0,
+        0x10000 + 16 * ((i + 1) % COUNT),
+      ])
+    );
+    expect(forest.nodes.length, `${input}: every node drawn`).toBe(COUNT);
+    expect(
+      firstDifference(forest.nodes, (i) => ({ key: at(i), value: i, column: i, depth: i })),
+      `${input}: nothing outside leads into the cycle, so 0, its lowest address, is the root, and node i is at column i, depth i`
+    ).toBeNull();
+    expect(forest.edges.length, `${input}: an edge for every link`).toBe(COUNT);
+    expect(
+      firstDifference(forest.edges, (i) => ({
+        from: at(i),
+        side: 'right',
+        to: at((i + 1) % COUNT),
+      })),
+      `${input}: edges by the parent’s column, the link back up to 0 last`
+    ).toBeNull();
+    expect(took, `${input}: drawing took ${Math.round(took)} ms`).toBeLessThan(TIME_LIMIT_MS);
+  });
+
+  it('20,000 single nodes are drawn by address, in under 2 s', () => {
+    const input =
+      'unlinked nodes 0..19999 at 0x10000 + 16i, put on the heap in the order 7919i mod 20000';
+    const { forest, took } = timed(
+      Array.from({ length: COUNT }, (_, j) => {
+        const i = (7919 * j) % COUNT;
+        return [0x10000 + 16 * i, i, 0, 0];
+      })
+    );
+    expect(forest.nodes.length, `${input}: every node drawn`).toBe(COUNT);
+    expect(
+      firstDifference(forest.nodes, (i) => ({ key: at(i), value: i, column: 2 * i, depth: 0 })),
+      `${input}: by address, node i at column 2i, an empty column between each`
+    ).toBeNull();
+    expect(forest.edges, `${input}: no edges`).toEqual([]);
+    expect(took, `${input}: drawing took ${Math.round(took)} ms`).toBeLessThan(TIME_LIMIT_MS);
+  });
 });
 
 describe('drawForest leaves its input alone', () => {

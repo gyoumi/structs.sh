@@ -27,6 +27,11 @@ struct shouty { int value; struct shouty *LEFT; struct shouty *Right; };
 struct mixed_case { int value; struct mixed_case *LeftChild; struct mixed_case *rightCHILD; };
 struct parented { int value; struct parented *parent; struct parented *left; struct parented *right; };
 struct four_links { int value; struct four_links *left, *right, *lchild, *rchild; };
+struct lchild_first { int value; struct lchild_first *lchild, *left, *right, *rchild; };
+struct right_first { int value; struct right_first *right, *lchild, *left, *rchild; };
+struct rights_first { int value; struct rights_first *rchild, *right, *left, *lchild; };
+struct nested_pairs { int value; struct nested_pairs *left, *lchild, *rchild, *right; };
+struct lone_lchild { int value; struct lone_lchild *lchild, *left, *right; };
 struct heights { int height; int key; struct heights *left; struct heights *right; };
 struct letter { struct letter *left; char letter; struct letter *right; };
 struct coloured { struct coloured *left, *right; enum colour colour; int value; };
@@ -36,6 +41,8 @@ struct bits { unsigned tag : 4; unsigned more : 4; struct bits *left, *right; in
 struct keyed { const Key key; struct keyed *left, *right; };
 struct named { struct named *left, *right; char *label; char name[8]; char other[4]; };
 struct number_later { char name[8]; struct number_later *left, *right; long count; };
+struct signed_name { struct signed_name *left, *right; char *label; signed char name[8]; };
+struct unsigned_name { struct unsigned_name *left, *right; unsigned char name[4]; char other[4]; };
 
 // Not tree nodes.
 struct dlist { int value; struct dlist *prev; struct dlist *next; };
@@ -60,6 +67,11 @@ int main(void) {
     struct mixed_case *mixed_case = NULL;
     struct parented *parented = NULL;
     struct four_links *four_links = NULL;
+    struct lchild_first *lchild_first = NULL;
+    struct right_first *right_first = NULL;
+    struct rights_first *rights_first = NULL;
+    struct nested_pairs *nested_pairs = NULL;
+    struct lone_lchild *lone_lchild = NULL;
     struct heights *heights = NULL;
     struct letter *letter = NULL;
     struct coloured *coloured = NULL;
@@ -69,6 +81,8 @@ int main(void) {
     struct keyed *keyed = NULL;
     struct named *named = NULL;
     struct number_later *number_later = NULL;
+    struct signed_name *signed_name = NULL;
+    struct unsigned_name *unsigned_name = NULL;
     struct dlist *dlist = NULL;
     struct slist *slist = NULL;
     struct pair *pair = NULL;

@@ -177,6 +177,14 @@ export const checkDrawing = (
   };
 };
 
+/** The first place `actual` differs from `expected`, or null. */
+export const firstDifference = <T>(actual: T[], expected: (i: number) => T) => {
+  const i = actual.findIndex((item, j) => !isDeepStrictEqual(item, expected(j)));
+  return i < 0
+    ? null
+    : `item ${i} is ${JSON.stringify(actual[i])}, expected ${JSON.stringify(expected(i))}`;
+};
+
 /** Freezes an object and everything in it, so any change to it throws. */
 export const deepFreeze = <T>(value: T): T => {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
