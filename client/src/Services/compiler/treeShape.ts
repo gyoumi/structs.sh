@@ -5,11 +5,17 @@ export type Side = 'left' | 'right';
 
 export const SIDES: readonly Side[] = ['left', 'right'];
 
-/** A tree node read from the heap. A link is the key it points at, or null for NULL. */
-export type TreeNode = { key: string; value: number; left: string | null; right: string | null };
+/** The key each link points at, or null for NULL. */
+export type Links = Record<Side, string | null>;
+
+/** A tree node read from the heap. */
+export type TreeNode = Links & { key: string; value: number };
 
 /** The nodes reached from a root, by key. */
 export type TreeShape = { root: string | null; nodes: Map<string, TreeNode> };
+
+/** A tree's links, whatever else its nodes hold. */
+type LinkedTree = { root: string | null; nodes: ReadonlyMap<string, Links> };
 
 export type Place = { column: number; depth: number };
 
@@ -57,13 +63,13 @@ export const readTree = (
   return { root: root !== null && nodes.has(root) ? root : null, nodes };
 };
 
-export const childOf = (shape: TreeShape, key: string, side: Side) => {
+export const childOf = (shape: LinkedTree, key: string, side: Side) => {
   const child = shape.nodes.get(key)?.[side] ?? null;
   return child !== null && shape.nodes.has(child) ? child : null;
 };
 
 /** Each node's place in the in-order row and its depth from the root. */
-export const layOut = (shape: TreeShape): Map<string, Place> => {
+export const layOut = (shape: LinkedTree): Map<string, Place> => {
   const places = new Map<string, Place>();
   const path: { key: string; depth: number }[] = [];
   const onPath = new Set<string>();

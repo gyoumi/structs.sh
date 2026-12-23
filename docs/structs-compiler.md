@@ -735,10 +735,11 @@ struct that is a tree node, once, in the order of `debug.types`.
 - A struct is a tree node when it has a left link, a right link and a value.
 - A **link** is a field that points to the struct itself, seen through typedefs and
   qualifiers, so `Tree left;` counts with `typedef struct node *Tree;`.
-- The left and right links are told apart by their names, ignoring case. They're the first
-  two links, in field order, where one name is the other with `left` in place of `right`
-  (`left`/`right`, `leftChild`/`rightChild`, `p_left`/`p_right`), or with a first letter
-  `l` in place of `r` (`l`/`r`, `lchild`/`rchild`). The right link may be declared first.
+- The left and right links are told apart by their names, ignoring case. A left link's
+  name becomes the right link's when `left` in it is replaced with `right`
+  (`left`/`right`, `leftChild`/`rightChild`, `p_left`/`p_right`), or its first letter `l`
+  with `r` (`l`/`r`, `lchild`/`rchild`). With several pairs, it's the one whose left link
+  is declared first. The right link may be declared before its left.
 - Any other links are ignored, such as `parent`. Two links with other names aren't a tree:
   `prev` and `next` are a doubly linked list, which the debugger draws as a list today. An
   annotation can still name them.
@@ -770,17 +771,18 @@ is drawn at every step, exactly once.
 - **Edges:** every link to a node of the same struct, including the second link to a shared
   node, a link back up a cycle and a link to the node itself. NULL, a freed node's address
   or any other address has no edge.
-- **Roots:** a node that no other node links to. Roots take the nodes they reach, starting
-  with the root that reaches the most, and a node already taken stays where it is. So a new
-  node whose memory still holds an old link doesn't pull part of the tree over to itself.
-  If nodes are left, they're in or below a cycle: the one that reaches the most becomes a
-  root, until none are left. Ties go to the lowest address.
+- **Roots:** a node that no other node links to. A cycle that nothing outside it leads into
+  has no such node, so its root is its node with the lowest address.
+- **Trees:** each root takes the nodes it reaches, starting with the root that reaches the
+  most (counted before any are taken), then the lowest address. A node already taken stays
+  where it is. So a new node whose memory still holds an old link doesn't pull part of the
+  tree over to itself.
 - **Places in a tree:** columns in order (left subtree, node, right subtree), as on the BST
   page, and a depth from 0 at the root. A node that can be reached in two ways is placed
   where a walk from the root, going left before right, first meets it.
-- **Order of trees:** trees of two or more nodes first, then single nodes. Within each, the
-  tree with the lowest address comes first. So a new node appears to the right of the tree,
-  and the tree doesn't move. One empty column separates two trees.
+- **Order of trees:** trees that took two or more nodes first, then single nodes. Within
+  each, the tree holding the node with the lowest address comes first. So a new node appears
+  to the right of the tree, and the tree doesn't move. One empty column separates two trees.
 
 One long branch can have thousands of nodes, so neither function recurses over nodes.
 
