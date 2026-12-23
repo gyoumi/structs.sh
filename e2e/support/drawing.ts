@@ -6,18 +6,53 @@ export type PointerLabel = { name: string; node: string | null };
 /** One step's drawing: the highlighted line, every label, and the labels that are node values. */
 export type DrawnStep = { line: number | null; labels: string[]; nodes: string[] };
 
+/** A tree as drawn: its nodes with their centres on screen, its edges, and the names on its nodes. */
+export type DrawnTree = {
+  nodes: { label: string; x: number; y: number }[];
+  /** "from→to" by the nodes' labels, sorted. */
+  edges: string[];
+  /** Edges drawn with no arrowhead, or whose arrowhead isn't in the page, as "from→to". */
+  withoutArrowheads: string[];
+  names: PointerLabel[];
+  /** Each of the tree's names with its centre on screen, sorted by name. */
+  namePlaces: { name: string; x: number; y: number }[];
+};
+
+/** The colours a tree is drawn in, as #RRGGBB. */
+export type TreeColours = { nodeFill: string; nodeStroke: string; label: string; edge: string; arrowhead: string; name: string };
+
 type LabelWithOpacity = { text: string; opacity: number };
-type LabelWithPlace = LabelWithOpacity & { x: number; y: number };
+/** `tree` is whether it's in the tree layer; `width` is its box's, on screen. */
+type LabelWithPlace = LabelWithOpacity & { x: number; y: number; width: number; tree: boolean };
+type TreeLine = { x1: number; y1: number; x2: number; y2: number; opacity: number; arrowhead: boolean };
+type CanvasRead = { labels: LabelWithPlace[]; lines: TreeLine[]; pxPerUnit: number | null };
 
 /** How far apart, in pixels, two label centres can be and still count as one column. */
 const SAME_COLUMN_PX = 4;
 
 /**
- * The labels that are node values: a number, or "??" for a node whose value
- * isn't set yet. The others are pointer names ("list", "head, n").
+ * The labels that are node values: a number, "??" for a node whose value
+ * isn't set yet, or a char as C writes it ('a', '\n', '\''). The others are
+ * pointer names ("list", "head, n").
  */
 export const nodeValues = (labels: string[]): string[] =>
-  labels.filter((label) => /^(-?\d+|\?\?)$/.test(label));
+  labels.filter((label) => /^(-?\d+|\?\?|'([^'\\]|\\.)')$/.test(label));
+
+/**
+ * The tree layer (docs/structs-compiler.md, section 11): a <g> right inside the
+ * visualiser's <svg>, scaled by 2, whose first child is a <defs>. Its nodes and
+ * edges are svg.js shapes, and a tree's names sit above their node.
+ */
+const IN_TREE_LAYER = `(el) => {
+  for (let at = el.parentElement; at; at = at.parentElement) {
+    if (at.tagName.toLowerCase() !== 'g' || at.parentElement?.tagName.toLowerCase() !== 'svg') continue;
+    if (at.firstElementChild?.tagName.toLowerCase() !== 'defs') continue;
+    const matrix = at.transform?.baseVal?.consolidate()?.matrix;
+    const css = getComputedStyle(at).transform;
+    if ((matrix && matrix.a === 2 && matrix.d === 2) || /^matrix\\(2, 0, 0, 2,/.test(css)) return true;
+  }
+  return false;
+}`;
 
 /**
  * Reads what the visual debugger's visualiser has drawn. DebuggerPage uses it;
@@ -45,22 +80,129 @@ export class Drawing {
 
   /**
    * The pointer names drawn once the drawing has stopped moving, each with
-   * the node it points at, sorted by name. The visualiser draws a pointer as
-   * an arrow below its node with the name under it, so a name belongs to the
-   * nearest node above it in its column. Labels whose centres are within
-   * SAME_COLUMN_PX share a column: one digit's box can sit a pixel off
-   * another's. Names stacked for one node ("head," over "n") each count,
-   * without the comma.
+   * the node it points at, sorted by name.
+   *
+   * A list draws a pointer as an arrow below its node with the name under it,
+   * so a list's name belongs to the nearest list node above it in its column.
+   * Labels whose centres are within SAME_COLUMN_PX share a column: one digit's
+   * box can sit a pixel off another's. Names stacked for one node ("head,"
+   * over "n") each count, without the comma.
+   *
+   * A tree draws its names above its node, stacked and centred on one line,
+   * and moves a stack sideways off the edge coming in, until its widest name
+   * reaches 18 of the tree's units past the node's centre (section 11). So
+   * a tree's names with the same centre are one stack, and the stack belongs
+   * to the nearest tree node below it whose centre is within that reach.
    */
   async settledPointerLabels(stableMs = 500, timeoutMs = 10_000): Promise<PointerLabel[]> {
-    const settled = await this.settled(() => this.labelsWithPlace(), stableMs, timeoutMs, 'moving', '');
-    const visible = settled.filter(({ opacity }) => opacity >= 0.5);
+    const read = await this.settled(() => this.readCanvas(), stableMs, timeoutMs, 'moving', '');
+    return Drawing.namesOf(read);
+  }
+
+  /** The tree layer's nodes, edges and names once the drawing has stopped moving. */
+  async settledTree(stableMs = 500, timeoutMs = 10_000): Promise<DrawnTree> {
+    const read = await this.settled(() => this.readCanvas(), stableMs, timeoutMs, 'moving', '');
+    const nodes = read.labels.filter((label) => label.tree && label.opacity >= 0.5 && nodeValues([label.text]).length === 1);
+    const nearest = (x: number, y: number) =>
+      [...nodes].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]?.text ?? '(no node)';
+    const edges = read.lines
+      .filter(({ opacity, x1, y1, x2, y2 }) => opacity >= 0.5 && Math.hypot(x2 - x1, y2 - y1) >= 1)
+      .map((line) => ({ edge: `${nearest(line.x1, line.y1)}→${nearest(line.x2, line.y2)}`, arrowhead: line.arrowhead }));
+    return {
+      nodes: nodes.map(({ text, x, y }) => ({ label: text, x, y })).sort((a, b) => a.x - b.x || a.y - b.y),
+      edges: edges.map(({ edge }) => edge).sort(),
+      withoutArrowheads: edges.filter(({ arrowhead }) => !arrowhead).map(({ edge }) => edge).sort(),
+      names: Drawing.namesOf(read).filter(({ name }) =>
+        read.labels.some((label) => label.tree && label.text.replace(/,$/, '') === name),
+      ),
+      namePlaces: read.labels
+        .filter((label) => label.tree && label.opacity >= 0.5 && nodeValues([label.text]).length === 0)
+        .filter(({ text }) => text.trim() !== '')
+        .map(({ text, x, y }) => ({ name: text, x, y }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    };
+  }
+
+  /** The list's node values with their centres on screen, once settled: node values outside the tree layer. */
+  async settledListNodes(stableMs = 500, timeoutMs = 10_000): Promise<{ label: string; x: number; y: number }[]> {
+    const read = await this.settled(() => this.readCanvas(), stableMs, timeoutMs, 'moving', '');
+    return read.labels
+      .filter((label) => !label.tree && label.opacity >= 0.5 && nodeValues([label.text]).length === 1)
+      .map(({ text, x, y }) => ({ label: text, x, y }))
+      .sort((a, b) => a.x - b.x || a.y - b.y);
+  }
+
+  /** The colours of the tree layer's first visible node, label, edge, arrowhead and name, as #RRGGBB. */
+  async treeColours(): Promise<TreeColours> {
+    return this.visualiser.locator('svg').first().evaluate((svg, inTreeLayerSource) => {
+      const inTreeLayer = new Function(`return ${inTreeLayerSource}`)() as (el: Element) => boolean;
+      const hex = (rgb: string) => {
+        if (/^#[0-9a-f]{6}$/i.test(rgb.trim())) return rgb.trim().toUpperCase();
+        const parts = rgb.match(/\d+(\.\d+)?/g)?.slice(0, 3).map(Number) ?? [];
+        return parts.length === 3 ? `#${parts.map((n) => Math.round(n).toString(16).padStart(2, '0')).join('').toUpperCase()}` : `(${rgb})`;
+      };
+      const shown = (el: Element) => Number(getComputedStyle(el).opacity) > 0.5 && !el.closest('defs');
+      const first = (tag: string, pick: (el: Element) => boolean = () => true) =>
+        [...svg.querySelectorAll(tag)].find((el) => inTreeLayer(el) && shown(el) && pick(el));
+      const values = /^(-?\d+|\?\?|'([^'\\]|\\.)')$/;
+      const circle = first('circle');
+      const label = first('text', (el) => values.test(el.textContent ?? ''));
+      const name = first('text', (el) => !values.test(el.textContent ?? '') && (el.textContent ?? '').trim() !== '');
+      const line = first('line');
+      const id = /url\(["']?#([^"')]+)/.exec(line?.getAttribute('marker-end') ?? '')?.[1];
+      const marker = id ? document.getElementById(id) : null;
+      const style = (el: Element | null | undefined, property: 'fill' | 'stroke') => (el ? hex(getComputedStyle(el)[property]) : '(none drawn)');
+      return {
+        nodeFill: style(circle, 'fill'),
+        nodeStroke: style(circle, 'stroke'),
+        label: style(label, 'fill'),
+        edge: style(line, 'stroke'),
+        arrowhead: marker ? hex(marker.getAttribute('fill') ?? getComputedStyle(marker).fill) : '(none drawn)',
+        name: style(name, 'fill'),
+      };
+    }, IN_TREE_LAYER);
+  }
+
+  /** The font families the tree layer's texts are drawn in, and whether a face of each is loaded. */
+  async treeFonts(): Promise<{ family: string; loaded: boolean }[]> {
+    return this.visualiser.locator('svg').first().evaluate((svg, inTreeLayerSource) => {
+      const inTreeLayer = new Function(`return ${inTreeLayerSource}`)() as (el: Element) => boolean;
+      const families = new Set(
+        [...svg.querySelectorAll('text')]
+          .filter(inTreeLayer)
+          .map((el) => getComputedStyle(el).fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '')),
+      );
+      const faces = [...(document.fonts as unknown as Iterable<FontFace>)];
+      return [...families].sort().map((family) => ({
+        family,
+        loaded: faces.some((face) => face.family.replace(/^["']|["']$/g, '') === family && face.status === 'loaded'),
+      }));
+    }, IN_TREE_LAYER);
+  }
+
+  /** Names from a read of the canvas, each with its node (see settledPointerLabels). */
+  private static namesOf(read: CanvasRead): PointerLabel[] {
+    const visible = read.labels.filter(({ opacity }) => opacity >= 0.5);
     const isNode = (text: string) => nodeValues([text]).length === 1;
-    const nodes = visible.filter(({ text }) => isNode(text));
-    return visible
-      .filter(({ text }) => !isNode(text) && text.trim() !== '')
+    const listNodes = visible.filter(({ text, tree }) => isNode(text) && !tree);
+    const treeNodes = visible.filter(({ text, tree }) => isNode(text) && tree);
+    const unit = read.pxPerUnit ?? 1;
+    const names = visible.filter(({ text }) => !isNode(text) && text.trim() !== '');
+    const stackOf = (label: LabelWithPlace) =>
+      names.filter((other) => other.tree && Math.abs(other.x - label.x) <= SAME_COLUMN_PX);
+    return names
       .map((label) => {
-        const above = nodes.filter((node) => node.y < label.y);
+        if (label.tree) {
+          const stack = stackOf(label);
+          const widest = Math.max(...stack.map(({ width }) => width));
+          const lowest = Math.max(...stack.map(({ y }) => y));
+          const reach = Math.max(0, widest / 2 - 18 * unit) + SAME_COLUMN_PX;
+          const owner = treeNodes
+            .filter((node) => node.y > lowest && Math.abs(node.x - label.x) <= reach)
+            .sort((a, b) => a.y - b.y)[0];
+          return { name: label.text.replace(/,$/, ''), node: owner?.text ?? null };
+        }
+        const above = listNodes.filter((node) => node.y < label.y);
         const nearestX = Math.min(...above.map((node) => Math.abs(node.x - label.x)));
         const owner = above
           .filter((node) => Math.abs(node.x - label.x) <= nearestX + SAME_COLUMN_PX)
@@ -117,23 +259,52 @@ export class Drawing {
     );
   }
 
-  /** Each label with its opacity (as in labelsWithOpacity) and the centre of its box on screen, rounded to 1px. */
-  private async labelsWithPlace(): Promise<LabelWithPlace[]> {
-    return this.visualiser.locator('svg text').evaluateAll((labels) =>
-      labels.map((label) => {
+  /**
+   * Each label with its opacity (as in labelsWithOpacity), the centre and
+   * width of its box on screen rounded to 1px, and whether it's in the tree
+   * layer; the tree layer's lines with their ends on screen; and how many
+   * pixels one of the tree's units is (a node's circle is 50 across).
+   */
+  private async readCanvas(): Promise<CanvasRead> {
+    return this.visualiser.evaluate((box, inTreeLayerSource) => {
+      const inTreeLayer = new Function(`return ${inTreeLayerSource}`)() as (el: Element) => boolean;
+      const opacityOf = (el: Element) => {
         let opacity = 1;
-        for (let el: Element | null = label; el; el = el.parentElement) {
-          const style = getComputedStyle(el);
+        for (let at: Element | null = el; at; at = at.parentElement) {
+          const style = getComputedStyle(at);
           opacity *= style.display === 'none' || style.visibility === 'hidden' ? 0 : Number(style.opacity);
         }
-        const box = label.getBoundingClientRect();
+        return Math.round(opacity * 100) / 100;
+      };
+      const labels = [...box.querySelectorAll('svg text')].map((label) => {
+        const rect = label.getBoundingClientRect();
         return {
           text: label.textContent ?? '',
-          opacity: Math.round(opacity * 100) / 100,
-          x: Math.round(box.x + box.width / 2),
-          y: Math.round(box.y + box.height / 2),
+          opacity: opacityOf(label),
+          x: Math.round(rect.x + rect.width / 2),
+          y: Math.round(rect.y + rect.height / 2),
+          width: Math.round(rect.width),
+          tree: inTreeLayer(label),
         };
-      }),
-    );
+      });
+      const lines = [...box.querySelectorAll('svg line')]
+        .filter((line) => inTreeLayer(line) && !line.closest('defs'))
+        .map((line) => {
+          const svgLine = line as SVGLineElement;
+          const matrix = svgLine.getScreenCTM();
+          const at = (x: number, y: number) => {
+            const point = new DOMPoint(x, y).matrixTransform(matrix ?? undefined);
+            return [Math.round(point.x), Math.round(point.y)];
+          };
+          const [x1, y1] = at(svgLine.x1.baseVal.value, svgLine.y1.baseVal.value);
+          const [x2, y2] = at(svgLine.x2.baseVal.value, svgLine.y2.baseVal.value);
+          const id = /url\(["']?#([^"')]+)/.exec(line.getAttribute('marker-end') ?? '')?.[1];
+          const marker = id ? document.getElementById(id) : null;
+          return { x1, y1, x2, y2, opacity: opacityOf(line), arrowhead: marker !== null && marker.querySelector('path') !== null };
+        });
+      const circle = [...box.querySelectorAll('svg circle')].find((el) => inTreeLayer(el) && opacityOf(el) >= 0.5);
+      const pxPerUnit = circle ? Math.round((circle.getBoundingClientRect().width / 50) * 1000) / 1000 : null;
+      return { labels, lines, pxPerUnit };
+    }, IN_TREE_LAYER);
   }
 }

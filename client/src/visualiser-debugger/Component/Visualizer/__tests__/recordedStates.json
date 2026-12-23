@@ -1,0 +1,270 @@
+{
+  "tree_and_list.c:37": {
+    "location": {
+      "fileName": "tree_and_list.c",
+      "lineText": "    struct lnode *list = NULL; // line 37: the tree is built, no list yet",
+      "lineNumber": 37,
+      "function": "main"
+    },
+    "variables": {
+      "root": {
+        "addr": "0xfff8",
+        "typeName": "struct tnode *",
+        "value": "0x10280"
+      },
+      "list": {
+        "addr": "0xfff4",
+        "typeName": "struct lnode *",
+        "value": "0xaaaaaaaa"
+      },
+      "done": {
+        "addr": "0xfff0",
+        "typeName": "int",
+        "value": -1431655766
+      }
+    },
+    "heap": {
+      "0x10280": {
+        "addr": "0x10280",
+        "typeName": "struct tnode",
+        "value": {
+          "key": {
+            "typeName": "int",
+            "value": 20
+          },
+          "left": {
+            "typeName": "struct tnode *",
+            "value": "0x10290"
+          },
+          "right": {
+            "typeName": "struct tnode *",
+            "value": "0x102a0"
+          }
+        }
+      },
+      "0x102a0": {
+        "addr": "0x102a0",
+        "typeName": "struct tnode",
+        "value": {
+          "key": {
+            "typeName": "int",
+            "value": 30
+          },
+          "left": {
+            "typeName": "struct tnode *",
+            "value": "0x0"
+          },
+          "right": {
+            "typeName": "struct tnode *",
+            "value": "0x0"
+          }
+        }
+      },
+      "0x10290": {
+        "addr": "0x10290",
+        "typeName": "struct tnode",
+        "value": {
+          "key": {
+            "typeName": "int",
+            "value": 10
+          },
+          "left": {
+            "typeName": "struct tnode *",
+            "value": "0x0"
+          },
+          "right": {
+            "typeName": "struct tnode *",
+            "value": "0x0"
+          }
+        }
+      }
+    }
+  },
+  "tree_and_list.c:41": {
+    "location": {
+      "fileName": "tree_and_list.c",
+      "lineText": "    int done = 1; // line 41: the tree, and the list 1 -> 2 -> 3",
+      "lineNumber": 41,
+      "function": "main"
+    },
+    "variables": {
+      "root": {
+        "addr": "0xfff8",
+        "typeName": "struct tnode *",
+        "value": "0x10280"
+      },
+      "list": {
+        "addr": "0xfff4",
+        "typeName": "struct lnode *",
+        "value": "0x102d0"
+      },
+      "done": {
+        "addr": "0xfff0",
+        "typeName": "int",
+        "value": -1431655766
+      }
+    },
+    "heap": {
+      "0x102d0": {
+        "addr": "0x102d0",
+        "typeName": "struct lnode",
+        "value": {
+          "value": {
+            "typeName": "int",
+            "value": 1
+          },
+          "next": {
+            "typeName": "struct lnode *",
+            "value": "0x102c0"
+          }
+        }
+      },
+      "0x102c0": {
+        "addr": "0x102c0",
+        "typeName": "struct lnode",
+        "value": {
+          "value": {
+            "typeName": "int",
+            "value": 2
+          },
+          "next": {
+            "typeName": "struct lnode *",
+            "value": "0x102b0"
+          }
+        }
+      },
+      "0x102b0": {
+        "addr": "0x102b0",
+        "typeName": "struct lnode",
+        "value": {
+          "value": {
+            "typeName": "int",
+            "value": 3
+          },
+          "next": {
+            "typeName": "struct lnode *",
+            "value": "0x0"
+          }
+        }
+      },
+      "0x10280": {
+        "addr": "0x10280",
+        "typeName": "struct tnode",
+        "value": {
+          "key": {
+            "typeName": "int",
+            "value": 20
+          },
+          "left": {
+            "typeName": "struct tnode *",
+            "value": "0x10290"
+          },
+          "right": {
+            "typeName": "struct tnode *",
+            "value": "0x102a0"
+          }
+        }
+      },
+      "0x102a0": {
+        "addr": "0x102a0",
+        "typeName": "struct tnode",
+        "value": {
+          "key": {
+            "typeName": "int",
+            "value": 30
+          },
+          "left": {
+            "typeName": "struct tnode *",
+            "value": "0x0"
+          },
+          "right": {
+            "typeName": "struct tnode *",
+            "value": "0x0"
+          }
+        }
+      },
+      "0x10290": {
+        "addr": "0x10290",
+        "typeName": "struct tnode",
+        "value": {
+          "key": {
+            "typeName": "int",
+            "value": 10
+          },
+          "left": {
+            "typeName": "struct tnode *",
+            "value": "0x0"
+          },
+          "right": {
+            "typeName": "struct tnode *",
+            "value": "0x0"
+          }
+        }
+      }
+    }
+  },
+  "linked_list.c:20": {
+    "location": {
+      "fileName": "linked_list.c",
+      "lineText": "    int done = 1;",
+      "lineNumber": 20,
+      "function": "main"
+    },
+    "variables": {
+      "list": {
+        "addr": "0xfff8",
+        "typeName": "struct node *",
+        "value": "0x102a0"
+      },
+      "done": {
+        "addr": "0xfff4",
+        "typeName": "int",
+        "value": -1431655766
+      }
+    },
+    "heap": {
+      "0x102a0": {
+        "addr": "0x102a0",
+        "typeName": "struct node",
+        "value": {
+          "value": {
+            "typeName": "int",
+            "value": 1
+          },
+          "next": {
+            "typeName": "struct node *",
+            "value": "0x10290"
+          }
+        }
+      },
+      "0x10290": {
+        "addr": "0x10290",
+        "typeName": "struct node",
+        "value": {
+          "value": {
+            "typeName": "int",
+            "value": 2
+          },
+          "next": {
+            "typeName": "struct node *",
+            "value": "0x10280"
+          }
+        }
+      },
+      "0x10280": {
+        "addr": "0x10280",
+        "typeName": "struct node",
+        "value": {
+          "value": {
+            "typeName": "int",
+            "value": 3
+          },
+          "next": {
+            "typeName": "struct node *",
+            "value": "0x0"
+          }
+        }
+      }
+    }
+  }
+}
