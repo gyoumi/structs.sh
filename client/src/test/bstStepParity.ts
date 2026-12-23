@@ -2,7 +2,6 @@ import { SVG } from '@svgdotjs/svg.js';
 import { expect } from 'vitest';
 import BSTStepAnimationProducer from '@/visualiser-src/binary-search-tree-visualiser/animation-producer/BSTStepAnimationProducer';
 import { type BstStep, bstSteps } from '@/visualiser-src/binary-search-tree-visualiser/c/bstSteps';
-import GraphicalBST from '@/visualiser-src/binary-search-tree-visualiser/data-structure/GraphicalBST';
 import type GraphicalBSTNode from '@/visualiser-src/binary-search-tree-visualiser/data-structure/GraphicalBSTNode';
 import type AnimationProducer from '@/visualiser-src/common/AnimationProducer';
 import {
@@ -20,10 +19,11 @@ import {
   treeOf,
   written,
 } from '@/Services/compiler/__tests__/treeStepsTestKit';
+import HandWrittenBST from './handWrittenBst/HandWrittenBST';
 
 // Today's BST page and BSTStepAnimationProducer, side by side in one jsdom
 // document (step 2b, "Playing the steps" in docs/structs-compiler.md). The
-// page draws into PAGE, the compiled producer into COMPILED, each from the
+// page, the hand-written BST in ./handWrittenBst, draws into PAGE, the compiled producer into COMPILED, each from the
 // same data, and both are played through a paused VisualiserController and
 // compared at the same times.
 
@@ -53,17 +53,17 @@ export const freshStages = () => {
  * Loading a tree fades it in on the elements' own svg.js timelines, which the
  * page plays by itself before anyone runs an operation. Finishes them.
  */
-const settleLoad = (target: CanvasTarget) => {
+export const settleLoad = (target: CanvasTarget) => {
   document
     .querySelector(target.canvas)!
     .querySelectorAll('*')
     .forEach((el) => SVG(el).timeline().finish());
 };
 
-/** A GraphicalBST on `target`, loaded with `data` as the page loads it, at rest. */
+/** A HandWrittenBST on `target`, loaded with `data` as the page loads it, at rest. */
 export const loadedTree = (target: CanvasTarget, data: number[]) => {
   const bst = withCanvasTarget(target, () => {
-    const tree = new GraphicalBST();
+    const tree = new HandWrittenBST();
     tree.load([...data]);
     return tree;
   });
@@ -71,7 +71,10 @@ export const loadedTree = (target: CanvasTarget, data: number[]) => {
   return bst;
 };
 
-const PAGE_OPERATIONS: Record<string, (bst: GraphicalBST, args: number[]) => AnimationProducer> = {
+export const PAGE_OPERATIONS: Record<
+  string,
+  (bst: HandWrittenBST, args: number[]) => AnimationProducer
+> = {
   insert: (bst, [value]) => bst.insert(value),
   delete: (bst, [value]) => bst.delete(value),
   rotateLeft: (bst, [value]) => bst.rotateLeft(value),
@@ -81,8 +84,8 @@ const PAGE_OPERATIONS: Record<string, (bst: GraphicalBST, args: number[]) => Ani
   postorderTraversal: (bst) => bst.postorderTraversal(),
 };
 
-/** Runs `op` on today's page: GraphicalBST's own method, drawing on PAGE. */
-export const onPage = (bst: GraphicalBST, op: Op) =>
+/** Runs `op` on today's page: HandWrittenBST's own method, drawing on PAGE. */
+export const onPage = (bst: HandWrittenBST, op: Op) =>
   withCanvasTarget(PAGE, () => PAGE_OPERATIONS[op.command](bst, op.args));
 
 /** Runs `op` on bst.c in `session` and gives bstSteps' steps for it, and the code to show. */
@@ -266,27 +269,28 @@ export type CompareOptions = {
   every?: number;
 };
 
+/** A paused controller on its timeline's start, and the producer it was built from if known. */
+export type Timed = { controller: VisualiserController; producer?: AnimationProducer };
+
 /**
- * Plays both producers through a paused VisualiserController each and
- * compares them: stepTimes and duration, then at every sampled time the
- * highlighted line, everything visible, and for inserts the counters and
- * bounds. Seeks forwards through the samples, then backwards through the
- * phase boundaries, then finishes both, as the page does before its next
- * operation.
+ * compareTimelines for controllers already built, as one that ran
+ * `doOperation`: the page's on PAGE against the compiled one on COMPILED,
+ * each paused at 0. Without the compiled producer, the samples come from the
+ * page's phases only.
  */
-export const compareTimelines = (
+export const compareControllers = (
   label: string,
   input: string,
-  pageProducer: AnimationProducer,
-  producer: AnimationProducer,
+  { controller: page, producer: pageProducer }: Required<Timed>,
+  { controller: compiled, producer }: Timed,
   { counted, every = 20 }: CompareOptions
 ) => {
-  const page = pausedController(pageProducer);
-  const compiled = pausedController(producer);
   const pagePhases = phasesOf(pageProducer);
-  const compiledPhases = phasesOf(producer);
+  const compiledPhases = producer ? phasesOf(producer) : [];
   const describePhases = (phases: ReturnType<typeof phasesOf>) =>
-    phases.map((p) => `${p.animates}-${p.end} line ${p.line}`).join(', ') || '(none)';
+    producer === undefined && phases === compiledPhases
+      ? '(not known: run through doOperation)'
+      : phases.map((p) => `${p.animates}-${p.end} line ${p.line}`).join(', ') || '(none)';
   const header = `${label}\nInput to the producer:\n${input}`;
 
   expect(
@@ -372,6 +376,29 @@ export const compareTimelines = (
   compiled.finish();
 };
 
+/**
+ * Plays both producers through a paused VisualiserController each and
+ * compares them: stepTimes and duration, then at every sampled time the
+ * highlighted line, everything visible, and for inserts the counters and
+ * bounds. Seeks forwards through the samples, then backwards through the
+ * phase boundaries, then finishes both, as the page does before its next
+ * operation.
+ */
+export const compareTimelines = (
+  label: string,
+  input: string,
+  pageProducer: AnimationProducer,
+  producer: AnimationProducer,
+  options: CompareOptions
+) =>
+  compareControllers(
+    label,
+    input,
+    { controller: pausedController(pageProducer), producer: pageProducer },
+    { controller: pausedController(producer), producer },
+    options
+  );
+
 type Shape = { value: number; x: number; y: number; left: number | null; right: number | null };
 
 const shapeOf = (root: GraphicalBSTNode | null): Shape[] => {
@@ -391,14 +418,15 @@ const shapeOf = (root: GraphicalBSTNode | null): Shape[] => {
   ];
 };
 
-/** The compiled tree's root, afterwards: values, links and x/y, against GraphicalBST's root. */
+/** The compiled tree's root, afterwards: values, links and x/y, against HandWrittenBST's root. */
 export const compareTrees = (
   label: string,
   pageRoot: GraphicalBSTNode | null,
-  compiledRoot: GraphicalBSTNode | null
+  compiledRoot: GraphicalBSTNode | null,
+  compiledRootIs = 'tree.root once play() returns'
 ) => {
   expect(
     shapeOf(compiledRoot),
-    `${label}: tree.root once play() returns, each node in preorder as value, x, y and its children's values, against GraphicalBST's root`
+    `${label}: ${compiledRootIs}, each node in preorder as value, x, y and its children's values, against HandWrittenBST's root`
   ).toEqual(shapeOf(pageRoot));
 };

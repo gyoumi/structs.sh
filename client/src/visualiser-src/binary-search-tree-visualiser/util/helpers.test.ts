@@ -1,15 +1,20 @@
 /** @vitest-environment jsdom */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { actualNodeDiameter, nodeDiameter } from '@/visualiser-src/common/constants';
 import { treeNodeFontSize } from '@/visualiser-src/common/GenericGraphicalTreeNode';
 import { getPointerStartEndCoordinates } from '@/visualiser-src/common/helpers';
 import { setUpParityEnvironment } from '@/test/sortingParity';
 import { buildAvl, buildBst } from '@/test/treeParity';
 import VisualiserController from '@/visualiser-src/controller/VisualiserController';
+import { openBst } from '../c/bstProgram';
 import type GraphicalBSTNode from '../data-structure/GraphicalBSTNode';
 import updateNodePositions from './helpers';
 
 setUpParityEnvironment();
+// buildBst runs GraphicalBST.insertAll on bst.c, which opens asynchronously.
+beforeAll(async () => {
+  await openBst();
+});
 
 type StubNode = {
   value: number;

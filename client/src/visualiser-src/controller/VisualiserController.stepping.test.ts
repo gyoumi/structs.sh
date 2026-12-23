@@ -7,6 +7,7 @@ import {
   defaultSpeed,
 } from '@/visualiser-src/common/constants';
 import { DataStructure } from '@/visualiser-src/common/typedefs';
+import { openBst } from '@/visualiser-src/binary-search-tree-visualiser/c/bstProgram';
 import VisualiserController from './VisualiserController';
 
 /** The speeds the Speed picker offers. The page passes `speed * defaultSpeed` to the controller. */
@@ -24,7 +25,9 @@ const LISTED = 8;
 
 type ElementSnapshot = { label: string; attrs: Record<string, string> };
 
-beforeAll(() => {
+beforeAll(async () => {
+  // The binary search tree page runs bst.c, which opens asynchronously.
+  await openBst();
   (SVGElement.prototype as unknown as SVGGraphicsElement).getBBox = () =>
     ({ x: 0, y: 0, width: 0, height: 0 }) as DOMRect;
   (SVGElement.prototype as unknown as SVGGraphicsElement).getCTM = () => null;
