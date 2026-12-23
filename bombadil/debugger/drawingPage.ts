@@ -40,8 +40,10 @@ export function readDrawnGraph(doc: Document): DrawnGraph {
     .filter((g) => g.querySelector(':scope > circle'))
     .map((g) => {
       const text = g.querySelector(':scope > text');
+      // Browsers measure a text wrongly while it is tiny, so only at full size.
+      const textWidth = isFaded(g) ? Number.NaN : widthOf(text);
       noteFaded(g, `node ${textOf(text)}`);
-      return { text: textOf(text), ...translateOf(g), textWidth: widthOf(text) };
+      return { text: textOf(text), ...translateOf(g), textWidth };
     });
   const edges = groups.flatMap((g) => {
     const id = EDGE_MARKER.exec(g.querySelector('marker')?.id ?? '')?.[1];

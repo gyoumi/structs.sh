@@ -45,5 +45,5 @@ export const nodesApart = always(() => {
   return eventually(() => model().subject !== subject || model().overlaps.length === 0).within(4, 'seconds');
 });
 
-/** Every value fits its circle, at once (B41 gated). */
+/** Every value fits its circle, as soon as its node is at full size (B41 gated). */
 export const valuesFit = always(() => model().cutValues.length === 0);

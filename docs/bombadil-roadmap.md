@@ -570,10 +570,10 @@ both before fuzzing deeper debugger workflows.
       shown within 4s once there is a step, as without it nothing could be
       compared (`nextNodeShown`); for any program it settles into the client's
       layout within 4s (`drawingHoldsTogether`); no two nodes are less than a
-      circle apart within 4s (`nodesApart`); every value fits its circle at
-      once (`valuesFit`). The three about the drawing's shape hold unless the
-      session, the step shown or the field changes. The compile and engine
-      defaults still apply.
+      circle apart within 4s (`nodesApart`); every value fits its circle as
+      soon as its node is at full size (`valuesFit`). The three about the
+      drawing's shape hold unless the session, the step shown or the field
+      changes. The compile and engine defaults still apply.
     - Gates: B39 and B41 in the generated programs (no pointer to freed memory
       in a live node, only calloc after the first free, values -99 to 999),
       B40 in `drawingGraph.ts` (`overlaps`) and the generator (at most two

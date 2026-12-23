@@ -224,6 +224,7 @@ describe('cutValues', () => {
     cut(SHARED, [], 'every text is narrow');
     cut(graphOf([['999', 100, 100], ['1000', 300, 100]]), ['1000'], 'measured: 999 is 79 wide, 1000 is 102 (B41)');
     cut({ nodes: [{ text: 'w', x: 1, y: 1, textWidth: 100 }, { text: 'v', x: 300, y: 1, textWidth: 100.5 }], edges: [], labels: [], faded: [] }, ['v'], 'exactly 100 fits');
+    cut({ nodes: [{ text: '??', x: 1, y: 1, textWidth: Number.NaN }], edges: [], labels: [], faded: ['node ??'] }, [], 'a node still growing in is not measured');
     cut(graphOf([['-1000', 100, 100], ['1000', 100, 400], ['5', 100, 700]]), ['-1000', '1000'], 'every cut value');
   });
 });

@@ -8,6 +8,7 @@ import type { Heap } from './drawingHeap.ts';
 import type { PointerField } from './drawingProgram.ts';
 
 export type DrawnGraph = {
+  /** textWidth: NaN while the node is not at full size. */
   nodes: readonly { text: string; x: number; y: number; textWidth: number }[];
   /** id `0x..-0x..`; x,y the g's place; dx,dy the line's x2,y2. */
   edges: readonly { id: string; x: number; y: number; dx: number; dy: number }[];
