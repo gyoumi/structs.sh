@@ -24,6 +24,7 @@ export const CUSTOM_ACTIONS = {
   enterThenCompile: 'enterThenCompile',
   stepThenInterrupt: 'stepThenInterrupt',
   compileThenInterrupt: 'compileThenInterrupt',
+  writeDrawing: 'writeDrawing',
 } as const;
 
 /** The timeline slider's input. Keys pressed while it has focus move the slider, not the editor. */
@@ -170,7 +171,8 @@ export function pageActionOf(action: Action | null, doc: Document): PageAction {
   if ('TypeText' in action || 'PressKey' in action) return 'type';
   const custom = customActionOf(action);
   if (custom?.name === CUSTOM_ACTIONS.seed) return 'seed';
-  if (custom?.name === CUSTOM_ACTIONS.edit || custom?.name === CUSTOM_ACTIONS.restore) return 'edit';
+  const edits: readonly string[] = [CUSTOM_ACTIONS.edit, CUSTOM_ACTIONS.restore, CUSTOM_ACTIONS.writeDrawing];
+  if (custom !== null && edits.includes(custom.name)) return 'edit';
   if (custom?.name === CUSTOM_ACTIONS.undo) return 'undo';
   if (isTabClick(action)) return 'tab';
   if (isThemeClick(action)) return isThemeCoveredByToast(doc) ? 'themeOrToast' : 'theme';
