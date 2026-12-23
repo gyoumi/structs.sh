@@ -556,7 +556,8 @@ is an existing method.
 
 **Matching keys to the drawing.** A step names nodes by address, and the drawn
 tree has `GraphicalBSTNode`s. They're matched by value, which is unique in a BST.
-A key whose value isn't drawn is a new node (`GraphicalBSTNode.from`).
+A key whose value isn't drawn is a new node (`GraphicalBSTNode.from`). The root is
+the node at depth 0.
 
 **From two steps to motions.** Each step is compared with the one before it, and
 the first with the tree at rest. A step plays as one or more **phases**, one after
@@ -572,8 +573,8 @@ another, and "Next step" stops only after the last.
 | An edge points somewhere else | Its line moves there | `updateLine` |
 | An edge is there that wasn't, unlit | Its hidden line is put in place, then fades in: two phases | `updateLine`'s plot over 1 ms, as `assignNewRootLeftPointerToOldRoot` does, then `showLine` |
 | Nodes changed places | The whole tree moves to its new layout, edges included | `updateBST` |
-| No tone or lit edge is left | The whole tree fades to plain | `unhighlightBST` |
-| Nothing | The step keeps its time: the tones it has are set again | The tone methods above |
+| No tone or lit edge is left, even if there was none before | The whole tree fades to plain | `unhighlightBST` |
+| Nothing, with some tones or lit edges | The step keeps its time: the tones it has are set again | The tone methods above |
 
 How they combine:
 
@@ -585,7 +586,8 @@ How they combine:
 3. **The step after a node was freed** closes up the tree first (`updateBST`, even if
    nothing has to move), then plays the rest as a second phase.
 4. An empty tree has nothing to fade, so its step is only the change of line.
-5. A step's line is highlighted in its first phase, if it isn't already. A step
+5. A step's line is highlighted along with the motions of its first phase, if it
+   isn't already. It only gets a phase of its own when the step has no motions. A step
    with `line: null` leaves the highlight alone.
 
 **Beside the drawing**, as an insert has today:
@@ -593,7 +595,8 @@ How they combine:
 - `nodesPassed` goes up by one when a node that isn't new is first given a tone.
 - The stage's target bounds are the layout with the new node, from the step that
   gives the new node's parent its first tone, or from the step that creates it if
-  it has no parent. Other steps leave them as they were.
+  it has no parent. Other steps leave them as they were. Finding that step means
+  looking ahead to the one that creates the node.
 
 **Checked against today's page.** The test plays today's `GraphicalBST` and this
 producer side by side in jsdom, for the page's 63 recordings and for random trees,
