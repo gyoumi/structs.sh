@@ -14,6 +14,7 @@ import {
   type Pair,
 } from '@/test/bstPageParity';
 import {
+  COMPARISON_TIMEOUT,
   COMPILED,
   describeOp,
   freshStages,
@@ -40,6 +41,7 @@ const OTHER = namedCanvasTarget('other');
 const bare = (selector: string) => selector.replace(/^#/, '');
 
 stubSvgLayout();
+vi.setConfig({ testTimeout: COMPARISON_TIMEOUT });
 beforeEach(() => {
   setCanvasTheme(canvasThemes.light);
   freshStages();

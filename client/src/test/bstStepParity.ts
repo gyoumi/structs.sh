@@ -30,6 +30,9 @@ import HandWrittenBST from './handWrittenBst/HandWrittenBST';
 export const PAGE = namedCanvasTarget('page');
 export const COMPILED = namedCanvasTarget('compiled');
 
+/** For tests that compare long animations: every 20 ms of one is seconds of work, more on CI. */
+export const COMPARISON_TIMEOUT = 60_000;
+
 /** VisualiserController starts each step's runners 25 ms after the step starts. */
 const LEAD = 25;
 

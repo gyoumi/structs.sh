@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import {
@@ -9,7 +9,7 @@ import {
   loadedPair,
 } from '@/test/bstPageParity';
 import { CLASSES, classOf, randomCases, randomInserts, randomSequences } from '@/test/bstStepCases';
-import { describeOp, freshStages, type Op } from '@/test/bstStepParity';
+import { COMPARISON_TIMEOUT, describeOp, freshStages, type Op } from '@/test/bstStepParity';
 import { stubSvgLayout } from '@/test/svgLayout';
 
 // The BST page on bst.c (step 3 in docs/structs-compiler.md) against the
@@ -18,6 +18,7 @@ import { stubSvgLayout } from '@/test/svgLayout';
 // instrumenter built first: `pnpm run instrumenter`.
 
 stubSvgLayout();
+vi.setConfig({ testTimeout: COMPARISON_TIMEOUT });
 beforeEach(() => {
   setCanvasTheme(canvasThemes.light);
   freshStages();
