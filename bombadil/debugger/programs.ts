@@ -1,6 +1,7 @@
 // The C programs the debugger spec opens: every e2e/programs/*.c (only
 // compile_error.c fails to compile) and the examples the debugger is bundled
 // with. The seeded file system holds both, as LocalStorageFS stores it.
+// annotate.c is known too, but only the Configure spec (2c.3) writes it.
 import {
   INITIAL_LOCAL_STORAGE_FS,
   type IFileDirNode,
@@ -17,6 +18,7 @@ import hello from '../../e2e/programs/hello.c' with { type: 'text' };
 import linkedList from '../../e2e/programs/linked_list.c' with { type: 'text' };
 import loopPrepend from '../../e2e/programs/loop_prepend.c' with { type: 'text' };
 import sumInput from '../../e2e/programs/sum_input.c' with { type: 'text' };
+import annotate from './annotate.c' with { type: 'text' };
 import type { ExpectedOutcome, Program } from './compileWatch.ts';
 import { programOfText } from './programEdits.ts';
 
@@ -72,14 +74,21 @@ export const E2E_PROGRAM_NAMES: readonly string[] = Object.keys(E2E_SOURCES);
 /** A seeded file as first written: its name, source and how compiling it should end. */
 export type OriginalProgram = { name: string; source: string; expected: ExpectedOutcome };
 
-const ORIGINALS = new Map<string, OriginalProgram>(
-  filesIn(SEEDED_FILE_SYSTEM).map(({ name, data }): [string, OriginalProgram] => [
+/** Programs a spec writes itself, outside the seeded file system. */
+const OWN_SOURCES: Record<string, string> = { 'annotate.c': annotate };
+
+const ORIGINALS = new Map<string, OriginalProgram>([
+  ...filesIn(SEEDED_FILE_SYSTEM).map(({ name, data }): [string, OriginalProgram] => [
     name,
     { name, source: data, expected: name === 'compile_error.c' ? 'compileError' : 'starts' },
   ]),
-);
+  ...Object.entries(OWN_SOURCES).map(([name, source]): [string, OriginalProgram] => [
+    name,
+    { name, source, expected: 'starts' },
+  ]),
+]);
 
-/** Every seeded file name -> its original source. */
+/** Every seeded file name, and annotate.c, -> its original source. */
 export const PROGRAM_SOURCES: Record<string, string> = Object.fromEntries(
   Array.from(ORIGINALS.values(), ({ name, source }) => [name, source]),
 );

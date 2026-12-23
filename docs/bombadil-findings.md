@@ -190,3 +190,63 @@ and remove any temporary action-generator workaround recorded below.
   - **Repro:** at the prompt type ` ls`, `  pwd` or ` mkdir sp` and Enter: the line is echoed and nothing else happens; without the space each works.
   - **Root cause:** `Console.tsx` trims the whole console chunk (prompt and line) and then removes the prompt with its trailing space, so the line keeps its leading spaces and no `startsWith` matches.
   - **Temporary gate:** `bombadil/debugger/shellCommands.ts` (`isGated`): a line starting with a space is entered only when it would do nothing anyway. `shellRun.ts` trims the line. Remove the gate when fixing B28.
+
+- **B29. A type set to Not Visualized is still drawn.**
+  - **Found by:** `2c.3` probes on `/debugger`; with the gate removed, `drawingShown` fails in a live `debugger-configure` run (`struct item` Not Visualized: expected only `0x0<-solo`, drawn also `10<-list`, `20`, `30<-last`).
+  - **Repro:** compile `annotate.c` and step to line 37 with Configure open. Set `struct item` to Not Visualized: its list stays drawn, also at every later step.
+  - **Root cause:** `TypeAnnotation.tsx` only calls its own `setSelectedRole`; nothing removes the type's annotation from the store, so the parser still draws it.
+  - **Temporary gate:** `bombadil/debugger/configDrawing.ts` (`expectedDrawing`): no drawing is compared while a type that can be drawn is Not Visualized; its row still is. Remove that line when fixing B29.
+
+- **B30. Type settings are lost when Types closes or Inspect is visited.**
+  - **Found by:** `2c.3` probes on `/debugger`; with the gate removed, `configRolesImmediate` fails in a live `debugger-configure` run (after Inspect and back, `struct pair` shows Not Visualized, its default role).
+  - **Repro:** compile `annotate.c`, step once, set `struct item`'s Node Data to `weight` or a type to Not Visualized. Close Types for longer than its fade, or open Inspect and come back: every type is back to its default (Linked List Node, the first Node Data and Next Node) and the drawing changes with it. Stack settings are kept. A closed section also opens again after a visit to Inspect.
+  - **Root cause:** `TypeAnnotation.tsx` and `ConfigurationSelect` keep the choice in `useState`, and `LinkedListNodeAnnotation.tsx` registers the defaults again when it mounts. `CollapsibleSection.tsx` starts with `useState(true)`. Radix Tabs unmount the hidden tab, and a closed section unmounts its rows.
+  - **Temporary gate:** `bombadil/debugger/configActions.ts` (`canCloseTypes`, `canLeaveConfigure`): Types is closed and Configure left only while every type has its default settings, and Configure is left only with both sections open. Make both return true when fixing B30.
+
+- **B31. Nothing is drawn for steps that arrive while the type rows are not on the page.**
+  - **Found by:** `2c.3` probes on `/debugger`; with the gate removed, `drawingShown` fails in a live `debugger-configure` run (first step made in Inspect after a recompile, then stepped to line 37: expected `10<-list`, `20`, `30<-last` and `4<-solo`, drawn nothing).
+  - **Repro:** compile `annotate.c`, open Inspect (or close Types) and step to line 37: the drawing stays empty, and the steps passed stay empty. Opening Configure with Types open draws the latest step only.
+  - **Root cause:** a type's annotation is registered only when `LinkedListNodeAnnotation.tsx` mounts, which needs the Configure tab and an open Types section. Until then the parser has no annotation to draw with.
+  - **Temporary gate:** `bombadil/debugger/configActions.ts` (`firstStepActions`): the first step of a session is made with Configure selected and Types open. Until that step arrives, `configActions` only waits. Set `ready` to true and remove that wait when fixing B31.
+
+- **B32. A changed setting only redraws the latest step.**
+  - **Found by:** `2c.3` probes on `/debugger`; with the gate removed, `drawingShown` fails in a live `debugger-configure` run (back at a step made before the change: the old Next Node's chains are drawn).
+  - **Repro:** compile `annotate.c`, step past line 37, change Next Node to `prev` and step back: the earlier step shows the old nodes and labels.
+  - **Root cause:** `Controls.tsx` parses only `latestProgramState`, and `pushOrReplaceLatestStep` (`frontendStateStore.ts`) replaces only the last entry; earlier steps keep the drawing they were parsed with.
+  - **Temporary gate:** `bombadil/debugger/configExtractor.ts` (`fresh`): a step is compared only if no setting changed after a later step had arrived. Compare every step when fixing B32.
+
+- **B33. The Configure section headers cannot be used with the keyboard.** (Minor.)
+  - **Found by:** `2c.3` probes on `/debugger`.
+  - **Repro:** focus the Types or Stack Variable header and press Enter or Space: nothing happens.
+  - **Root cause:** `CollapsibleSection.tsx` toggles in its `onKeyDown`, and the button's own click on Enter or Space toggles it back.
+  - **Temporary gate:** none needed: the spec presses no key on a section header. Add Enter and Space on a focused header when fixing B33.
+
+- **B34. A value of 0 is drawn as `??`.**
+  - **Found by:** `2c.3` probes on `/debugger`.
+  - **Repro:** draw a list whose node holds 0 in its Node Data field: the node shows `??`. A `char` shows its number (97 for `a`).
+  - **Root cause:** `linkedListEntities.ts:31` writes `node.data ? node.data.toString() : '??'`, so 0 counts as missing.
+  - **Temporary gate:** none needed: `annotate.c` holds no 0 and no `char` in a Node Data field. Add one when fixing B34.
+
+- **B35. A list whose next field uses a typedef cannot be drawn.**
+  - **Found by:** `2c.3` probes on `/debugger`.
+  - **Repro:** `typedef struct node Node; struct node { int value; Node *next; };`: the type says Not Visualized, and choosing Linked List Node gives the error.
+  - **Root cause:** `isStructTypeName` (`programState.ts`) requires the name to start with `struct `, so `Node *` is not a pointer to a struct.
+  - **Temporary gate:** none: no program of the spec uses such a typedef. Add one when fixing B35.
+
+- **B36. `Next Node` offers pointers to other types with a longer name.**
+  - **Found by:** `2c.3` probes on `/debugger`.
+  - **Repro:** `struct node { int value; struct node_box *box; }` starts as a list through `box`. With `box` pointing at something, the console logs `This list has no node with a NULL next, so it has no end`, and the drawing stays at the step before.
+  - **Root cause:** `LinkedListNodeAnnotation.tsx` picks next fields with `field.typeName.includes(typeDecl.typeName)`, and `struct node_box *` includes `struct node`.
+  - **Temporary gate:** none: no program of the spec has such a field. Add one when fixing B36.
+
+- **B37. A circular list freezes the drawing.** (Minor.)
+  - **Found by:** `2c.3` probes on `/debugger`.
+  - **Repro:** make a list whose last node points back to the first: the console logs `This list has no node with a NULL next, so it has no end`, and the drawing stays at the step before.
+  - **Root cause:** `linkedListLayout.ts:13` throws when no node has a NULL next.
+  - **Temporary gate:** none: no program of the spec makes a cycle. Add one when fixing B37.
+
+- **B38. A stack variable's setting goes by its name only.** (Minor.)
+  - **Found by:** `2c.3` probes on `/debugger`.
+  - **Repro:** turn off `head` while in one function: a `head` in every other function is off too.
+  - **Root cause:** `isStackVariableLabelled` (`annotationType.ts`) looks the setting up by name, not by frame.
+  - **Temporary gate:** none. `configWatch.ts` expects it. When fixing B38, key stack settings by frame there too.

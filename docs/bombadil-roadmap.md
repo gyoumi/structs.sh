@@ -434,7 +434,7 @@ both before fuzzing deeper debugger workflows.
     - Gates in the generator only: B14, B16, B17 and B18. `fileCompiles` expects
       nothing of a file named `.` or `..` (B21).
     - Run it as a sixth entry in the `bombadil-debugger` matrix.
-  - **2c.2. Console shell commands.**
+  - **2c.2. Console shell commands. (Done in #200.)**
     - A new spec (`bombadil/specs/debugger-shell.ts`) skips the tour, writes
       the file manager spec's small tree once and opens the root folder, then
       mostly clicks the console, types a command and presses Enter
@@ -479,9 +479,59 @@ both before fuzzing deeper debugger workflows.
       B24, B26 and B28; it never clicks a row the pane still shows after `rm`
       (B25). B27 and the missing newlines of B24 are expected by the model.
     - Run it as a seventh entry in the `bombadil-debugger` matrix.
-  - **2c.3. `Configure` annotations.** Linked List and Tree role and stack
-    annotations on pointer-heavy C programs, and the `Configure`/`Inspect`
-    tabs.
+  - **2c.3. `Configure` annotations.**
+    - The client has only two roles, Linked List Node and Not Visualized:
+      there is no Tree role (`BinaryTree` exists in its types and an unused
+      `treeParser.ts` only), so none is tested.
+    - A new spec (`bombadil/specs/debugger-configure.ts`) skips the tour,
+      writes its own tree once (`root` with five programs,
+      `annotatePrograms.ts`) and opens the root folder. It opens a program
+      (`annotate.c` first and most often: a list of three `struct item`s with
+      two next fields, a lone `struct node`, a `struct pair` that cannot be
+      a list, and pointers and ints on the stack), compiles it and makes
+      the first step with a normal click. Then it steps on, many steps in one
+      go (`stepTo` in `configCustom.ts`) or one at a time, and mostly changes
+      the settings (`bombadil/debugger/configActions.ts`): a role menu opened
+      and a role chosen, a Node Data or Next Node select opened and a field
+      chosen (also Escape, and the field it already shows), sections closed
+      and opened, the Inspect tab visited (stepping there too), steps back
+      and forward, the theme, now and then a recompile, another program or a
+      reload. Settings change before line 37 too, with steps still to come.
+      Rows out of view are scrolled to inside the panel. While a check is
+      still open it only waits, so no fast action can hide a wrong panel or
+      drawing. Kinds of change not yet made in the run are favoured, so no run
+      leaves one out, and after a change at an earlier step it goes on to the
+      latest, where the change shows (B32). `annotate.c` runs on for 15 lines
+      after its lists are built, so settings change with steps still to come.
+      Every third session leaves the types alone, as B30 otherwise keeps
+      Types open and Configure selected. Until it has been done once in
+      the run, every session after the second does so too, and first turns a
+      label off and steps in Inspect, where the label must stay off.
+    - A pure model (`bombadil/debugger/configWatch.ts`) holds the stage
+      (`empty`, `listed`), the types of the program, each type's setting
+      (`linkedList` with its data and next fields, `notVisualized`,
+      `impossible`), the stack choices, the step of the last change and the
+      view (tab, sections open). `configChecks.ts` names the first
+      difference between the model and the panel shown, and `configDrawing.ts`
+      what `annotate.c` must draw from line 37 on (chains of node values and
+      the variables pointing at them, and the edges). `configExtractor.ts`
+      turns each action into events by where it clicked in the state before
+      (`configPage.ts`), and counts in the trace how often each time-limited
+      check was met, settled or cancelled (`configProgress.ts`).
+    - Properties (`bombadil/debugger/configProperties.ts`): the panel shows
+      the model within 3s, once fades are over (`configShown`); the role
+      buttons and the selected tab match it at once (`configRolesImmediate`);
+      an open select offers exactly its type's fields (`fieldsOffered`);
+      `annotate.c` from line 37 on is drawn as its settings say within 4s
+      (`drawingShown`); no stack variable that is off is labelled within 3s
+      (`noWrongLabels`); after a choice the menu or select is gone within 2s
+      and the page takes the pointer again (`menusClose`). The compile and
+      engine defaults still apply.
+    - Gates: B29 (`configDrawing.ts`), B32 (`configExtractor.ts`), and B30
+      and B31 in the generator (`configActions.ts`). B33 needs keys the spec
+      does not press, and B34 to B37 programs it does not have; the model
+      expects B38.
+    - Run it as an eighth entry in the `bombadil-debugger` matrix.
   - **2c.4. The list and tree drawing (`VisualizerMain`).** Its SVG never
     renders `NaN` coordinates or dangling edges under any annotation combo.
 
