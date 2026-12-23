@@ -43,7 +43,7 @@ The Structs compiler joins them on one pipeline:
                                 ▼
                    Step[] (line + stack + heap + reads)
                                 ▼
-             Visual schema + state differ ──► Visual IR
+             treeSteps ──► the tree to draw at each step
                                 ▼
              Shared visualiser parts (AnimationProducer / SVG.js)
 ```
@@ -90,7 +90,7 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
 ## Checkpoints
 
 ```text
-1. Multi-op wasm + schema ──► 2. Visual IR + BST player ──► 3. Compiled BST visualiser ──► 4. BST in visual debugger
+1. Multi-op wasm + schema ──► 2. Tree steps + BST player ──► 3. Compiled BST visualiser ──► 4. BST in visual debugger
 ```
 
 1. **Multi-op wasm + schema.** `instrumenter/` emits memory-read hooks and a
@@ -98,17 +98,17 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
    `bst.c` to instrumented wasm, and a persistent Wasm session
    runner invokes exported BST operations on a live heap and records `Step[]`
    per call.
-2. **Visual IR + BST player.** A pure state differ turns consecutive `Step[]`
-   entries + a tree schema into `VisualOp[]` (`createNode`, `freeNode`,
-   `relink`, `highlight`, `unhighlight`, `focusLine`). A generic tree player
-   translates `VisualOp[]` into `BSTAnimationProducer` sequences using the
-   existing shared visualiser parts.
+2. **Tree steps + BST player.** A pure function, `treeSteps`, turns an
+   operation's `Step[]` into the steps the page shows, each with the whole tree as
+   drawn ([details](#6-from-a-run-to-the-steps-the-page-shows-step-2a)). A player
+   turns each step and the one before into `BSTAnimationProducer` motions, using
+   the existing shared visualiser parts.
 3. **Compiled BST visualiser.** The BST visualiser runs `insert`, `delete`,
    `rotateLeft`, `rotateRight`, and `inorder`/`preorder`/`postorder` traversals
    from a session running `bst.c`. `CodePanel` renders the exact C functions from `bst.c`,
    with line highlights driven straight from DWARF. All existing BST e2e tests
    pass without weakening.
-4. **BST in the visual debugger.** The exact same tree schema + state differ
+4. **BST in the visual debugger.** The same tree drawing
    reads `Recording` from `recordRun` for arbitrary student BST C programs
    (starting with `e2e/programs/bst.c`), auto-inferring the tree schema when
    no `//@structs` comment is present.
@@ -130,7 +130,7 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
   lines. Its text, and the source line each displayed line came from, are in the
   `structs.visual` custom section ([details](#5-instrumenter-extensions-instrumenter)).
 - For arbitrary user C in `/debugger`, `//@structs` annotations are optional.
-  When absent, the schema resolver infers a `TreeSchema` from `structs.debug`
+  When absent, the schema resolver infers a `VisualTree` from `structs.debug`
   (a `struct` with two self-pointer fields and at least one scalar value field)
   and respects any manual override in the Configure panel.
 
@@ -160,7 +160,7 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
 
 - **Recommendation:** Standardise on the visualisers' **SVG.js
   `AnimationProducer` + shared parts** (`.claude/rules/visualisers.md`) as the
-  target renderer for Visual IR, rather than expanding the debugger's Framer
+  target renderer for tree steps, rather than expanding the debugger's Framer
   Motion canvas.
 - **Why:**
   - **Timeline control:** `AnimationProducer` + `VisualiserController` already
@@ -178,7 +178,7 @@ spec (its 0d) and recordings (0g) are what the new BST page is checked against.
     `GraphicalLinkedListNode` already exist and are tested in SVG.js.
 - **Migration path:** In v0, the BST visualiser renders through
   `BSTAnimationProducer` (SVG.js). In checkpoint 4, `/debugger` uses the same
-  Visual IR + SVG.js tree renderer for BST programs (while leaving the
+  `TreeStep` + SVG.js tree renderer for BST programs (while leaving the
   existing linked-list debugger intact until the post-v0 decision on whether to
   migrate linked lists onto the same renderer).
 
@@ -237,9 +237,8 @@ in this order and labelled as the page's narration names them:
 | `postorder_traversal` | Post-order | |
 
 - Their code is the page's code today, line for line
-  (`e2e/fixtures/visualiser-code/binary-search-trees.json`), with two changes:
-  `struce` in `rotate_right` is corrected, because it doesn't compile, and
-  `delete` loses its leftover `// DOD{...}` comment from a 2025 event (#762).
+  (`e2e/fixtures/visualiser-code/binary-search-trees.json`), including a typo and
+  a leftover comment ([special cases](#special-cases-on-the-bst-page) 4 and 5).
 - The helpers they call, `create_new_node` and `tree_join`, aren't shown.
   `tree_join` makes the smallest node of the right subtree the new root, as the
   page does.
@@ -354,35 +353,182 @@ in this order and labelled as the page's narration names them:
   record and show exactly what they do today. `structs.read` is always
   imported, so every host has to provide it, even if it ignores it.
 
-### 6. Visual IR & Tree State Differ
+### 6. From a run to the steps the page shows (step 2a)
 
-A pure TypeScript module (`client/src/Services/compiler/visualIr.ts` and
-`treeDiff.ts`):
+`treeSteps` in `client/src/Services/compiler/treeSteps.ts` is a pure function.
+It turns one operation's run into the steps the BST page shows, each with the
+whole tree as drawn:
 
-- **Tree snapshot projection (`projectTree(step, schema)`):**
-  - Reads the root pointer (from the declared global/parameter or inferred
-    frame variable) and every live heap struct matching `schema.structType`
-    (reachable from root or any in-scope stack pointer, so detached nodes
-    mid-rotation or newly `malloc`ed nodes before linking stay visible).
-  - Extracts `{ addr, value, left: Addr | null, right: Addr | null }` and active
-    pointer labels (`node`, `new_root`, etc.).
-- **State differ (`diffTreeSteps(steps, schema)` → `VisualStep[]`):**
-  For each step transition `prev → next`:
-  1. `focusLine(snippetLine)` from DWARF line mapping.
-  2. `createNode(addr, value)` for each new heap node address.
-  3. `highlight(addr, tone)` for nodes read on this line (`step.reads`) or
-     matched (`value == node->value`), and `highlightEdge(parent, side)` when
-     traversing `node->left` / `node->right`.
-  4. `relink(parent, side, child)` when `left` or `right` pointer changes
-     (including rotations and `tree_join`).
-  5. `freeNode(addr)` when an address disappears via `free()`.
-  6. `relayout()` whenever the tree topology changed, recomputing inorder
-     positions (`updateNodePositions`) and `treeBounds`.
-  7. `unhighlightAll()` at operation end.
-- **Noisy statement coalescing:** Consecutive steps that produce no visual
-  change and sit on boilerplate lines (such as returning unchanged pointers up
-  the recursion stack) can be collapsed or kept as brief line-focus beats so
-  the visualiser matches the pacing of existing BST operations.
+```ts
+export type NodeTone = 'plain' | 'outline' | 'lit' | 'red';
+
+export type DrawnNode = {
+  /** The node's address, as its key in a step's `heap`. */
+  key: string;
+  value: number;
+  /** Its place in the in-order row, from 0. */
+  column: number;
+  /** 0 for the root. */
+  depth: number;
+  tone: NodeTone;
+};
+
+export type EdgeEnd =
+  | { at: 'node'; key: string }
+  /** Points where a missing child would be. */
+  | { at: 'missing' }
+  /** Points at the empty place a freed node left. */
+  | { at: 'gap'; column: number; depth: number };
+
+export type DrawnEdge = {
+  /** The parent's key. */
+  from: string;
+  side: 'left' | 'right';
+  end: EdgeEnd;
+  lit: boolean;
+};
+
+export type TreeStep = {
+  /** The line of the operation's `code` to highlight, from 1. */
+  line: number;
+  /** By column. */
+  nodes: DrawnNode[];
+  /** By the parent's column, left before right. */
+  edges: DrawnEdge[];
+};
+
+export const treeSteps = (
+  run: OperationRun,
+  operation: VisualOperation,
+  tree: VisualTree
+): TreeStep[] => { ... };
+```
+
+Whole trees, not a list of drawing commands, because that is what the page's
+recordings hold, so the two can be compared step by step. The player (2b) works
+out the motions from each step and the one before.
+
+**Why not show every line C runs?** Inserting 15 into a full tree
+of 7 nodes takes 8 steps on the page, where C stops on 23 lines. The rules below
+give the page's steps. None of them names an operation. A trial of them drew the same
+trees as the page in 60 of its 63 recordings, and the other 3 are the duplicate
+inserts. The page's few exceptions are kept apart, as
+[special cases](#special-cases-on-the-bst-page).
+
+**What it reads:**
+
+- **Stops** are the run's steps in the operation's own function, except those on
+  a line that is only `}` or `return;`. A step in a helper function isn't a stop.
+  What a helper changes counts for the line that called it.
+- A **call** is one activation of the operation's function. Its **node** is the
+  value of the operation's first parameter, which is always the root for the
+  first call. The parameter's name is the first variable in the run's first step.
+- A call's **returning line** is its last stop, if that line returns a value. It
+  can be `return node;` or `if (node == NULL) return node;`.
+- The **tree before** is the first step's heap from the first call's node. The
+  **tree after** is the last step's heap from `run.root`. Heap entries of other
+  structs are ignored.
+- The **wanted value** is the operation's first argument, if it has one: the
+  second variable in the run's first step. The annotation's name for it can differ
+  from the C parameter's.
+- A run that didn't return gives no steps, because the session undid it. That
+  matches the page, which plays nothing for a rotation it can't do.
+
+**What is drawn** starts as the tree before, all plain, and each step adds to it.
+Tones and lit edges stay until the last step. A lit edge belongs to its parent and
+side, so it stays lit when that side points at another node.
+
+**A stop gives a step when its line does one of these:**
+
+1. **Enters a node.** On the first stop of a call whose node isn't NULL, the node
+   gets an `outline`. If it holds the wanted value it is `lit`, or `red` when the
+   tree after is the same as the tree before.
+2. **Prints.** The call's node is `lit`.
+3. **Picks out a node to move.** The line gives one of the call's variables a node
+   that isn't the call's own, and later lines of the same call, before it
+   recurses or returns, change that node's links. That node is `lit`. This is
+   `new_root = node->right` in a rotation.
+4. **Walks to a child.** The line calls the operation on the node's left or right
+   child, and that edge is `lit`.
+   - If the child is missing and has been filled once the line is done, the edge is
+     lit and its end is `missing`.
+   - If the child is missing and stays so, the step draws nothing new, as a
+     traversal's does. There is no step at all if the call for the missing child has
+     a returning line, as `delete`'s does. The latest step's line doesn't move
+     either.
+5. **Creates a node.** The whole tree is drawn as it is after the operation, with
+   nodes at their new places and the new node `lit`.
+6. **Frees a node.** The node and its edges go, lit or not. Everything else stays where it is.
+   The edge that led to it goes too if its parent has no child on that side after
+   the operation. Otherwise its end is a `gap` at the freed node's place.
+7. **Changes a link** in any other way. The edges follow the links and the nodes
+   stay where they are. A link that a line changes only by storing what its
+   recursive call returned doesn't count: that is part of the last step.
+
+A line can do several of these, and still gives one step.
+
+**Lines that do none of them** move the latest step's line to their own, if this
+same call drew that step. So an insert's step for entering a node is on the
+comparison it ends up at (line 5 or 7), not on `if (node == NULL)`. These stops
+move nothing:
+
+- a call's returning line;
+- one after the call has recursed, since C is on its way back up;
+- one on a line that starts with `}` or `else` and that read nothing from the heap
+  (`reads` is empty). C also stops on `} else if (...) {` when it leaves the branch
+  above, without checking the condition.
+
+**The last step** draws the tree after, all plain. For its line, look at the stops
+that come after the latest step, or at all of them if there are no steps yet. It
+is the first returning line among them, or the latest step's own line if there is
+none. If there is no such line either, the run gives no steps.
+
+**Limits for now.** Until step 4, this only reads C we write for a page, and
+`bst.c` keeps to all of these. C that doesn't gets missing or wrong steps, not an
+error:
+
+- Node values are numbers.
+- An operation has to recurse to show its walk. A loop's created, freed and
+  relinked nodes are still drawn.
+- It calls itself directly, not through a helper, and at most once on a line, as
+  in `count(n->left) + count(n->right)`. Steps don't say which call they belong to,
+  so two calls that follow each other look like one.
+- A line that recurses does nothing else that the page shows after the call
+  returns, such as passing the result to a helper that prints.
+- It creates at most one node, and no line frees a node and creates another that
+  gets the same address.
+- Its closing `}` is on a line of its own. Every `return` also stops there, so on
+  `return node; }` that would look like a second `return`.
+- Its first line isn't inside a nested block that declares variables, since those
+  come before the parameters in a step.
+
+Step 4 runs users' C, so it has to lift these or detect them. Working out the
+tree's struct for C with no annotations moves there too, as the first step that
+needs it.
+
+#### Special cases on the BST page
+
+The compiled page has to look exactly like today's, so the BST page doesn't use
+`treeSteps` directly. It uses `bstSteps` in
+`client/src/visualiser-src/binary-search-tree-visualiser/c/bstSteps.ts`, which
+takes the same three arguments, calls `treeSteps`, and changes what the page does
+differently. `treeSteps` itself has no special cases, so step 4 and other trees
+don't pick these up.
+
+These are all of them:
+
+| # | When | What the page shows | What C gives | Handled in |
+|---|---|---|---|---|
+| 1 | `delete` finds the node | The step is on `} else {` | With no child or one, the line that picks the case, such as `new_root = NULL;`. With two, the last check, `} else if (node->right == NULL) {`. C doesn't stop on `} else {` as it enters that branch | `findOnElse` in `bstSteps.ts` |
+| 2 | `insert` finds the value already there | The red step stays on the line that walked to the node, or on no line at the root (`line: null`) | `else if (value > node->value)`, the comparison that failed | `insertDuplicate` in `bstSteps.ts` |
+| 3 | The same insert ends | The plain tree twice, both on `return node;` | Once | `insertDuplicate` in `bstSteps.ts` |
+| 4 | `delete`'s code | A leftover comment from a 2025 event, `// DOD{...}` (#762), which moves every later line down by one | Nothing: it's a comment | Kept in `bst.c` |
+| 5 | `rotate_right`'s code | A typo, `struce node *node` | It doesn't compile | Kept in `bst.c`, with `#define struce struct` above the operations. The code panel doesn't show that line |
+
+`bstSteps.test.ts` checks every step of the page's 63 recordings with no
+differences allowed, and that 1 to 3 change only those deletes and inserts.
+`bst.test.ts` checks the code. To drop a case later, delete its function or line
+here and in the code, then re-record the page.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
@@ -410,14 +556,15 @@ shared parts:
 | **1a** | `instrumenter/` memory-read hooks | Call `structs.read(address)` before each `load` and `memory.copy` in the program's own functions, and pass it on from `run.ts` ([details](#5-instrumenter-extensions-instrumenter)). `cargo test` for the import, Vitest running real C for which addresses are reported and when |
 | **1b** | `//@structs` annotation parser & `structs.visual` custom section | The instrumenter takes the C source too, reads its `//@structs` annotations, and embeds the `structs.visual` JSON in the `.wasm` ([details](#5-instrumenter-extensions-instrumenter)). `cargo test` for the section and each error, Vitest compiling annotated C in the browser's pipeline |
 | **1c** | `bst.c`, compiled by Vite, and the session that runs it | Write `bst.c` with all 7 BST operations, compile it through a `?session` import, run operations on one live tree with `openSession`, and record `step.reads` ([details](#4-persistent-wasm-session-for-interactive-operations-step-1c)). Vitest running the real `bst.c` |
-| **2a** | Tree schema inference + `diffTreeSteps` → `VisualOp[]` | Pure TypeScript projection & state differ from `Step[]` to `VisualStep[]`; Vitest tests against recordings of the real `bst.c` (insert, duplicate, delete 0/1/2 children, left/right rotations, traversals) |
-| **2b** | `VisualOp` player (`createNode` and `freeNode` are already on `BSTAnimationProducer`) | Adapt `VisualStep[]` onto `BSTAnimationProducer` + `GraphicalBSTNode` with zero new duration constants or bespoke shapes |
-| **3** | Wire the `bst.c` session into the BST visualiser | Replace hand-coded TS BST operations & `codeSnippets.ts` with the session + `VisualOp` player; verify parity against all existing BST unit & Playwright e2e tests, plus side-by-side screenshots/video against AVL tree |
+| **2a** | `treeSteps`: from an operation's run to the steps the page shows | A pure function from `OperationRun` to `TreeStep[]` ([details](#6-from-a-run-to-the-steps-the-page-shows-step-2a)). `bstSteps` adds the page's [special cases](#special-cases-on-the-bst-page). Vitest runs the real `bst.c` and compares every step with the page's 63 recordings |
+| **2b** | `BstStep` player (`createNode` and `freeNode` are already on `BSTAnimationProducer`) | Play `bstSteps`' steps, including one with no line, with `BSTAnimationProducer` + `GraphicalBSTNode` with zero new duration constants or bespoke shapes |
+| **3** | Wire the `bst.c` session into the BST visualiser | Replace hand-coded TS BST operations & `codeSnippets.ts` with the session + `TreeStep` player; verify parity against all existing BST unit & Playwright e2e tests, plus side-by-side screenshots/video against AVL tree |
 | **4** | Wire tree schema + SVG.js tree player into `/debugger` | Run `e2e/programs/bst.c` in `/debugger`, auto-infer tree schema from `structs.debug`, render and step through it with the shared tree renderer; add Playwright e2e + visual checks |
 
-**Fix before step 3:** after a recursive `insert` returns, the debugger also
+**Fix before step 4:** after a recursive `insert` returns, the debugger also
 stops on `} else {`, which GDB doesn't do (`e2e/known-failures/wasm.json`). The
-compiled BST page would highlight that line too.
+compiled BST page isn't affected, because `treeSteps` gives no step for lines run
+while calls return.
 
 **Before running C a user wrote in a session** (such as "Edit algorithm"): a loop
 on one line whose condition isn't constant, such as `while (a == 1) i++;`,
@@ -425,9 +572,6 @@ reports no statements as it repeats, so neither the statement limit nor the time
 limit stops it. The debugger has this too, but it runs programs in a worker that
 the page stops after a while. A session runs on the page itself and would freeze
 it.
-
-**For step 3:** the page's recordings of `delete` count the `// DOD{...}` line, so
-its later lines move up by one and need re-recording.
 
 ## How progress is measured
 
@@ -437,7 +581,7 @@ different agent writes the tests from the spec than writes the implementation.
 | Layer | Command | What it checks |
 |---|---|---|
 | Rust instrumenter | `cd instrumenter && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` | Read hooks on `Instr::Load`, no hooks in libc, `structs.visual` round-trip, existing DWARF/null/alloc tests |
-| Client unit tests | `pnpm run instrumenter && cd client && pnpm test` | `openSession` multi-op state & snapshots, schema inference, `diffTreeSteps` on recordings of the real `bst.c`, `VisualOp` → `BSTAnimationProducer` playback |
+| Client unit tests | `pnpm run instrumenter && cd client && pnpm test` | `openSession` multi-op state & snapshots, `treeSteps` on the real `bst.c` against the page's recordings, `TreeStep` → `BSTAnimationProducer` playback, schema inference (step 4) |
 | Client types, lint, build | `cd client && pnpm run tsc && pnpm run lint && pnpm run build` | Type safety, explicit state machines, bundle build |
 | Playwright e2e | `pnpm run e2e:typecheck && pnpm run e2e` | All existing BST visualiser behaviours (insert, delete, rotations, traversals, stepping, share links) + new debugger BST stepping & no-vanishing-node checks |
 | Visual check | `ui-visual-test` (1440×900, 1280×800, 390×844; light + dark) | Side-by-side comparison of compiled BST vs existing AVL tree at the same speed and theme |
