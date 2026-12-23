@@ -290,8 +290,9 @@ in this order and labelled as the page's narration names them:
 - **`structs.visual` custom section (step 1b):** the instrumenter takes the C
   source along with the wasm, reads its `//@structs` annotations, and adds a
   `structs.visual` section to the wasm it returns.
-  - A program with no annotations gets no section, and comes out exactly as it
-    would have without its source. So does a program with no debug info.
+  - A program with no annotations gets no section. Neither does a program
+    with no debug info. The source is also used for
+    [stops on a closing brace](#9-no-stop-on-a-branchs-closing-brace-step-4a).
   - An annotation is a `//` comment that starts with `//@structs`, followed by
     a space, a tab or the end of the line, with only spaces before it.
     The same text inside a string or a block comment isn't one. Spaces between
@@ -474,10 +475,7 @@ comparison it ends up at (line 5 or 7), not on `if (node == NULL)`. These stops
 move nothing:
 
 - a call's returning line;
-- one after the call has recursed, since C is on its way back up;
-- one on a line that starts with `}` or `else` and that read nothing from the heap
-  (`reads` is empty). C also stops on `} else if (...) {` when it leaves the branch
-  above, without checking the condition.
+- one after the call has recursed, since C is on its way back up.
 
 **The last step** draws the tree after, all plain. For its line, look at the stops
 that come after the latest step, or at all of them if there are no steps yet. It
@@ -685,6 +683,46 @@ like today's page" is checked against: 2b's side-by-side tests play it against t
 producer, and step 3's play it against the new `GraphicalBST`. Delete it once the page
 is meant to look different, for example when a special case is dropped.
 
+### 9. No stop on a branch's closing brace (step 4a)
+
+When an `if` branch that has an `else` ends, clang jumps over the `else`, and the
+line table puts that jump on the branch's closing `}`. So the debugger stops there,
+usually on `} else {`, after the branch and before the line that follows. Nothing of
+the user's runs on that stop, and it looks as if the `else` branch is about to run.
+The GDB recording of `e2e/programs/bst.c` goes from line 18 straight to line 22
+(`e2e/fixtures/gdb-steps/bst.json`).
+
+The instrumenter marks a statement `"onlyJumps": true` in `structs.debug` when its
+first instruction is an unconditional branch (`br`) and its row in the line table
+points at a `}` in the source. The recorder notes where the program is, but makes no
+step for it.
+
+It still calls `structs.line`, and the recorder still counts it towards the statement
+and time limits. An endless loop can have no other call: clang makes one from a
+backward `goto` into a branch that has an `else`.
+
+Everything else keeps its stops:
+
+- `break;`, `continue;` and `goto` are also only a jump, but their row points at the
+  keyword.
+- `} else if (x == 1) {` is still a stop when its condition is checked, and
+  `} while (x);` when the loop is.
+- A function's closing `}` is still a stop where it is one today, because it returns
+  instead of jumping.
+
+Code after the `else` on the same line, as in `} else { x = 2; } y = 3;`, has no row of
+its own, so it has no stop when the branch above ran. Before, the stop on `}` covered it.
+
+With no source, or a row that points outside it, nothing is marked. A `#line`
+directive makes rows point at the wrong place in the source, so stops in a program
+that uses one can be off.
+
+Not part of this step: after `continue;` in a `while` loop, the debugger goes straight
+to the body, with no stop on the condition. It was like that before.
+
+The BST page doesn't change. `treeSteps` used to ignore these stops with a rule of its
+own, which isn't needed any more.
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST visualiser comes from existing
@@ -714,12 +752,9 @@ shared parts:
 | **2a** | `treeSteps`: from an operation's run to the steps the page shows | A pure function from `OperationRun` to `TreeStep[]` ([details](#6-from-a-run-to-the-steps-the-page-shows-step-2a)). `bstSteps` adds the page's [special cases](#special-cases-on-the-bst-page). Vitest runs the real `bst.c` and compares every step with the page's 63 recordings |
 | **2b** | `BSTStepAnimationProducer`: play the steps | Turns `bstSteps`' steps into the page's own animations, with existing motions only ([details](#7-playing-the-steps-step-2b)). Vitest plays it beside today's page and compares the drawing all through each animation. A side-by-side video |
 | **3** | The BST page on `bst.c` | `GraphicalBST` runs `bst.c` and plays its steps, in place of the hand-written operations ([details](#8-the-bst-page-on-bstc-step-3)). Vitest plays it beside the hand-written BST, and every existing unit and Playwright test passes unweakened. A video of the page beside the AVL tree at the same speed and theme |
-| **4** | Wire tree schema + SVG.js tree player into `/debugger` | Run `e2e/programs/bst.c` in `/debugger`, auto-infer tree schema from `structs.debug`, render and step through it with the shared tree renderer; add Playwright e2e + visual checks |
-
-**Fix before step 4:** after a recursive `insert` returns, the debugger also
-stops on `} else {`, which GDB doesn't do (`e2e/known-failures/wasm.json`). The
-compiled BST page isn't affected, because `treeSteps` gives no step for lines run
-while calls return.
+| **4a** | No stop on a branch's closing brace | The debugger no longer stops on `} else {` as it leaves the branch above ([details](#9-no-stop-on-a-branchs-closing-brace-step-4a)). Vitest stepping through every kind of branch and loop, and the GDB comparison of `e2e/programs/bst.c` comes off the known failures |
+| **4b** | Find the tree in any C program | A pure function from a program's types and a step to the trees to draw, with the schema inferred from `structs.debug` when nothing is annotated. Spec to be written |
+| **4c** | Draw it in `/debugger` | Run `e2e/programs/bst.c` in `/debugger` and step through it with the shared tree parts, in SVG.js. Playwright e2e and visual checks. Spec to be written |
 
 **Before running C a user wrote in a session** (such as "Edit algorithm"): a loop
 on one line whose condition isn't constant, such as `while (a == 1) i++;`,

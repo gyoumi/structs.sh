@@ -4,6 +4,7 @@ use walrus::ir::{self, Instr, InstrLocId, InstrSeqId};
 use walrus::{FunctionId, LocalFunction};
 
 use super::const_i32;
+use crate::dwarf::{DebugInfo, StatementKind};
 
 /// Statements that start on a `loop` instruction, by the loop's body. A
 /// branch back to a loop goes to the start of its body, not to the `loop`
@@ -22,6 +23,27 @@ pub(super) fn loop_statements(
         }
     }
     found
+}
+
+/// Marks the statements that only jump from a closing `}`, as clang does at the
+/// end of a branch to go over its `else`. Nothing of the user's runs there.
+pub(super) fn mark_jumps_at_closing_braces(
+    function: &LocalFunction,
+    sequences: &[InstrSeqId],
+    info: &mut DebugInfo,
+) {
+    for &seq in sequences {
+        for (instr, loc) in &function.block(seq).instrs {
+            if let (Instr::Br(_), Some(&statement)) =
+                (instr, info.statement_at_offset.get(&loc.data()))
+            {
+                let kind = &mut info.statements[statement].kind;
+                if *kind == StatementKind::AtClosingBrace {
+                    *kind = StatementKind::OnlyJumps;
+                }
+            }
+        }
+    }
 }
 
 pub(super) fn add_line_calls(

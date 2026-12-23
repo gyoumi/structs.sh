@@ -7,7 +7,9 @@
 //! - `structs.enter(function)` when the function starts.
 //! - `structs.line(statement, frame_base)` at the start of each statement,
 //!   from the DWARF line table, with the function's frame base, from which
-//!   its variables can be found.
+//!   its variables can be found. The jump clang puts on a branch's closing
+//!   `}`, to go over its `else`, is marked `onlyJumps` in the section below, as
+//!   it isn't a step. It still gets its call, which the limits count.
 //! - `structs.exit()` when the function returns.
 //! - `structs.read(address)` before each `load` and `memory.copy` clang
 //!   compiled, with the address the read starts at: the load's address plus
@@ -93,14 +95,14 @@ impl Imports {
 
 pub fn instrument(wasm: &[u8], source: &str) -> Result<Vec<u8>, String> {
     let (mut module, indices) = parse::parse(wasm)?;
-    let info = dwarf::read_debug_info(&module, parse::code_section_start(wasm)?)?;
+    let mut info = dwarf::read_debug_info(&module, parse::code_section_start(wasm)?, source)?;
     if info.statement_at_offset.is_empty() {
         return Ok(module.emit_wasm());
     }
     let visual = visual::section_json(source, &info)?;
 
     let imports = Imports::add(&mut module);
-    let compiled = instrument_source_functions(&mut module, &info, &indices, &imports);
+    let compiled = instrument_source_functions(&mut module, &mut info, &indices, &imports);
     check_memory_and_track_allocations(&mut module, &compiled, &imports);
 
     module.customs.add(RawCustomSection {
@@ -124,7 +126,7 @@ struct CompiledFunctions {
 
 fn instrument_source_functions(
     module: &mut Module,
-    info: &dwarf::DebugInfo,
+    info: &mut dwarf::DebugInfo,
     indices: &parse::WasmIndices,
     imports: &Imports,
 ) -> CompiledFunctions {

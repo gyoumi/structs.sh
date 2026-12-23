@@ -89,15 +89,16 @@ fn an_annotated_bst_gets_the_section_the_spec_shows() {
 fn the_section_leaves_structs_debug_as_it_was() {
     let source = annotated(&[TREE, "//@structs root(tree)"], BST_C);
     let with = custom_sections(&instrument(BST, &source).unwrap(), "structs.debug");
-    let without = custom_sections(&instrument(BST, "").unwrap(), "structs.debug");
+    let plain = source.replace("@structs", "@nothing");
+    let without = custom_sections(&instrument(BST, &plain).unwrap(), "structs.debug");
     assert_eq!(
         with, without,
-        "bst.wasm: structs.debug with an annotated source should be the same as with an empty one"
+        "bst.wasm: structs.debug with an annotated source should be the same as with @nothing in place of @structs"
     );
 }
 
 #[test]
-fn a_source_without_annotations_changes_nothing() {
+fn a_source_without_annotations_gets_no_section() {
     let near_misses = [
         ("an empty source", String::new()),
         ("bst.c as it is", BST_C.to_string()),
@@ -122,7 +123,6 @@ fn a_source_without_annotations_changes_nothing() {
             annotated(&[r#"const char *note = "//@structs root(tree)";"#], BST_C),
         ),
     ];
-    let plain = instrument(BST, "").unwrap();
     for (what, source) in near_misses {
         let what = format!("bst.wasm with {what}");
         assert_eq!(
@@ -131,8 +131,9 @@ fn a_source_without_annotations_changes_nothing() {
             "{what}: has no annotations, so should get no structs.visual section"
         );
         assert!(
-            instrument(BST, &source).unwrap() == plain,
-            "{what}: has no annotations, so should come out byte for byte as with an empty source"
+            instrument(BST, &source).unwrap()
+                == instrument(BST, &source.replace("@structs", "@nothing")).unwrap(),
+            "{what}: has no annotations, so should come out byte for byte as with @nothing in place of @structs"
         );
     }
 }
