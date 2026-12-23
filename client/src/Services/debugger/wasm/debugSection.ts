@@ -34,9 +34,24 @@ export type DebugSection = {
   types: DebugType[];
 };
 
+/** `isChar` is for plain `char`: `signed char` and `unsigned char` are usually small numbers. */
+export type TreeField = { name: string; typeName: string; isChar: boolean };
+
+/** How a struct could be drawn as a tree. */
+export type TreeOptions = {
+  /** Fields that can be the value: numbers, `char`, enums, `_Bool` and arrays of `char`. */
+  values: TreeField[];
+  /** Fields that point to the struct itself. */
+  links: TreeField[];
+  /** What findTrees picked, or null when it's not a tree node by itself. */
+  found: { value: string; left: string; right: string } | null;
+};
+
 export type TypeDeclaration = {
   typeName: string;
   fields: { name: string; typeName: string }[];
+  /** Only for a struct that could be drawn as a tree. */
+  tree?: TreeOptions;
 };
 
 const EMPTY: DebugSection = { functions: [], statements: [], types: [] };

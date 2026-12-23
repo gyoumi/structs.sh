@@ -1,5 +1,5 @@
 import { Line, Marker } from '@svgdotjs/svg.js';
-import type { NodeDrawing } from '../../common/GenericGraphicalTreeNode';
+import type { NodeDrawing, TreeNodeDrawing } from '../../common/GenericGraphicalTreeNode';
 import { lineDiffY } from '../../common/settings';
 import { getPointerStartEndCoordinates } from '../../common/helpers';
 import AnimationProducer, { DrawingBounds } from '../../common/AnimationProducer';
@@ -232,7 +232,7 @@ export default class BSTAnimationProducer extends AnimationProducer {
 
   /** Fades `node` and its own edges out and, when asked, the edge from `parent` to it. */
   public freeNode(
-    node: NodeDrawing | GraphicalBSTNode,
+    node: NodeDrawing | TreeNodeDrawing | GraphicalBSTNode,
     parent: GraphicalBSTNode | null = null,
     shouldHideParentPointer = false
   ): void {

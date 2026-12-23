@@ -1,5 +1,6 @@
 import { EdgeEntity } from '../Component/Visualizer/Entities/BaseEntity/edgeEntity';
 import { NodeEntity } from '../Component/Visualizer/Entities/BaseEntity/nodeEntity';
+import type { DrawnTrees } from '../Component/Visualizer/Trees/drawTrees';
 import { PointerEntity } from '../Component/Visualizer/Entities/BaseEntity/pointerEntity';
 
 export type EntityConcrete = NodeEntity | EdgeEntity | PointerEntity;
@@ -11,6 +12,9 @@ export interface GenericGraph {
   cacheEntity: {
     [uid: string]: EntityConcrete;
   };
+
+  /** Left out when no struct is a tree. */
+  trees?: DrawnTrees;
 }
 
 export const INITIAL_GRAPH: GenericGraph = {
@@ -24,10 +28,6 @@ export const INITIAL_GRAPH: GenericGraph = {
  * so how about we use a generic graph!!
  */
 export interface FrontendLinkedListGraph extends GenericGraph {
-  pointers: PointerEntity[];
-}
-
-export interface FrontendTreeGraph extends GenericGraph {
   pointers: PointerEntity[];
 }
 

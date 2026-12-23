@@ -8,7 +8,9 @@ import { assertUnreachable } from '../Util/util';
 import Pointer from '../Entities/DrawableEntities/drawablePointer';
 import { isAttachableEntity } from '../Entities/CoreEntity/attachableEntity';
 import { EntityType } from '../Entities/BaseEntity/baseEntity';
+import TreeLayer from '../Trees/TreeLayer';
 import SvgComponent from './svgComponent';
+import { viewCentre } from './viewCentre';
 import { Coord } from '../../../Types/geometryType';
 
 // TODO: Expand different component for different data structure, implementing common interface
@@ -112,15 +114,7 @@ const LinkedList: VisualizerComponent = ({ graphState }: VisualizerState) => {
 
     setDrawable({ ...renderDrawable });
 
-    // Find the center position from the node
-    // Initial extreme values for the boundary
-    const nodeSize = Object.values(graphState.nodes).length;
-    const center = Object.values(graphState.nodes).reduce(
-      (acc, node) => ({ x: acc.x + node.x / nodeSize, y: acc.y + node.y / nodeSize }),
-      { x: 0, y: 0 }
-    );
-
-    setCenterCoord(center);
+    setCenterCoord(viewCentre(graphState));
   }, [graphState, pos]);
 
   useEffect(() => {
@@ -130,6 +124,7 @@ const LinkedList: VisualizerComponent = ({ graphState }: VisualizerState) => {
 
   return (
     <SvgComponent centerCoord={centerCoord}>
+      <TreeLayer trees={graphState?.trees} />
       <AnimatePresence>{Object.values(drawable)} </AnimatePresence>
     </SvgComponent>
   );

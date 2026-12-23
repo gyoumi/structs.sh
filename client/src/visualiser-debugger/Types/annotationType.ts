@@ -1,3 +1,4 @@
+import type { TreeField } from '@/Services/debugger/wasm/debugSection';
 import {
   StructType,
   Name,
@@ -40,12 +41,9 @@ export interface LinkedListAnnotation extends DataStructureAnnotationBase {
 export interface BinaryTreeAnnotation extends DataStructureAnnotationBase {
   typeName: StructType['typeName'];
   type: DataStructureType.BinaryTree;
-  value: {
-    typeName: NativeTypeName;
-    name: Name;
-  };
-  left: SelfReferenceField;
-  right: SelfReferenceField;
+  value: TreeField;
+  left: TreeField;
+  right: TreeField;
 }
 
 export type DataStructureAnnotation = LinkedListAnnotation | BinaryTreeAnnotation;
@@ -63,6 +61,10 @@ export interface UserAnnotation {
   typeAnnotation: { [name: Name]: DataStructureAnnotation };
 }
 
+/** A pointer, also when a typedef hides it: its value is an address (see `Value`). */
+export const isPointer = ({ typeName, value }: MemoryValue): boolean =>
+  isPointerType(typeName) || (typeof value === 'string' && value.startsWith('0x'));
+
 /**
  * Whether a stack variable is labelled beside the node it points at. A
  * pointer is, unless the user turned it off (an annotation of null); any
@@ -71,12 +73,12 @@ export interface UserAnnotation {
 export const isStackVariableLabelled = (
   stackAnnotation: StackAnnotation | undefined,
   name: string,
-  typeName: string
+  variable: MemoryValue
 ): boolean => {
   if (stackAnnotation && Object.prototype.hasOwnProperty.call(stackAnnotation, name)) {
     return stackAnnotation[name] !== null;
   }
-  return isPointerType(typeName);
+  return isPointer(variable);
 };
 
 export type LinkedListNodeValue = MemoryValue & {
@@ -87,9 +89,6 @@ export const isLinkedListNode = (
   memoryValue: MemoryValue,
   linkedListAnnotation: LinkedListAnnotation
 ): memoryValue is LinkedListNodeValue => memoryValue.typeName === linkedListAnnotation.typeName;
-
-export const isTreeNode = (memoryValue: MemoryValue, binaryTreeAnnotation: BinaryTreeAnnotation) =>
-  memoryValue.typeName === binaryTreeAnnotation.typeName;
 
 export enum FieldType {
   RECURSIVE,
@@ -124,11 +123,13 @@ export type PossibleStructAnnotation = {
 
 export enum StructRole {
   LinkedList = 'Linked List Node',
+  BinaryTree = 'Binary Tree Node',
   Empty = 'Not Visualized',
 }
 
 export enum StackVariableRole {
   LinkedListPointer = 'Linked List Node',
+  BinaryTreePointer = 'Binary Tree Node',
   Empty = 'Not Visualized',
 }
 
