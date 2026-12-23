@@ -584,7 +584,7 @@ How they combine:
    This is `tree_join`, whose three links play in turn. Edges that go because their
    node was freed aren't part of this: they fade with it.
 3. **The step after a node was freed** closes up the tree first (`updateBST`, even if
-   nothing has to move), then plays the rest as a second phase.
+   nothing has to move), then plays the rest, if there is any, as a second phase.
 4. An empty tree has nothing to fade, so its step is only the change of line.
 5. A step's line is highlighted along with the motions of its first phase, if it
    isn't already. It only gets a phase of its own when the step has no motions. A step
@@ -603,7 +603,7 @@ producer side by side in jsdom, for the page's 63 recordings and for random tree
 runs of several operations, and `insertAll`. At moments all through each
 animation, everything visible has to be the same: every circle, label, edge and
 arrowhead, with its place, colour and opacity. So do the step times, the duration,
-the highlighted line, and an insert's count and bounds.
+the highlighted line, the stage's bounds, and an insert's count.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 

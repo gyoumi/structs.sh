@@ -260,7 +260,7 @@ const uniqueSorted = (times: number[], duration: number) =>
   [...new Set(times.map((t) => Math.max(0, Math.min(duration, t))))].sort((a, b) => a - b);
 
 export type CompareOptions = {
-  /** Also compare countersAt and boundsAt, as an insert keeps them. */
+  /** Also compare countersAt, as an insert keeps it. */
   counted: boolean;
   /** Samples between phase boundaries are this far apart. */
   every?: number;
@@ -312,12 +312,8 @@ export const compareTimelines = (
   const read = (controller: VisualiserController, target: CanvasTarget, time: number) => ({
     line: controller.currentLine,
     drawing: drawingOf(target),
-    ...(counted
-      ? {
-          counters: JSON.stringify(controller.countersAt(time)),
-          bounds: JSON.stringify(controller.boundsAt(time)),
-        }
-      : {}),
+    bounds: JSON.stringify(controller.boundsAt(time)),
+    ...(counted ? { counters: JSON.stringify(controller.countersAt(time)) } : {}),
   });
 
   const failures: string[] = [];
@@ -364,7 +360,7 @@ export const compareTimelines = (
   );
   forwards.forEach((time) => check(time, 'forwards'));
   const backwards = uniqueSorted(
-    pagePhases.flatMap((p) => [p.animates + 1, (p.animates + p.end) / 2, p.end]),
+    [0, ...pagePhases.flatMap((p) => [p.animates + 1, (p.animates + p.end) / 2, p.end])],
     duration
   ).reverse();
   backwards.forEach((time) => check(time, 'backwards'));

@@ -147,6 +147,27 @@ describe('a step with line: null leaves the highlighted line alone', () => {
   });
 });
 
+describe('a step that only closes up the tree after a free', () => {
+  it('is still a "Next step" stop', async () => {
+    const data = [50, 30, 70];
+    const op: Op = { command: 'delete', args: [30] };
+    const { steps, code } = await stepsOn('delete 30', data, op);
+    const freed = steps.findIndex((step) => step.nodes.length === 2);
+    const closing: BstStep[] = [
+      ...steps.slice(0, freed + 1),
+      { ...steps[freed], line: 1 },
+      ...steps.slice(freed + 1),
+    ];
+    const producer = compiledProducer({ root: loadedTree(COMPILED, data).root }, code);
+    playOn(producer, closing);
+    const { stepTimes, duration } = pausedController(producer);
+    expect(
+      stepTimes.length,
+      `delete(30) on [${data}], with one more step after 30 is freed that keeps 50 outlined and only moves to line 1: ${closing.length} steps, so as many "Next step" stops. Stops at ${stepTimes.join(', ')} ms of ${duration} ms`
+    ).toBe(closing.length);
+  });
+});
+
 describe('play([]) adds nothing and leaves the tree', () => {
   it.each([
     { name: 'an empty tree', data: [] },

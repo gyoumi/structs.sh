@@ -10,8 +10,8 @@ import bst from '../c/bst.c?session';
 // The compiled BST page against today's, for the page's 63 recordings: each
 // case's data is loaded on both, today's GraphicalBST runs the operation, and
 // BSTStepAnimationProducer plays bstSteps' steps from a real run of bst.c.
-// Everything visible, the step times, the highlighted line, and an insert's
-// counters and bounds have to be the same all through the animation.
+// Everything visible, the step times, the highlighted line, the stage's bounds
+// and an insert's counters have to be the same all through the animation.
 // Needs the instrumenter built first: `pnpm run instrumenter`.
 
 stubSvgLayout();

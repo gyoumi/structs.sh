@@ -55,6 +55,20 @@ describe('BSTStepAnimationProducer plays several operations on one tree like the
     ).not.toEqual([]);
   });
 
+  it.each(REUSED_EDGES)('$name, in the dark theme', async ({ name, data, ops }) => {
+    setCanvasTheme(canvasThemes.dark);
+    const { visibleAtRest, expectedAtRest } = await compareOperations(
+      `${name}, dark theme`,
+      bst,
+      data,
+      ops
+    );
+    expect(
+      visibleAtRest,
+      `${name}, dark theme: things the page shows at rest before and after each operation, 2 per node and 2 per link, or the comparison saw nothing`
+    ).toEqual(expectedAtRest);
+  });
+
   it.each(randomSequences(20261224, 8, 5))(
     'seed $seed: 5 random operations',
     async ({ seed, data, ops }) => {

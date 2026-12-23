@@ -202,8 +202,9 @@ const stepPhases = (before: Drawing, after: Drawing, closeUp: boolean): Phase[] 
   ];
   const [firstLinks = [], ...laterLinks] = relaidOut ? [] : linkPhases(changes);
   const main: Phase[] = [[...together, ...firstLinks], ...laterLinks];
-  if (closeUp) return [[{ kind: 'layout' }], ...main];
-  return main[0].length === 0 ? [sameTones(after)] : main;
+  const nothingChanged = main[0].length === 0;
+  if (closeUp) return [[{ kind: 'layout' }], ...(nothingChanged ? [] : main)];
+  return nothingChanged ? [sameTones(after)] : main;
 };
 
 /** For each step that creates a node, the step that sets the stage's bounds for it. */
