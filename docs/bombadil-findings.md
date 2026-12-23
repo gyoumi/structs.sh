@@ -322,3 +322,9 @@ and remove any temporary action-generator workaround recorded below.
   - **Repro:** draw a list of 9 nodes at 1280x800 (pane 489x350, about 1400 units across): the locked view shows only 7 of them, and the first and last are out of sight with nothing to say so. With 8, about half of each outer node is cut off. Unlocking and zooming out shows them all.
   - **Root cause:** locking always goes to 100% (a viewBox of `2*max(pane,500)`), whatever the drawing's size.
   - **Temporary gate:** none: nothing checks that the whole drawing is seen. Add a check when fixing B50.
+
+- **B51. Leaving `/crumbs` while the answer's body arrives logs an error.** (Minor.)
+  - **Found by:** the review of `3a.1`, on `/crumbs`, and confirmed by a probe.
+  - **Repro:** have `/api/crumbs` send its headers at once and its body 1s later, open `/crumbs` and click Go back after 0.4s: the console says `AbortError: signal is aborted without reason`. Leaving after the crumb has loaded logs nothing.
+  - **Root cause:** in `useCrumb.ts`, the `catch` around `parseCrumb(await response.json())` logs every error, without checking `controller.signal.aborted` as the handler for the request itself does.
+  - **Temporary gate:** `loadActions.ts` leaves or reloads at the latest 0.4s before a slow answer is due (`INTERRUPT_BEFORE_MS`). Allow it at any time when fixing B51.

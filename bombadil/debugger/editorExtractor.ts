@@ -1,11 +1,14 @@
 // Bombadil extractors for the debugger's editor, stored files, theme and
 // inspector tabs, plus what the last action did to them. Stateless: the
 // stateful session model lives in debuggerExtractor.ts.
-import type { JSON as JSONValue } from '@antithesishq/bombadil';
 import { extract, type Action } from '@antithesishq/bombadil/browser';
+import { clickLabel, customActionOf, fingerprintLabel, fingerprintOf } from '../shared/actionOf.ts';
 import type { InspectorTab, PageAction, StoredFiles, ViewSettings } from './editorChecks.ts';
 import type { EditorEvent } from './editorWatch.ts';
 import { PROGRAM_SOURCES } from './programs.ts';
+
+// Moved to shared/actionOf.ts; kept here for the debugger specs that import them.
+export { clickLabel, customActionOf, fingerprintLabel };
 
 /** The custom actions that change the editor or the stored files. */
 export const CUSTOM_ACTIONS = {
@@ -114,33 +117,6 @@ function readViewSettings(doc: Document): ViewSettings {
 
 /** The theme and the selected inspector tab. */
 export const viewSettingsCell = extract((state): ViewSettings => readViewSettings(state.document));
-
-// Bombadil 0.8.1's runtime JSON uses snake_case (`text_content`,
-// `accessible_name`) even though its TypeScript types declare camelCase.
-function fingerprintOf(action: Action | null): Record<string, unknown> | null {
-  if (!action || typeof action !== 'object' || !('Click' in action)) return null;
-  return action.Click.fingerprint as unknown as Record<string, unknown>;
-}
-
-/** A fingerprint's accessible name, else its text, trimmed; null when it has neither. */
-export function fingerprintLabel(fingerprint: object): string | null {
-  const fp = fingerprint as Record<string, unknown>;
-  const label = fp.accessibleName ?? fp.accessible_name ?? fp.textContent ?? fp.text_content;
-  return typeof label === 'string' ? label.trim() : null;
-}
-
-/** The clicked element's accessible name or text, or null when the action was no click. */
-export function clickLabel(action: Action | null): string | null {
-  const fp = fingerprintOf(action);
-  return fp ? fingerprintLabel(fp) : null;
-}
-
-/** The custom action's name and arguments (`arguments` at runtime, `args` in the types). */
-export function customActionOf(action: Action | null): { name: string; args: JSONValue[] } | null {
-  if (!action || typeof action !== 'object' || !('Custom' in action)) return null;
-  const custom = action.Custom as { name: string; args: JSONValue[]; arguments?: JSONValue[] };
-  return { name: custom.name, args: custom.arguments ?? custom.args };
-}
 
 const isTabClick = (action: Action | null): boolean => {
   const label = clickLabel(action);
