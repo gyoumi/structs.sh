@@ -89,10 +89,11 @@ fn an_annotated_bst_gets_the_section_the_spec_shows() {
 fn the_section_leaves_structs_debug_as_it_was() {
     let source = annotated(&[TREE, "//@structs root(tree)"], BST_C);
     let with = custom_sections(&instrument(BST, &source).unwrap(), "structs.debug");
-    let without = custom_sections(&instrument(BST, "").unwrap(), "structs.debug");
+    let plain = source.replace("@structs", "@nothing");
+    let without = custom_sections(&instrument(BST, &plain).unwrap(), "structs.debug");
     assert_eq!(
         with, without,
-        "bst.wasm: structs.debug with an annotated source should be the same as with an empty one"
+        "bst.wasm: structs.debug with an annotated source should be the same as with @nothing in place of @structs"
     );
 }
 

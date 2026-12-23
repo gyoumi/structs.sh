@@ -368,6 +368,31 @@ describe('recordRun: leaving a branch that has an else', () => {
     CLANG_TIMEOUT
   );
 
+  // The code after the else has no row of its own in the line table, so the jump
+  // before it is all that says the program is on line 7.
+  it(
+    'shows a crash on the line it happens, when that code follows the else on its line',
+    async () => {
+      const source = [
+        'int one(void) { return 1; }', // 1
+        'int main(void) {', // 2
+        '    int *p = 0;', // 3
+        '    int x = 1;', // 4
+        '    if (x) {', // 5
+        '        one();', // 6
+        '    } else { x = 2; } *p = 1;', // 7
+        '    return 0;', // 8
+        '}', // 9
+      ].join('\n');
+      const { steps, end } = await record('crash.c', source);
+      expect(end, `how it ended, writing through NULL on line 7, in\n${source}`).toEqual({
+        crashed: expect.stringContaining('NULL'),
+      });
+      expect(steps.at(-1)?.line, `the last step's line, where it crashed, in\n${source}`).toBe(7);
+    },
+    CLANG_TIMEOUT
+  );
+
   it(
     'after a recursive call returns, in e2e/programs/bst.c',
     async () => {

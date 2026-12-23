@@ -694,7 +694,8 @@ The GDB recording of `e2e/programs/bst.c` goes from line 18 straight to line 22
 
 The instrumenter marks a statement `"onlyJumps": true` in `structs.debug` when its
 first instruction is an unconditional branch (`br`) and its row in the line table
-points at a `}` in the source. The recorder makes no step for it.
+points at a `}` in the source. The recorder notes where the program is, but makes no
+step for it.
 
 It still calls `structs.line`, and the recorder still counts it towards the statement
 and time limits. An endless loop can have no other call: clang makes one from a
@@ -706,8 +707,11 @@ Everything else keeps its stops:
   keyword.
 - `} else if (x == 1) {` is still a stop when its condition is checked, and
   `} while (x);` when the loop is.
-- A function's closing `}` is still a stop where it is one today, because it loads
-  the value to return.
+- A function's closing `}` is still a stop where it is one today, because it returns
+  instead of jumping.
+
+Code after the `else` on the same line, as in `} else { x = 2; } y = 3;`, has no row of
+its own, so it has no stop when the branch above ran. Before, the stop on `}` covered it.
 
 With no source, or a row that points outside it, nothing is marked. A `#line`
 directive makes rows point at the wrong place in the source, so stops in a program

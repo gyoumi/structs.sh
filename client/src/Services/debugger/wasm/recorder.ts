@@ -182,13 +182,13 @@ export const createRecorder = (
       countStatement();
       const call = calls.at(-1);
       const statement = debug.statements[event.statement];
-      if (!call || statement?.onlyJumps) return;
+      if (!call) return;
       call.at = {
         statement: event.statement,
         line: statement?.line ?? null,
         frameBase: event.frameBase,
       };
-      addStep(call, memory);
+      if (!statement?.onlyJumps) addStep(call, memory);
     } else if (event.type === 'exit') {
       calls.pop();
       const caller = calls.at(-1);
