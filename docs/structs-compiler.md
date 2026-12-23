@@ -952,6 +952,8 @@ Nothing is highlighted: the editor's highlighted line shows where the program is
   reaches more than 18 past the node's centre line, the whole stack moves away from that side
   until it reaches exactly 18. A root's names are always centred. A name's width is its
   `getBBox().width`.
+- Long names on neighbouring nodes can meet. The names of the node to the right then go up,
+  20 at a time, until they're clear of every name to their left, with 6 between them.
 - A name fades in and out like a node, and moves to its new node when its variable does, all
   in the 400 ms of the node moves it goes with. Names are matched by variable name.
 
