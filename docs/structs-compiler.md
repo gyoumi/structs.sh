@@ -81,11 +81,10 @@ The [visualiser rewrite](visualiser-rewrite.md) also replaces the BST's
 TypeScript algorithms, with Rust in its checkpoint 3. This plan replaces them
 with compiled C. Only one of them should ship for BST.
 
-**Leaning:** compiled C replaces the Rust plan. This is confirmed or dropped
-before checkpoint 3 here starts, when there is a working C version to judge.
-Checkpoints 1 and 2 don't depend on the answer, because they add to the
-instrumenter and build a player without changing the BST page. Either way, the rewrite's BST
-spec (its 0d) and recordings (0g) are what the new BST page is checked against.
+**Decided on 23 December 2026:** compiled C replaces the Rust plan for the BST.
+The working version from checkpoint 2 looks the same as today's page for every
+operation. The rewrite's BST spec (its 0d) and recordings (0g) are what the new BST
+page is checked against.
 
 ## Checkpoints
 
@@ -210,6 +209,8 @@ its tree alive between operations.
     `timeLimit` or `sizeLimit`, as in a `Recording`. `root` is the root after
     the call. A function that isn't one of the operations, or the wrong number of
     arguments, throws without running anything.
+  - `apply(operation, ...args)`: like `call`, without recording
+    ([step 3](#8-the-bst-page-on-bstc-step-3)).
   - `snapshot()` and `restore(snapshot)`: save the tree and go back to it. A
     snapshot isn't changed by later operations and can be restored any number of
     times. After a restore, the same calls give the same recordings, addresses
@@ -547,8 +548,8 @@ export default class BSTStepAnimationProducer extends BSTInsertAnimationProducer
 }
 ```
 
-The caller shows the code first, with `renderCode(operation.code)`. No page uses the
-producer yet. Step 3 does that.
+The caller shows the code first, with `renderCode(operation.code)`. The BST page uses
+it from [step 3](#8-the-bst-page-on-bstc-step-3).
 
 It extends the insert producer because that has `createAndLayoutNode` and the
 count of nodes passed. It adds no shapes, colours or durations: every motion below
@@ -566,7 +567,7 @@ another, and "Next step" stops only after the last.
 | What changed | Motion | Existing method |
 |---|---|---|
 | A node's tone | Fade to outline, lit or red | `halfHighlightNode`, `highlightNode`, `halfHighlightNodeRed` |
-| An edge is lit | Fade to lit, and appear if it was hidden | `highlightLine` |
+| An edge is lit | Fade to lit, and appear if it was hidden. An edge already drawn only changes colour: setting its opacity again would make a step differ from today's | `highlightLine`, with `create` only for a hidden edge |
 | A node is new | Appear at its place, and the whole tree moves to its new layout with it | `createAndLayoutNode` |
 | A node is gone | It and its own edges fade out | `freeNode` |
 | An edge is gone, but its parent isn't | It fades out | `hideLine` |
@@ -605,6 +606,85 @@ animation, everything visible has to be the same: every circle, label, edge and
 arrowhead, with its place, colour and opacity. So do the step times, the duration,
 the highlighted line, the stage's bounds, and an insert's count.
 
+### 8. The BST page on `bst.c` (step 3)
+
+`GraphicalBST` runs `bst.c` for every operation, and plays it with
+`BSTStepAnimationProducer`. What a user sees doesn't change. Everything outside
+`binary-search-tree-visualiser/` stays as it is, apart from one new session method,
+and so do the e2e tests. Structs CRUMBS draws its trees with the same class, so it
+gets this too, with no change of its own.
+
+**What needs the C and what doesn't.** Loading, generating, clearing and sharing a
+tree only draw it, so they work as before and the page appears at once. Only an
+operation needs the program.
+
+**Opening the program.** `c/bstProgram.ts` opens `bst.c?session` once for the app,
+at the first operation. It opens synchronously, in about 1 ms, so there is nothing to
+wait for. That matters to CRUMBS: it replays a saved try, or joins another tab's run,
+as soon as its stage is drawn, and drops a run that the stage refuses.
+
+```ts
+export type BstOperation =
+  | 'insert' | 'delete' | 'rotate_left' | 'rotate_right'
+  | 'inorder_traversal' | 'preorder_traversal' | 'postorder_traversal';
+
+export type BstProgram = {
+  /** The operation's C, as the code panel shows it. */
+  code(operation: BstOperation): string;
+  /** Runs `operation` on the tree that inserting `values` in order builds. */
+  run(operation: BstOperation, values: number[], ...args: number[]): BstStep[];
+};
+
+/** Opens bst.c the first time it's called. Throws if the browser can't, and the next call tries again. */
+export const openBst: () => BstProgram;
+```
+
+So `openSession` is synchronous too, and throws where it used to reject. Chrome once
+refused to compile more than 4 KB of wasm synchronously on a page's main thread, and
+[raised that to 8 MB](https://chromium.googlesource.com/chromium/src/+/d1a1a8fdd9b28feaf5d3accc0578092444a1083e).
+`bst.c` is 64 KB. If a browser still refuses, `GraphicalBST.validateOperation` returns
+"Couldn’t load the C code. Try again.", which the page shows under the boxes, and
+nothing else changes.
+
+**Running an operation.** `run` restores the empty tree, inserts the drawn tree's
+values in preorder (`GraphicalBST.data`), which builds the same tree, and then
+records the operation. So the C tree can't differ from the drawn one, whatever drew
+it: a link, Clear, a theme switch that replays the run, or an earlier operation.
+
+Those inserts aren't shown, so recording them is wasted work: it takes 3.4 s for a
+link with 99 values in sorted order. A session gets a second way to run an operation:
+
+```ts
+/**
+ * Runs one operation like `call`, but records nothing. The tree, the addresses and
+ * what a later `call` records are the same as after `call`. The same limits and
+ * errors apply, except the recording's size, and an operation that doesn't return
+ * changes nothing.
+ */
+apply(operation: string, ...args: number[]): OperationEnd;
+```
+
+An operation that doesn't return is a bug in `bst.c`, so `run` throws, naming the
+operation and how it ended, such as "crashed".
+
+**What the page checks first**, because the C would dereference NULL: a rotation of
+a value that isn't in the tree, or of a node without the child that takes its place
+(right for `rotateLeft`, left for `rotateRight`). As today, it shows the code, plays
+nothing and leaves the tree alone.
+
+**`insertAll`** plays each value's insert on one producer, one `play` per value.
+
+**What goes.** `GraphicalBST`'s hand-written operations, `insertValues`,
+`BSTDeleteAnimationProducer`, `BSTRotateAnimationProducer`, and the insert, delete and
+rotation snippets. The traversals and their snippets stay, because the AVL tree uses
+them. `BSTInsertAnimationProducer` stays without `renderInsertCode`.
+
+**The page as it was, for the tests.** The hand-written BST moves to
+`client/src/test/handWrittenBst/` unchanged, and only tests use it. It's what "exactly
+like today's page" is checked against: 2b's side-by-side tests play it against the
+producer, and step 3's play it against the new `GraphicalBST`. Delete it once the page
+is meant to look different, for example when a special case is dropped.
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST visualiser comes from existing
@@ -633,7 +713,7 @@ shared parts:
 | **1c** | `bst.c`, compiled by Vite, and the session that runs it | Write `bst.c` with all 7 BST operations, compile it through a `?session` import, run operations on one live tree with `openSession`, and record `step.reads` ([details](#4-persistent-wasm-session-for-interactive-operations-step-1c)). Vitest running the real `bst.c` |
 | **2a** | `treeSteps`: from an operation's run to the steps the page shows | A pure function from `OperationRun` to `TreeStep[]` ([details](#6-from-a-run-to-the-steps-the-page-shows-step-2a)). `bstSteps` adds the page's [special cases](#special-cases-on-the-bst-page). Vitest runs the real `bst.c` and compares every step with the page's 63 recordings |
 | **2b** | `BSTStepAnimationProducer`: play the steps | Turns `bstSteps`' steps into the page's own animations, with existing motions only ([details](#7-playing-the-steps-step-2b)). Vitest plays it beside today's page and compares the drawing all through each animation. A side-by-side video |
-| **3** | Wire the `bst.c` session into the BST visualiser | Replace hand-coded TS BST operations & `codeSnippets.ts` with the session + `TreeStep` player; verify parity against all existing BST unit & Playwright e2e tests, plus side-by-side screenshots/video against AVL tree |
+| **3** | The BST page on `bst.c` | `GraphicalBST` runs `bst.c` and plays its steps, in place of the hand-written operations ([details](#8-the-bst-page-on-bstc-step-3)). Vitest plays it beside the hand-written BST, and every existing unit and Playwright test passes unweakened. A video of the page beside the AVL tree at the same speed and theme |
 | **4** | Wire tree schema + SVG.js tree player into `/debugger` | Run `e2e/programs/bst.c` in `/debugger`, auto-infer tree schema from `structs.debug`, render and step through it with the shared tree renderer; add Playwright e2e + visual checks |
 
 **Fix before step 4:** after a recursive `insert` returns, the debugger also

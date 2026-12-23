@@ -1,6 +1,11 @@
-import BSTInsertAnimationProducer from '../animation-producer/BSTInsertAnimationProducer';
-import updateNodePositions, { treeBounds } from '../util/helpers';
-import GraphicalBSTNode from './GraphicalBSTNode';
+import GraphicalBSTNode from '@/visualiser-src/binary-search-tree-visualiser/data-structure/GraphicalBSTNode';
+import updateNodePositions, {
+  treeBounds,
+} from '@/visualiser-src/binary-search-tree-visualiser/util/helpers';
+import HandWrittenInsertProducer from './HandWrittenInsertProducer';
+
+// binary-search-tree-visualiser/data-structure/bstInsert.ts before step 3
+// (see HandWrittenBST.ts), unchanged but for its imports and producer.
 
 /** The tree an insert adds to. */
 export interface BSTRoot {
@@ -11,7 +16,7 @@ const insertBelow = (
   tree: BSTRoot,
   root: GraphicalBSTNode,
   input: number,
-  animationProducer: BSTInsertAnimationProducer
+  animationProducer: HandWrittenInsertProducer
 ): void => {
   if (root.value > input) {
     animationProducer.countNodePassed();
@@ -77,7 +82,7 @@ const insertBelow = (
 const insertOne = (
   tree: BSTRoot,
   input: number,
-  animationProducer: BSTInsertAnimationProducer
+  animationProducer: HandWrittenInsertProducer
 ): void => {
   if (tree.root === null) {
     tree.root = GraphicalBSTNode.from(input);
@@ -92,8 +97,8 @@ const insertOne = (
 };
 
 /** Inserts `values` into `tree` in order, animating every insert on one timeline. */
-export const insertValues = (tree: BSTRoot, values: number[]): BSTInsertAnimationProducer => {
-  const animationProducer = new BSTInsertAnimationProducer();
+export const insertValues = (tree: BSTRoot, values: number[]): HandWrittenInsertProducer => {
+  const animationProducer = new HandWrittenInsertProducer();
   animationProducer.renderInsertCode();
   values.forEach((input) => insertOne(tree, input, animationProducer));
   return animationProducer;

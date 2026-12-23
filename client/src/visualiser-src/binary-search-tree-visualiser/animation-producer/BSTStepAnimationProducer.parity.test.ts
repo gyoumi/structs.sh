@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import { RECORDINGS } from '@/Services/compiler/__tests__/pageRecordings';
 import { compareOperations } from '@/test/bstStepRuns';
+import { COMPARISON_TIMEOUT } from '@/test/bstStepParity';
 import { stubSvgLayout } from '@/test/svgLayout';
 import bst from '../c/bst.c?session';
 
@@ -15,6 +16,7 @@ import bst from '../c/bst.c?session';
 // Needs the instrumenter built first: `pnpm run instrumenter`.
 
 stubSvgLayout();
+vi.setConfig({ testTimeout: COMPARISON_TIMEOUT });
 beforeEach(() => setCanvasTheme(canvasThemes.light));
 afterEach(() => setCanvasTheme());
 

@@ -10,7 +10,8 @@ type EdgeRef = { from: string; side: Side };
 
 export type Motion =
   | { kind: 'tone'; key: string; tone: NodeTone }
-  | ({ kind: 'lightEdge' } & EdgeRef)
+  /** `hidden` when the edge wasn't drawn before, so it appears as it lights. */
+  | ({ kind: 'lightEdge'; hidden: boolean } & EdgeRef)
   | ({ kind: 'unlightEdge' } & EdgeRef)
   | { kind: 'create'; key: string; tone: NodeTone }
   | { kind: 'free'; key: string }
@@ -172,9 +173,13 @@ const toneMotions = (before: Drawing, after: Drawing): Motion[] => {
     })
     .map(({ key, tone }) => ({ kind: 'tone', key, tone }));
   const edges = after.edges.flatMap((edge): Motion[] => {
-    const wasLit = edgesBefore.get(edgeId(edge))?.lit ?? false;
-    if (edge.lit === wasLit) return [];
-    return [{ kind: edge.lit ? 'lightEdge' : 'unlightEdge', ...ref(edge) }];
+    const old = edgesBefore.get(edgeId(edge));
+    if (edge.lit === (old?.lit ?? false)) return [];
+    return [
+      edge.lit
+        ? { kind: 'lightEdge', hidden: old === undefined, ...ref(edge) }
+        : { kind: 'unlightEdge', ...ref(edge) },
+    ];
   });
   return [...tones, ...edges];
 };
@@ -186,7 +191,7 @@ const sameTones = (drawing: Drawing): Motion[] => [
     .map(({ key, tone }): Motion => ({ kind: 'tone', key, tone })),
   ...drawing.edges
     .filter((edge) => edge.lit)
-    .map((edge): Motion => ({ kind: 'lightEdge', ...ref(edge) })),
+    .map((edge): Motion => ({ kind: 'lightEdge', hidden: false, ...ref(edge) })),
 ];
 
 const stepPhases = (before: Drawing, after: Drawing, closeUp: boolean): Phase[] => {

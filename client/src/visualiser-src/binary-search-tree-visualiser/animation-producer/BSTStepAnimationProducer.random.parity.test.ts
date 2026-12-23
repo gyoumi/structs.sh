@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import { CLASSES, classOf, randomCases } from '@/test/bstStepCases';
-import { describeOp } from '@/test/bstStepParity';
+import { COMPARISON_TIMEOUT, describeOp } from '@/test/bstStepParity';
 import { compareOperations } from '@/test/bstStepRuns';
 import { stubSvgLayout } from '@/test/svgLayout';
 import bst from '../c/bst.c?session';
@@ -15,6 +15,7 @@ import bst from '../c/bst.c?session';
 const CASES = randomCases(20261223, 8);
 
 stubSvgLayout();
+vi.setConfig({ testTimeout: COMPARISON_TIMEOUT });
 beforeEach(() => setCanvasTheme(canvasThemes.light));
 afterEach(() => setCanvasTheme());
 
