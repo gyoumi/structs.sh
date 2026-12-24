@@ -5,6 +5,11 @@ export function readGraph(canvas: Element) {
   const fill = dark ? 'rgb(27, 27, 66)' : 'rgb(255, 255, 255)';
   const ink = dark ? 'rgb(236, 238, 255)' : 'rgb(35, 34, 94)';
   const visible = (el: Element) => Number(getComputedStyle(el).opacity) > 0;
+  for (const text of canvas.querySelectorAll('text')) {
+    if (visible(text) && !(text.previousElementSibling instanceof SVGCircleElement)) {
+      throw new Error(`Graph label "${text.textContent}" has no circle`);
+    }
+  }
   const nodes = Array.from(canvas.querySelectorAll('circle')).flatMap(circle => {
     const text = circle.nextElementSibling;
     const labelled = text instanceof SVGTextElement && visible(text);
