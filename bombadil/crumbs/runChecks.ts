@@ -9,7 +9,8 @@
 import { readoutsAfter, type Tried } from './crumbScores.ts';
 import { drawingsBefore, firstDifference, readoutsBefore, show, type Drawing, type SeenPlay } from './swapChecks.ts';
 import { lockedSlots } from './swapWatch.ts';
-import { MOST_TRIES, type RunWatch } from './runWatch.ts';
+import type { PlaybackWatch } from './playbackWatch.ts';
+import { MOST_TRIES, type Board, type RunWatch } from './runWatch.ts';
 
 /** A slot as the page shows it: its value, whether it has a lock icon, `disabled`, and aria-pressed. */
 export type SeenRunSlot = { value: string; lockIcon: boolean; disabled: boolean; pressed: string | null };
@@ -90,10 +91,10 @@ function midRunReadout(label: string, value: string, final: string): string | nu
   return Number(value) <= Number(final) ? null : `${label} is ${value} while running, past its final ${final}`;
 }
 
-/** Why the stages part way through a run cannot be, or null: the drawings' ids, the readouts and the caption. */
-function runningStages(game: Extract<RunWatch, { status: 'running' }>, page: SeenRun): string | null {
-  const ids = drawingsBefore(game.board.reply, game.board.values).map((drawing) => drawing.id);
-  const finals = readoutsAfter(game.board.reply, game.board.values);
+/** Why the stages part way through a run of the board cannot be, or null: the drawings' ids, the readouts and the caption. */
+function runningStages(board: Board, page: SeenRun): string | null {
+  const ids = drawingsBefore(board.reply, board.values).map((drawing) => drawing.id);
+  const finals = readoutsAfter(board.reply, board.values);
   const shape = firstDifference([
     ['the drawings', page.drawings.map((drawing) => drawing.id), ids],
     ['the readouts', page.readouts.map((readout) => readout.label), finals.map((readout) => readout.label)],
@@ -107,14 +108,23 @@ function runningStages(game: Extract<RunWatch, { status: 'running' }>, page: See
   return step !== null && step.of > 0 && step.step <= step.of ? null : `the caption is ${show(page.caption)} while running, not a step of the run`;
 }
 
-/** Null when the drawings, readouts and step caption are right for the moment, else the first difference. Null too while away or loading. */
-export function stagesDifference(watch: RunWatch, seen: SeenRun | null): string | null {
+/**
+ * Null when the drawings, readouts and step caption are right for the moment,
+ * else the first difference. Null too while away or loading. Once a try ended
+ * the playback toolbar (3a.5, `playback`) may move its run: paused, playing or
+ * landing anywhere in it, the stages are checked as for a run under way; idle,
+ * as before any run; complete or without a watch, at the run's end.
+ */
+export function stagesDifference(watch: RunWatch, seen: SeenRun | null, playback?: PlaybackWatch): string | null {
   const both = playing(watch, seen);
   if (both === null || typeof both === 'string') return both;
   const [game, page] = both;
   const { reply, values } = game.board;
-  if (game.status === 'running') return runningStages(game, page);
-  if (game.status === 'ready' && game.stages === 'before') {
+  if (game.status === 'running') return runningStages(game.board, page);
+  const before = game.status === 'ready' && game.stages === 'before';
+  const moving = playback?.status === 'paused' || playback?.status === 'playing' || playback?.status === 'landing';
+  if (moving && !before) return runningStages(game.board, page);
+  if (before || playback?.status === 'idle') {
     return firstDifference([
       ['the drawings', page.drawings, drawingsBefore(reply, values)],
       ['the readouts', page.readouts, readoutsBefore(reply, values)],

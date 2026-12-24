@@ -643,7 +643,8 @@ wedged workers, deadlocked controls, or broken SVGs.
 ### 3. Structs CRUMBS (`/crumbs`)
 
 ```
-3a.1 Fixture API & loading ──► 3a.2 Swapping ──► 3a.3 Running & scoring ──► 3a.4 The end & sharing ──► 3a.5 Around a running game
+3a.1 Fixture API & loading ──► 3a.2 Swapping ──► 3a.3 Running & scoring ──► 3a.4 The end & sharing
+  ──► 3a.5 Playback toolbar ──► 3a.6 Theme & About ──► 3a.7 Keyboard ──► 3a.8 Phone
   ──► 3b. Array & tree templates (6) ──► 3c. Index-drift, persistence & failures
 ```
 
@@ -653,10 +654,13 @@ answers 502. No proxy in front of `vite preview` is needed: with
 `VITE_CRUMBS_SERVER_URL` set, Vite's own `preview.proxy` sends `/api` there,
 cookies and `Server-Timing` included.
 
-- **3a. The fixture API and the core game, in five steps.** 3a.1 never clicks
+- **3a. The fixture API and the core game, in eight steps.** 3a.1 never clicks
   Run, a slot, About or the theme, 3a.2 only the slots, 3a.3 only the
-  slots, Run, Skip and the Speed menu, and 3a.4 only the slots, Run, Skip and
-  Share.
+  slots, Run, Skip and the Speed menu, 3a.4 only the slots, Run, Skip and
+  Share, and 3a.5 only the slots, Run, Skip, the playback toolbar and the
+  Speed menu. What was planned as one step around a running game (the
+  toolbar, the theme, About, the keyboard and the phone) is split into 3a.5
+  to 3a.8.
   - **3a.1. The crumbs fixture API and loading today's crumb.** (Done in #208.)
     - `bombadil/crumbs/crumbReplies.ts` (pure) names every reply the fixture
       API can give: each e2e fixture crumb (`e2e/support/crumbs-*-fixtures.ts`,
@@ -820,12 +824,13 @@ cookies and `Server-Timing` included.
       control or a run that stops fails rather than being moved on from. The
       shared defaults apply, `noConsoleErrors` included.
     - Not covered: the final score label, message, Share and reload at the
-      end (3a.4); the rest of the playback toolbar (but for choosing 5×),
-      the theme, About, the keyboard and the phone (3a.5); the drawing and the
+      end (3a.4); the rest of the playback toolbar (but for choosing 5×)
+      (3a.5); the theme and About (3a.6), the keyboard (3a.7) and the phone
+      (3a.8); the drawing and the
       live counts step by step during a run (3b); tries kept over a reload
       (3c).
     - Run it as a third `bombadil-crumbs` matrix entry (`crumbs-running`).
-  - **3a.4. The end and sharing.**
+  - **3a.4. The end and sharing.** (Done in #215.)
     - `runWatch.ts` takes a finished game that comes back: a dated crumb
       finished in this browser is over as soon as it is shown again, with its
       last arrangement and its three tries. `endDays.ts` (pure) keeps the days
@@ -896,18 +901,114 @@ cookies and `Server-Timing` included.
       score card and streak, the stages at the last run's end, and Share with
       an empty note; an undated one starts afresh. The shared defaults apply,
       `noConsoleErrors` included.
-    - Not covered: the playback toolbar, the theme, About, the keyboard and
-      the phone (3a.5); the drawing and the counts step by step (3b); tries
+    - Not covered: the playback toolbar (3a.5), the theme and About (3a.6),
+      the keyboard (3a.7) and the phone (3a.8); the drawing and the counts
+      step by step (3b); tries
       kept over a reload in the middle of a game or a run, spoiled or full
       storage, and other tabs (3c); the browser's own clipboard, which the
       spec never touches.
     - Run it as a fourth `bombadil-crumbs` matrix entry (`crumbs-ending`), for
       90s, as streaks and games coming back need several games in one run.
-  - **3a.5. Around a running game.** The playback toolbar, the theme, About,
-    the keyboard and the phone: pausing, stepping, rewinding and the speeds
-    during a run keep it in step with its tries, `AboutCrumbs` opens and
-    closes without losing run state, a theme switch mid-run keeps tries and
-    scores, keyboard swaps match clicks, and the phone layout holds.
+  - **3a.5. The playback toolbar.**
+    - `playbackWatch.ts` (pure) follows the toolbar: idle (no run on the
+      stages), paused (exact at the very start of a step), playing, complete,
+      or landing: an action was taken and the toolbar must still get where it
+      lands. From paused or complete a landing is tight (Next one step on,
+      Previous one step back with one stage and 1 to 3 with two, Back to the
+      start at 0, Skip to the end complete, a slider click or drag at its
+      place); from playing or another landing it is open above, as the place
+      may have moved on since it was seen. Play from paused never lands
+      earlier; Replay is first seen in the run's first 40%. Sliders are
+      compared in tenths.
+    - `placeMemory.ts` (pure) keeps the first view (step caption, drawings and
+      readouts) of each place of one run and says how a new one differs: the
+      same place looks different, or the step or a count but Margin goes down
+      as the slider goes up. `placeSettle.ts` (pure) says when to give it a
+      view: once the toolbar rests where Next, Previous, Back to the start,
+      Skip to the end or a slider click or drag landed, and the stages show the
+      same in states 300ms apart. A step's start is kept by its step and a
+      slider place by its value, in memories of their own; where Pause landed
+      is never kept. `speedRates.ts` (pure) measures each stretch of unbroken
+      playing at one speed, by the real clock and by the browser's frame clock,
+      which two stages play by and which may for a moment run at twice the real
+      pace; what a sample shows may date from any moment since the page was
+      looked at before, as a page may stall. `playTrail.ts` (pure) follows the
+      place across Play, Pause, a new speed, Previous, and Next with one stage,
+      which move it on only by playing, and from 0 across Run and Replay: it
+      may have moved on only as far as the run's own pace allows.
+      `speedChoice.ts` (pure) follows the Speed menu with all eleven speeds.
+    - `playExtractor.ts` (with `playPage.ts` and `playEvents.ts`) reads the
+      toolbar (by role, label and place, as class names are hashed) and tells a
+      click or drag by where it was pressed and released in the state before: a
+      button only when it was on, the open Speed list first as it lies over the
+      game. It drives `runReader.ts` through new hooks (`ToolbarHooks`): a
+      toolbar click is no click on the game, Skip to the end or any landing at
+      the end ends a running try as the game's Skip does, and once a try ended
+      the stages are checked against the toolbar (`runChecks.ts`,
+      `stagesDifference`). Without the hooks the reader reads as before, so
+      3a.3 and 3a.4 behave as before.
+    - The generator (`playActions.ts`, `playPlan.ts`, pure) asks for the array
+      crumbs, unseen ones first, one-stage and two-stage ones (insertion,
+      upset) in turn, started over, and plays each game a segment at a time: 0
+      or 1 swap and Run; while the try runs, it plays 0.9s, then makes 3 to 8
+      moves (Pause, Next, Next twice, Previous, Next then Previous, Back to the
+      start, a click on the rail, a drag by the thumb, a click back at a slider
+      place seen before, playing 0.8s to 1.5s, and a new speed then playing),
+      and ends the try the way seen least: the game's Skip, Skip to the end, a
+      drag past the slider's end, or 97% then Next or Play until the end. In
+      the replay it makes 3 to 6 moves, then swaps, runs at once or runs while
+      the replay plays, or once over asks for the next crumb. Whatever the run
+      has not done yet weighs most, by the trace's words (`playMoves.ts`,
+      pure): it owes each move from playing, from paused (Previous also from
+      the middle of a step) and from the end, with one stage and with two, and
+      in a try, in a replay and once over; while one from playing or the end is
+      owed, so is getting there. The five endings come in turn, and a new
+      speed, then played for 1.5s, weighs more until all eleven were chosen.
+      The run's first Pause is held 1.2s and its first replay rests 2s, so what
+      moves by itself is seen. Where Previous seemed to stay in place, which is
+      right just after a step's start, it is pressed again and must then go a
+      step back. It touches no toolbar control while playing less than 1.5s
+      from the end (from the measured pace), as the try may end between the
+      state it chose from and its click, and Next with one stage is not used
+      below 0.75×. It only waits while a check is open, a control is blocked or
+      a place is settling, and then a little longer than the property it waits
+      on allows, so a toolbar that never lands fails rather than being moved on
+      from.
+    - Properties (`playProperties.ts`): every one of 3a.3 but `runMovesOn` (a
+      paused try stands still) and `fastRunEnds`; there `controlsReachable`
+      also needs the five buttons and the slider's rail while a run is loaded,
+      `gameGoesOn` counts toolbar moves, and `speedMatches` checks the Speed
+      menu with all eleven speeds. Within 1s of each action the toolbar has
+      landed where it must, and no part is off while a run is loaded
+      (`toolbarMatches`; Run 2s, for the wasm; Next with one stage, which plays
+      to the next step, 2s plus 7s over the speed, at most 11s). Once landed
+      paused or complete, nothing moves without an action: neither the toolbar
+      nor, once settled, the stages (`pausedHolds`). While playing the slider
+      moves within 3s (`playingMovesOn`). The same place of a run looks the
+      same, and the step and the counts but Margin never go down as the slider
+      goes up (`samePlaceSameView`). One rate per unit of speed fits every
+      stretch of a run and what was passed across the actions that only play
+      (`playTrail.ts`), give or take 0.1 of the slider and 100ms
+      (`speedIsReal`; a speed that plays as the next one in the list may slip
+      through). The try ends once, however playback reached the end. The shared
+      defaults apply, `noConsoleErrors` included.
+    - Not covered: the theme and About (3a.6), the keyboard (3a.7) and the
+      phone (3a.8); a pause, a slider move or a new speed while Next with one
+      stage is still playing to the next step; how far Next with two stages
+      goes on while playing, as it really jumps; whether Previous from the
+      middle of a step skips that step's start; what each step must draw and
+      count (3b), such as a second stage that always lags behind the first;
+      reloads in the middle of a game, other tabs and storage (3c); index drift
+      (3c).
+    - Run it as a fifth `bombadil-crumbs` matrix entry (`crumbs-playback`), for
+      90s, as most controls from most places need several games in one run.
+  - **3a.6. The theme and About.** A theme switch in the middle of a run
+    keeps its tries, scores and place on the toolbar, and `AboutCrumbs` opens
+    and closes without losing the run's state.
+  - **3a.7. The keyboard.** Swaps, Run, Skip and the toolbar by keyboard do
+    what their clicks do, and focus goes where it must.
+  - **3a.8. The phone.** The phone layout holds: every control can be reached
+    and the game plays as on the desktop.
 - **3b. Array and tree templates (six templates, single and dual stages).**
   - Guided `CrumbArray` click-swap and keyboard-swap actions covering:
     `quicksort-most-comparisons`, `bubble-exact-passes`,
