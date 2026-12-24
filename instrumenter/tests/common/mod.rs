@@ -1,5 +1,4 @@
-//! Fixtures and helpers shared by visual.rs, visual_errors.rs, visual_list.rs
-//! and visual_list_errors.rs.
+//! Fixtures and helpers shared by the visual*.rs tests.
 //!
 //! The struct and field names in an annotation are checked against the wasm's
 //! debug info, and everything else against the source text, so one fixture is
@@ -29,6 +28,16 @@ pub const TREE_AND_LIST_C: &str = include_str!("../../../e2e/programs/tree_and_l
 /// fixtures/list_typedef.c compiled: `typedef struct lnode { int item; struct lnode *link; } List`.
 pub const LIST_TYPEDEF: &[u8] = include_bytes!("../fixtures/list_typedef.wasm");
 pub const LIST_TYPEDEF_C: &str = include_str!("../fixtures/list_typedef.c");
+
+/// fixtures/unnamed_structs.c compiled: `typedef struct { int value; void *next; } Node` and
+/// `typedef struct { int value; void *left, *right; } Leaf`, structs with no name.
+pub const UNNAMED_STRUCTS: &[u8] = include_bytes!("../fixtures/unnamed_structs.wasm");
+pub const UNNAMED_STRUCTS_C: &str = include_str!("../fixtures/unnamed_structs.c");
+/// fixtures/unused_typedefs.c compiled: `typedef struct node {...} Node` and
+/// `typedef struct tnode {...} Tree`, each typedef used only in a `sizeof`, so
+/// clang leaves it out of the debug info.
+pub const UNUSED_TYPEDEFS: &[u8] = include_bytes!("../fixtures/unused_typedefs.wasm");
+pub const UNUSED_TYPEDEFS_C: &str = include_str!("../fixtures/unused_typedefs.c");
 
 /// A list program in the shape of linked_list.c (docs/structs-compiler.md,
 /// section 14), with the struct and field names of LINKED_LIST. Its functions

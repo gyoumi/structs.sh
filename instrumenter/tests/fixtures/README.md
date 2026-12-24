@@ -9,6 +9,8 @@ Programs compiled the way the browser compiles them: `compileC()` in
 | `hello.wasm`, `functions.wasm`, `linked_list.wasm`, `bst.wasm`, `tree_and_list.wasm` | The program of the same name in `e2e/programs/` |
 | `tree_typedef.wasm` | `tree_typedef.c` here: a tree node struct used through a typedef, with fields named unlike the annotation's parts |
 | `list_typedef.wasm` | `list_typedef.c` here: a list node struct used through a typedef, with fields named unlike the annotation's parts |
+| `unnamed_structs.wasm` | `unnamed_structs.c` here: two typedefs of structs with no name, `Node` (a list node with `void *next`) and `Leaf` (a tree node with `void *left` and `void *right`), each used by a variable so clang keeps it |
+| `unused_typedefs.wasm` | `unused_typedefs.c` here: `Node`, a typedef of `struct node`, and `Tree`, a typedef of `struct tnode`, each used only in a `sizeof`, so clang leaves both typedefs out of the debug info |
 | `writes.wasm` | `writes.c` here: stores of 1, 2, 4 and 8 bytes, a struct copied with `memory.copy`, and `calloc`, `memset`, `strcpy`, `scanf` and `fread` from the C library |
 
 To remake them after changing the compiler or its flags, compile each program
