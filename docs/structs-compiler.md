@@ -989,7 +989,8 @@ been written, so `??` means "not set yet" and nothing else.
 | A `char` array never set | `""` | `??` |
 
 **Reporting writes (`structs.written(address, size)`).** Called before each `store`, and for
-the destination of each `memory.copy` and `memory.fill`, after its NULL check.
+the destination of each `memory.copy` and `memory.fill`, after its NULL check. For a copy that's
+after the check of its source too, so a write that crashes there isn't reported.
 
 - It's called in every function, the C library's too, unlike `structs.read`. `scanf` and
   `strcpy` write to a node from inside the library.
@@ -1003,7 +1004,8 @@ the destination of each `memory.copy` and `memory.fill`, after its NULL check.
   Memory from `calloc` is 0 by definition.
 - `run.ts` provides the import and passes each on to `onTrace` as
   `{ type: 'written', address, size }`, both unsigned. It also passes one for what it writes
-  itself for `fd_read` and `random_get`, since `fread` can have it write straight to a node.
+  itself for `fd_read` and `random_get`, wherever that is, since `fread` can have it write
+  straight to a node.
 
 **In a recording.** A heap entry's field that isn't set has `unset: true`. Any other field has
 no `unset`, so nothing else in a recording changes:

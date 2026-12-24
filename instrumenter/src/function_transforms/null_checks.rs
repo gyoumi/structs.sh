@@ -13,11 +13,13 @@ use crate::Imports;
 /// program's data at 1024 and above.
 const LOWEST_VALID_ADDRESS: i32 = 1024;
 
-/// The helpers called before each access: `read(address, offset)` for loads
+/// The helpers called before each access: `null(address, offset)` only checks
+/// for NULL, and the others report the access once it has passed: `read(address, offset)` for loads
 /// and a copy's source, `written(address, offset, size)` for stores, fills and
 /// a copy's destination. Each returns `address`.
 #[derive(Clone, Copy)]
 struct AddressChecks {
+    null: FunctionId,
     read: FunctionId,
     written: FunctionId,
 }
@@ -36,6 +38,7 @@ pub(crate) fn add_null_checks_and_access_reports(
     let written = add_write_helper(module, imports);
     for &id in functions {
         let checks = AddressChecks {
+            null: check,
             read: if reporting_reads.contains(&id) {
                 check_and_report
             } else {
@@ -198,11 +201,13 @@ fn checks_before(instr: &Instr, spares: &mut ScratchLocals, checks: AddressCheck
         }
         Instr::MemoryCopy(_) => {
             let (length, source) = (spares.get(ValType::I32, 0), spares.get(ValType::I32, 1));
-            let mut instrs = vec![set(length), set(source)];
-            instrs.extend(check_written(0, get(length)));
+            // Both ends are checked before either is reported.
+            let mut instrs = vec![set(length), set(source), const_i32(0), call(checks.null)];
             instrs.push(get(source));
             instrs.extend(check_read(0));
-            instrs.push(get(length));
+            instrs.push(set(source));
+            instrs.extend(check_written(0, get(length)));
+            instrs.extend([get(source), get(length)]);
             instrs
         }
         Instr::MemoryFill(_) => {

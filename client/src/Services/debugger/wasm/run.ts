@@ -41,8 +41,9 @@ export type TraceEvent =
   | { type: 'read'; address: number }
   /**
    * Each store, memory.copy and memory.fill outside the stack, the C
-   * library's and this host's too, before it's made, and all that calloc
-   * allocates. Both numbers are unsigned.
+   * library's too, before it's made, and all that calloc allocates. Also what
+   * this host writes for fd_read and random_get, on the stack or not. Both
+   * numbers are unsigned.
    */
   | { type: 'written'; address: number; size: number };
 

@@ -32,6 +32,7 @@ export const createWrittenMemory = (allocationOf: (address: number) => Allocatio
       blocks.set(start, block);
     },
     written(address: number, size: number) {
+      if (size === 0) return;
       const allocation = allocationOf(address);
       const block = allocation && blocks.get(allocation.start);
       if (!block) return;
