@@ -1,4 +1,5 @@
 import type { HeapEntry } from './heap';
+import type { Value } from './values';
 
 const ESTIMATED_ENTRY_OVERHEAD_BYTES = 16;
 
@@ -7,6 +8,19 @@ const keepSpecialNumbers = (_key: string, value: unknown) => {
   if (typeof value !== 'number') return value;
   if (Object.is(value, -0)) return '-0';
   return Number.isFinite(value) ? value : String(value);
+};
+
+const hasSpecialNumber = (value: Value): boolean => {
+  if (typeof value === 'number') return !Number.isFinite(value) || Object.is(value, -0);
+  if (typeof value !== 'object' || value === null) return false;
+  return Object.values(value).some(hasSpecialNumber);
+};
+
+/** An entry written so that two are the same only if everything in them is. */
+const writeEntry = (entry: HeapEntry) => {
+  // Calling keepSpecialNumbers for every field is slow, so only when there's one to keep.
+  const special = Object.values(entry.value).some(({ value }) => hasSpecialNumber(value));
+  return special ? JSON.stringify(entry, keepSpecialNumbers) : JSON.stringify(entry);
 };
 
 /**
@@ -22,7 +36,7 @@ export const createHeapSharing = () => {
     const heap: Record<string, HeapEntry> = Object.create(null);
     const seen = new Map<string, { entry: HeapEntry; json: string }>();
     Object.entries(read).forEach(([address, entry]) => {
-      const json = JSON.stringify(entry, keepSpecialNumbers);
+      const json = writeEntry(entry);
       size += address.length + ESTIMATED_ENTRY_OVERHEAD_BYTES;
       const before = previousHeap.get(address);
       if (before?.json === json) {

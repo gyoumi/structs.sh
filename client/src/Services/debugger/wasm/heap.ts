@@ -101,9 +101,10 @@ export const readHeap = (
   // A list rather than recursion, so a long linked list can't overflow the
   // call stack.
   const pendingStack: [number, number][] = [];
-  const visited = new Set<string>();
+  const visited = new Set<number>();
   const visit = (index: number, address: number) => {
-    const key = `${index}@${address}`;
+    // One number for the two, as text for every struct on the heap is slow.
+    const key = address * types.length + index;
     if (visited.has(key)) return;
     visited.add(key);
     pendingStack.push([index, address]);
