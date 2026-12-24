@@ -1262,30 +1262,45 @@ export type ListStep = {
 
 **What it reads:** stops as in section 6, but a list operation is one call that loops, so there are
 no calls to tell apart, and a bare `return;` is a stop too. The root is the struct a `start` function
-made, and its first field of type pointer to the list's struct is `head`, whatever its name. The **list
-before** and the **list after** are what it leads to in the first and last step. A run that didn't return gives no steps.
+made, and its first field of type pointer to the list's struct is `head`, whatever its name, and also
+when it's NULL. The **list before** and the **list after** are what it leads to in the first and last
+step. A run that didn't return gives no steps.
+
+- **Pointers to a node** can be written several ways, such as `struct node *`, `Node *` or a typedef
+  of the pointer itself, and a heap field's `typeName` has the one the field was declared with. So
+  `VisualList` has `pointers: string[]`, every name the program's debug data has for such a pointer,
+  seen through typedefs and qualifiers. `readVisualSection` works it out from the module's
+  `structs.debug`; the `structs.visual` section itself doesn't change.
+- **The operation's arguments** come from the run: `OperationRun` has `arguments: number[]`, what the
+  user gave, in order, as the C function got them (32-bit ints). The variables of the first step can't
+  give them, since those of an inner block come before the parameters, as in
+  `for (struct node *curr = ...; ...)`.
+- **A line's text** has no comments, also when a `/* ... */` started on an earlier line, and nothing of
+  what its strings say. This is `codeLines` in `runCalls.ts`, so trees' steps read it too.
 
 What is drawn starts as the list before, all plain, with no pointers. Tones and pointers stay until
-the last step. **A stop gives a step when its line does one of these:**
+the last step. **A stop gives a step when its line does one of these to the drawing:**
 
-1. **Creates a node.** It is `lit`, at the place it has in the list after: on the row if that's the
-   last place, otherwise `below`.
+1. **Creates a node** that is in the list after. It is `lit`, at the place it has there: on the row if
+   that's the last place, otherwise `below`. It has the value it has in the list after from the start,
+   so a value set on a later line (`n->value = value;`) doesn't show the memory's old one first.
 2. **Points a variable at a node** that was in the list before. The variable's pointer is drawn at
    that node's place.
    - If another drawn pointer is already on that node (`prev = curr`), the node has been passed, and
      is `red`.
    - If the operation frees that node later, it is `lit`.
    - Pointing a variable at NULL changes nothing, so the pointer stays where it is.
-3. **Compares a node's value.** The line's text, without comments or what its strings say, has the
-   list's value field after `->` or `.`, and the line read a node in the list. The node is `lit` if it holds the operation's first argument, and
-   `red` if not. (`step.reads` names the struct that was read, not the field, hence the text.)
+3. **Compares a node's value.** The line's text has the list's value field after `->` or `.`, and the
+   line read a drawn node. The node is `lit` if it holds the operation's first argument, and `red` if
+   not. (`step.reads` names the struct that was read, not the field, hence the text.)
 4. **Changes a link**, `head` included. The arrow follows it, and the nodes stay where they are. It is
    curved when both ends are on the row and the target isn't the next place. For `head`, the next
    place is 0.
 5. **Frees a node.** The node goes, with its arrow. Pointers at its place stay.
 
 A line that does several gives one step. A line that does none gives no step, and doesn't move the
-latest step's line. In a tree's steps it can, but here the page never moves it.
+latest step's line. Nor does one that only does them to nodes that aren't drawn, such as those of
+another list that the root also points to. In a tree's steps it can, but here the page never moves it.
 
 **The last step** draws the list after, on the row, all plain, with no pointers. Its line is the run's
 last stop if that is a `return`, with or without a value, or else the latest step's line. If there is
@@ -1293,7 +1308,8 @@ neither, the run gives no steps.
 
 **Limits for now**, as for trees: C that doesn't keep to these gets missing or wrong steps, not an
 error. Values are numbers. The operation loops and doesn't recurse. The list has an end. A line frees
-a node only once nothing in the list points at it. At most one node is created. A variable's pointer
+a node only once nothing in the list points at it. At most one node is created, and a node that was
+in the list before keeps its value. A variable's pointer
 starts at the first node and moves on by one node at a time.
 
 #### Special cases on the linked list page
@@ -1330,9 +1346,9 @@ repeat. Each step is compared with the one before it, and all its changes play t
 | A node is new | `addNodeAt` |
 | A pointer appears / moves on by one | `initialisePointer` / `movePointerToNext` |
 | A node turns blue / red | `highlightRightNode` / `highlightNotRightNode` |
-| `head` appears / goes / points at a node below / curves over | `initialiseHead` / `setHeadToNull` / `pointHeadToPrependedNode` / `pointHeadToNext` |
-| An arrow appears, from a node on the row / below | `linkLastToNew` / `insertedNodePointToNext` |
-| An arrow points at a node below / curves over / goes | `pointToInsertedNode` / `morphNextPointerToArc` / `setNextToNull` |
+| `head` appears / goes / points straight at a node / curves over | `initialiseHead` / `setHeadToNull` / `pointHeadToPrependedNode` / `pointHeadToNext`. If it appears pointing anywhere but at the first place on the row, the matching one of the last two plays with `initialiseHead` |
+| An arrow appears, from a node on the row / below | `linkLastToNew` / `insertedNodePointToNext`. `linkLastToNew` takes the page's own arc as an option, for an arrow that appears curved |
+| An arrow points straight at a node / curves over / goes | `pointToInsertedNode` / `morphNextPointerToArc` / `setNextToNull` |
 | A node is gone | `deleteNode` |
 | The last step, if a node was freed | `resetListAndColor`, as in `delete` today. It fades the first node twice, which puts its colour a little off a single fade's |
 | The last step otherwise | `resetList`, which also fades the first node, and `resetColorNode` for the other coloured nodes |
@@ -1423,6 +1439,9 @@ What 5d has to settle:
 - **Very long lists.** Walking a list of several hundred nodes can reach the recording's size limit:
   deleting the last of 800 does. The call then ends in `sizeLimit` and changes nothing. Today's page
   plays it, so 5d needs an answer, and a shared link has no limit on its length.
+- **Something to compare with.** The side-by-side tests run today's operations in
+  `GraphicalLinkedList` itself. 5d has to keep a copy of them for the tests, as BST did
+  (`client/src/test/handWrittenBst/`), or the new code would be checked against itself.
 
 What 5e has to settle:
 
