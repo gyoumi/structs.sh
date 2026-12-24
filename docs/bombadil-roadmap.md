@@ -1066,6 +1066,11 @@ cookies and `Server-Timing` included.
       while the Speed list is open; an open About is left open, so the next
       press closes it. It only waits while a check is open, a switch is being
       compared or the header cannot be clicked.
+    - The drag that brings the pointer to About selects the text it crosses.
+      On Linux the next press on selected text starts a native drag, and the
+      page gets no pointer events, so About did not open and CI failed; macOS
+      only does so after a short hold. The generator now drops a selection in
+      the next state (`dropSelection`), before anything else.
     - `swapPage.ts` now reads texts less than 1px apart across as one column,
       top to bottom (`inReadingOrder`): two numbers mid-step in one column
       could come in either order after a redraw, which failed

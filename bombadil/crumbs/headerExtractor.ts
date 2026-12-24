@@ -16,7 +16,7 @@ import { clickPointOf } from '../shared/actionOf.ts';
 import { AWAY, aboutDifference, aboutTransition, type AboutEvent, type AboutWatch } from './aboutWatch.ts';
 import { clickedBox, storage } from './crumbsClicks.ts';
 import { CRUMBS_PATH, HOME_PATH } from './crumbsPage.ts';
-import { NO_HEADER, headerSpots, nextBox, readAbout, readGameFacts, readShapes, readTheme, type HeaderSpots } from './headerPage.ts';
+import { NO_HEADER, headerSpots, nextBox, readAbout, readGameFacts, readShapes, readTheme, textSelected, type HeaderSpots } from './headerPage.ts';
 import { LEFT_AND_BACK, THEME_BACK, THEME_HOME, THEME_TWICE, aboutWord, comparedWord, hoverWord, momentOf, themeWord, type Moment } from './headerPlan.ts';
 import type { Stages } from './playbackWatch.ts';
 import { MOVING, REST_MS, recolourTransition, recolourWord, type Recolour } from './recolour.ts';
@@ -43,6 +43,8 @@ export type HeaderModel = {
   /** The stages rest and draw something. */
   drawn: boolean;
   spots: HeaderSpots;
+  /** Some text is selected: the generator drops it before anything else. */
+  selected: boolean;
   /** On /crumbs the toggle or About cannot be clicked: see headerReachable. */
   blocked: boolean;
   /** The generator only waits: for the theme or About to match, a switch to be compared, or the header to be clickable. */
@@ -223,6 +225,7 @@ function createHeaderReader(): (state: State) => HeaderModel {
       stages,
       drawn,
       spots,
+      selected: textSelected(win),
       blocked,
       waitFor,
       did,

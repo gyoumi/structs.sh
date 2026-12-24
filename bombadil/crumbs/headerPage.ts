@@ -155,6 +155,9 @@ export function readShapes(doc: Document, win: Window): Shape[] {
   }));
 }
 
+/** Whether some text of the page is selected, as a drag across it leaves it. */
+export const textSelected = (win: Window): boolean => win.getSelection()?.type === 'Range';
+
 /** The box of the toolbar's Next step (its fourth button), or null when there is no toolbar. */
 export function nextBox(doc: Document): Box | null {
   const next = doc.querySelectorAll('main [role="toolbar"][aria-label="Playback"] button')[3];

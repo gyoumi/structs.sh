@@ -3,7 +3,9 @@
 // aside to the header (headerPlan.ts): a click on the theme toggle, two at
 // once, a click on About, or the pointer brought to rest on About by a drag
 // from an empty place (pressed there, released on it), those the run still
-// owes in the moment of the game weighing most. A theme click where the
+// owes in the moment of the game weighing most. That drag selects the text it
+// crosses, which is dropped in the next state: on Linux the next press there
+// would drag the text and bring no pointer to About. A theme click where the
 // stages may rest is held until they have rested 300ms, so the switch is
 // compared (recolour.ts). While asking for the next crumb (after startOver)
 // it now and then leaves by Go back, and on / may switch the theme before
@@ -15,6 +17,7 @@
 import { actions, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import { pickWeighted, tally } from './crumbsChoice.ts';
+import { dropSelection } from './crumbsCustom.ts';
 import { click } from './crumbsNav.ts';
 import { CRUMBS_PATH, HOME_PATH } from './crumbsPage.ts';
 import { headerCell, type HeaderModel } from './headerExtractor.ts';
@@ -94,6 +97,7 @@ function aside(ctx: AsideContext): ActionTemplate[] | null {
     step(action === null ? { type: 'broke', now } : { type: 'tookSecond', now });
     return action === null ? null : [action];
   }
+  if (header.selected) return [dropSelection()];
   if (header.waitFor !== null) return ['Wait'];
   if (ctx.asking) return whileAsking(ctx, header);
   if (ctx.view.choice.status !== 'closed' || header.path !== CRUMBS_PATH) return null;
