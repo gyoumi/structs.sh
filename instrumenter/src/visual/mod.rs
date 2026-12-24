@@ -3,8 +3,8 @@
 mod annotation;
 mod definition;
 mod json;
+mod node_type;
 mod scan;
-mod tree_type;
 
 use std::collections::HashSet;
 use std::ops::RangeInclusive;
@@ -15,17 +15,11 @@ use scan::Placement;
 use crate::dwarf::DebugInfo;
 
 struct VisualSection {
-    tree: Option<Tree>,
+    tree: Option<annotation::Tree>,
+    list: Option<annotation::List>,
     root: Option<String>,
+    start: Option<String>,
     operations: Vec<Operation>,
-}
-
-struct Tree {
-    /// The struct's own name, seen through typedefs.
-    struct_name: String,
-    value: String,
-    left: String,
-    right: String,
 }
 
 struct Operation {
@@ -54,7 +48,9 @@ pub(crate) fn section_json(source: &str, info: &DebugInfo) -> Result<Option<Stri
     };
     let mut section = VisualSection {
         tree: None,
+        list: None,
         root: None,
+        start: None,
         operations: Vec::new(),
     };
     for found in &source.scanned.annotations {
@@ -83,7 +79,21 @@ impl VisualSection {
                 if self.tree.is_some() {
                     return Err("a second `tree`; only one is allowed".to_string());
                 }
-                self.tree = Some(tree_type::check(tree, &info.types)?);
+                let parts = [
+                    ("value", tree.value.as_str()),
+                    ("left", &tree.left),
+                    ("right", &tree.right),
+                ];
+                let type_name = node_type::check(&tree.type_name, &parts, &info.types)?;
+                self.tree = Some(annotation::Tree { type_name, ..tree });
+            }
+            Annotation::List(list) => {
+                if self.list.is_some() {
+                    return Err("a second `list`; only one is allowed".to_string());
+                }
+                let parts = [("value", list.value.as_str()), ("next", &list.next)];
+                let type_name = node_type::check(&list.type_name, &parts, &info.types)?;
+                self.list = Some(annotation::List { type_name, ..list });
             }
             Annotation::Root(root) => {
                 if self.root.is_some() {
@@ -91,13 +101,18 @@ impl VisualSection {
                 }
                 self.root = Some(root);
             }
+            Annotation::Start(function) => {
+                if self.start.is_some() {
+                    return Err("a second `start`; only one is allowed".to_string());
+                }
+                source.definition(&function)?;
+                self.start = Some(function);
+            }
             Annotation::Op(op) => {
                 if self.operations.iter().any(|o| o.op.function == op.function) {
                     return Err(format!("a second `op` for `{}`", op.function));
                 }
-                let range = definition::find(&source.scanned.code, &op.function)
-                    .ok_or_else(|| format!("the source doesn't define `{}`", op.function))?;
-                let (code, lines) = source.excerpt(range);
+                let (code, lines) = source.excerpt(source.definition(&op.function)?);
                 self.operations.push(Operation { op, code, lines });
             }
         }
@@ -106,6 +121,11 @@ impl VisualSection {
 }
 
 impl Source<'_> {
+    fn definition(&self, function: &str) -> Result<RangeInclusive<usize>, String> {
+        definition::find(&self.scanned.code, function)
+            .ok_or_else(|| format!("the source doesn't define `{function}`"))
+    }
+
     /// The text of `range`'s lines, leaving out annotations, and where each came from.
     fn excerpt(&self, range: RangeInclusive<usize>) -> (String, Vec<usize>) {
         let lines: Vec<usize> = range

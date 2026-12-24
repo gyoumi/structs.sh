@@ -1,10 +1,12 @@
-use super::Tree;
-use super::annotation;
 use crate::dwarf::Type;
 
-/// Checks the annotated struct and its fields against the program's types.
-pub(super) fn check(tree: annotation::Tree, types: &[Type]) -> Result<Tree, String> {
-    let written = &tree.type_name;
+/// The annotated struct's own name, seen through typedefs, once it and the
+/// field given for each part are checked against the program's types.
+pub(super) fn check(
+    written: &str,
+    parts: &[(&str, &str)],
+    types: &[Type],
+) -> Result<String, String> {
     let named = types
         .iter()
         .position(|ty| {
@@ -21,23 +23,14 @@ pub(super) fn check(tree: annotation::Tree, types: &[Type]) -> Result<Tree, Stri
     let Type::Struct { name, fields, .. } = resolve(types, named) else {
         return Err(format!("`{written}` is not a struct"));
     };
-    for (part, field) in [
-        ("value", &tree.value),
-        ("left", &tree.left),
-        ("right", &tree.right),
-    ] {
-        if !fields.iter().any(|f| &f.name == field) {
+    for (part, field) in parts {
+        if !fields.iter().any(|f| f.name == *field) {
             return Err(format!(
                 "`{written}` has no field `{field}` for the `{part}` part"
             ));
         }
     }
-    Ok(Tree {
-        struct_name: name.clone(),
-        value: tree.value,
-        left: tree.left,
-        right: tree.right,
-    })
+    Ok(name.clone())
 }
 
 fn resolve(types: &[Type], index: usize) -> &Type {
