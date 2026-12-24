@@ -26,8 +26,11 @@ export const TypeAnnotation: React.FC<TypeAnnotationProp> = ({
   );
   const updateTypeAnnotation = useGlobalStore((state) => state.updateTypeAnnotation);
   const removeTypeAnnotation = useGlobalStore((state) => state.removeTypeAnnotation);
-  const [impossibleRole, setImpossibleRole] = useState<StructRole | null>(null);
-  const selectedRole = impossibleRole ?? roleOf(annotation);
+  const [impossible, setImpossible] = useState<{ type: TypeDeclaration; role: StructRole } | null>(
+    null
+  );
+  const isImpossible = annotation === undefined && impossible?.type === typeDeclaration;
+  const selectedRole = isImpossible ? impossible.role : roleOf(annotation);
   const { darkMode } = useTheme();
 
   const selectRole = (role: StructRole) => {
@@ -35,7 +38,9 @@ export const TypeAnnotation: React.FC<TypeAnnotationProp> = ({
     const chosen = annotationFor(typeDeclaration, role);
     if (chosen === null) removeTypeAnnotation(typeName);
     else updateTypeAnnotation(chosen);
-    setImpossibleRole(chosen === null && role !== StructRole.Empty ? role : null);
+    setImpossible(
+      chosen === null && role !== StructRole.Empty ? { type: typeDeclaration, role } : null
+    );
   };
 
   return (

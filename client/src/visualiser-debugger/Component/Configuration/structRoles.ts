@@ -99,7 +99,8 @@ export const roleOf = (annotation: DataStructureAnnotation | undefined): StructR
   }
 };
 
-const POINTER_TO_STRUCT = /^(?:const )?(struct .+?) \*(?: ?const)?$/;
+const POINTER_TO_STRUCT =
+  /^(?:(?:const|volatile) )*(struct .+?) \*(?: ?(?:const|volatile|restrict))*$/;
 
 /** What a pointer variable's name is drawn beside: a list's node, or a tree's. */
 export const pointerRole = (

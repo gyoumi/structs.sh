@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import '@fontsource-variable/fredoka';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import { useTheme } from '@/visualiser-debugger/Contexts/ThemeContexts';
@@ -26,7 +26,8 @@ const TreeLayer = ({ trees }: { trees: DrawnTrees | undefined }) => {
     withCanvasTarget(TARGET, () => forest.show(trees));
   }, [forest, trees]);
 
-  useEffect(() => () => forest.finish(), [forest]);
+  // A layout effect is cleaned up while the shapes are still on the page to be measured.
+  useLayoutEffect(() => () => forest.finish(), [forest]);
 
   return (
     <g id={TARGET.canvas.slice(1)} transform={`scale(${TREE_SCALE})`}>
