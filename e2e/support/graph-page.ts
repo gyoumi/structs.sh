@@ -84,7 +84,7 @@ export class GraphPage {
     await expect(b, 'blank endpoint B is invalid').toHaveAttribute('aria-invalid', 'true');
     await this.page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await this.page.evaluate(() => navigator.clipboard.writeText('19'));
-    await b.press('Control+v');
+    await b.press('ControlOrMeta+v');
     await expect(b, 'paste in Vertex B').toHaveValue('19');
     const keys = this.page.getByRole('group', { name: 'Number keys' });
     await keys.getByRole('button', { name: 'Delete last digit' }).click();
