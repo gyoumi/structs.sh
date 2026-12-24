@@ -41,7 +41,8 @@ export type Stop = {
 export const isOnlyClosingBrace = (text: string) => text === '}';
 export const isBareReturn = (text: string) => /^return\s*;$/.test(text);
 
-const COMMENT_OR_QUOTED = /\/\/.*|\/\*[\s\S]*?(?:\*\/|$)|(["'])(?:\\[\s\S]|(?!\1).)*\1/g;
+const COMMENT_OR_QUOTED =
+  /\/\/(?:\\\r?\n|.)*|\/\*[\s\S]*?(?:\*\/|$)|(["'])(?:\\[\s\S]|(?!\1).)*\1/g;
 
 /** The code with its comments and what its strings say taken out, and its lines kept. */
 const codeOnly = (code: string) =>

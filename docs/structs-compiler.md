@@ -1285,8 +1285,8 @@ the last step. **A stop gives a step when its line does one of these to the draw
    list's first node. It is `lit`, at the place it has there: on the row if that's the last place,
    otherwise `below`. If nodes that are still drawn go past that place on the row, it comes after them. It has the value it has in the list after from the start,
    so a value set on a later line (`n->value = value;`) doesn't show the memory's old one first.
-2. **Points a variable at a node** that was in the list before. The variable's pointer is drawn at
-   that node's place.
+2. **Points a variable at a node** that was in the list before. A new node isn't one, even when it gets
+   the memory of a node freed earlier. The variable's pointer is drawn at that node's place.
    - If another drawn pointer is already on that node (`prev = curr`), the node has been passed, and
      is `red`.
    - If the operation frees that node later, it is `lit`.

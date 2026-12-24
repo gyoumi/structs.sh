@@ -45,6 +45,9 @@ const point = (
   return changeNode({ ...drawing, pointers }, key, tone === null ? {} : { tone });
 };
 
+const endOfRow = ({ nodes }: ListDrawing) =>
+  Math.max(0, ...[...nodes.values()].map(({ at, place }) => (at === 'row' ? place + 1 : 0)));
+
 /**
  * Draws what one line did on top of what is drawn, or gives back the same
  * drawing if that changes nothing. `freed` is every node the operation frees.
@@ -56,11 +59,13 @@ export const applyToList = (
   freed: ReadonlySet<string>
 ): ListDrawing => {
   switch (effect.does) {
-    case 'create': {
-      const place = after.nodes.findIndex(({ key }) => key === effect.node.key);
-      if (place === -1) return drawing;
-      const at = place === after.nodes.length - 1 ? 'row' : 'below';
-      const { value } = after.nodes[place];
+    case 'add': {
+      if (drawing.nodes.has(effect.node.key)) return drawing;
+      const finalPlace = after.nodes.findIndex(({ key }) => key === effect.node.key);
+      if (finalPlace === -1) return drawing;
+      const at = finalPlace === after.nodes.length - 1 ? 'row' : 'below';
+      const place = at === 'row' ? Math.max(finalPlace, endOfRow(drawing)) : finalPlace;
+      const { value } = after.nodes[finalPlace];
       return withNode(drawing, { ...effect.node, value, at, place, tone: 'lit' });
     }
     case 'point':

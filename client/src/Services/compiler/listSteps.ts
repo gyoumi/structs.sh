@@ -56,14 +56,20 @@ export const listSteps = (
 
   const before = readList(first.heap, list, run.root);
   const after = readList(final.heap, list, run.root);
+  const wereInList = new Set(before.nodes.map(({ key }) => key));
   const context: ListContext = {
     list,
     root: run.root,
     wanted: run.arguments[0] ?? null,
-    wereInList: new Set(before.nodes.map(({ key }) => key)),
+    wereInList,
   };
   const stops = readStops(run.steps, operation);
-  const effects = stops.map((stop) => effectsOf(stop, context));
+  const effects = stops.map((stop) => {
+    const found = effectsOf(stop, context);
+    // A node made later can get a freed one's address.
+    found.forEach((effect) => effect.does === 'free' && wereInList.delete(effect.key));
+    return found;
+  });
   const freed = new Set(
     effects.flat().flatMap((effect) => (effect.does === 'free' ? [effect.key] : []))
   );

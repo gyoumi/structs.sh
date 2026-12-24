@@ -20,11 +20,18 @@ const MARKERS = new Map([
 
 type Drawing = Omit<ListStep, 'line'>;
 
+type Spot = Pick<DrawnListNode, 'at' | 'place'>;
+
+const FIRST_ON_ROW: Spot = { at: 'row', place: 0 };
+
 /** Plays `linkedListSteps`' steps on the drawn list with the linked list page's own motions. */
 export default class LinkedListStepAnimationProducer extends LinkedListDeleteAnimationProducer {
   private readonly list: DrawnList;
 
   private drawn = new Map<string, GraphicalLinkedListNode>();
+
+  /** Where head's arrow was last drawn to, which it still is while hidden. */
+  private headDrawnTo: Spot = FIRST_ON_ROW;
 
   /** `list` is the list as drawn. It holds the new list once `play` returns. */
   constructor(list: DrawnList) {
@@ -37,6 +44,7 @@ export default class LinkedListStepAnimationProducer extends LinkedListDeleteAni
     const last = steps.at(-1);
     if (last === undefined) return;
     let before = this.matchDrawnNodes(steps[0]);
+    this.headDrawnTo = FIRST_ON_ROW;
     steps.slice(0, -1).forEach((step) => {
       this.markLine(step.line);
       this.playChanges(before, step);
@@ -73,7 +81,7 @@ export default class LinkedListStepAnimationProducer extends LinkedListDeleteAni
       if (was.has(node.key)) return;
       const created = GraphicalLinkedListNode.from(node.value);
       this.drawn.set(node.key, created);
-      this.addNodeAt(node.place, created, after.nodes.length);
+      this.addNodeAt(node.place, created, node.place + (node.at === 'row' ? 1 : 2));
     });
     this.linkNodes(after);
     after.nodes.forEach((node) => {
@@ -166,11 +174,13 @@ export default class LinkedListStepAnimationProducer extends LinkedListDeleteAni
       this.setHeadToNull(headPointer);
       return;
     }
+    const spot = nodes.get(head.to) ?? FIRST_ON_ROW;
+    const wasThere = spot.at === this.headDrawnTo.at && spot.place === this.headDrawnTo.place;
+    this.headDrawnTo = spot;
     if (old === null) this.initialiseHead(headPointer);
+    if (old === null && wasThere) return;
     if (head.curved) this.pointHeadToNext(headPointer, this.node(head.to));
-    else if (old !== null || nodes.get(head.to)?.at === 'below') {
-      this.pointHeadToPrependedNode(headPointer, this.node(head.to));
-    }
+    else this.pointHeadToPrependedNode(headPointer, this.node(head.to));
   }
 
   private movePointers(before: Drawing, after: Drawing): void {
