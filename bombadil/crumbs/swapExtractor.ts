@@ -8,11 +8,11 @@
 // do not move when values slide), and it clicked the value the watch has
 // there. Module state resets on a reload, as the page's does; whether a slot
 // was picked before a reload is kept in sessionStorage, for the trace only.
-import { extract, type Action, type State } from '@antithesishq/bombadil/browser';
+import { extract, type State } from '@antithesishq/bombadil/browser';
 import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from '../debugger/configProgress.ts';
-import { clickPointOf } from '../shared/actionOf.ts';
 import type { ClickTarget } from '../visualiser/clickTarget.ts';
 import { answerNoteOf } from './crumbReplies.ts';
+import { arrivalWord, clickedBox, storage } from './crumbsClicks.ts';
 import { historyOf, type History } from './crumbsNav.ts';
 import { crumbsTargets, CRUMBS_PATH, HOME_PATH, type CrumbsTargets } from './crumbsPage.ts';
 import { slotsDifference, stagesDifference, triesDifference, valuesInPlace, type Box, type SeenPlay } from './swapChecks.ts';
@@ -69,29 +69,6 @@ let unsettledSince: number | null = null;
 /** The slots' boxes in the state before, by index. */
 let lastSlots: Box[] = [];
 
-function storage(win: Window): Storage | null {
-  try {
-    return win.sessionStorage;
-  } catch {
-    return null;
-  }
-}
-
-/** How a document arrived on /crumbs, for the trace. A reload says whether a slot was picked before it. */
-function arrivalWord(action: Action | null, win: Window): string {
-  if (action === 'Reload') return storage(win)?.getItem(PICKED_KEY) === 'yes' ? 'arrive:reloadPicked' : 'arrive:reload';
-  if (action === 'Back' || action === 'Forward') return `arrive:${action.toLowerCase()}`;
-  return action !== null && typeof action === 'object' && 'Click' in action ? 'arrive:link' : 'arrive:load';
-}
-
-/** The slot whose box (in the state before) holds the last click's point, or null. */
-function clickedSlot(action: Action | null): number | null {
-  const point = clickPointOf(action);
-  if (point === null) return null;
-  const slot = lastSlots.findIndex((box) => point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom);
-  return slot < 0 ? null : slot;
-}
-
 /** The click event on slot `slot` of the watch's game, and its word for the trace; null when the watch has no such slot. */
 function slotClick(game: SwapWatch, slot: number): { event: SwapEvent; word: string } | null {
   if (game.status !== 'free' && game.status !== 'picked') return null;
@@ -114,10 +91,10 @@ function eventsOf(state: State, started: number, did: string[]): SwapEvent[] {
   }
   const events: SwapEvent[] = [];
   if (watch.status === 'away') {
-    did.push(arrivalWord(action, state.window));
+    did.push(arrivalWord(action, storage(state.window)?.getItem(PICKED_KEY) === 'yes'));
     events.push({ type: 'arrived' });
   } else {
-    const slot = clickedSlot(action);
+    const slot = clickedBox(action, lastSlots);
     const clicked = slot === null ? null : slotClick(watch, slot);
     if (clicked !== null) {
       did.push(clicked.word);

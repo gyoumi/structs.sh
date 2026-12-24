@@ -1,9 +1,10 @@
 // Reads the game on /crumbs for the swapping spec (3a.2): the slots (value,
 // lock and aria-pressed), the live line after them, the drawings and readouts,
 // the tries and the Run, Skip and Share buttons (swapChecks.ts, SeenPlay); and
-// where each slot is, where its value sits and where it can be clicked. Class
+// where each slot is, where its value sits and where it can be clicked. The
+// running spec (runPage.ts) reads the same parts through readGame. Class
 // names are hashed by CSS modules, so parts are found by role, label, id and
-// position, never by class.
+// position, never by class. It registers no extractor.
 import { isShown } from '../shared/opacity.ts';
 import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
 import { CRUMBS_PATH, slotOf, textOf } from './crumbsPage.ts';
@@ -16,7 +17,7 @@ const SCORE_LABEL = 'crumbs-score-label';
 
 /** The group of slots, or null. */
 const crumbArray = (doc: Document): Element | null => doc.querySelector('main [role="group"][aria-label="Crumb array"]');
-const slotButtons = (group: Element): HTMLButtonElement[] => Array.from(group.querySelectorAll<HTMLButtonElement>(':scope > button'));
+export const slotButtons = (group: Element): HTMLButtonElement[] => Array.from(group.querySelectorAll<HTMLButtonElement>(':scope > button'));
 
 /** The texts an svg shows, left to right (then top to bottom). None when the svg itself, or anything around it, is not shown. */
 function drawingOf(doc: Document, svg: SVGSVGElement, win: Window): Drawing {
@@ -30,18 +31,28 @@ function drawingOf(doc: Document, svg: SVGSVGElement, win: Window): Drawing {
   return { id: svg.id, labels: texts.map((text) => text.label) };
 }
 
+/** An element's text, marked when it is not really shown. */
+export function seenText(doc: Document, win: Window, el: Element): string {
+  const text = textOf(el);
+  return isShown(el, doc.body, win) ? text : `${text} (not shown)`;
+}
+
 /** The outputs named by a label element (aria-labelledby), but for Tries left and Score. */
-function readoutsOf(doc: Document): Readout[] {
+function readoutsOf(doc: Document, win: Window): Readout[] {
   return Array.from(doc.querySelectorAll('main output[aria-labelledby]')).flatMap((output) => {
     const id = output.getAttribute('aria-labelledby') ?? '';
     if (id === TRIES_LABEL || id === SCORE_LABEL) return [];
-    return [{ label: textOf(doc.getElementById(id)), value: textOf(output) }];
+    return [{ label: textOf(doc.getElementById(id)), value: seenText(doc, win, output) }];
   });
 }
 
+/** The game's button with this exact text, or undefined. */
+export const gameButton = (doc: Document, text: string): HTMLButtonElement | undefined =>
+  Array.from(doc.querySelectorAll<HTMLButtonElement>('main button')).find((el) => textOf(el) === text);
+
 /** Whether a button with this exact text is in the game, and enabled. */
 function buttonShown(doc: Document, text: string): Shown {
-  const button = Array.from(doc.querySelectorAll<HTMLButtonElement>('main button')).find((el) => textOf(el) === text);
+  const button = gameButton(doc, text);
   return button === undefined ? 'missing' : button.disabled ? 'off' : 'on';
 }
 
@@ -53,28 +64,41 @@ function seenSlot(doc: Document, win: Window, button: HTMLButtonElement): SeenSl
   return { value: isNumberShown ? value : `${value} (not shown)`, locked, pressed: button.getAttribute('aria-pressed') };
 }
 
-/** The game /crumbs shows, or null off /crumbs or when it shows no slots. */
-export function readPlay(doc: Document, win: Window): SeenPlay | null {
+/** The Score output, or null. */
+export const scoreOutput = (doc: Document): Element | null =>
+  doc.querySelector(`main output[aria-labelledby="${SCORE_LABEL}"], main output[aria-label="Score"]`);
+/** The try chips. */
+export const chipItems = (doc: Document): Element[] => Array.from(doc.querySelectorAll('main ol[aria-label="Tries"] > li'));
+
+/** The group of slots and the parts of the game but the slots, as the swapping spec reads them; null off /crumbs or with no slots. */
+export function readGame(doc: Document, win: Window): { group: Element; game: Omit<SeenPlay, 'slots'> } | null {
   if (win.location.pathname !== CRUMBS_PATH) return null;
   const group = crumbArray(doc);
   if (group === null) return null;
   const live = group.nextElementSibling;
-  const score = doc.querySelector(`main output[aria-labelledby="${SCORE_LABEL}"], main output[aria-label="Score"]`);
-  return {
-    slots: slotButtons(group).map((button) => seenSlot(doc, win, button)),
+  const score = scoreOutput(doc);
+  const triesLeft = doc.querySelector(`main output[aria-labelledby="${TRIES_LABEL}"]`);
+  const game = {
     announced: live?.tagName === 'P' && live.getAttribute('aria-live') === 'polite' ? textOf(live) : NO_LIVE_LINE,
     drawings: Array.from(doc.querySelectorAll<SVGSVGElement>('main svg[id$="canvas"]:not([id$="code-canvas"])'), (svg) => drawingOf(doc, svg, win)),
-    readouts: readoutsOf(doc),
-    triesLeft: textOf(doc.querySelector(`main output[aria-labelledby="${TRIES_LABEL}"]`)),
-    chips: Array.from(doc.querySelectorAll('main ol[aria-label="Tries"] > li'), (chip) => textOf(chip)),
+    readouts: readoutsOf(doc, win),
+    triesLeft: triesLeft === null ? '' : seenText(doc, win, triesLeft),
+    chips: chipItems(doc).map((chip) => textOf(chip)),
     run: buttonShown(doc, 'Run'),
     skip: buttonShown(doc, 'Skip'),
     share: buttonShown(doc, 'Share'),
     score: score === null ? null : textOf(score),
   };
+  return { group, game };
 }
 
-const boxOf = (el: Element | null): Box => {
+/** The game /crumbs shows, or null off /crumbs or when it shows no slots. */
+export function readPlay(doc: Document, win: Window): SeenPlay | null {
+  const read = readGame(doc, win);
+  return read === null ? null : { slots: slotButtons(read.group).map((button) => seenSlot(doc, win, button)), ...read.game };
+}
+
+export const boxOf = (el: Element | null): Box => {
   if (el === null) return { left: NaN, top: NaN, right: NaN, bottom: NaN };
   const { left, top, right, bottom } = el.getBoundingClientRect();
   return { left, top, right, bottom };

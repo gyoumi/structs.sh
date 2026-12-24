@@ -1,6 +1,6 @@
-// Moving between / and /crumbs, shared by the loading (3a.1) and swapping
-// (3a.2) specs: where the history entries around this one lead, and the
-// actions that leave /crumbs or come back to it. It registers no extractor.
+// Moving between / and /crumbs, shared by the loading (3a.1), swapping
+// (3a.2) and running (3a.3) specs: where the history entries around this one
+// lead, and the actions that leave /crumbs or come back to it. It registers no extractor.
 import type { ActionTemplate, State } from '@antithesishq/bombadil/browser';
 import type { ClickTarget } from '../visualiser/clickTarget.ts';
 import { CRUMBS_PATH, HOME_PATH, type CrumbsTargets } from './crumbsPage.ts';
@@ -14,7 +14,7 @@ export const pathOf = (url: string): string | null => {
   }
 };
 
-/** Where Back and Forward lead, as the models of both specs keep it. */
+/** Where Back and Forward lead, as the specs' models keep it. */
 export type History = {
   /** The previous history entry's path when it is in the app (history.state.idx > 0), else null. */
   back: string | null;

@@ -14,12 +14,12 @@
 import { actions, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import type { ClickTarget } from '../visualiser/clickTarget.ts';
-import { REPLIES } from './crumbReplies.ts';
+import { chooseArrayReply, pickOne, pickWeighted, tally } from './crumbsChoice.ts';
 import { chooseReply } from './crumbsCustom.ts';
 import { backToCrumbs, click, leaving } from './crumbsNav.ts';
 import { CRUMBS_PATH } from './crumbsPage.ts';
 import { swapCell, type SwapModel } from './swapExtractor.ts';
-import { arrayCrumbOf, lockedSlots } from './swapWatch.ts';
+import { lockedSlots } from './swapWatch.ts';
 
 const FEWEST_SWAPS = 6;
 const MOST_SWAPS = 14;
@@ -27,12 +27,6 @@ const MOST_SWAPS = 14;
 const NO_WAIT_CHANCE = 0.25;
 /** The longest wait for the values to slide into place; valuesSettle gives up after 1s. */
 const MAX_SLIDE_WAIT_MS = 3000;
-
-/** The replies whose crumb is played by swapping numbers. */
-const ARRAY_REPLIES = Object.keys(REPLIES).filter((name) => {
-  const { view } = REPLIES[name];
-  return view.kind === 'crumb' && view.crumb.template !== 'linked-list-index-drift';
-});
 
 /**
  * What the generator is doing. `chosen`: a reply was chosen in the arrival
@@ -64,29 +58,13 @@ function planTransition(plan: Plan, event: PlanEvent): Plan {
 
 let plan: Plan = { status: 'chosen', after: null };
 
-/** How often each word of the trace (swapExtractor.ts, did) came up in this run. Action closures survive reloads, unlike extractor state. */
-const seen = new Map<string, number>();
-const countSeen = (did: readonly string[]): void => did.forEach((word) => seen.set(word, (seen.get(word) ?? 0) + 1));
-const timesSeen = (name: string): number => seen.get(`reply:${name}`) ?? 0;
-
-/** One of `options` at random, by whole-number weight; null when all weigh 0. */
-function pickWeighted<T>(options: readonly [number, T][]): T | null {
-  const total = options.reduce((sum, [weight]) => sum + weight, 0);
-  let roll = Math.random() * total;
-  return options.find(([weight]) => (roll -= weight) < 0)?.[1] ?? null;
-}
-const pickOne = <T>(list: readonly T[]): T | null => (list.length === 0 ? null : list[Math.floor(Math.random() * list.length)]);
-
-/** A reply's weight: high while its template is unseen in the run, then while the reply itself is. */
-function replyWeight(name: string): number {
-  const template = arrayCrumbOf(name).template;
-  const templateSeen = ARRAY_REPLIES.filter((other) => arrayCrumbOf(other).template === template).some((other) => timesSeen(other) > 0);
-  return !templateSeen ? 12 : timesSeen(name) === 0 ? 3 : 1;
-}
+/** How often each word of the trace (swapExtractor.ts, did) came up in this run. */
+const seen = tally();
+const timesSeen = (name: string): number => seen.times(`reply:${name}`);
 
 /** Chooses the reply for the next request. */
 function chooseNext(arrival: string): ActionTemplate[] {
-  const name = pickWeighted(ARRAY_REPLIES.map((reply): [number, string] => [replyWeight(reply), reply])) ?? ARRAY_REPLIES[0];
+  const name = chooseArrayReply(timesSeen);
   plan = planTransition(plan, { type: 'chose', arrival });
   return [chooseReply(name)];
 }
@@ -134,7 +112,7 @@ function play(view: SwapModel): ActionTemplate[] {
 /** The swapping spec's action generator. */
 export const swapActions: ActionGenerator<ActionTemplate> = actions(() => {
   const view = swapCell.current;
-  countSeen(view.did);
+  seen.add(view.did);
   const playing = view.watch.status === 'free' || view.watch.status === 'picked';
   if (playing && view.arrival !== null) {
     const swaps = FEWEST_SWAPS + Math.floor(Math.random() * (MOST_SWAPS - FEWEST_SWAPS + 1));
