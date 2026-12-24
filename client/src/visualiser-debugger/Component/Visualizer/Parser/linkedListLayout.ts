@@ -6,15 +6,17 @@ export type Position = { x: number; y: number };
 
 const LINKED_LIST_GAP = 200;
 
+const NULL: Addr = '0x0';
+
 function buildRootedTree(
   linkedList: LinkedListNode[]
 ): [LinkedListNode, Map<Addr, LinkedListNode[]>] {
-  const root = linkedList.findLast((node) => node.next === '0x0');
+  const root = linkedList.findLast((node) => node.next === NULL);
   if (!root) throw new Error('This list has no node with a NULL next, so it has no end');
 
   const prevNodeMap: Map<Addr, LinkedListNode[]> = new Map();
   linkedList.forEach((node) => {
-    if (node.next === '0x0') return;
+    if (node.next === NULL) return;
     if (!prevNodeMap.has(node.next)) {
       prevNodeMap.set(node.next, []);
     }
@@ -22,6 +24,37 @@ function buildRootedTree(
   });
 
   return [root, prevNodeMap];
+}
+
+/** The nodes of a list with no end that are on its circle, in the order they're linked. */
+function findCircle(linkedList: LinkedListNode[]): LinkedListNode[] {
+  const nodesByUid = new Map(linkedList.map((node) => [node.uid, node]));
+  const walked = new Set<LinkedListNode>();
+  let node = linkedList[0];
+  while (!walked.has(node)) {
+    walked.add(node);
+    node = nodesByUid.get(node.next)!;
+  }
+  const path = [...walked];
+  return path.slice(path.indexOf(node));
+}
+
+/**
+ * The node a circle's row ends with. It's worked out from the addresses alone,
+ * so the row stays put as variables move round the circle.
+ */
+function lastOfCircle(circle: LinkedListNode[]): LinkedListNode {
+  const goingUp = circle.filter((node) => Number(node.next) > Number(node.uid)).length;
+  const builtFrontToBack = goingUp * 2 >= circle.length;
+  const addresses = circle.map((node) => Number(node.uid));
+  const first = builtFrontToBack ? Math.min(...addresses) : Math.max(...addresses);
+  return circle.find((node) => Number(node.next) === first)!;
+}
+
+function endCircle(linkedList: LinkedListNode[]): LinkedListNode[] {
+  if (linkedList.some((node) => node.next === NULL)) return linkedList;
+  const last = lastOfCircle(findCircle(linkedList));
+  return linkedList.map((node) => (node === last ? { ...node, next: NULL } : node));
 }
 
 function assignPositionsRecursion(
@@ -77,7 +110,7 @@ function assignPositions(
 function findMaxDepth(linkedList: LinkedListNode[]): number {
   const nodesWithNextByUid: Map<Addr, LinkedListNode> = new Map();
   linkedList.forEach((node) => {
-    if (node.next !== '0x0') nodesWithNextByUid.set(node.uid, node);
+    if (node.next !== NULL) nodesWithNextByUid.set(node.uid, node);
   });
 
   function dfs(node: LinkedListNode, visited: Set<Addr>): number {
@@ -105,14 +138,14 @@ function groupLinkedLists(
   const unionNodes = new Set<string>();
   linkedList.forEach((node) => {
     unionNodes.add(node.uid);
-    if (node.next !== '0x0') {
+    if (node.next !== NULL) {
       unionNodes.add(node.next);
     }
   });
   const unionFind = new UnionFind(unionNodes);
 
   linkedList.forEach((node) => {
-    if (node.next !== '0x0') {
+    if (node.next !== NULL) {
       unionFind.union(node.uid, node.next);
     }
   });
@@ -137,13 +170,19 @@ export function layOutLinkedLists(
   const nodesPosition: Map<Addr, Position> = new Map();
   let idx = 0;
 
-  groupLinkedLists(linkedList, nodesByUid).forEach((linkedListGroupNodes) => {
+  const endingWhereDrawn = linkedList.map((node) =>
+    nodesByUid.has(node.next) ? node : { ...node, next: NULL }
+  );
+  const endingByUid = new Map(endingWhereDrawn.map((node) => [node.uid, node]));
+
+  groupLinkedLists(endingWhereDrawn, endingByUid).forEach((linkedListGroupNodes) => {
     if (linkedListGroupNodes.length === 0) {
       return;
     }
 
-    const [rootedTree, prevNodeMap] = buildRootedTree(linkedListGroupNodes);
-    const maxDepth = findMaxDepth(linkedListGroupNodes);
+    const row = endCircle(linkedListGroupNodes);
+    const [rootedTree, prevNodeMap] = buildRootedTree(row);
+    const maxDepth = findMaxDepth(row);
     const positions = assignPositions(rootedTree, prevNodeMap, maxDepth, [
       600 * idx,
       900 + 600 * idx,

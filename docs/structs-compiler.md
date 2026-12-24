@@ -1120,7 +1120,8 @@ the page logs an error and keeps the drawing from the step before. The layout
   where a variable points or on the order of the nodes in the heap. A circle of two built back to
   front is the exception, and swaps its nodes.
 - **A row that leads into a circle** ends at the circle's last node, with the same rule for which
-  that is. A node that points at itself is a row of one.
+  that is, counting only the circle's own `next`s. A node that points into the circle goes one
+  column to the left of the node it points at, as in any list. A node that points at itself is a row of one.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
