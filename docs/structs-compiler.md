@@ -1205,3 +1205,5 @@ What 5e has to settle:
 - **The arrow back in a circular list.** It's a straight line today, so it runs through the nodes
   between the last and the first. The hash table's wrap arc, which goes from the last slot back to
   slot 0, is the nearest existing part.
+- **Lists that overlap.** When three or more rows of one list join, the third is drawn over the
+  first node of the next list. Each list needs as much height as its rows take.
