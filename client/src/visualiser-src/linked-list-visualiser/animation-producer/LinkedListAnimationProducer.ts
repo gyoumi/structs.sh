@@ -4,7 +4,7 @@ import { actualNodeDiameter, nodeDiameter } from '../../common/constants';
 import AnimationProducer, { DrawingBounds } from '../../common/AnimationProducer';
 import { getCanvasTarget } from '../../common/canvasTarget';
 import GraphicalLinkedListNode from '../data-structure/GraphicalLinkedListNode';
-import { getPointerPath } from '../util/util';
+import { getPointerPath, Style } from '../util/util';
 import { canvasTheme } from '../../common/canvasTheme';
 
 /** Where a node created at `index` of a list that is `length` long once it holds the node first appears. */
@@ -175,9 +175,9 @@ export default class LinkedListAnimationProducer extends AnimationProducer {
   }
 
   // Precondition: last's next pointer will never be null
-  public linkLastToNew(last: GraphicalLinkedListNode) {
+  public linkLastToNew(last: GraphicalLinkedListNode, style: Style = Style.STRAIGHT) {
     this.focusOn([last.next!.x, last.next!.y]);
-    this.showPointer(last);
+    this.showPointer(last, style);
   }
 
   public insertedNodePointToNext(newNode: GraphicalLinkedListNode) {
@@ -193,8 +193,8 @@ export default class LinkedListAnimationProducer extends AnimationProducer {
     );
   }
 
-  private showPointer(node: GraphicalLinkedListNode) {
-    const path = getPointerPath(node.x, node.y, node.next!.x, node.next!.y) as any;
+  private showPointer(node: GraphicalLinkedListNode, style: Style = Style.STRAIGHT) {
+    const path = getPointerPath(node.x, node.y, node.next!.x, node.next!.y, style) as any;
     this.addSequenceAnimation(node.pointerTarget.animate(1).plot(path));
     this.addSequenceAnimation(node.pointerTarget.animate().attr({ opacity: 1 }));
   }

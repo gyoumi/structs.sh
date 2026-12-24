@@ -45,7 +45,10 @@ const point = (
   return changeNode({ ...drawing, pointers }, key, tone === null ? {} : { tone });
 };
 
-/** Draws what one line did on top of what is drawn. `freed` is every node the operation frees. */
+/**
+ * Draws what one line did on top of what is drawn, or gives back the same
+ * drawing if that changes nothing. `freed` is every node the operation frees.
+ */
 export const applyToList = (
   drawing: ListDrawing,
   effect: ListEffect,
@@ -57,7 +60,8 @@ export const applyToList = (
       const place = after.nodes.findIndex(({ key }) => key === effect.node.key);
       if (place === -1) return drawing;
       const at = place === after.nodes.length - 1 ? 'row' : 'below';
-      return withNode(drawing, { ...effect.node, at, place, tone: 'lit' });
+      const { value } = after.nodes[place];
+      return withNode(drawing, { ...effect.node, value, at, place, tone: 'lit' });
     }
     case 'point':
       return point(drawing, effect.name, effect.key, freed);
@@ -68,6 +72,7 @@ export const applyToList = (
     case 'relink':
       return changeNode(drawing, effect.from, { next: effect.to });
     case 'free': {
+      if (!drawing.nodes.has(effect.key)) return drawing;
       const nodes = new Map(drawing.nodes);
       nodes.delete(effect.key);
       return { ...drawing, nodes };

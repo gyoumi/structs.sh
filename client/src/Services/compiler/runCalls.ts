@@ -41,10 +41,14 @@ export type Stop = {
 export const isOnlyClosingBrace = (text: string) => text === '}';
 export const isBareReturn = (text: string) => /^return\s*;$/.test(text);
 
-const COMMENT_OR_QUOTED = /\/\/.*|\/\*.*?(?:\*\/|$)|(["'])(?:\\.|(?!\1).)*\1/g;
+const COMMENT_OR_QUOTED = /\/\/.*|\/\*[\s\S]*?(?:\*\/|$)|(["'])(?:\\[\s\S]|(?!\1).)*\1/g;
 
-const codeOnly = (text: string) =>
-  text.replace(COMMENT_OR_QUOTED, (_, quote?: string) => (quote ? quote + quote : ' ')).trim();
+/** The code with its comments and what its strings say taken out, and its lines kept. */
+const codeOnly = (code: string) =>
+  code.replace(COMMENT_OR_QUOTED, (removed: string, quote?: string) => {
+    const lineBreaks = removed.replace(/[^\n]/g, '');
+    return (quote ? quote + quote : ' ') + lineBreaks;
+  });
 
 const returnsValue = (text: string) => /\breturn\b(?!\s*;)/.test(text);
 
@@ -54,11 +58,11 @@ export const isReturningLine = (stop: Stop) =>
 
 /** Each source line of the operation, with its line in `code` and its text there. */
 export const codeLines = (operation: VisualOperation) => {
-  const text = operation.code.split('\n');
+  const text = codeOnly(operation.code).split('\n');
   const bySourceLine = new Map<number, { line: number; text: string }>();
   operation.lines.forEach((source, index) => {
     if (!bySourceLine.has(source)) {
-      bySourceLine.set(source, { line: index + 1, text: codeOnly(text[index] ?? '') });
+      bySourceLine.set(source, { line: index + 1, text: (text[index] ?? '').trim() });
     }
   });
   return bySourceLine;

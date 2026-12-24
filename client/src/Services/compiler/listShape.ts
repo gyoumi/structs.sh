@@ -23,7 +23,7 @@ export const listNodeAt = (heap: Heap, list: VisualList, key: string): ListNode 
 /** What the root's pointer to a node holds, or null for NULL. */
 export const headOf = (heap: Heap, list: VisualList, root: string | null): string | null => {
   const fields = root === null ? [] : Object.values(heap[root]?.value ?? {});
-  return asKey(fields.find(({ typeName }) => typeName === `${list.struct} *`)?.value);
+  return asKey(fields.find(({ typeName }) => list.pointers.includes(typeName))?.value);
 };
 
 export const readList = (heap: Heap, list: VisualList, root: string | null): ListShape => {

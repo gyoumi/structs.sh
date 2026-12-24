@@ -1309,7 +1309,7 @@ neither, the run gives no steps.
 **Limits for now**, as for trees: C that doesn't keep to these gets missing or wrong steps, not an
 error. Values are numbers. The operation loops and doesn't recurse. The list has an end. A line frees
 a node only once nothing in the list points at it. At most one node is created, and a node that was
-in the list before keeps its value. A variable's pointer
+in the list before keeps its value. A node that leaves the list is freed. A variable's pointer
 starts at the first node and moves on by one node at a time.
 
 #### Special cases on the linked list page

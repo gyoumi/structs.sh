@@ -44,12 +44,6 @@ const readStops = (steps: Step[], operation: VisualOperation): ListStop[] => {
   });
 };
 
-/** The operation's first argument: its first parameter that isn't the root. */
-const wantedBy = (first: Step, { rootAt }: VisualOperation): number | null => {
-  const [, value] = Object.entries(first.variables)[rootAt === 0 ? 1 : 0] ?? [];
-  return typeof value?.value === 'number' ? value.value : null;
-};
-
 /** The steps the page shows for one operation's run, each with the whole list as drawn. */
 export const listSteps = (
   run: OperationRun,
@@ -65,7 +59,7 @@ export const listSteps = (
   const context: ListContext = {
     list,
     root: run.root,
-    wanted: operation.arguments.length === 0 ? null : wantedBy(first, operation),
+    wanted: run.arguments[0] ?? null,
     wereInList: new Set(before.nodes.map(({ key }) => key)),
   };
   const stops = readStops(run.steps, operation);
@@ -77,11 +71,12 @@ export const listSteps = (
   const steps: ListStep[] = [];
   let drawing = drawList(before);
   stops.forEach(({ line }, index) => {
-    if (effects[index].length === 0) return;
-    drawing = effects[index].reduce(
+    const changed = effects[index].reduce(
       (drawn, effect) => applyToList(drawn, effect, after, freed),
       drawing
     );
+    if (changed === drawing) return;
+    drawing = changed;
     steps.push(pictureOfList(drawing, line));
   });
 

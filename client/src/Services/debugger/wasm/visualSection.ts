@@ -1,3 +1,5 @@
+import { type DebugType, readDebugSection, resolveType } from './debugSection';
+
 /** What `//@structs tree(...)` names: the node's struct and the field for each part. */
 export type VisualTree = {
   /** The struct's own name, seen through typedefs, as heap entries' `typeName` has it. */
@@ -12,6 +14,8 @@ export type VisualList = {
   struct: string;
   value: string;
   next: string;
+  /** Every name the program has for a pointer to the struct, such as `struct node *` and `Node *`. */
+  pointers: string[];
 };
 
 export type VisualOperation = {
@@ -37,7 +41,27 @@ export type VisualSection = {
   operations: VisualOperation[];
 };
 
+/** The section as the instrumenter writes it. */
+type WrittenSection = Omit<VisualSection, 'list'> & { list: Omit<VisualList, 'pointers'> | null };
+
+const pointersTo = (struct: string, types: DebugType[]): string[] => {
+  const pointers = types.filter((_, index) => {
+    const pointer = resolveType(types, index);
+    if (pointer.kind !== 'pointer' || pointer.to === null) return false;
+    const target = resolveType(types, pointer.to);
+    return target.kind === 'struct' && target.name === struct;
+  });
+  return [...new Set(pointers.map(({ name }) => name))];
+};
+
 export const readVisualSection = (module: WebAssembly.Module): VisualSection | null => {
   const [section] = WebAssembly.Module.customSections(module, 'structs.visual');
-  return section ? JSON.parse(new TextDecoder().decode(section)) : null;
+  if (!section) return null;
+  const written: WrittenSection = JSON.parse(new TextDecoder().decode(section));
+  if (!written.list) return { ...written, list: null };
+  const { types } = readDebugSection(module);
+  return {
+    ...written,
+    list: { ...written.list, pointers: pointersTo(written.list.struct, types) },
+  };
 };

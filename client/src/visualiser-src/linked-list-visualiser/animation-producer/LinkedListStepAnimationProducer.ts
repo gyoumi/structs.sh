@@ -2,6 +2,7 @@ import type { Path } from '@svgdotjs/svg.js';
 import type { DrawnListNode, ListArrow, ListStep, ListTone } from '@/Services/compiler/listSteps';
 import GraphicalLinkedListNode from '../data-structure/GraphicalLinkedListNode';
 import { CURRENT, PREV } from '../util/constants';
+import { Style } from '../util/util';
 import LinkedListDeleteAnimationProducer from './LinkedListDeleteAnimationProducer';
 
 /** The list as drawn, such as a GraphicalLinkedList. */
@@ -78,7 +79,7 @@ export default class LinkedListStepAnimationProducer extends LinkedListDeleteAni
     after.nodes.forEach((node) => {
       const old = was.get(node.key);
       if (old !== undefined && old.tone !== node.tone) this.toneNode(node.key, node.tone);
-      this.moveNext(node, old?.next ?? null, is);
+      this.moveNext(node, old?.next ?? null);
     });
     this.moveHead(before.head, after.head, is);
     this.movePointers(before, after);
@@ -144,18 +145,14 @@ export default class LinkedListStepAnimationProducer extends LinkedListDeleteAni
     }
   }
 
-  private moveNext(
-    { key, at, next }: DrawnListNode,
-    old: ListArrow | null,
-    nodes: ReadonlyMap<string, DrawnListNode>
-  ): void {
+  private moveNext({ key, at, next }: DrawnListNode, old: ListArrow | null): void {
     if (old?.to === next?.to) return;
     const node = this.node(key);
     if (next === null) this.setNextToNull(node);
     else if (old === null && at === 'below') this.insertedNodePointToNext(node);
-    else if (old === null) this.linkLastToNew(node);
-    else if (nodes.get(next.to)?.at === 'below') this.pointToInsertedNode(node);
-    else this.morphNextPointerToArc(node);
+    else if (old === null) this.linkLastToNew(node, next.curved ? Style.CURVED : Style.STRAIGHT);
+    else if (next.curved) this.morphNextPointerToArc(node);
+    else this.pointToInsertedNode(node);
   }
 
   private moveHead(
@@ -165,11 +162,15 @@ export default class LinkedListStepAnimationProducer extends LinkedListDeleteAni
   ): void {
     if (old?.to === head?.to) return;
     const { headPointer } = this.list;
-    if (head === null) this.setHeadToNull(headPointer);
-    else if (old === null) this.initialiseHead(headPointer);
-    else if (nodes.get(head.to)?.at === 'below') {
+    if (head === null) {
+      this.setHeadToNull(headPointer);
+      return;
+    }
+    if (old === null) this.initialiseHead(headPointer);
+    if (head.curved) this.pointHeadToNext(headPointer, this.node(head.to));
+    else if (old !== null || nodes.get(head.to)?.at === 'below') {
       this.pointHeadToPrependedNode(headPointer, this.node(head.to));
-    } else this.pointHeadToNext(headPointer, this.node(head.to));
+    }
   }
 
   private movePointers(before: Drawing, after: Drawing): void {
