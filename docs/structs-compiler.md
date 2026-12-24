@@ -1121,7 +1121,8 @@ the page logs an error and keeps the drawing from the step before. The layout
   front is the exception, and swaps its nodes.
 - **A row that leads into a circle** ends at the circle's last node, with the same rule for which
   that is, counting only the circle's own `next`s. A node that points into the circle goes one
-  column to the left of the node it points at, as in any list. A node that points at itself is a row of one.
+  column to the left of the node it points at, as in any list. A node that points at itself is a
+  row of one.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
@@ -1198,3 +1199,9 @@ What 5b to 5d have to settle:
   first and keeps what's returned.
 - CRUMBS runs its own operations on `GraphicalLinkedList` (`runOperations`). It stays on the
   TypeScript, as CRUMBS is on hold.
+
+What 5e has to settle:
+
+- **The arrow back in a circular list.** It's a straight line today, so it runs through the nodes
+  between the last and the first. The hash table's wrap arc, which goes from the last slot back to
+  slot 0, is the nearest existing part.
