@@ -140,10 +140,14 @@ const searchWalk = (run: OperationRun, nodes: string[]) => {
 describe('linked_list.c', () => {
   it('declares its list and start, and has the page’s five operations, the list last', () => {
     const { visual } = openSession(linkedList);
-    expect(visual.list, 'linked_list.c: the list it declares').toEqual({
+    expect(
+      visual.list,
+      'linked_list.c: the list it declares, with `struct node *` the only pointer to a node in its debug data'
+    ).toEqual({
       struct: 'struct node',
       value: 'value',
       next: 'next',
+      pointers: ['struct node *'],
     });
     expect(visual.tree, 'linked_list.c: no tree').toBeNull();
     expect(visual.start, 'linked_list.c: its start function').toBe('create_new_list');

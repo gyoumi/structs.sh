@@ -148,6 +148,10 @@ describe('treeSteps on other ways of writing C', () => {
 
   it.each([
     { fn: 'walk_left_with_comments', says: 'comments that say return' },
+    {
+      fn: 'walk_left_block_comment',
+      says: 'a block comment from the `if` line that says `return node->left */` before the bare `return;`',
+    },
     { fn: 'walk_left_printing', says: 'a string that says return' },
   ])('$fn(): $says don’t make a line return', async ({ fn, says }) => {
     const data = [50, 30];

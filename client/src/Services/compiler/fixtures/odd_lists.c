@@ -2,7 +2,12 @@
 // rules: a line that does several things, a helper that frees, a pointer
 // given NULL, a bare `return;` in a loop, comments and strings that say
 // return, two pointers with other names that pass each other, links turned
-// round without freeing, no step at all, and a crash.
+// round without freeing, no step at all, and a crash. Then (review of 5c): a
+// search by a `for` loop that declares curr, with the list last and first;
+// nodes made inline by calloc and by malloc; an arrow and head curved over and
+// aimed back at the next place; head set to NULL then to a new node below the
+// row; and block comments over several lines, and `/*` in a string or after
+// `//`.
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -119,4 +124,87 @@ void crash_after_push(int value, struct list *list) {
     list->head = n;
     struct node *gone = NULL;
     gone->value = value;
+}
+
+//@structs op(find_for, "Find by a for loop", value: int, list: root)
+int find_for(int value, struct list *list) {
+    for (struct node *curr = list->head; curr != NULL; curr = curr->next) {
+        if (curr->value == value) return 1;
+    }
+    return 0;
+}
+
+//@structs op(find_for_root_first, "Find by a for loop, list first", list: root, value: int)
+int find_for_root_first(struct list *list, int value) {
+    for (struct node *curr = list->head; curr != NULL; curr = curr->next) {
+        if (curr->value == value) return 1;
+    }
+    return 0;
+}
+
+//@structs op(push_calloc, "Push, made by calloc", value: int, list: root)
+void push_calloc(int value, struct list *list) {
+    struct node *n = calloc(1, sizeof *n);
+    n->value = value;
+    n->next = list->head;
+    list->head = n;
+}
+
+//@structs op(push_malloc, "Push, made by malloc", value: int, list: root)
+void push_malloc(int value, struct list *list) {
+    struct node *n = malloc(sizeof *n);
+    n->value = value;
+    n->next = list->head;
+    list->head = n;
+}
+
+//@structs op(skip_and_back, "Skip the second node, then link it again", list: root)
+void skip_and_back(struct list *list) {
+    struct node *curr = list->head;
+    curr = curr->next;
+    list->head->next = curr->next;
+    list->head->next = curr;
+}
+
+//@structs op(head_skip_and_back, "Point head past the first node, then back", list: root)
+void head_skip_and_back(struct list *list) {
+    struct node *curr = list->head;
+    list->head = curr->next;
+    list->head = curr;
+}
+
+//@structs op(detach_and_push, "Head to NULL, then to a new node", value: int, list: root)
+void detach_and_push(int value, struct list *list) {
+    struct node *n = new_node(value);
+    n->next = list->head;
+    list->head = NULL;
+    list->head = n;
+}
+
+//@structs op(walk_past_comment, "Walk past a block comment", value: int, list: root)
+void walk_past_comment(int value, struct list *list) {
+    struct node *curr = list->head;
+    /* this could compare
+       curr->value */ curr = curr->next;
+}
+
+//@structs op(walk_note_return, "Walk, with return in a block comment", list: root)
+void walk_note_return(struct list *list) {
+    struct node *curr = list->head;
+    int seen = 1; /* no
+       return here */ seen++;
+}
+
+//@structs op(slash_star_in_string, "Compare after a string with /*", value: int, list: root)
+void slash_star_in_string(int value, struct list *list) {
+    struct node *curr = list->head;
+    printf("/*\n");
+    if (curr->value == value) printf("found\n");
+}
+
+//@structs op(slash_star_after_line_comment, "Compare after // with /*", value: int, list: root)
+void slash_star_after_line_comment(int value, struct list *list) {
+    struct node *curr = list->head;
+    int seen = 0; // a /* here starts nothing
+    if (curr->value == value) seen++;
 }

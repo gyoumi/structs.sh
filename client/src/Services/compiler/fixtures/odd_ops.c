@@ -188,6 +188,13 @@ void walk_left_with_comments(struct node *node) {
     walk_left_with_comments(node->left);
 }
 
+//@structs op(walk_left_block_comment, "Walk left, block comment saying return")
+void walk_left_block_comment(struct node *node) {
+    if (node == NULL) /* stop here,
+        return node->left */ return;
+    walk_left_block_comment(node->left);
+}
+
 //@structs op(walk_left_printing, "Walk left, printing return")
 void walk_left_printing(struct node *node) {
     if (node == NULL && printf("return x") > 0)

@@ -175,13 +175,22 @@ describe('listSteps on other ways of writing C', () => {
     }
   );
 
-  it('crash_after_push(5) really crashes, after a node is on the heap', async () => {
+  it('crash_after_push(5) really crashes, after the new node is on the heap and at the head', async () => {
     const session = await listSessionWith('odd_lists.c', oddLists, [10]);
     const { run } = listStepsFor(session, 'crash_after_push', [5]);
     expect(
-      'crashed' in run.end && run.steps.length > 0,
-      `odd_lists.c crash_after_push(5) on [10]: crashed, with steps recorded (${describeRun(run)})`
+      'crashed' in run.end,
+      `odd_lists.c crash_after_push(5) on [10]: crashed (${describeRun(run)})`
     ).toBe(true);
+    const pushed = run.steps.find((step) => {
+      const head = step.heap[run.root ?? '']?.value.head?.value;
+      const node = typeof head === 'string' ? step.heap[head] : undefined;
+      return node?.typeName === 'struct node' && node.value.value.value === 5;
+    });
+    expect(
+      pushed?.line,
+      `odd_lists.c crash_after_push(5) on [10]: a recorded step, before the crash, whose heap has a struct node holding 5 that the root's head points to; the line of the first such step (${describeRun(run)})`
+    ).toBeDefined();
   });
 
   it('linked_list.c’s delete past the end crashes and gives no steps', async () => {
