@@ -14,7 +14,8 @@
 // Pause is held 1.2s, and after its first try it rests 2s, so what moves by
 // itself is seen; where Previous seemed to do nothing it is pressed again. While a check is open, a control blocked or a place
 // settling (playExtractor.ts, waitFor) it only waits; it never touches About
-// or the theme and presses no keys.
+// or the theme and presses no keys. The header spec (3a.6, headerActions.ts)
+// plays the same game through playStep, turning aside to the header.
 import { actions, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import type { ClickTarget } from '../visualiser/clickTarget.ts';
@@ -249,12 +250,31 @@ function move(view: PlayModel): ActionTemplate[] {
   }
 }
 
-/** The playback spec's action generator. */
-export const playActions: ActionGenerator<ActionTemplate> = actions(() => {
-  const view = playCell.current;
+/** What an aside is told: the play model, whether the plan asks for a new crumb (after startOver), and the plan's next act. */
+export type AsideContext = { view: PlayModel; asking: boolean; next: Act['type'] | null };
+/** A turn aside from the game (headerActions.ts): its actions, or null to go on with the game. */
+export type AsideOf = (ctx: AsideContext) => ActionTemplate[] | null;
+
+/** Whether the toolbar waits for a Next step with one stage, which plays to the next step. */
+const nextUnderWay = (view: PlayModel): boolean =>
+  view.waitFor === 'toolbar' && view.stages === 'one' && view.playback.status === 'landing' && view.playback.landing.action === 'Next step';
+
+/**
+ * One action of the playback spec's generator for the play model. `aside`,
+ * when given, is asked each state once the plan follows the page, before the
+ * game acts, also while the toolbar waits for a Next step with one stage.
+ */
+export function playStep(view: PlayModel, aside: AsideOf | null = null): ActionTemplate[] {
   add(view.did);
   follow(view);
+  if (view.waitFor !== null && !(aside !== null && nextUnderWay(view))) return ['Wait'];
+  const next = plan.status === 'game' ? plan.acts.at(0)?.type ?? null : null;
+  const turned = aside === null ? null : aside({ view, asking: plan.status === 'asking' && plan.startedOver, next });
+  if (turned !== null) return turned;
   if (view.waitFor !== null) return ['Wait'];
   if (view.path !== CRUMBS_PATH && view.path !== HOME_PATH) return backToCrumbs(view);
   return move(view);
-});
+}
+
+/** The playback spec's action generator. */
+export const playActions: ActionGenerator<ActionTemplate> = actions(() => playStep(playCell.current));

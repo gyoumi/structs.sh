@@ -31,6 +31,21 @@ export type SeenPlay = {
   score: string | null;
 };
 
+/** Texts less than this far apart across stand in one column: a redraw may move them by less than a hundredth of a px. */
+const COLUMN_PX = 1;
+
+/** Texts by where they stand (their middles, px): the columns left to right, each column top to bottom. */
+export function inReadingOrder<T extends { x: number; y: number }>(texts: readonly T[]): T[] {
+  const columns: T[][] = [];
+  for (const text of [...texts].sort((a, b) => a.x - b.x)) {
+    const last = columns.at(-1);
+    const before = last?.at(-1);
+    if (last !== undefined && before !== undefined && text.x - before.x < COLUMN_PX) last.push(text);
+    else columns.push([text]);
+  }
+  return columns.flatMap((column) => column.sort((a, b) => a.y - b.y));
+}
+
 /** Pairs i < j with the larger value first. */
 export const outOfOrderPairs = (values: readonly number[]): number =>
   values.reduce((pairs, value, i) => pairs + values.slice(i + 1).filter((later) => later < value).length, 0);

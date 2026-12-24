@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ARRAY_NAMES, LOCKED_OF, START_OF, copy, deepFreeze, expectCall, seededRandom, show, shuffledFree } from './crumbsTestKit.mjs';
 
-const { slotsDifference, stagesDifference, triesDifference, readoutsBefore, drawingsBefore, valuesInPlace } = await import('./swapChecks.ts');
+const { slotsDifference, stagesDifference, triesDifference, readoutsBefore, drawingsBefore, inReadingOrder, valuesInPlace } = await import('./swapChecks.ts');
 
 // What the page must show, by hand -------------------------------------------------
 const plain = (reply) => reply.replace(/^slow-/, '');
@@ -315,6 +315,16 @@ describe('each check looks only at its own part', () => {
     expectNull('slotsDifference', watch, triesWrong, 'only the tries are wrong');
     expectNull('stagesDifference', watch, triesWrong, 'only the tries are wrong');
   });
+});
+
+describe('inReadingOrder', () => {
+  const at = (label, x, y) => ({ label, x, y });
+  const labels = (...texts) => inReadingOrder(deepFreeze(texts)).map((text) => text.label).join('');
+  it('columns left to right, whatever their height', () => assert.equal(labels(at('c', 90, 10), at('a', 10, 50), at('b', 50, 5)), 'abc'));
+  it('one column top to bottom, also when a redraw moved one of them a hair', () => {
+    for (const hair of [0, 0.004, -0.004]) assert.equal(labels(at('4', 670.12 + hair, 484), at('8', 670.12, 402.4), at('5', 718, 484)), '845', `the lower one moved by ${hair}px`);
+  });
+  it('texts 1px apart are two columns', () => assert.equal(labels(at('a', 10, 50), at('b', 11, 5)), 'ab'));
 });
 
 describe('valuesInPlace', () => {

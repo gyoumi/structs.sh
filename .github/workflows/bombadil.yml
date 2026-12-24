@@ -3,7 +3,7 @@ name: Bombadil
 # Property-based exploration of the production client with Bombadil
 # (see bombadil/run.mjs). One job checks the specs and builds the client; the
 # smoke, cross-topic, phone, debugger (compile, tour, stepping, timeline, console, files, shell and configure), crumbs
-# (loading today's crumb, swapping its numbers, running and scoring it, its end and sharing, and playing a run back, against the crumbs fixture API) and per-topic
+# (loading today's crumb, swapping its numbers, running and scoring it, its end and sharing, playing a run back, and the theme and About, against the crumbs fixture API) and per-topic
 # visualiser runs then explore that build in parallel. Pull requests into the bombadil branch run
 # short checks immediately; schedule and workflow_dispatch activate once
 # bombadil merges into the default branch (dev).
@@ -206,6 +206,10 @@ jobs:
           - spec: crumbs-playback
             what: playing a run back
             # Most controls from most places, with both kinds of stages, and all eleven speeds need several games in one run.
+            time_limit: 90s
+          - spec: crumbs-header
+            what: the theme and About
+            # Every moment of the game, with both kinds of stages, needs several games in one run.
             time_limit: 90s
     env:
       TIME_LIMIT: ${{ inputs.time_limit || matrix.time_limit || '60s' }}
