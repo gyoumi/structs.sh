@@ -41,26 +41,27 @@ export type Act =
 /** A part of a game: before try `k`, try `k`, or the replay after it. */
 export type Segment = { kind: 'before' | 'try' | 'replay'; k: number };
 
-export type Plan =
+/** A plan of acts `A` (3a.5's by default; the toolbar keys spec, 3a.7b, plans its own). */
+export type Plan<A = Act> =
   /** The next crumb: start over, then ask; play the next crumb shown after `from`. */
   | { status: 'asking'; reply: string; from: string | null; startedOver: boolean }
   /** The game of `arrival`: the acts still to do in `segment`, the first held since `since` (ms) when it is a hold. */
-  | { status: 'game'; arrival: string; segment: Segment | null; acts: Act[]; since: number | null };
+  | { status: 'game'; arrival: string; segment: Segment | null; acts: A[]; since: number | null };
 
-export type PlanEvent =
+export type PlanEvent<A = Act> =
   | { type: 'chose'; reply: string }
   /** Started over while `from` was shown: only a crumb shown after it counts. */
   | { type: 'startedOver'; from: string | null }
   | { type: 'shown'; arrival: string }
-  | { type: 'planned'; segment: Segment; acts: Act[] }
+  | { type: 'planned'; segment: Segment; acts: A[] }
   /** The first act was done. */
   | { type: 'done' }
   /** The first act, a hold or a wait for the end, began at `at`. */
   | { type: 'began'; at: number }
   /** The first act is done by these acts instead. */
-  | { type: 'replaced'; acts: Act[] };
+  | { type: 'replaced'; acts: A[] };
 
-export function planTransition(plan: Plan, event: PlanEvent): Plan {
+export function planTransition<A = Act>(plan: Plan<A>, event: PlanEvent<A>): Plan<A> {
   switch (event.type) {
     case 'chose':
       return { status: 'asking', reply: event.reply, from: plan.status === 'asking' ? plan.from : plan.arrival, startedOver: false };

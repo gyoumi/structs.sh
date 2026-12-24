@@ -13,8 +13,8 @@
 // Previous, a new speed or Next with one stage; the try ends once, however
 // playback reached the end, and every check of 3a.3 but runMovesOn and fastRunEnds still holds. The
 // theme and About are covered by crumbs-header.ts (3a.6), the slots, Run and
-// Skip by keyboard by crumbs-keys.ts (3a.7a); the toolbar by keyboard (3a.7b)
-// and the phone (3a.8) are not covered here.
+// Skip by keyboard by crumbs-keys.ts (3a.7a), the toolbar by keyboard by
+// crumbs-toolbar-keys.ts (3a.7b); the phone (3a.8) is not covered here.
 //
 //   node bombadil/run.mjs --crumbs-api --spec bombadil/specs/crumbs-playback.ts \
 //     --path /crumbs --allow-path /crumbs --allow-path /

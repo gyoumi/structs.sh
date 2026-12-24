@@ -16,7 +16,8 @@
 // going past a violation never presses Share. What is owed weighs most. While
 // a check is open or a control blocked (keyExtractor.ts, waitFor) it only
 // waits; it waits up to 12s for a run that stops moving before it skips, so
-// runMovesOn fails first.
+// runMovesOn fails first. Keys inside the playback toolbar, the slider and
+// Speed are the toolbar keys spec's (toolKeyActions.ts, 3a.7b).
 import { actions, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import type { ClickTarget } from '../visualiser/clickTarget.ts';

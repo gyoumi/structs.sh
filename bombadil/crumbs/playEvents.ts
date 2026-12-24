@@ -5,17 +5,19 @@
 // rail at a fraction f of it pauses at 100f; a press on the thumb keeps the
 // distance to the pointer, so a drag from it may land up to 2.7 off, and a
 // click on it may change nothing; one from the rail released past the right
-// end is the end, past the left 0. Pure but for the state it reads; it registers no extractor.
+// end is the end, past the left 0. For keys (3a.7b), the words a click on Run,
+// Skip or a slot would bring. Pure but for the state it reads; it registers no extractor.
 import type { Action } from '@antithesishq/bombadil/browser';
 import { clickedBox } from './crumbsClicks.ts';
 import type { RailSpot, ToolbarSpots } from './playPage.ts';
 import { BUTTONS, type ButtonName, type PlaybackAction, type Range } from './playbackWatch.ts';
+import type { RunEvent, RunWatch } from './runWatch.ts';
 
 /** The toolbar of the state before: where its parts were, the slider's value, which buttons were on, and whether the Speed list was open. */
 export type Before = { spots: ToolbarSpots; slider: number | null; on: Readonly<Record<ButtonName | 'slider', boolean>> | null };
 
-/** How the slider was used: a click on the rail or the thumb, or a drag from the rail or the thumb, released on it or past an end. */
-export type SlideHow = 'click' | 'thumbClick' | 'drag' | 'thumbDrag' | 'pastEnd' | 'pastStart';
+/** How the slider was used: a click on the rail or the thumb, a drag from the rail or the thumb, released on it or past an end, or a key (3a.7b). */
+export type SlideHow = 'click' | 'thumbClick' | 'drag' | 'thumbDrag' | 'pastEnd' | 'pastStart' | 'slide';
 
 export type ToolbarClick =
   | { kind: 'button'; name: ButtonName; on: boolean }
@@ -100,4 +102,13 @@ export function playbackActionOf(click: ToolbarClick): PlaybackAction | null {
     default:
       return click satisfies never;
   }
+}
+
+/** The words a click would bring for a key's run events (3a.7b): Run (and runSame in a replay), Skip, or a swap that changed the numbers. */
+export function keyRunWords(before: RunWatch, now: RunWatch, events: readonly RunEvent[]): string[] {
+  const was = (type: RunEvent['type']) => events.some((event) => event.type === type);
+  if (was('ran') && before.status === 'ready' && now.status === 'running') return ['run', ...(before.stages === 'after' ? ['runSame'] : [])];
+  if (was('skipped') && before.status === 'running' && now.status !== 'running') return ['skip'];
+  const swapped = before.status === 'ready' && now.status === 'ready' && before.board.values.join() !== now.board.values.join();
+  return swapped && (was('clicked') || was('moved')) ? ['swap'] : [];
 }

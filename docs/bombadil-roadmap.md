@@ -645,7 +645,7 @@ wedged workers, deadlocked controls, or broken SVGs.
 ```
 3a.1 Fixture API & loading ──► 3a.2 Swapping ──► 3a.3 Running & scoring ──► 3a.4 The end & sharing
   ──► 3a.5 Playback toolbar ──► 3a.6 Theme & About ──► 3a.7a Keys on the slots, Run & Skip
-  ──► 3a.7b Keys on the toolbar & the rest ──► 3a.8 Phone
+  ──► 3a.7b Keys on the toolbar, slider & Speed ──► 3a.7c Keys on a drawing & the rest ──► 3a.8 Phone
   ──► 3b. Array & tree templates (6) ──► 3c. Index-drift, persistence & failures
 ```
 
@@ -655,15 +655,16 @@ answers 502. No proxy in front of `vite preview` is needed: with
 `VITE_CRUMBS_SERVER_URL` set, Vite's own `preview.proxy` sends `/api` there,
 cookies and `Server-Timing` included.
 
-- **3a. The fixture API and the core game, in nine steps.** 3a.1 never clicks
+- **3a. The fixture API and the core game, in ten steps.** 3a.1 never clicks
   Run, a slot, About or the theme, 3a.2 only the slots, 3a.3 only the
   slots, Run, Skip and the Speed menu, 3a.4 only the slots, Run, Skip and
   Share, 3a.5 only the slots, Run, Skip, the playback toolbar and the
   Speed menu, and 3a.6 those and the theme toggle, About and Go back; 3a.7a
   presses keys on the slots, Run, Skip and the help, and Tabs across the
-  rest. What was planned as one step around a running game (the toolbar,
-  the theme, About, the keyboard and the phone) is split into 3a.5 to 3a.8,
-  the keyboard in two.
+  rest; 3a.7b plays a whole game by keys alone, on the slots, Run, Skip, the
+  playback toolbar, the slider and the Speed menu. What was planned as one
+  step around a running game (the toolbar, the theme, About, the keyboard and
+  the phone) is split into 3a.5 to 3a.8, the keyboard in three.
   - **3a.1. The crumbs fixture API and loading today's crumb.** (Done in #208.)
     - `bombadil/crumbs/crumbReplies.ts` (pure) names every reply the fixture
       API can give: each e2e fixture crumb (`e2e/support/crumbs-*-fixtures.ts`,
@@ -1159,15 +1160,90 @@ cookies and `Server-Timing` included.
       `gameGoesOn` counts a Tab as something happening.
     - Found on the way: B57 (Skip by key leaves nothing focused).
     - Not covered: Shift+Tab (Bombadil's `PressKey` has no modifiers); keys on
-      the toolbar, the slider, Speed, a drawing, the header and Share (3a.7b);
+      the toolbar, the slider and Speed (3a.7b); a drawing, the header and Share (3a.7c);
       the page scrolling on a key; the phone (3a.8); index drift (3c).
     - Run it as a seventh `bombadil-crumbs` matrix entry (`crumbs-keys`), for
       90s, as every way to use the slots on both kinds of stages and a run
       left to end by itself need several games in one run.
-  - **3a.7b. The rest of the keyboard.** (Planned.) Keys inside the playback
-    toolbar (its arrows, Enter and Space on each button), on the slider, in
-    the Speed list, on a drawing (+, -, 0, w a s d), and Enter or Space on Go
-    back, the home link, About, the theme and Share do what their clicks do.
+  - **3a.7b. The playback toolbar, the slider and the Speed menu by keyboard.**
+    - The spec plays a whole game without a mouse: no Click and no MouseDrag,
+      ever. It joins 3a.5's watches (playback, places, pace) with 3a.7a's
+      (focus, help) in one cell, `toolKeyExtractor.ts`. 3a.5's reader moved
+      to `playReader.ts` (`playExtractor.ts` keeps its cell) and takes a hook
+      (`PlayKeyHooks`): a key's action on the toolbar or the slider stands for
+      the click on it, so every check of 3a.5 holds for it (the slider's
+      control is `slide`), the keys' run events go to the run reader, and
+      Run, Skip and a swap by key bring the words a click would. 3a.7a's focus
+      and help handling moved to `focusReader.ts`, which both extractors use;
+      3a.5's properties to a factory, `playRules.ts`. Without the hook 3a.5
+      and 3a.6 behave as before, and 3a.7a as well.
+    - `toolFocus.ts` (pure) follows the toolbar's one Tab stop: `start` on
+      arrival; Left and Right move round the ends, Home and End to the first
+      and last; the button moved to stays the stop when the focus leaves. A
+      button but Play shows its name in a tooltip when a key brings the focus
+      to it; Escape hides it, and Enter and Space do on a button that is on
+      (with no run on the stages they leave it shown) until the focus moves
+      to another button or comes back.
+    - `speedKeys.ts` (pure) follows the Speed menu by keys: Enter, Space, Up
+      or Down open it with the chosen speed lit (focused, with its ring),
+      Home with the first, End with the last; in the list Up and Down go
+      round the ends, PageUp and PageDown ten back or on, stopping at the
+      ends; Enter or Space chooses, Escape or Tab keep the speed. A digit
+      chooses (closed) or lights (open) the next speed after it, round the
+      end, whose label starts with it.
+    - `toolKeys.ts` (pure) says what a key does on the toolbar, the slider and
+      Speed from the watches of the state before: Enter or Space presses the
+      button (nothing with no run), a slide key moves the slider from the
+      value it showed (and, while it plays, from up to `drift` further on:
+      the shortest run's pace at the speed shown, for the time since the
+      state before and 300ms more), never past 0 or 100, and pauses there; a
+      key that moves nothing is dead. Each brings words for the trace. While
+      the slider may lie between two tenths (after Next, Previous or Pause,
+      not after a slider key, Back to the start or the end: `onTenth`) an
+      arrow or a page key may move it a tenth less (B58).
+    - The page (`toolKeyPage.ts`): which buttons have tabindex 0, which is
+      focused, the toolbar's tooltips really shown (they are always in the
+      page, `hidden`: visibility, opacity and size are read), and in the
+      open list the option focused, its ring and the ones marked selected.
+    - The generator (`toolKeyActions.ts`, `toolKeyPlan.ts` and
+      `toolKeyVisits.ts`) plays the array crumbs, one-stage and two-stage
+      ones in turn, three tries each. Before the first Run, once or twice a
+      run, it visits the idle toolbar and Speed; now and then it swaps by
+      keys (Enter, Right, Escape); it runs by Enter or Space. While a try
+      runs, in a replay and once over it laps round the page by Tab,
+      stopping at the toolbar for 1 to 4 moves (more in a replay), the slider
+      for 1 to 4 keys and Speed for at most one visit (opened, moved through,
+      a digit typed, closed); it ends each try by Skip, Skip to the end, the
+      slider's End, or PageUp near the end then Next or Play until the end.
+      The rules 3a.5 learnt hold, and after a digit it waits 1.5s, as the
+      menu is still typing. What is owed weighs most: each button and the
+      slider from playing, paused and the end on both kinds of stages, every
+      key on Speed, each dead key and each digit by name, PageUp and PageDown
+      from the middle of the slider, the wraps, and coming back to a toolbar
+      whose stop is not `start`. In the open list a digit is only a visit's
+      last key, and a list open for over 2s is closed by Escape: it covers
+      the controls, which `controlsReachable` allows for 2s.
+    - Properties (`toolKeyProperties.ts`): all of 3a.5's but its
+      `speedMatches`, and 3a.7a's `focusMatches` and `helpMatches`; within 1s
+      of each move of the toolbar's watch exactly its stop has tabindex 0, has
+      the focus while the watch says so, and shows only its own tooltip when
+      it should (`toolbarFocusMatches`); within 1s of each key on Speed and
+      each arrival the menu says the speed chosen and, when open, lists the
+      eleven speeds with the lit one focused and ringed and only the chosen
+      one selected (`speedMatches`).
+    - Found on the way: B58 (a slider key after Next, Previous or Pause can do
+      nothing).
+    - Not covered: Shift+Tab and any key with a modifier (Bombadil's
+      `PressKey` has none); two digits in quick succession in the Speed menu;
+      keys on a drawing, the header and Share (3a.7c); the phone (3a.8);
+      index drift (3c).
+    - Run it as an eighth `bombadil-crumbs` matrix entry
+      (`crumbs-toolbar-keys`), for 90s, as every button from every place on
+      both kinds of stages and every key on Speed need several games in one
+      run.
+  - **3a.7c. The rest of the keyboard.** (Planned.) Keys on a drawing (+, -,
+    0, w a s d), Enter or Space on Go back, the home link, About, the theme
+    and Share do what their clicks do.
   - **3a.8. The phone.** The phone layout holds: every control can be reached
     and the game plays as on the desktop.
 - **3b. Array and tree templates (six templates, single and dual stages).**
