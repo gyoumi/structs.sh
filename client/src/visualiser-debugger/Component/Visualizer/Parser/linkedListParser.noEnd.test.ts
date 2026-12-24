@@ -11,7 +11,7 @@ describe('LinkedListParser draws lists with no end', () => {
   // Hand-written states as the wasm debugger gives them for e2e/programs/circular.c, with the
   // addresses its three mallocs get (3 first, at the lowest). Before the fix, parseState logged
   // "This list has no node with a NULL next" and returned undefined, so the page kept the drawing of
-  // the step before (the recording's byHand steps 15 to 21 in e2e/support/debugger-programs.ts).
+  // the step before (steps 15 to 21 of e2e/fixtures/debugger-steps/circular.json).
   const annotation: UserAnnotation = {
     typeAnnotation: {
       'struct node': {

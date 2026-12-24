@@ -11,7 +11,7 @@ import { clientCommit } from '../support/visualiser-steps-files';
  * e2e/fixtures/debugger-steps/<program>.json, for debugger-drawings.spec.ts (docs/structs-compiler.md, section 13).
  * Run it with `pnpm run e2e:record-debugger`.
  *
- * Each program is stepped twice in a fresh light-theme browser: once at 1440x900 with the page's clocks FAST times
+ * Each program is stepped twice in a fresh light-theme browser: once at 1440x900 with the clocks the page draws by FAST times
  * faster, as the replay does (e2e/support/page-speed.ts), and once at 1280x800 in real time. The two must read the
  * same, or nothing is written: that shows the faster clocks read what a user sees, and that the window's size
  * doesn't matter.
@@ -59,11 +59,12 @@ const takeProblems = (program: DebuggerProgram, first: Take, second: Take): stri
   ...(first.steps.length === second.steps.length ? [] : [`the take at ${FAST}x has ${first.steps.length} steps, the one in real time ${second.steps.length}`]),
   ...runDifferences(program.file, first.steps, second.steps).map((difference) => `real time differs from ${FAST}x at ${difference}`),
   ...first.steps.flatMap(({ fading }, i) => (fading ? [`step ${i + 1} is still fading once nothing moves: ${fading.join(', ')}`] : [])),
-  ...first.errors.map((error) => `${error}, which may mean a wrong drawing: check it`),
+  ...first.errors.map((error) => `the take at ${FAST}x logged ${error}, which may mean a wrong drawing: check it`),
+  ...second.errors.map((error) => `the take in real time logged ${error}, which may mean a wrong drawing: check it`),
 ];
 
 /** The `about` of the new recording of `program`. */
-const aboutOf = (program: DebuggerProgram, first: Take, steps: RecordedStep[]): Record<string, string> => {
+const aboutOf = (program: DebuggerProgram, steps: RecordedStep[]): Record<string, string> => {
   const before = readDebuggerRecording(program.file);
   const drawnOf = (all: RecordedStep[]) => JSON.stringify(all.map(({ line, drawn }) => ({ line, drawn })));
   return {
@@ -72,7 +73,6 @@ const aboutOf = (program: DebuggerProgram, first: Take, steps: RecordedStep[]): 
     recorded: RECORDED,
     method: METHOD,
     ...(program.input ? { input: `typed ${program.input.lines.join(', ')} and Ctrl+D when line ${program.input.line} was first highlighted` } : {}),
-    ...(first.errors.length ? { consoleErrors: first.errors.join(' | ') } : {}),
     checked: before && drawnOf(before.steps) === drawnOf(steps) ? (before.about.checked ?? NOT_CHECKED) : NOT_CHECKED,
   };
 };
@@ -86,7 +86,7 @@ test.describe('record what the debugger draws at every step', () => {
         `${program.file}: the take at ${FAST}x real time at 1440x900 should read the same as the one in real time at 1280x800, settled and with no console errors, or nothing is written`,
       ).toEqual([]);
       const steps: RecordedStep[] = first.steps.map(({ line, drawn, places }) => ({ line, drawn, places }));
-      writeDebuggerRecording(program.file, { about: aboutOf(program, first, steps), steps });
+      writeDebuggerRecording(program.file, { about: aboutOf(program, steps), steps });
     });
   }
 });

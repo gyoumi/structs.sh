@@ -70,9 +70,9 @@ pnpm run e2e:record-debugger
 ```
 
 The recorder has its own config (`e2e/record-debugger.config.ts`). It takes
-each program twice: at 1440x900 with the page's clocks 40 times faster
-(`e2e/support/page-speed.ts`), and at 1280x800 in real time. It writes nothing
-for a program whose takes differ. The tests run at the faster speed.
+each program twice: at 1440x900 with the clocks the page draws by 40 times
+faster (`e2e/support/page-speed.ts`), and at 1280x800 in real time. It writes
+nothing for a program whose takes differ. The tests run at the faster speed.
 
 Each recording's `about.checked` says what was checked by hand against the C.
 A new or changed recording says `NOT CHECKED BY HAND YET` until someone does

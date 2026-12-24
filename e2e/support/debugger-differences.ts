@@ -21,7 +21,28 @@ const minus = (a: string[], b: string[]): string[] => {
   });
 };
 
-const ownerOf = (names: string[]) => new Map(names.map((entry) => entry.split(': ') as [string, string]));
+/** `name: node` as its two parts. */
+const split = (entry: string) => {
+  const at = entry.indexOf(': ');
+  return { name: entry.slice(0, at), node: entry.slice(at + 2) };
+};
+
+/**
+ * The names drawn differently, compared as a multiset of `name: node` so a name drawn twice, or once too often,
+ * counts: a missing entry and an extra one with the same name read as that name drawn on another node.
+ */
+const nameDifferences = (layer: string, recorded: string[], shown: string[]): string[] => {
+  const missing = minus(recorded, shown).map(split);
+  const extra = minus(shown, recorded).map(split);
+  const out: string[] = [];
+  for (const { name, node } of missing) {
+    const moved = extra.findIndex((each) => each.name === name);
+    if (moved === -1) out.push(`the ${layer} doesn't draw the name ${name}, recorded on ${node}`);
+    else out.push(`the ${layer} draws the name ${name} on ${extra.splice(moved, 1)[0].node}, recorded on ${node}`);
+  }
+  for (const { name, node } of extra) out.push(`the ${layer} draws the name ${name} on ${node}, which wasn't recorded`);
+  return out;
+};
 
 const layerDifferences = (layer: 'tree' | 'list', recorded: LayerDrawn, shown: LayerDrawn): string[] => {
   const out: string[] = [];
@@ -29,23 +50,25 @@ const layerDifferences = (layer: 'tree' | 'list', recorded: LayerDrawn, shown: L
   for (const node of minus(shown.nodes, recorded.nodes)) out.push(`the ${layer} draws node ${node}, which wasn't recorded`);
   for (const arrow of minus(recorded.arrows, shown.arrows)) out.push(`the ${layer} is missing the arrow ${arrow}`);
   for (const arrow of minus(shown.arrows, recorded.arrows)) out.push(`the ${layer} draws an arrow ${arrow}, which wasn't recorded`);
-  const [was, now] = [ownerOf(recorded.names), ownerOf(shown.names)];
-  for (const [name, node] of was) {
-    if (!now.has(name)) out.push(`the ${layer} doesn't draw the name ${name}, recorded on ${node}`);
-    else if (now.get(name) !== node) out.push(`the ${layer} draws the name ${name} on ${now.get(name)}, recorded on ${node}`);
-  }
-  for (const [name, node] of now) if (!was.has(name)) out.push(`the ${layer} draws the name ${name} on ${node}, which wasn't recorded`);
+  out.push(...nameDifferences(layer, recorded.names, shown.names));
   const [headless, recordedHeadless] = [shown.noArrowhead ?? [], recorded.noArrowhead ?? []];
   for (const arrow of minus(headless, recordedHeadless)) out.push(`the ${layer}'s arrow ${arrow} has no arrowhead`);
   for (const arrow of minus(recordedHeadless, headless)) out.push(`the ${layer}'s arrow ${arrow} has an arrowhead, recorded with none`);
+  const [faults, recordedFaults] = [shown.nameFaults ?? [], recorded.nameFaults ?? []];
+  for (const fault of minus(faults, recordedFaults)) out.push(`the ${layer}'s name ${fault}`);
+  for (const fault of minus(recordedFaults, faults)) out.push(`the ${layer}'s name ${fault} was recorded, but it's drawn right now`);
   return out;
 };
 
+/**
+ * Each node's place as recorded and as shown, allowing 1 unit either way: places are rounded to whole units, and a
+ * centre at .5 (two_lists.c's node 3 at y 162.5) can round either way.
+ */
 const placeDifferences = (recorded: Places, shown: Places): string[] =>
   (['tree', 'list'] as const).flatMap((layer) =>
     Object.entries(recorded[layer] ?? {}).flatMap(([node, [x, y]]) => {
       const now = shown[layer]?.[node];
-      if (!now || (now[0] === x && now[1] === y)) return [];
+      if (!now || (Math.abs(now[0] - x) <= 1 && Math.abs(now[1] - y) <= 1)) return [];
       return [`${layer} node ${node} is at (${now[0]}, ${now[1]}), recorded at (${x}, ${y})`];
     }),
   );
@@ -60,11 +83,15 @@ export const stepDifferences = (program: string, recorded: RecordedStep, shown: 
 ];
 
 /**
- * Each step of `shown` that differs from the recording, as `step 3 of 18, line 9 \`...\`: <differences>`; and a
- * line for any step one has and the other hasn't.
+ * Each step of `shown` that differs from the recording, as `step 3 of 18, line 9 \`...\`: <differences>`; a line
+ * for each step shown that the recording hasn't; and, when `shown` is the whole run from step 1 (no `stepNumbers`),
+ * a line for the recorded steps it stopped short of.
  */
 export const runDifferences = (program: string, recorded: RecordedStep[], shown: ShownStep[], stepNumbers?: number[]): string[] => {
   const out: string[] = [];
+  if (!stepNumbers && shown.length < recorded.length) {
+    out.push(`steps ${shown.length + 1} to ${recorded.length} of ${recorded.length} are recorded, but the run ended after step ${shown.length}`);
+  }
   shown.forEach((step, i) => {
     const number = stepNumbers?.[i] ?? i + 1;
     const expected = recorded[number - 1];

@@ -10,7 +10,7 @@ import { speedUp } from './page-speed';
  * Steps a program in the visual debugger and reads its canvas once each step has settled
  * (docs/structs-compiler.md, section 13).
  *
- * `speed` runs the page's clocks that many times faster (page-speed.ts), so the canvas's motions (1.5 s for a list,
+ * `speed` runs the clocks the page draws by that many times faster (page-speed.ts), so the canvas's motions (1.5 s for a list,
  * 400 ms for a tree) end sooner; 1 is real time. A step has settled once STILL_READS reads in a row match, spread
  * over STILL_MS of page time, longer than any motion. The recorder takes each program at FAST and in real time, and
  * writes nothing unless the two read the same.
@@ -22,6 +22,11 @@ export type ShownStep = { line: number | null } & Picture;
 
 const STILL_MS = 1_600;
 const STILL_READS = 3;
+/** How many steps one press of Play fetches (BUFFER_THRESHOLD in Controls.tsx). */
+const PLAY_FETCHES = 30;
+
+/** What playNextStep keeps on the page while it reads each animation frame. */
+type Sampler = { e2eFrames: Frame[]; e2eSampling: boolean; e2eStart: number; e2eChanged: number; e2eDone: number | null };
 
 export class DebuggerPictures {
   private readonly page: Page;
@@ -97,36 +102,48 @@ export class DebuggerPictures {
   }
 
   /**
-   * Steps forward once, reading the canvas inside the page at every animation frame for `forMs` of page time from
-   * the click. Returns the settled canvas before the step, those frames, and the settled canvas after. Pass the
+   * Steps forward once, reading the canvas inside the page at every animation frame from just before the click until
+   * nothing has changed for STILL_MS of page time since the step finished and since the last change. Returns the
+   * settled canvas before the step, those frames, and the last of them, which is the settled canvas after. Pass the
    * previous step's `after` as `settledBefore` to skip reading the same still canvas again.
    */
-  async playNextStep(context: string, forMs: number, settledBefore?: RawCanvas) {
+  async playNextStep(context: string, settledBefore?: RawCanvas) {
     const before = settledBefore ?? (await this.settledCanvas(`${context}, before the step`));
     await this.page.evaluate((source) => {
-      const page = window as unknown as { e2eFrames: Frame[]; e2eSampling: boolean };
+      const page = window as unknown as Sampler;
       const read = new Function(`return ${source}`)() as (svg: Element) => RawCanvas;
       const svg = document.querySelector('.Onboarding-visualiserBox svg')!;
       const start = performance.now();
-      page.e2eFrames = [];
-      page.e2eSampling = true;
+      let last = '';
+      Object.assign(page, { e2eFrames: [], e2eSampling: true, e2eStart: start, e2eChanged: 0, e2eDone: null });
       const sample = () => {
         if (!page.e2eSampling) return;
-        page.e2eFrames.push({ ms: Math.round(performance.now() - start), canvas: read(svg) });
+        const canvas = read(svg);
+        const ms = Math.round(performance.now() - start);
+        const read1 = JSON.stringify(canvas);
+        if (read1 !== last) [page.e2eChanged, last] = [ms, read1];
+        page.e2eFrames.push({ ms, canvas });
         requestAnimationFrame(sample);
       };
       requestAnimationFrame(sample);
     }, READ_CANVAS_SOURCE);
     const active = await this.debuggerPage.stepForward();
-    const sampled = () => this.page.evaluate(() => (window as unknown as { e2eFrames: Frame[] }).e2eFrames.at(-1)?.ms ?? 0);
-    await expect.poll(sampled, { message: `${context}: frames read in the page`, timeout: 20_000 }).toBeGreaterThanOrEqual(forMs);
+    await this.page.evaluate(() => {
+      const page = window as unknown as Sampler;
+      page.e2eDone = Math.round(performance.now() - page.e2eStart);
+    });
+    const stillFor = () =>
+      this.page.evaluate(() => {
+        const page = window as unknown as Sampler;
+        return (page.e2eFrames.at(-1)?.ms ?? 0) - Math.max(page.e2eChanged, page.e2eDone ?? Infinity);
+      });
+    await expect.poll(stillFor, { message: `${context}: page ms the canvas has been still since the step`, timeout: 30_000 }).toBeGreaterThanOrEqual(STILL_MS);
     const frames = await this.page.evaluate(() => {
-      const page = window as unknown as { e2eFrames: Frame[]; e2eSampling: boolean };
+      const page = window as unknown as Sampler;
       page.e2eSampling = false;
       return page.e2eFrames;
     });
-    const after = await this.settledCanvas(`${context}, after the step`);
-    return { active, line: await this.debuggerPage.currentLine(), before, frames, after };
+    return { active, line: await this.debuggerPage.currentLine(), before, frames, after: frames.at(-1)!.canvas };
   }
 
   /** Steps back once and reads the step. */
@@ -136,18 +153,24 @@ export class DebuggerPictures {
   }
 
   /**
-   * Plays the program to its end as a user does. The debugger's Play fetches steps until 30 lie
-   * ahead of the view, and leaves the view where it is, so after each press this moves the view to
-   * the last step fetched (End on the slider) and presses Play again. Once the program has ended,
-   * Play is disabled.
+   * Plays the program to its end as a user does. The debugger's Play fetches the next 30 steps and leaves the view
+   * where it is, so after each press this waits for those 30 steps, or for the session to end, which disables Play,
+   * then moves the view to the last step fetched (End on the slider) and presses Play again.
    */
   async playToTheEnd(context: string, maxPresses = 20): Promise<void> {
-    const play = this.page.getByRole('button').filter({ has: this.page.getByTestId('PlayArrowIcon') });
-    const busy = this.page.getByRole('button').filter({ has: this.page.getByRole('progressbar') });
-    for (let press = 0; press < maxPresses; press++) {
-      if (await play.isDisabled()) return;
+    // Play shows a spinner in place of its icon while it fetches, and is disabled once the session has ended.
+    const play = this.page.locator('.Onboarding-playButton');
+    const busy = play.getByRole('progressbar');
+    const ended = () => play.isDisabled();
+    for (let press = 1; press <= maxPresses; press++) {
+      if (await ended()) return;
+      const before = await this.debuggerPage.view.lastStep();
       await play.click();
-      await expect(busy, `${context}: Play press ${press + 1} should finish fetching steps`).toHaveCount(0, { timeout: 30_000 });
+      const tookEffect = async () => (await ended()) || (await this.debuggerPage.view.lastStep()) >= before + PLAY_FETCHES;
+      await expect
+        .poll(tookEffect, { message: `${context}: Play press ${press} should fetch ${PLAY_FETCHES} more steps after step ${before + 1}, or end the session`, timeout: 30_000 })
+        .toBe(true);
+      await expect(busy, `${context}: Play press ${press} should stop fetching once it has its steps`).toHaveCount(0, { timeout: 30_000 });
       await this.debuggerPage.view.jumpTo(await this.debuggerPage.view.lastStep());
     }
     throw new Error(`${context}: Play was still enabled after ${maxPresses} presses, so the session never ended`);

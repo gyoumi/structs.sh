@@ -13,7 +13,7 @@ import { describeLine } from '../support/gdb-recording';
 // Each program in e2e/support/debugger-programs.ts is stepped forward to its end, back to its start, and played to
 // its end with Play, and every step is compared with the recording: the line highlighted, every tree and list
 // node, every arrow by the nodes at its ends, every name and its node, arrows with no arrowhead, and each node's
-// place in canvas units. The page's clocks run FAST times faster (e2e/support/page-speed.ts); the recorder shows
+// place in canvas units. The clocks the page draws by run FAST times faster (e2e/support/page-speed.ts); the recorder shows
 // that reads the same as real time.
 
 const recordingOf = (file: string): DebuggerRecording => {
@@ -87,6 +87,26 @@ test.describe('what the debugger draws at every step', () => {
   });
 });
 
+/** How many times a step is played before frames too far apart to judge it count as a problem. */
+const PLAYS = 3;
+
+/**
+ * Plays step `step` of `file`, reading the canvas at every animation frame, and again (stepping back first) while
+ * the frames were too far apart to judge a move. Returns what's wrong, the frames, and whether the session goes on.
+ */
+const playStep = async (pictures: DebuggerPictures, file: string, step: number, before: RawCanvas | undefined) => {
+  let played = await pictures.playNextStep(`${file} step ${step}`, before);
+  let found = frameProblems(played.before, played.frames, played.after);
+  const active = played.active;
+  for (let play = 2; play <= PLAYS && found.unjudged.length > 0; play++) {
+    await pictures.back(`${file}, back from step ${step} to play it again`);
+    played = await pictures.playNextStep(`${file} step ${step}, played again`);
+    found = frameProblems(played.before, played.frames, played.after);
+  }
+  const unjudged = found.unjudged.map((move) => `${move}: frames too far apart, ${PLAYS} times, to tell a jump from a move`);
+  return { played, active, problems: [...found.problems, ...unjudged] };
+};
+
 /**
  * Steps `file` to its end, reading the canvas at every animation frame while each step plays. Returns what's wrong
  * at each step, and how many steps moved anything.
@@ -96,12 +116,11 @@ const playEveryStep = async (pictures: DebuggerPictures, file: string) => {
   let moves = 0;
   let before: RawCanvas | undefined;
   for (let step = 1; step <= MAX_STEPS; step++) {
-    const played = await pictures.playNextStep(`${file} step ${step}`, 2_000, before);
+    const { played, active, problems: found } = await playStep(pictures, file, step, before);
     before = played.after;
     moves += played.frames.some(({ canvas }) => JSON.stringify(canvas) !== JSON.stringify(played.after)) ? 1 : 0;
-    const found = frameProblems(played.before, played.frames, played.after);
     if (found.length) problems.push(`step ${step}, ${describeLine(file, played.line)}: ${found.join('; ')}`);
-    if (!played.active) break;
+    if (!active) break;
   }
   return { problems, moves };
 };

@@ -25,10 +25,16 @@ export type RawNode = RawShape & { label: string };
 export type RawLine = { x1: number; y1: number; x2: number; y2: number; opacity: number; arrowhead: boolean };
 
 /**
- * A pointer name. In the tree layer x, y is the middle of its baseline and `width` its width; in the
- * list it's the tip of the pointer's arrow, under the node it points at.
+ * A list pointer's arrow: whether it has an arrowhead, how opaque it is, its start (the end away from the node),
+ * and the middle of the name's text, which is the `index`th (from 0) under the arrow.
  */
-export type RawName = RawShape & { name: string; width: number };
+export type RawPointer = { arrowhead: boolean; opacity: number; x1: number; y1: number; textX: number; textY: number; index: number };
+
+/**
+ * A pointer name. In the tree layer x, y is the middle of its baseline and `width` its width; in the
+ * list it's the tip of the pointer's arrow, under the node it points at, and `pointer` is the arrow.
+ */
+export type RawName = RawShape & { name: string; width: number; pointer?: RawPointer };
 
 export type RawLayer = { nodes: RawNode[]; lines: RawLine[]; names: RawName[] };
 
@@ -106,8 +112,13 @@ function readInPage(svgElement: Element): RawCanvas {
       list.lines.push(lineOf(line));
       continue;
     }
-    const { x2: x, y2: y } = lineOf(line);
-    for (const text of texts) list.names.push({ name: (text.textContent ?? '').replace(/,$/, ''), x, y, width: 0, opacity: opacityOf(text) });
+    const { x1, y1, x2: x, y2: y, opacity, arrowhead } = lineOf(line);
+    texts.forEach((text, index) => {
+      const box = (text as SVGGraphicsElement).getBBox();
+      const middle = at(text, box.x + box.width / 2, box.y + box.height / 2);
+      const pointer = { arrowhead, opacity, x1, y1, textX: middle.x, textY: middle.y, index };
+      list.names.push({ name: (text.textContent ?? '').replace(/,$/, ''), x, y, width: 0, opacity: opacityOf(text), pointer });
+    });
   }
   return { tree, list };
 }
