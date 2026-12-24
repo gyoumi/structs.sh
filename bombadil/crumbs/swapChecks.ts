@@ -32,11 +32,11 @@ export type SeenPlay = {
 };
 
 /** Pairs i < j with the larger value first. */
-const outOfOrderPairs = (values: readonly number[]): number =>
+export const outOfOrderPairs = (values: readonly number[]): number =>
   values.reduce((pairs, value, i) => pairs + values.slice(i + 1).filter((later) => later < value).length, 0);
 
 /** The longest run of neighbours that increase. */
-function longestIncreasingRun(values: readonly number[]): number {
+export function longestIncreasingRun(values: readonly number[]): number {
   let longest = 0;
   let run = 0;
   values.forEach((value, i) => {
@@ -90,7 +90,7 @@ export function drawingsBefore(reply: string, values: readonly number[]): Drawin
   }
 }
 
-const show = (value: unknown): string => JSON.stringify(value);
+export const show = (value: unknown): string => JSON.stringify(value);
 type Playing = Extract<SwapWatch, { status: 'free' | 'picked' }>;
 
 /** The watch when a game is being played and the page shows one; null when there is nothing to compare; else the difference. */
@@ -108,7 +108,7 @@ function playing(watch: SwapWatch, seen: SeenPlay | null): [Playing, SeenPlay] |
 }
 
 /** The first of `parts` whose seen and wanted values differ, in words, or null. */
-function firstDifference(parts: [string, unknown, unknown][]): string | null {
+export function firstDifference(parts: [string, unknown, unknown][]): string | null {
   const found = parts.find(([, got, want]) => show(got) !== show(want));
   return found ? `${found[0]} is ${show(found[1])}, not ${show(found[2])}` : null;
 }

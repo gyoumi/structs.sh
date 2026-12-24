@@ -3,7 +3,7 @@ name: Bombadil
 # Property-based exploration of the production client with Bombadil
 # (see bombadil/run.mjs). One job checks the specs and builds the client; the
 # smoke, cross-topic, phone, debugger (compile, tour, stepping, timeline, console, files, shell and configure), crumbs
-# (loading today's crumb, against the crumbs fixture API) and per-topic
+# (loading today's crumb, swapping its numbers, and running and scoring it, against the crumbs fixture API) and per-topic
 # visualiser runs then explore that build in parallel. Pull requests into the bombadil branch run
 # short checks immediately; schedule and workflow_dispatch activate once
 # bombadil merges into the default branch (dev).
@@ -197,6 +197,8 @@ jobs:
             what: loading today's crumb
           - spec: crumbs-swapping
             what: swapping its numbers
+          - spec: crumbs-running
+            what: running and scoring it
     env:
       TIME_LIMIT: ${{ inputs.time_limit || '60s' }}
     steps:

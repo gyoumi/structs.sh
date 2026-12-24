@@ -654,7 +654,8 @@ answers 502. No proxy in front of `vite preview` is needed: with
 cookies and `Server-Timing` included.
 
 - **3a. The fixture API and the core game, in five steps.** 3a.1 never clicks
-  Run, a slot, About or the theme, and 3a.2 only the slots.
+  Run, a slot, About or the theme, 3a.2 only the slots, and 3a.3 only the
+  slots, Run, Skip and the Speed menu.
   - **3a.1. The crumbs fixture API and loading today's crumb.** (Done in #208.)
     - `bombadil/crumbs/crumbReplies.ts` (pure) names every reply the fixture
       API can give: each e2e fixture crumb (`e2e/support/crumbs-*-fixtures.ts`,
@@ -718,7 +719,7 @@ cookies and `Server-Timing` included.
       shows the `unreachable` notice), as Vite answers 502 in its place.
     - Run it in a new `bombadil-crumbs` job (matrix entry `crumbs-loading`),
       with `--crumbs-api`.
-  - **3a.2. Swapping the numbers of today's crumb.**
+  - **3a.2. Swapping the numbers of today's crumb.** (Done in #211.)
     - A pure reducer (`bombadil/crumbs/swapWatch.ts`) holds the game: away,
       loading, free (nothing picked) or picked, with the arrangement and what
       the live line says. A click on a free slot picks it, on the picked slot
@@ -749,15 +750,87 @@ cookies and `Server-Timing` included.
       own arrangement, as no try was run.
     - Not covered: the bars' heights (3b).
     - Run it as a second `bombadil-crumbs` matrix entry (`crumbs-swapping`).
-  - **3a.3. Running and scoring.** Run, Skip, tries and scores: tries used
-    never exceed `MAX_TRIES`; while `running` or `scoring` the editor is
-    frozen; Run (with or without Skip) eventually updates the score and tries.
+  - **3a.3. Running and scoring.**
+    - `bombadil/crumbs/crumbScores.ts` (pure) works out what a try of an
+      arrangement comes to: the readouts once a run ended, and whether it
+      solved the crumb (its score, and whether that reaches the goal) or why
+      it missed, in the page's words. It simulates quicksort (as the C code
+      beside the animation counts), bubble, insertion and merge sort, the
+      plain BST and the AVL tree from the rules in the e2e fixtures, never
+      from `client/` or the wasm.
+    - A pure reducer (`runWatch.ts`) holds the game: away, loading, ready
+      (swapping is `swapWatch.ts`'s; the stages show the arrangement or the
+      last run), running, or over after three tries. A try ends on Skip, or
+      on the last step caption of a run seen to begin, so a caption left from
+      the last run ends nothing. `runChecks.ts` works out what the page must
+      show for it: the slots (lock icon, `disabled` and `aria-pressed` apart:
+      free slots are frozen while running and once over), the drawings (the
+      numbers in rising order once a run ended), the readouts (in range while
+      running), the step caption, the chips (with the live one while
+      running), Tries left, Run, Skip and Share, the Score, the Goal reached
+      badge, the reason a try missed and the message. Once over, the score
+      card's last words are 3a.4's.
+    - `runExtractor.ts` (with `runEvents.ts` and `runPage.ts`) tells a click
+      on a slot, Run or Skip by where it landed in the state before, and only
+      when that control was enabled there; a click on a disabled one is only
+      a word in the trace. `runGuards.ts` (pure) follows the Speed menu and
+      whether the player asked to leave. The page reading, the clicked slot,
+      the arrival words and the generators' choosing are shared with 3a.2
+      (`crumbsClicks.ts`, `crumbsChoice.ts`, `swapPage.ts`'s `readGame`).
+    - The generator (`runActions.ts`, `runPlan.ts`) starts over before each
+      request (`startOver`: the reply cookie, and no saved tries), plays the
+      three tries of all six array templates (and the undated crumb), and
+      asks for the next by Reload or by leaving and coming back. Before a try
+      it makes 0 to 4 swaps, steered toward the outcome seen least so far
+      (solved at the goal, solved below it, missed), walking toward the e2e
+      fixture's solved arrangement when it must. Now and then it runs with a
+      slot picked or the same arrangement again, clicks a locked slot or the
+      disabled Skip; during a run it waits 0 to 3 step captions and skips, or
+      skips at once; it clicks a frozen slot or the disabled Run only far from
+      the run's end at 1×, as a click just after the end would be a real one.
+      About once a minute (`naturalRuns.ts`, pure) it lets a run end by itself
+      at 5×, first one of quicksort, AVL or the forced order, whose runs take
+      over 45s at 1×, then a quick one of bubble or insertion; never upset's,
+      which takes about 40s or more.
+      Once over it clicks a frozen slot and Run; now and then it leaves in the
+      middle of a run or after one or two tries.
+    - Properties (`runProperties.ts`): the crumb is shown within 4s
+      (`crumbShown`); within 1s of each move (a slot click, Run, the end of a
+      try, an arrival) the drawings, readouts and step caption are right
+      (`stagesMatch`), and within 2s the slots and the live line
+      (`editorMatches`) and the chips, Tries left, the buttons and the score
+      card (`scoreMatches`): the first score may wait for the wasm, and the
+      slots stay frozen until it comes; at most three chips hold a try, and
+      Tries left is 0 to 3 and never goes up in a game (`triesNeverPast3`); a
+      run's caption changes, or the run ends, within 10s (`runMovesOn`); a
+      run at 5× ends within 30s, never upset's (`fastRunEnds`), so a 5× that
+      really plays at 1× fails on quicksort, AVL and the forced order (bubble's
+      shortest runs end in time at 1× too, and insertion's two stages keep a
+      clock of their own); while ready
+      every free slot, Run and the Speed menu, while running Skip, and Go
+      back or the home link can be clicked within 4s (`controlsReachable`);
+      the Speed menu opens and takes 5× (`speedMatches`); /crumbs is left
+      only by a way out and loaded again only by Reload, so no button throws
+      the player off the page (`staysOnPage`); no alert shows (`noAlerts`);
+      and but during a run something happens within 15s (`gameGoesOn`), so a
+      page that leaves the generator nothing to do fails. The generator only
+      waits while a check is open or a control is blocked (at most 6s), and
+      waits up to 12s for a run's next step before it skips, so a dead
+      control or a run that stops fails rather than being moved on from. The
+      shared defaults apply, `noConsoleErrors` included.
+    - Not covered: the final score label, message, Share and reload at the
+      end (3a.4); the rest of the playback toolbar (but for choosing 5×),
+      the theme, About, the keyboard and the phone (3a.5); the drawing and the
+      live counts step by step during a run (3b); tries kept over a reload
+      (3c).
+    - Run it as a third `bombadil-crumbs` matrix entry (`crumbs-running`).
   - **3a.4. The end and sharing.** The final try enters `ended` with
     `ScoreCard` and the share controls.
-  - **3a.5. Around a running game.** The theme, About, the keyboard and the
-    phone: `AboutCrumbs` opens and closes without losing run state, a theme
-    switch mid-run keeps tries and scores, keyboard swaps match clicks, and
-    the phone layout holds.
+  - **3a.5. Around a running game.** The playback toolbar, the theme, About,
+    the keyboard and the phone: pausing, stepping, rewinding and the speeds
+    during a run keep it in step with its tries, `AboutCrumbs` opens and
+    closes without losing run state, a theme switch mid-run keeps tries and
+    scores, keyboard swaps match clicks, and the phone layout holds.
 - **3b. Array and tree templates (six templates, single and dual stages).**
   - Guided `CrumbArray` click-swap and keyboard-swap actions covering:
     `quicksort-most-comparisons`, `bubble-exact-passes`,
