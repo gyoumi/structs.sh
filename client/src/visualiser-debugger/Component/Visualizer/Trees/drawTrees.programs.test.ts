@@ -15,14 +15,18 @@ import {
 } from './__tests__/treesTestKit';
 
 // drawTrees at every step of the e2e suite's programs (docs/structs-compiler.md,
-// section 11), recorded for real. Each step is checked against the section's
-// rules applied to drawForest's forest, and chosen steps by hand.
+// sections 11 and 12), recorded for real. Each step is checked against the
+// sections' rules applied to drawForest's forest, and chosen steps by hand.
 
 const BST_NODE = { struct: 'struct node', value: 'value', left: 'left', right: 'right' };
 
-/** An int's label by the section's rules: ?? for 0 or none, else as recorded, over 11 cut to 10 and …. */
+/**
+ * An int's label by the rules of sections 11 and 12: ?? for none (drawForest's
+ * null, a value never written), else as recorded, 0 included, over 11 cut to
+ * 10 and ….
+ */
 const intLabel = (value: unknown) => {
-  const text = value === 0 || value === null || value === undefined ? '??' : String(value);
+  const text = value === null || value === undefined ? '??' : String(value);
   return text.length > 11 ? `${text.slice(0, 10)}…` : text;
 };
 

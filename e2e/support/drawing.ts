@@ -18,6 +18,12 @@ export type DrawnTree = {
   namePlaces: { name: string; x: number; y: number }[];
 };
 
+/** A list node as drawn: its value and its centre on screen. */
+export type DrawnListNode = { label: string; x: number; y: number };
+
+/** The tree and the list as drawn at once. */
+export type DrawnPicture = { tree: DrawnTree; list: DrawnListNode[] };
+
 /** The colours a tree is drawn in, as #RRGGBB. */
 export type TreeColours = { nodeFill: string; nodeStroke: string; label: string; edge: string; arrowhead: string; name: string };
 
@@ -101,7 +107,17 @@ export class Drawing {
 
   /** The tree layer's nodes, edges and names once the drawing has stopped moving. */
   async settledTree(stableMs = 500, timeoutMs = 10_000): Promise<DrawnTree> {
+    return Drawing.treeOf(await this.settled(() => this.readCanvas(), stableMs, timeoutMs, 'moving', ''));
+  }
+
+  /** The tree and the list from one read of the canvas once it has stopped moving. */
+  async settledPicture(stableMs = 500, timeoutMs = 10_000): Promise<DrawnPicture> {
     const read = await this.settled(() => this.readCanvas(), stableMs, timeoutMs, 'moving', '');
+    return { tree: Drawing.treeOf(read), list: Drawing.listOf(read) };
+  }
+
+  /** The tree layer's nodes, edges and names in a read of the canvas. */
+  private static treeOf(read: CanvasRead): DrawnTree {
     const nodes = read.labels.filter((label) => label.tree && label.opacity >= 0.5 && nodeValues([label.text]).length === 1);
     const nearest = (x: number, y: number) =>
       [...nodes].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]?.text ?? '(no node)';
@@ -124,8 +140,12 @@ export class Drawing {
   }
 
   /** The list's node values with their centres on screen, once settled: node values outside the tree layer. */
-  async settledListNodes(stableMs = 500, timeoutMs = 10_000): Promise<{ label: string; x: number; y: number }[]> {
-    const read = await this.settled(() => this.readCanvas(), stableMs, timeoutMs, 'moving', '');
+  async settledListNodes(stableMs = 500, timeoutMs = 10_000): Promise<DrawnListNode[]> {
+    return Drawing.listOf(await this.settled(() => this.readCanvas(), stableMs, timeoutMs, 'moving', ''));
+  }
+
+  /** The list's node values with their centres on screen in a read of the canvas. */
+  private static listOf(read: CanvasRead): DrawnListNode[] {
     return read.labels
       .filter((label) => !label.tree && label.opacity >= 0.5 && nodeValues([label.text]).length === 1)
       .map(({ text, x, y }) => ({ label: text, x, y }))

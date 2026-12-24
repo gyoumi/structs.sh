@@ -8,6 +8,7 @@ Programs compiled the way the browser compiles them: `compileC()` in
 |---|---|
 | `hello.wasm`, `functions.wasm`, `linked_list.wasm`, `bst.wasm` | The program of the same name in `e2e/programs/` |
 | `tree_typedef.wasm` | `tree_typedef.c` here: a tree node struct used through a typedef, with fields named unlike the annotation's parts |
+| `writes.wasm` | `writes.c` here: stores of 1, 2, 4 and 8 bytes, a struct copied with `memory.copy`, and `calloc`, `memset`, `strcpy`, `scanf` and `fread` from the C library |
 
 To remake them after changing the compiler or its flags, compile each program
 with `compileC()` (for example from a throwaway Vitest test) and write the
