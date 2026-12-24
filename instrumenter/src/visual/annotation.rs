@@ -1,22 +1,38 @@
 pub(super) enum Annotation {
     Tree(Tree),
+    List(List),
     Root(String),
+    Start(String),
     Op(Op),
 }
 
 pub(super) struct Tree {
-    /// As written, such as `struct node` or `Node`.
+    /// As written, such as `struct node` or `Node`, until it's checked. Then
+    /// the struct's own name, seen through typedefs.
     pub type_name: String,
     pub value: String,
     pub left: String,
     pub right: String,
 }
 
+pub(super) struct List {
+    /// As written, such as `struct node` or `Node`, until it's checked. Then
+    /// the struct's own name, seen through typedefs.
+    pub type_name: String,
+    pub value: String,
+    pub next: String,
+}
+
 pub(super) struct Op {
     pub function: String,
     pub label: String,
+    /// The arguments the user gives, without the root.
     pub arguments: Vec<String>,
+    /// The root's place among the function's parameters.
+    pub root_at: usize,
 }
+
+const KINDS: &str = "tree, list, root, start or op";
 
 #[derive(PartialEq)]
 enum Token {
@@ -39,16 +55,16 @@ pub(super) fn parse(text: &str) -> Result<Annotation, String> {
     let mut parser = Parser {
         tokens: tokenize(text)?.into_iter().peekable(),
     };
-    let kind = parser.word("an annotation: tree, root or op")?;
+    let kind = parser.word(&format!("an annotation: {KINDS}"))?;
     parser.punct('(', &format!("after `{kind}`"))?;
     let annotation = match kind.as_str() {
         "tree" => Annotation::Tree(parser.tree()?),
+        "list" => Annotation::List(parser.list()?),
         "root" => Annotation::Root(parser.word("the root variable's name")?),
+        "start" => Annotation::Start(parser.word("the start function's name")?),
         "op" => Annotation::Op(parser.op()?),
         _ => {
-            return Err(format!(
-                "unknown annotation `{kind}`, expected tree, root or op"
-            ));
+            return Err(format!("unknown annotation `{kind}`, expected {KINDS}"));
         }
     };
     parser.punct(')', &format!("to close `{kind}(`"))?;
@@ -65,7 +81,7 @@ fn tokenize(text: &str) -> Result<Vec<Token>, String> {
     let mut tokens = Vec::new();
     let mut chars = text.char_indices().peekable();
     while let Some((start, c)) = chars.next() {
-        if c.is_whitespace() {
+        if c == ' ' || c == '\t' {
             continue;
         }
         if c == '"' {
@@ -92,10 +108,18 @@ fn tokenize(text: &str) -> Result<Vec<Token>, String> {
         } else if "(),:*".contains(c) {
             tokens.push(Token::Punct(c));
         } else {
-            return Err(format!("unexpected `{c}`"));
+            return Err(unexpected(c));
         }
     }
     Ok(tokens)
+}
+
+fn unexpected(c: char) -> String {
+    if c.is_whitespace() || c.is_control() {
+        format!("unexpected space character U+{:04X}", u32::from(c))
+    } else {
+        format!("unexpected `{c}`")
+    }
 }
 
 struct Parser {
@@ -151,38 +175,60 @@ impl Parser {
     }
 
     fn tree(&mut self) -> Result<Tree, String> {
+        let type_name = self.struct_name()?;
+        let [value, left, right] =
+            self.parts("tree", ["value", "left", "right"], "value, left or right")?;
+        Ok(Tree {
+            type_name,
+            value,
+            left,
+            right,
+        })
+    }
+
+    fn list(&mut self) -> Result<List, String> {
+        let type_name = self.struct_name()?;
+        let [value, next] = self.parts("list", ["value", "next"], "value or next")?;
+        Ok(List {
+            type_name,
+            value,
+            next,
+        })
+    }
+
+    fn struct_name(&mut self) -> Result<String, String> {
         let mut type_words = vec![self.word("the node's struct, such as `struct node`")?];
         while let Some(Token::Word(word)) = self.tokens.peek() {
             type_words.push(word.clone());
             self.tokens.next();
         }
-        let type_name = type_words.join(" ");
-        let [mut value, mut left, mut right] = [None, None, None];
+        Ok(type_words.join(" "))
+    }
+
+    /// The field given for each of `names`, which can be written in any order.
+    fn parts<const N: usize>(
+        &mut self,
+        kind: &str,
+        names: [&str; N],
+        choices: &str,
+    ) -> Result<[String; N], String> {
+        let mut fields = [const { None }; N];
         while self.comma_follows() {
-            let part = self.word("a part: value, left or right")?;
+            let part = self.word(&format!("a part: {choices}"))?;
             self.punct(':', &format!("after `{part}`"))?;
             let field = self.word(&format!("the field for `{part}`"))?;
-            let slot = match part.as_str() {
-                "value" => &mut value,
-                "left" => &mut left,
-                "right" => &mut right,
-                _ => {
-                    return Err(format!(
-                        "unknown part `{part}`, expected value, left or right"
-                    ));
-                }
-            };
-            if slot.replace(field).is_some() {
+            let slot = names
+                .iter()
+                .position(|name| *name == part)
+                .ok_or_else(|| format!("unknown part `{part}`, expected {choices}"))?;
+            if fields[slot].replace(field).is_some() {
                 return Err(format!("`{part}` is given twice"));
             }
         }
-        let missing = |part: &str| format!("`tree` is missing its `{part}` part");
-        Ok(Tree {
-            type_name,
-            value: value.ok_or_else(|| missing("value"))?,
-            left: left.ok_or_else(|| missing("left"))?,
-            right: right.ok_or_else(|| missing("right"))?,
-        })
+        if let Some(missing) = fields.iter().position(Option::is_none) {
+            return Err(format!("`{kind}` is missing its `{}` part", names[missing]));
+        }
+        Ok(fields.map(Option::unwrap_or_default))
     }
 
     fn op(&mut self) -> Result<Op, String> {
@@ -198,21 +244,32 @@ impl Parser {
             }
         };
         let mut arguments = Vec::new();
+        let mut root_at = None;
         while self.comma_follows() {
             let name = self.word("an argument, such as `value: int`")?;
             self.punct(':', &format!("after the argument `{name}`"))?;
             let ty = self.type_text(&name)?;
-            if ty != "int" {
-                return Err(format!(
-                    "argument `{name}` has type `{ty}`, but only `int` is supported"
-                ));
+            match ty.as_str() {
+                "int" => arguments.push(name),
+                "root" => {
+                    if root_at.replace(arguments.len()).is_some() {
+                        return Err(format!(
+                            "`{name}` is a second `root` argument; only one is allowed"
+                        ));
+                    }
+                }
+                _ => {
+                    return Err(format!(
+                        "argument `{name}` has type `{ty}`, but only `int` and `root` are supported"
+                    ));
+                }
             }
-            arguments.push(name);
         }
         Ok(Op {
             function,
             label,
             arguments,
+            root_at: root_at.unwrap_or(0),
         })
     }
 }

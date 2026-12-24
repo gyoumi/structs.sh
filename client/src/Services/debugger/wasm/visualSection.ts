@@ -7,11 +7,20 @@ export type VisualTree = {
   right: string;
 };
 
+/** What `//@structs list(...)` names, as VisualTree does for a tree. */
+export type VisualList = {
+  struct: string;
+  value: string;
+  next: string;
+};
+
 export type VisualOperation = {
   function: string;
   label: string;
   /** The arguments the user gives, in order. */
   arguments: { name: string; type: 'int' }[];
+  /** The root's place among the function's parameters, from 0. */
+  rootAt: number;
   /** The function's definition as written, without `//@structs` lines. */
   code: string;
   /** `lines[i]` is the source line that line `i + 1` of `code` came from. */
@@ -21,7 +30,10 @@ export type VisualOperation = {
 /** The `structs.visual` section the instrumenter writes from `//@structs` annotations. */
 export type VisualSection = {
   tree: VisualTree | null;
+  list: VisualList | null;
   root: string | null;
+  /** The function that makes an empty structure and returns its root. */
+  start: string | null;
   operations: VisualOperation[];
 };
 

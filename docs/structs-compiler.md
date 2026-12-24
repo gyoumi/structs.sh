@@ -189,7 +189,9 @@ its tree alive between operations.
 - **The C has no glue code.** An operation's function takes the tree's root
   first, then the arguments its annotation lists, and returns the new root, or
   nothing if the root can't change. The session passes in the current root and
-  keeps the one it gets back.
+  keeps the one it gets back. A program can also make its own root and take it
+  anywhere among its parameters
+  ([step 5b](#14-linked_listc-and-a-session-with-a-list-step-5b)).
 - The program is linked without a `main` (WASI's reactor model). Every function
   an `op` annotation names is exported, and stdout isn't buffered, so output
   arrives on the step that printed it. A session has no input, so an operation
@@ -303,6 +305,8 @@ in this order and labelled as the page's narration names them:
     | `tree(struct node, value: value, left: left, right: right)` | The struct (or a typedef of it) that is a tree node, and its fields for each part. The three parts can be in any order, and all are needed |
     | `root(root)` | The variable that holds the tree's root |
     | `op(insert, "Insert", value: int)` | An operation: the C function shown for it, its label, and the arguments the user gives, in order. Arguments are optional, and `int` is the only type |
+
+    Step 5b adds `list`, `start` and a `root` argument ([details](#14-linked_listc-and-a-session-with-a-list-step-5b)).
 
   - `tree` and `root` can each appear once, and `op` once per function.
   - The section is JSON. `tree` and `root` are `null` when not annotated, and
@@ -1124,6 +1128,99 @@ the page logs an error and keeps the drawing from the step before. The layout
   column to the left of the node it points at, as in any list. A node that points at itself is a
   row of one.
 
+### 14. `linked_list.c`, and a session with a list (step 5b)
+
+The linked list page's five operations in real C, in
+`client/src/visualiser-src/linked-list-visualiser/c/linked_list.c`, run on one live list by
+`openSession`. The page itself doesn't change until step 5d.
+
+**The C keeps the page's own functions.** They take the list last, change it in place, and return
+nothing, or whether the value was found. In `bst.c` the root comes first and the new root is
+returned. Changing the functions to match would change the code students see, so the annotations
+say how to call them instead:
+
+```c
+//@structs list(struct node, value: value, next: next)
+struct node { int value; struct node *next; };
+struct list { struct node *head; };
+
+//@structs start(create_new_list)
+struct list *create_new_list(void) { ... }
+
+//@structs op(append, "Append", value: int, list: root)
+void append(int value, struct list *list) { ... }
+```
+
+| New annotation | Meaning |
+|---|---|
+| `list(struct node, value: value, next: next)` | The struct (or a typedef of it) that is a list node, and its fields for each part. Same rules as `tree`: the parts can be in any order, both are needed, and it can appear once. A program can have a `tree` and a `list` |
+| `start(create_new_list)` | The function that makes an empty structure and returns its root. It can appear once, and the source has to define it |
+| An `op` argument of type `root`, such as `list: root` | Where the function takes the root. The user isn't asked for it. An `op` can have one. Without one, the root comes first, as today |
+
+**In the `structs.visual` section:**
+
+- `list` is `{ "struct", "value", "next" }`, or `null`. `list.struct` is the struct's own name, seen
+  through typedefs.
+- `start` is the function's name, or `null`.
+- Each operation has `rootAt`: the root's place among the function's parameters, from 0. It is 0
+  without a `root` argument. `arguments` still lists only what the user gives.
+- `tree`, `root` and everything else stay as they are. A program with only today's annotations
+  gets the same section as before, plus `"list": null`, `"start": null` and `"rootAt": 0`.
+
+Errors name their line, as for the other annotations: a missing, repeated or unknown part of
+`list`, a struct or field the program doesn't have, a second `list` or `start`, a `start` function
+the source doesn't define, and a second `root` argument in one `op`. An argument of any other type
+is still an error, which now says that `int` and `root` are supported.
+
+For a `tree` too:
+
+- The struct needs a name, as in `struct node { ... }`. A typedef of one without a name is an error.
+- Clang leaves a typedef out of the debug data when no variable, parameter or field uses it, so the
+  instrumenter can't find it. The error says to name the struct instead.
+- Only spaces and tabs separate an annotation's words. Any other space character is an error that
+  gives its code, such as `U+00A0`.
+
+**In a session** (`openSession`):
+
+- `compileSession` exports the `start` function too.
+- With `start`, `openSession` calls it once, and the session's root is what it returns. The root
+  then stays the same: what an operation returns isn't a new root. `search` returns 0 or 1, for
+  example. The session doesn't pass that value on, and nothing needs it yet.
+- Without `start`, nothing changes: the structure starts empty, and an operation that returns a
+  value returns the new root.
+- `openSession` fails, naming the function, if `start` isn't exported, takes any parameters,
+  doesn't return anything, returns NULL or anything else that isn't the start of memory it allocated,
+  or doesn't return at all (it crashes, reads input, calls `exit` or hits a limit). An operation is still checked for the number of parameters it takes.
+- The memory `start` allocates is on the session's heap like any other, so `root()` is the key of
+  the `struct list` in every step's `heap`, also when the list has no nodes. Its `head` is the
+  first node.
+- `snapshot()` and `restore()` cover the list as they do a tree. A snapshot of a new session is
+  the empty list. A call that doesn't return still changes nothing.
+
+**`linked_list.c`** has the operations in the page's menu order:
+
+| Function | Label | Arguments |
+|---|---|---|
+| `prepend` | Prepend | `value` |
+| `append` | Append | `value` |
+| `insert` | Insert | `value`, `index` |
+| `search` | Search | `value` |
+| `delete` | Delete | `index` |
+
+- Their code is the page's code today, line for line
+  (`e2e/fixtures/visualiser-code/linked-lists.json`), with one difference: `append`'s last line,
+  `curr->next = new_tail`, has no semicolon on the page, so it doesn't compile. The C adds it, and
+  the page will show it from step 5d.
+- `create_new_node` and `create_new_list` aren't shown.
+- The code has no checks on `index`, and the C keeps it that way. The page's form does the
+  checking (`indexError` in `client/src/visualiser/useOperation.ts`, and `validateOperationArgs`),
+  so a student never gets this far, and that stays in step 5d. Called directly in a session:
+
+  | Index | `insert` | `delete` |
+  |---|---|---|
+  | Below 0 | Puts the node after the first one, or makes it the only one in an empty list. The lowest `int` is undefined in C, as `index - 1` overflows | Deletes the first node, or crashes on an empty list |
+  | Past the end | Puts the node at the end | Reads through NULL, so the call ends in `crashed` and the list doesn't change |
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST visualiser comes from existing
@@ -1188,17 +1285,18 @@ and so does "Edit algorithm" on the visualiser pages.
 | Step | Scope | Deliverable |
 |---|---|---|
 | **5a** | Record what the debugger draws | Every step of every program in `/debugger`, trees and lists, replayed by the browser tests ([details](#13-recordings-of-what-the-debugger-draws-step-5a)) |
-| **5b** | `linked_list.c`, and a session that runs it | The page's five operations in real C, `//@structs` annotations for a list, and a session that keeps one live list. Spec to be written |
+| **5b** | `linked_list.c`, and a session that runs it | The page's five operations in real C, `//@structs` annotations for a list, and a session that keeps one live list ([details](#14-linked_listc-and-a-session-with-a-list-step-5b)) |
 | **5c** | List steps, and playing them | From an operation's run to the steps the page shows, played with `LinkedListAnimationProducer`'s motions. Checked against the page's 27 recordings. Spec to be written |
 | **5d** | The linked list page on `linked_list.c` | The same look and motions as today, with its special cases written down as they were for BST. Spec to be written |
 | **5e** | The debugger's lists on the shared parts | `GraphicalLinkedListNode` and its motions in place of Framer Motion. The look changes, so the user picks it from pictures first. Spec to be written |
 
-What 5b to 5d have to settle:
+What 5c and 5d have to settle:
 
-- The C the page shows takes a `struct list *` last and returns nothing. A session passes the root
-  first and keeps what's returned.
 - CRUMBS runs its own operations on `GraphicalLinkedList` (`runOperations`). It stays on the
   TypeScript, as CRUMBS is on hold.
+- **Very long lists.** Walking a list of several hundred nodes can reach the recording's size limit:
+  deleting the last of 800 does. The call then ends in `sizeLimit` and changes nothing. Today's page
+  plays it, so 5d needs an answer, and a shared link has no limit on its length.
 
 What 5e has to settle:
 

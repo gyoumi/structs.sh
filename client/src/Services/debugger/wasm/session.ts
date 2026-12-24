@@ -26,11 +26,11 @@ export type OperationRun = {
   steps: Step[];
   outputBeforeFirstStep: string;
   end: OperationEnd;
-  /** The root after the call, as its key in a step's `heap`, or null when the tree is empty. */
+  /** The root after the call, as `Session.root` gives it. */
   root: string | null;
 };
 
-/** The tree as it was: restoring it gives the same recordings, addresses included. */
+/** The structure as it was: restoring it gives the same recordings, addresses included. */
 export type SessionSnapshot = {
   readonly memory: Uint8Array;
   readonly allocations: readonly [number, number][];
@@ -39,16 +39,19 @@ export type SessionSnapshot = {
 
 export type Session = {
   visual: VisualSection;
-  /** The tree's root, as its key in a step's `heap`, or null when the tree is empty. */
+  /**
+   * The structure's root, as its key in a step's `heap`. Null when a tree is
+   * empty; the root a `start` function made is never null.
+   */
   root(): string | null;
   /**
-   * Runs one operation on the tree and records it. A call that doesn't return
+   * Runs one operation on the structure and records it. A call that doesn't return
    * changes nothing. Throws, without running anything, for a function that
    * isn't an operation or the wrong number of arguments.
    */
   call(operation: string, ...args: number[]): OperationRun;
   /**
-   * Runs one operation like `call`, but records nothing. The tree, the
+   * Runs one operation like `call`, but records nothing. The structure, the
    * addresses and what a later `call` records are the same as after `call`.
    * The same limits and errors apply, except the recording's size, and an
    * operation that doesn't return changes nothing.
@@ -76,9 +79,10 @@ const asOperationEnd = (end: StoppedEnd): OperationEnd =>
   'waitingForInput' in end ? { crashed: 'The operation read input, but a session has none.' } : end;
 
 /**
- * Opens a program compiled by compileSession, with an empty tree. Each
- * operation's function takes the root and then its arguments, and returns the
- * new root, or nothing if the root can't change.
+ * Opens a program compiled by compileSession, with an empty structure. With a
+ * `start` annotation, that function makes the root, which then stays the same.
+ * Without one, the root starts as NULL, and an operation returns the new root,
+ * or nothing if the root can't change.
  */
 export const openSession = (
   wasm: Uint8Array<ArrayBuffer>,
@@ -143,9 +147,9 @@ export const openSession = (
 
   const rootKey = () => (live.root === 0 ? null : formatAddress(live.root));
 
-  type Operation = (...params: number[]) => number | undefined;
+  type Operation = { run: (...params: number[]) => unknown; rootAt: number };
 
-  const operationNamed = (operation: string, args: number[]) => {
+  const operationNamed = (operation: string, args: number[]): Operation => {
     const op = visual.operations.find(({ function: name }) => name === operation);
     if (!op) throw new Error(`${operation} isn't one of the program's operations.`);
     if (args.length !== op.arguments.length) {
@@ -153,15 +157,14 @@ export const openSession = (
         `${operation} takes ${op.arguments.length} argument(s), but was given ${args.length}.`
       );
     }
-    return live.exports[operation] as Operation;
+    return { run: live.exports[operation] as Operation['run'], rootAt: op.rootAt };
   };
 
-  const runOperation = (run: Operation, args: number[], tracer: Tracer): OperationEnd => {
+  const runTraced = (run: () => void, tracer: Tracer): OperationEnd => {
     const before = snapshot();
     const { stoppedBy, ...options } = tracer;
     try {
-      const returned = host.run({ ...options, input: NO_INPUT }, () => run(live.root, ...args));
-      if (typeof returned === 'number') live.root = unsigned(returned);
+      host.run({ ...options, input: NO_INPUT }, run);
       return { returned: true };
     } catch (error) {
       const end = asOperationEnd(
@@ -174,13 +177,52 @@ export const openSession = (
     }
   };
 
+  const unrecorded = (): Tracer => ({
+    ...createCounter(live.allocations, limits),
+    ...ignoreOutput,
+  });
+
+  const runOperation = ({ run, rootAt }: Operation, args: number[], tracer: Tracer) =>
+    runTraced(() => {
+      const returned = run(...args.slice(0, rootAt), live.root, ...args.slice(rootAt));
+      if (visual.start === null && typeof returned === 'number') live.root = unsigned(returned);
+    }, tracer);
+
+  const startRoot = (name: string) => {
+    const start = live.exports[name];
+    if (typeof start !== 'function') {
+      throw new Error(`The start function ${name} isn't exported by the program.`);
+    }
+    if (start.length !== 0) {
+      throw new Error(`The start function ${name} takes ${start.length} parameter(s), not none.`);
+    }
+    let root: unknown;
+    const end = runTraced(() => {
+      root = start();
+    }, unrecorded());
+    if (!('returned' in end)) {
+      throw new Error(`The start function ${name} didn't return: ${JSON.stringify(end)}`);
+    }
+    if (typeof root !== 'number') {
+      throw new Error(`The start function ${name} doesn't return the root.`);
+    }
+    if (root === 0) throw new Error(`The start function ${name} returned NULL.`);
+    const address = unsigned(root);
+    if (live.allocations.allocationOf(address)?.start !== address) {
+      throw new Error(`The start function ${name} didn't return memory it allocated.`);
+    }
+    return address;
+  };
+
+  if (visual.start !== null) live.root = startRoot(visual.start);
+
   return {
     visual,
     root: rootKey,
     call(operation, ...args) {
-      const run = operationNamed(operation, args);
+      const named = operationNamed(operation, args);
       const recorder = createRecorder(debug, live.allocations, limits);
-      const end = runOperation(run, args, recorder);
+      const end = runOperation(named, args, recorder);
       return {
         steps: recorder.steps,
         outputBeforeFirstStep: recorder.outputBeforeFirstStep(),
@@ -189,11 +231,7 @@ export const openSession = (
       };
     },
     apply(operation, ...args) {
-      const run = operationNamed(operation, args);
-      return runOperation(run, args, {
-        ...createCounter(live.allocations, limits),
-        ...ignoreOutput,
-      });
+      return runOperation(operationNamed(operation, args), args, unrecorded());
     },
     snapshot,
     restore,

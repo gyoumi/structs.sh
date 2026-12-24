@@ -46,7 +46,8 @@ export const createWrittenMemory = (allocationOf: (address: number) => Allocatio
       const written = allocation && blocks.get(allocation.start)?.writtenBytes;
       if (!written) return false;
       const from = address - allocation.start;
-      return written.subarray(from, from + size).includes(1);
+      for (let at = from; at < from + size; at += 1) if (written[at] === 1) return true;
+      return false;
     },
   };
 };

@@ -89,13 +89,13 @@ export const compileAndInstrument = async (
 ): Promise<CompileResult> => instrumentCompiled(await compileC(fileName, source), source);
 
 // The instrumenter checks the annotations properly; this only finds the names.
-const OPERATION_FUNCTION = /^[ \t]*\/\/@structs[ \t]+op[ \t]*\([ \t]*([A-Za-z_]\w*)/gm;
+const SESSION_FUNCTION = /^\s*\/\/@structs[ \t]+(?:op|start)[ \t]*\([ \t]*([A-Za-z_]\w*)/gm;
 
 /**
  * Compiles annotated C without a main to instrumented wasm for openSession:
- * every function an `op` annotation names is exported.
+ * every function an `op` or `start` annotation names is exported.
  */
 export const compileSession = async (fileName: string, source: string): Promise<CompileResult> => {
-  const functions = [...source.matchAll(OPERATION_FUNCTION)].map(([, name]) => name);
+  const functions = [...source.matchAll(SESSION_FUNCTION)].map(([, name]) => name);
   return instrumentCompiled(await compileReactorC(fileName, source, functions), source);
 };

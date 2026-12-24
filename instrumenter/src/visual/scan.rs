@@ -106,7 +106,11 @@ fn annotation_text(comment: &[u8]) -> Option<String> {
     let rest = comment.strip_prefix(MARKER)?;
     let first_line = rest.split(|&byte| byte == b'\n').next().unwrap_or_default();
     match first_line.first() {
-        None | Some(b' ' | b'\t') => Some(String::from_utf8_lossy(first_line).trim().to_string()),
+        None | Some(b' ' | b'\t') => Some(
+            String::from_utf8_lossy(first_line)
+                .trim_matches([' ', '\t'])
+                .to_string(),
+        ),
         Some(_) => None,
     }
 }

@@ -39,3 +39,11 @@ Its one-line loop is `while (1)` inside an `if`: a one-line loop with a
 condition that isn't constant, such as `while (how == 1) i++;`, reports no
 statements as it repeats, so neither the statement limit nor the time limit
 stops it.
+
+`session_list.c` is the list that `session.list.test.ts` opens a session on.
+Its `start(new_list)` mallocs a `struct list` with `head` NULL, and its
+operations take the list as a `root` argument: first in `push_front`, in the
+middle of `insert_at`, and last in `push_back`, `contains` (returns 0 or 1)
+and `mess`. `first` returns the head node, which isn't a new root. `mess(how,
+list)` puts a new node at the head and frees the old one, then dereferences
+NULL (how 0), loops over two lines (how 1), or returns.
