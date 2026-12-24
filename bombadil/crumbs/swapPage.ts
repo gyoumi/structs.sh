@@ -31,10 +31,23 @@ function drawingOf(doc: Document, svg: SVGSVGElement, win: Window): Drawing {
   return { id: svg.id, labels: texts.map((text) => text.label) };
 }
 
-/** An element's text, marked when it is not really shown. */
+/** Whether each text in `el` takes up room (not at font-size 0) and is not off the page: past a side of the window, or above the page's top. */
+function textHasRoom(doc: Document, win: Window, el: Element): boolean {
+  const texts = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const range = doc.createRange();
+  while (texts.nextNode() !== null) {
+    if ((texts.currentNode.textContent ?? '').trim() === '') continue;
+    range.selectNodeContents(texts.currentNode);
+    const { left, right, bottom, width, height } = range.getBoundingClientRect();
+    if (width === 0 || height === 0 || right <= 0 || left >= win.innerWidth || bottom + win.scrollY <= 0) return false;
+  }
+  return true;
+}
+
+/** An element's text, marked when it is not really shown: hidden, faded out, of no size or off the page. A colour or clipping that hides it is not noticed. */
 export function seenText(doc: Document, win: Window, el: Element): string {
   const text = textOf(el);
-  return isShown(el, doc.body, win) ? text : `${text} (not shown)`;
+  return isShown(el, doc.body, win) && textHasRoom(doc, win, el) ? text : `${text} (not shown)`;
 }
 
 /** The outputs named by a label element (aria-labelledby), but for Tries left and Score. */

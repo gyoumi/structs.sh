@@ -17,11 +17,12 @@ export type Controls = {
   slots: { box: Box; enabled: boolean }[];
   run: { box: Box; enabled: boolean } | null;
   skip: { box: Box; enabled: boolean } | null;
+  share: Box | null;
   /** The Speed menu, and 5× in its open list. */
   speed: Box | null;
   fastest: Box | null;
 };
-export const NO_CONTROLS: Controls = { slots: [], run: null, skip: null, speed: null, fastest: null };
+export const NO_CONTROLS: Controls = { slots: [], run: null, skip: null, share: null, speed: null, fastest: null };
 
 /** What this state shows that tells events apart. */
 export type Sight = {
@@ -49,7 +50,8 @@ export function exitActionOf(action: Action | null, before: Controls): ExitActio
   const slot = clickedBox(action, before.slots.map((spot) => spot.box));
   if (slot !== null) return { type: 'game', control: `slot ${slot}` };
   if (hit(action, before.run?.box)) return { type: 'game', control: 'Run' };
-  return hit(action, before.skip?.box) ? { type: 'game', control: 'Skip' } : { type: 'wayOut' };
+  if (hit(action, before.skip?.box)) return { type: 'game', control: 'Skip' };
+  return hit(action, before.share) ? { type: 'game', control: 'Share' } : { type: 'wayOut' };
 }
 
 /** Whether a document that just started may have: at first, or by Reload, Back or Forward; the app's own links load none. */

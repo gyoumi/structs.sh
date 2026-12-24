@@ -654,8 +654,9 @@ answers 502. No proxy in front of `vite preview` is needed: with
 cookies and `Server-Timing` included.
 
 - **3a. The fixture API and the core game, in five steps.** 3a.1 never clicks
-  Run, a slot, About or the theme, 3a.2 only the slots, and 3a.3 only the
-  slots, Run, Skip and the Speed menu.
+  Run, a slot, About or the theme, 3a.2 only the slots, 3a.3 only the
+  slots, Run, Skip and the Speed menu, and 3a.4 only the slots, Run, Skip and
+  Share.
   - **3a.1. The crumbs fixture API and loading today's crumb.** (Done in #208.)
     - `bombadil/crumbs/crumbReplies.ts` (pure) names every reply the fixture
       API can give: each e2e fixture crumb (`e2e/support/crumbs-*-fixtures.ts`,
@@ -750,7 +751,7 @@ cookies and `Server-Timing` included.
       own arrangement, as no try was run.
     - Not covered: the bars' heights (3b).
     - Run it as a second `bombadil-crumbs` matrix entry (`crumbs-swapping`).
-  - **3a.3. Running and scoring.**
+  - **3a.3. Running and scoring.** (Done in #213.)
     - `bombadil/crumbs/crumbScores.ts` (pure) works out what a try of an
       arrangement comes to: the readouts once a run ended, and whether it
       solved the crumb (its score, and whether that reaches the goal) or why
@@ -824,8 +825,84 @@ cookies and `Server-Timing` included.
       live counts step by step during a run (3b); tries kept over a reload
       (3c).
     - Run it as a third `bombadil-crumbs` matrix entry (`crumbs-running`).
-  - **3a.4. The end and sharing.** The final try enters `ended` with
-    `ScoreCard` and the share controls.
+  - **3a.4. The end and sharing.**
+    - `runWatch.ts` takes a finished game that comes back: a dated crumb
+      finished in this browser is over as soon as it is shown again, with its
+      last arrangement and its three tries. `endDays.ts` (pure) keeps the days
+      the spec saw finished, by reply, and works out the streak the page must
+      show: the finished days in a row up to the crumb's date, or up to the
+      day before while it is open, by the calendar and not by the order they
+      were finished in; an undated crumb is never kept and has none.
+    - The spec never uses the real clipboard, which might be the developer's
+      own. The custom action `placeClipboard` (`endCustom.ts`) puts a stand-in
+      at `navigator.clipboard` that copies (records the text and fulfils),
+      refuses (records it and rejects) or is missing; it is gone after a
+      reload. `shareWatch.ts` (pure) follows what the share note must say and
+      how many texts the stand-in must hold. `forgetDays` starts the days
+      over: the reply cookie, and neither the client's saved tries nor the
+      spec's own days.
+    - `endChecks.ts` (pure) works out what the page must show once over: the
+      best try's score with its label (`Highest 11`), the Goal reached badge,
+      the reason the last try missed and the last word (`endDifference`); the
+      streak badge in a game (`streakDifference`); and the share note and the
+      texts Share copied (`shareDifference`), each line written out by hand
+      (`shareTextOf`, the template names from `loadWatch.ts`).
+    - The run extractor's body moved to `runReader.ts` (`createRunReader`,
+      its state in a closure, so it can be read by more than one cell), and
+      3a.3's properties to `runRules.ts` (`runPropertiesOf`), so both specs
+      share them; 3a.3 behaves as before. `endExtractor.ts` (with
+      `endPage.ts`) adds the end: the spec's days live in `sessionStorage`
+      under a key of ours, written when a game ends and never read from the
+      client's `crumbs.history`, and the streak is checked against the days
+      as the page last read them (when its crumb was shown, and when a game
+      ended). A Share click counts by where Share was in the state before,
+      and only when it was enabled there; a stand-in counts only once placed
+      in this arrival and while `navigator.clipboard` is still it.
+    - The generator (`endActions.ts`, `endPlan.ts`) mostly asks for the first
+      day still to finish, so streaks grow over a run (most reach 3 days, many
+      6), but first leaves a gap, which it then fills; now and then another
+      unfinished day, a finished one (it must come back over), the undated
+      crumb (mostly third or fourth), or forgetting the days (once three are
+      finished, and always once all six are). It asks by Reload or by leaving
+      and coming back (a landing link, Back or Forward, the way seen least
+      weighing more). It plays a fresh game quickly, a stand-in for the
+      clipboard placed first, so a page that copies by itself is seen: 0 to 2
+      swaps steered toward the outcomes its plan wants for the three tries, so
+      the best try is often not the last, a miss follows the goal, or all three
+      miss (mostly the goal with the last try missed, or all missed, until a
+      game went so); then Run and Skip at once or after a step. The third run
+      is skipped only after a step or two and 3s, so a streak that changed at
+      Run would be seen. Once over it shares at least once, then does 1 to 4
+      extras: another stand-in and Share (away from the note, so Copied! turns
+      to the failure and back), Share, Share twice in a row, Reload, leaving
+      and coming back (on a dated crumb both weigh most until a finished game
+      came back that way, and one whose last try missed), a click on a frozen
+      slot or the disabled Run. Each way a Share can change the note comes
+      before any extra until the run has seen it. After the first Copied! and
+      the first failure of a run it does nothing for 5s, so a note or a last
+      word that goes away by itself is seen. It clicks Share only while the
+      model says a stand-in is in place, and never leaves a game before it is
+      over.
+    - Properties (`endProperties.ts`): every one of 3a.3 but `fastRunEnds` and
+      `speedMatches` (this spec never touches the Speed menu); there
+      `controlsReachable` also needs Share clickable while over, and
+      `gameGoesOn` also counts Shares and stand-ins as something happening.
+      Within 2s of each move the score card's last words are right once over
+      (`endMatches`) and the streak badge in a game (`streakMatches`); within
+      1s of each Share click, stand-in or arrival the share note is right and
+      the stand-in holds exactly the texts Share was asked to copy
+      (`shareWorks`). A finished dated crumb coming back over must show its
+      last arrangement, frozen, with an empty live line, the same chips,
+      score card and streak, the stages at the last run's end, and Share with
+      an empty note; an undated one starts afresh. The shared defaults apply,
+      `noConsoleErrors` included.
+    - Not covered: the playback toolbar, the theme, About, the keyboard and
+      the phone (3a.5); the drawing and the counts step by step (3b); tries
+      kept over a reload in the middle of a game or a run, spoiled or full
+      storage, and other tabs (3c); the browser's own clipboard, which the
+      spec never touches.
+    - Run it as a fourth `bombadil-crumbs` matrix entry (`crumbs-ending`), for
+      90s, as streaks and games coming back need several games in one run.
   - **3a.5. Around a running game.** The playback toolbar, the theme, About,
     the keyboard and the phone: pausing, stepping, rewinding and the speeds
     during a run keep it in step with its tries, `AboutCrumbs` opens and
@@ -844,8 +921,9 @@ cookies and `Server-Timing` included.
   - Guided `OperationBuilder` actions (add, edit, reorder, remove insert and
     delete ops, boundary indices, clear, run).
   - Properties: cost, operations, and nodes-walked readouts remain consistent;
-    reloading mid-session or after `ended` restores exact saved tries and
-    streak from `localStorage` without granting extra tries; corrupted/full
+    reloading in the middle of a game or a run restores exact saved tries and
+    streak from `localStorage` without granting extra tries (coming back to a
+    finished game is 3a.4's), and other tabs stay in step; corrupted/full
     `localStorage` and `/api/crumbs` `404`/`503` responses show the recovery UI
     (`unavailable`/`unreachable` and Retry) with zero uncaught errors.
 

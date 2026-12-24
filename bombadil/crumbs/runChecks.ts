@@ -129,7 +129,7 @@ export function stagesDifference(watch: RunWatch, seen: SeenRun | null): string 
 }
 
 /** The chip a try shows: its score (with a star at the goal), or a cross when it missed. */
-const chipOf = (tried: Tried): string => (tried.kind === 'missed' ? '✗' : `${tried.score}${tried.goal ? ' ⭐' : ''}`);
+export const chipOf = (tried: Tried): string => (tried.kind === 'missed' ? '✗' : `${tried.score}${tried.goal ? ' ⭐' : ''}`);
 
 /** The chips: one per try, then while running the big readout's value now, then empty ones. */
 function chipsOf(game: Playing, page: SeenRun): string[] {

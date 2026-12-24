@@ -1,8 +1,8 @@
 // Reads the game on /crumbs for the running spec (3a.3): what swapPage.ts
 // reads, with each slot's lock icon and `disabled` apart, the step caption,
 // the Goal reached badge, the Try result and the messages (runChecks.ts,
-// SeenRun); and where the slots, Run, Skip and the Speed menu are and whether
-// they can be clicked. A chip, score, badge, reason or message must really be
+// SeenRun); and where the slots, Run, Skip, Share and the Speed menu are and
+// whether they can be clicked. A chip, score, badge, reason or message must really be
 // seen, as swapPage.ts asks of the readouts and Tries left: when it is not,
 // its text says so, so it differs. The step caption is only read: the page
 // hides it in windows up to 1360px wide. Class names are hashed by CSS
@@ -74,13 +74,15 @@ export type RunSpots = {
   slots: Spot[];
   run: Spot | null;
   skip: Spot | null;
+  /** Share, there once the game is over. */
+  share: Spot | null;
   /** The Speed menu's trigger, what it says (`1×`), whether its list is open, and its fastest option once open. */
   speed: { box: Box; target: ClickTarget | null; label: string; open: boolean; fastest: { box: Box; target: ClickTarget | null } | null } | null;
 };
 
 export function runSpots(doc: Document, win: Window): RunSpots {
   const read = readGame(doc, win);
-  if (read === null) return { slots: [], run: null, skip: null, speed: null };
+  if (read === null) return { slots: [], run: null, skip: null, share: null, speed: null };
   const button = (text: string): Spot | null => {
     const el = gameButton(doc, text);
     return el === undefined ? null : spotOf(doc, win, el);
@@ -92,6 +94,7 @@ export function runSpots(doc: Document, win: Window): RunSpots {
     slots: slotButtons(read.group).map((el) => spotOf(doc, win, el)),
     run: button('Run'),
     skip: button('Skip'),
+    share: button('Share'),
     speed: trigger
       ? {
         box: boxOf(trigger), target: clickTarget(doc, win, trigger), label: textOf(trigger), open,

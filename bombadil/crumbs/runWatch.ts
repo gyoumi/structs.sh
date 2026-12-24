@@ -1,10 +1,11 @@
 // Today's crumb as the player swaps, runs and skips (3a.3), as a pure reducer
-// for runExtractor.ts. The watch is away (off /crumbs), loading (its crumb not
+// for runReader.ts. The watch is away (off /crumbs), loading (its crumb not
 // shown yet), ready (the player may swap and run), running (a try under way)
 // or over (three tries). Swapping is swapWatch.ts's, on the board. A try ends
 // on Skip, or on the last step caption of a run that was seen to begin, and
-// adds what the arrangement comes to (crumbScores.ts). runChecks.ts compares
-// the watch with the page. Unit tested in Node.
+// adds what the arrangement comes to (crumbScores.ts). A finished game shown
+// again (3a.4) is over at once. runChecks.ts compares the watch with the
+// page. Unit tested in Node.
 import { triedOf, type Tried } from './crumbScores.ts';
 import { swapTransition, type SwapWatch } from './swapWatch.ts';
 
@@ -20,12 +21,15 @@ export type RunWatch =
   | { status: 'running'; board: RestingBoard; tries: readonly Tried[]; begun: boolean }
   | { status: 'over'; board: RestingBoard; tries: readonly Tried[] };
 
+/** A finished game as it comes back: its last arrangement and its three tries. */
+export type Finished = { values: readonly number[]; tries: readonly Tried[] };
+
 export type RunEvent =
   | { type: 'left' }
   /** The page mounted: a load, a link, Back or Forward. */
   | { type: 'arrived' }
-  /** The crumb of this reply is shown for the first time since `arrived`. */
-  | { type: 'shown'; reply: string }
+  /** The crumb of this reply is shown for the first time since `arrived`; `finished` when it comes back over. */
+  | { type: 'shown'; reply: string; finished?: Finished | null }
   /** The slot holding `value` was clicked. */
   | { type: 'clicked'; value: number }
   /** Run was clicked. */
@@ -65,6 +69,12 @@ function stepped(state: Extract<RunWatch, { status: 'running' }>, step: number, 
   return state.begun ? ended(state) : state;
 }
 
+/** A finished game shown again: over at once, with its last arrangement and nothing picked or said. */
+function finishedShown(reply: string, finished: Finished): RunWatch {
+  if (finished.tries.length !== MOST_TRIES) throw new Error(`${reply} came back finished with ${finished.tries.length} tries, not ${MOST_TRIES}`);
+  return { status: 'over', board: { status: 'free', reply, values: finished.values, announced: '' }, tries: finished.tries };
+}
+
 export function runTransition(state: RunWatch, event: RunEvent): RunWatch {
   switch (event.type) {
     case 'left':
@@ -73,7 +83,8 @@ export function runTransition(state: RunWatch, event: RunEvent): RunWatch {
       return state.status === 'loading' ? state : LOADING;
     case 'shown': {
       if (state.status !== 'loading') return state;
-      const board = swapTransition({ status: 'loading' }, event);
+      if (event.finished) return finishedShown(event.reply, event.finished);
+      const board = swapTransition({ status: 'loading' }, { type: 'shown', reply: event.reply });
       if (board.status !== 'free') throw new Error(`Showing ${event.reply} left the board ${board.status}`);
       return { status: 'ready', board, tries: [], stages: 'before' };
     }

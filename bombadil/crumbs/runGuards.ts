@@ -1,5 +1,5 @@
 // What the running spec (3a.3) checks beside the game itself, as pure
-// reducers for runExtractor.ts: the Speed menu, which the generator needs for
+// reducers for runReader.ts: the Speed menu, which the generator needs for
 // a run that ends by itself, and whether /crumbs was left because the player
 // asked. Without them a dead menu, or a button that throws the player off the
 // page, would only make the generator do something else. Unit tested in Node.
