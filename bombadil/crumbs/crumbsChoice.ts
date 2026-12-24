@@ -1,7 +1,7 @@
 // Choosing at random for the crumbs generators, shared by the swapping (3a.2),
-// running (3a.3) and ending (3a.4) specs: one of a list, one by whole-number weight, a tally
-// of the trace's words, and which array reply to ask for next. It registers no
-// extractor.
+// running (3a.3), ending (3a.4) and playback (3a.5) specs: one of a list, one
+// by whole-number weight, a tally of the trace's words, and which array reply
+// to ask for next. It registers no extractor.
 import { REPLIES } from './crumbReplies.ts';
 import { arrayCrumbOf } from './swapWatch.ts';
 

@@ -328,3 +328,21 @@ and remove any temporary action-generator workaround recorded below.
   - **Repro:** have `/api/crumbs` send its headers at once and its body 1s later, open `/crumbs` and click Go back after 0.4s: the console says `AbortError: signal is aborted without reason`. Leaving after the crumb has loaded logs nothing.
   - **Root cause:** in `useCrumb.ts`, the `catch` around `parseCrumb(await response.json())` logs every error, without checking `controller.signal.aborted` as the handler for the request itself does.
   - **Temporary gate:** `loadActions.ts` leaves or reloads at the latest 0.4s before a slow answer is due (`INTERRUPT_BEFORE_MS`). Allow it at any time when fixing B51.
+
+- **B52. Previous step from the end of bubble sort's run skips its last step.** (Minor.)
+  - **Found by:** `3a.5`; a 60s `crumbs-playback` run failed `toolbarMatches` (bubble at the end, 69 of 69: Previous step showed step 67 of 69 at 99.7% instead of 68). A probe on all seven replies shows it every time on `bubble-exact-passes`, and on no other crumb.
+  - **Repro:** on `/crumbs` with the bubble crumb, run a try, let it end (or Skip to the end), then click Previous step. The step caption goes back two steps, not one.
+  - **Root cause:** `previousStepTime` (`client/src/visualiser-src/controller/stepTimes.ts`) takes the latest step time more than 25ms before now. Bubble's last step lasts no more than 25ms, so at the end the start of the last step is too close to count, and the one before it is taken.
+  - **Temporary gate:** `skipsLastStep` (`bombadil/crumbs/playActions.ts`): the generator never presses Previous step from the end on the bubble crumb. `playbackWatch.ts` stays strict (one step back). Remove that gate when fixing B52.
+
+- **B53. Next step twice in quick succession with one stage moves on only one step.** (Minor.)
+  - **Found by:** `3a.5` probes on `/crumbs` (quicksort, bubble, AVL and the forced order). With two stages (insertion, upset), the same two clicks move on two steps.
+  - **Repro:** pause a run, then click Next step twice within the step's time (at 1×, 120ms to about 1s). The run plays to the end of the step under way and stops there, one step on.
+  - **Root cause:** `stepForwards` (`client/src/visualiser-src/controller/VisualiserController.ts`) only sets the mode to `stepping` and plays; the pause comes from the callback at the end of the step under way, so a second click while stepping changes nothing. `dualSession.ts` instead jumps to the next step time at once.
+  - **Temporary gate:** none: the generator waits for Next step to land before its next act, and `playbackWatch.ts` takes a Next step pressed while moving as `s+1 or later`, so it checks neither one nor two steps. Pin two steps when fixing B53.
+
+- **B54. Dragging the slider's thumb past the right end stops short of the end.** (Minor.)
+  - **Found by:** `3a.5`; in a 60s `crumbs-playback` run, the way to end a try by a drag past the slider's right end left the try running (paused at 99.5%; bubble at step 66 of 69).
+  - **Repro:** on `/crumbs`, pause a run, press the thumb and drag it 30px past the right end of the rail. The slider stops at about 99.5% and the try does not end. Pressing the rail itself, away from the thumb, and dragging past the end does reach 100%.
+  - **Root cause:** the Base UI slider in `client/src/visualiser/StepScrubber.tsx` keeps the pointer's offset from where the thumb was pressed for the whole drag; how it clamps past the end with that offset was not followed into Base UI.
+  - **Temporary gate:** none in the watch: `playbackWatch.ts` takes a thumb drag past the end as 96.8% to 100%. The `dragEnd` way to end a try (`playActions.ts`, `drag`) starts on the rail, away from the thumb, so it does end the try. Start it from the thumb when fixing B54.

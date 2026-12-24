@@ -7,8 +7,11 @@
 // cookie names a reply received since the document started, with the game
 // `finishedOf` gives when it comes back over (3a.4). Its state lives in the
 // reader's closure, so it resets on a reload as the page's does: the run's
-// counts live in the generator (runActions.ts). It registers no extractor.
-import type { State } from '@antithesishq/bombadil/browser';
+// counts live in the generator (runActions.ts). A spec that drives the
+// playback toolbar (3a.5, playExtractor.ts) gives it hooks (ToolbarHooks): it
+// then adds the toolbar's events, checks the stages against the toolbar's
+// watch and leaves the Speed menu to that spec. It registers no extractor.
+import type { Action, State } from '@antithesishq/bombadil/browser';
 import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from '../debugger/configProgress.ts';
 import type { ClickTarget } from '../visualiser/clickTarget.ts';
 import { answerNoteOf } from './crumbReplies.ts';
@@ -17,9 +20,10 @@ import { historyOf, type History } from './crumbsNav.ts';
 import { crumbsTargets, CRUMBS_PATH, HOME_PATH, type CrumbsTargets } from './crumbsPage.ts';
 import { editorDifference, scoreDifference, stagesDifference, stepOf, type SeenRun } from './runChecks.ts';
 import { eventsOf, exitActionOf, mayLoad, NO_CONTROLS, outcomeWords, speedClickOf, type Controls } from './runEvents.ts';
+import type { PlaybackWatch } from './playbackWatch.ts';
 import { exitTransition, NORMAL, speedDifference, speedTransition, STAYING, thrownOffBy, type ExitWatch, type SpeedWatch } from './runGuards.ts';
 import { alertsOf, readRun, runSpots, type RunSpots } from './runPage.ts';
-import { AWAY, MOST_TRIES, runTransition, type Finished, type RunWatch } from './runWatch.ts';
+import { AWAY, MOST_TRIES, runTransition, type Finished, type RunEvent, type RunWatch } from './runWatch.ts';
 import { runLengthOf } from './naturalRuns.ts';
 import { lockedSlots } from './swapWatch.ts';
 
@@ -87,6 +91,16 @@ export type RunModel = History & {
   did: string[];
 };
 
+/** What a spec that drives the playback toolbar adds to the reader; without them it reads as 3a.3 and 3a.4 do. */
+export type ToolbarHooks = {
+  /** Events for the run watch this state, before the page's own: the toolbar ending a try. */
+  events: () => RunEvent[];
+  /** The toolbar's watch: the stages are checked against it once a try ended. */
+  playback: () => PlaybackWatch;
+  /** The toolbar control or Speed menu part the last action clicked in the state before, by name, or null: a click in the game, never a way out. */
+  controlOf: (action: Action | null) => string | null;
+};
+
 /** The generator waits for a check at most this long; the properties give up sooner. */
 const MAX_WAIT_MS = 6000;
 /** How long an open Speed list may cover the game before it counts as blocking it. */
@@ -97,7 +111,7 @@ const MENU_GRACE_MS = 2000;
  * generator may do. `finishedOf` gives the game a reply's crumb comes back
  * with when it was finished, else null; none by default.
  */
-export function createRunReader(finishedOf: (reply: string) => Finished | null = () => null): (state: State) => RunModel {
+export function createRunReader(finishedOf: (reply: string) => Finished | null = () => null, toolbar: ToolbarHooks | null = null): (state: State) => RunModel {
   let watch: RunWatch = AWAY;
   let arrivals = 0;
   let moves = 0;
@@ -168,16 +182,20 @@ export function createRunReader(finishedOf: (reply: string) => Finished | null =
     const note = answerNoteOf(doc.cookie);
     const shownReply = seen !== null && note !== null && note.receivedAt >= startedAt ? note.name : null;
 
-    const leaving = exitActionOf(state.lastAction, before);
+    const control = toolbar?.controlOf(state.lastAction) ?? null;
+    const leaving = control !== null ? { type: 'game' as const, control } : exitActionOf(state.lastAction, before);
     exit = exitTransition(exit, leaving);
     let thrownOff = started || mayLoad(state.lastAction) ? null : 'the page loaded again though nobody asked';
     started = true;
     const speedWas = speed;
-    const speedClick = speedClickOf(state.lastAction, before);
+    // With the toolbar's hooks the Speed menu is the toolbar spec's.
+    const speedClick = toolbar === null ? speedClickOf(state.lastAction, before) : null;
     if (speedClick !== null) speed = speedTransition(speed, speedClick);
 
-    const sight = { onCrumbs: path === CRUMBS_PATH, action: state.lastAction, shownReply, caption: seen?.caption ?? null };
-    for (const seenEvent of eventsOf(watch, sight, before, did)) {
+    // A click the toolbar took (a Speed option over a slot, say) is no click on the game.
+    const gameAction = control === null ? state.lastAction : null;
+    const sight = { onCrumbs: path === CRUMBS_PATH, action: gameAction, shownReply, caption: seen?.caption ?? null };
+    for (const seenEvent of [...(toolbar?.events() ?? []), ...eventsOf(watch, sight, before, did)]) {
       const event = seenEvent.type === 'shown' ? { ...seenEvent, finished: finishedOf(seenEvent.reply) } : seenEvent;
       const was = watch;
       watch = runTransition(watch, event);
@@ -200,7 +218,7 @@ export function createRunReader(finishedOf: (reply: string) => Finished | null =
     const move = here && `${here}:${moves}`;
     const differences = {
       editorDifference: editorDifference(watch, seen),
-      stagesDifference: stagesDifference(watch, seen),
+      stagesDifference: stagesDifference(watch, seen, toolbar?.playback()),
       scoreDifference: scoreDifference(watch, seen),
     };
     const [openPage, openScore] = [pageCheck, scoreCheck];
@@ -212,12 +230,12 @@ export function createRunReader(finishedOf: (reply: string) => Finished | null =
     if (subject !== progress.subject) progress = { subject, since: now };
 
     const spots = runSpots(doc, win);
-    if (spots.speed?.open) speed = speedTransition(speed, { type: 'seenOpen' });
+    if (spots.speed?.open && toolbar === null) speed = speedTransition(speed, { type: 'seenOpen' });
     if (speed !== speedWas) speedMoves += 1;
     const speedMove = here && `${here}:${speedMoves}`;
     const inGame = watch.status !== 'away' && watch.status !== 'loading';
     const seenSpeed = spots.speed && { label: spots.speed.label, open: spots.speed.open, fastest: spots.speed.fastest?.target != null };
-    const speedWrong = inGame ? speedDifference(speed, seenSpeed) : null;
+    const speedWrong = inGame && toolbar === null ? speedDifference(speed, seenSpeed) : null;
     const openSpeed = speedCheck;
     speedCheck = checkTransition(speedCheck, checkEvent(speedMove, speedWrong !== null, now));
     before = {
