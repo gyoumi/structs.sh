@@ -1177,12 +1177,12 @@ is still an error, which now says that `int` and `root` are supported.
 - `compileSession` exports the `start` function too.
 - With `start`, `openSession` calls it once, and the session's root is what it returns. The root
   then stays the same: what an operation returns isn't a new root. `search` returns 0 or 1, for
-  example.
+  example. The session doesn't pass that value on, and nothing needs it yet.
 - Without `start`, nothing changes: the structure starts empty, and an operation that returns a
   value returns the new root.
 - `openSession` fails, naming the function, if `start` isn't exported, takes any parameters,
-  doesn't return anything, returns NULL, or doesn't return at all (it crashes, reads input or
-  hits a limit). An operation is still checked for the number of parameters it takes.
+  doesn't return anything, returns NULL, or doesn't return at all (it crashes, reads input, calls
+  `exit` or hits a limit). An operation is still checked for the number of parameters it takes.
 - The memory `start` allocates is on the session's heap like any other, so `root()` is the key of
   the `struct list` in every step's `heap`, also when the list has no nodes. Its `head` is the
   first node.
@@ -1204,11 +1204,14 @@ is still an error, which now says that `int` and `root` are supported.
   `curr->next = new_tail`, has no semicolon on the page, so it doesn't compile. The C adds it, and
   the page will show it from step 5d.
 - `create_new_node` and `create_new_list` aren't shown.
-- `insert` past the end adds the node at the end, as the page does.
-- `delete` with an index past the end reads through NULL and crashes, because the page's code has
-  no check for it. With an index below 0 it deletes the first node. The page checks first, and
-  does nothing for either. In a session, the crash ends the call in `crashed` and the list doesn't
-  change. The page has to keep its check in step 5d.
+- The code has no checks on `index`, and the C keeps it that way. The page's form does the
+  checking (`indexError` in `client/src/visualiser/useOperation.ts`, and `validateOperationArgs`),
+  so a student never gets this far, and that stays in step 5d. Called directly in a session:
+
+  | Index | `insert` | `delete` |
+  |---|---|---|
+  | Below 0 | Puts the node after the first one | Deletes the first node |
+  | Past the end | Puts the node at the end | Reads through NULL, so the call ends in `crashed` and the list doesn't change |
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 

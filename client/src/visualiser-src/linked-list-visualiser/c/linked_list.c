@@ -79,7 +79,7 @@ int search(int value, struct list *list) {
     return curr != NULL;
 }
 
-// Needs index to be in the list: past its end, this reads through NULL.
+// Needs index to be in the list. Past its end, this reads through NULL.
 
 //@structs op(delete, "Delete", index: int, list: root)
 void delete(int index, struct list *list) {
