@@ -170,6 +170,30 @@ describe('treeSteps on other ways of writing C', () => {
     ).toEqual(plain.written);
   });
 
+  it('walk_left_line_comment_continued(): a `//` comment a backslash continues onto a line with `/*` hides neither the `return;` nor the call after it', async () => {
+    // odd_ops.c: 2 if (node == NULL) // stop \   3 here /* is no block comment
+    //            4 return;   5 walk_left_line_comment_continued(node->left);
+    // walk_left() is the same with `return;` on line 3 and the call on line 4.
+    const data = [50, 30];
+    const walk = async (name: string) =>
+      stepsFor(await sessionWith('odd_ops.c', oddOps, 'insert', data), name);
+    const plain = await walk('walk_left');
+    const expected = plain.written.map((step) => ({
+      ...step,
+      line: step.line !== null && step.line >= 3 ? step.line + 1 : step.line,
+    }));
+    const { run, written } = await walk('walk_left_line_comment_continued');
+    expect(
+      written,
+      [
+        `odd_ops.c walk_left_line_comment_continued() on [${data}]: walk_left()'s steps, with lines 3 and on one further down, since the comment takes line 3`,
+        `Expected (walk_left(), lines moved):\n${describeSteps(expected)}`,
+        `Actual:\n${describeSteps(written)}`,
+        `The run: ${describeRun(run)}`,
+      ].join('\n')
+    ).toEqual(expected);
+  });
+
   it('note_then_rotate(): a node isn’t picked out to move when its links change only after the call recurses', async () => {
     const data = [50, 70, 60, 80];
     const session = await sessionWith('odd_ops.c', oddOps, 'insert', data);

@@ -195,6 +195,14 @@ void walk_left_block_comment(struct node *node) {
     walk_left_block_comment(node->left);
 }
 
+//@structs op(walk_left_line_comment_continued, "Walk left, a // comment a backslash continues onto a line with /*")
+void walk_left_line_comment_continued(struct node *node) {
+    if (node == NULL) // stop \
+       here /* is no block comment
+        return;
+    walk_left_line_comment_continued(node->left);
+}
+
 //@structs op(walk_left_printing, "Walk left, printing return")
 void walk_left_printing(struct node *node) {
     if (node == NULL && printf("return x") > 0)

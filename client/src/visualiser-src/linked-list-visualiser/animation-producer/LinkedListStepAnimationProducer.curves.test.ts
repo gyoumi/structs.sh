@@ -1,21 +1,21 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
-import { actualNodeDiameter, markerLength } from '@/visualiser-src/common/constants';
 import { canvasThemes } from '@/visualiser/canvasThemes';
-import {
-  describeListSteps,
-  type ListOp,
-  listSessionWith,
-  listStepsFor,
-} from '@/Services/compiler/__tests__/listStepsTestKit';
-import { describeRun } from '@/Services/compiler/__tests__/treeStepsTestKit';
 import oddLists from '@/Services/compiler/fixtures/odd_lists.c?session';
-import { COMPILED, freshStages, pausedController, type Seen } from '@/test/bstStepParity';
-import { compiledProducer, listDrawingOf, loadedList, playOn } from '@/test/listStepParity';
+import {
+  centreOf,
+  curved,
+  describeDrawing,
+  look,
+  onRow,
+  pathIn,
+  playIn,
+  straight,
+  straightAt,
+} from '@/test/listStepPlay';
 import { stubSvgLayout } from '@/test/svgLayout';
-import { nodePathWidth, topOffset } from '../util/constants';
-import { getPointerPath, Style } from '../util/util';
+import { topOffset } from '../util/constants';
 
 // How LinkedListStepAnimationProducer draws arrows and new nodes (step 5c,
 // "Playing the steps" and rule 4 in docs/structs-compiler.md), from what the
@@ -30,130 +30,7 @@ stubSvgLayout({ groups: true });
 beforeEach(() => setCanvasTheme(canvasThemes.light));
 afterEach(() => setCanvasTheme());
 
-/** The centre of the node at `place` on the row, once laid out. */
-const onRow = (place: number): [number, number] => [
-  (place + 1) * nodePathWidth + actualNodeDiameter / 2,
-  topOffset,
-];
-
-/** A path's `d` as listDrawingOf writes it: commands and numbers to 3 decimals, one space apart. */
-const written = (d: string) =>
-  (d.match(/[a-df-z]|-?\d*\.?\d+(?:e-?\d+)?/gi) ?? [])
-    .map((t) => (/[a-z]/i.test(t) ? t.toUpperCase() : `${Math.round(Number(t) * 1000) / 1000}`))
-    .join(' ');
-
-const curved = ([sx, sy]: [number, number], [ex, ey]: [number, number]) =>
-  written(getPointerPath(sx, sy, ex, ey, Style.CURVED));
-
-const straight = ([sx, sy]: [number, number], [ex, ey]: [number, number]) =>
-  written(getPointerPath(sx, sy, ex, ey));
-
-/** Where an arrow ends, short of its target's centre, as getPointerPath ends it. */
-const END_OFFSET = actualNodeDiameter / 2 + markerLength / 2;
-
-type Played = {
-  what: string;
-  steps: string;
-  drawingAt: (step: number) => Seen[];
-  finished: () => Seen[];
-  list: ReturnType<typeof loadedList>;
-};
-
-/**
- * Runs `op` on odd_lists.c with `data` added by append and `before` run, and
- * plays its steps on a list drawn with `drawn` (the list after `before`).
- */
-const play = async (
-  op: ListOp,
-  data: number[],
-  { before = [], drawn = data }: { before?: ListOp[]; drawn?: number[] } = {}
-): Promise<Played> => {
-  freshStages();
-  const session = await listSessionWith('odd_lists.c', oddLists, data, { before });
-  const {
-    run,
-    operation,
-    steps,
-    written: writtenSteps,
-  } = listStepsFor(session, op.command, op.args);
-  const after = before.length
-    ? ` after ${before.map((b) => `${b.command}(${b.args})`).join(', ')}`
-    : '';
-  const what = `odd_lists.c ${op.command}(${op.args}) on [${data}]${after}`;
-  const describedSteps = `listSteps' steps (line | head | row | below | pointers):\n${describeListSteps(writtenSteps)}\nthe run: ${describeRun(run)}`;
-  const list = loadedList(COMPILED, drawn);
-  const producer = compiledProducer(list, operation.code);
-  playOn(producer, steps);
-  const controller = pausedController(producer);
-  expect(
-    controller.stepTimes.length,
-    `${what}: one "Next step" stop per step, so each step's end can be looked at. ${describedSteps}`
-  ).toBe(steps.length);
-  return {
-    what,
-    steps: describedSteps,
-    drawingAt: (step) => {
-      controller.seekTime(controller.stepTimes[step - 1]);
-      return listDrawingOf(COMPILED);
-    },
-    finished: () => {
-      controller.finish();
-      return listDrawingOf(COMPILED);
-    },
-    list,
-  };
-};
-
-const look = (seen: Seen[], name: string) => seen.find((s) => s.name === name)?.look;
-
-/** The drawn path of `name` ("head arrow", "node 10's arrow"), or `hidden`. */
-const pathIn = (seen: Seen[], name: string) => (look(seen, name)?.path as string) ?? 'hidden';
-
-const centreOf = (seen: Seen[], name: string): [number, number] | undefined => {
-  const circle = look(seen, `${name}'s circle`);
-  return circle ? [Number(circle.cx), Number(circle.cy)] : undefined;
-};
-
-const describeDrawing = (seen: Seen[]) =>
-  seen
-    .filter(({ name }) => /arrow$|circle$|label$/.test(name))
-    .map(({ name, look: l }) =>
-      name.endsWith('arrow')
-        ? `${name}: ${l.path}`
-        : name.endsWith('circle')
-          ? `${name} at ${l.cx},${l.cy}`
-          : `${name} at ${l.x},${l.y}`
-    )
-    .join('\n    ');
-
-/**
- * Whether `path` (M x y Q x y x y) is a straight line that ends where an
- * arrow at `target`'s centre ends, and if not, why.
- */
-const straightAt = (path: string, target: [number, number]) => {
-  const n = path
-    .split(' ')
-    .filter((t) => !/[A-Z]/.test(t))
-    .map(Number);
-  if (n.length !== 6) return `not an M … Q … path: ${path}`;
-  const [sx, sy, qx, qy, ex, ey] = n;
-  const problems: string[] = [];
-  if (Math.hypot(qx - (sx + ex) / 2, qy - (sy + ey) / 2) > 0.5) {
-    problems.push(
-      `its control point ${qx},${qy} isn't halfway along, ${(sx + ex) / 2},${(sy + ey) / 2}`
-    );
-  }
-  const [tx, ty] = target;
-  const gap = Math.hypot(tx - ex, ty - ey);
-  const across =
-    Math.abs((ex - sx) * (ty - sy) - (ey - sy) * (tx - sx)) / (Math.hypot(ex - sx, ey - sy) || 1);
-  if (Math.abs(gap - END_OFFSET) > 0.5 || across > 0.5) {
-    problems.push(
-      `it ends at ${ex},${ey}, not ${END_OFFSET} short of the target's centre ${tx},${ty} along its own line`
-    );
-  }
-  return problems.length ? problems.join('; ') : 'straight, at the target';
-};
+const play = playIn('odd_lists.c', oddLists);
 
 describe('arrows that appear or move curve as rule 4 says, along the page’s arc', () => {
   // swap_front(list):

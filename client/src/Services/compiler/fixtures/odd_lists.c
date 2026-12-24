@@ -7,7 +7,10 @@
 // nodes made inline by calloc and by malloc; an arrow and head curved over and
 // aimed back at the next place; head set to NULL then to a new node below the
 // row; and block comments over several lines, and `/*` in a string or after
-// `//`.
+// `//`. Then (re-check of 5c): head set to NULL and back, to where it last
+// pointed or not; the first node freed and one appended in one operation; a
+// `//` comment a backslash continues onto a line with `/*`; and the same node
+// compared on two lines.
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -207,4 +210,55 @@ void slash_star_after_line_comment(int value, struct list *list) {
     struct node *curr = list->head;
     int seen = 0; // a /* here starts nothing
     if (curr->value == value) seen++;
+}
+
+//@structs op(head_null_and_back, "Head past the first node, to NULL, then back to it", list: root)
+void head_null_and_back(struct list *list) {
+    struct node *curr = list->head;
+    list->head = curr->next;
+    list->head = NULL;
+    list->head = curr;
+}
+
+//@structs op(head_null_and_next, "Head past the first node, to NULL, past it again, then back", list: root)
+void head_null_and_next(struct list *list) {
+    struct node *curr = list->head;
+    list->head = curr->next;
+    list->head = NULL;
+    list->head = curr->next;
+    list->head = curr;
+}
+
+//@structs op(pop_then_append, "Pop the first node, then append", value: int, list: root)
+void pop_then_append(int value, struct list *list) {
+    struct node *curr = list->head;
+    list->head = curr->next;
+    free(curr);
+    struct node *n = new_node(value);
+    if (list->head == NULL) {
+        list->head = n;
+        return;
+    }
+    curr = list->head;
+    while (curr->next != NULL) {
+        curr = curr->next;
+    }
+    curr->next = n;
+}
+
+//@structs op(line_comment_continued, "Compare after a // comment that a backslash continues", value: int, list: root)
+int line_comment_continued(int value, struct list *list) {
+    struct node *curr = list->head;
+    int seen = 0; // this comment goes on \
+       curr = curr->next; /* and this is still it
+    if (curr->value == value) return 1;
+    return seen;
+}
+
+//@structs op(compare_twice, "Compare the first node on two lines", value: int, list: root)
+int compare_twice(int value, struct list *list) {
+    struct node *curr = list->head;
+    int same = curr->value == value;
+    int other = curr->value != value;
+    return same + other;
 }
