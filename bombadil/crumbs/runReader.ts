@@ -10,7 +10,8 @@
 // counts live in the generator (runActions.ts). A spec that drives the
 // playback toolbar (3a.5, playExtractor.ts) gives it hooks (ToolbarHooks): it
 // then adds the toolbar's events, checks the stages against the toolbar's
-// watch and leaves the Speed menu to that spec. It registers no extractor.
+// watch and leaves the Speed menu to that spec. The keys spec (3a.7a) gives
+// it each key's events (KeyHooks) in the same way. It registers no extractor.
 import type { Action, State } from '@antithesishq/bombadil/browser';
 import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from '../debugger/configProgress.ts';
 import type { ClickTarget } from '../visualiser/clickTarget.ts';
@@ -101,6 +102,9 @@ export type ToolbarHooks = {
   controlOf: (action: Action | null) => string | null;
 };
 
+/** What the keys spec adds: the run watch's events of the key pressed this state, before the page's own. */
+export type KeyHooks = { events: () => RunEvent[] };
+
 /** The generator waits for a check at most this long; the properties give up sooner. */
 const MAX_WAIT_MS = 6000;
 /** How long an open Speed list may cover the game before it counts as blocking it. */
@@ -111,7 +115,8 @@ const MENU_GRACE_MS = 2000;
  * generator may do. `finishedOf` gives the game a reply's crumb comes back
  * with when it was finished, else null; none by default.
  */
-export function createRunReader(finishedOf: (reply: string) => Finished | null = () => null, toolbar: ToolbarHooks | null = null): (state: State) => RunModel {
+export function createRunReader(finishedOf: (reply: string) => Finished | null = () => null, toolbar: ToolbarHooks | null = null,
+  keys: KeyHooks | null = null): (state: State) => RunModel {
   let watch: RunWatch = AWAY;
   let arrivals = 0;
   let moves = 0;
@@ -195,7 +200,7 @@ export function createRunReader(finishedOf: (reply: string) => Finished | null =
     // A click the toolbar took (a Speed option over a slot, say) is no click on the game.
     const gameAction = control === null ? state.lastAction : null;
     const sight = { onCrumbs: path === CRUMBS_PATH, action: gameAction, shownReply, caption: seen?.caption ?? null };
-    for (const seenEvent of [...(toolbar?.events() ?? []), ...eventsOf(watch, sight, before, did)]) {
+    for (const seenEvent of [...(toolbar?.events() ?? []), ...(keys?.events() ?? []), ...eventsOf(watch, sight, before, did)]) {
       const event = seenEvent.type === 'shown' ? { ...seenEvent, finished: finishedOf(seenEvent.reply) } : seenEvent;
       const was = watch;
       watch = runTransition(watch, event);
