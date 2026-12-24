@@ -153,8 +153,8 @@ export const isFocusSeen = (watch: FocusWatch, seen: SeenFocus['stop']): boolean
  * A Tab in the state a run ended by itself. It went round the stops `before`
  * the end, or those `now`, or those between, for a moment only: the page
  * disables Skip first, then enables Run and the slots (or shows Share).
- * Nothing says which, so the one the page shows is right, and the first when
- * it shows none.
+ * Nothing says which, so the one the page's focus is on is right, its ring
+ * (which may come a moment later) aside, and the first when it is on none.
  */
 export function tabAcrossEnd(state: FocusWatch, before: readonly Stop[], now: readonly Stop[], seen: SeenFocus): FocusWatch {
   const tabAmong = (stops: readonly Stop[]): FocusWatch => {
@@ -163,5 +163,5 @@ export function tabAcrossEnd(state: FocusWatch, before: readonly Stop[], now: re
   };
   const first = tabAmong(before);
   const between = before.filter((stop) => now.includes(stop));
-  return [first, tabAmong(between), tabAmong(now)].find((watch) => focusDifference(watch, seen) === null) ?? first;
+  return [first, tabAmong(between), tabAmong(now)].find((watch) => focusDifference(watch, { ...seen, ring: true }) === null) ?? first;
 }

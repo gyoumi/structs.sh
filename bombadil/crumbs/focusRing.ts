@@ -9,11 +9,11 @@ export type RingKind = 'outline' | 'inset';
 
 /** The least width of a ring, in px. */
 const RING_PX = 3;
-const isClear = (colour: string): boolean => colour === 'transparent' || /^rgba\(.*,\s*0\)$/.test(colour);
+const isClear = (colour: string): boolean => colour === 'transparent' || /^rgba\(.*,\s*0\)$/.test(colour) || /\/\s*0\)$/.test(colour);
 
-/** Whether one shadow, as Chromium writes it (`<colour> <x> <y> <blur> <spread> inset`), is an inset ring. */
+/** Whether one shadow, as Chromium writes it (`<colour> <x> <y> <blur> <spread> inset`), is an inset ring: not moved or blurred, so it is as wide on every side. */
 function isInsetRing(shadow: string): boolean {
-  const match = /^(.+?) -?[\d.]+px -?[\d.]+px [\d.]+px (-?[\d.]+)px inset$/.exec(shadow);
+  const match = /^(.+?) 0px 0px 0px ([\d.]+)px inset$/.exec(shadow);
   return match !== null && !isClear(match[1]) && parseFloat(match[2]) >= RING_PX;
 }
 

@@ -229,7 +229,12 @@ describe('tabAcrossEnd: a Tab in the state a run ended by itself', () => {
     for (const stop of ['toolbar', 'goBack', null, 'other']) {
       assert.deepEqual(across(on('theme', true), AFTER_Q, stop), on('drawing:0', true), `${stop} is no place a Tab from the theme may lead to`);
     }
-    assert.deepEqual(tabAcrossEnd(on('theme', true), RUNNING_Q, AFTER_Q, seen('slot:0', false)), on('drawing:0', true), 'a slot without its ring does not match either');
+  });
+  it('goes by where the focus is, not its ring, which may come a moment later', () => {
+    const late = tabAcrossEnd(deepFreeze(on('speed', true)), RUNNING_Q, AFTER_Q, seen('run', false));
+    assert.deepEqual(late, on('run', true), 'Run, though its ring is not there yet');
+    assert.equal(focusDifference(late, seen('run')), null, 'right once the ring is there');
+    assert.notEqual(focusDifference(late, seen('run', false)), null, 'wrong while it is not');
   });
 });
 

@@ -101,6 +101,7 @@ function createKeyReader(): (state: State) => KeyModel {
     pending = [];
     const seen = run.path === CRUMBS_PATH ? readKeys(state.document, state.window) : null;
     const did = [...run.did];
+    const focusBefore = focus;
     const moveTo = (next: FocusWatch): void => {
       if (next !== focus) counts = { ...counts, focus: counts.focus + 1 };
       focus = next;
@@ -130,9 +131,8 @@ function createKeyReader(): (state: State) => KeyModel {
     }
     arrival = run.arrival;
     if (stops.length > 0) {
-      const was = focus;
       step({ type: 'stops', stops });
-      if (was.status === 'on' && was.stop === 'skip' && focus !== was && did.includes('endedBySelf')) did.push('skipGone');
+      if (focus.status === 'nowhere' && focus.from === 'skip' && focus !== focusBefore && did.includes('endedBySelf')) did.push('skipGone');
     }
     const seenStop = seen?.focus.stop ?? null;
     step({ type: 'seen', stop: seenStop === 'other' ? null : seenStop });
