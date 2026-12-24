@@ -1,0 +1,28 @@
+{
+ "about": {
+   "program": "e2e/programs/typedef_names.c",
+   "client": "The production build of client/ as it is at ff4fe38e (last changed in 2da85190 (\"feat(debugger): show a real 0 as 0, not as unset (#214)\")), served by vite preview.",
+   "recorded": "2026-12-24",
+   "method": "e2e/record-debugger/debugger-steps.spec.ts (pnpm run e2e:record-debugger) opened the program in /debugger in a fresh light-theme browser, compiled it and pressed step forward until the session ended, typing the input (if any) when its line was first highlighted. After each step it read the line highlighted and the canvas once nothing moved (e2e/support/debugger-pictures.ts), and wrote what is drawn and where (e2e/support/debugger-picture.ts). It took the program twice, at 1440x900 with the page's clocks 40 times faster and at 1280x800 in real time, and the two were the same.",
+   "checked": "Checked by hand on 2026-12-24 (test sub-agent, step 5a), step by step against the C: each step's line is the next line the program runs; the nodes are the structs reachable from a variable in scope, with the values set so far (?? before a field is set); each arrow is a non-NULL next/left/right; each name sits on the node its pointer holds; list nodes sit left to right in next order and tree nodes by in-order column and depth. Pointers declared through typedefs (Tree t, List l) get their names drawn, t on 20 and l on 1."
+ },
+ "steps": [
+  {"line":30,"drawn":{},"places":{}},
+  {"line":22,"drawn":"as before","places":"as before"},
+  {"line":23,"drawn":{"tree":{"nodes":["??"],"arrows":[],"names":["leaf: ??"]}},"places":{"tree":{"??":[200,-200]}}},
+  {"line":24,"drawn":{"tree":{"nodes":["20"],"arrows":[],"names":["leaf: 20"]}},"places":{"tree":{"20":[200,-200]}}},
+  {"line":25,"drawn":"as before","places":"as before"},
+  {"line":26,"drawn":"as before","places":"as before"},
+  {"line":31,"drawn":{"tree":{"nodes":["20"],"arrows":[],"names":["t: 20"]}},"places":"as before"},
+  {"line":22,"drawn":{"tree":{"nodes":["20"],"arrows":[],"names":[]}},"places":"as before"},
+  {"line":23,"drawn":{"tree":{"nodes":["20","??"],"arrows":[],"names":["leaf: ??"]}},"places":{"tree":{"20":[200,-200],"??":[456,-200]}}},
+  {"line":24,"drawn":{"tree":{"nodes":["10","20"],"arrows":[],"names":["leaf: 10"]}},"places":{"tree":{"10":[456,-200],"20":[200,-200]}}},
+  {"line":25,"drawn":"as before","places":"as before"},
+  {"line":26,"drawn":"as before","places":"as before"},
+  {"line":32,"drawn":{"tree":{"nodes":["10","20"],"arrows":["20 -> 10 (left)"],"names":["t: 20"]}},"places":{"tree":{"10":[200,-200],"20":[328,-350]}}},
+  {"line":33,"drawn":{"tree":{"nodes":["10","20"],"arrows":["20 -> 10 (left)"],"names":["t: 20"]},"list":{"nodes":["??"],"arrows":[],"names":["l: ??"]}},"places":{"tree":{"10":[200,-200],"20":[328,-350]},"list":{"??":[400,50]}}},
+  {"line":34,"drawn":{"tree":{"nodes":["10","20"],"arrows":["20 -> 10 (left)"],"names":["t: 20"]},"list":{"nodes":["1"],"arrows":[],"names":["l: 1"]}},"places":{"tree":{"10":[200,-200],"20":[328,-350]},"list":{"1":[400,50]}}},
+  {"line":35,"drawn":"as before","places":"as before"},
+  {"line":36,"drawn":"as before","places":"as before"}
+ ]
+}

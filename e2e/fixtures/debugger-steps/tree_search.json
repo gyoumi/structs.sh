@@ -1,0 +1,40 @@
+{
+ "about": {
+   "program": "e2e/programs/tree_search.c",
+   "client": "The production build of client/ as it is at ff4fe38e (last changed in 2da85190 (\"feat(debugger): show a real 0 as 0, not as unset (#214)\")), served by vite preview.",
+   "recorded": "2026-12-24",
+   "method": "e2e/record-debugger/debugger-steps.spec.ts (pnpm run e2e:record-debugger) opened the program in /debugger in a fresh light-theme browser, compiled it and pressed step forward until the session ended, typing the input (if any) when its line was first highlighted. After each step it read the line highlighted and the canvas once nothing moved (e2e/support/debugger-pictures.ts), and wrote what is drawn and where (e2e/support/debugger-picture.ts). It took the program twice, at 1440x900 with the page's clocks 40 times faster and at 1280x800 in real time, and the two were the same.",
+   "checked": "Checked by hand on 2026-12-24 (test sub-agent, step 5a), step by step against the C: each step's line is the next line the program runs; the nodes are the structs reachable from a variable in scope, with the values set so far (?? before a field is set); each arrow is a non-NULL next/left/right; each name sits on the node its pointer holds; list nodes sit left to right in next order and tree nodes by in-order column and depth. Searches for 30 and stops early when found; found sits on 30. The stop on the closing brace (line 30) is existing behaviour."
+ },
+ "steps": [
+  {"line":33,"drawn":{},"places":{}},
+  {"line":14,"drawn":"as before","places":"as before"},
+  {"line":15,"drawn":{"tree":{"nodes":["??"],"arrows":[],"names":["n: ??"]}},"places":{"tree":{"??":[200,0]}}},
+  {"line":16,"drawn":{"tree":{"nodes":["30"],"arrows":[],"names":["n: 30"]}},"places":{"tree":{"30":[200,0]}}},
+  {"line":17,"drawn":"as before","places":"as before"},
+  {"line":18,"drawn":"as before","places":"as before"},
+  {"line":14,"drawn":{"tree":{"nodes":["30"],"arrows":[],"names":["right: 30"]}},"places":"as before"},
+  {"line":15,"drawn":{"tree":{"nodes":["30","??"],"arrows":[],"names":["n: ??","right: 30"]}},"places":{"tree":{"30":[200,0],"??":[456,0]}}},
+  {"line":16,"drawn":{"tree":{"nodes":["20","30"],"arrows":[],"names":["n: 20","right: 30"]}},"places":{"tree":{"20":[456,0],"30":[200,0]}}},
+  {"line":17,"drawn":"as before","places":"as before"},
+  {"line":18,"drawn":{"tree":{"nodes":["20","30"],"arrows":["20 -> 30 (right)"],"names":["n: 20","right: 30"]}},"places":{"tree":{"20":[200,0],"30":[328,150]}}},
+  {"line":14,"drawn":{"tree":{"nodes":["20","30"],"arrows":["20 -> 30 (right)"],"names":["left: 20"]}},"places":"as before"},
+  {"line":15,"drawn":{"tree":{"nodes":["20","30","??"],"arrows":["20 -> 30 (right)"],"names":["left: 20","n: ??"]}},"places":{"tree":{"20":[200,0],"30":[328,150],"??":[584,0]}}},
+  {"line":16,"drawn":{"tree":{"nodes":["20","30","40"],"arrows":["20 -> 30 (right)"],"names":["left: 20","n: 40"]}},"places":{"tree":{"20":[200,0],"30":[328,150],"40":[584,0]}}},
+  {"line":17,"drawn":{"tree":{"nodes":["20","30","40"],"arrows":["20 -> 30 (right)","40 -> 20 (left)"],"names":["left: 20","n: 40"]}},"places":{"tree":{"20":[200,150],"30":[328,300],"40":[456,0]}}},
+  {"line":18,"drawn":"as before","places":"as before"},
+  {"line":34,"drawn":{"tree":{"nodes":["20","30","40"],"arrows":["20 -> 30 (right)","40 -> 20 (left)"],"names":["root: 40"]}},"places":"as before"},
+  {"line":22,"drawn":"as before","places":"as before"},
+  {"line":23,"drawn":{"tree":{"nodes":["20","30","40"],"arrows":["20 -> 30 (right)","40 -> 20 (left)"],"names":["curr: 40","root: 40"]}},"places":"as before"},
+  {"line":24,"drawn":"as before","places":"as before"},
+  {"line":27,"drawn":"as before","places":"as before"},
+  {"line":23,"drawn":{"tree":{"nodes":["20","30","40"],"arrows":["20 -> 30 (right)","40 -> 20 (left)"],"names":["curr: 20","root: 40"]}},"places":"as before"},
+  {"line":24,"drawn":"as before","places":"as before"},
+  {"line":27,"drawn":"as before","places":"as before"},
+  {"line":23,"drawn":{"tree":{"nodes":["20","30","40"],"arrows":["20 -> 30 (right)","40 -> 20 (left)"],"names":["curr: 30","root: 40"]}},"places":"as before"},
+  {"line":24,"drawn":"as before","places":"as before"},
+  {"line":25,"drawn":"as before","places":"as before"},
+  {"line":30,"drawn":"as before","places":"as before"},
+  {"line":35,"drawn":{"tree":{"nodes":["20","30","40"],"arrows":["20 -> 30 (right)","40 -> 20 (left)"],"names":["found: 30","root: 40"]}},"places":"as before"}
+ ]
+}

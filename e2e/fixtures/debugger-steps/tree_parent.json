@@ -1,0 +1,34 @@
+{
+ "about": {
+   "program": "e2e/programs/tree_parent.c",
+   "client": "The production build of client/ as it is at ff4fe38e (last changed in 2da85190 (\"feat(debugger): show a real 0 as 0, not as unset (#214)\")), served by vite preview.",
+   "recorded": "2026-12-24",
+   "method": "e2e/record-debugger/debugger-steps.spec.ts (pnpm run e2e:record-debugger) opened the program in /debugger in a fresh light-theme browser, compiled it and pressed step forward until the session ended, typing the input (if any) when its line was first highlighted. After each step it read the line highlighted and the canvas once nothing moved (e2e/support/debugger-pictures.ts), and wrote what is drawn and where (e2e/support/debugger-picture.ts). It took the program twice, at 1440x900 with the page's clocks 40 times faster and at 1280x800 in real time, and the two were the same.",
+   "checked": "Checked by hand on 2026-12-24 (test sub-agent, step 5a), step by step against the C: each step's line is the next line the program runs; the nodes are the structs reachable from a variable in scope, with the values set so far (?? before a field is set); each arrow is a non-NULL next/left/right; each name sits on the node its pointer holds; list nodes sit left to right in next order and tree nodes by in-order column and depth. Nodes have a parent pointer too; it is not drawn as an arrow (only left and right are), and up sits on 8."
+ },
+ "steps": [
+  {"line":24,"drawn":{},"places":{}},
+  {"line":15,"drawn":"as before","places":"as before"},
+  {"line":16,"drawn":{"tree":{"nodes":["??"],"arrows":[],"names":["n: ??"]}},"places":{"tree":{"??":[200,0]}}},
+  {"line":17,"drawn":{"tree":{"nodes":["8"],"arrows":[],"names":["n: 8"]}},"places":{"tree":{"8":[200,0]}}},
+  {"line":18,"drawn":"as before","places":"as before"},
+  {"line":19,"drawn":"as before","places":"as before"},
+  {"line":20,"drawn":"as before","places":"as before"},
+  {"line":25,"drawn":{"tree":{"nodes":["8"],"arrows":[],"names":["root: 8"]}},"places":"as before"},
+  {"line":15,"drawn":{"tree":{"nodes":["8"],"arrows":[],"names":["parent: 8"]}},"places":"as before"},
+  {"line":16,"drawn":{"tree":{"nodes":["8","??"],"arrows":[],"names":["n: ??","parent: 8"]}},"places":{"tree":{"8":[200,0],"??":[456,0]}}},
+  {"line":17,"drawn":{"tree":{"nodes":["4","8"],"arrows":[],"names":["n: 4","parent: 8"]}},"places":{"tree":{"4":[456,0],"8":[200,0]}}},
+  {"line":18,"drawn":"as before","places":"as before"},
+  {"line":19,"drawn":"as before","places":"as before"},
+  {"line":20,"drawn":"as before","places":"as before"},
+  {"line":26,"drawn":{"tree":{"nodes":["4","8"],"arrows":["8 -> 4 (left)"],"names":["root: 8"]}},"places":{"tree":{"4":[200,150],"8":[328,0]}}},
+  {"line":15,"drawn":{"tree":{"nodes":["4","8"],"arrows":["8 -> 4 (left)"],"names":["parent: 8"]}},"places":"as before"},
+  {"line":16,"drawn":{"tree":{"nodes":["4","8","??"],"arrows":["8 -> 4 (left)"],"names":["n: ??","parent: 8"]}},"places":{"tree":{"4":[200,150],"8":[328,0],"??":[584,0]}}},
+  {"line":17,"drawn":{"tree":{"nodes":["4","8","9"],"arrows":["8 -> 4 (left)"],"names":["n: 9","parent: 8"]}},"places":{"tree":{"4":[200,150],"8":[328,0],"9":[584,0]}}},
+  {"line":18,"drawn":"as before","places":"as before"},
+  {"line":19,"drawn":"as before","places":"as before"},
+  {"line":20,"drawn":"as before","places":"as before"},
+  {"line":27,"drawn":{"tree":{"nodes":["4","8","9"],"arrows":["8 -> 4 (left)","8 -> 9 (right)"],"names":["root: 8"]}},"places":{"tree":{"4":[200,150],"8":[328,0],"9":[456,150]}}},
+  {"line":28,"drawn":{"tree":{"nodes":["4","8","9"],"arrows":["8 -> 4 (left)","8 -> 9 (right)"],"names":["root: 8","up: 8"]}},"places":"as before"}
+ ]
+}

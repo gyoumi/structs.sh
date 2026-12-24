@@ -1,0 +1,37 @@
+{
+ "about": {
+   "program": "e2e/programs/letters.c",
+   "client": "The production build of client/ as it is at ff4fe38e (last changed in 2da85190 (\"feat(debugger): show a real 0 as 0, not as unset (#214)\")), served by vite preview.",
+   "recorded": "2026-12-24",
+   "method": "e2e/record-debugger/debugger-steps.spec.ts (pnpm run e2e:record-debugger) opened the program in /debugger in a fresh light-theme browser, compiled it and pressed step forward until the session ended, typing the input (if any) when its line was first highlighted. After each step it read the line highlighted and the canvas once nothing moved (e2e/support/debugger-pictures.ts), and wrote what is drawn and where (e2e/support/debugger-picture.ts). It took the program twice, at 1440x900 with the page's clocks 40 times faster and at 1280x800 in real time, and the two were the same.",
+   "checked": "Checked by hand on 2026-12-24 (test sub-agent, step 5a), step by step against the C: each step's line is the next line the program runs; the nodes are the structs reachable from a variable in scope, with the values set so far (?? before a field is set); each arrow is a non-NULL next/left/right; each name sits on the node its pointer holds; list nodes sit left to right in next order and tree nodes by in-order column and depth. A tree of chars, labels drawn quoted ('m', 'c', 'x', and '\\n' as an escape)."
+ },
+ "steps": [
+  {"line":21,"drawn":{},"places":{}},
+  {"line":13,"drawn":"as before","places":"as before"},
+  {"line":14,"drawn":{"tree":{"nodes":["??"],"arrows":[],"names":["l: ??"]}},"places":{"tree":{"??":[200,0]}}},
+  {"line":15,"drawn":{"tree":{"nodes":["'m'"],"arrows":[],"names":["l: 'm'"]}},"places":{"tree":{"'m'":[200,0]}}},
+  {"line":16,"drawn":"as before","places":"as before"},
+  {"line":17,"drawn":"as before","places":"as before"},
+  {"line":22,"drawn":{"tree":{"nodes":["'m'"],"arrows":[],"names":["root: 'm'"]}},"places":"as before"},
+  {"line":13,"drawn":{"tree":{"nodes":["'m'"],"arrows":[],"names":[]}},"places":"as before"},
+  {"line":14,"drawn":{"tree":{"nodes":["'m'","??"],"arrows":[],"names":["l: ??"]}},"places":{"tree":{"??":[456,0],"'m'":[200,0]}}},
+  {"line":15,"drawn":{"tree":{"nodes":["'c'","'m'"],"arrows":[],"names":["l: 'c'"]}},"places":{"tree":{"'c'":[456,0],"'m'":[200,0]}}},
+  {"line":16,"drawn":"as before","places":"as before"},
+  {"line":17,"drawn":"as before","places":"as before"},
+  {"line":23,"drawn":{"tree":{"nodes":["'c'","'m'"],"arrows":["'m' -> 'c' (left)"],"names":["root: 'm'"]}},"places":{"tree":{"'c'":[200,150],"'m'":[328,0]}}},
+  {"line":13,"drawn":{"tree":{"nodes":["'c'","'m'"],"arrows":["'m' -> 'c' (left)"],"names":[]}},"places":"as before"},
+  {"line":14,"drawn":{"tree":{"nodes":["'c'","'m'","??"],"arrows":["'m' -> 'c' (left)"],"names":["l: ??"]}},"places":{"tree":{"??":[584,0],"'c'":[200,150],"'m'":[328,0]}}},
+  {"line":15,"drawn":{"tree":{"nodes":["'c'","'m'","'x'"],"arrows":["'m' -> 'c' (left)"],"names":["l: 'x'"]}},"places":{"tree":{"'c'":[200,150],"'m'":[328,0],"'x'":[584,0]}}},
+  {"line":16,"drawn":"as before","places":"as before"},
+  {"line":17,"drawn":"as before","places":"as before"},
+  {"line":24,"drawn":{"tree":{"nodes":["'c'","'m'","'x'"],"arrows":["'m' -> 'c' (left)","'m' -> 'x' (right)"],"names":["root: 'm'"]}},"places":{"tree":{"'c'":[200,150],"'m'":[328,0],"'x'":[456,150]}}},
+  {"line":13,"drawn":{"tree":{"nodes":["'c'","'m'","'x'"],"arrows":["'m' -> 'c' (left)","'m' -> 'x' (right)"],"names":[]}},"places":"as before"},
+  {"line":14,"drawn":{"tree":{"nodes":["'c'","'m'","'x'","??"],"arrows":["'m' -> 'c' (left)","'m' -> 'x' (right)"],"names":["l: ??"]}},"places":{"tree":{"??":[712,0],"'c'":[200,150],"'m'":[328,0],"'x'":[456,150]}}},
+  {"line":15,"drawn":{"tree":{"nodes":["'\\n'","'c'","'m'","'x'"],"arrows":["'m' -> 'c' (left)","'m' -> 'x' (right)"],"names":["l: '\\n'"]}},"places":{"tree":{"'\\n'":[712,0],"'c'":[200,150],"'m'":[328,0],"'x'":[456,150]}}},
+  {"line":16,"drawn":"as before","places":"as before"},
+  {"line":17,"drawn":"as before","places":"as before"},
+  {"line":25,"drawn":{"tree":{"nodes":["'\\n'","'c'","'m'","'x'"],"arrows":["'m' -> 'c' (left)","'m' -> 'x' (right)","'x' -> '\\n' (right)"],"names":["root: 'm'"]}},"places":{"tree":{"'\\n'":[584,300],"'c'":[200,150],"'m'":[328,0],"'x'":[456,150]}}},
+  {"line":26,"drawn":"as before","places":"as before"}
+ ]
+}
