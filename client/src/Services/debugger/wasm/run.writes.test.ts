@@ -341,6 +341,48 @@ int main(void) {
   );
 
   it(
+    "reports a store to the program's globals, which sit above the stack, with its address and size",
+    async () => {
+      const source = `#include <stdio.h>
+int counter;
+int table[4];
+int main(void) {
+    printf("%u %u\\n", (unsigned)&counter, (unsigned)&table);
+    counter = 7;
+    table[2] = 30;
+    return 0;
+}`;
+      let printed = '';
+      const run = await trace(source);
+      const compiled = await compileAndInstrument('main.c', source);
+      if (!compiled.ok) throw new Error(compiled.errors);
+      await runWasi(compiled.wasm, {
+        onOutput: (text) => {
+          printed += text;
+        },
+      });
+      const [counter, table] = printed.trim().split(' ').map(Number);
+      const globals = {
+        counter: { pointer: counter, size: 4, at: -1 },
+        table: { pointer: table, size: 16, at: -1 },
+      };
+
+      expect(
+        run.end,
+        'globals program (prints &counter and &table, then counter = 7 and table[2] = 30): how it ended'
+      ).toEqual({ exitCode: 0 });
+      expect(
+        writesInside(run, globals).filter((write) => !write.startsWith('line 5 ')),
+        `globals program: writes inside counter (printed at ${hex(counter)}) and table (printed at ${hex(table)}, table[2] at +8), after the printf on line 5. All writes:\n${describeWrites(run)}`
+      ).toEqual([
+        'line 6 (counter = 7;): counter+0 (4 bytes)',
+        'line 7 (table[2] = 30;): table+8 (4 bytes)',
+      ]);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
     'reports no write through NULL, and stops there as before',
     async () => {
       const source = `#include <stdlib.h>
@@ -389,10 +431,13 @@ int main(void) {
         'high address program (writes 0x80000010, past the end of memory): how it ended'
       ).toHaveProperty('error');
       expect(
-        writesWithLines(run).map(
-          ({ address, size, line }) => `${describeLine(run, line)}: ${hex(address)} (${size} bytes)`
-        ),
-        'high address program: writes reported before it crashed'
+        writesWithLines(run)
+          .filter(({ line }) => line === 2)
+          .map(
+            ({ address, size, line }) =>
+              `${describeLine(run, line)}: ${hex(address)} (${size} bytes)`
+          ),
+        `high address program: writes reported on line 2 before it crashed (the C library's writes to its own globals before main aren't compared). All writes:\n${describeWrites(run)}`
       ).toEqual(['line 2 (*(volatile int *)0x80000010u = 1;): 0x80000010 (4 bytes)']);
     },
     CLANG_TIMEOUT
