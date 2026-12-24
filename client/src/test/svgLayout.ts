@@ -63,13 +63,38 @@ export const layoutBox = (el: Element) => {
   }
 };
 
-/** Gives SVG elements a `getBBox()` from their own geometry for every test in the file. */
-export const stubSvgLayout = () => {
+/**
+ * With paths and groups too: a path's box from the points in its `d` (exact for
+ * straight lines, such as the linked list's `curr` and `prev` arrows, and the
+ * control points' box for curves), and a group's from its children's. svg.js
+ * moves a group, such as a list pointer, by its box.
+ */
+const layoutBoxWithGroups = (el: Element): ReturnType<typeof layoutBox> => {
+  switch (el.tagName.toLowerCase()) {
+    case 'path':
+      return boxOfPoints(
+        (el.getAttribute('d') ?? '').match(/-?\d*\.?\d+(?:e-?\d+)?/gi)?.map(Number) ?? []
+      );
+    case 'g': {
+      const boxes = [...el.children].map(layoutBoxWithGroups);
+      return boxOfPoints(boxes.flatMap((b) => [b.x, b.y, b.x + b.width, b.y + b.height]));
+    }
+    default:
+      return layoutBox(el);
+  }
+};
+
+/**
+ * Gives SVG elements a `getBBox()` from their own geometry for every test in
+ * the file, and with `groups`, paths and groups a box too.
+ */
+export const stubSvgLayout = ({ groups = false }: { groups?: boolean } = {}) => {
+  const box = groups ? layoutBoxWithGroups : layoutBox;
   beforeAll(() => {
     (SVGElement.prototype as unknown as SVGGraphicsElement).getBBox = function getBBox(
       this: SVGElement
     ) {
-      return layoutBox(this) as DOMRect;
+      return box(this) as DOMRect;
     };
   });
 };
