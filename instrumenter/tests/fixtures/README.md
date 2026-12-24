@@ -6,8 +6,9 @@ Programs compiled the way the browser compiles them: `compileC()` in
 
 | Fixture | Compiled from |
 |---|---|
-| `hello.wasm`, `functions.wasm`, `linked_list.wasm`, `bst.wasm` | The program of the same name in `e2e/programs/` |
+| `hello.wasm`, `functions.wasm`, `linked_list.wasm`, `bst.wasm`, `tree_and_list.wasm` | The program of the same name in `e2e/programs/` |
 | `tree_typedef.wasm` | `tree_typedef.c` here: a tree node struct used through a typedef, with fields named unlike the annotation's parts |
+| `list_typedef.wasm` | `list_typedef.c` here: a list node struct used through a typedef, with fields named unlike the annotation's parts |
 | `writes.wasm` | `writes.c` here: stores of 1, 2, 4 and 8 bytes, a struct copied with `memory.copy`, and `calloc`, `memset`, `strcpy`, `scanf` and `fread` from the C library |
 
 To remake them after changing the compiler or its flags, compile each program
@@ -15,6 +16,7 @@ with `compileC()` (for example from a throwaway Vitest test) and write the
 result here as `<name>.wasm`.
 
 `tests/visual.rs` pairs `bst.wasm` and `tree_typedef.wasm` with many source
-strings. The instrumenter checks a `//@structs` annotation's struct and field
+strings, and `tests/visual_list.rs` does the same with `linked_list.wasm`,
+`list_typedef.wasm` and `tree_and_list.wasm`. The instrumenter checks a `//@structs` annotation's struct and field
 names against the wasm's debug info, and everything else against the source
 text, so a source only has to match the wasm in its struct and field names.
