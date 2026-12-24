@@ -1276,8 +1276,8 @@ the last step. **A stop gives a step when its line does one of these:**
      is `red`.
    - If the operation frees that node later, it is `lit`.
    - Pointing a variable at NULL changes nothing, so the pointer stays where it is.
-3. **Compares a node's value.** The line's text has the list's value field after `->` or `.`, and the
-   line read a node in the list. The node is `lit` if it holds the operation's first argument, and
+3. **Compares a node's value.** The line's text, without comments or what its strings say, has the
+   list's value field after `->` or `.`, and the line read a node in the list. The node is `lit` if it holds the operation's first argument, and
    `red` if not. (`step.reads` names the struct that was read, not the field, hence the text.)
 4. **Changes a link**, `head` included. The arrow follows it, and the nodes stay where they are. It is
    curved when both ends are on the row and the target isn't the next place. For `head`, the next
@@ -1315,7 +1315,7 @@ export type DrawnList = { head: GraphicalLinkedListNode | null; headPointer: Pat
 export default class LinkedListStepAnimationProducer extends LinkedListDeleteAnimationProducer {
   /** `list` is the list as drawn, such as a GraphicalLinkedList. It holds the new list once `play` returns. */
   constructor(list: DrawnList);
-  /** Adds one operation's steps to the timeline. Can be called again for the next one. */
+  /** Adds one run's steps to the timeline. Can be called again for another run of the same operation. */
   play(steps: ListStep[]): void;
 }
 ```
@@ -1334,7 +1334,8 @@ repeat. Each step is compared with the one before it, and all its changes play t
 | An arrow appears, from a node on the row / below | `linkLastToNew` / `insertedNodePointToNext` |
 | An arrow points at a node below / curves over / goes | `pointToInsertedNode` / `morphNextPointerToArc` / `setNextToNull` |
 | A node is gone | `deleteNode` |
-| The last step | `resetListAndColor` |
+| The last step, if a node was freed | `resetListAndColor`, as in `delete` today. It fades the first node twice, which puts its colour a little off a single fade's |
+| The last step otherwise | `resetList`, which also fades the first node, and `resetColorNode` for the other coloured nodes |
 | The line, if it isn't highlighted already | `highlightCode` |
 
 `curr` and `prev` are the only pointers with a marker, so a variable with another name isn't drawn.

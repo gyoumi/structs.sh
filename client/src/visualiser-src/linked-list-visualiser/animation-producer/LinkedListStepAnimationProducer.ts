@@ -31,7 +31,7 @@ export default class LinkedListStepAnimationProducer extends LinkedListDeleteAni
     this.list = list;
   }
 
-  /** Adds one operation's steps to the timeline. Can be called again for the next one. */
+  /** Adds one run's steps to the timeline. Can be called again for another run of the same operation. */
   public play(steps: ListStep[]): void {
     const last = steps.at(-1);
     if (last === undefined) return;
@@ -42,7 +42,7 @@ export default class LinkedListStepAnimationProducer extends LinkedListDeleteAni
       this.finishSequence();
       before = step;
     });
-    this.playLast(last);
+    this.playLast(before, last);
   }
 
   /** Keys the drawn nodes by the first step's keys, matching by place, and returns the list at rest. */
@@ -87,13 +87,30 @@ export default class LinkedListStepAnimationProducer extends LinkedListDeleteAni
     });
   }
 
-  private playLast(last: ListStep): void {
+  private playLast(before: Drawing, last: ListStep): void {
     this.linkNodes(last);
     this.list.head = last.head === null ? null : this.node(last.head.to);
     this.list.length = last.nodes.length;
     this.markLine(last.line);
-    this.resetListAndColor(this.list.headPointer, this.list.head);
+    this.resetDrawing(before, last);
     this.finishSequence();
+  }
+
+  /**
+   * Lays the list out, all plain. A deletion fades the first node twice, as the
+   * page's own does, which puts its colour a little off that of a single fade.
+   */
+  private resetDrawing(before: Drawing, last: ListStep): void {
+    const { headPointer, head } = this.list;
+    const freedAny = this.drawn.size > last.nodes.length;
+    if (freedAny) {
+      this.resetListAndColor(headPointer, head);
+      return;
+    }
+    this.resetList(headPointer, head);
+    before.nodes
+      .filter(({ key, tone }) => tone !== 'plain' && key !== last.head?.to)
+      .forEach(({ key }) => this.resetColorNode(this.node(key)));
   }
 
   private markLine(line: number): void {
