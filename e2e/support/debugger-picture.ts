@@ -36,16 +36,20 @@ const SHOWN = 0.5;
  * recording's arrows end 52 to 80 from their nodes' centres, and list pointers' tips 70.
  */
 const NEAR = 105;
-/** How far a tree name may reach past its node's centre towards the edge coming in (section 11), in canvas units. */
-const NAME_REACH = 36;
 /**
- * A tree's names stack BASELINE_STEP apart, the lowest LAST_BASELINE above its node's centre, or a few steps higher
- * when it's lifted clear of other names (nameSpots.ts, in canvas units). A stack further up is on no node.
+ * Where the page puts a tree node's names (nameSpots.ts, in canvas units): stacked BASELINE_STEP apart, the lowest
+ * LAST_BASELINE above the node's centre, or whole BASELINE_STEPs higher when lifted clear of other names; and moved
+ * away from the edge coming in from its parent by half the widest name, less NAME_REACH.
  */
+const NAME_REACH = 36;
 const BASELINE_STEP = 40;
 const LAST_BASELINE = 68;
-const MOST_LIFTS = 3;
-/** How far a list name's text may be from where it's drawn: TEXT_BELOW + BASELINE_STEP a name under its arrow's start. */
+/**
+ * Where a list name's text goes: its middle TEXT_BELOW, plus BASELINE_STEP a name, under its arrow's start, give or
+ * take TEXT_SLACK; and across, the arrow under the middle half of the text, or within TEXT_SLACK of its middle for a
+ * short name. The page centres a name by its width in Arial and draws it in another font, so a long name sits off
+ * centre by more (18 for third_long_pointer), and by different amounts on other systems.
+ */
 const TEXT_BELOW = 20;
 const TEXT_SLACK = 10;
 
@@ -85,7 +89,7 @@ const listNameOwner = (nodes: Named[], name: RawName) => nearest(nodes.filter(({
 const pointerFaults = ({ name, pointer }: RawName): string[] => {
   if (!pointer) return [];
   const textBy =
-    Math.abs(pointer.textX - pointer.x1) <= TEXT_SLACK &&
+    Math.abs(pointer.textX - pointer.x1) <= Math.max(TEXT_SLACK, pointer.textWidth / 4) &&
     Math.abs(pointer.textY - pointer.y1 - TEXT_BELOW - BASELINE_STEP * pointer.index) <= TEXT_SLACK;
   return [
     ...(pointer.opacity < SHOWN ? [`${name}: its arrow isn't drawn`] : []),
@@ -104,20 +108,32 @@ const stackOf = (names: RawName[], name: RawName): RawName[] => {
   return column.slice(top, bottom + 1);
 };
 
+/** The node in the row just above `node` with an arrow to it, nearest across: its parent, as nameSpots.ts finds it. */
+const parentOf = (node: Named, nodes: Named[], edges: [string, string][]) => {
+  const rowAbove = Math.max(...nodes.filter(({ y }) => y < node.y - 1).map(({ y }) => y));
+  return edges
+    .filter(([, to]) => to === node.id)
+    .map(([from]) => nodes.find(({ id }) => id === from))
+    .filter((from): from is Named => from !== undefined && Math.abs(from.y - rowAbove) < 1)
+    .sort((a, b) => Math.abs(a.x - node.x) - Math.abs(b.x - node.x))[0];
+};
+
 /**
- * A tree name's node: the one its stack sits above, LAST_BASELINE (plus up to MOST_LIFTS of BASELINE_STEP) over its
- * centre, which the stack's widest name reaches past by no more than NAME_REACH.
+ * A tree name's node: the one nameSpots.ts would put its stack over, at that x and a whole number of lifts above.
+ * `(30 or 70)` when more than one node could own it, `(no node)` when none could.
  */
-const treeNameOwner = (nodes: Named[], names: RawName[], name: RawName) => {
+const treeNameOwner = (nodes: Named[], edges: [string, string][], names: RawName[], name: RawName) => {
   const stack = stackOf(names, name);
-  const reach = Math.max(0, Math.max(...stack.map(({ width }) => width)) / 2 - NAME_REACH) + 2;
+  const shift = Math.max(0, Math.max(...stack.map(({ width }) => width)) / 2 - NAME_REACH);
   const lowest = Math.max(...stack.map(({ y }) => y));
-  const lifts = (node: Named) => (node.y - lowest - LAST_BASELINE) / BASELINE_STEP;
-  const [owner] = nodes
-    .filter((node) => Math.abs(node.x - name.x) <= reach)
-    .filter((node) => lifts(node) > -0.05 && lifts(node) < MOST_LIFTS + 0.05 && Math.abs(lifts(node) - Math.round(lifts(node))) < 0.05)
-    .sort((a, b) => a.y - b.y || Math.abs(a.x - name.x) - Math.abs(b.x - name.x));
-  return owner?.id ?? '(no node)';
+  const owners = nodes.filter((node) => {
+    const parent = parentOf(node, nodes, edges);
+    const x = node.x + (parent ? shift * Math.sign(Math.round(node.x - parent.x)) : 0);
+    const lifts = (node.y - lowest - LAST_BASELINE) / BASELINE_STEP;
+    return Math.abs(name.x - x) <= 2 && lifts > -0.05 && Math.abs(lifts - Math.round(lifts)) < 0.05;
+  });
+  if (owners.length > 1) return `(${owners.map(({ id }) => id).join(' or ')})`;
+  return owners[0]?.id ?? '(no node)';
 };
 
 const layerOf = (raw: RawLayer, isTree: boolean): { drawn?: LayerDrawn; places?: Record<string, [number, number]> } => {
@@ -126,13 +142,14 @@ const layerOf = (raw: RawLayer, isTree: boolean): { drawn?: LayerDrawn; places?:
   const names = raw.names.filter(({ opacity, name }) => opacity >= SHOWN && name.trim() !== '');
   if (nodes.length + lines.length + names.length === 0) return {};
   const arrows = lines.map((line) => ({ arrow: arrowOf(nodes, line, isTree), arrowhead: line.arrowhead }));
+  const edges = lines.map((line): [string, string] => [nearest(nodes, line.x1, line.y1), nearest(nodes, line.x2, line.y2)]);
   const noArrowhead = arrows.filter(({ arrowhead }) => !arrowhead).map(({ arrow }) => arrow);
   const nameFaults = names.flatMap(pointerFaults);
   const drawn: LayerDrawn = {
     nodes: nodes.map(({ id }) => id).sort(),
     arrows: arrows.map(({ arrow }) => arrow).sort(),
     names: names
-      .map((name) => `${name.name}: ${isTree ? treeNameOwner(nodes, names, name) : listNameOwner(nodes, name)}`)
+      .map((name) => `${name.name}: ${isTree ? treeNameOwner(nodes, edges, names, name) : listNameOwner(nodes, name)}`)
       .sort(),
     ...(noArrowhead.length ? { noArrowhead: noArrowhead.sort() } : {}),
     ...(nameFaults.length ? { nameFaults: nameFaults.sort() } : {}),

@@ -26,7 +26,7 @@ const STILL_READS = 3;
 const PLAY_FETCHES = 30;
 
 /** What playNextStep keeps on the page while it reads each animation frame. */
-type Sampler = { e2eFrames: Frame[]; e2eSampling: boolean; e2eStart: number; e2eChanged: number; e2eDone: number | null };
+type Sampler = { e2eFrames: Frame[]; e2eRun?: number; e2eStopped?: number; e2eStart: number; e2eChanged: number; e2eDone: number | null };
 
 export class DebuggerPictures {
   private readonly page: Page;
@@ -114,15 +114,18 @@ export class DebuggerPictures {
       const read = new Function(`return ${source}`)() as (svg: Element) => RawCanvas;
       const svg = document.querySelector('.Onboarding-visualiserBox svg')!;
       const start = performance.now();
+      // Each run has its own token and frames, so a frame an earlier run had already asked for adds nothing here.
+      const run = (page.e2eRun ?? 0) + 1;
+      const frames: Frame[] = [];
       let last = '';
-      Object.assign(page, { e2eFrames: [], e2eSampling: true, e2eStart: start, e2eChanged: 0, e2eDone: null });
+      Object.assign(page, { e2eFrames: frames, e2eRun: run, e2eStart: start, e2eChanged: 0, e2eDone: null });
       const sample = () => {
-        if (!page.e2eSampling) return;
+        if (page.e2eRun !== run || page.e2eStopped === run) return;
         const canvas = read(svg);
         const ms = Math.round(performance.now() - start);
         const read1 = JSON.stringify(canvas);
         if (read1 !== last) [page.e2eChanged, last] = [ms, read1];
-        page.e2eFrames.push({ ms, canvas });
+        frames.push({ ms, canvas });
         requestAnimationFrame(sample);
       };
       requestAnimationFrame(sample);
@@ -140,7 +143,7 @@ export class DebuggerPictures {
     await expect.poll(stillFor, { message: `${context}: page ms the canvas has been still since the step`, timeout: 30_000 }).toBeGreaterThanOrEqual(STILL_MS);
     const frames = await this.page.evaluate(() => {
       const page = window as unknown as Sampler;
-      page.e2eSampling = false;
+      page.e2eStopped = page.e2eRun;
       return page.e2eFrames;
     });
     return { active, line: await this.debuggerPage.currentLine(), before, frames, after: frames.at(-1)!.canvas };
@@ -156,6 +159,9 @@ export class DebuggerPictures {
    * Plays the program to its end as a user does. The debugger's Play fetches the next 30 steps and leaves the view
    * where it is, so after each press this waits for those 30 steps, or for the session to end, which disables Play,
    * then moves the view to the last step fetched (End on the slider) and presses Play again.
+   *
+   * Send a program's input before this. A program waiting for input fetches no more steps and leaves Play enabled,
+   * and the page shows nothing to tell that apart from a slow fetch, so this would wait 30 s and then fail.
    */
   async playToTheEnd(context: string, maxPresses = 20): Promise<void> {
     // Play shows a spinner in place of its icon while it fetches, and is disabled once the session has ended.
@@ -168,7 +174,7 @@ export class DebuggerPictures {
       await play.click();
       const tookEffect = async () => (await ended()) || (await this.debuggerPage.view.lastStep()) >= before + PLAY_FETCHES;
       await expect
-        .poll(tookEffect, { message: `${context}: Play press ${press} should fetch ${PLAY_FETCHES} more steps after step ${before + 1}, or end the session`, timeout: 30_000 })
+        .poll(tookEffect, { message: `${context}: Play press ${press} should fetch ${PLAY_FETCHES} more steps after step ${before + 1}, or end the session (a program waiting for input does neither: send its input before Play)`, timeout: 30_000 })
         .toBe(true);
       await expect(busy, `${context}: Play press ${press} should stop fetching once it has its steps`).toHaveCount(0, { timeout: 30_000 });
       await this.debuggerPage.view.jumpTo(await this.debuggerPage.view.lastStep());

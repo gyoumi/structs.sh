@@ -26,9 +26,18 @@ export type RawLine = { x1: number; y1: number; x2: number; y2: number; opacity:
 
 /**
  * A list pointer's arrow: whether it has an arrowhead, how opaque it is, its start (the end away from the node),
- * and the middle of the name's text, which is the `index`th (from 0) under the arrow.
+ * and the middle and width of the name's text, which is the `index`th (from 0) under the arrow.
  */
-export type RawPointer = { arrowhead: boolean; opacity: number; x1: number; y1: number; textX: number; textY: number; index: number };
+export type RawPointer = {
+  arrowhead: boolean;
+  opacity: number;
+  x1: number;
+  y1: number;
+  textX: number;
+  textY: number;
+  textWidth: number;
+  index: number;
+};
 
 /**
  * A pointer name. In the tree layer x, y is the middle of its baseline and `width` its width; in the
@@ -116,7 +125,8 @@ function readInPage(svgElement: Element): RawCanvas {
     texts.forEach((text, index) => {
       const box = (text as SVGGraphicsElement).getBBox();
       const middle = at(text, box.x + box.width / 2, box.y + box.height / 2);
-      const pointer = { arrowhead, opacity, x1, y1, textX: middle.x, textY: middle.y, index };
+      const textWidth = round(box.width * matrixOf(text).a);
+      const pointer = { arrowhead, opacity, x1, y1, textX: middle.x, textY: middle.y, textWidth, index };
       list.names.push({ name: (text.textContent ?? '').replace(/,$/, ''), x, y, width: 0, opacity: opacityOf(text), pointer });
     });
   }

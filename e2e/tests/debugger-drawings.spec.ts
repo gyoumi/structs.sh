@@ -92,19 +92,22 @@ const PLAYS = 3;
 
 /**
  * Plays step `step` of `file`, reading the canvas at every animation frame, and again (stepping back first) while
- * the frames were too far apart to judge a move. Returns what's wrong, the frames, and whether the session goes on.
+ * nothing is wrong but the frames were too far apart to judge a move. Returns what's wrong in any play, the frames
+ * of the last, and whether the session goes on.
  */
 const playStep = async (pictures: DebuggerPictures, file: string, step: number, before: RawCanvas | undefined) => {
   let played = await pictures.playNextStep(`${file} step ${step}`, before);
   let found = frameProblems(played.before, played.frames, played.after);
+  const problems = [...found.problems];
   const active = played.active;
-  for (let play = 2; play <= PLAYS && found.unjudged.length > 0; play++) {
+  for (let play = 2; play <= PLAYS && problems.length === 0 && found.unjudged.length > 0; play++) {
     await pictures.back(`${file}, back from step ${step} to play it again`);
     played = await pictures.playNextStep(`${file} step ${step}, played again`);
     found = frameProblems(played.before, played.frames, played.after);
+    problems.push(...found.problems.map((problem) => `${problem} (play ${play})`));
   }
-  const unjudged = found.unjudged.map((move) => `${move}: frames too far apart, ${PLAYS} times, to tell a jump from a move`);
-  return { played, active, problems: [...found.problems, ...unjudged] };
+  const unjudged = problems.length ? [] : found.unjudged.map((move) => `${move}: frames too far apart, ${PLAYS} times, to tell a jump from a move`);
+  return { played, active, problems: [...problems, ...unjudged] };
 };
 
 /**
