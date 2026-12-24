@@ -1092,16 +1092,35 @@ ones for what those don't reach:
 **What a replay checks.** `debugger-drawings.spec.ts` runs in the normal suite. For each program:
 
 - Every step forward matches the recording, and so does every step back.
-- Playing by itself ends on the same drawing.
+- Playing by itself ends on the same drawing. **Play** stops 30 steps ahead of where it started, so
+  the test presses it again until the program ends.
 - Nothing is logged as a console error.
 
 A separate test samples the drawing while a step plays, for a tree and for a list: a node on both
 steps never fades or jumps, and a new one never shows before its step.
 
+Colours, line widths and fonts aren't recorded, and neither is a list's `prev`, which the debugger
+doesn't draw.
+
 **Recording.** `pnpm run e2e:record-debugger` makes them, with a config of its own as the
 visualiser's has. It records each program twice, and writes nothing for one whose takes differ.
 Each new recording is checked by hand against the C before it's trusted. Where today's drawing is
 wrong, the bug is fixed or listed as a known failure, and never recorded as right.
+
+**Lists with no end.** The recordings found that a list with no NULL `next` isn't laid out at all:
+the page logs an error and keeps the drawing from the step before. The layout
+(`layOutLinkedLists`) now places every node of any list:
+
+- **A pointer to something that isn't drawn**, such as a node that's been freed, ends the list as
+  NULL does. Two lists that both point at the same freed node are two lists.
+- **A circular list** is a row like any other, with an arrow from its last node back to its first.
+  When most `next`s in the circle go up in address, or as many go up as down, the first node is
+  the one with the lowest address. Otherwise it's the one with the highest. So a list built
+  front to back or back to front keeps its places as its circle closes, and no place depends on
+  where a variable points or on the order of the nodes in the heap. A circle of two built back to
+  front is the exception, and swaps its nodes.
+- **A row that leads into a circle** ends at the circle's last node, with the same rule for which
+  that is. A node that points at itself is a row of one.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
