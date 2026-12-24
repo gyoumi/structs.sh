@@ -1210,7 +1210,7 @@ is still an error, which now says that `int` and `root` are supported.
 
   | Index | `insert` | `delete` |
   |---|---|---|
-  | Below 0 | Puts the node after the first one | Deletes the first node |
+  | Below 0 | Puts the node after the first one, or makes it the only one in an empty list | Deletes the first node, or crashes on an empty list |
   | Past the end | Puts the node at the end | Reads through NULL, so the call ends in `crashed` and the list doesn't change |
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
