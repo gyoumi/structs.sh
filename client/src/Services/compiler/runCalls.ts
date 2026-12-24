@@ -52,7 +52,8 @@ const returnsValue = (text: string) => /\breturn\b(?!\s*;)/.test(text);
 export const isReturningLine = (stop: Stop) =>
   stop.call.stops.at(-1) === stop && returnsValue(stop.text);
 
-const codeLines = (operation: VisualOperation) => {
+/** Each source line of the operation, with its line in `code` and its text there. */
+export const codeLines = (operation: VisualOperation) => {
   const text = operation.code.split('\n');
   const bySourceLine = new Map<number, { line: number; text: string }>();
   operation.lines.forEach((source, index) => {

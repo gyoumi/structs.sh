@@ -1,0 +1,167 @@
+import type { Path } from '@svgdotjs/svg.js';
+import type { DrawnListNode, ListArrow, ListStep, ListTone } from '@/Services/compiler/listSteps';
+import GraphicalLinkedListNode from '../data-structure/GraphicalLinkedListNode';
+import { CURRENT, PREV } from '../util/constants';
+import LinkedListDeleteAnimationProducer from './LinkedListDeleteAnimationProducer';
+
+/** The list as drawn, such as a GraphicalLinkedList. */
+export type DrawnList = {
+  head: GraphicalLinkedListNode | null;
+  headPointer: Path;
+  length: number;
+};
+
+/** The variables that have a marker on the canvas. */
+const MARKERS = new Map([
+  ['curr', CURRENT],
+  ['prev', PREV],
+]);
+
+type Drawing = Omit<ListStep, 'line'>;
+
+/** Plays `linkedListSteps`' steps on the drawn list with the linked list page's own motions. */
+export default class LinkedListStepAnimationProducer extends LinkedListDeleteAnimationProducer {
+  private readonly list: DrawnList;
+
+  private drawn = new Map<string, GraphicalLinkedListNode>();
+
+  /** `list` is the list as drawn. It holds the new list once `play` returns. */
+  constructor(list: DrawnList) {
+    super();
+    this.list = list;
+  }
+
+  /** Adds one operation's steps to the timeline. Can be called again for the next one. */
+  public play(steps: ListStep[]): void {
+    const last = steps.at(-1);
+    if (last === undefined) return;
+    let before = this.matchDrawnNodes(steps[0]);
+    steps.slice(0, -1).forEach((step) => {
+      this.markLine(step.line);
+      this.playChanges(before, step);
+      this.finishSequence();
+      before = step;
+    });
+    this.playLast(last);
+  }
+
+  /** Keys the drawn nodes by the first step's keys, matching by place, and returns the list at rest. */
+  private matchDrawnNodes(first: ListStep): Drawing {
+    const row = first.nodes.filter(({ at }) => at === 'row');
+    this.drawn = new Map();
+    const nodes: DrawnListNode[] = [];
+    for (let node = this.list.head; node !== null; node = node.next) {
+      const place = nodes.length;
+      const key = row.find((drawn) => drawn.place === place)?.key ?? `drawn ${place}`;
+      this.drawn.set(key, node);
+      nodes.push({ key, value: node.value, at: 'row', place, tone: 'plain', next: null });
+    }
+    const arrowTo = (place: number): ListArrow | null =>
+      place < nodes.length ? { to: nodes[place].key, curved: false } : null;
+    return {
+      head: arrowTo(0),
+      nodes: nodes.map((node) => ({ ...node, next: arrowTo(node.place + 1) })),
+      pointers: [],
+    };
+  }
+
+  private playChanges(before: Drawing, after: Drawing): void {
+    const was = new Map(before.nodes.map((node) => [node.key, node]));
+    const is = new Map(after.nodes.map((node) => [node.key, node]));
+    after.nodes.forEach((node) => {
+      if (was.has(node.key)) return;
+      const created = GraphicalLinkedListNode.from(node.value);
+      this.drawn.set(node.key, created);
+      this.addNodeAt(node.place, created, after.nodes.length);
+    });
+    this.linkNodes(after);
+    after.nodes.forEach((node) => {
+      const old = was.get(node.key);
+      if (old !== undefined && old.tone !== node.tone) this.toneNode(node.key, node.tone);
+      this.moveNext(node, old?.next ?? null, is);
+    });
+    this.moveHead(before.head, after.head, is);
+    this.movePointers(before, after);
+    before.nodes.forEach(({ key }) => {
+      if (!is.has(key)) this.deleteNode(this.node(key));
+    });
+  }
+
+  private playLast(last: ListStep): void {
+    this.linkNodes(last);
+    this.list.head = last.head === null ? null : this.node(last.head.to);
+    this.list.length = last.nodes.length;
+    this.markLine(last.line);
+    this.resetListAndColor(this.list.headPointer, this.list.head);
+    this.finishSequence();
+  }
+
+  private markLine(line: number): void {
+    if (!this.highlightedLines.includes(line)) this.highlightCode(line);
+  }
+
+  /** Gives every drawn node the link its arrow shows. */
+  private linkNodes({ nodes }: Drawing): void {
+    nodes.forEach(({ key, next }) => {
+      this.node(key).next = next === null ? null : this.node(next.to);
+    });
+  }
+
+  private node(key: string): GraphicalLinkedListNode {
+    return this.drawn.get(key)!;
+  }
+
+  private toneNode(key: string, tone: ListTone): void {
+    switch (tone) {
+      case 'plain':
+        this.removeHighlightNode(this.node(key));
+        return;
+      case 'lit':
+        this.highlightRightNode(this.node(key));
+        return;
+      case 'red':
+        this.highlightNotRightNode(this.node(key));
+        return;
+      default:
+        tone satisfies never;
+    }
+  }
+
+  private moveNext(
+    { key, at, next }: DrawnListNode,
+    old: ListArrow | null,
+    nodes: ReadonlyMap<string, DrawnListNode>
+  ): void {
+    if (old?.to === next?.to) return;
+    const node = this.node(key);
+    if (next === null) this.setNextToNull(node);
+    else if (old === null && at === 'below') this.insertedNodePointToNext(node);
+    else if (old === null) this.linkLastToNew(node);
+    else if (nodes.get(next.to)?.at === 'below') this.pointToInsertedNode(node);
+    else this.morphNextPointerToArc(node);
+  }
+
+  private moveHead(
+    old: ListArrow | null,
+    head: ListArrow | null,
+    nodes: ReadonlyMap<string, DrawnListNode>
+  ): void {
+    if (old?.to === head?.to) return;
+    const { headPointer } = this.list;
+    if (head === null) this.setHeadToNull(headPointer);
+    else if (old === null) this.initialiseHead(headPointer);
+    else if (nodes.get(head.to)?.at === 'below') {
+      this.pointHeadToPrependedNode(headPointer, this.node(head.to));
+    } else this.pointHeadToNext(headPointer, this.node(head.to));
+  }
+
+  private movePointers(before: Drawing, after: Drawing): void {
+    after.pointers.forEach(({ name, place }) => {
+      const marker = MARKERS.get(name);
+      const old = before.pointers.find((pointer) => pointer.name === name);
+      if (marker === undefined || old?.place === place) return;
+      if (old === undefined) this.initialisePointer(marker);
+      else this.movePointerToNext(marker);
+    });
+  }
+}
