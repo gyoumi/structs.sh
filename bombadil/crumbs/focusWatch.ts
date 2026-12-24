@@ -10,7 +10,8 @@
 // focused stop that goes away (Skip once its try ended) leaves nothing
 // focused, a minor client bug (B57) the watch expects. A stop a key brought
 // focus to must show its ring. focusDifference compares the watch with the
-// page. Unit tested in Node.
+// page; tabAcrossEnd is for a Tab in the state a run ended by itself, which
+// may have come before, during or after the end. Unit tested in Node.
 
 export type Stop = 'goBack' | 'home' | 'about' | 'theme' | `slot:${number}` | `drawing:${number}` | 'toolbar' | 'slider' | 'speed' | 'run' | 'skip' | 'share' | 'help';
 
@@ -143,4 +144,24 @@ export function focusDifference(watch: FocusWatch, seen: SeenFocus): string | nu
     default:
       return watch satisfies never;
   }
+}
+
+/** Whether the page has the focus on the stop the watch says, so a key pressed now lands there. */
+export const isFocusSeen = (watch: FocusWatch, seen: SeenFocus['stop']): boolean => watch.status === 'on' && watch.stop === seen;
+
+/**
+ * A Tab in the state a run ended by itself. It went round the stops `before`
+ * the end, or those `now`, or those between, for a moment only: the page
+ * disables Skip first, then enables Run and the slots (or shows Share).
+ * Nothing says which, so the one the page shows is right, and the first when
+ * it shows none.
+ */
+export function tabAcrossEnd(state: FocusWatch, before: readonly Stop[], now: readonly Stop[], seen: SeenFocus): FocusWatch {
+  const tabAmong = (stops: readonly Stop[]): FocusWatch => {
+    const events: FocusEvent[] = [{ type: 'stops', stops }, { type: 'tabbed', stops }, { type: 'stops', stops: now }];
+    return events.reduce(focusTransition, state);
+  };
+  const first = tabAmong(before);
+  const between = before.filter((stop) => now.includes(stop));
+  return [first, tabAmong(between), tabAmong(now)].find((watch) => focusDifference(watch, seen) === null) ?? first;
 }

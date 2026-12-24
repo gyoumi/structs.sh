@@ -11,9 +11,12 @@
 // it at once; or, about once a minute (naturalRuns.ts), stays on Skip and
 // lets a short run end by itself at 5×, chosen by mouse before the try. Once
 // over it Tabs to Share and past it, never pressing it: the clipboard may be
-// the developer's. What is owed weighs most. While a check is open or a
-// control blocked (keyExtractor.ts, waitFor) it only waits; it waits up to
-// 12s for a run that stops moving before it skips, so runMovesOn fails first.
+// the developer's. No key but Tab is pressed unless the page has the focus
+// where the watch says; else it goes on to the next crumb, so even a run kept
+// going past a violation never presses Share. What is owed weighs most. While
+// a check is open or a control blocked (keyExtractor.ts, waitFor) it only
+// waits; it waits up to 12s for a run that stops moving before it skips, so
+// runMovesOn fails first.
 import { actions, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import type { ClickTarget } from '../visualiser/clickTarget.ts';
@@ -156,6 +159,10 @@ function play(view: KeyModel): ActionTemplate[] {
         step(act.count > 1 ? { type: 'replaced', acts: [{ type: 'tabs', count: act.count - 1 }] } : { type: 'done' });
         return [TAB];
       case 'key':
+        if (!view.focusSeen) {
+          chooseNext();
+          return ['Wait'];
+        }
         step({ type: 'done' });
         return [{ PressKey: { code: CODES[act.key] } }];
       case 'clickSlot':

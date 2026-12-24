@@ -18,7 +18,7 @@ import {
   AFTER_Q, ARRIVED, F_AWAY, LEFT, OVER_Q, READY_Q, RUNNING_Q, WRAPPED, clickedOn, names, nowhere, on, seenStop, sent, shape, stopsNow, tabbed,
 } from './keyTestKit.mjs';
 
-const { focusDifference, focusTransition, stopsOf } = await import('./focusWatch.ts');
+const { focusDifference, focusTransition, isFocusSeen, stopsOf, tabAcrossEnd } = await import('./focusWatch.ts');
 const { same, after } = transitionChecks('focusTransition', focusTransition);
 
 const HEADER = ['goBack', 'home', 'about', 'theme'];
@@ -207,5 +207,39 @@ describe('focusDifference', () => {
   it('wrong: a key brought the focus there but no ring shows', () => {
     differs(on('run', true), seenAs('run', false), 'Tab brought focus to Run', 'run');
     differs(on('slider', true), seenAs('slider', false), 'the thumb needs its ring', 'slider');
+  });
+});
+
+describe('tabAcrossEnd: a Tab in the state a run ended by itself', () => {
+  const seen = (stop, ring = true) => ({ stop, label: '', ring });
+  const across = (state, now, stop) => tabAcrossEnd(deepFreeze(state), deepFreeze(RUNNING_Q), deepFreeze(now), deepFreeze(seen(stop)));
+  it('takes either order: the Tab before the end, or after it', () => {
+    assert.deepEqual(across(on('theme', true), AFTER_Q, 'drawing:0'), on('drawing:0', true), 'the Tab first: the slots were still disabled');
+    assert.deepEqual(across(on('theme', true), AFTER_Q, 'slot:0'), on('slot:0', true), 'the end first: the slots are stops again');
+    assert.deepEqual(across(on('speed', true), AFTER_Q, null), nowhere('skip'), 'the Tab first: on Skip, which then goes away');
+    assert.deepEqual(across(on('speed', true), AFTER_Q, 'run'), on('run', true), 'the end first: Run is enabled again');
+    assert.deepEqual(across(on('speed', true), OVER_Q, 'share'), on('share', true), 'the end of the last try first: Share');
+    assert.deepEqual(across(on('skip', true), AFTER_Q, 'help'), on('help', true), 'the same either way');
+  });
+  it('takes the moment between too: Skip disabled already, Run, the slots and Share not enabled yet', () => {
+    assert.deepEqual(across(on('speed', true), AFTER_Q, 'help'), on('help', true), 'from Speed over both buttons');
+    assert.deepEqual(across(on('speed', true), OVER_Q, 'help'), on('help', true), 'and before Share is there');
+  });
+  it('is the Tab before the end when the page shows none of them', () => {
+    for (const stop of ['toolbar', 'goBack', null, 'other']) {
+      assert.deepEqual(across(on('theme', true), AFTER_Q, stop), on('drawing:0', true), `${stop} is no place a Tab from the theme may lead to`);
+    }
+    assert.deepEqual(tabAcrossEnd(on('theme', true), RUNNING_Q, AFTER_Q, seen('slot:0', false)), on('drawing:0', true), 'a slot without its ring does not match either');
+  });
+});
+
+describe('isFocusSeen: whether a key would land on the stop it is meant for', () => {
+  it('is so only on a stop the page shows focused', () => {
+    assert.equal(isFocusSeen(on('help', true), 'help'), true);
+    assert.equal(isFocusSeen(on('help', false), 'help'), true, 'however it got there');
+    assert.equal(isFocusSeen(on('help', true), 'share'), false, 'Enter would press Share');
+    assert.equal(isFocusSeen(on('run', true), 'other'), false);
+    assert.equal(isFocusSeen(on('run', true), null), false);
+    for (const watch of [F_AWAY, WRAPPED, nowhere('skip')]) assert.equal(isFocusSeen(watch, null), false, `${show(watch)} is on no stop`);
   });
 });

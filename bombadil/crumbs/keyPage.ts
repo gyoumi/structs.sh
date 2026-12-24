@@ -1,16 +1,18 @@
 // Reads /crumbs for the keys spec (3a.7a): which Tab stop has the focus
 // (document.activeElement) and whether its ring shows, the "Keyboard
-// controls" help (open, and its text), how many drawings there are, and the
+// controls" help (open, and its text, marked when it is not shown), and the
 // boxes of the slots, Run, Skip and the Speed menu, so a click of the next
-// state can be told by where it landed. A ring is a solid outline at least
-// 3px wide in a colour that shows: on the stop itself, or for the slider,
-// whose input is hidden, on the thumb around it. Class names are hashed, so
-// parts are found by role, label and position. It registers no extractor.
+// state can be told by where it landed. A ring (focusRing.ts) must be on an
+// element that shows: the stop itself, or for the slider, whose input is
+// hidden, the thumb around it. Class names are hashed, so parts are found by
+// role, label and position. It registers no extractor.
+import { isShown } from '../shared/opacity.ts';
 import { LABELS, textOf } from './crumbsPage.ts';
 import { FASTEST } from './runGuards.ts';
+import { drawsRing, type RingKind } from './focusRing.ts';
 import type { SeenFocus, Stop } from './focusWatch.ts';
 import type { Box } from './swapChecks.ts';
-import { boxOf, gameButton, readGame, slotButtons } from './swapPage.ts';
+import { boxOf, gameButton, readGame, seenText, slotButtons } from './swapPage.ts';
 
 const ABOUT = 'header button[aria-label="About Structs CRUMBS"]';
 const TOGGLE = 'header button[aria-label="Dark mode"]';
@@ -29,7 +31,7 @@ export const NO_BOXES: KeyBoxes = { slots: [], run: null, skip: null, speed: nul
 /** The help as the page shows it; null when there is none. */
 export type SeenHelp = { open: boolean; text: string } | null;
 
-export type SeenKeys = { focus: SeenFocus; help: SeenHelp; drawings: number; speedOpen: boolean; boxes: KeyBoxes };
+export type SeenKeys = { focus: SeenFocus; help: SeenHelp; speedOpen: boolean; boxes: KeyBoxes };
 
 const drawingsOf = (doc: Document): Element[] => Array.from(doc.querySelectorAll(DRAWINGS));
 
@@ -59,12 +61,8 @@ function stopOf(doc: Document, el: Element): Stop | null {
 
 const readGroup = (doc: Document): Element | null => doc.querySelector('main [role="group"][aria-label="Crumb array"]');
 
-/** Whether an element draws a ring: a solid outline 3px or wider in a colour that is not clear. */
-function ringOn(win: Window, el: Element): boolean {
-  const style = win.getComputedStyle(el);
-  const clear = style.outlineColor === 'transparent' || /rgba\(.*,\s*0\)$/.test(style.outlineColor);
-  return style.outlineStyle === 'solid' && parseFloat(style.outlineWidth) >= 3 && !clear;
-}
+/** Whether an element shows, and draws a ring. */
+const ringOn = (doc: Document, win: Window, el: Element, kind: RingKind): boolean => isShown(el, doc.body, win) && drawsRing(win.getComputedStyle(el), kind);
 
 /** The focused stop and its ring; 'other' with its label for anything else focused. */
 export function readFocus(doc: Document, win: Window): SeenFocus {
@@ -72,17 +70,17 @@ export function readFocus(doc: Document, win: Window): SeenFocus {
   if (el === null || el === doc.body || el === doc.documentElement) return { stop: null, label: '', ring: false };
   const stop = stopOf(doc, el);
   const label = el.getAttribute('aria-label') ?? textOf(el).slice(0, 60);
-  if (stop === null) return { stop: 'other', label: `${el.tagName.toLowerCase()} ${label}`.trim(), ring: ringOn(win, el) };
+  if (stop === null) return { stop: 'other', label: `${el.tagName.toLowerCase()} ${label}`.trim(), ring: ringOn(doc, win, el, 'outline') };
   const ringed = stop === 'slider' && el.parentElement !== null ? el.parentElement : el;
-  return { stop, label, ring: ringOn(win, ringed) };
+  return { stop, label, ring: ringOn(doc, win, ringed, stop.startsWith('drawing:') ? 'inset' : 'outline') };
 }
 
-/** The help, open or closed, with its text squeezed to single spaces. */
-export function readHelp(doc: Document): SeenHelp {
+/** The help, open or closed, with its text squeezed to single spaces; a paragraph that is not shown says so. */
+export function readHelp(doc: Document, win: Window): SeenHelp {
   const summary = helpSummary(doc);
   const details = summary?.parentElement;
   if (!(details instanceof HTMLDetailsElement)) return null;
-  const text = Array.from(details.querySelectorAll('p'), (p) => p.textContent ?? '').join(' ').replace(/\s+/g, ' ').trim();
+  const text = Array.from(details.querySelectorAll('p'), (p) => seenText(doc, win, p)).join(' ').replace(/\s+/g, ' ').trim();
   return { open: details.open, text };
 }
 
@@ -107,8 +105,7 @@ export function readBoxes(doc: Document, win: Window): KeyBoxes {
 export function readKeys(doc: Document, win: Window): SeenKeys {
   return {
     focus: readFocus(doc, win),
-    help: readHelp(doc),
-    drawings: drawingsOf(doc).length,
+    help: readHelp(doc, win),
     speedOpen: doc.querySelector(SPEED)?.getAttribute('aria-expanded') === 'true',
     boxes: readBoxes(doc, win),
   };

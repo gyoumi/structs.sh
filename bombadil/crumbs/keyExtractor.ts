@@ -1,31 +1,37 @@
-// Bombadil extraction for the keys spec (3a.7a): the run reader (runReader.ts)
-// with the keys' events, in one cell with the focus watch (focusWatch.ts)
-// and the help. Each state a key pressed acts on the run watch, the focus and
-// the stops of the state before (keyEvents.ts); a mouse click on a slot, Run,
-// Skip or the Speed menu focuses it by where it landed in the state before
-// (Run then sends it to Skip). Then the stops of the state now are given to
-// the focus watch, which is compared with the page (keyPage.ts): within 1s of
-// each focus move the focused stop must be the one it says, with its ring
-// when a key brought it there; while the Speed list is open it is not
-// checked. The help is open or closed as the keys left it (closed on each
+// Bombadil extraction for the keys spec (3a.7a): the run reader
+// (runReader.ts) with the keys' events, in one cell with the focus watch
+// (focusWatch.ts) and the help. Each state a key pressed acts on the run
+// watch, the focus and the stops of the state before (keyEvents.ts); a mouse
+// click on a slot, Run, Skip or the Speed menu focuses it by where it landed
+// in the state before (Run then sends it to Skip). Then the stops of the
+// state now are given to the focus watch, which is compared with the page
+// (keyPage.ts): within 1s of each focus move the focused stop must be the one
+// it says, with its ring when a key brought it there; while the Speed list is
+// open it is not checked. A Tab in the state a run ended by itself may have
+// come before, during or after the end (tabAcrossEnd). How many drawings are
+// stops follows from the crumb, not the page, so a drawing no key can reach
+// fails. The help is open or closed as the keys left it (closed on each
 // arrival), with its text when open. The trace's words: those of 3a.3, each
-// key's (keyEvents.ts), `pick:mouse` and `run:mouse`, and `skipGone` when
-// the focused Skip went away as a run ended by itself.
+// key's (keyEvents.ts), `pick:mouse` and `run:mouse`, and `skipGone` when the
+// focused Skip went away as a run ended by itself.
 import { extract, type Action, type State } from '@antithesishq/bombadil/browser';
 import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from '../debugger/configProgress.ts';
 import { clickedBox } from './crumbsClicks.ts';
 import { CRUMBS_PATH } from './crumbsPage.ts';
-import { AWAY, focusDifference, focusTransition, stopsOf, type FocusEvent, type FocusWatch, type Stop } from './focusWatch.ts';
+import { AWAY, focusDifference, focusTransition, isFocusSeen, stopsOf, tabAcrossEnd, type FocusEvent, type FocusWatch, type Stop } from './focusWatch.ts';
 import { keyEffectOf, type KeyEffect } from './keyEvents.ts';
 import { HELP_TEXT, NO_BOXES, readKeys, type KeyBoxes, type SeenHelp } from './keyPage.ts';
 import { createRunReader, type RunModel } from './runReader.ts';
 import type { RunEvent, RunWatch } from './runWatch.ts';
+import { drawingsBefore } from './swapChecks.ts';
 import { lockedSlots } from './swapWatch.ts';
 
 export type KeyModel = Omit<RunModel, 'waitFor'> & {
   focus: FocusWatch;
   /** The page's focus against the watch; null while away or while the Speed list is open. */
   focusDifference: string | null;
+  /** Whether the page has the focus on the watch's stop, so a key pressed now lands there. */
+  focusSeen: boolean;
   /** Changes with each focus event that changed the watch, and each arrival; null while away. focusMatches is about it. */
   focusMove: string | null;
   /** Whether the keys left the help open. */
@@ -46,13 +52,14 @@ const MATCH_WAIT_MS = 2000;
 const keyCodeOf = (action: Action | null): number | null =>
   action !== null && typeof action === 'object' && 'PressKey' in action ? action.PressKey.code : null;
 
-/** The stops the run watch and the page give; none while no game is shown. */
-function stopsNow(watch: RunWatch, drawings: number): Stop[] {
+/** The stops the run watch gives; none while no game is shown. */
+function stopsNow(watch: RunWatch): Stop[] {
   if (watch.status === 'away' || watch.status === 'loading') return [];
-  const locked = lockedSlots(watch.board.reply);
-  const free = watch.board.values.map((_, i) => i).filter((i) => !locked.includes(i));
+  const { reply, values } = watch.board;
+  const locked = lockedSlots(reply);
+  const free = values.map((_, i) => i).filter((i) => !locked.includes(i));
   const loaded = watch.status !== 'ready' || watch.stages === 'after';
-  return stopsOf({ game: watch.status, free, drawings, loaded });
+  return stopsOf({ game: watch.status, free, drawings: drawingsBefore(reply, values).length, loaded });
 }
 
 /** How the help differs from what the keys left, in words; null when it matches. */
@@ -94,11 +101,13 @@ function createKeyReader(): (state: State) => KeyModel {
     pending = [];
     const seen = run.path === CRUMBS_PATH ? readKeys(state.document, state.window) : null;
     const did = [...run.did];
-    const step = (event: FocusEvent): void => {
-      const was = focus;
-      focus = focusTransition(focus, event);
-      if (focus !== was) counts = { ...counts, focus: counts.focus + 1 };
+    const moveTo = (next: FocusWatch): void => {
+      if (next !== focus) counts = { ...counts, focus: counts.focus + 1 };
+      focus = next;
     };
+    const step = (event: FocusEvent): void => moveTo(focusTransition(focus, event));
+    watch = run.watch;
+    stops = stopsNow(watch);
 
     if (run.arrival === null) step({ type: 'left' });
     else if (run.arrival !== arrival) {
@@ -107,7 +116,8 @@ function createKeyReader(): (state: State) => KeyModel {
       counts = { focus: counts.focus + 1, help: counts.help + 1 };
     } else if (effect !== null) {
       did.push(...effect.words);
-      if (effect.focus !== null) step(effect.focus);
+      if (effect.focus?.type === 'tabbed' && seen !== null && run.did.includes('endedBySelf')) moveTo(tabAcrossEnd(focus, effect.focus.stops, stops, seen.focus));
+      else if (effect.focus !== null) step(effect.focus);
       if (effect.help) {
         helpOpen = !helpOpen;
         counts = { ...counts, help: counts.help + 1 };
@@ -119,8 +129,6 @@ function createKeyReader(): (state: State) => KeyModel {
       if (events.length > 0 && run.did.includes('run')) did.push('run:mouse');
     }
     arrival = run.arrival;
-    watch = run.watch;
-    stops = stopsNow(watch, seen?.drawings ?? 0);
     if (stops.length > 0) {
       const was = focus;
       step({ type: 'stops', stops });
@@ -149,6 +157,7 @@ function createKeyReader(): (state: State) => KeyModel {
       activity: run.activity === null ? null : `${run.activity}:${counts.focus}:${counts.help}`,
       focus,
       focusDifference: focusWrong,
+      focusSeen: seen !== null && isFocusSeen(focus, seen.focus.stop),
       focusMove,
       helpOpen,
       helpDifference: helpWrong,

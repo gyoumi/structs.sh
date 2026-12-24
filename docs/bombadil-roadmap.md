@@ -1116,11 +1116,15 @@ cookies and `Server-Timing` included.
       after where it was), wrapped (past the summary: nothing focused, or Go
       back already, as Chromium does either) or on a stop, with a ring when a
       key brought it there (`:focus-visible`: a solid 3px outline on the stop,
-      on the thumb for the slider). A click focuses a slot, Run or Skip; Run,
+      on the thumb for the slider, or an inset 3px shadow in a drawing, whose
+      frame clips the outline; `focusRing.ts`, pure). A click focuses a slot, Run or Skip; Run,
       by key or mouse, sends it to Skip; an arrow swap sends it with the
       number; a focused stop that goes away (Skip once its try ended) leaves
-      nothing focused (B57). While the Speed list is open it is not checked;
-      choosing leaves it on Speed.
+      nothing focused (B57). A Tab in the state a run ended by itself may have
+      come before the end, after it, or in the moment between (Skip disabled,
+      Run not enabled yet), so any of the three places is right. How many
+      drawings there are follows from the crumb, not the page. While the Speed
+      list is open it is not checked; choosing leaves it on Speed.
     - `keyEvents.ts` (pure) says what a key does from the watches and the
       stops of the state before alone: Tab, Enter or Space on a free slot, Run,
       Skip or the summary, Right or Left on the picked slot (`edge` past the
@@ -1146,7 +1150,8 @@ cookies and `Server-Timing` included.
       page back to Skip and presses Enter or Space, or presses it at once, or
       lets a short run end by itself at 5× with Skip focused
       (`naturalRuns.ts`). Once over it Tabs to Share and past it, never
-      pressing it. What is owed on crumbs with as many stages weighs most.
+      pressing it: no key but Tab is pressed unless the page has the focus
+      where the watch says. What is owed on crumbs with as many stages weighs most.
     - Properties (`keyProperties.ts`): all of 3a.3's; within 1s of each focus
       move the page focuses the stop the watch says, with its ring when a key
       brought it there (`focusMatches`); within 1s of each key on the help it
