@@ -30,7 +30,7 @@ import type { ButtonName } from './playbackWatch.ts';
 import { toolKeyCell, type ToolKeyModel } from './toolKeyExtractor.ts';
 import { DEAD_TOOL, buttonOptions, endingActs, idleOptions, owedKeys, segmentActs, slideOptions, thenActs, wayOptions, type Act, type Key } from './toolKeyPlan.ts';
 import { DIGIT_MS, keyAtOf, nearEnd, speedOf, speedTurn, stopOf, swapActs } from './toolKeyVisits.ts';
-import { TOOL_KEYS, digitKey } from './toolKeys.ts';
+import { TOOL_KEYS, digitKey, inMiddle } from './toolKeys.ts';
 
 /** At most this many acts are looked through in one state before it waits. */
 const MOST_ACTS = 12;
@@ -117,15 +117,16 @@ function doAct(view: ToolKeyModel, act: Act): ActionTemplate[] | null {
     case 'hold':
       if (plan.status === 'game' && plan.since === null) step({ type: 'began', at: now });
       return plan.status === 'game' && plan.since !== null && now - plan.since >= act.ms ? done() : ['Wait'];
+    case 'idleTools': {
+      if (act.left <= 0 || playback.status !== 'idle') return done();
+      // The visit's last key does nothing: Enter or Space, while that is owed.
+      const dead = act.left === 1 ? pickOne(owedKeys(times, 'deadTool', ['enter', 'space'])) : null;
+      const key = dead ?? pickWeighted(idleOptions(times, view.tools.status === 'inside' && view.tools.named)) ?? 'right';
+      step({ type: 'replaced', acts: [{ ...act, left: act.left - 1 }] });
+      return press(view, key);
+    }
     case 'tools': {
-      if (act.left <= 0 || (act.idle && playback.status !== 'idle')) return done();
-      if (act.idle || playback.status === 'idle') {
-        // The visit's last key does nothing: Enter or Space, while that is owed.
-        const dead = act.left === 1 ? pickOne(owedKeys(times, 'deadTool', ['enter', 'space'])) : null;
-        const key = dead !== null ? dead : pickWeighted(idleOptions(times, view.tools.status === 'inside' && view.tools.named)) ?? 'right';
-        step({ type: 'replaced', acts: [{ ...act, left: act.left - 1 }] });
-        return press(view, key);
-      }
+      if (act.left <= 0 || playback.status === 'idle') return done();
       const at = keyAtOf(view);
       if (busy || at === null) return ['Wait'];
       const options = buttonOptions(times, at);
@@ -142,7 +143,7 @@ function doAct(view: ToolKeyModel, act: Act): ActionTemplate[] | null {
       return press(view, pickWeighted(slideOptions(times, at)) ?? 'enter');
     }
     case 'speed': {
-      const turn = speedTurn(view.speedKeys, act, times, pickWeighted);
+      const turn = speedTurn(view.speedKeys, act.visit, times, pickWeighted);
       if (turn === null) return done();
       replace(...turn.acts);
       return press(view, turn.key);
@@ -153,6 +154,11 @@ function doAct(view: ToolKeyModel, act: Act): ActionTemplate[] | null {
     case 'nearEnd':
       if (playback.status === 'complete' || watch.status !== 'running') return done();
       if (busy) return ['Wait'];
+      // A visit to the slider mostly starts at an end; this way crosses the middle, so PageDown is owed here, paused and playing.
+      if (inMiddle(view.toolbar?.slider ?? 0)) {
+        if (times('slide:pageDown:middle') === 0) return press(view, 'pageDown');
+        if (times('slide:pageDown:playing') === 0 && playback.status === 'paused') return replace({ type: 'setPlaying', playing: true }, { type: 'key', stop: 'slider', key: 'pageDown' }, act);
+      }
       return (view.toolbar?.slider ?? 100) < 87 ? press(view, 'pageUp') : done();
     case 'raise':
       if (speedOf(view) >= 1) return done();
@@ -207,8 +213,10 @@ function follow(view: ToolKeyModel): void {
   const tools = segment.kind === 'replay' ? visit() + 2 : visit();
   const playSlider = times(`${view.stages ?? 'one'}:slide:playing`) === 0;
   const lap = { tools, slider: segment.kind === 'before' ? 0 : visit(), playSlider, speed: SPEED_WORDS.some((word) => times(word) === 0) || chance(0.5), listKeys: LIT_WORDS.some((word) => times(word) === 0) ? 4 : pickWeighted(LIST_KEYS) ?? 1 };
+  // A swap by keys in a replay clears it, which plans anew before the swap's Escape: the number still picked is let go first.
+  const held: Act[] = watch.status === 'ready' && watch.board.status === 'picked' ? [{ type: 'key', stop: `slot:${watch.board.slot}`, key: 'escape' }] : [];
   const acts = segmentActs(segment, { idle, swap: chance(0.25), rest, lap, idleKeys: visit() + 1, runKey: owedFirst('run:enter', 'run:space') });
-  step({ type: 'planned', segment, acts });
+  step({ type: 'planned', segment, acts: [...held, ...acts] });
 }
 
 /** One action for the game's acts: Tabs to the stop of the first, then the act. */
@@ -235,8 +243,10 @@ export const toolKeyActions: ActionGenerator<ActionTemplate> = actions(() => {
   const view = toolKeyCell.current;
   add(view.did);
   follow(view);
-  // The open Speed list covers the controls: kept open too long (a slow page), it is closed rather than waited for.
-  if (view.waitFor === 'controls' && view.speedKeys.status === 'open') return press(view, 'escape');
+  // The open Speed list covers the controls: kept open too long (a slow page), it is closed rather than waited for,
+  // but only once it shows what it must, as Escape would end those checks.
+  const covering = view.waitFor === 'controls' && view.speedKeys.status === 'open';
+  if (covering && view.focusSeen && view.speedDifference === null && view.focusDifference === null) return press(view, 'escape');
   if (view.waitFor !== null) return ['Wait'];
   switch (plan.status) {
     case 'asking':

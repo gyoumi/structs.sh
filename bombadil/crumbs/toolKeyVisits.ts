@@ -8,7 +8,8 @@ import type { RunWatch } from './runWatch.ts';
 import type { SpeedKeys } from './speedKeys.ts';
 import { lockedSlots, nextFreeSlot, arrayCrumbOf } from './swapWatch.ts';
 import type { ToolKeyModel } from './toolKeyExtractor.ts';
-import { closeOptions, closedOptions, litPath, openOptions, opensSpeed, targetOptions, type Act, type Key, type KeyAt, type Options, type Times } from './toolKeyPlan.ts';
+import { closeOptions, closedOptions, litPath, openOptions, opensSpeed, targetOptions, type Act, type Key, type KeyAt, type Options, type SpeedVisit, type Times } from './toolKeyPlan.ts';
+import { driftOf } from './toolKeys.ts';
 
 /** No toolbar or slider key is pressed while playback is this close to the end, in seconds. */
 const NEAR_END_S = 1.5;
@@ -18,10 +19,11 @@ export const DIGIT_MS = 1500;
 type Weigh = <T>(options: Options<T>) => T | null;
 type Pick = <T>(list: readonly T[]) => T | null;
 
-/** Whether playback is playing and about to reach the end. */
-export const nearEnd = (view: ToolKeyModel): boolean =>
-  view.playback.status === 'playing' && (view.secondsToEnd === null ? (view.toolbar?.slider ?? 0) > 90 : view.secondsToEnd < NEAR_END_S);
 export const speedOf = (view: ToolKeyModel): number => parseFloat(view.toolbar?.speed ?? '1×');
+/** Whether playback is playing and about to reach the end: by its pace of late, or right after a key, when that is not known, as the shortest run would. */
+export const nearEnd = (view: ToolKeyModel): boolean =>
+  view.playback.status === 'playing'
+  && (view.secondsToEnd === null ? (view.toolbar?.slider ?? 0) + driftOf(speedOf(view), NEAR_END_S * 1000) > 100 : view.secondsToEnd < NEAR_END_S);
 
 /** Bubble's last step takes 25ms, so Previous at its end skips it (B52). */
 const bubble = (watch: ToolKeyModel['watch']): boolean =>
@@ -49,6 +51,7 @@ export function stopOf(act: Act): Stop | null {
     case 'key':
       return act.stop;
     case 'tools':
+    case 'idleTools':
     case 'press':
     case 'untilEnd':
     case 'setPlaying':
@@ -59,8 +62,14 @@ export function stopOf(act: Act): Stop | null {
     case 'speed':
     case 'raise':
       return 'speed';
-    default:
+    case 'hold':
+    case 'end':
+    case 'then':
+    case 'swap':
+    case 'nextCrumb':
       return null;
+    default:
+      return act satisfies never;
   }
 }
 
@@ -68,24 +77,38 @@ export function stopOf(act: Act): Stop | null {
 export type Turn = { key: Key; acts: Act[] };
 
 /** The next key of a visit to Speed; null when the visit is over with no key. */
-export function speedTurn(menu: SpeedKeys, act: Extract<Act, { type: 'speed' }>, times: Times, weigh: Weigh): Turn | null {
+export function speedTurn(menu: SpeedKeys, visit: SpeedVisit, times: Times, weigh: Weigh): Turn | null {
   const digit = (key: Key) => key.startsWith('digit:');
+  const turn = (key: Key, next: SpeedVisit): Turn => ({ key, acts: [{ type: 'speed', visit: next }] });
   if (menu.status === 'closed') {
-    if (act.opened) return null;
+    if (visit.status !== 'opening') return null;
     const key = weigh(closedOptions(times, menu.speed)) ?? 'enter';
     // A digit chooses at once and the menu may still be typing; the other keys do nothing.
-    return { key, acts: digit(key) ? [{ type: 'hold', ms: DIGIT_MS }] : [opensSpeed(key) ? { ...act, opened: true } : act] };
+    if (digit(key)) return { key, acts: [{ type: 'hold', ms: DIGIT_MS }] };
+    return turn(key, opensSpeed(key) ? { status: 'looking', left: visit.left } : visit);
   }
-  if (act.left > 0) {
-    const key = weigh(openOptions(times, menu.lit, act.left === 1)) ?? 'down';
-    const rest: Act = { ...act, opened: true, left: act.left - 1 };
-    return { key, acts: digit(key) ? [{ type: 'hold', ms: DIGIT_MS }, rest] : [rest] };
+  /** One key on the way to `target`, or `by` on it. */
+  const choose = (by: 'enter' | 'space', target: string): Turn => {
+    const way = litPath(menu.lit, target).at(0);
+    return way === undefined ? { key: by, acts: [] } : turn(way, { status: 'choosing', by, target });
+  };
+  switch (visit.status) {
+    case 'opening':
+    case 'looking': {
+      if (visit.left > 0) {
+        const key = weigh(openOptions(times, menu.lit, visit.left === 1)) ?? 'down';
+        const rest = turn(key, { status: 'looking', left: visit.left - 1 });
+        return digit(key) ? { key, acts: [{ type: 'hold', ms: DIGIT_MS }, ...rest.acts] } : rest;
+      }
+      const close = weigh(closeOptions(times)) ?? 'escape';
+      if (close === 'escape' || close === 'tab') return { key: close, acts: [] };
+      return choose(close, weigh(targetOptions(times, menu.speed)) ?? menu.lit);
+    }
+    case 'choosing':
+      return choose(visit.by, visit.target);
+    default:
+      return visit satisfies never;
   }
-  const close = act.close ?? weigh(closeOptions(times)) ?? 'escape';
-  if (close === 'escape' || close === 'tab') return { key: close, acts: [] };
-  const target = act.target ?? weigh(targetOptions(times, menu.speed)) ?? menu.lit;
-  const way = litPath(menu.lit, target).at(0);
-  return way === undefined ? { key: close, acts: [] } : { key: way, acts: [{ ...act, opened: true, close, target }] };
 }
 
 /** A swap by keys: Enter or Space on a free slot, Right to the next free one, Escape there; a pick left over is cleared first. */

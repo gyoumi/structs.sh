@@ -40,17 +40,24 @@ export function litPath(from: string, to: string): ('up' | 'down')[] {
 /** A key the generator presses: one of TOOL_KEYS, or a digit. */
 export type Key = ToolKey | `digit:${number}`;
 
+/** A visit to Speed: to be opened by a key (or a digit typed instead), `left` keys in the open list, then on to `target` to choose it by `by`. */
+export type SpeedVisit =
+  | { status: 'opening'; left: number }
+  | { status: 'looking'; left: number }
+  | { status: 'choosing'; by: 'enter' | 'space'; target: string };
+
 export type Act =
   /** A key on a stop. */
   | { type: 'key'; stop: Stop; key: Key }
   /** Leave the page alone for `ms`. */
   | { type: 'hold'; ms: number }
-  /** `left` moves on the toolbar, each to a button chosen when it comes up (`target`), pressed by Enter or Space; idle: arrows, Home, End and dead keys. */
-  | { type: 'tools'; left: number; target: ButtonName | null; idle: boolean }
+  /** `left` moves on the toolbar, each to a button chosen when it comes up (`target`), pressed by Enter or Space. */
+  | { type: 'tools'; left: number; target: ButtonName | null }
+  /** `left` keys on the toolbar with no run on the stages: arrows, Home, End and dead keys. */
+  | { type: 'idleTools'; left: number }
   /** `left` keys on the slider. */
   | { type: 'slider'; left: number }
-  /** A visit to Speed: open it by a key (or type a digit), `left` keys in the list, then close it by `close`, on the speed `target` for Enter or Space. */
-  | { type: 'speed'; left: number; opened: boolean; close: 'enter' | 'space' | null; target: string | null }
+  | { type: 'speed'; visit: SpeedVisit }
   /** To a button and press it. */
   | { type: 'press'; name: ButtonName }
   /** PageUp on the slider until it is near the end. */
@@ -70,12 +77,14 @@ export type Act =
 /** How a lap stops on the way: moves on the toolbar, keys on the slider (0 when it is no stop; `playSlider`: playing), and a visit to Speed with keys in its list. */
 export type Lap = { tools: number; slider: number; playSlider: boolean; speed: boolean; listKeys: number };
 
+const speedVisit = (left: number): Act => ({ type: 'speed', visit: { status: 'opening', left } });
+
 /** The acts of a lap. */
 export const lapActs = (lap: Lap): Act[] => [
-  { type: 'tools', left: lap.tools, target: null, idle: false },
+  { type: 'tools', left: lap.tools, target: null },
   ...(lap.slider > 0 && lap.playSlider ? [{ type: 'setPlaying', playing: true } as const] : []),
   ...(lap.slider > 0 ? [{ type: 'slider', left: lap.slider } as const] : []),
-  ...(lap.speed ? [{ type: 'speed', left: lap.listKeys, opened: false, close: null, target: null } as const] : []),
+  ...(lap.speed ? [speedVisit(lap.listKeys)] : []),
 ];
 
 /** What a segment is planned from: whether the idle toolbar and Speed are visited (with keys on each), a swap made, the replay rested, the lap, and Run's key. */
@@ -85,7 +94,7 @@ export type SegmentAt = { idle: boolean; swap: boolean; rest: boolean; lap: Lap;
 export function segmentActs(segment: Segment, at: SegmentAt): Act[] {
   switch (segment.kind) {
     case 'before': {
-      const idle: Act[] = at.idle ? [{ type: 'tools', left: at.idleKeys, target: null, idle: true }, { type: 'speed', left: at.lap.listKeys, opened: false, close: null, target: null }] : [];
+      const idle: Act[] = at.idle ? [{ type: 'idleTools', left: at.idleKeys }, speedVisit(at.lap.listKeys)] : [];
       return [...idle, ...(at.swap ? [{ type: 'swap' } as const] : []), { type: 'key', stop: 'run', key: at.runKey }];
     }
     case 'try':

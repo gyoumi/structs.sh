@@ -165,6 +165,8 @@ function landingOf(from: From, action: PlaybackAction, stages: Stages): Landing 
       return { as: 'complete', step: range(0, NO_TOP), slider: range(100, 100), exact: false, action: NAMES.end };
     case 'slide': {
       const of = from.kind === 'still' ? from.place.of : from.of ?? NO_TOP;
+      // Only the very end can be meant (End on the slider, say): the run is over there.
+      if (tenths(action.to.min) >= 1000) return { as: 'complete', step: range(0, of), slider: range(100, 100), exact: false, action: 'a slider click' };
       return { as: 'paused', step: range(0, of), slider: action.to, exact: false, action: 'a slider click', orEnd: action.to.max >= 99.9 };
     }
     default:

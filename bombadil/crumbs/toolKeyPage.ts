@@ -18,8 +18,8 @@ import type { SeenTools } from './toolFocus.ts';
 const TOOLBAR = 'main [role="toolbar"][aria-label="Playback"]';
 const SPEED = 'main [aria-label="Speed"]';
 const OPTIONS = '[role="listbox"][aria-label="Speed"] [role="option"]';
-/** The names the toolbar's tooltips may show: all buttons but Play. */
-const TOOL_NAMES: readonly string[] = BUTTONS.filter((name) => name !== 'play').map((name) => NAMES[name]);
+/** The names a tooltip of the toolbar could show, Play's too, though it should have none (toolFocus.ts). */
+const TOOL_NAMES: readonly string[] = [...BUTTONS.map((name) => NAMES[name]), 'Pause', 'Replay'];
 
 /** Whether an element is really shown: not hidden, with a size, and visible. */
 function really(doc: Document, win: Window, el: Element): boolean {

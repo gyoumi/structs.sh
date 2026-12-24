@@ -61,38 +61,40 @@ export function slideRange(key: SlideKey, from: number, moving: boolean, drift: 
   }
   const change = CHANGE[key];
   const min = tenths(clamp(from + change));
-  if (moving) return { min, max: tenths(clamp(from + drift + change)) };
+  if (moving) return { min, max: tenths(clamp(clamp(from + drift) + change)) };
   return min === tenths(from) ? null : { min, max: min };
 }
 
 /**
  * Whether the slider rests on a tenth of its value: a slider key, Back to the
- * start and the end bring it to one; Next, Previous, Pause and playing leave it
- * between two (B58). `was`: as it was; `action`: the one just taken, if any;
- * `status`: the playback watch's now.
+ * start and the end bring it to one, and so does Previous when it lands on the
+ * very start; Next, Previous, Pause and playing else leave it between two
+ * (B58). `was`: as it was; `action`: the one just taken, if any; `watch`: the
+ * playback watch now.
  */
-export function onTenth(was: boolean, action: PlaybackAction | null, status: PlaybackWatch['status']): boolean {
-  if (status === 'complete') return true;
+export function onTenth(was: boolean, action: PlaybackAction | null, watch: PlaybackWatch): boolean {
+  const { status } = watch;
+  if (status === 'complete' || (status === 'paused' && watch.exact && watch.place.step === 0)) return true;
   if (action !== null) return action.type === 'slide' || action.type === 'start' || action.type === 'end';
   return status === 'paused' || status === 'landing' ? was : false;
 }
 
 /**
  * Where a slider key may land from between two tenths, `to` being
- * slideRange's: the page shows the value rounded, but steps an arrow or a page
- * key from the tenth below it (above, going down), so it may move a tenth
- * less than from the value shown (B58).
+ * slideRange's: the page shows the value rounded, but steps an arrow from the
+ * tenth below it (above, going down), so it may move a tenth less than from
+ * the value shown (B58). A page key adds ten and rounds, so it does not.
  */
 export function offGridRange(key: SlideKey, to: Range): Range {
   switch (key) {
     case 'right':
     case 'up':
-    case 'pageUp':
       return { min: tenths(clamp(to.min - 0.1)), max: to.max };
     case 'left':
     case 'down':
-    case 'pageDown':
       return { min: to.min, max: tenths(clamp(to.max + 0.1)) };
+    case 'pageUp':
+    case 'pageDown':
     case 'home':
     case 'end':
       return to;

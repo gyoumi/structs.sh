@@ -1196,11 +1196,11 @@ cookies and `Server-Timing` included.
       button (nothing with no run), a slide key moves the slider from the
       value it showed (and, while it plays, from up to `drift` further on:
       the shortest run's pace at the speed shown, for the time since the
-      state before and 300ms more), never past 0 or 100, and pauses there; a
+      state before and 100ms more), never past 0 or 100, and pauses there; a
       key that moves nothing is dead. Each brings words for the trace. While
       the slider may lie between two tenths (after Next, Previous or Pause,
-      not after a slider key, Back to the start or the end: `onTenth`) an
-      arrow or a page key may move it a tenth less (B58).
+      not after a slider key, Back to the start, Previous to the very start
+      or the end: `onTenth`) an arrow may move it a tenth less (B58).
     - The page (`toolKeyPage.ts`): which buttons have tabindex 0, which is
       focused, the toolbar's tooltips really shown (they are always in the
       page, `hidden`: visibility, opacity and size are read), and in the
@@ -1219,10 +1219,12 @@ cookies and `Server-Timing` included.
       menu is still typing. What is owed weighs most: each button and the
       slider from playing, paused and the end on both kinds of stages, every
       key on Speed, each dead key and each digit by name, PageUp and PageDown
-      from the middle of the slider, the wraps, and coming back to a toolbar
-      whose stop is not `start`. In the open list a digit is only a visit's
-      last key, and a list open for over 2s is closed by Escape: it covers
-      the controls, which `controlsReachable` allows for 2s.
+      from the middle of the slider (PageUp on the way to the end passes it,
+      so PageDown is pressed there once paused and once playing), the wraps,
+      and coming back to a toolbar whose stop is not `start`. In the open list
+      a digit is only a visit's last key, and a list open for over 2s that
+      shows what it must is closed by Escape: it covers the controls, which
+      `controlsReachable` allows for 2s.
     - Properties (`toolKeyProperties.ts`): all of 3a.5's but its
       `speedMatches`, and 3a.7a's `focusMatches` and `helpMatches`; within 1s
       of each move of the toolbar's watch exactly its stop has tabindex 0, has

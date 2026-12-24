@@ -43,6 +43,7 @@ const LANDS = [
   ['a slider click pauses where it was clicked, not at a step start', P5, slide(60, 64), seen('Play', 7, 62), paused(7, 62, false)],
   ['a slide to the end shown at the end is complete', P5, slide(99.6, 100), seen('Replay', OF, 100), C],
   ['a slide to 99.8 shows the step before the end, paused', P5, slide(99.6, 100), seen('Play', 11, 99.8), paused(11, 99.8, false)],
+  ['a slide to exactly the end completes the run', P5, slide(100, 100), seen('Replay', OF, 100), C],
   ['a slide to 0 is not exact, though it is a step start', P5, slide(0, 0.5), seen('Play', 0, 0), paused(0, 0, false)],
   ['a slide with two stages is the same', P5, slide(60, 64, 'two'), seen('Play', 7, 62), paused(7, 62, false)],
   // From part way into step 5 (slider 42).
@@ -127,6 +128,8 @@ const WAITS = [
   ['Previous from the end must leave the end', C, acted('back'), seen('Replay', OF, 100)],
   ['Previous from the end goes back one with one stage', C, acted('back'), seen('Play', 10, 90)],
   ['Back to the start from the end must leave the end', C, acted('start'), seen('Replay', OF, 100)],
+  ['a slide to exactly the end is not done at 100 short of the last step', P5, slide(100, 100), seen('Play', OF - 1, 100)],
+  ['a slide to exactly the end is not done while it can still play', P5, slide(100, 100), seen('Play', OF, 100)],
   ['a slider click from the end must leave the end', C, slide(30, 34), seen('Replay', OF, 100)],
   ['a slider click from the end lands where it was clicked', C, slide(30, 34), seen('Play', 4, 50)],
   ['Pause never lands before the place last seen', PL5, acted('toggle'), seen('Play', 4, 38)],

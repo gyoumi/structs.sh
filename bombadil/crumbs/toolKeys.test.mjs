@@ -55,16 +55,20 @@ describe('between two tenths (B58)', () => {
       [false, { type: 'slide', to: { min: 5, max: 5 } }, 'landing', true], [false, ACTION.start, 'landing', true], [false, ACTION.end, 'landing', true],
       [true, ACTION.next, 'landing', false], [true, ACTION.back, 'paused', false], [true, ACTION.play, 'landing', false],
       [true, null, 'paused', true], [false, null, 'paused', false], [true, null, 'landing', true], [true, null, 'playing', false], [true, null, 'idle', false],
-      [false, null, 'complete', true], [false, ACTION.next, 'complete', true],
+      [false, null, 'complete', true],
+      // Previous back to the very start; a slide to 0 is step 0 too, but part way into it is not.
+      [false, ACTION.back, { status: 'paused', place: { step: 0, of: 9, slider: 0 }, exact: true }, true],
+      [false, null, { status: 'paused', place: { step: 0, of: 9, slider: 0.4 }, exact: false }, false], [false, ACTION.next, 'complete', true],
     ];
     for (const [was, action, status, wanted] of cases) {
-      assert.equal(onTenth(was, action, status), wanted, `onTenth(${was}, ${show(action)}, ${status}) should be ${wanted}`);
+      const watch = typeof status === 'string' ? { status, place: { step: 3, of: 9, slider: 30.1 }, exact: true } : status;
+      assert.equal(onTenth(was, action, watch), wanted, `onTenth(${was}, ${show(action)}, ${show(watch)}) should be ${wanted}`);
     }
   });
-  it('offGridRange: a tenth less on the way, never further, never past 0 or 100', () => {
+  it('offGridRange: a tenth less on the way by an arrow, never by a page key, never further, never past 0 or 100', () => {
     const cases = [
-      ['right', 1.2, 1.2, 1.1, 1.2], ['up', 50.1, 50.1, 50, 50.1], ['pageUp', 11.1, 11.1, 11, 11.1], ['left', 1, 1, 1, 1.1], ['down', 0, 0, 0, 0.1],
-      ['pageDown', 40, 40, 40, 40.1], ['left', 99.9, 100, 99.9, 100], ['right', 30.1, 37.7, 30, 37.7], ['home', 0, 0, 0, 0], ['end', 100, 100, 100, 100],
+      ['right', 1.2, 1.2, 1.1, 1.2], ['up', 50.1, 50.1, 50, 50.1], ['pageUp', 11.1, 11.1, 11.1, 11.1], ['left', 1, 1, 1, 1.1], ['down', 0, 0, 0, 0.1],
+      ['pageDown', 40, 40, 40, 40], ['left', 99.9, 100, 99.9, 100], ['right', 30.1, 37.7, 30, 37.7], ['home', 0, 0, 0, 0], ['end', 100, 100, 100, 100],
     ];
     for (const [key, min, max, low, high] of cases) {
       const got = offGridRange(key, { min, max });
@@ -107,7 +111,7 @@ describe('slideRange', () => {
     const MOVING = [
       [50, 3, { left: R(49.9, 52.9), right: R(50.1, 53.1), up: R(50.1, 53.1), down: R(49.9, 52.9), pageUp: R(60, 63), pageDown: R(40, 43), home: R(0), end: R(100) }],
       [20, 1.5, { left: R(19.9, 21.4), right: R(20.1, 21.6), pageUp: R(30, 31.5), pageDown: R(10, 11.5), home: R(0), end: R(100) }],
-      [98, 5, { right: R(98.1, 100), pageUp: R(100), left: R(97.9, 100), end: R(100) }],
+      [98, 5, { right: R(98.1, 100), pageUp: R(100), left: R(97.9, 99.9), pageDown: R(88, 90), end: R(100) }],
       [100, 4, { right: R(100), up: R(100), pageUp: R(100), end: R(100), home: R(0) }],
       [0, 0, { left: R(0), down: R(0), pageDown: R(0), home: R(0), right: R(0.1) }],
       [40, 0, { right: R(40.1), left: R(39.9) }],
