@@ -63,22 +63,25 @@ result, and come back tomorrow with their streak intact.
 
 ### 2. Visualisers and game grow together
 
-The visualiser track, in order:
+The [compiler work](visualiser-rewrite.md#checkpoints) runs on its own
+branch alongside the upstream move. The BST page already runs compiled
+C there. Linked lists are next. Neither change blocks the first release.
+
+The visualiser track:
 
 1. **Done in the fork.** The [graph editor](graphs.md) supports editing,
    playback and snapshot links. [PR #169](https://github.com/gyoumi/structs.sh/pull/169)
    brought the original circular layout and straight edges into the new UI.
-2. An edge type with weights and direction.
-3. BFS and DFS together, with Rust step logs showing the queue and stack.
+2. Record the existing editor, then add weights and direction.
+3. Try [compiled C for graph traversals](adding-algorithms.md#graph-traversals).
+   Ship BFS and DFS together, showing the queue and stack.
 4. Dijkstra, showing how a priority queue orders vertices by distance.
-5. The existing visualisers move onto the step log
-   ([`visualiser-rewrite.md`](visualiser-rewrite.md)).
+5. Assess the remaining visualisers individually against the
+   [behaviour recordings](visualiser-rewrite.md#0g-recordings).
 6. The rest of COMP2521's core: hash tables, union-find and tries, plus an
    LRU cache.
    - **Hash tables (v1)** (linear probing with tombstones) are
-     the first step-log visualiser, proving the `step_log` WASM boundary inside
-     `crumbs` / `crumbs.wasm` behind `AnimationProducer` before
-     existing visualisers move over.
+     the first visualiser to use Rust step logs through `crumbs.wasm`.
    - **Binary heaps** (min-heap and max-heap, tree and array views,
      [`heap.md`](heap.md)) are the second step-log visualiser, built on BST
      tree nodes, sorting bars, and the shared header variant picker.
@@ -94,10 +97,10 @@ The game track:
 - Difficulty set by weekday.
 - Yesterday's best solution replayed as an animation.
 
-An algorithm is finished when it has a step log, a visual and at least one
-template. Moving the visualisers onto the step log also removes the second
-copy of each algorithm that stage 1 adds, since game mode can then animate
-from the step log `crumbs` produces.
+Visualisers can ship independently of their puzzles. After the move
+upstream, aim for one implementation per algorithm across visualisation
+and scoring. Keep existing scores and saved puzzles reproducible when
+[migrating a template](visualiser-rewrite.md#follow-ups).
 
 ### 3. Accounts and leaderboard
 
