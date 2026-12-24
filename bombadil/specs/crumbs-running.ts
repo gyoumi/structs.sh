@@ -10,7 +10,8 @@
 // tries; a run keeps moving until it ends; the controls the player needs
 // stay clickable; the Speed menu works; no click throws the player off the
 // page; no alert shows; and the game never comes to a standstill. The game's
-// end and Share are 3a.4's.
+// end and Share are 3a.4's; the same game played by keys is 3a.7a's
+// (crumbs-keys.ts).
 //
 //   node bombadil/run.mjs --crumbs-api --spec bombadil/specs/crumbs-running.ts \
 //     --path /crumbs --allow-path /crumbs --allow-path /

@@ -1,11 +1,11 @@
 // Today's crumb as the player swaps, runs and skips (3a.3), as a pure reducer
 // for runReader.ts. The watch is away (off /crumbs), loading (its crumb not
 // shown yet), ready (the player may swap and run), running (a try under way)
-// or over (three tries). Swapping is swapWatch.ts's, on the board. A try ends
-// on Skip, or on the last step caption of a run that was seen to begin, and
-// adds what the arrangement comes to (crumbScores.ts). A finished game shown
-// again (3a.4) is over at once. runChecks.ts compares the watch with the
-// page. Unit tested in Node.
+// or over (three tries). Swapping is swapWatch.ts's, on the board, by clicks
+// or (3a.7a) by keys. A try ends on Skip, or on the last step caption of a
+// run that was seen to begin, and adds what the arrangement comes to
+// (crumbScores.ts). A finished game shown again (3a.4) is over at once.
+// runChecks.ts compares the watch with the page. Unit tested in Node.
 import { triedOf, type Tried } from './crumbScores.ts';
 import { swapTransition, type SwapWatch } from './swapWatch.ts';
 
@@ -37,7 +37,11 @@ export type RunEvent =
   /** Skip was clicked. */
   | { type: 'skipped' }
   /** The step caption says Step <step> of <of>. */
-  | { type: 'stepped'; step: number; of: number };
+  | { type: 'stepped'; step: number; of: number }
+  /** Right (1) or Left (-1) was pressed on the picked slot. */
+  | { type: 'moved'; direction: 1 | -1 }
+  /** Escape was pressed on a slot. */
+  | { type: 'cleared' };
 
 export const AWAY: RunWatch = { status: 'away' };
 const LOADING: RunWatch = { status: 'loading' };
@@ -47,11 +51,11 @@ export const MOST_TRIES = 3;
 const unpicked = (board: Board): RestingBoard =>
   board.status === 'free' ? board : { status: 'free', reply: board.reply, values: board.values, announced: board.announced };
 
-/** A click on a slot while ready: swapWatch.ts's click on the board. A new arrangement puts the stages back to before. */
-function clickReady(state: Extract<RunWatch, { status: 'ready' }>, value: number): RunWatch {
-  const board = swapTransition(state.board, { type: 'clicked', value });
+/** A click, an arrow or Escape on a slot while ready: swapWatch.ts's on the board. A new arrangement puts the stages back to before. */
+function onBoard(state: Extract<RunWatch, { status: 'ready' }>, event: Extract<RunEvent, { type: 'clicked' | 'moved' | 'cleared' }>): RunWatch {
+  const board = swapTransition(state.board, event);
   if (board === state.board) return state;
-  if (board.status !== 'free' && board.status !== 'picked') throw new Error(`A click left the board ${board.status}`);
+  if (board.status !== 'free' && board.status !== 'picked') throw new Error(`A ${event.type} event left the board ${board.status}`);
   const stages = board.values === state.board.values ? state.stages : 'before';
   return { ...state, board, stages };
 }
@@ -89,7 +93,9 @@ export function runTransition(state: RunWatch, event: RunEvent): RunWatch {
       return { status: 'ready', board, tries: [], stages: 'before' };
     }
     case 'clicked':
-      return state.status === 'ready' ? clickReady(state, event.value) : state;
+    case 'moved':
+    case 'cleared':
+      return state.status === 'ready' ? onBoard(state, event) : state;
     case 'ran':
       return state.status === 'ready' ? { status: 'running', board: unpicked(state.board), tries: state.tries, begun: false } : state;
     case 'skipped':

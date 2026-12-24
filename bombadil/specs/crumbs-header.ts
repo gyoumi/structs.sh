@@ -10,8 +10,9 @@
 // (themeWatch.ts); a switch at rest must change colours and nothing else
 // (recolour.ts); About must open and close as it should (aboutWatch.ts); the
 // toggle and About can always be clicked; and every check of 3a.5 still
-// holds across all of it. The keyboard (3a.7) and the phone (3a.8) are not
-// covered here.
+// holds across all of it. The slots, Run and Skip by keyboard are
+// crumbs-keys.ts's (3a.7a); the rest of the keyboard (3a.7b) and the phone
+// (3a.8) are not covered here.
 //
 //   node bombadil/run.mjs --crumbs-api --spec bombadil/specs/crumbs-header.ts \
 //     --path /crumbs --allow-path /crumbs --allow-path /

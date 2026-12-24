@@ -644,7 +644,8 @@ wedged workers, deadlocked controls, or broken SVGs.
 
 ```
 3a.1 Fixture API & loading ──► 3a.2 Swapping ──► 3a.3 Running & scoring ──► 3a.4 The end & sharing
-  ──► 3a.5 Playback toolbar ──► 3a.6 Theme & About ──► 3a.7 Keyboard ──► 3a.8 Phone
+  ──► 3a.5 Playback toolbar ──► 3a.6 Theme & About ──► 3a.7a Keys on the slots, Run & Skip
+  ──► 3a.7b Keys on the toolbar & the rest ──► 3a.8 Phone
   ──► 3b. Array & tree templates (6) ──► 3c. Index-drift, persistence & failures
 ```
 
@@ -654,13 +655,15 @@ answers 502. No proxy in front of `vite preview` is needed: with
 `VITE_CRUMBS_SERVER_URL` set, Vite's own `preview.proxy` sends `/api` there,
 cookies and `Server-Timing` included.
 
-- **3a. The fixture API and the core game, in eight steps.** 3a.1 never clicks
+- **3a. The fixture API and the core game, in nine steps.** 3a.1 never clicks
   Run, a slot, About or the theme, 3a.2 only the slots, 3a.3 only the
   slots, Run, Skip and the Speed menu, 3a.4 only the slots, Run, Skip and
   Share, 3a.5 only the slots, Run, Skip, the playback toolbar and the
-  Speed menu, and 3a.6 those and the theme toggle, About and Go back. What was planned as one step around a running game (the
-  toolbar, the theme, About, the keyboard and the phone) is split into 3a.5
-  to 3a.8.
+  Speed menu, and 3a.6 those and the theme toggle, About and Go back; 3a.7a
+  presses keys on the slots, Run, Skip and the help, and Tabs across the
+  rest. What was planned as one step around a running game (the toolbar,
+  the theme, About, the keyboard and the phone) is split into 3a.5 to 3a.8,
+  the keyboard in two.
   - **3a.1. The crumbs fixture API and loading today's crumb.** (Done in #208.)
     - `bombadil/crumbs/crumbReplies.ts` (pure) names every reply the fixture
       API can give: each e2e fixture crumb (`e2e/support/crumbs-*-fixtures.ts`,
@@ -1094,8 +1097,77 @@ cookies and `Server-Timing` included.
     - Run it as a sixth `bombadil-crumbs` matrix entry (`crumbs-header`), for
       90s, as every moment of the game with both kinds of stages needs several
       games in one run.
-  - **3a.7. The keyboard.** Swaps, Run, Skip and the toolbar by keyboard do
-    what their clicks do, and focus goes where it must.
+  - **3a.7a. The slots, Run and Skip by keyboard, and where focus goes.**
+    - The spec builds on 3a.3's: the same run reader (`runReader.ts`, which
+      now takes each key's events by a third hook, before the page's own),
+      watch and properties, with the game played by keys. Without the hook
+      3a.3 to 3a.6 behave as before.
+    - `swapWatch.ts` and `runWatch.ts` (pure) take two new events: Right or
+      Left on the picked slot carries its number to the next free slot that
+      way (locked ones skipped), says `Swapped <moved> and <other>` and keeps
+      it picked there; Escape on a slot unpicks, the live line staying. While
+      ready a swap by arrows puts the stages back to before, as a click's.
+    - `focusWatch.ts` (pure) follows the focus. The page's Tab stops come in a
+      fixed order (`stopsOf`): Go back, the home link, About, the theme, the
+      free slots while ready, each drawing, the playback toolbar (one stop,
+      also with no run), the slider with a run on the stages, Speed, Run or
+      Skip, Share once over, and the "Keyboard controls" summary. The watch is
+      away, nowhere (nothing focused: the next Tab goes to the first stop
+      after where it was), wrapped (past the summary: nothing focused, or Go
+      back already, as Chromium does either) or on a stop, with a ring when a
+      key brought it there (`:focus-visible`: a solid 3px outline on the stop,
+      on the thumb for the slider, or an inset 3px shadow in a drawing, whose
+      frame clips the outline; `focusRing.ts`, pure). A click focuses a slot, Run or Skip; Run,
+      by key or mouse, sends it to Skip; an arrow swap sends it with the
+      number; a focused stop that goes away (Skip once its try ended) leaves
+      nothing focused (B57). A Tab in the state a run ended by itself may have
+      come before the end, after it, or in the moment between (Skip disabled,
+      Run not enabled yet), so any of the three places is right. How many
+      drawings there are follows from the crumb, not the page. While the Speed
+      list is open it is not checked; choosing leaves it on Speed.
+    - `keyEvents.ts` (pure) says what a key does from the watches and the
+      stops of the state before alone: Tab, Enter or Space on a free slot, Run,
+      Skip or the summary, Right or Left on the picked slot (`edge` past the
+      last free one, `deadArrow` on another), Escape on a slot (`clear:same`,
+      `clear:other`) or elsewhere (`deadEscape`). Each brings words for the
+      trace.
+    - `keyExtractor.ts` (with `keyPage.ts`) is one cell: the run model, the
+      focus watch against `document.activeElement` (parts found by role,
+      label and position), the help as the keys left it (closed on each
+      arrival, with its text when open), the stops, and `waitFor` with the
+      focus and the help. A mouse click focuses by where it landed in the
+      state before (`pick:mouse`, `run:mouse`); `skipGone` says a focused
+      Skip went away as a run ended by itself.
+    - The generator (`keyActions.ts`, `keyPlan.ts`, pure) plays three tries a
+      crumb, one-stage and two-stage crumbs in turn. It reaches every stop by
+      Tab, one a state, so each stop on the way is checked. Before a try it
+      makes 0 to 3 turns on the slots: arrows (over locked slots while owed),
+      a swap by Tab and Enter or Space, a pick undone by the same key, Escape
+      on another slot or off the slots, arrows past the last free slot, an
+      arrow on a slot not picked, and a pick by mouse then arrows; it runs by
+      Enter or Space, now and then by mouse or with a slot picked. While the
+      run plays it opens or closes the help (Skip's next stop), Tabs round the
+      page back to Skip and presses Enter or Space, or presses it at once, or
+      lets a short run end by itself at 5× with Skip focused
+      (`naturalRuns.ts`). Once over it Tabs to Share and past it, never
+      pressing it: no key but Tab is pressed unless the page has the focus
+      where the watch says. What is owed on crumbs with as many stages weighs most.
+    - Properties (`keyProperties.ts`): all of 3a.3's; within 1s of each focus
+      move the page focuses the stop the watch says, with its ring when a key
+      brought it there (`focusMatches`); within 1s of each key on the help it
+      is open or closed as the keys left it, with its text (`helpMatches`).
+      `gameGoesOn` counts a Tab as something happening.
+    - Found on the way: B57 (Skip by key leaves nothing focused).
+    - Not covered: Shift+Tab (Bombadil's `PressKey` has no modifiers); keys on
+      the toolbar, the slider, Speed, a drawing, the header and Share (3a.7b);
+      the page scrolling on a key; the phone (3a.8); index drift (3c).
+    - Run it as a seventh `bombadil-crumbs` matrix entry (`crumbs-keys`), for
+      90s, as every way to use the slots on both kinds of stages and a run
+      left to end by itself need several games in one run.
+  - **3a.7b. The rest of the keyboard.** (Planned.) Keys inside the playback
+    toolbar (its arrows, Enter and Space on each button), on the slider, in
+    the Speed list, on a drawing (+, -, 0, w a s d), and Enter or Space on Go
+    back, the home link, About, the theme and Share do what their clicks do.
   - **3a.8. The phone.** The phone layout holds: every control can be reached
     and the game plays as on the desktop.
 - **3b. Array and tree templates (six templates, single and dual stages).**

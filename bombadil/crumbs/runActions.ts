@@ -16,7 +16,8 @@
 // (runReader.ts, waitFor) it only waits; it waits up to 12s for a run that
 // stops moving, so runMovesOn fails first. When it finds nothing to do it
 // waits too, and gameGoesOn fails. It never touches the rest of the
-// playback toolbar, About or the theme, and presses no keys.
+// playback toolbar, About or the theme, and presses no keys: keyActions.ts
+// (3a.7a) plays the same game by keys.
 import { actions, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import type { ClickTarget } from '../visualiser/clickTarget.ts';
