@@ -45,10 +45,9 @@ What decides the order:
   zustand) change code under every visualiser. The screenshot baselines go
   in first, after the rewrite's spec, so an upgrade that changes
   what a user sees fails CI.
-- **Tips before Bombadil's debugger checkpoint.** Bombadil's checkpoint 2a
-  works around the onboarding tour, which can catch random clicks. The tips
-  work deletes the tour, so Bombadil's debugger specs come after it and don't
-  need the workaround.
+- **Keep debugger checks current.** When the debugger changes its
+  drawings or replaces the tour with tips, check the existing Bombadil
+  scenarios against the new controls and rendered shapes.
 - **Tips before the call stack view.** One of the tips points at the stack
   the first time a program calls a function, and the stack view gives it
   something worth pointing at. The two can be built in either order, but
@@ -117,7 +116,7 @@ Each layer catches a different kind of break:
 | Vitest and `cargo test` | Logic: parsers, stores, state machines, Rust algorithms | In CI |
 | Playwright e2e | A behaviour a user sees changing: each operation, playback, sharing, the debugger's every-step and GDB comparisons, CRUMBS | In CI, with the rewrite's spec (0a to 0g) and its recordings of every visualiser step |
 | Screenshot baselines | A drawing or layout changing: a node in the wrong place, a colour that ignores the theme | Not started |
-| Bombadil | Sequences nobody scripted: a second operation mid-run, odd input, theme switches during playback. It checks rules that hold on every state, such as "no `NaN` coordinates" or "an AVL tree stays balanced" | Checkpoint 0 on `bombadil` |
+| Bombadil | Sequences nobody scripted, such as a second operation mid-run or a theme change during playback | Visualisers and debugger covered on `bombadil`. CRUMBS checks in progress |
 | Other browsers and staging | Firefox and Safari differences, and a broken deploy | Not started |
 
 Playwright stays the spec for exact behaviour. Bombadil doesn't replace it.
@@ -128,10 +127,9 @@ Steps:
 
 1. **The rewrite's spec steps** 0a to 0g are merged (#177) and protect
    `dev`.
-2. **Bombadil checkpoint 1**, the visualisers. Its roadmap lists five topics.
-   Add the heap, which merged after it was written. Playwright covers
-   the graph editor. Add graph properties after the current
-   Bombadil work is complete.
+2. **Graph recordings.** The `bombadil` branch includes heap (#189) and
+   graph (#190) properties. Use [Playwright recordings](graphs.md#before-changing-the-editor)
+   for exact playback. Extend the properties when graph modes change.
 3. **Screenshot baselines.** Playwright's `toHaveScreenshot` on settled
    states (never mid-animation) for each topic, in both themes, on desktop
    and phone. Run them in Docker so fonts render the same everywhere, with
@@ -143,10 +141,11 @@ Steps:
    stays hidden until launch, then check that today's puzzle loads.
 6. **A bundle size limit** in CI. A first visit to the debugger downloads
    about 27 MB of compiler.
-7. **Bombadil checkpoints 2 and 3** (debugger, then CRUMBS), after the
-   debugger tips have deleted the tour.
+7. **Bombadil.** Debugger checks through #206 are on the parent branch.
+   Continue the CRUMBS checks there independently of the game launch.
 
-`bombadil-roadmap.md` on the `bombadil` branch has Bombadil's own plan.
+See the [Bombadil roadmap](https://github.com/gyoumi/structs.sh/blob/bombadil/docs/bombadil-roadmap.md)
+for the detailed plan.
 
 ## Debugger tips
 

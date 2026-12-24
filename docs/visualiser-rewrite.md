@@ -15,8 +15,9 @@ for the compiler and debugger implementation.
 - **On `structs-compiler`** the BST page runs `bst.c` and the debugger
   draws binary trees. Linked lists are next. We will assess the remaining
   topics separately as we learn what the compiler can express.
-- **Paused** since the BST decision on 23 December 2026 are the
-  [earlier Rust ports and engine switch](https://github.com/gyoumi/structs.sh/blob/318abbbc3ee1e7d415fa276bc377d850a4aca0db/docs/visualiser-rewrite.md#checkpoints).
+- **Paused.** The BST decision on 23 December 2026 supersedes the Rust
+  BST port. Set aside the [other proposed Rust ports and engine switch](https://github.com/gyoumi/structs.sh/blob/318abbbc3ee1e7d415fa276bc377d850a4aca0db/docs/visualiser-rewrite.md#checkpoints)
+  while we evaluate compiled C.
   Neither the shared Rust crate nor graph traversals block the list work.
 
 ## What gets deleted, and what stays

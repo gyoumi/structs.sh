@@ -90,8 +90,9 @@ The fork ported the editor before upstream merged
 - [PR #170](https://github.com/gyoumi/structs.sh/pull/170) fast-forwarded
   the fork's `dev` to `e55099ad`, including #871 through `0f933fa0`.
 - The final upstream change `58298982` rejects unsafe vertex numbers and
-  fixes deletion with gaps in the labels. Keep the fork's validation on
-  all vertex fields and its adjacency map deletion loop. Test both cases.
+  corrects the displayed deletion code for gaps in the labels.
+  Keep the fork's validation on all vertex fields and its adjacency map
+  deletion loop. Test both cases.
 - Merge the latest upstream `dev` into a separate integration branch from
   the fork's `dev`. Resolve conflicts against the port and review the
   resulting tree. Preserve the merge commit when landing it on the fork.
@@ -100,10 +101,10 @@ The fork ported the editor before upstream merged
   confirm both the original import and final PR head are ancestors.
 
   ```sh
-  git fetch origin dev
-  git merge-base --is-ancestor 1c77947d origin/dev
-  git fetch https://github.com/devsoc-unsw/structs.sh.git refs/pull/871/head
-  git merge-base --is-ancestor FETCH_HEAD origin/dev
+  git fetch origin dev || exit 1
+  git merge-base --is-ancestor 1c77947d origin/dev || exit 1
+  git fetch https://github.com/devsoc-unsw/structs.sh.git refs/pull/871/head || exit 1
+  git merge-base --is-ancestor FETCH_HEAD origin/dev || exit 1
   ```
 
 #### 1b. Security updates

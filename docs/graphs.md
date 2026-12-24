@@ -85,8 +85,9 @@ The editor passed all 11 checks on the original integration PR.
 
 #### 1a. Merge and register
 
-- Merge `upstream/graphs-master` into `graphs`. A trial merge of `0f933fa0`
-  with the fork's `dev` (`4f7489ff`) found six conflicts in `.gitignore`,
+- The fork imported `graphs-master` at `0f933fa0`. Reconcile the final
+  upstream change through [move step 1a](move-to-upstream.md#1a-graphs).
+  A trial merge with the fork's `dev` (`4f7489ff`) found six conflicts in `.gitignore`,
   `TopicCard.tsx` (deleted on `dev`), `GraphicalDataStructureFactory.ts`,
   `typedefs.ts`, and the linked list's `LinkedListAnimationProducer.ts` and
   `util/constants.ts`.
@@ -256,7 +257,9 @@ to capture the four editing operations on the existing page first.
 Record positions, edge endpoints, emphasis, narration and the highlighted
 C line at each step. Check rewind, scrubbing and sharing during a paused
 deletion. Sample motion to catch an edge detaching from a moving vertex.
-Keep graph properties for Bombadil until the current property work finishes.
+The [Bombadil checks](https://github.com/gyoumi/structs.sh/blob/156145f5/bombadil/visualiser/graphProperties.ts)
+on the `bombadil` branch cover random edits and settled drawings. The
+recordings pin the exact sequence for a known input.
 
 ### 4. Weights and direction
 
@@ -330,9 +333,11 @@ scores, as the launch templates do.
 
 ## Follow-ups
 
-- After the current Bombadil work is complete, add graph properties.
-  Once a run settles, every drawn edge joins two drawn vertices, the
-  vertex count matches the model and every coordinate is finite.
+- After the current Bombadil work, extend the properties from
+  [#190](https://github.com/gyoumi/structs.sh/pull/190) for weights and
+  direction. The existing 190-edge limit assumes an undirected graph
+  with 20 vertices. Check ordered pairs and arrow direction separately
+  for directed graphs, and preserve weights across a share round trip.
 - Revisit adjacency lists and matrices alongside BFS, DFS and Dijkstra.
   A student could follow the neighbours each algorithm considers and
   see how weights change the representation.
