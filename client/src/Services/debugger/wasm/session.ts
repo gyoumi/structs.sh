@@ -207,7 +207,11 @@ export const openSession = (
       throw new Error(`The start function ${name} doesn't return the root.`);
     }
     if (root === 0) throw new Error(`The start function ${name} returned NULL.`);
-    return unsigned(root);
+    const address = unsigned(root);
+    if (live.allocations.allocationOf(address)?.start !== address) {
+      throw new Error(`The start function ${name} didn't return memory it allocated.`);
+    }
+    return address;
   };
 
   if (visual.start !== null) live.root = startRoot(visual.start);

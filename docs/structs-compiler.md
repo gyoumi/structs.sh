@@ -1172,6 +1172,14 @@ Errors name their line, as for the other annotations: a missing, repeated or unk
 the source doesn't define, and a second `root` argument in one `op`. An argument of any other type
 is still an error, which now says that `int` and `root` are supported.
 
+For a `tree` too:
+
+- The struct needs a name, as in `struct node { ... }`. A typedef of one without a name is an error.
+- Clang leaves a typedef out of the debug data when no variable, parameter or field uses it, so the
+  instrumenter can't find it. The error says to name the struct instead.
+- Only spaces and tabs separate an annotation's words. Any other space character is an error that
+  gives its code, such as `U+00A0`.
+
 **In a session** (`openSession`):
 
 - `compileSession` exports the `start` function too.
@@ -1181,8 +1189,8 @@ is still an error, which now says that `int` and `root` are supported.
 - Without `start`, nothing changes: the structure starts empty, and an operation that returns a
   value returns the new root.
 - `openSession` fails, naming the function, if `start` isn't exported, takes any parameters,
-  doesn't return anything, returns NULL, or doesn't return at all (it crashes, reads input, calls
-  `exit` or hits a limit). An operation is still checked for the number of parameters it takes.
+  doesn't return anything, returns NULL or anything else that isn't the start of memory it allocated,
+  or doesn't return at all (it crashes, reads input, calls `exit` or hits a limit). An operation is still checked for the number of parameters it takes.
 - The memory `start` allocates is on the session's heap like any other, so `root()` is the key of
   the `struct list` in every step's `heap`, also when the list has no nodes. Its `head` is the
   first node.
@@ -1210,7 +1218,7 @@ is still an error, which now says that `int` and `root` are supported.
 
   | Index | `insert` | `delete` |
   |---|---|---|
-  | Below 0 | Puts the node after the first one, or makes it the only one in an empty list | Deletes the first node, or crashes on an empty list |
+  | Below 0 | Puts the node after the first one, or makes it the only one in an empty list. The lowest `int` is undefined in C, as `index - 1` overflows | Deletes the first node, or crashes on an empty list |
   | Past the end | Puts the node at the end | Reads through NULL, so the call ends in `crashed` and the list doesn't change |
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
@@ -1286,6 +1294,9 @@ What 5c and 5d have to settle:
 
 - CRUMBS runs its own operations on `GraphicalLinkedList` (`runOperations`). It stays on the
   TypeScript, as CRUMBS is on hold.
+- **Very long lists.** Walking a list of several hundred nodes can reach the recording's size limit:
+  deleting the last of 800 does. The call then ends in `sizeLimit` and changes nothing. Today's page
+  plays it, so 5d needs an answer, and a shared link has no limit on its length.
 
 What 5e has to settle:
 

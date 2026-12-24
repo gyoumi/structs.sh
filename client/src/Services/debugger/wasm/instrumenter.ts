@@ -89,7 +89,7 @@ export const compileAndInstrument = async (
 ): Promise<CompileResult> => instrumentCompiled(await compileC(fileName, source), source);
 
 // The instrumenter checks the annotations properly; this only finds the names.
-const SESSION_FUNCTION = /^[ \t]*\/\/@structs[ \t]+(?:op|start)[ \t]*\([ \t]*([A-Za-z_]\w*)/gm;
+const SESSION_FUNCTION = /^\s*\/\/@structs[ \t]+(?:op|start)[ \t]*\([ \t]*([A-Za-z_]\w*)/gm;
 
 /**
  * Compiles annotated C without a main to instrumented wasm for openSession:

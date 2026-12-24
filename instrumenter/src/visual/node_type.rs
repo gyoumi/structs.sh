@@ -16,13 +16,23 @@ pub(super) fn check(
             let tagged = format!("struct {written}");
             if types.iter().any(|ty| ty.name() == tagged) {
                 format!("the program has no type `{written}`; did you mean `{tagged}`?")
-            } else {
+            } else if written.starts_with("struct ") {
                 format!("the program has no struct `{written}`")
+            } else {
+                format!(
+                    "the program has no struct `{written}`; if it's a typedef that no variable \
+                     uses, name its struct instead, as in `struct node`"
+                )
             }
         })?;
     let Type::Struct { name, fields, .. } = resolve(types, named) else {
         return Err(format!("`{written}` is not a struct"));
     };
+    if name.contains('{') {
+        return Err(format!(
+            "the struct behind `{written}` has no name; write it as `struct node {{ ... }}`"
+        ));
+    }
     for (part, field) in parts {
         if !fields.iter().any(|f| f.name == *field) {
             return Err(format!(

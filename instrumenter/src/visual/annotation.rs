@@ -81,7 +81,7 @@ fn tokenize(text: &str) -> Result<Vec<Token>, String> {
     let mut tokens = Vec::new();
     let mut chars = text.char_indices().peekable();
     while let Some((start, c)) = chars.next() {
-        if c.is_whitespace() {
+        if c == ' ' || c == '\t' {
             continue;
         }
         if c == '"' {
@@ -108,10 +108,18 @@ fn tokenize(text: &str) -> Result<Vec<Token>, String> {
         } else if "(),:*".contains(c) {
             tokens.push(Token::Punct(c));
         } else {
-            return Err(format!("unexpected `{c}`"));
+            return Err(unexpected(c));
         }
     }
     Ok(tokens)
+}
+
+fn unexpected(c: char) -> String {
+    if c.is_whitespace() || c.is_control() {
+        format!("unexpected space character U+{:04X}", u32::from(c))
+    } else {
+        format!("unexpected `{c}`")
+    }
 }
 
 struct Parser {
