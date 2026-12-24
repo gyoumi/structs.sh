@@ -1275,14 +1275,15 @@ step. A run that didn't return gives no steps.
   user gave, in order, as the C function got them (32-bit ints). The variables of the first step can't
   give them, since those of an inner block come before the parameters, as in
   `for (struct node *curr = ...; ...)`.
-- **A line's text** has no comments, also when a `/* ... */` started on an earlier line, and nothing of
-  what its strings say. This is `codeLines` in `runCalls.ts`, so trees' steps read it too.
+- **A line's text** has no comments, also when a `/* ... */` started on an earlier line or a `//` one
+  goes on after a backslash at the end of its line, and nothing of what its strings say. This is `codeLines` in `runCalls.ts`, so trees' steps read it too.
 
 What is drawn starts as the list before, all plain, with no pointers. Tones and pointers stay until
 the last step. **A stop gives a step when its line does one of these to the drawing:**
 
-1. **Creates a node** that is in the list after. It is `lit`, at the place it has there: on the row if
-   that's the last place, otherwise `below`. It has the value it has in the list after from the start,
+1. **Creates a node** that is in the list after, or links in one that already existed, such as another
+   list's first node. It is `lit`, at the place it has there: on the row if that's the last place,
+   otherwise `below`. If nodes that are still drawn go past that place on the row, it comes after them. It has the value it has in the list after from the start,
    so a value set on a later line (`n->value = value;`) doesn't show the memory's old one first.
 2. **Points a variable at a node** that was in the list before. The variable's pointer is drawn at
    that node's place.
@@ -1300,7 +1301,8 @@ the last step. **A stop gives a step when its line does one of these to the draw
 
 A line that does several gives one step. A line that does none gives no step, and doesn't move the
 latest step's line. Nor does one that only does them to nodes that aren't drawn, such as those of
-another list that the root also points to. In a tree's steps it can, but here the page never moves it.
+another list that the root also points to. Comparing the same node again on another line does give a
+step, though only the highlighted line changes. In a tree's steps it can, but here the page never moves it.
 
 **The last step** draws the list after, on the row, all plain, with no pointers. Its line is the run's
 last stop if that is a `return`, with or without a value, or else the latest step's line. If there is
@@ -1308,7 +1310,7 @@ neither, the run gives no steps.
 
 **Limits for now**, as for trees: C that doesn't keep to these gets missing or wrong steps, not an
 error. Values are numbers. The operation loops and doesn't recurse. The list has an end. A line frees
-a node only once nothing in the list points at it. At most one node is created, and a node that was
+a node only once nothing in the list points at it. The list gains at most one node, and a node that was
 in the list before keeps its value. A node that leaves the list is freed. A variable's pointer
 starts at the first node and moves on by one node at a time.
 
@@ -1346,7 +1348,7 @@ repeat. Each step is compared with the one before it, and all its changes play t
 | A node is new | `addNodeAt` |
 | A pointer appears / moves on by one | `initialisePointer` / `movePointerToNext` |
 | A node turns blue / red | `highlightRightNode` / `highlightNotRightNode` |
-| `head` appears / goes / points straight at a node / curves over | `initialiseHead` / `setHeadToNull` / `pointHeadToPrependedNode` / `pointHeadToNext`. If it appears pointing anywhere but at the first place on the row, the matching one of the last two plays with `initialiseHead` |
+| `head` appears / goes / points straight at a node / curves over | `initialiseHead` / `setHeadToNull` / `pointHeadToPrependedNode` / `pointHeadToNext`. If it appears pointing somewhere other than where it last pointed, the matching one of the last two plays with `initialiseHead` |
 | An arrow appears, from a node on the row / below | `linkLastToNew` / `insertedNodePointToNext`. `linkLastToNew` takes the page's own arc as an option, for an arrow that appears curved |
 | An arrow points straight at a node / curves over / goes | `pointToInsertedNode` / `morphNextPointerToArc` / `setNextToNull` |
 | A node is gone | `deleteNode` |
