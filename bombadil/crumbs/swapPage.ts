@@ -8,7 +8,7 @@
 import { isShown } from '../shared/opacity.ts';
 import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
 import { CRUMBS_PATH, slotOf, textOf } from './crumbsPage.ts';
-import type { Box, Drawing, Readout, SeenPlay, SeenSlot, Shown } from './swapChecks.ts';
+import { inReadingOrder, type Box, type Drawing, type Readout, type SeenPlay, type SeenSlot, type Shown } from './swapChecks.ts';
 
 /** What the live line reads as when there is no `<p aria-live="polite">` right after the slots. */
 const NO_LIVE_LINE = '(no live line after the slots)';
@@ -26,9 +26,8 @@ function drawingOf(doc: Document, svg: SVGSVGElement, win: Window): Drawing {
     .map((text) => {
       const box = text.getBoundingClientRect();
       return { label: textOf(text), x: box.left + box.width / 2, y: box.top + box.height / 2 };
-    })
-    .sort((a, b) => a.x - b.x || a.y - b.y);
-  return { id: svg.id, labels: texts.map((text) => text.label) };
+    });
+  return { id: svg.id, labels: inReadingOrder(texts).map((text) => text.label) };
 }
 
 /** Whether each text in `el` takes up room (not at font-size 0) and is not off the page: past a side of the window, or above the page's top. */

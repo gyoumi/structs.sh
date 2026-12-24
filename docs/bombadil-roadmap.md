@@ -657,8 +657,8 @@ cookies and `Server-Timing` included.
 - **3a. The fixture API and the core game, in eight steps.** 3a.1 never clicks
   Run, a slot, About or the theme, 3a.2 only the slots, 3a.3 only the
   slots, Run, Skip and the Speed menu, 3a.4 only the slots, Run, Skip and
-  Share, and 3a.5 only the slots, Run, Skip, the playback toolbar and the
-  Speed menu. What was planned as one step around a running game (the
+  Share, 3a.5 only the slots, Run, Skip, the playback toolbar and the
+  Speed menu, and 3a.6 those and the theme toggle, About and Go back. What was planned as one step around a running game (the
   toolbar, the theme, About, the keyboard and the phone) is split into 3a.5
   to 3a.8.
   - **3a.1. The crumbs fixture API and loading today's crumb.** (Done in #208.)
@@ -1002,9 +1002,98 @@ cookies and `Server-Timing` included.
       (3c).
     - Run it as a fifth `bombadil-crumbs` matrix entry (`crumbs-playback`), for
       90s, as most controls from most places need several games in one run.
-  - **3a.6. The theme and About.** A theme switch in the middle of a run
-    keeps its tries, scores and place on the toolbar, and `AboutCrumbs` opens
-    and closes without losing the run's state.
+  - **3a.6. The theme and About.**
+    - The spec builds on 3a.5's: it uses `playCell` and all of
+      `playProperties.ts` as they are, so tries, scores, slots, the place on
+      the toolbar, pace and stages are checked across every theme switch and
+      use of About. New are one extractor for the header, its pure modules,
+      four properties and the generator's asides.
+    - `themeWatch.ts` (pure) follows the theme: unknown until the page shows
+      one (with nothing saved it is the system's, so it is never assumed), then
+      known, and chosen once a click saved it; a click turns it over.
+      `themeDifference` checks the page's `data-theme`, the toggle's
+      `aria-pressed` and icon (sun or moon), what is saved
+      (`structs-color-scheme`), that the switch is over
+      (`data-theme-switching`), the colours of the page, its heading, each
+      stage and the About tooltip with its plain and bold text, written out by
+      hand for both themes (the light background of `/` is its own), and that
+      no shown shape keeps a fill or stroke only the other theme has
+      (`staleColours`).
+    - `recolour.ts` (pure): while the stages rest in one place (the toolbar
+      paused or at the end, or the board before a run) for 300ms with nothing
+      done, their shapes are kept; a theme click there is compared once the
+      redraw has stood still 300ms and the page shows its theme: the same
+      shapes in the same order and places (1px), the same opacities (0.02) and
+      line widths, `none`, transparent and black unchanged, and each colour of
+      the table turned into its pair of the other theme (3 per channel); a
+      colour on its way between two in the middle of a step must change too.
+      Until they are fixed, a number in the drawing before a run may move 2.5px
+      down (B55), and a whole stage may zoom by 1% at the end of a run (B56).
+      Two clicks at once compare the first look with the last, as back.
+      Anything done before the compare gives it up.
+    - `aboutWatch.ts` (pure) follows About: away, closed, hovering (the pointer
+      came to rest on the button without a press there) or open, by a click or
+      by the pointer. A press on the button opens it, keeps one opened by the
+      pointer open, and closes one opened by a click; a press anywhere else
+      closes it; nothing else does, not a run or its end. `aboutDifference`
+      checks its two paragraphs, the bold letters that spell CRUMBS,
+      `aria-describedby`, and that it is below the button inside the window.
+    - `headerExtractor.ts` (with `headerPage.ts`) is a cell of its own, as a
+      cell may not read another's. It tells a click on the toggle or About, and
+      a drag from an empty place released on About, by where it landed in the
+      state before. The theme watch lives in sessionStorage under a key of
+      ours, so it outlasts a reload as the page's theme does; the client's key
+      is only read to check it. It tells the moment of the game from the page
+      the same way, so the trace's words say where each aside came.
+    - The generator (`headerActions.ts`, `headerPlan.ts`, pure) plays the game
+      as 3a.5 does: `playActions.ts` gives its body as `playStep`, which takes
+      an aside asked each state before the game acts, also while the toolbar
+      waits for a Next step with one stage; without one 3a.5 behaves as before.
+      It turns aside about one state in four, at least 0.5s apart: a theme
+      click, two in consecutive states, a click on About, or the pointer
+      brought to rest on About. It owes each in every moment (before a run,
+      with a slot picked, playing, during a Next step with one stage, where
+      only the theme is used, paused, at the end, replaying and once over),
+      theme clicks with one stage and with two, one single switch compared,
+      with one stage and with two, in every moment where the stages rest and
+      draw something (two clicks at once end in the same theme, so they hide a
+      stage never redrawn), and a click back once a switch was compared; what
+      is owed weighs most. A theme click where the stages may rest waits until
+      they have rested 300ms, so it is compared. Just before and with a slot
+      picked, moments of a state or two, it waits up to 3s while they owe an
+      aside. While asking for the next crumb it now and then leaves by Go back
+      and switches the theme on `/` before coming back. It never turns aside
+      while the Speed list is open; an open About is left open, so the next
+      press closes it. It only waits while a check is open, a switch is being
+      compared or the header cannot be clicked.
+    - The drag that brings the pointer to About selects the text it crosses.
+      On Linux the next press on selected text starts a native drag, and the
+      page gets no pointer events, so About did not open and CI failed; macOS
+      only does so after a short hold. The generator now drops a selection in
+      the next state (`dropSelection`), before anything else.
+    - `swapPage.ts` now reads texts less than 1px apart across as one column,
+      top to bottom (`inReadingOrder`): two numbers mid-step in one column
+      could come in either order after a redraw, which failed
+      `samePlaceSameView` once.
+    - Found on the way: B55 (the first drawing is centred before the web font
+      has come) and B56 (a switch at the end may zoom the drawing by a hair).
+    - Properties (`headerProperties.ts`): all of 3a.5's; within 1s of each
+      toggle click, arrival and leaving the page shows the theme its watch
+      says, on `/crumbs` and on `/` (`themeMatches`); a switch at rest changes
+      colours and nothing else (`themeOnlyRecolours`); within 1s of each change
+      of its watch About shows what it must, and so whenever nothing happens
+      (`aboutMatches`); within 4s the toggle and About can always be clicked on
+      `/crumbs` (`headerReachable`).
+    - Not covered: the keyboard, Escape and focus (3a.7); the phone and touch
+      (3a.8); the theme while the Speed list is open; the stage's pan and zoom;
+      colours in the middle of a step (only stale ones are seen); the colours
+      of the cards, slots, chips and toolbar, and the Step card's swatches;
+      saved tries that a switch removes (3c, with reloads); a bug at one
+      crumb's second stage, before a run and in one direction only, may slip
+      through a run; index drift and other tabs (3c).
+    - Run it as a sixth `bombadil-crumbs` matrix entry (`crumbs-header`), for
+      90s, as every moment of the game with both kinds of stages needs several
+      games in one run.
   - **3a.7. The keyboard.** Swaps, Run, Skip and the toolbar by keyboard do
     what their clicks do, and focus goes where it must.
   - **3a.8. The phone.** The phone layout holds: every control can be reached
