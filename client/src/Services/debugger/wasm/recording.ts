@@ -8,7 +8,14 @@ import {
   TIME_LIMIT_MS,
 } from './recorder';
 import { runWasi } from './run';
-import { readDebugSection, structDeclarations, TypeDeclaration } from './debugSection';
+import {
+  type DebugSection,
+  readDebugSection,
+  structDeclarations,
+  TypeDeclaration,
+} from './debugSection';
+import { readVisualSection, type VisualTree } from './visualSection';
+import { treeOptions } from '../../compiler/findTrees';
 
 export type { HeapEntry } from './heap';
 export type { TypeDeclaration } from './debugSection';
@@ -21,6 +28,14 @@ export type Recording = {
   outputBeforeFirstStep: string;
   end: RunEnd;
   types: TypeDeclaration[];
+};
+
+const declareTypes = (debug: DebugSection, annotated: VisualTree | null): TypeDeclaration[] => {
+  const trees = treeOptions(debug, annotated);
+  return structDeclarations(debug).map((type) => {
+    const tree = trees.get(type.typeName);
+    return tree === undefined ? type : { ...type, tree };
+  });
 };
 
 /**
@@ -43,7 +58,8 @@ export const recordRun = async (
     input?: { text: string; eof: boolean };
   } = {}
 ): Promise<Recording> => {
-  const debug = readDebugSection(await WebAssembly.compile(wasm));
+  const module = await WebAssembly.compile(wasm);
+  const debug = readDebugSection(module);
   const recorder = createRecorder(debug, createAllocations(), {
     statementLimit,
     timeLimitMs,
@@ -65,6 +81,6 @@ export const recordRun = async (
     steps: recorder.steps,
     outputBeforeFirstStep: recorder.outputBeforeFirstStep(),
     end,
-    types: structDeclarations(debug),
+    types: declareTypes(debug, readVisualSection(module)?.tree ?? null),
   };
 };

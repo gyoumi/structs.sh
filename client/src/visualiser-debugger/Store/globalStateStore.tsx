@@ -5,6 +5,7 @@ import { Parser } from '../Component/Visualizer/Parser/parser';
 import { parserFactory } from '../Component/Visualizer/Parser/parserFactory';
 import { VisualizerComponent } from '../Component/Visualizer/Visulizer/visualizer';
 import { visualizerFactory } from '../Component/Visualizer/Visulizer/visualizerFactory';
+import { defaultAnnotation } from '../Component/Configuration/structRoles';
 import { DataStructureAnnotation, StackAnnotation, UserAnnotation } from '../Types/annotationType';
 import { ProgramState, INITIAL_PROGRAM_STATE } from '../Types/programState';
 import { VisualizerType } from '../Types/visualizerType';
@@ -65,6 +66,7 @@ type GlobalStoreActions = {
   updateUserAnnotation: (annotation: UserAnnotation) => void;
   updateStackAnnotation: (annotation: StackAnnotation) => void;
   updateTypeAnnotation: (annotation: DataStructureAnnotation) => void;
+  removeTypeAnnotation: (typeName: string) => void;
   addTypeDeclaration: (type: TypeDeclaration) => void;
   setLatestProgramState: (programState: ProgramState) => void;
   clearTypeDeclarations: () => void;
@@ -157,14 +159,44 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
           'updateTypeAnnotation'
         );
       },
-      addTypeDeclaration: (type: TypeDeclaration) => {
+      removeTypeAnnotation: (typeName) => {
         set(
-          (state) => ({
-            visualizer: {
-              ...state.visualizer,
-              typeDeclarations: [...state.visualizer.typeDeclarations, type],
-            },
-          }),
+          (state) => {
+            const typeAnnotation = { ...state.visualizer.userAnnotation.typeAnnotation };
+            delete typeAnnotation[typeName];
+            return {
+              visualizer: {
+                ...state.visualizer,
+                userAnnotation: { ...state.visualizer.userAnnotation, typeAnnotation },
+              },
+            };
+          },
+          false,
+          'removeTypeAnnotation'
+        );
+      },
+      addTypeDeclaration: (type: TypeDeclaration) => {
+        const annotation = defaultAnnotation(type);
+        set(
+          (state) => {
+            const { userAnnotation, typeDeclarations } = state.visualizer;
+            return {
+              visualizer: {
+                ...state.visualizer,
+                typeDeclarations: [...typeDeclarations, type],
+                userAnnotation:
+                  annotation === null
+                    ? userAnnotation
+                    : {
+                        ...userAnnotation,
+                        typeAnnotation: {
+                          ...userAnnotation.typeAnnotation,
+                          [annotation.typeName]: annotation,
+                        },
+                      },
+              },
+            };
+          },
           false,
           'addTypeDeclaration'
         );

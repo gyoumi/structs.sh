@@ -1,8 +1,10 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { Drawing, nodeValues, type DrawnStep, type PointerLabel } from './drawing';
+import { ConfigurePanel } from './configure-panel';
+import { Drawing, nodeValues, type DrawnStep, type DrawnTree, type PointerLabel, type TreeColours } from './drawing';
 
-export type { DrawnStep, PointerLabel } from './drawing';
+export type { Role } from './configure-panel';
+export type { DrawnStep, DrawnTree, PointerLabel, TreeColours } from './drawing';
 
 /** What the page has shown of the compiler's download so far. */
 type CompilerDownload = { stage: 'unseen' | 'downloading' | 'finished'; lastStatus: string };
@@ -80,6 +82,11 @@ export class DebuggerPage {
 
   get visualiser(): Locator {
     return this.page.locator('.Onboarding-visualiserBox');
+  }
+
+  /** The Configure panel's roles and fields, by row. */
+  get configure(): ConfigurePanel {
+    return new ConfigurePanel(this.page, this.configurePanel);
   }
 
   // ----------------------------------------------------------------- actions
@@ -351,8 +358,8 @@ export class DebuggerPage {
   }
 
   /**
-   * The labels that are node values: a number, or "??" for a node whose value
-   * isn't set yet. The others are pointer names ("list", "head, n").
+   * The labels that are node values: a number, "??" for a node whose value
+   * isn't set yet, or a char ('a'). The others are pointer names ("list", "head, n").
    */
   static nodeValues(labels: string[]): string[] {
     return nodeValues(labels);
@@ -361,6 +368,33 @@ export class DebuggerPage {
   /** The pointer names drawn once the drawing has stopped moving, each with the node it points at (see Drawing). */
   async settledPointerLabels(stableMs = 500, timeoutMs = 10_000): Promise<PointerLabel[]> {
     return this.drawing.settledPointerLabels(stableMs, timeoutMs);
+  }
+
+  /** The tree's nodes, edges and names once the drawing has stopped moving (see Drawing). */
+  async settledTree(): Promise<DrawnTree> {
+    return this.drawing.settledTree();
+  }
+
+  /** The list's nodes with their centres on screen, once settled (see Drawing). */
+  async settledListNodes(): Promise<{ label: string; x: number; y: number }[]> {
+    return this.drawing.settledListNodes();
+  }
+
+  /** The colours the tree is drawn in now, as #RRGGBB (see Drawing). */
+  async treeColours(): Promise<TreeColours> {
+    return this.drawing.treeColours();
+  }
+
+  /** The font families of the tree's texts, and whether each is loaded (see Drawing). */
+  async treeFonts(): Promise<{ family: string; loaded: boolean }[]> {
+    return this.drawing.treeFonts();
+  }
+
+  /** Turns the debugger's dark mode on or off with its button in the bar at the top. */
+  async setDarkMode(on: boolean): Promise<void> {
+    const toggle = this.page.getByRole('button', { name: on ? 'Turn On Dark Mode' : 'Turn off Dark Mode' });
+    if (await toggle.isVisible()) await toggle.click();
+    await expect(this.page.getByRole('button', { name: on ? 'Turn off Dark Mode' : 'Turn On Dark Mode' })).toBeVisible();
   }
 
   /**

@@ -9,7 +9,7 @@ const INNER_LABEL_WIDTH = nodeDiameter - 10;
 const CHAR_WIDTH_RATIO = 0.65;
 
 /** Scales tree-node labels above two characters so any signed 32-bit key fits inside the 50px node circle. */
-export const treeNodeFontSize = (value: number): string => {
+export const treeNodeFontSize = (value: number | string): string => {
   const chars = String(value).length;
   if (chars <= 2) return textStyle['font-size'];
   return String(
@@ -24,14 +24,17 @@ export interface NodeDrawing {
   y: number;
 }
 
-interface SVGData {
-  nodeTarget: Circle;
-  textTarget: Text;
+interface EdgeTargets {
   leftLineTarget: Line;
   rightLineTarget: Line;
   leftArrowTarget: Marker;
   rightArrowTarget: Marker;
 }
+
+type SVGData = Pick<NodeDrawing, 'nodeTarget' | 'textTarget'> & EdgeTargets;
+
+/** A tree node's shapes and place, for a drawing that keeps its own links. */
+export type TreeNodeDrawing = NodeDrawing & EdgeTargets;
 
 export interface GenericGraphicalTreeNodeData {
   svgData: SVGData;
@@ -134,7 +137,7 @@ export default class GenericGraphicalTreeNode {
     ];
   }
 
-  public static vertex(input: number): NodeDrawing {
+  public static vertex(input: number | string): NodeDrawing {
     const canvas = SVG(getCanvasTarget().canvas) as Svg;
     const nodeTarget = canvas.circle(nodeDiameter).attr(nodeStyle);
     const textTarget = canvas
@@ -145,6 +148,12 @@ export default class GenericGraphicalTreeNode {
   }
 
   protected static createData(input: number) {
+    const { x, y, ...svgData } = this.drawing(input);
+    return { svgData, value: input, x, y };
+  }
+
+  /** A hidden node with its two edges, labelled `label`. */
+  public static drawing(label: number | string): TreeNodeDrawing {
     const canvas = SVG(getCanvasTarget().canvas) as Svg;
     const leftArrowTarget = canvas
       .marker(markerLength, markerLength, (add: Marker) => {
@@ -160,19 +169,12 @@ export default class GenericGraphicalTreeNode {
     leftLineTarget.marker('end', leftArrowTarget);
     const rightLineTarget = canvas.line().attr(lineStyle);
     rightLineTarget.marker('end', rightArrowTarget);
-    const { nodeTarget, textTarget } = this.vertex(input);
     return {
-      svgData: {
-        nodeTarget,
-        textTarget,
-        leftLineTarget,
-        rightLineTarget,
-        leftArrowTarget,
-        rightArrowTarget,
-      },
-      value: input,
-      x: 0,
-      y: 0,
+      ...this.vertex(label),
+      leftLineTarget,
+      rightLineTarget,
+      leftArrowTarget,
+      rightArrowTarget,
     };
   }
 }

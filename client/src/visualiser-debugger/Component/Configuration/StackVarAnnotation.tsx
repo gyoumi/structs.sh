@@ -1,14 +1,15 @@
-import React, { useState } from 'react';
+import React from 'react';
 import styles from '@/styles/Configuration.module.css';
-import { ChevronDownIcon } from '@radix-ui/react-icons';
 import SyntaxHighlighter from 'react-syntax-highlighter';
 import { github, dark } from 'react-syntax-highlighter/dist/esm/styles/hljs';
 import { MotionCollapse } from './MotionCollapse';
+import { RoleMenu } from './RoleMenu';
 import './typeAnnotation.css';
-import { StackVariableRole, isStackVariableLabelled } from '../../Types/annotationType';
-import { MemoryValue, isPointerType } from '../../Types/programState';
+import { StackVariableRole, isPointer, isStackVariableLabelled } from '../../Types/annotationType';
+import { MemoryValue } from '../../Types/programState';
 import { useGlobalStore } from '../../Store/globalStateStore';
 import { useTheme } from '../../Contexts/ThemeContexts';
+import { pointerRole } from './structRoles';
 
 export type StackVariableAnnotationProp = {
   name: string;
@@ -19,14 +20,13 @@ export const StackVarAnnotation: React.FC<StackVariableAnnotationProp> = ({
   name,
   memoryValue,
 }: StackVariableAnnotationProp) => {
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const stackAnnotation = useGlobalStore(
-    (state) => state.visualizer.userAnnotation.stackAnnotation
-  );
+  const userAnnotation = useGlobalStore((state) => state.visualizer.userAnnotation);
+  const heap = useGlobalStore((state) => state.latestProgramState.heap);
   const updateStackAnnotation = useGlobalStore((state) => state.updateStackAnnotation);
   const { darkMode } = useTheme();
-  const selectedRole = isStackVariableLabelled(stackAnnotation, name, memoryValue.typeName)
-    ? StackVariableRole.LinkedListPointer
+  const labelledRole = pointerRole(memoryValue, heap, userAnnotation);
+  const selectedRole = isStackVariableLabelled(userAnnotation.stackAnnotation, name, memoryValue)
+    ? labelledRole
     : StackVariableRole.Empty;
 
   return (
@@ -44,79 +44,29 @@ export const StackVarAnnotation: React.FC<StackVariableAnnotationProp> = ({
           </span>
         </div>
 
-        <div style={{ fontSize: '0.8rem' }}>
-          <button
-            type="button"
-            style={{
-              color:
-                selectedRole === StackVariableRole.Empty
-                  ? 'var(--text-secondary)'
-                  : 'var(--text-primary)',
-            }}
-            onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-          >
-            {selectedRole}
-            <ChevronDownIcon
-              fontWeight="bold"
-              style={{
-                transform: `rotate(${isDropdownOpen ? 180 : 0}deg)`,
-                transition: 'transform 0.3s',
-                marginRight: '10px',
-                scale: '1.35',
-              }}
-            />
-          </button>
-
-          <MotionCollapse isOpen={isDropdownOpen}>
-            {isDropdownOpen ? (
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                {Object.entries(StackVariableRole).map((role) => (
-                  <button
-                    key={role[0]}
-                    type="button"
-                    onClick={() => {
-                      if (role[1] === StackVariableRole.LinkedListPointer) {
-                        updateStackAnnotation({ [name]: { typeName: memoryValue.typeName } });
-                      } else {
-                        updateStackAnnotation({ [name]: null });
-                      }
-                      setIsDropdownOpen(false);
-                    }}
-                    style={{
-                      background: 'var(--bg-primary)',
-                      border: '1px solid var(--border-color)',
-                      paddingTop: '3px',
-                      paddingBottom: '3px',
-                      paddingRight: '5px',
-                      paddingLeft: '5px',
-                      marginLeft: '-5px',
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                      transition: 'background 0.2s',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = 'var(--bg-secondary)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = 'var(--bg-primary)';
-                    }}
-                  >
-                    {role[1]}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </MotionCollapse>
-        </div>
+        <RoleMenu
+          roles={[labelledRole, StackVariableRole.Empty]}
+          selected={selectedRole}
+          isMuted={selectedRole === StackVariableRole.Empty}
+          onSelect={(role) =>
+            updateStackAnnotation({
+              [name]: role === StackVariableRole.Empty ? null : { typeName: memoryValue.typeName },
+            })
+          }
+        />
       </div>
 
-      <MotionCollapse isOpen={selectedRole === StackVariableRole.LinkedListPointer}>
-        {!isPointerType(memoryValue.typeName) ? (
+      <MotionCollapse isOpen={selectedRole !== StackVariableRole.Empty}>
+        {!isPointer(memoryValue) ? (
           <div className={styles.configuratorField}>
             <span>
               <span className={styles.highlightError}>Error:</span> Local Variable is not a pointer{' '}
-              <span className={styles.highlightLinkedList}>linked list</span> annotation can be
-              made.
+              <span className={styles.highlightLinkedList}>
+                {labelledRole === StackVariableRole.BinaryTreePointer
+                  ? 'binary tree'
+                  : 'linked list'}
+              </span>{' '}
+              annotation can be made.
             </span>
           </div>
         ) : null}

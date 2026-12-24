@@ -70,7 +70,7 @@ export function buildPointerLabels(
   const pointers: PointerEntity[] = [];
 
   Object.entries(programState.variables).forEach(([name, memoryValue]) => {
-    if (!isStackVariableLabelled(stackAnnotation, name, memoryValue.typeName)) return;
+    if (!isStackVariableLabelled(stackAnnotation, name, memoryValue)) return;
 
     const target = memoryValue.value;
     if (typeof target !== 'string' || !nodesByUid.has(target as Addr)) return;
