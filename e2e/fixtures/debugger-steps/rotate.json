@@ -1,0 +1,42 @@
+{
+ "about": {
+   "program": "e2e/programs/rotate.c",
+   "client": "The production build of client/ as it is at ff4fe38e (last changed in 2da85190 (\"feat(debugger): show a real 0 as 0, not as unset (#214)\")), served by vite preview.",
+   "recorded": "2026-12-24",
+   "method": "e2e/record-debugger/debugger-steps.spec.ts (pnpm run e2e:record-debugger) opened the program in /debugger in a fresh light-theme browser, compiled it and pressed step forward until the session ended, typing the input (if any) when its line was first highlighted. After each step it read the line highlighted and the canvas once nothing moved (e2e/support/debugger-pictures.ts), and wrote what is drawn and where (e2e/support/debugger-picture.ts). It took the program twice, at 1440x900 with the page's clocks 40 times faster and at 1280x800 in real time, and the two were the same.",
+   "checked": "Checked by hand on 2026-12-24 (test sub-agent, step 5a), step by step against the C: each step's line is the next line the program runs; the nodes are the structs reachable from a variable in scope, with the values set so far (?? before a field is set); each arrow is a non-NULL next/left/right; each name sits on the node its pointer holds; list nodes sit left to right in next order and tree nodes by in-order column and depth. A right-heavy tree rotated left: 20 becomes the root, 10 its left child, 30 keeps 25 as its left child; nodes move to their new places."
+ },
+ "steps": [
+  {"line":28,"drawn":{},"places":{}},
+  {"line":13,"drawn":"as before","places":"as before"},
+  {"line":14,"drawn":{"tree":{"nodes":["??"],"arrows":[],"names":["n: ??"]}},"places":{"tree":{"??":[200,0]}}},
+  {"line":15,"drawn":{"tree":{"nodes":["30"],"arrows":[],"names":["n: 30"]}},"places":{"tree":{"30":[200,0]}}},
+  {"line":16,"drawn":"as before","places":"as before"},
+  {"line":17,"drawn":"as before","places":"as before"},
+  {"line":29,"drawn":{"tree":{"nodes":["30"],"arrows":[],"names":["root: 30"]}},"places":"as before"},
+  {"line":13,"drawn":{"tree":{"nodes":["30"],"arrows":[],"names":[]}},"places":"as before"},
+  {"line":14,"drawn":{"tree":{"nodes":["30","??"],"arrows":[],"names":["n: ??"]}},"places":{"tree":{"30":[200,0],"??":[456,0]}}},
+  {"line":15,"drawn":{"tree":{"nodes":["20","30"],"arrows":[],"names":["n: 20"]}},"places":{"tree":{"20":[456,0],"30":[200,0]}}},
+  {"line":16,"drawn":"as before","places":"as before"},
+  {"line":17,"drawn":"as before","places":"as before"},
+  {"line":30,"drawn":{"tree":{"nodes":["20","30"],"arrows":["30 -> 20 (left)"],"names":["root: 30"]}},"places":{"tree":{"20":[200,150],"30":[328,0]}}},
+  {"line":13,"drawn":{"tree":{"nodes":["20","30"],"arrows":["30 -> 20 (left)"],"names":[]}},"places":"as before"},
+  {"line":14,"drawn":{"tree":{"nodes":["20","30","??"],"arrows":["30 -> 20 (left)"],"names":["n: ??"]}},"places":{"tree":{"20":[200,150],"30":[328,0],"??":[584,0]}}},
+  {"line":15,"drawn":{"tree":{"nodes":["10","20","30"],"arrows":["30 -> 20 (left)"],"names":["n: 10"]}},"places":{"tree":{"10":[584,0],"20":[200,150],"30":[328,0]}}},
+  {"line":16,"drawn":"as before","places":"as before"},
+  {"line":17,"drawn":"as before","places":"as before"},
+  {"line":31,"drawn":{"tree":{"nodes":["10","20","30"],"arrows":["20 -> 10 (left)","30 -> 20 (left)"],"names":["root: 30"]}},"places":{"tree":{"10":[200,300],"20":[328,150],"30":[456,0]}}},
+  {"line":13,"drawn":{"tree":{"nodes":["10","20","30"],"arrows":["20 -> 10 (left)","30 -> 20 (left)"],"names":[]}},"places":"as before"},
+  {"line":14,"drawn":{"tree":{"nodes":["10","20","30","??"],"arrows":["20 -> 10 (left)","30 -> 20 (left)"],"names":["n: ??"]}},"places":{"tree":{"10":[200,300],"20":[328,150],"30":[456,0],"??":[712,0]}}},
+  {"line":15,"drawn":{"tree":{"nodes":["10","20","25","30"],"arrows":["20 -> 10 (left)","30 -> 20 (left)"],"names":["n: 25"]}},"places":{"tree":{"10":[200,300],"20":[328,150],"25":[712,0],"30":[456,0]}}},
+  {"line":16,"drawn":"as before","places":"as before"},
+  {"line":17,"drawn":"as before","places":"as before"},
+  {"line":32,"drawn":{"tree":{"nodes":["10","20","25","30"],"arrows":["20 -> 10 (left)","20 -> 25 (right)","30 -> 20 (left)"],"names":["root: 30"]}},"places":{"tree":{"10":[200,300],"20":[328,150],"25":[456,300],"30":[584,0]}}},
+  {"line":21,"drawn":{"tree":{"nodes":["10","20","25","30"],"arrows":["20 -> 10 (left)","20 -> 25 (right)","30 -> 20 (left)"],"names":["n: 30"]}},"places":"as before"},
+  {"line":22,"drawn":{"tree":{"nodes":["10","20","25","30"],"arrows":["20 -> 10 (left)","20 -> 25 (right)","30 -> 20 (left)"],"names":["l: 20","n: 30"]}},"places":"as before"},
+  {"line":23,"drawn":{"tree":{"nodes":["10","20","25","30"],"arrows":["20 -> 10 (left)","20 -> 25 (right)","30 -> 25 (left)"],"names":["l: 20","n: 30"]}},"places":{"tree":{"10":[200,150],"20":[328,0],"25":[456,150],"30":[712,0]}}},
+  {"line":24,"drawn":{"tree":{"nodes":["10","20","25","30"],"arrows":["20 -> 10 (left)","20 -> 30 (right)","30 -> 25 (left)"],"names":["l: 20","n: 30"]}},"places":{"tree":{"10":[200,150],"20":[328,0],"25":[456,300],"30":[584,150]}}},
+  {"line":33,"drawn":{"tree":{"nodes":["10","20","25","30"],"arrows":["20 -> 10 (left)","20 -> 30 (right)","30 -> 25 (left)"],"names":["root: 20"]}},"places":"as before"},
+  {"line":34,"drawn":"as before","places":"as before"}
+ ]
+}

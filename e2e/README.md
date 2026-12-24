@@ -52,6 +52,34 @@ never writes recordings. It plays each case twice at 1440x900 and once on a
 new recording by hand before trusting it, and never edit one to make another
 engine pass.
 
+## Debugger drawing recordings
+
+`e2e/fixtures/debugger-steps/<program>.json` records what the visual debugger
+draws after every step of each program in `e2e/support/debugger-programs.ts`:
+the line highlighted, then the tree and list nodes, the arrows by the nodes at
+their ends, the names and the node each sits on, and where each node is in
+canvas units. A step that draws the same as the one before says `"as before"`.
+`debugger-drawings.spec.ts` runs with the normal suite. It replays each
+program forward, back from the end, and played with Play, and checks that the
+page logs no errors. It also reads every animation frame while two programs
+play, to catch a node that jumps, fades or shows up early. To record them
+again, from the repo root:
+
+```sh
+pnpm run e2e:record-debugger
+```
+
+The recorder has its own config (`e2e/record-debugger.config.ts`). It takes
+each program twice: at 1440x900 with the clocks the page draws by 40 times
+faster (`e2e/support/page-speed.ts`), and at 1280x800 in real time. It writes
+nothing for a program whose takes differ. The tests run at the faster speed.
+
+Each recording's `about.checked` says what was checked by hand against the C.
+A new or changed recording says `NOT CHECKED BY HAND YET` until someone does
+that. Where today's drawing is wrong, fix the debugger or list the program as
+a known failure. Never record a wrong drawing as right, and never edit a
+recording to make a test pass.
+
 ## Graph editor baseline
 
 The editor scenarios from [upstream #871](https://github.com/devsoc-unsw/structs.sh/pull/871)
