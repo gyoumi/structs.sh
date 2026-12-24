@@ -1058,6 +1058,51 @@ reused memory can still draw an arrow.
 - The every-step comparison with GDB, unchanged. No program in it stores a 0 in a node or
   reuses freed memory.
 
+### 13. Recordings of what the debugger draws (step 5a)
+
+Every visualiser page has a recording of its drawing at each step
+(`e2e/fixtures/visualiser-steps/`), which the browser tests replay and compare. The debugger
+gets the same, for trees and lists, before its lists change in step 5e.
+
+Today's browser tests compare its node values with GDB at every step, but its edges and names
+only at chosen lines of a few programs. The arrows between list nodes aren't checked at all.
+
+**What's recorded.** `e2e/fixtures/debugger-steps/<program>.json` has one entry for each step of
+a program in `e2e/programs/`:
+
+- The line highlighted.
+- **What's drawn:** each tree and list node's label, each arrow by the nodes at its two ends,
+  each name with the node it's on, and any arrow with no arrowhead. Two nodes with the same
+  label stay apart.
+- **Where it's drawn:** each node's place, in the canvas's own units and not in screen pixels, so
+  the size of the window doesn't matter.
+
+The two are kept apart, so when step 5e changes how lists look, only the places of lists can
+change. What's drawn has to stay as recorded.
+
+**Programs.** Every program in `e2e/programs/` that draws something and ends by itself, and new
+ones for what those don't reach:
+
+| | New programs cover |
+|---|---|
+| Lists | Inserting and deleting in the middle, a search, two lists, two nodes with one `next`, a circular list, freeing a whole list |
+| Trees | Deleting a node with no, one and two children, joining two trees, a walk with an early exit, freeing a whole tree, a node with a link to its parent |
+| Both | A list made from a tree, a program that crashes on NULL part way, one that reads input |
+
+**What a replay checks.** `debugger-drawings.spec.ts` runs in the normal suite. For each program:
+
+- Every step forward matches the recording, and so does every step back.
+- Playing by itself ends on the same drawing.
+- Nothing is logged as a console error.
+
+A separate test samples the drawing while a step plays, for a tree and for a list: a node on both
+steps never fades or jumps, and a new one never shows before its step.
+
+**Recording.** `pnpm run e2e:record-debugger` makes them, with a config of its own as the
+visualiser's has. It records each program twice, and writes nothing for one whose takes differ.
+Each new recording is checked by hand against the C before it's trusted. Where today's drawing is
+wrong, the bug is fixed or listed as a known failure, and never recorded as right.
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST visualiser comes from existing
@@ -1112,16 +1157,24 @@ different agent writes the tests from the spec than writes the implementation.
 | Playwright e2e | `pnpm run e2e:typecheck && pnpm run e2e` | All existing BST visualiser behaviours (insert, delete, rotations, traversals, stepping, share links) + new debugger BST stepping & no-vanishing-node checks |
 | Visual check | `ui-visual-test` (1440×900, 1280×800, 390×844; light + dark) | Side-by-side comparison of compiled BST vs existing AVL tree at the same speed and theme |
 
-## Post-v0 decision gate
+## After v0: linked lists
 
-Once checkpoints 1–4 are complete, review the compiled BST visualiser and the
-BST debugger side by side and decide:
+**Decided on 24 December 2026:** both halves of linked lists move onto the Structs compiler, the
+page first and then the debugger. Leaving the debugger's Framer Motion lists as they are, and
+moving AVL trees, sorting, hash tables or graphs first, were the other choices. Those come after,
+and so does "Edit algorithm" on the visualiser pages.
 
-1. **Migrate Linked Lists onto the Structs compiler** (replacing both the
-   hand-coded TS linked-list visualiser and the debugger's Framer Motion
-   linked-list canvas with one compiled `linked_list.c` + shared SVG.js list
-   player), **or**
-2. **Keep the debugger's Framer Motion canvas for linked lists** and continue
-   adding compiled visualisers (AVL, sorting, hash tables, graphs) first, plus
-   enabling in-browser **"Edit algorithm"** on compiled visualisers via
-   `clang.wasm`.
+| Step | Scope | Deliverable |
+|---|---|---|
+| **5a** | Record what the debugger draws | Every step of every program in `/debugger`, trees and lists, replayed by the browser tests ([details](#13-recordings-of-what-the-debugger-draws-step-5a)) |
+| **5b** | `linked_list.c`, and a session that runs it | The page's five operations in real C, `//@structs` annotations for a list, and a session that keeps one live list. Spec to be written |
+| **5c** | List steps, and playing them | From an operation's run to the steps the page shows, played with `LinkedListAnimationProducer`'s motions. Checked against the page's 27 recordings. Spec to be written |
+| **5d** | The linked list page on `linked_list.c` | The same look and motions as today, with its special cases written down as they were for BST. Spec to be written |
+| **5e** | The debugger's lists on the shared parts | `GraphicalLinkedListNode` and its motions in place of Framer Motion. The look changes, so the user picks it from pictures first. Spec to be written |
+
+What 5b to 5d have to settle:
+
+- The C the page shows takes a `struct list *` last and returns nothing. A session passes the root
+  first and keeps what's returned.
+- CRUMBS runs its own operations on `GraphicalLinkedList` (`runOperations`). It stays on the
+  TypeScript, as CRUMBS is on hold.
