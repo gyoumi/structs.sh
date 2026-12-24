@@ -1,0 +1,63 @@
+name: Staging
+
+# Publishes the client to https://staging.structs.isaack.im, without CRUMBS.
+# See docs/staging.md.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - dev
+
+permissions:
+  contents: read
+
+# Deploys run one at a time, so an older commit can't finish last and win.
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy staging
+    # The domain and the Cloudflare secrets belong to this fork.
+    if: github.repository == 'gyoumi/structs.sh' && github.ref_name == 'dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@22
+          cache: true
+
+      # Same path and key as wasm-cache.yml, which saves this cache on dev.
+      - name: Restore wasm
+        id: wasm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            client/src/Services/debugger/wasm/generated/instrumenter.wasm
+            client/src/Services/crumbs/generated/crumbs.wasm
+          key: wasm-${{ hashFiles('instrumenter/**', 'game-server/**', 'rust-toolchain.toml', 'package.json') }}
+
+      # The hash table and heap use the crumbs engine even with the game off.
+      - name: Build wasm
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install
+          pnpm run wasm
+
+      - name: Build client
+        env:
+          VITE_CRUMBS_ENABLED: 'false'
+        run: pnpm --dir client run build
+
+      - name: Compress files over Cloudflare's size limit
+        run: node scripts/prepare-staging.mjs
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler deploy --config staging/wrangler.jsonc
