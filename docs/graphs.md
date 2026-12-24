@@ -7,9 +7,9 @@ This is the plan for graphs in `structs.sh`, in two parts:
    delete vertices, and add and delete undirected edges, with the C code
    highlighted beside the drawing. Part 1 brings that work into this fork's
    `dev`, rebuilt on the parts the other visualisers use, with tests.
-2. **Extend it.** Weighted and directed edges, then BFS and DFS, then
-   Dijkstra, each running in Rust as a step log, as the hash table and heap
-   do. Then the Structs CRUMBS templates that need them.
+2. **Extend it.** Add weights and direction, ship BFS and DFS together,
+   then add Dijkstra. Try compiled C for the traversals while keeping the
+   editor in TypeScript. Graph puzzles follow when CRUMBS resumes.
 
 Graphs are steps 1 to 4 of the visualiser track in
 [`roadmap.md`](roadmap.md), and the graph templates are listed in
@@ -53,8 +53,8 @@ theme, playback and share links.
 
 - **Vitest** for `Graph.ts`, the layout maths, share-link encoding and
   operations driven through `VisualiserController`.
-- **`cargo test`** in `game-server/crumbs/tests/` for every Rust algorithm in
-  part 2.
+- **Compiler tests** for each C prototype. Run the real compiled operations
+  and compare their steps with worked examples in Vitest.
 - **Playwright** in [the normal suite](../e2e/README.md#graph-editor-baseline).
   Keep the examples from the original UI and the selectors in `e2e/support/`.
 - **Screenshots** next to the BST visualiser at the same speed and theme,
@@ -229,29 +229,34 @@ with the browser debugger.
 
 ## Part 2: extend it
 
-[Adding algorithms and visualisers](adding-algorithms.md) proposes using
-the traversals to try out generated TypeScript bindings and a shared step
-player. It also proposes a separate Rust crate for the implementations.
-The decisions below describe the current plan.
-
-```
-4. Weights and direction ──► 5. BFS and DFS ──► 6. Dijkstra ──► 7. CRUMBS templates
-```
+The [contributor workflow](adding-algorithms.md#graph-traversals) describes
+the compiler experiment. This plan owns the editor, traversal behaviour and
+release order. Only part 1 is needed for the move upstream.
 
 ### Decisions
 
-- **Algorithms run in Rust.** BFS, DFS and Dijkstra go in
-  `game-server/crumbs` as step logs, through `step_log_wire.rs`, as the hash
-  table and heap do. The visualiser rewrite is moving every visualiser that
-  way, and the CRUMBS templates score from the same code, so writing them in
-  TypeScript first would mean writing them twice.
-- **The four editing operations stay in TypeScript for now.** The client
-  sends the graph to `crumbs.wasm` with each algorithm request. Moving the
-  editing operations to Rust belongs to the visualiser rewrite, as a
-  one-to-one port.
-- **Neighbours are visited in ascending order.** `Graph.neighbours` already
-  returns them that way, and the order decides what BFS and DFS show, so the
-  Rust code and the C snippets use the same order.
+- **Keep editing in TypeScript.** The model owns the finished graph even
+  during playback. Keep the circular layout, original random generator,
+  20-vertex limit and links that open the final structure. A traversal
+  reads a snapshot and leaves it unchanged.
+- **Try compiled C before choosing a traversal engine.** The BST compiler
+  understands trees. A graph can have cycles, multiple incoming edges and
+  isolated vertices. Start with an explicitly described adjacency list.
+  Recognising arbitrary student graphs in the debugger is separate work.
+- **Visit neighbours in ascending label order.** The same start vertex
+  and graph must give the same run regardless of the order of edge edits.
+
+### Before changing the editor
+
+The [0g recordings](visualiser-rewrite.md#0g-recordings) cover four older
+topics. Graphs have [Playwright scenarios](../e2e/tests/graphs.spec.ts)
+but no equivalent set of recordings. Use the [worked example](graph-staging.md#a-worked-example-for-design-review-and-tests)
+to capture the four editing operations on the existing page first.
+
+Record positions, edge endpoints, emphasis, narration and the highlighted
+C line at each step. Check rewind, scrubbing and sharing during a paused
+deletion. Sample motion to catch an edge detaching from a moving vertex.
+Keep graph properties for Bombadil until the current property work finishes.
 
 ### 4. Weights and direction
 
@@ -261,16 +266,28 @@ The decisions below describe the current plan.
 - Directed edges end in BST's arrowhead marker.
 - A weight is drawn on its edge. No visualiser draws a label on a line, so
   this is a new part, agreed before it's built.
-- Share links carry weights and direction.
+- Share links carry weights and direction. Keep existing links readable
+  as undirected, unweighted graphs.
+
+Before implementation, decide how switching modes handles opposing
+edges, which weight range and default to use, and how labels and arrows
+stay legible. Compare the return arrows in the debugger's
+[list work](visualiser-rewrite.md#checkpoints) before adding a new shape.
 
 **Done when** Vitest and e2e cover adding, deleting and sharing weighted and
 directed edges, and screenshots are agreed.
 
 ### 5. BFS and DFS
 
-- A `graph` module in `crumbs` with BFS and DFS from a chosen vertex, each
-  producing a step log: visit, enqueue or push, dequeue or pop, and each edge
-  looked at.
+- Prototype BFS first and DFS second. Map sorted labels to compact indices
+  for C and back to the original labels for the drawing and code panel.
+  The [snapshot format](../client/src/visualiser-src/graph-visualiser/util/shareEncoding.ts)
+  accepts non-negative safe integers. Test labels 0 and 4294967296 together
+  so converting both to the same 32-bit integer cannot go unnoticed.
+- Identify the current vertex, each edge examined, first discovery,
+  visit and queue or stack changes from the run. Show how to distinguish
+  a second encounter with a vertex from its discovery. Check what happens
+  on a cycle, a disconnected graph and a missing start vertex.
 - Use the same start vertex and playback controls for both traversals.
   With edges 1-2, 1-3 and 2-4, start at 1. BFS visits 1, 2, 3, 4 and
   DFS visits 1, 2, 4, 3. Leave an isolated vertex 5 unvisited in both.
@@ -279,24 +296,30 @@ directed edges, and screenshots are agreed.
 - Visited vertices use `highlightNode`. Tree edges use `highlightLine`.
 - The C code panel follows each step, as every visualiser's does.
 
-**Done when** `cargo test` covers BFS and DFS on graphs with unreachable
-vertices, cycles and ties, the Vitest step player plays them, and the e2e
-spec covers both.
+**Choose the engine** after both prototypes reproduce the example, step
+through cycles without duplicate visits and keep queue or stack contents
+in sync with the displayed C. If a step cannot be derived, record the
+smallest failing example before extending the compiler.
+
+**Done when** Vitest covers the runs and player, and Playwright checks
+both traversals on the same graph, including rewind and code highlights.
 
 ### 6. Dijkstra
 
-- Use non-negative weights. The heap in `crumbs` currently stores integer
-  keys. Reuse its sift logic for entries ordered by distance, then vertex
-  number. A shorter path must update the priority or cause the old entry
-  to be skipped when popped. Test both equal distances and improvements.
+- Use non-negative weights. Order entries by distance, then vertex
+  label. The current Rust heap stores integers. Reuse its drawing and
+  decide how to store vertex and distance together in the chosen engine.
+  On improvement, update the priority or skip stale entries when popped.
+- Test equal distances and corrections. From 1, edges to 2 and 3 both
+  cost 1. Edges 2–4 and 3–4 cost 5 and 2. Processing 2 first gives 4 a
+  distance of 6, then processing 3 improves it to 3. Count one correction.
 - The queue is drawn with the heap's array view, and the distance to each
   vertex as a row of sorting's boxes.
 - Each relaxation highlights the edge, and each improved distance updates
   its box, so a user sees Dijkstra correct a distance.
 
-**Done when** `cargo test` checks the distances and the number of
-corrections on weighted graphs, and the e2e spec plays a run that corrects a
-distance.
+**Done when** the algorithm tests check distances and correction counts,
+and Playwright shows the correction above.
 
 ### 7. CRUMBS templates
 

@@ -5,39 +5,36 @@ what comes next, and what it waits on. [`roadmap.md`](roadmap.md) is the
 product plan: the stages from the debugger rewrite to accounts and
 leaderboards. This page is the work list underneath it.
 
-The move status was updated on 20 December 2026. Other statuses are from
-18 December. Change this page when a workstream
-starts, finishes a checkpoint or changes order.
+The compiler, graph and rewrite plans were reconciled in December 2026.
+Update this page when work starts, finishes a checkpoint or changes order.
 
 ## At a glance
 
 | Workstream | Plan | Status | Next |
 |---|---|---|---|
-| [Graphs](#graphs) | [`graphs.md`](graphs.md) | Editor merged into the fork's `dev` (#170) | Verify the editor with the debugger on staging |
-| [Adding algorithms and visualisers](#adding-algorithms-and-visualisers) | [`adding-algorithms.md`](adding-algorithms.md) | Agreed | After the move: the heap in an `algorithms` crate, then BFS and DFS |
-| [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec 0a to 0g merged (#177) | Checkpoint 1 (sorting), once adding algorithms checkpoints 1 to 6 are done |
+| [Graphs](#graphs) | [`graphs.md`](graphs.md) | Editor on `dev` (#170) | Verify on staging and capture the editor's steps before changing it |
+| [Adding algorithms and visualisers](#adding-algorithms-and-visualisers) | [`adding-algorithms.md`](adding-algorithms.md) | Compiled C works for BST on the compiler branch | Try the workflow on linked lists, then prototype BFS and DFS |
+| [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec 0a to 0g on `dev` (#177), BST and debugger trees on `structs-compiler` | Record debugger drawings before migrating lists |
 | [Hash table v2](#hash-table-v2) | [`hash-table-v2.md`](hash-table-v2.md) | Strategy picker merged into `hash-table-v2` (#157) | 3c (re-insert keys on switch) |
 | [Heap](#heap) | [`heap.md`](heap.md) | v1 merged (#163) | Its follow-ups |
-| [Regression testing](#regression-testing) | This page, and `bombadil-roadmap.md` on `bombadil` | e2e suite in CI, with every visualiser step recorded. Bombadil's checkpoint 0 on `bombadil` (#160) | Screenshot baselines, Bombadil checkpoint 1 |
+| [Regression testing](#regression-testing) | This page and `bombadil-roadmap.md` on `bombadil` | Step recordings for four visualiser topics and CRUMBS | Graph recordings and screenshot baselines |
 | [Debugger tips](#debugger-tips) | To write: `debugger-tips.md` | Not started | Write the plan |
 | [Call stack view](#call-stack-view) | To write: `call-stack.md` | Not started | Write the plan |
 | [Share links](#share-links) | This page | Links open the finished structure, including graphs | Optional replay comes later |
 | [Monitoring](#monitoring) | This page | Removed with the GDB debugger | Pyroscope in the game server, Faro in the client |
 | [Dependencies and front-end fixes](#dependencies-and-front-end-fixes) | This page | Not started | Renovate config |
-| [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | Branches, settings and deployment rules checked | Arrange the rollout window, reviewer and rollback plan (step 2) |
+| [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | First staging manifest updated. Upstream merged #871 separately | Reconcile histories and verify the new candidate on upstream staging |
 
 ## Order
 
 ```
-Now      Upstream preparation · Bombadil checkpoint 1 · Renovate config
+Now      Upstream preparation · Compiler branch (lists) · Graph recordings · Bombadil · Renovate config
   │
 Soon     The move to the main repo, through staging to production
   │
 Next     Screenshot baselines · Dependency majors · Debugger tips · Monitoring
   │
-Then     Call stack view · Adding algorithms 1 to 3 (heap, hash table) · Graphs part 2 (adding algorithms 4 to 6) · Bombadil checkpoints 2 and 3
-  │
-After    Visualiser rewrite checkpoints 1 to 3 and its goal
+Then     Call stack view · Graphs part 2 · Review remaining compiler ports
   │
 Always   Front-end fixes, in small PRs
 ```
@@ -56,10 +53,10 @@ What decides the order:
   the first time a program calls a function, and the stack view gives it
   something worth pointing at. The two can be built in either order, but
   they ship better together.
-- **Shared tools before the rewrite's ports.** The visualiser rewrite's
-  checkpoints are built with the `algorithms` crate, generated types and
-  shared step player from adding algorithms, after BFS, DFS and Dijkstra
-  have proved them. Its spec (0a to 0g) protects `dev` until then.
+- **Record before replacing.** Compiler work can proceed on its own
+  branch during the upstream move. Use the existing page recordings and
+  capture debugger drawings before changing how lists render. Capture
+  graph editor steps before adding weights and direction.
 - **Graphs part 2 waits for part 1.** Dijkstra needs a priority queue that
   keeps a vertex with each distance. The existing Rust heap stores integers.
 - **The move waits for a production-ready fork.** Account for the remaining
@@ -78,28 +75,25 @@ then follow with Dijkstra and CRUMBS puzzles.
 
 ## Adding algorithms and visualisers
 
-The [contributor roadmap](adding-algorithms.md) proposes generating the
-TypeScript interface from Rust and sharing the work of playing a step log.
-Try it on the heap, build BFS and DFS with it, then use Dijkstra to check
-that the animation and a CRUMBS puzzle count the same events. Agreed on
-22 December 2026: it starts after the move to the main repo, its
-checkpoints 4 to 6 are graphs part 2, and the visualiser rewrite's
-checkpoints wait for it.
+The [contributor roadmap](adding-algorithms.md) explains how to run
+the displayed C and turn the recording into animation steps. The
+earlier Rust crate extraction is paused. The heap and hash table keep
+their existing Rust implementations. CRUMBS scoring stays unchanged
+until after the move upstream.
 
 ## Visualiser rewrite
 
-Moves linked lists, BSTs, AVL trees and sorting onto Rust step logs, as the
-hash table and heap already work, step for step and quirks included. The
-Playwright suite is the spec, and the steps that pin each visualiser's
-behaviour land in `dev` before any code changes.
+The [behaviour spec](visualiser-rewrite.md) is on `dev` through 0g
+([#177](https://github.com/gyoumi/structs.sh/pull/177)). Its recordings
+cover sorting, lists, BSTs, AVL trees and CRUMBS. Graphs have separate
+Playwright scenarios.
 
-**Status:** the spec is merged: 0a shell (#158), 0b sorting (#159), 0c
-linked list (#164), 0d BST (#165), 0e AVL (#167), 0f CRUMBS (#168) and 0g
-recordings (#177). Checkpoint 1, on the `visualiser-rewrite` branch, waits
-for adding algorithms checkpoints 1 to 6, which settle the crate (`algorithms`,
-one `crumbs.wasm`) and the step log (events that say what happened).
-
-[`visualiser-rewrite.md`](visualiser-rewrite.md) has the plan.
+On [`structs-compiler`](https://github.com/gyoumi/structs.sh/blob/structs-compiler/docs/structs-compiler.md)
+the BST page runs compiled C and the debugger draws trees. The next
+[checkpoint](visualiser-rewrite.md#checkpoints) covers both linked list
+surfaces. The page keeps its existing behaviour while the debugger
+adopts the shared drawing parts. Keep this branch separate from the
+move upstream. [Fork staging](staging.md) serves `dev`.
 
 ## Hash table v2
 
@@ -204,7 +198,7 @@ Each saved step has the active function, line, depth and local variables
    back, and nothing is logged as a console error.
 4. **A call tree.** Fibonacci or permutations drawn as a tree from BST's
    nodes, with repeated calls highlighted. This could become a "Recursion and
-   backtracking" topic of its own on a Rust step log, for interview revision.
+   backtracking" topic of its own for interview revision.
 
 ## Share links
 
@@ -319,9 +313,8 @@ game server's.
    - Offline, a run cut short breaks the next one until the network is back.
      A service worker would fix it, along with opening the debugger offline.
 
-Dependency PRs go into `dev`. Each parent branch (`visualiser-rewrite`,
-`graphs`, `bombadil`) merges `dev` soon after, so the upgrade is tested there
-too.
+Dependency PRs go into `dev`. Merge `dev` into active parent branches,
+including `structs-compiler`, to test the upgrade there too.
 
 ## Moving to the main repo
 
@@ -335,5 +328,7 @@ were closed in favour of client-side sharing. Serving the wasm debugger
 in production and removing the GDB server finishes stage 0 of
 [`roadmap.md`](roadmap.md).
 
-The [readiness checklist](move-to-upstream.md#2-upstream-is-ready)
-records the settings to copy and the coordination still needed before staging.
+Upstream merged #871 after the original import. Follow the
+[integration steps](move-to-upstream.md#1a-graphs) before repeating
+staging. The [readiness checklist](move-to-upstream.md#2-upstream-is-ready)
+records the settings to copy and the remaining coordination.
