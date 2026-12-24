@@ -267,6 +267,10 @@ describe('linked_list.c at the edges', () => {
     { data: [7], fn: 'insert', args: [5, 9], after: [7, 5] },
     { data: [10, 20, 30], fn: 'insert', args: [5, 3], after: [10, 20, 30, 5] },
     { data: [10, 20, 30], fn: 'insert', args: [5, 99], after: [10, 20, 30, 5] },
+    { data: [], fn: 'insert', args: [5, -1], after: [5] },
+    { data: [7], fn: 'insert', args: [5, -1], after: [7, 5] },
+    { data: [10, 20, 30], fn: 'insert', args: [5, -1], after: [10, 5, 20, 30] },
+    { data: [10, 20, 30], fn: 'insert', args: [5, -4], after: [10, 5, 20, 30] },
     { data: [7], fn: 'delete', args: [0], after: [] },
     { data: [10, 20, 30], fn: 'delete', args: [-1], after: [20, 30] },
     { data: [10, 20, 30], fn: 'delete', args: [-5], after: [20, 30] },
@@ -287,12 +291,13 @@ describe('linked_list.c at the edges', () => {
 
   it.each([
     { data: [], index: 0 },
+    { data: [], index: -1 },
     { data: [7], index: 1 },
     { data: [10, 20, 30], index: 3 },
     { data: [10, 20, 30], index: 4 },
     { data: [10, 20, 30], index: 50 },
-  ])('delete($index) on [$data], past the end, crashes and changes nothing', ({ data, index }) => {
-    const what = `delete(${index}) on [${data}], an index past the end, which the page's code doesn't check`;
+  ])('delete($index) on [$data], out of range, crashes and changes nothing', ({ data, index }) => {
+    const what = `delete(${index}) on [${data}], ${index < 0 ? 'below 0 on an empty list' : 'an index past the end'}, which the page's code doesn't check`;
     const session = sessionWith(what, data);
     const root = session.root();
     const before = listOf(session, `${what}, before`);
@@ -316,7 +321,12 @@ describe('linked_list.c at the edges', () => {
 
 describe('linked_list.c against a plain array', () => {
   it('gives the same list as an array after 300 random operations', () => {
-    let seed = 2521;
+    // Runs with apply, which records nothing, and reads the list back with one
+    // recorded search every READ_EVERY operations: a recording keeps the whole
+    // heap at every step, so recording each operation is slow.
+    const SEED = 2521;
+    const READ_EVERY = 10;
+    let seed = SEED;
     const random = (below: number) => {
       seed = (seed * 48271) % 2147483647;
       return seed % below;
@@ -325,40 +335,68 @@ describe('linked_list.c against a plain array', () => {
     const root = session.root();
     const array: number[] = [];
     const done: string[] = [];
+    let since = '';
     let crashed = 0;
-    for (let i = 0; i < 300; i++) {
+    const longest = { length: 0 };
+    const check = (i: number) => {
       const value = random(50);
-      const choice = random(array.length > 25 ? 6 : 5);
+      const what = `seed ${SEED}, after operation ${i}: [${since}] then ${done.slice(-READ_EVERY).join(', ')}`;
+      const run = session.call('search', value);
+      expect(
+        run.end,
+        `${what}, then search(${value}) to read the list (${describeRun(run)})`
+      ).toEqual({
+        returned: true,
+      });
+      expect(session.root(), `${what}: root()`).toBe(root);
+      expect(
+        listOn(run.steps[0], root, what).values,
+        `${what}: the list, against the array`
+      ).toEqual(array);
+      expect(searchFound(run, what), `${what}, then search(${value}): found`).toBe(
+        array.includes(value)
+      );
+      since = `${array}`;
+    };
+    for (let i = 1; i <= 300; i++) {
+      const value = random(50);
+      // Deletes are chosen more often once the list is long, so it stays near 20 nodes.
+      const choice = random(array.length > 20 ? 8 : 5);
       const [fn, args] = (
         [
           ['prepend', [value]],
           ['append', [value]],
-          ['insert', [value, random(array.length + 3)]],
+          ['insert', [value, random(array.length + 3) - 1]],
           ['search', [value]],
-          ['delete', [random(array.length + 1)]],
+          ['delete', [[-1, array.length, array.length + 1][random(3)]]],
+          ['delete', [random(Math.max(array.length, 1))]],
+          ['delete', [random(Math.max(array.length, 1))]],
           ['delete', [random(Math.max(array.length, 1))]],
         ] as const
       )[choice];
       done.push(call(fn, [...args]));
-      const what = `seed 2521, operation ${i + 1}: ${done.slice(-4).join(', ')} on [${array}]`;
-      const run = session.call(fn, ...args);
-      const crashes = fn === 'delete' && args[0] >= array.length;
-      expect(run.end, `${what}: how it ended (${describeRun(run)})`).toEqual(
-        crashes ? { crashed: NULL_DEREFERENCE_MESSAGE } : { returned: true }
-      );
+      const index = fn === 'insert' ? args[1] : args[0];
+      const crashes = fn === 'delete' && (index >= array.length || array.length === 0);
+      expect(
+        session.apply(fn, ...args),
+        `seed ${SEED}, operation ${i}: apply ${done.at(-1)} on [${array}]: how it ended`
+      ).toEqual(crashes ? { crashed: NULL_DEREFERENCE_MESSAGE } : { returned: true });
       if (crashes) crashed++;
       if (fn === 'prepend') array.unshift(value);
       if (fn === 'append') array.push(value);
-      if (fn === 'insert') array.splice(args[1], 0, value);
-      if (fn === 'delete' && !crashes) array.splice(args[0], 1);
-      if (fn === 'search')
-        expect(searchFound(run, what), `${what}: found`).toBe(array.includes(value));
-      expect(session.root(), `${what}: root()`).toBe(root);
-      expect(listOf(session, what).values, `${what}: the list, against the array`).toEqual(array);
+      if (fn === 'insert') array.splice(index < 0 ? Math.min(1, array.length) : index, 0, value);
+      if (fn === 'delete' && !crashes) array.splice(Math.max(index, 0), 1);
+      longest.length = Math.max(longest.length, array.length);
+      if (i % READ_EVERY === 0) check(i);
     }
     expect(
-      [new Set(done.map((d) => d.split('(')[0])).size, crashed > 0],
-      'test setup: seed 2521 runs all five operations, and some deletes past the end'
-    ).toEqual([5, true]);
+      {
+        operations: new Set(done.map((d) => d.split('(')[0])).size,
+        crashes: crashed > 0,
+        belowZero: done.some((d) => d.includes(', -1)') || d === 'delete(-1)'),
+        longest: longest.length >= 15 && longest.length <= 30,
+      },
+      `test setup: seed ${SEED} runs all five operations, deletes out of range, an index below 0, and a list of 15 to 30 nodes (longest ${longest.length})`
+    ).toEqual({ operations: 5, crashes: true, belowZero: true, longest: true });
   });
 });
