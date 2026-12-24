@@ -3,7 +3,7 @@ name: Bombadil
 # Property-based exploration of the production client with Bombadil
 # (see bombadil/run.mjs). One job checks the specs and builds the client; the
 # smoke, cross-topic, phone, debugger (compile, tour, stepping, timeline, console, files, shell and configure), crumbs
-# (loading today's crumb, swapping its numbers, and running and scoring it, against the crumbs fixture API) and per-topic
+# (loading today's crumb, swapping its numbers, running and scoring it, and its end and sharing, against the crumbs fixture API) and per-topic
 # visualiser runs then explore that build in parallel. Pull requests into the bombadil branch run
 # short checks immediately; schedule and workflow_dispatch activate once
 # bombadil merges into the default branch (dev).
@@ -13,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       time_limit:
-        description: How long each Bombadil run explores, e.g. 60s or 5m
+        description: How long each Bombadil run explores, e.g. 60s or 5m; blank for each job's own time
         type: string
-        default: '60s'
+        default: ''
   pull_request:
     branches: [bombadil]
 
@@ -199,8 +199,12 @@ jobs:
             what: swapping its numbers
           - spec: crumbs-running
             what: running and scoring it
+          - spec: crumbs-ending
+            what: its end and sharing
+            # Streaks and games coming back over need several games in one run.
+            time_limit: 90s
     env:
-      TIME_LIMIT: ${{ inputs.time_limit || '60s' }}
+      TIME_LIMIT: ${{ inputs.time_limit || matrix.time_limit || '60s' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

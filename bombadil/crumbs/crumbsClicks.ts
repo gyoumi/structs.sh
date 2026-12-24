@@ -1,5 +1,5 @@
 // What happened on /crumbs since the state before, shared by the swapping
-// (3a.2) and running (3a.3) extractors: how a document arrived, and which box
+// (3a.2), running (3a.3) and ending (3a.4) extractors: how a document arrived, and which box
 // of the state before a click landed in. It registers no extractor.
 import type { Action } from '@antithesishq/bombadil/browser';
 import { clickPointOf } from '../shared/actionOf.ts';

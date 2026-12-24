@@ -13,7 +13,7 @@
 // Once over it clicks a frozen slot and Run, then asks for the next crumb; now
 // and then it leaves in the middle of a run (once it moved a step), or after
 // one or two tries. While a check is open or a control blocked
-// (runExtractor.ts, waitFor) it only waits; it waits up to 12s for a run that
+// (runReader.ts, waitFor) it only waits; it waits up to 12s for a run that
 // stops moving, so runMovesOn fails first. When it finds nothing to do it
 // waits too, and gameGoesOn fails. It never touches the rest of the
 // playback toolbar, About or the theme, and presses no keys.

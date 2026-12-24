@@ -108,6 +108,9 @@ function textsOf(crumb: ServedCrumb): [string, string, string] {
   }
 }
 
+/** The template's name, as the eyebrow and the shared text give it. */
+export const templateNameOf = (crumb: ServedCrumb): string => textsOf(crumb)[0];
+
 /** The eyebrow, title and rule a crumb must show. */
 export function introOf(crumb: ServedCrumb): { eyebrow: string; title: string; rule: string } {
   const [name, title, rule] = textsOf(crumb);
