@@ -1,5 +1,5 @@
 //! The instrumenter adds calls to `structs.line`, `structs.enter`,
-//! `structs.exit`, `structs.read` and others to the program's functions, and
+//! `structs.exit`, `structs.read`, `structs.written` and others to the program's functions, and
 //! describes their statements, variables and types in a `structs.debug`
 //! section. Whether the calls happen in the right places, and the variables
 //! read right, is tested by running programs: see
@@ -17,7 +17,7 @@ const FIXTURES: [(&str, &[u8]); 3] = [
 ];
 
 /// Calls the instrumenter adds, which every instrumented program imports.
-const TRACE_IMPORTS: [&str; 8] = [
+const TRACE_IMPORTS: [&str; 9] = [
     "structs.allocated",
     "structs.enter",
     "structs.exit",
@@ -26,6 +26,7 @@ const TRACE_IMPORTS: [&str; 8] = [
     "structs.null",
     "structs.read",
     "structs.reallocated",
+    "structs.written",
 ];
 
 /// The module's imports ("module.name"), exports and `structs.debug`.

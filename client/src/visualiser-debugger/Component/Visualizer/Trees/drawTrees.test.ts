@@ -14,9 +14,10 @@ import {
   stepAtMarker,
 } from './__tests__/treesTestKit';
 
-// drawTrees (docs/structs-compiler.md, section 11, "What's drawn at a step"):
-// drawForest's forest with labels, names and places, on real recordings. The
-// annotation is each recorded struct's defaultAnnotation, as the store has it.
+// drawTrees (docs/structs-compiler.md, section 11, "What's drawn at a step",
+// and section 12 for unset values): drawForest's forest with labels, names
+// and places, on real recordings. The annotation is each recorded struct's
+// defaultAnnotation, as the store has it.
 
 describe('labels, on __tests__/labels.c', () => {
   const source = localProgram('labels.c');
@@ -37,27 +38,31 @@ describe('labels, on __tests__/labels.c', () => {
   it.each([
     [
       'struct letter',
-      "a char from 32 to 126 as C writes it, \\' and \\\\ escaped; \\n, \\t, \\a, \\b, \\v, \\f and \\r by their letter; 0 is ??; any other char is its number",
-      "'a' ' ' '~' '\\'' '\\\\' '\"' '\\n' '\\t' '\\a' '\\b' '\\v' '\\f' '\\r' ?? 1 31 127 -56",
+      "a char from 32 to 126 as C writes it, \\' and \\\\ escaped; \\n, \\t, \\a, \\b, \\v, \\f and \\r by their letter; a 0 written is '\\0'; any other char is its number; one never written is ??",
+      "'a' ' ' '~' '\\'' '\\\\' '\"' '\\n' '\\t' '\\a' '\\b' '\\v' '\\f' '\\r' '\\0' 1 31 127 -56 ??",
     ],
     ['struct typed_letter', 'a `const Letter` (typedef char Letter) is a char', "'q'"],
     ['struct small', 'a signed char is a number', '97'],
     ['struct byte', 'an unsigned char is a number', '97'],
     [
       'struct number',
-      'an int as recorded, 0 as ??; -2147483648 is 11 characters, so it isn’t cut',
-      '?? 7 -2147483648 2147483647',
+      'an int as recorded, a 0 written as 0; -2147483648 is 11 characters, so it isn’t cut; one never written is ??',
+      '0 7 -2147483648 2147483647 ??',
     ],
     [
       'struct big',
       'a label over 11 characters is cut to 10 and …',
       '12345678901 1234567890… -123456789…',
     ],
-    ['struct real', 'a double as recorded, cut the same way, and 0.0 as ??', '2.5 3.14159265… ??'],
+    [
+      'struct real',
+      'a double as recorded, cut the same way; 0.0 and -0.0 written are 0; one never written is ??',
+      '2.5 3.14159265… 0 0 ??',
+    ],
     [
       'struct text',
-      'a char array as recorded, with its quotes, cut the same way',
-      '"abcdefghi" "abcdefghi…',
+      'a char array as recorded, with its quotes, cut the same way; one never written is ??; one written at only s[2] is set, so as recorded',
+      '"abcdefghi" "abcdefghi… ?? ""',
     ],
   ])('%s: %s', (struct, behaviour, expected) => {
     expect(

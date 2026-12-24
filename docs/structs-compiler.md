@@ -265,8 +265,8 @@ in this order and labelled as the page's narration names them:
   - Every such read is reported, including reads of locals, parameters and
     globals. The instrumenter can't tell the heap from the stack, so the host
     picks out the reads it wants.
-  - Stores aren't reported, and neither is anything the instrumenter itself
-    adds.
+  - Stores aren't reported here (they have [their own call](#12-a-real-0-in-the-debugger-step-4d)
+    since step 4d), and neither is anything the instrumenter itself adds.
   - A read comes after the `structs.line` call of its statement, and in the
     order the program makes them. A read through NULL calls `structs.null()`
     and is never reported.
@@ -807,7 +807,8 @@ edges and motions as the BST page. Linked lists are drawn as before, in the same
 - A program with both a tree and a list shows them on one canvas, the tree above the list,
   with the one zoom and lock.
 - A node holding a real 0 shows `??`, as lists do, until the recorder can tell it from a
-  value that was never set. That's step 4d, for trees and lists together.
+  value that was never set. That's [step 4d](#12-a-real-0-in-the-debugger-step-4d), for trees
+  and lists together.
 - A `char` value is shown as C writes it, `'a'`, in trees only.
 - The Configure panel gets a "Binary Tree Node" role.
 
@@ -887,7 +888,8 @@ type DrawnTrees = {
 It's `drawForest`'s forest with labels, names and places. A parse gives it as `trees`, beside
 the list's graph.
 
-- **Labels:** `??` for a value of 0 or none, as lists do. `'a'` for a `char` from 32 to 126,
+- **Labels:** `??` for a value of 0 or none, as lists do (only for one that isn't set, since
+  [step 4d](#12-a-real-0-in-the-debugger-step-4d)). `'a'` for a `char` from 32 to 126,
   with `'\''` and `'\\'` escaped. `'\n'`, `'\t'` and the other escapes C has a letter for. Any
   other `char` is its number. Everything else is its value as recorded. A label over 11
   characters, the length of the smallest `int`, is cut to 10 and `…`.
@@ -972,6 +974,90 @@ second link to a shared node, can cross other nodes and names.
   letters, each role in the panel, both modes, and the existing every-step comparison with GDB.
 - Screenshots with long and stacked names, and a video beside the BST page.
 
+### 12. A real 0 in the debugger (step 4d)
+
+`/debugger` shows `??` on a node for a value of 0, because a recording can't tell it from one
+that was never set: fresh memory in wasm is all zeros. The recorder now knows which memory has
+been written, so `??` means "not set yet" and nothing else.
+
+| The node's value | Before | Now |
+|---|---|---|
+| Never set since `malloc` | `??` | `??` |
+| Set to 0 (`n->value = 0`, `scanf`, `memset`, `calloc`) | `??` | `0` |
+| Never set, in memory reused after a `free` | Whatever was left there, such as `5` | `??` |
+| A `char` set to `'\0'`, in a tree | `??` | `'\0'` |
+| A `char` array never set | `""` | `??` |
+
+**Reporting writes (`structs.written(address, size)`).** Called before each `store`, and for
+the destination of each `memory.copy` and `memory.fill`, after its NULL check. For a copy that's
+after the check of its source too, so a write that crashes there isn't reported.
+
+- It's called in every function, the C library's too, unlike `structs.read`. `scanf` and
+  `strcpy` write to a node from inside the library.
+- `address` is the store's address plus its own offset. `size` is the number of bytes: 1 to 16
+  for a store, and the length of a copy or fill.
+- A write below the first value of `__stack_pointer` isn't reported. The stack is below it, and
+  most writes at `-O0` are to locals. Globals and the heap are above it, so writes to globals
+  are reported too.
+- The fill of a function's frame, and anything else the instrumenter adds, isn't reported.
+- `calloc` reports the whole allocation as written, right after its `structs.allocated`.
+  Memory from `calloc` is 0 by definition.
+- `run.ts` provides the import and passes each on to `onTrace` as
+  `{ type: 'written', address, size }`, both unsigned. It also passes one for what it writes
+  itself for `fd_read` and `random_get`, wherever that is, since `fread` can have it write
+  straight to a node.
+
+**In a recording.** A heap entry's field that isn't set has `unset: true`. Any other field has
+no `unset`, so nothing else in a recording changes:
+
+```ts
+type HeapField = { typeName: string; value: Value; unset?: true };
+```
+
+- A field is unset when none of its bytes were written since its allocation was made. A string
+  written part way is set.
+- Only the fields of the entry itself are marked. A struct inside one is set or unset as a whole.
+- `value` is what's in memory, as before, also when it's unset. Arrows and the heap walk go by
+  it as they do today.
+- `free` and then `malloc` of the same memory starts again with nothing written.
+- `realloc` keeps what was written, moved or not, up to the smaller of the two sizes. Bytes it
+  adds aren't written.
+- A step has the state before its line runs, like its values. So after `n->value = 0;` the next
+  step has it set.
+- An entry whose `unset` changes is a new object, even when its value is the same.
+- Only `recordRun`, the debugger's recorder, adds it. A session's steps never have `unset`:
+  the BST page draws what its operations finished, and its recordings stay as they are.
+
+**In the drawing.**
+
+- `drawForest` gives an unset value as `null`, and `drawTrees` and the list's labels show `??`
+  for `null` only.
+- 0 is `0`, and `0.0` and `-0.0` too. In a tree, a `char` of 0 is `'\0'`, as C writes it.
+  In a list it's `0`, as a list shows every `char` as its number.
+
+**The canvas.** The browser tests for zooming and panning found two bugs that were already
+there, fixed with this step:
+
+- Locking the view after a drag left it off centre by the first drag, because dragging changed
+  the centre it goes back to.
+- Every turn of the wheel logged an error, because the page tried to stop the browser's own
+  scrolling from a listener that can't. It never worked, so it's gone.
+
+**Known limits:** copying an unset value, by assignment or `memcpy`, sets the copy. Bit-fields
+that share bytes are set together. Unset pointers are followed as today, so one left over in
+reused memory can still draw an arrow.
+
+**Checked by:**
+
+- `cargo test`: the import, and which stores, copies and fills are reported, in the library too.
+- Vitest, recording real C: each row above, `scanf`, `fread`, `memset`, `calloc`, `realloc` in
+  place and moved, reused memory, and a session with no `unset`. The labels in trees and lists.
+- Playwright: a real 0 in a tree and in a list, from `??` to `0`. Three things the browser
+  tests didn't cover yet: jumping on the debugger's slider, zooming and panning the canvas, and
+  names for pointers hidden in a typedef (`List l`, `Tree t`).
+- The every-step comparison with GDB, unchanged. No program in it stores a 0 in a node or
+  reuses freed memory.
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST visualiser comes from existing
@@ -1004,7 +1090,7 @@ shared parts:
 | **4a** | No stop on a branch's closing brace | The debugger no longer stops on `} else {` as it leaves the branch above ([details](#9-no-stop-on-a-branchs-closing-brace-step-4a)). Vitest stepping through every kind of branch and loop, and the GDB comparison of `e2e/programs/bst.c` comes off the known failures |
 | **4b** | Find the trees in any C program | `findTrees` works out which structs are tree nodes when nothing is annotated, and `drawForest` lays out every tree on a step's heap ([details](#10-finding-the-trees-in-any-c-program-step-4b)). Vitest compiling and recording real C, with the nodes at every step of `e2e/programs/bst.c` compared with the GDB recording |
 | **4c** | Draw it in `/debugger` | Run `e2e/programs/bst.c` in `/debugger` and step through it with the shared tree parts, in SVG.js. A program with a tree and a list shows both ([details](#11-trees-in-the-debugger-step-4c)). Vitest, Playwright e2e and visual checks |
-| **4d** | Tell a real 0 from a value never set | The recorder notes which memory the program has written, so `??` only means "not set yet", in trees and lists. Spec to be written |
+| **4d** | Tell a real 0 from a value never set | The recorder notes which memory the program has written, so `??` only means "not set yet", in trees and lists ([details](#12-a-real-0-in-the-debugger-step-4d)). `cargo test` for the new import, Vitest recording real C, and Playwright, with browser tests for the slider, zoom and typedef'd pointers too |
 
 **Before running C a user wrote in a session** (such as "Edit algorithm"): a loop
 on one line whose condition isn't constant, such as `while (a == 1) i++;`,

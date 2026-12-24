@@ -53,8 +53,8 @@ describe('drawForest on e2e/programs/bst.c (inserts 5, 3 and 8)', () => {
 
   // The stops are paired as e2e/support/gdb-recording.ts pairs them: by line,
   // in order, as many as possible. GDB's `??` is a node whose value isn't set,
-  // which is 0 in our heap. Stops with a gdbFault are GDB's mistakes, so
-  // they're skipped.
+  // which drawForest gives as null (section 12). Stops with a gdbFault are
+  // GDB's mistakes, so they're skipped.
   it('draws the values GDB drew at every stop the two debuggers share', () => {
     const wasmLines = recording.steps.map((step) => step.line);
     const pairs = pairStops(
@@ -76,7 +76,9 @@ describe('drawForest on e2e/programs/bst.c (inserts 5, 3 and 8)', () => {
     const differences = compared.flatMap(([w, g]) => {
       const step = recording.steps[w];
       const drawn = sortNodes(
-        drawForest(step.heap, [NODE]).nodes.map(({ value }) => (value === 0 ? '??' : String(value)))
+        drawForest(step.heap, [NODE]).nodes.map(({ value }) =>
+          value === null ? '??' : String(value)
+        )
       );
       return drawn.join(' ') === gdb[g].nodes.join(' ')
         ? []
@@ -89,16 +91,21 @@ describe('drawForest on e2e/programs/bst.c (inserts 5, 3 and 8)', () => {
   });
 
   it.each([
-    [12, 1, 'node 5 just malloc’d, its value still 0', at('0@0,0')],
+    [12, 1, 'node 5 just malloc’d, its value never written: null', at('null@0,0')],
     [13, 1, 'node 5 set', at('5@0,0')],
-    [12, 2, 'node 3 just malloc’d and not linked: two single nodes, by address', at('5@0,0 0@2,0')],
+    [
+      12,
+      2,
+      'node 3 just malloc’d and not linked: two single nodes, by address',
+      at('5@0,0 null@2,0'),
+    ],
     [22, 1, '5’s left is now 3', at('3@0,1 5@1,0', '5↙3')],
     [11, 3, 'before node 8 is malloc’d', at('3@0,1 5@1,0', '5↙3')],
     [
       12,
       3,
       'node 8 malloc’d: to the right, and the tree doesn’t move',
-      at('3@0,1 5@1,0 0@3,0', '5↙3'),
+      at('3@0,1 5@1,0 null@3,0', '5↙3'),
     ],
     [13, 3, 'node 8 set but not linked yet', at('3@0,1 5@1,0 8@3,0', '5↙3')],
     [30, 1, 'all three inserted', at('3@0,1 5@1,0 8@2,1', '5↙3 5↘8')],

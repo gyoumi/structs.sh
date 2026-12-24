@@ -5,6 +5,7 @@ import { EdgeEntity } from '../Entities/BaseEntity/edgeEntity';
 import { NodeEntity, DEFAULT_NODE_SIZE } from '../Entities/BaseEntity/nodeEntity';
 import { PointerEntity } from '../Entities/BaseEntity/pointerEntity';
 import { EntityConcrete } from '../../../Types/frontendType';
+import { NOT_SET } from '../Util/util';
 import { LinkedListNode } from './linkedListHeap';
 import { Position } from './linkedListLayout';
 
@@ -28,7 +29,7 @@ export function buildNodesAndEdges(
     const nodeEntity: NodeEntity = {
       uid,
       type: EntityType.NODE,
-      label: node.data ? node.data.toString() : '??',
+      label: node.data === null ? NOT_SET : String(node.data),
       colorHex: '#FFFFFF',
       size: DEFAULT_NODE_SIZE,
       edgeUids: [],

@@ -144,16 +144,15 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
     event.preventDefault();
     if (!isSvgInteractive(event)) return;
 
-    setCenterCoord({
-      x: (centerCoord.x -= info.delta.x * (175 / scalePercentage)),
-      y: (centerCoord.y -= info.delta.y * (175 / scalePercentage)),
-    });
+    setCenterCoord(({ x, y }) => ({
+      x: x - info.delta.x * (175 / scalePercentage),
+      y: y - info.delta.y * (175 / scalePercentage),
+    }));
   };
 
   const MAX_SCALE_PER = 400;
   const MIN_SCALE_PER = 25;
   const handleWheel = (event: React.WheelEvent<SVGSVGElement>) => {
-    event.preventDefault();
     if (isLocked) return;
     if (!svgRef.current) return;
 

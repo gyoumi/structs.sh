@@ -53,7 +53,13 @@ export type MemoryValue = { addr: string; typeName: string; value: RecordedValue
 export type NativeTypeName = NativeType['typeName'];
 
 export type Stack = Record<Name, MemoryValue>;
-export type Heap = Record<Addr, MemoryValue>;
+export type HeapStruct = {
+  addr: string;
+  typeName: string;
+  /** `unset` marks a field nothing has been written to since it was allocated. */
+  value: Record<Name, { typeName: string; value: RecordedValue; unset?: true }>;
+};
+export type Heap = Record<Addr, HeapStruct>;
 
 export type ProgramState = {
   location: {

@@ -50,6 +50,29 @@ describe('drawForest on hand-written heaps', () => {
     ]);
   });
 
+  it('gives a value that was never written as null, a 0 written as 0, and follows a link never written by its value', () => {
+    // Section 12: a field none of whose bytes were written has unset: true.
+    const heap = heapOf([
+      [0x100, 0, 0x200, 0],
+      [0x200, 0, 0, 0],
+    ]);
+    const unset = (field: Heap[string]['value'][string]) => Object.assign(field, { unset: true });
+    unset(heap['0x100'].value.value);
+    unset(heap['0x100'].value.left);
+    const forest = drawForest(heap, [NODE]);
+    expect(
+      forest.nodes.map(({ key, value }) => ({ key, value })),
+      'node 0x100 whose value (0 in memory) and left (0x200) were never written, over node 0x200 holding a 0 that was written: each key and value'
+    ).toEqual([
+      { key: '0x200', value: 0 },
+      { key: '0x100', value: null },
+    ]);
+    expect(
+      forest.edges,
+      'the same heap: 0x100’s left was never written but holds 0x200, so it’s still an edge'
+    ).toEqual([{ from: '0x100', side: 'left', to: '0x200' }]);
+  });
+
   it('a link to an address that holds another struct, or nothing, isn’t an edge', () => {
     const heap: Heap = {
       ...heapOf([[0x1000, 1, 0x2000, 0x1234]]),

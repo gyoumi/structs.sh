@@ -1,7 +1,10 @@
 use std::collections::{HashMap, HashSet};
 
-use walrus::ir::{self, BinaryOp, Instr, InstrLocId, StoreKind};
-use walrus::{FunctionBuilder, FunctionId, LocalFunction, LocalId, Module, ModuleLocals, ValType};
+use walrus::ir::{self, BinaryOp, Instr, InstrLocId, StoreKind, Value};
+use walrus::{
+    ConstExpr, FunctionBuilder, FunctionId, GlobalKind, InstrSeqBuilder, LocalFunction, LocalId,
+    Module, ModuleLocals, ValType,
+};
 
 use super::{const_i32, sequences};
 use crate::Imports;
@@ -10,51 +13,48 @@ use crate::Imports;
 /// program's data at 1024 and above.
 const LOWEST_VALID_ADDRESS: i32 = 1024;
 
-/// The helpers called before each access: `read` for loads and a copy's
-/// source, `written` for stores, fills and a copy's destination.
+/// The helpers called before each access: `null(address, offset)` only checks
+/// for NULL, and the others report the access once it has passed: `read(address, offset)` for loads
+/// and a copy's source, `written(address, offset, size)` for stores, fills and
+/// a copy's destination. Each returns `address`.
 #[derive(Clone, Copy)]
 struct AddressChecks {
+    null: FunctionId,
     read: FunctionId,
     written: FunctionId,
 }
 
-/// Checks every access in `functions` for NULL, and in `reporting_reads`,
-/// also reports each read to `structs.read` once it has passed its check.
-pub(crate) fn add_null_checks_and_read_reports(
+/// Checks every access in `functions` for NULL. Once it has passed its check,
+/// each write is reported to `structs.written`, unless it's to the stack, and
+/// in `reporting_reads`, each read to `structs.read`.
+pub(crate) fn add_null_checks_and_access_reports(
     module: &mut Module,
     functions: &[FunctionId],
     reporting_reads: &HashSet<FunctionId>,
     imports: &Imports,
 ) {
-    let check = add_check_helper(module, imports.null, None);
-    let check_and_report = add_check_helper(module, imports.null, Some(imports.read));
+    let check = add_read_helper(module, imports.null, None);
+    let check_and_report = add_read_helper(module, imports.null, Some(imports.read));
+    let written = add_write_helper(module, imports);
     for &id in functions {
         let checks = AddressChecks {
+            null: check,
             read: if reporting_reads.contains(&id) {
                 check_and_report
             } else {
                 check
             },
-            written: check,
+            written,
         };
         let function = module.funcs.get_mut(id).kind.unwrap_local_mut();
         add_checks_to_function(function, &mut module.locals, checks);
     }
 }
 
-/// Adds `check(address, offset) -> address`, which calls `null` when
-/// `address + offset` is below `LOWEST_VALID_ADDRESS`, and then `read`, if
-/// given, with `address + offset`. The offset is the instruction's own:
-/// clang reads a global as address 0 plus its offset.
-fn add_check_helper(module: &mut Module, null: FunctionId, read: Option<FunctionId>) -> FunctionId {
-    let address = module.locals.add(ValType::I32);
-    let offset = module.locals.add(ValType::I32);
-    let mut check = FunctionBuilder::new(
-        &mut module.types,
-        &[ValType::I32, ValType::I32],
-        &[ValType::I32],
-    );
-    let mut body = check.func_body();
+/// Calls `null` when `address + offset` is below `LOWEST_VALID_ADDRESS`. The
+/// offset is the instruction's own: clang reads a global as address 0 plus its
+/// offset.
+fn add_null_check(body: &mut InstrSeqBuilder, address: LocalId, offset: LocalId, null: FunctionId) {
     body.local_get(address)
         .local_get(offset)
         .binop(BinaryOp::I32Add)
@@ -67,6 +67,18 @@ fn add_check_helper(module: &mut Module, null: FunctionId, read: Option<Function
             },
             |_| {},
         );
+}
+
+fn add_read_helper(module: &mut Module, null: FunctionId, read: Option<FunctionId>) -> FunctionId {
+    let address = module.locals.add(ValType::I32);
+    let offset = module.locals.add(ValType::I32);
+    let mut helper = FunctionBuilder::new(
+        &mut module.types,
+        &[ValType::I32, ValType::I32],
+        &[ValType::I32],
+    );
+    let mut body = helper.func_body();
+    add_null_check(&mut body, address, offset, null);
     if let Some(read) = read {
         body.local_get(address)
             .local_get(offset)
@@ -74,7 +86,53 @@ fn add_check_helper(module: &mut Module, null: FunctionId, read: Option<Function
             .call(read);
     }
     body.local_get(address);
-    check.finish(vec![address, offset], &mut module.funcs)
+    helper.finish(vec![address, offset], &mut module.funcs)
+}
+
+fn add_write_helper(module: &mut Module, imports: &Imports) -> FunctionId {
+    let stack_end = stack_end(module);
+    let address = module.locals.add(ValType::I32);
+    let offset = module.locals.add(ValType::I32);
+    let size = module.locals.add(ValType::I32);
+    let mut helper = FunctionBuilder::new(
+        &mut module.types,
+        &[ValType::I32, ValType::I32, ValType::I32],
+        &[ValType::I32],
+    );
+    let mut body = helper.func_body();
+    add_null_check(&mut body, address, offset, imports.null);
+    body.local_get(address)
+        .local_get(offset)
+        .binop(BinaryOp::I32Add)
+        .i32_const(stack_end)
+        .binop(BinaryOp::I32GeU)
+        .if_else(
+            None,
+            |then| {
+                then.local_get(address)
+                    .local_get(offset)
+                    .binop(BinaryOp::I32Add)
+                    .local_get(size)
+                    .call(imports.written);
+            },
+            |_| {},
+        );
+    body.local_get(address);
+    helper.finish(vec![address, offset, size], &mut module.funcs)
+}
+
+/// The address the stack grows down from, below which nothing is on the heap,
+/// or `LOWEST_VALID_ADDRESS` when the module doesn't say.
+fn stack_end(module: &Module) -> i32 {
+    module
+        .globals
+        .iter()
+        .find(|global| global.name.as_deref() == Some("__stack_pointer"))
+        .and_then(|global| match &global.kind {
+            GlobalKind::Local(ConstExpr::Value(Value::I32(start))) => Some(*start),
+            _ => None,
+        })
+        .unwrap_or(LOWEST_VALID_ADDRESS)
 }
 
 struct ScratchLocals<'a> {
@@ -91,8 +149,9 @@ impl ScratchLocals<'_> {
     }
 }
 
-/// The address is under the stored value, so a store sets the value aside
-/// first.
+/// Adds the checks to what clang compiled, and not to what the instrumenter
+/// added. The address is under the stored value, so a store sets the value
+/// aside first.
 fn add_checks_to_function(
     function: &mut LocalFunction,
     locals: &mut ModuleLocals,
@@ -106,7 +165,12 @@ fn add_checks_to_function(
         let instrs = std::mem::take(&mut function.block_mut(seq).instrs);
         let mut rewritten = Vec::with_capacity(instrs.len());
         for (instr, loc) in instrs {
-            let before = checks_before(&instr, &mut spares, checks);
+            let is_compiled = !loc.is_default();
+            let before = if is_compiled {
+                checks_before(&instr, &mut spares, checks)
+            } else {
+                Vec::new()
+            };
             rewritten.extend(
                 before
                     .into_iter()
@@ -119,42 +183,39 @@ fn add_checks_to_function(
 }
 
 fn checks_before(instr: &Instr, spares: &mut ScratchLocals, checks: AddressChecks) -> Vec<Instr> {
-    let call = |check: FunctionId, offset: u64| {
-        [
-            const_i32(offset as u32 as i32),
-            Instr::Call(ir::Call { func: check }),
-        ]
-    };
+    let get = |local| Instr::LocalGet(ir::LocalGet { local });
+    let set = |local| Instr::LocalSet(ir::LocalSet { local });
+    let call = |func| Instr::Call(ir::Call { func });
+    let check_read = |offset: u64| [const_i32(offset as u32 as i32), call(checks.read)];
+    let check_written =
+        |offset: u64, size: Instr| [const_i32(offset as u32 as i32), size, call(checks.written)];
     match instr {
-        Instr::Load(load) => call(checks.read, load.arg.offset).to_vec(),
+        Instr::Load(load) => check_read(load.arg.offset).to_vec(),
         Instr::Store(store) => {
             let value = spares.get(stored_type(store.kind), 0);
-            let mut instrs = vec![Instr::LocalSet(ir::LocalSet { local: value })];
-            instrs.extend(call(checks.written, store.arg.offset));
-            instrs.push(Instr::LocalGet(ir::LocalGet { local: value }));
+            let size = const_i32(store.kind.width() as i32);
+            let mut instrs = vec![set(value)];
+            instrs.extend(check_written(store.arg.offset, size));
+            instrs.push(get(value));
             instrs
         }
         Instr::MemoryCopy(_) => {
             let (length, source) = (spares.get(ValType::I32, 0), spares.get(ValType::I32, 1));
-            let mut instrs = vec![
-                Instr::LocalSet(ir::LocalSet { local: length }),
-                Instr::LocalSet(ir::LocalSet { local: source }),
-            ];
-            instrs.extend(call(checks.written, 0));
-            instrs.push(Instr::LocalGet(ir::LocalGet { local: source }));
-            instrs.extend(call(checks.read, 0));
-            instrs.push(Instr::LocalGet(ir::LocalGet { local: length }));
+            // Both ends are checked before either is reported.
+            let mut instrs = vec![set(length), set(source), const_i32(0), call(checks.null)];
+            instrs.push(get(source));
+            instrs.extend(check_read(0));
+            instrs.push(set(source));
+            instrs.extend(check_written(0, get(length)));
+            instrs.extend([get(source), get(length)]);
             instrs
         }
         Instr::MemoryFill(_) => {
             let (length, byte) = (spares.get(ValType::I32, 0), spares.get(ValType::I32, 1));
-            let mut instrs = vec![
-                Instr::LocalSet(ir::LocalSet { local: length }),
-                Instr::LocalSet(ir::LocalSet { local: byte }),
-            ];
-            instrs.extend(call(checks.written, 0));
-            instrs.push(Instr::LocalGet(ir::LocalGet { local: byte }));
-            instrs.push(Instr::LocalGet(ir::LocalGet { local: length }));
+            let mut instrs = vec![set(length), set(byte)];
+            instrs.extend(check_written(0, get(length)));
+            instrs.push(get(byte));
+            instrs.push(get(length));
             instrs
         }
         _ => Vec::new(),

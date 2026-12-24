@@ -3,7 +3,8 @@ import { DebuggerPage, type DrawnTree } from '../support/debugger-page';
 
 // Trees drawn in the visual debugger while stepping (docs/structs-compiler.md,
 // section 11): every node, edge and name at chosen lines, a tree beside a
-// list, letters, the Configure panel's roles, and both colour modes.
+// list, letters, names of pointers hidden in a typedef, the Configure panel's
+// roles, and both colour modes.
 //
 // The programs are in e2e/programs/. Only bst.c has a GDB recording
 // (e2e/fixtures/gdb-steps/), and nothing here compares with it: the every-step
@@ -245,6 +246,28 @@ test.describe('trees in the debugger', () => {
     const centres = new Set(onThirty.map(({ x }) => Math.round(x / 4)));
     expect.soft(centres.size, `${context}. 30's names are centred on one line`).toBe(1);
     expect(debuggerPage.consoleErrors(), 'tree_names.c to line 29: console errors').toEqual([]);
+  });
+
+  test('typedef_names.c: pointers hidden in a typedef, `Tree t` and `List l`, get their names drawn', async ({ debuggerPage }) => {
+    await debuggerPage.openProgram('typedef_names.c');
+    await debuggerPage.startSession();
+    await debuggerPage.stepUntilLine(35);
+
+    expectTree('typedef_names.c line 35, where `Tree t` (typedef struct tnode *Tree) points at the root', await debuggerPage.settledTree(), {
+      inOrder: ['10', '20'],
+      edges: ['20→10'],
+      names: ['t→20'],
+    });
+    expect(
+      await debuggerPage.settledPointerLabels(),
+      'typedef_names.c line 35: every name and its node, t above the tree\'s root 20 and `List l` (typedef struct lnode *List) below the list\'s node 1',
+    ).toEqual([
+      { name: 'l', node: '1' },
+      { name: 't', node: '20' },
+    ]);
+    expect.soft(await debuggerPage.configure.roleOf('Tree t'), 'typedef_names.c line 35: `Tree t`\'s role').toBe('Binary Tree Node');
+    expect.soft(await debuggerPage.configure.roleOf('List l'), 'typedef_names.c line 35: `List l`\'s role').toBe('Linked List Node');
+    expect(debuggerPage.consoleErrors(), 'typedef_names.c to line 35: console errors').toEqual([]);
   });
 
   test('the Configure panel: roles, fields and Not Visualized for a tree and a list', async ({ debuggerPage }) => {

@@ -8,6 +8,7 @@ import type { DebugSection } from './debugSection';
 import { HeapEntry, readHeap } from './heap';
 import { formatAddress } from './values';
 import { readVariables, Variable } from './variables';
+import { createWrittenMemory } from './writtenMemory';
 
 /**
  * How many statements a program may run before it is stopped. Repeats that
@@ -89,12 +90,15 @@ const latestOf = (stage: CallStage) => (stage.stage === 'entered' ? null : stage
  * line returns. Returning from a call isn't a step. A run that goes past a
  * limit is stopped by onTrace throwing, and its steps up to then are kept.
  * `allocations` is the heap's live allocations, which the trace keeps up to
- * date.
+ * date. With `notesUnset`, a field nothing has been written to since its
+ * allocation was made is marked `unset`, which needs a trace from the start
+ * of the program.
  */
 export const createRecorder = (
   debug: DebugSection,
   { allocationOf, ...allocations }: Allocations,
-  limits: Limits
+  limits: Limits,
+  { notesUnset = false }: { notesUnset?: boolean } = {}
 ) => {
   const steps: Step[] = [];
   const calls: Call[] = [];
@@ -103,6 +107,8 @@ export const createRecorder = (
   const { checkTime, countStatement } = createStatementLimits(limits);
 
   const remembered = createRememberedStructs(debug.types, allocationOf);
+  const writtenMemory = notesUnset ? createWrittenMemory(allocationOf) : null;
+  const allocationFollowers = writtenMemory ? [remembered, writtenMemory] : [remembered];
   const shareUnchanged = createHeapSharing();
   let recordedSize = 0;
   const countSize = (size: number) => {
@@ -122,6 +128,7 @@ export const createRecorder = (
         roots: remembered.roots(),
         onRemembered: remembered.remember,
         onOverlapped: remembered.forget,
+        isWritten: writtenMemory?.isWritten,
       })
     );
     countSize(JSON.stringify(variables).length + heapSize);
@@ -174,6 +181,10 @@ export const createRecorder = (
       addRead(event.address);
       return;
     }
+    if (event.type === 'written') {
+      writtenMemory?.written(event.address, event.size);
+      return;
+    }
     latestMemory = memory;
     if (event.type === 'enter') {
       const name = debug.functions[event.function] ?? `function ${event.function}`;
@@ -194,7 +205,7 @@ export const createRecorder = (
       const caller = calls.at(-1);
       if (caller) caller.stage = { stage: 'returnedFromCallee', latest: latestOf(caller.stage) };
     } else {
-      trackAllocation(allocations, event, remembered);
+      trackAllocation(allocations, event, allocationFollowers);
     }
   };
 

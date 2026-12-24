@@ -25,6 +25,10 @@
 //! - `structs.allocated(pointer, size)`, `structs.freed(pointer)` and
 //!   `structs.reallocated(old, new, size)` from the C library's `malloc`,
 //!   `calloc`, `realloc` and `free`, found by name.
+//! - `structs.written(address, size)` before each `store`, and for the
+//!   destination of each `memory.copy` and `memory.fill`, in the C library too,
+//!   after the NULL check below. A write to the stack isn't reported. `calloc`
+//!   reports all it allocated, after `structs.allocated`.
 //! - `structs.null()` before any load, store, `memory.copy` or `memory.fill`
 //!   of an address below 1024, where nothing in a C program lives (data starts
 //!   at 1024). It throws, which stops the program. In wasm, address 0 is
@@ -62,6 +66,7 @@ struct Imports {
     reallocated: FunctionId,
     null: FunctionId,
     read: FunctionId,
+    written: FunctionId,
 }
 
 impl Imports {
@@ -80,6 +85,7 @@ impl Imports {
         let (reallocated, _) = module.add_import_func("structs", "reallocated", three_i32_type);
         let (null, _) = module.add_import_func("structs", "null", no_type);
         let (read, _) = module.add_import_func("structs", "read", i32_type);
+        let (written, _) = module.add_import_func("structs", "written", two_i32_type);
         Imports {
             line,
             enter,
@@ -89,6 +95,7 @@ impl Imports {
             reallocated,
             null,
             read,
+            written,
         }
     }
 }
@@ -161,7 +168,7 @@ fn check_memory_and_track_allocations(
     imports: &Imports,
 ) {
     let functions = &compiled.all_function_ids;
-    function_transforms::null_checks::add_null_checks_and_read_reports(
+    function_transforms::null_checks::add_null_checks_and_access_reports(
         module,
         functions,
         &compiled.source_function_ids,

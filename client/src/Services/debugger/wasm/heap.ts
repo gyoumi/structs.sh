@@ -13,7 +13,12 @@ import {
 } from './heapOverlap';
 import { formatAddress, readValue, Value } from './values';
 
-export type HeapField = { typeName: string; value: Value };
+export type HeapField = {
+  typeName: string;
+  value: Value;
+  /** Nothing has been written to it since it was allocated, so `value` is only what was there. */
+  unset?: true;
+};
 
 export type HeapEntry = { addr: string; typeName: string; value: Record<string, HeapField> };
 
@@ -23,7 +28,7 @@ export type Allocation = { start: number; size: number };
 
 export const LOWEST_VALID_ADDRESS = 1024;
 
-export type RememberedStructsOptions = {
+export type ReadHeapOptions = {
   /** Each struct remembered from earlier steps, as [type, address]. */
   roots?: Iterable<[number, number]>;
   onRemembered?: (address: number, type: number) => void;
@@ -33,6 +38,8 @@ export type RememberedStructsOptions = {
    * left out and can be forgotten.
    */
   onOverlapped?: (address: number, type: number) => void;
+  /** Whether anything was written to these bytes since they were allocated. */
+  isWritten?: (address: number, size: number) => boolean;
 };
 
 type WalkStage =
@@ -46,6 +53,15 @@ const reachedByStart = (stage: Extract<WalkStage, { from: 'remembered' }>) => {
 
 type StructType = Extract<DebugType, { kind: 'struct' }>;
 type ArrayType = Extract<DebugType, { kind: 'array' }>;
+
+const bytesOf = (
+  types: DebugType[],
+  { type, offset, bitOffset, bitSize }: StructType['fields'][number]
+) => {
+  if (bitOffset === undefined || bitSize === undefined) return { offset, size: types[type].size };
+  const first = Math.floor(bitOffset / 8);
+  return { offset: first, size: Math.ceil((bitOffset + bitSize) / 8) - first };
+};
 
 /**
  * The structs on the heap that the variables of every frame reach, following
@@ -63,7 +79,7 @@ export const readHeap = (
   allocationOf: (address: number) => Allocation | null,
   /** Called now and then during a long walk; it may throw to stop it. */
   checkTime: () => void = () => {},
-  { roots = [], onRemembered, onOverlapped }: RememberedStructsOptions = {}
+  { roots = [], onRemembered, onOverlapped, isWritten = () => true }: ReadHeapOptions = {}
 ): Record<string, HeapEntry> => {
   const { types } = debug;
   const heap: Record<string, HeapEntry> = Object.create(null);
@@ -122,6 +138,11 @@ export const readHeap = (
     }
   };
 
+  const isUnset = (struct: number, field: StructType['fields'][number]) => {
+    const { offset, size } = bytesOf(types, field);
+    return size > 0 && !isWritten(struct + offset, size);
+  };
+
   const recordHeapStruct = (index: number, resolved: number, type: StructType, address: number) => {
     const heapKey = formatAddress(address);
     const onHeap = inAllocation(address, type.size);
@@ -146,7 +167,11 @@ export const readHeap = (
         value: Object.fromEntries(
           type.fields.map((field) => [
             field.name,
-            { typeName: types[field.type].name, value: whole[field.name] },
+            {
+              typeName: types[field.type].name,
+              value: whole[field.name],
+              ...(isUnset(address, field) && { unset: true as const }),
+            },
           ])
         ),
       };

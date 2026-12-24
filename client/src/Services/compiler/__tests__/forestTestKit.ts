@@ -109,9 +109,12 @@ export const forestProblems = (heap: Heap, trees: VisualTree[], forest: Forest):
   forest.nodes.forEach(({ key, value }) => {
     const entry = heap[key];
     const tree = entry && treeOf.get(entry.typeName);
-    if (tree && !isDeepStrictEqual(value, entry.value[tree.value]?.value)) {
+    const field = tree && entry.value[tree.value];
+    // Section 12: a value never written is drawn as null.
+    const expected = field && 'unset' in field && field.unset === true ? null : field?.value;
+    if (tree && !isDeepStrictEqual(value, expected)) {
       problems.push(
-        `node ${key} has value ${JSON.stringify(value)}, but its ${tree.value} field is ${JSON.stringify(entry.value[tree.value]?.value)}`
+        `node ${key} has value ${JSON.stringify(value)}, but its ${tree.value} field is ${JSON.stringify(field?.value)}${expected === null ? ', never written, so null' : ''}`
       );
     }
   });

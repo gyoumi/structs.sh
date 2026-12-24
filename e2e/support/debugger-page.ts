@@ -1,10 +1,11 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { ConfigurePanel } from './configure-panel';
-import { Drawing, nodeValues, type DrawnStep, type DrawnTree, type PointerLabel, type TreeColours } from './drawing';
+import { DebuggerView } from './debugger-view';
+import { Drawing, nodeValues, type DrawnPicture, type DrawnStep, type DrawnTree, type PointerLabel, type TreeColours } from './drawing';
 
 export type { Role } from './configure-panel';
-export type { DrawnStep, DrawnTree, PointerLabel, TreeColours } from './drawing';
+export type { DrawnPicture, DrawnStep, DrawnTree, PointerLabel, TreeColours } from './drawing';
 
 /** What the page has shown of the compiler's download so far. */
 type CompilerDownload = { stage: 'unseen' | 'downloading' | 'finished'; lastStatus: string };
@@ -87,6 +88,11 @@ export class DebuggerPage {
   /** The Configure panel's roles and fields, by row. */
   get configure(): ConfigurePanel {
     return new ConfigurePanel(this.page, this.configurePanel);
+  }
+
+  /** The step slider, and the canvas's lock, zoom and pan. */
+  get view(): DebuggerView {
+    return new DebuggerView(this.page, this.visualiser);
   }
 
   // ----------------------------------------------------------------- actions
@@ -373,6 +379,11 @@ export class DebuggerPage {
   /** The tree's nodes, edges and names once the drawing has stopped moving (see Drawing). */
   async settledTree(): Promise<DrawnTree> {
     return this.drawing.settledTree();
+  }
+
+  /** The tree and the list from one settled read of the canvas (see Drawing). */
+  async settledPicture(): Promise<DrawnPicture> {
+    return this.drawing.settledPicture();
   }
 
   /** The list's nodes with their centres on screen, once settled (see Drawing). */
