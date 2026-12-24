@@ -5,12 +5,16 @@ export function readGraph(canvas: Element) {
   const fill = dark ? 'rgb(27, 27, 66)' : 'rgb(255, 255, 255)';
   const ink = dark ? 'rgb(236, 238, 255)' : 'rgb(35, 34, 94)';
   const visible = (el: Element) => Number(getComputedStyle(el).opacity) > 0;
-  const nodes = Array.from(canvas.querySelectorAll('text')).filter(visible).map(text => {
-    const circle = text.previousElementSibling as SVGCircleElement;
-    return {
-      label: Number(text.textContent), x: circle.cx.baseVal.value, y: circle.cy.baseVal.value,
+  const nodes = Array.from(canvas.querySelectorAll('circle')).flatMap(circle => {
+    const text = circle.nextElementSibling;
+    const labelled = text instanceof SVGTextElement && visible(text);
+    const drawn = visible(circle);
+    if (!drawn && !labelled) return [];
+    // A lone label or circle is a broken vertex. Keep it visible in the diff.
+    return [{
+      label: drawn && labelled ? Number(text.textContent) : -1, x: circle.cx.baseVal.value, y: circle.cy.baseVal.value,
       marked: getComputedStyle(circle).fill !== fill,
-    };
+    }];
   }).sort((a, b) => a.label - b.label);
 
   // A straight edge must meet two rims. A floating endpoint or arrow is a failure.

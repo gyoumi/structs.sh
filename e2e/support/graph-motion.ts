@@ -34,7 +34,7 @@ export async function watchGraphMotion(page: Page, step: () => Promise<void>) {
     let pending = requestAnimationFrame(sample);
     return () => {
       cancelAnimationFrame(pending);
-      return frames;
+      return [...frames, read()];
     };
   });
   try {

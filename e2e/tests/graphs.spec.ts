@@ -176,9 +176,12 @@ test.describe('Graph editor', () => {
     await graph.next('GraphRemoveEdge');
     await graph.checkFrame('resize and speed change preserve step order', vertices, remaining, [5]);
     await graph.checkShared(survivors, remaining);
-    await graph.shell.transport.seek(0.85, 'scrub to relayout after deleting 5');
-    await expect.poll(() => graph.shell.progress(), { message: 'scrub forward to relayout' }).toBeCloseTo(85, -1);
-    await graph.expectCode('nV--');
+    const frames = await watchGraphMotion(page, async () => {
+      await graph.shell.transport.seek(0.85, 'scrub to relayout after deleting 5');
+      await expect.poll(() => graph.shell.progress(), { message: 'scrub forward to relayout' }).toBeCloseTo(85, -1);
+      await graph.expectCode('nV--');
+    });
+    expect(frames.at(-1)?.edges, 'delete 5 at 85%: both surviving edges meet the paused vertices').toEqual(remaining);
     const scrubbed = await graph.drawing();
     expect(scrubbed.labels, 'delete 5 at 85%: only the four survivors are visible').toEqual(survivors);
     const y9 = scrubbed.centres.find(([label]) => label === 9)?.[2];
