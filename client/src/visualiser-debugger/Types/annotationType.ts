@@ -3,9 +3,9 @@ import {
   StructType,
   Name,
   PointerType,
+  HeapStruct,
   MemoryValue,
   NativeTypeName,
-  RecordedValue,
   isPointerType,
 } from './programState';
 
@@ -81,14 +81,10 @@ export const isStackVariableLabelled = (
   return isPointer(variable);
 };
 
-export type LinkedListNodeValue = MemoryValue & {
-  value: Record<Name, { value: RecordedValue }>;
-};
-
 export const isLinkedListNode = (
-  memoryValue: MemoryValue,
+  { typeName }: HeapStruct,
   linkedListAnnotation: LinkedListAnnotation
-): memoryValue is LinkedListNodeValue => memoryValue.typeName === linkedListAnnotation.typeName;
+): boolean => typeName === linkedListAnnotation.typeName;
 
 export enum FieldType {
   RECURSIVE,

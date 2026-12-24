@@ -4,7 +4,8 @@ Rewrites a user's program, after clang has compiled it to wasm in the
 browser, so the wasm debugger can record it as it runs. Using the DWARF line
 table, it adds calls at the start of each statement in the program's
 functions, and when each function starts and returns. The C library has no
-debug info, so it's left alone and stepping goes over it.
+debug info, so stepping goes over it: only its allocations and what it writes
+outside the stack are reported.
 
 It also writes a `structs.debug` section describing each statement's line,
 the variables in scope there and where they live, and their types, named the

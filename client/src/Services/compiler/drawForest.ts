@@ -4,7 +4,7 @@ import type { VisualTree } from '../debugger/wasm/visualSection';
 import { layOut, type Links, linkOf, type Side, SIDES } from './treeShape';
 
 export type Forest = {
-  /** By column. */
+  /** By column. A value that isn't set yet is null. */
   nodes: { key: string; value: Value; column: number; depth: number }[];
   /** By the parent's column, left before right. */
   edges: { from: string; side: Side; to: string }[];
@@ -22,7 +22,8 @@ const readNodes = (heap: Record<string, HeapEntry>, trees: VisualTree[]): HeapNo
       const key = linkOf(entry, tree, side);
       return key !== null && heap[key]?.typeName === entry.typeName ? key : null;
     };
-    const value = entry.value[tree.value]?.value ?? null;
+    const field = entry.value[tree.value];
+    const value = field === undefined || field.unset ? null : field.value;
     return { value, left: nodeAt('left'), right: nodeAt('right') };
   };
   return new Map(

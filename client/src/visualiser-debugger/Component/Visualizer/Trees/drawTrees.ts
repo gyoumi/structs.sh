@@ -9,6 +9,7 @@ import {
   UserAnnotation,
 } from '@/visualiser-debugger/Types/annotationType';
 import type { ProgramState } from '@/visualiser-debugger/Types/programState';
+import { NOT_SET } from '@/visualiser-debugger/Component/Visualizer/Util/util';
 import { nodeSpot } from '@/visualiser-src/binary-search-tree-visualiser/util/helpers';
 
 export type DrawnTrees = {
@@ -21,9 +22,9 @@ export type DrawnTrees = {
 const FIRST_COLUMN_X = 100;
 const DEEPEST_ROW_Y_ABOVE_LISTS = -100;
 const LONGEST_LABEL = 11;
-const NOT_SET = '??';
 
 const CHAR_ESCAPES: Record<number, string> = {
+  0: '\\0',
   7: '\\a',
   8: '\\b',
   9: '\\t',
@@ -42,7 +43,7 @@ const charLabel = (code: number) => {
 };
 
 const labelOf = (value: Value, isChar: boolean) => {
-  if (!value) return NOT_SET;
+  if (value === null) return NOT_SET;
   const label = isChar && typeof value === 'number' ? charLabel(value) : String(value);
   return label.length > LONGEST_LABEL ? `${label.slice(0, LONGEST_LABEL - 1)}…` : label;
 };
@@ -79,7 +80,7 @@ export const drawTrees = (
   const trees = annotations.filter(isTree);
   if (trees.length === 0) return undefined;
 
-  const heap = programState.heap as Record<string, HeapEntry>;
+  const { heap }: { heap: Record<string, HeapEntry> } = programState;
   const forest = drawForest(
     heap,
     trees.map(({ typeName, value, left, right }) => ({

@@ -60,11 +60,12 @@ export const recordRun = async (
 ): Promise<Recording> => {
   const module = await WebAssembly.compile(wasm);
   const debug = readDebugSection(module);
-  const recorder = createRecorder(debug, createAllocations(), {
-    statementLimit,
-    timeLimitMs,
-    sizeLimit,
-  });
+  const recorder = createRecorder(
+    debug,
+    createAllocations(),
+    { statementLimit, timeLimitMs, sizeLimit },
+    { notesUnset: true }
+  );
 
   let end: RunEnd;
   try {

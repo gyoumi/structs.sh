@@ -995,8 +995,9 @@ the destination of each `memory.copy` and `memory.fill`, after its NULL check.
   `strcpy` write to a node from inside the library.
 - `address` is the store's address plus its own offset. `size` is the number of bytes: 1 to 16
   for a store, and the length of a copy or fill.
-- A write below the first value of `__stack_pointer` isn't reported. The stack is below it and
-  the heap above, and most writes at `-O0` are to locals.
+- A write below the first value of `__stack_pointer` isn't reported. The stack is below it, and
+  most writes at `-O0` are to locals. Globals and the heap are above it, so writes to globals
+  are reported too.
 - The fill of a function's frame, and anything else the instrumenter adds, isn't reported.
 - `calloc` reports the whole allocation as written, right after its `structs.allocated`.
   Memory from `calloc` is 0 by definition.
@@ -1013,6 +1014,7 @@ type HeapField = { typeName: string; value: Value; unset?: true };
 
 - A field is unset when none of its bytes were written since its allocation was made. A string
   written part way is set.
+- Only the fields of the entry itself are marked. A struct inside one is set or unset as a whole.
 - `value` is what's in memory, as before, also when it's unset. Arrows and the heap walk go by
   it as they do today.
 - `free` and then `malloc` of the same memory starts again with nothing written.
@@ -1030,6 +1032,14 @@ type HeapField = { typeName: string; value: Value; unset?: true };
   for `null` only.
 - 0 is `0`, and `0.0` and `-0.0` too. In a tree, a `char` of 0 is `'\0'`, as C writes it.
   In a list it's `0`, as a list shows every `char` as its number.
+
+**The canvas.** The browser tests for zooming and panning found two bugs that were already
+there, fixed with this step:
+
+- Locking the view after a drag left it off centre by the first drag, because dragging changed
+  the centre it goes back to.
+- Every turn of the wheel logged an error, because the page tried to stop the browser's own
+  scrolling from a listener that can't. It never worked, so it's gone.
 
 **Known limits:** copying an unset value, by assignment or `memcpy`, sets the copy. Bit-fields
 that share bytes are set together. Unset pointers are followed as today, so one left over in

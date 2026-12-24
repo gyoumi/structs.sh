@@ -4,6 +4,7 @@ import { assertUnreachable } from '../Util/util';
 
 export type LinkedListNode = {
   uid: Addr;
+  /** Null when it isn't set yet. */
   data: RecordedValue;
   next: Addr;
 };
@@ -24,9 +25,10 @@ export function readLinkedListNodes(
         Object.entries(programState.heap).forEach(([uid, heapValue]) => {
           if (isLinkedListNode(heapValue, linkedListAnnotation)) {
             const fields = heapValue.value;
+            const data = fields[linkedListAnnotation.value.name];
             const linkedListNode: LinkedListNode = {
               uid: uid as Addr,
-              data: fields[linkedListAnnotation.value.name].value,
+              data: data.unset ? null : data.value,
               next: fields[linkedListAnnotation.next.name].value as Addr,
             };
             linkedList.push(linkedListNode);

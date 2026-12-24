@@ -1,6 +1,5 @@
 import type { Allocations } from './allocations';
 import type { Limits, StoppedEnd } from './recorder';
-import type { createRememberedStructs } from './rememberedStructs';
 import { type TraceEvent, WAITING_FOR_INPUT } from './run';
 
 /** wasm passes pointers and sizes as signed 32-bit numbers. */
@@ -34,27 +33,41 @@ type AllocationEvent = Extract<TraceEvent, { type: 'allocated' | 'freed' | 'real
 const isAllocationEvent = (event: TraceEvent): event is AllocationEvent =>
   event.type === 'allocated' || event.type === 'freed' || event.type === 'reallocated';
 
+/** Something else that keeps up with the allocations, told of each change by address and size. */
+export type AllocationFollower = {
+  allocated?: (start: number, size: number) => void;
+  freed: (start: number) => void;
+  reallocated: (old: number, start: number, size: number) => void;
+};
+
 /** Keeps `allocations` up to date with the C library's malloc, free and realloc. */
 export const trackAllocation = (
   allocations: Pick<Allocations, 'add' | 'remove'>,
   event: AllocationEvent,
-  remembered?: Pick<ReturnType<typeof createRememberedStructs>, 'freed' | 'reallocated'>
+  followers: AllocationFollower[] = []
 ) => {
   switch (event.type) {
-    case 'allocated':
-      if (event.pointer !== 0) allocations.add(unsigned(event.pointer), unsigned(event.size));
+    case 'allocated': {
+      if (event.pointer === 0) return;
+      const start = unsigned(event.pointer);
+      const size = unsigned(event.size);
+      allocations.add(start, size);
+      followers.forEach((follower) => follower.allocated?.(start, size));
       return;
-    case 'freed':
-      allocations.remove(unsigned(event.pointer));
-      remembered?.freed(unsigned(event.pointer));
+    }
+    case 'freed': {
+      const start = unsigned(event.pointer);
+      allocations.remove(start);
+      followers.forEach((follower) => follower.freed(start));
       return;
+    }
     case 'reallocated': {
       if (event.pointer === 0) return;
       const old = unsigned(event.old);
       const start = unsigned(event.pointer);
       const size = unsigned(event.size);
       allocations.remove(old);
-      remembered?.reallocated(old, start, size);
+      followers.forEach((follower) => follower.reallocated(old, start, size));
       allocations.add(start, size);
       return;
     }

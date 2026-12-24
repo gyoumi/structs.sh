@@ -38,7 +38,13 @@ export type TraceEvent =
    * Each load and memory.copy the program's own functions make, after its
    * NULL check: where the read starts, unsigned.
    */
-  | { type: 'read'; address: number };
+  | { type: 'read'; address: number }
+  /**
+   * Each store, memory.copy and memory.fill outside the stack, the C
+   * library's and this host's too, before it's made, and all that calloc
+   * allocates. Both numbers are unsigned.
+   */
+  | { type: 'written'; address: number; size: number };
 
 export const NULL_DEREFERENCE_MESSAGE = 'NULL pointer dereference';
 
@@ -64,6 +70,9 @@ export const WAITING_FOR_INPUT = new Error('The program is waiting for input.');
 export class ProcExit {
   constructor(readonly code: number) {}
 }
+
+/** wasm passes addresses and sizes as signed 32-bit numbers. */
+const unsigned = (value: number) => (value < 0 ? value + 2 ** 32 : value);
 
 const isStdio = (fd: number) => fd === STDIN || fd === STDOUT || fd === STDERR;
 
@@ -97,6 +106,10 @@ export const createWasiHost = (module: WebAssembly.Module) => {
   const view = () => new DataView(memory!.buffer);
   const bytes = (pointer: number, length: number) =>
     new Uint8Array(memory!.buffer, pointer, length);
+
+  const trace = (event: TraceEvent) => running().onTrace?.(event, view);
+  const reportWritten = (address: number, size: number) =>
+    trace({ type: 'written', address: unsigned(address), size: unsigned(size) });
 
   const endOfLineSoRerunsReadAlike = ({ stdin, stdinRead }: ReturnType<typeof running>) => {
     const newline = stdin.indexOf(NEWLINE, stdinRead);
@@ -139,6 +152,7 @@ export const createWasiHost = (module: WebAssembly.Module) => {
         const pointer = view().getUint32(iovs + i * 8, true);
         const length = view().getUint32(iovs + i * 8 + 4, true);
         const chunk = stdin.subarray(input.stdinRead, Math.min(input.stdinRead + length, lineEnd));
+        reportWritten(pointer, chunk.length);
         bytes(pointer, chunk.length).set(chunk);
         input.stdinRead += chunk.length;
         read += chunk.length;
@@ -176,6 +190,7 @@ export const createWasiHost = (module: WebAssembly.Module) => {
       return SUCCESS;
     },
     random_get(pointer: number, length: number) {
+      reportWritten(pointer, length);
       for (let offset = 0; offset < length; offset += MAX_RANDOM_BYTES) {
         crypto.getRandomValues(
           bytes(pointer + offset, Math.min(MAX_RANDOM_BYTES, length - offset))
@@ -195,7 +210,6 @@ export const createWasiHost = (module: WebAssembly.Module) => {
       wasi[field] = () => NOSYS;
     });
 
-  const trace = (event: TraceEvent) => running().onTrace?.(event, view);
   const structs = {
     enter: (index: number) => trace({ type: 'enter', function: index }),
     line: (statement: number, frameBase: number) => trace({ type: 'line', statement, frameBase }),
@@ -204,8 +218,8 @@ export const createWasiHost = (module: WebAssembly.Module) => {
     freed: (pointer: number) => trace({ type: 'freed', pointer }),
     reallocated: (old: number, pointer: number, size: number) =>
       trace({ type: 'reallocated', old, pointer, size }),
-    read: (address: number) =>
-      trace({ type: 'read', address: address < 0 ? address + 2 ** 32 : address }),
+    read: (address: number) => trace({ type: 'read', address: unsigned(address) }),
+    written: reportWritten,
     null: () => {
       throw new Error(NULL_DEREFERENCE_MESSAGE);
     },
