@@ -6,19 +6,18 @@ import type { Drawn, Places } from './debugger-picture';
  * visual debugger draws at each step of a program in e2e/programs/, and where.
  *
  * A file has an `about`, then one step per line. A step's `drawn` or `places` is "as before" when it's the same as
- * the step before's, so a diff shows only what changes. `places` is null on a step whose drawing was worked out by
- * hand because today's is wrong (`about.byHand` says why): there's no layout to record yet.
+ * the step before's, so a diff shows only what changes.
  */
 
 const DIR = new URL('../fixtures/debugger-steps/', import.meta.url);
 const AS_BEFORE = 'as before';
 
 /** One step as recorded. */
-export type RecordedStep = { line: number | null; drawn: Drawn; places: Places | null };
+export type RecordedStep = { line: number | null; drawn: Drawn; places: Places };
 
 export type DebuggerRecording = { about: Record<string, string>; steps: RecordedStep[] };
 
-type StoredStep = { line: number | null; drawn: Drawn | typeof AS_BEFORE; places: Places | null | typeof AS_BEFORE };
+type StoredStep = { line: number | null; drawn: Drawn | typeof AS_BEFORE; places: Places | typeof AS_BEFORE };
 
 const fileOf = (program: string) => new URL(`${program.replace(/\.c$/, '')}.json`, DIR);
 
@@ -48,7 +47,7 @@ export const writeDebuggerRecording = (program: string, { about, steps }: Debugg
     const stored: StoredStep = {
       line: step.line,
       drawn: before && same(before.drawn, step.drawn) ? AS_BEFORE : step.drawn,
-      places: before && step.places !== null && same(before.places, step.places) ? AS_BEFORE : step.places,
+      places: before && same(before.places, step.places) ? AS_BEFORE : step.places,
     };
     return `  ${JSON.stringify(stored)}`;
   });

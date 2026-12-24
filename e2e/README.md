@@ -76,10 +76,9 @@ for a program whose takes differ. The tests run at the faster speed.
 
 Each recording's `about.checked` says what was checked by hand against the C.
 A new or changed recording says `NOT CHECKED BY HAND YET` until someone does
-that. Where today's drawing is wrong, the program's `byHand` steps in
-`debugger-programs.ts` say what should be drawn and why, and the test fails
-there until the debugger is fixed. Never record a wrong drawing as right, and
-never edit a recording to make a test pass.
+that. Where today's drawing is wrong, fix the debugger or list the program as
+a known failure. Never record a wrong drawing as right, and never edit a
+recording to make a test pass.
 
 ## Graph editor baseline
 

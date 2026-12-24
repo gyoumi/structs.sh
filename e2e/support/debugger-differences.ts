@@ -55,7 +55,7 @@ export const stepDifferences = (program: string, recorded: RecordedStep, shown: 
   ...(recorded.line === shown.line ? [] : [`the editor highlights ${describeLine(program, shown.line)}, recorded ${describeLine(program, recorded.line)}`]),
   ...layerDifferences('tree', recorded.drawn.tree ?? EMPTY, shown.drawn.tree ?? EMPTY),
   ...layerDifferences('list', recorded.drawn.list ?? EMPTY, shown.drawn.list ?? EMPTY),
-  ...(recorded.places === null ? [] : placeDifferences(recorded.places, shown.places)),
+  ...placeDifferences(recorded.places, shown.places),
   ...(shown.fading ? [`still part way through a fade once nothing moved: ${shown.fading.join(', ')}`] : []),
 ];
 
