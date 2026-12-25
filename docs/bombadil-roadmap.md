@@ -645,7 +645,8 @@ wedged workers, deadlocked controls, or broken SVGs.
 ```
 3a.1 Fixture API & loading ──► 3a.2 Swapping ──► 3a.3 Running & scoring ──► 3a.4 The end & sharing
   ──► 3a.5 Playback toolbar ──► 3a.6 Theme & About ──► 3a.7a Keys on the slots, Run & Skip
-  ──► 3a.7b Keys on the toolbar, slider & Speed ──► 3a.7c Keys on a drawing & the rest ──► 3a.8 Phone
+  ──► 3a.7b Keys on the toolbar, slider & Speed ──► 3a.7c Keys on a drawing ──► 3a.7d Keys on the header & Share
+  ──► 3a.7e The mouse on a drawing ──► 3a.8 Phone
   ──► 3b. Array & tree templates (6) ──► 3c. Index-drift, persistence & failures
 ```
 
@@ -655,16 +656,18 @@ answers 502. No proxy in front of `vite preview` is needed: with
 `VITE_CRUMBS_SERVER_URL` set, Vite's own `preview.proxy` sends `/api` there,
 cookies and `Server-Timing` included.
 
-- **3a. The fixture API and the core game, in ten steps.** 3a.1 never clicks
+- **3a. The fixture API and the core game, in twelve steps.** 3a.1 never clicks
   Run, a slot, About or the theme, 3a.2 only the slots, 3a.3 only the
   slots, Run, Skip and the Speed menu, 3a.4 only the slots, Run, Skip and
   Share, 3a.5 only the slots, Run, Skip, the playback toolbar and the
   Speed menu, and 3a.6 those and the theme toggle, About and Go back; 3a.7a
   presses keys on the slots, Run, Skip and the help, and Tabs across the
   rest; 3a.7b plays a whole game by keys alone, on the slots, Run, Skip, the
-  playback toolbar, the slider and the Speed menu. What was planned as one
+  playback toolbar, the slider and the Speed menu; 3a.7c presses keys on a
+  drawing, and its camera keys where they do nothing. What was planned as one
   step around a running game (the toolbar, the theme, About, the keyboard and
-  the phone) is split into 3a.5 to 3a.8, the keyboard in three.
+  the phone) is split into 3a.5 to 3a.8, the keyboard in four (3a.7a to
+  3a.7d) and the mouse on a drawing in one more (3a.7e).
   - **3a.1. The crumbs fixture API and loading today's crumb.** (Done in #208.)
     - `bombadil/crumbs/crumbReplies.ts` (pure) names every reply the fixture
       API can give: each e2e fixture crumb (`e2e/support/crumbs-*-fixtures.ts`,
@@ -1160,7 +1163,7 @@ cookies and `Server-Timing` included.
       `gameGoesOn` counts a Tab as something happening.
     - Found on the way: B57 (Skip by key leaves nothing focused).
     - Not covered: Shift+Tab (Bombadil's `PressKey` has no modifiers); keys on
-      the toolbar, the slider and Speed (3a.7b); a drawing, the header and Share (3a.7c);
+      the toolbar, the slider and Speed (3a.7b); a drawing (3a.7c); the header and Share (3a.7d);
       the page scrolling on a key; the phone (3a.8); index drift (3c).
     - Run it as a seventh `bombadil-crumbs` matrix entry (`crumbs-keys`), for
       90s, as every way to use the slots on both kinds of stages and a run
@@ -1242,15 +1245,90 @@ cookies and `Server-Timing` included.
       nothing).
     - Not covered: Shift+Tab and any key with a modifier (Bombadil's
       `PressKey` has none); two digits in quick succession in the Speed menu;
-      keys on a drawing, the header and Share (3a.7c); the phone (3a.8);
+      keys on a drawing (3a.7c); the header and Share (3a.7d); the phone (3a.8);
       index drift (3c).
     - Run it as an eighth `bombadil-crumbs` matrix entry
       (`crumbs-toolbar-keys`), for 90s, as every button from every place on
       both kinds of stages and every key on Speed need several games in one
       run.
-  - **3a.7c. The rest of the keyboard.** (Planned.) Keys on a drawing (+, -,
-    0, w a s d), Enter or Space on Go back, the home link, About, the theme
-    and Share do what their clicks do.
+  - **3a.7c. Keys on a drawing.**
+    - The spec plays the array crumbs by keys as 3a.7a's does, with one camera
+      watch per drawing beside 3a.7a's readers: the run reader and the focus
+      and help moved to `keyReader.ts` (`keyExtractor.ts` keeps its cell), and
+      3a.7a's properties to a factory, `keyRules.ts`. 3a.7a behaves as before.
+    - `cameraWatch.ts` (pure) follows a drawing's camera, the inline style of
+      its svg (`translate(Xpx, Ypx) scale(S)`). On arrival, after Run, a swap
+      or `0` the client places it (following); once a zoom or pan key moved
+      it, it must show exactly where the keys left it (moved), through every
+      step of a run and its end by Skip. `=` and `-`
+      zoom by 1.2 about the stage's centre, held to at most 3 and at least the
+      smaller of 0.3 and the scale it had; w, a, s and d pan by 40px. A key
+      pressed from following in a state where the run went a step on may start
+      from a place a step later than the state before showed (guessed); the
+      next view seen says which.
+    - `cameraFit.ts` (pure) says whether a following drawing at rest is fitted:
+      the box round its visible shapes centred in the stage within 2px, at
+      scale 1.25 or as large as leaves 5% of the width (at most 56px) free at
+      the left and right or 8% of the height (at most 56px) at the top and
+      bottom; once over 1% of the stage more (B56).
+    - `cameraKeys.ts` (pure) says what a key does: on a drawing a camera key
+      moves it, Tab goes on, any other key does nothing (`deadDrawing`);
+      elsewhere a camera key does nothing (`deadCamera`) but on Speed, where a
+      digit chooses a speed (3a.7b's).
+    - The page (`cameraPage.ts`): each drawing's view from its style, its
+      stage's box, the box round its visible shapes (chosen as the client's
+      `stageBounds.ts` does) and whether the picture is where the style says
+      (the computed transform within 0.5px and 0.002; a key's glide takes
+      420ms). A tree draws nothing before a run, so the client leaves it
+      unplaced, with no view; that is right then.
+    - The extractor (`cameraExtractor.ts`) acts each state with the key first
+      (with the focus and the views of the state before), then Run, a swap or
+      an arrival puts both drawings back to following, then each watch sees
+      the view shown. A drawing the keys moved must leave that place at a refit
+      (`viewToLeave`), also while the run plays, when no fit is asked of it.
+      Its words (`cameraWords.ts`): each camera key on one and
+      two stages and before a run, while it plays and once over; `second`,
+      `limit:in`, `limit:out`, `refit:run`, `refit:swap`, `refit:key`,
+      `held:step`, `held:end`, `other`; each dead key on a moved drawing; each
+      camera key where it does nothing, and where (a slot, the header, the
+      toolbar, Run, Skip, the help), and `0` there with a drawing moved
+      (`deadFit:moved`), as only then a wrong fit shows.
+    - The generator (`cameraActions.ts`, `cameraPlan.ts`) plays the array
+      crumbs, one-stage and two-stage ones in turn, by keys alone. Before a
+      Run it visits a drawing (on two stages often both) for 2 to 6 keys,
+      presses camera keys on the way where they do nothing, now and then
+      swaps by keys after a move (once or twice) and runs by Enter or Space;
+      while the try runs it Tabs round to a drawing for 1 to 5 keys, lets the
+      run play 1.5s to 3.5s with the drawing moved, now and then presses `0`,
+      and goes back to Skip; after a try and once over it visits a drawing
+      too. A zoom is now and then pressed until its limit and once more. No
+      camera key comes within 300ms of a refit, and no key but Tab unless the
+      page has the focus where the watch says. Share and the header are
+      Tabbed across, never pressed by Enter or Space. What is owed weighs most.
+    - Properties (`cameraProperties.ts`): all of 3a.7a's; within 1s of each
+      key on a drawing, dead camera key, Run, swap or arrival every drawing
+      shows the view its watch says (`cameraMatches`) and its picture is
+      where its style says (`cameraGlides`); within 1s of each move of the
+      cameras or the run a following drawing at rest is fitted
+      (`cameraFits`); a camera seen right since the last such move never goes
+      wrong without one (`cameraHolds`). `gameGoesOn` counts a camera key as
+      something happening.
+    - Not covered: `+` and the number pad's + and - (Bombadil's `PressKey`
+      has no modifiers and does not know those keys; `=` and `-` are
+      pressed); Shift+Tab; the header and Share (3a.7d); the mouse on a
+      drawing (3a.7e); a moved drawing with the playback toolbar's buttons and
+      in a replay; a run that ends by itself with a drawing moved (at 1x one
+      takes over a minute; 3a.7e's);
+      the phone (3a.8); index drift (3c).
+    - Run it as a ninth `bombadil-crumbs` matrix entry
+      (`crumbs-drawing-keys`), for 90s, as every camera key on both kinds of
+      stages, before, during and after a run, needs several games in one run.
+  - **3a.7d. The header and Share by keyboard.** (Planned.) Enter or Space on
+    Go back, the home link, About, the theme and Share do what their clicks
+    do, and the theme switched with a moved drawing leaves it where it is.
+  - **3a.7e. The mouse on a drawing.** (Planned.) Panning a drawing by a drag
+    and zooming it by the wheel, as the keys of 3a.7c do, and a run at 4x left
+    to end by itself with a drawing moved.
   - **3a.8. The phone.** The phone layout holds: every control can be reached
     and the game plays as on the desktop.
 - **3b. Array and tree templates (six templates, single and dual stages).**
