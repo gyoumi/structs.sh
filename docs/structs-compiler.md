@@ -1353,7 +1353,7 @@ repeat. Each step is compared with the one before it, and all its changes play t
 | An arrow points straight at a node / curves over / goes | `pointToInsertedNode` / `morphNextPointerToArc` / `setNextToNull` |
 | A node is gone | `deleteNode` |
 | The last step, if a node was freed | `resetListAndColor`, as in `delete` today. It fades the first node twice, which puts its colour a little off a single fade's |
-| The last step, if a node or an arrow isn't where it rests | `resetList`, which also fades the first node, and `resetColorNode` for the other coloured nodes |
+| The last step, if a node or an arrow isn't where it rests, or `head`'s arrow was pointed anywhere in the run (straight at a node it starts 1 px off where it rests) | `resetList`, which also fades the first node, and `resetColorNode` for the other coloured nodes |
 | The last step otherwise | `resetPointers`, and `resetColorNode` for the coloured nodes. The list isn't laid out again |
 | The line, if it isn't highlighted already | `highlightCode` |
 
@@ -1363,6 +1363,11 @@ Laying the list out shows even when every node is already in place, because it c
 A label drawn before the web font loads sits 0.85 px off until something centres it. So `append`, `search`
 and an `insert` at the end leave the nodes alone, as today's page does. (Found by comparing the two pages in
 a browser in step 5d. jsdom's text never changes size, so the side-by-side tests now change it once the list is drawn.)
+
+One difference is left. The hand-written `prepend`, and `insert` at 0, laid out the one node they added to an empty
+list, and `append` didn't, though all three draw the same. The steps can't tell them apart, so none does now. It only
+shows if the web font arrives while that first node is being added: its label then stays 0.85 px off until the list
+is next laid out.
 
 **Checked against today's page**, as in section 7: `listSteps` with `linkedListSteps` against every
 step of the page's 27 recordings, then both producers side by side in jsdom at moments all through
