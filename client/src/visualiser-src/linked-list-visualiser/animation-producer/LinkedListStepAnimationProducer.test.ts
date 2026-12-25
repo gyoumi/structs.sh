@@ -19,6 +19,7 @@ import {
   compiledSteps,
   listDrawingOf,
   loadedList,
+  loadedPage,
   onPage,
   playOn,
 } from '@/test/listStepParity';
@@ -147,7 +148,7 @@ describe('LinkedListStepAnimationProducer uses only existing motions', () => {
     );
     LIST_RECORDINGS.forEach(({ name, case: c }, i) => {
       freshStages();
-      const page = loadedList(PAGE, c.data);
+      const page = loadedPage(c.data);
       const list = loadedList(COMPILED, c.data);
       onPage(page, c.operation).allRunners.forEach((info) =>
         info.runners.forEach((r) => pageDurations.add(r.duration()))

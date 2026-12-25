@@ -1,10 +1,13 @@
-import LinkedListAnimationProducer from './LinkedListAnimationProducer';
-import GraphicalLinkedListNode from '../data-structure/GraphicalLinkedListNode';
-import { searchCodeSnippet } from '../util/codeSnippets';
-import { canvasTheme } from '../../common/canvasTheme';
+import LinkedListAnimationProducer from '@/visualiser-src/linked-list-visualiser/animation-producer/LinkedListAnimationProducer';
+import type GraphicalLinkedListNode from '@/visualiser-src/linked-list-visualiser/data-structure/GraphicalLinkedListNode';
+import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
+import { searchCodeSnippet } from './codeSnippets';
 
-// Class that produces SVG.Runners animating linked list operations specific to inserting
-export default class LinkedListSearchAnimationProducer extends LinkedListAnimationProducer {
+// LinkedListSearchAnimationProducer before step 5d (see
+// HandWrittenLinkedList.ts), copied unchanged from
+// linked-list-visualiser/animation-producer/ at bfd11f07.
+
+export default class HandWrittenSearchProducer extends LinkedListAnimationProducer {
   public renderSearchCode() {
     this.renderCode(searchCodeSnippet);
   }

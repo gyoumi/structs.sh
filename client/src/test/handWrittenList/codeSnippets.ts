@@ -1,3 +1,7 @@
+// The linked list page's code before step 5d, copied unchanged from
+// linked-list-visualiser/util/codeSnippets.ts at bfd11f07 (see
+// HandWrittenLinkedList.ts). Append's last line has no semicolon, as it did.
+
 export const insertCodeSnippet = `void insert(int value, int index, struct list *list) {
     struct node *new_node = create_new_node(value);
     if (index == 0) {

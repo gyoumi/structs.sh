@@ -8,8 +8,9 @@ import { compareListOperations } from '@/test/listStepRuns';
 import { stubSvgLayout } from '@/test/svgLayout';
 
 // The compiled linked list page against today's, for the page's 27
-// recordings: each case's data is loaded on both, today's GraphicalLinkedList
-// runs the operation, and LinkedListStepAnimationProducer plays
+// recordings: each case's data is loaded on both, today's page (the
+// hand-written list in test/handWrittenList) runs the operation, and
+// LinkedListStepAnimationProducer plays
 // linkedListSteps' steps from a real run of linked_list.c. Everything visible
 // (circles, labels, arrows and arrowheads, the head arrow and the word head,
 // the curr and prev markers), the step times, the highlighted line, the

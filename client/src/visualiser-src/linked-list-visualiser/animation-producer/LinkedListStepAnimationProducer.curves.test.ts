@@ -14,6 +14,8 @@ import {
   straight,
   straightAt,
 } from '@/test/listStepPlay';
+import { COMPILED, freshStages, type Seen } from '@/test/bstStepParity';
+import { listDrawingOf, loadedList } from '@/test/listStepParity';
 import { stubSvgLayout } from '@/test/svgLayout';
 import { topOffset } from '../util/constants';
 
@@ -109,6 +111,22 @@ describe('an arrow re-aimed at the next place on the row is straight', () => {
       straightAt(pathIn(three, 'head arrow'), onRow(0)),
       `${p.what}, end of step 3 (line 4, head = 10 again): head goes back to place 0, which is head's next place, so it is a straight line to 10's circle at ${onRow(0)}, not an arc. Drawn head arrow: ${pathIn(three, 'head arrow')}\n  ${p.steps}\n  drawn:\n    ${describeDrawing(three)}`
     ).toBe('straight, at the target');
+  });
+
+  // Section 15, "The last step": nothing is freed and no node moves, but head's
+  // arrow was pointed in the run, so the list is laid out again. Pointed
+  // straight at a node, head's arrow starts 1 px left of where it rests.
+  it('head_skip_and_back on [10, 20]: after the last step, head’s arrow is drawn as on a list just loaded', async () => {
+    const p = await play({ command: 'head_skip_and_back', args: [] }, [10, 20]);
+    const headOf = (seen: Seen[]) => seen.filter(({ name }) => name.startsWith('head arrow'));
+    const end = headOf(p.finished());
+    freshStages();
+    loadedList(COMPILED, [10, 20]);
+    const loaded = headOf(listDrawingOf(COMPILED));
+    expect(
+      end,
+      `${p.what}, finished: head was pointed at 20 and back at 10 during the run, so the last step lays the list out again and head's arrow and arrowhead are drawn exactly as on [10, 20] just loaded (every attribute listDrawingOf reads). Left alone, the arrow pointed straight at 10 stays about 1 px left of where it rests.\n  ${p.steps}\n  drawn at the end: ${JSON.stringify(end)}\n  on [10, 20] just loaded: ${JSON.stringify(loaded)}`
+    ).toEqual(loaded);
   });
 });
 

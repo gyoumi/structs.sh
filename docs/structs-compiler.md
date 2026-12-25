@@ -1353,10 +1353,21 @@ repeat. Each step is compared with the one before it, and all its changes play t
 | An arrow points straight at a node / curves over / goes | `pointToInsertedNode` / `morphNextPointerToArc` / `setNextToNull` |
 | A node is gone | `deleteNode` |
 | The last step, if a node was freed | `resetListAndColor`, as in `delete` today. It fades the first node twice, which puts its colour a little off a single fade's |
-| The last step otherwise | `resetList`, which also fades the first node, and `resetColorNode` for the other coloured nodes |
+| The last step, if a node or an arrow isn't where it rests, or `head`'s arrow was pointed anywhere in the run (straight at a node it starts 1 px off where it rests) | `resetList`, which also fades the first node, and `resetColorNode` for the other coloured nodes |
+| The last step otherwise | `resetPointers`, and `resetColorNode` for the coloured nodes. The list isn't laid out again |
 | The line, if it isn't highlighted already | `highlightCode` |
 
 `curr` and `prev` are the only pointers with a marker, so a variable with another name isn't drawn.
+
+Laying the list out shows even when every node is already in place, because it centres every label again.
+A label drawn before the web font loads sits 0.85 px off until something centres it. So `append`, `search`
+and an `insert` at the end leave the nodes alone, as today's page does. (Found by comparing the two pages in
+a browser in step 5d. jsdom's text never changes size, so the side-by-side tests now change it once the list is drawn.)
+
+One difference is left. The hand-written `prepend`, and `insert` at 0, laid out the one node they added to an empty
+list, and `append` didn't, though all three draw the same. The steps can't tell them apart, so none does now. It only
+shows if the web font arrives while that first node is being added: its label then stays 0.85 px off until the list
+is next laid out.
 
 **Checked against today's page**, as in section 7: `listSteps` with `linkedListSteps` against every
 step of the page's 27 recordings, then both producers side by side in jsdom at moments all through
@@ -1364,6 +1375,101 @@ each animation, for those recordings, for random lists (repeated values too), an
 operations in a row on one list. Every circle, label, arrow and pointer, with its place, colour and
 opacity, has to be the same, and so do the step count and times, the highlighted line, and the part
 of the drawing each step works on (`focus`).
+
+### 16. The linked list page on `linked_list.c` (step 5d)
+
+`GraphicalLinkedList` runs `linked_list.c` for its five operations, and plays them with
+`LinkedListStepAnimationProducer`, as section 8 did for BST. What a user sees doesn't change, apart
+from the semicolon `append`'s last line gains
+([special case 3](#special-cases-on-the-linked-list-page)).
+
+**What needs the C and what doesn't.** Loading, New, Clear, sharing and switching theme only draw the
+list, so they work as before. Structs CRUMBS runs its own operations, `runOperations`, on the same
+class. They stay on the TypeScript in `linkedListRun.ts` while CRUMBS is on hold, and never open
+the C.
+
+**Opening the program.** `c/linkedListProgram.ts` opens `linked_list.c?session` once for the app, at
+the first of the five operations:
+
+```ts
+export type LinkedListOperation = 'prepend' | 'append' | 'insert' | 'search' | 'delete';
+
+export type LinkedListProgram = {
+  /** The operation's C, as the code panel shows it. */
+  code(operation: LinkedListOperation): string;
+  /** Runs `operation` on a list that holds `values`, in order. */
+  run(operation: LinkedListOperation, values: number[], ...args: number[]): ListStep[];
+  /** Whether recording `operation` on that list reaches a limit, so `run` would throw. */
+  isTooLong(operation: LinkedListOperation, values: number[], ...args: number[]): boolean;
+};
+
+/** Opens linked_list.c the first time it's called. Throws if the browser can't, and the next call tries again. */
+export const openLinkedList: () => LinkedListProgram;
+```
+
+- `run` restores the empty list, prepends the drawn list's values from last to first with `apply`, and
+  records the operation. So the C list can't differ from the drawn one, whatever drew it, and building
+  it takes one short call for each value.
+- `bstProgram.ts` does the same for BST, so what they share moves to
+  `client/src/visualiser-src/common/pageProgram.ts`. `openBst` and `BstProgram` don't change.
+- If the browser can't open the C, `validateOperation` returns "Couldn’t load the C code. Try again."
+  and nothing else changes, as on the BST page. For `runOperations` it returns nothing and doesn't
+  open the C.
+
+**What the page checks first**, as today:
+
+- The form refuses an index that isn't in the list, or past the end for `insert` (`indexError`), and
+  anything that isn't a whole number (`validateOperationArgs`). Neither changes.
+- `delete` called with an index that isn't in the list plays nothing, shows no code and leaves the
+  list alone. The C would read through NULL.
+
+**What goes.** The hand-written operations in `GraphicalLinkedList`, the append, prepend, insert and
+search producers, `util/codeSnippets.ts`, and the methods only those used: `renderDeleteCode`,
+`movePointerToNextAndHighlight`, `initialisePointerAndHighlight`, `resetPointersAndColor`, and
+`LinkedListAnimationProducer`'s own `resetListAndColor`. CRUMBS still uses the rest.
+
+**The page as it was, for the tests.** The hand-written list moves to
+`client/src/test/handWrittenList/` unchanged, and only tests use it, as `handWrittenBst` is for BST.
+Step 5c's side-by-side tests play it against the producer, and 5d's against the new
+`GraphicalLinkedList`. Delete it once the page is meant to look different.
+
+**Drawn elements and motions.** None are new: they are the ones in section 15.
+
+**Very long lists.** Every step of a recording reads the whole list, so a walk to the end of a list
+twice as long takes four times as long to record. Measured on 25 December 2026, on a laptop:
+
+| Nodes | Deleting the last one, recorded | The same on the hand-written page, in all |
+|---|---|---|
+| 100 | 0.05 s | under 0.05 s |
+| 400 | 0.7 s | 0.2 s |
+| 700 | 2.2 s | 0.5 s |
+| 800 | Reaches the 50 MB limit after 2.4 s, so it can't play | plays |
+
+The limit is reached at about 730 nodes for that delete, 830 for an insert before the last node, 1,000 for a walk
+that `append` or `search` makes to the end, and 6,000 for `prepend`. Only a link can hold that many values
+without adding each by hand, and at 100 nodes the page already draws the list as a hairline.
+
+**Decided on 25 December 2026:** an operation whose recording reaches a limit (size, statements or time) is refused.
+The form says "This list is too long to play that. Try a shorter one." and nothing else changes: the list, the code
+panel, the last run and an animation that's still playing all stay as they are. Another operation on the same list
+that fits still plays. An animation that's playing waits while the page tries the recording, and carries on from
+where it was: the controller pauses and plays the timeline again, so the time the page was blocked isn't counted.
+
+- `GraphicalLinkedList.validateOperation(command, args)` returns that message. It's called before the controller
+  touches the last animation. It records nothing for `runOperations`, or for a `delete` of an index that isn't in
+  the list.
+- `PageProgram` gains `isTooLong(operation, values, ...args): boolean`, which says whether recording the operation
+  reaches a limit. For one that doesn't, `run` with the same arguments then gives the steps without recording it
+  again. The program keeps a recording only from `isTooLong` until that `run` takes it, since the steps of a long
+  list can take over 100 MB, and it never keeps a refusal, since the time limit depends on how busy the computer is.
+- `run` still throws for an operation that doesn't return, whatever stopped it. `isTooLong` throws for a crash,
+  since that's a fault in the C and not a long list.
+- The BST page doesn't need it. Its values are 0 to 99 without repeats, so a tree has at most 100 nodes, and the
+  slowest operation on 100 nodes in one long chain records in about 0.13 s.
+
+The other pages with a limit have it in the structure itself. A heap holds 15 keys and a hash table 11, and inserting
+into a full one plays its early return ("Table is full" in the hash table's C) and changes nothing. The list page's
+limit is in the recording, not in `linked_list.c`, so there's no line of C to play, and the form says it instead.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
@@ -1431,19 +1537,8 @@ and so does "Edit algorithm" on the visualiser pages.
 | **5a** | Record what the debugger draws | Every step of every program in `/debugger`, trees and lists, replayed by the browser tests ([details](#13-recordings-of-what-the-debugger-draws-step-5a)) |
 | **5b** | `linked_list.c`, and a session that runs it | The page's five operations in real C, `//@structs` annotations for a list, and a session that keeps one live list ([details](#14-linked_listc-and-a-session-with-a-list-step-5b)) |
 | **5c** | List steps, and playing them | From an operation's run to the steps the page shows, played with the page's own motions ([details](#15-list-steps-and-playing-them-step-5c)). Checked against the page's 27 recordings, and side by side with today's page |
-| **5d** | The linked list page on `linked_list.c` | The same look and motions as today, with its special cases written down as they were for BST. Spec to be written |
+| **5d** | The linked list page on `linked_list.c` | The same look and motions as today, with its special cases written down as they were for BST ([details](#16-the-linked-list-page-on-linked_listc-step-5d)) |
 | **5e** | The debugger's lists on the shared parts | `GraphicalLinkedListNode` and its motions in place of Framer Motion. The look changes, so the user picks it from pictures first. Spec to be written |
-
-What 5d has to settle:
-
-- CRUMBS runs its own operations on `GraphicalLinkedList` (`runOperations`). It stays on the
-  TypeScript, as CRUMBS is on hold.
-- **Very long lists.** Walking a list of several hundred nodes can reach the recording's size limit:
-  deleting the last of 800 does. The call then ends in `sizeLimit` and changes nothing. Today's page
-  plays it, so 5d needs an answer, and a shared link has no limit on its length.
-- **Something to compare with.** The side-by-side tests run today's operations in
-  `GraphicalLinkedList` itself. 5d has to keep a copy of them for the tests, as BST did
-  (`client/src/test/handWrittenBst/`), or the new code would be checked against itself.
 
 What 5e has to settle:
 

@@ -6,15 +6,10 @@ import { defaultSpeed } from '../common/constants';
 import AnimationProducer, { DrawingBounds, StepTrace } from '../common/AnimationProducer';
 import TimelineTrack from './TimelineTrack';
 import { parseOperationArgs, validateOperationArgs } from './operationArgs';
-import { distinctStepTimes, previousStepTime } from './stepTimes';
+import { distinctStepTimes, lineAt, previousStepTime, type TimelineSegment } from './stepTimes';
 
 interface TimeEvent extends Event {
   detail?: number;
-}
-
-interface TimelineSegment {
-  start: number;
-  line: number | null;
 }
 
 export type PlaybackStage = 'paused' | 'playing' | 'complete';
@@ -183,7 +178,10 @@ class VisualiserController {
     const errMessage = validateOperationArgs(expectedArgs, args);
     if (errMessage !== '') return errMessage;
     const invalid = this.dataStructure.validateOperation?.(command, args);
-    if (invalid) return invalid;
+    if (invalid) {
+      this.skipBlockedTime();
+      return invalid;
+    }
 
     this.finish();
     // @ts-ignore
@@ -192,6 +190,11 @@ class VisualiserController {
     );
     this.constructTimeline(animationProducer, updateSlider);
     return '';
+  }
+
+  /** Restarts the clock of an animation that's playing, so the time a check blocked the page isn't played. */
+  private skipBlockedTime(): void {
+    if (this.mode === 'playing' || this.mode === 'stepping') this.currentTimeline.pause().play();
   }
 
   public get documentation(): Documentation {
@@ -285,12 +288,7 @@ class VisualiserController {
   }
 
   public get currentLine(): number | null {
-    const now = this.currentTimeline.time();
-    let line: number | null = null;
-    this.segments.forEach((segment) => {
-      if (segment.start <= now && segment.line !== null) line = segment.line;
-    });
-    return line;
+    return lineAt(this.segments, this.currentTimeline.time());
   }
 }
 

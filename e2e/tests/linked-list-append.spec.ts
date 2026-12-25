@@ -10,7 +10,8 @@ import { describeListRun, compareSteps, ListPage, LONG_LIST, rowOf, step, type L
  * hidden), and `pointers` the node `curr` sits under. Every step was read from today's build.
  *
  * The C shown: 2 `new_tail = create_new_node(value)`, 4 `list->head = new_tail`, 5 `return`, 8 `curr = list->head`,
- * 10 `curr = curr->next`, 13 `curr->next = new_tail` (with no semicolon, a quirk pinned by the code panel tests).
+ * 10 `curr = curr->next`, 13 `curr->next = new_tail;` (with the semicolon the page's code lacked before step 5d,
+ * pinned by the code panel tests).
  * Quirk: the last step of an append to a list that isn't empty marks no new line, so line 13 stays marked.
  */
 

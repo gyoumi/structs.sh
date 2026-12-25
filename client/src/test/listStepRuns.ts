@@ -4,13 +4,7 @@ import {
   listSessionWith,
 } from '@/Services/compiler/__tests__/listStepsTestKit';
 import linkedList from '@/visualiser-src/linked-list-visualiser/c/linked_list.c?session';
-import {
-  COMPILED,
-  type CompareOptions,
-  compareTimelines,
-  freshStages,
-  PAGE,
-} from './bstStepParity';
+import { COMPILED, type CompareOptions, compareTimelines, freshStages } from './bstStepParity';
 import {
   atRest,
   compareLists,
@@ -19,6 +13,7 @@ import {
   describeInput,
   listDrawingOf,
   loadedList,
+  loadedPage,
   onPage,
   playOn,
   runBefore,
@@ -55,7 +50,7 @@ export const compareListOperations = async (
   { before = [], every }: { before?: ListOp[]; every?: number } = {}
 ): Promise<CheckedList> => {
   freshStages();
-  const page = loadedList(PAGE, data);
+  const page = loadedPage(data);
   const list = loadedList(COMPILED, data);
   const session = await listSessionWith(label, linkedList, data);
   before.forEach((op) => runBefore(page, list, session, op));

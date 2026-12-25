@@ -173,22 +173,10 @@ describe('linked_list.c', () => {
     const code = operationOf(openSession(linkedList), op.function)
       .code.split('\n')
       .map((line) => line.trim());
-    const page = PAGE_CODE[op.function].code;
-    // The page's append has no semicolon on its last statement, so doesn't compile.
-    const expected =
-      op.function === 'append'
-        ? page.map((line) => (line === 'curr->next = new_tail' ? `${line};` : line))
-        : page;
-    if (op.function === 'append') {
-      expect(
-        expected,
-        'test setup: the page’s append has `curr->next = new_tail` once'
-      ).not.toEqual(page);
-    }
     expect(
       code,
-      `linked_list.c ${op.function}: its code, each line trimmed, against the page's${op.function === 'append' ? ', with the semicolon the page misses after curr->next = new_tail' : ''}`
-    ).toEqual(expected);
+      `linked_list.c ${op.function}: its code, each line trimmed, against the page's in e2e/fixtures/visualiser-code/linked-lists.json${op.function === 'append' ? ' (which has the semicolon after curr->next = new_tail since step 5d)' : ''}`
+    ).toEqual(PAGE_CODE[op.function].code);
   });
 
   it('starts with an empty struct list', () => {

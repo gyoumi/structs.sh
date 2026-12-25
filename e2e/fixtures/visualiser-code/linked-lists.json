@@ -3,7 +3,8 @@
     "page": "/visualiser/linked-lists/102030",
     "client": "The production build of dev at commit 0eccc8d7 (\"style(crumbs): tighten intro text and move keyboard controls below board (#149)\"), served by vite preview.",
     "recorded": "2026-12-13",
-    "method": "Playwright at 1440x900 and Speed 1x opened the page, chose each operation in the Operations menu, filled in args and pressed Run. It read the narration line under Code and every line of the \"Code for this operation\" list (text trimmed; blank lines kept as \"\", since line numbers count them). Once the run ended by itself (Replay offered) it pressed Back to the start, then Next step until the readout showed Step M of M, reading after each step which line was marked aria-current=\"step\" (1-based). The line marked once the run ended by itself was the same as the last step. highlightedAtEachStep is null where the run shows \"No steps yet\". Every code line was checked against the C snippets in client/src/visualiser-src (typos included), and e2e/tests/code-panel.spec.ts replays every operation against the build and matches it."
+    "method": "Playwright at 1440x900 and Speed 1x opened the page, chose each operation in the Operations menu, filled in args and pressed Run. It read the narration line under Code and every line of the \"Code for this operation\" list (text trimmed; blank lines kept as \"\", since line numbers count them). Once the run ended by itself (Replay offered) it pressed Back to the start, then Next step until the readout showed Step M of M, reading after each step which line was marked aria-current=\"step\" (1-based). The line marked once the run ended by itself was the same as the last step. highlightedAtEachStep is null where the run shows \"No steps yet\". Every code line was checked against the C snippets in client/src/visualiser-src (typos included), and e2e/tests/code-panel.spec.ts replays every operation against the build and matches it.",
+    "changed": "Step 5d (section 16 of docs/structs-compiler.md): append's last line, curr->next = new_tail, was recorded with no semicolon. The page now shows the code of linked_list.c, which has it, so the semicolon was added here by hand. Nothing else changed."
   },
   "data": [
     10,
@@ -29,7 +30,7 @@
         "curr = curr->next;",
         "}",
         "",
-        "curr->next = new_tail",
+        "curr->next = new_tail;",
         "}"
       ],
       "highlightedAtEachStep": [

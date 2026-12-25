@@ -24,6 +24,14 @@ type Spot = Pick<DrawnListNode, 'at' | 'place'>;
 
 const FIRST_ON_ROW: Spot = { at: 'row', place: 0 };
 
+/** Whether every node of `drawing`, with its arrow, is where it is in `last`, the list at rest. */
+const isLaidOut = (drawing: Drawing, last: ListStep): boolean => {
+  const places = new Map(last.nodes.map(({ key, place }) => [key, place]));
+  return drawing.nodes.every(
+    ({ key, at, place, next }) => at === 'row' && place === places.get(key) && !next?.curved
+  );
+};
+
 /** Plays `linkedListSteps`' steps on the drawn list with the linked list page's own motions. */
 export default class LinkedListStepAnimationProducer extends LinkedListDeleteAnimationProducer {
   private readonly list: DrawnList;
@@ -32,6 +40,9 @@ export default class LinkedListStepAnimationProducer extends LinkedListDeleteAni
 
   /** Where head's arrow was last drawn to, which it still is while hidden. */
   private headDrawnTo: Spot = FIRST_ON_ROW;
+
+  /** Whether this run pointed head's arrow anywhere, which leaves it starting 1 px off where it rests. */
+  private headWasPointed = false;
 
   /** `list` is the list as drawn. It holds the new list once `play` returns. */
   constructor(list: DrawnList) {
@@ -45,6 +56,7 @@ export default class LinkedListStepAnimationProducer extends LinkedListDeleteAni
     if (last === undefined) return;
     let before = this.matchDrawnNodes(steps[0]);
     this.headDrawnTo = FIRST_ON_ROW;
+    this.headWasPointed = false;
     steps.slice(0, -1).forEach((step) => {
       this.markLine(step.line);
       this.playChanges(before, step);
@@ -106,8 +118,9 @@ export default class LinkedListStepAnimationProducer extends LinkedListDeleteAni
   }
 
   /**
-   * Lays the list out, all plain. A deletion fades the first node twice, as the
-   * page's own does, which puts its colour a little off that of a single fade.
+   * Turns the list plain, and lays it out if anything is out of place. A
+   * deletion fades the first node twice, as the page's own does, which puts its
+   * colour a little off that of a single fade.
    */
   private resetDrawing(before: Drawing, last: ListStep): void {
     const { headPointer, head } = this.list;
@@ -116,9 +129,15 @@ export default class LinkedListStepAnimationProducer extends LinkedListDeleteAni
       this.resetListAndColor(headPointer, head);
       return;
     }
+    const coloured = before.nodes.filter(({ tone }) => tone !== 'plain');
+    if (!this.headWasPointed && isLaidOut(before, last)) {
+      this.resetPointers();
+      coloured.forEach(({ key }) => this.resetColorNode(this.node(key)));
+      return;
+    }
     this.resetList(headPointer, head);
-    before.nodes
-      .filter(({ key, tone }) => tone !== 'plain' && key !== last.head?.to)
+    coloured
+      .filter(({ key }) => key !== last.head?.to)
       .forEach(({ key }) => this.resetColorNode(this.node(key)));
   }
 
@@ -179,6 +198,7 @@ export default class LinkedListStepAnimationProducer extends LinkedListDeleteAni
     this.headDrawnTo = spot;
     if (old === null) this.initialiseHead(headPointer);
     if (old === null && wasThere) return;
+    this.headWasPointed = true;
     if (head.curved) this.pointHeadToNext(headPointer, this.node(head.to));
     else this.pointHeadToPrependedNode(headPointer, this.node(head.to));
   }

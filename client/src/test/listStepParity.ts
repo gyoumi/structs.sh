@@ -16,13 +16,26 @@ import {
 } from '@/Services/compiler/__tests__/listStepsTestKit';
 import { describeRun, operationOf } from '@/Services/compiler/__tests__/treeStepsTestKit';
 import { COMPILED, PAGE, pausedController, type Seen, settleLoad } from './bstStepParity';
+import HandWrittenLinkedList from './handWrittenList/HandWrittenLinkedList';
 
 // Today's linked list page and LinkedListStepAnimationProducer, side by side
 // in one jsdom document (step 5c, "Playing the steps" in
-// docs/structs-compiler.md). The page, GraphicalLinkedList's own operations,
-// draws into PAGE, the compiled producer into COMPILED, each from the same
-// data. bstStepParity's stages, timeline comparison and drawingDifferences
-// are shared; what is drawn is read here.
+// docs/structs-compiler.md). The page, the hand-written list in
+// ./handWrittenList as it was before step 5d, draws into PAGE, the compiled
+// producer into COMPILED, on a GraphicalLinkedList, each from the same data.
+// bstStepParity's stages, timeline comparison and drawingDifferences are
+// shared; what is drawn is read here.
+
+/** The hand-written page's list on `target` (PAGE unless given), loaded with `data`, at rest. */
+export const loadedPage = (data: number[], target: CanvasTarget = PAGE) => {
+  const list = withCanvasTarget(target, () => {
+    const made = new HandWrittenLinkedList();
+    made.load([...data]);
+    return made;
+  });
+  settleLoad(target);
+  return list;
+};
 
 /** A GraphicalLinkedList on `target`, loaded with `data` as the page loads it, at rest. */
 export const loadedList = (target: CanvasTarget, data: number[]) => {
@@ -37,7 +50,7 @@ export const loadedList = (target: CanvasTarget, data: number[]) => {
 
 export const PAGE_OPERATIONS: Record<
   string,
-  (list: GraphicalLinkedList, args: number[]) => AnimationProducer
+  (list: HandWrittenLinkedList, args: number[]) => AnimationProducer
 > = {
   prepend: (list, [value]) => list.prepend(value),
   append: (list, [value]) => list.append(value),
@@ -46,8 +59,8 @@ export const PAGE_OPERATIONS: Record<
   delete: (list, [index]) => list.delete(index),
 };
 
-/** Runs `op` on today's page: GraphicalLinkedList's own method, drawing on PAGE. */
-export const onPage = (list: GraphicalLinkedList, op: ListOp) =>
+/** Runs `op` on today's page: HandWrittenLinkedList's own method, drawing on PAGE. */
+export const onPage = (list: HandWrittenLinkedList, op: ListOp) =>
   withCanvasTarget(PAGE, () => PAGE_OPERATIONS[op.command](list, op.args));
 
 /** Runs `op` on linked_list.c in `session`: linkedListSteps' steps for it, and the code to show. */
@@ -90,7 +103,7 @@ export const playOn = (
 
 /** Runs and finishes `op` on both stages and the session, as the page does before its next one. */
 export const runBefore = (
-  page: GraphicalLinkedList,
+  page: HandWrittenLinkedList,
   list: GraphicalLinkedList,
   session: Session,
   op: ListOp
@@ -282,15 +295,18 @@ const shapeOf = (head: GraphicalLinkedListNode | null) => {
   return nodes;
 };
 
+type HeldList = { head: GraphicalLinkedListNode | null; length: number };
+
 /** The compiled list afterwards: its nodes' values, x, y and links from `head`, and `length`, against the page's. */
 export const compareLists = (
   label: string,
-  page: GraphicalLinkedList,
-  compiled: GraphicalLinkedList
+  page: HeldList,
+  compiled: HeldList,
+  compiledIs = 'the list once play() returns'
 ) => {
   expect(
     { nodes: shapeOf(compiled.head), length: compiled.length },
-    `${label}: the list once play() returns, each node from head as value, x, y and its next node's value, and length, against GraphicalLinkedList's own`
+    `${label}: ${compiledIs}, each node from head as value, x, y and its next node's value, and length, against the hand-written page's`
   ).toEqual({ nodes: shapeOf(page.head), length: page.length });
 };
 
@@ -300,7 +316,7 @@ export const compareLists = (
  * and label per node, and an arrow and arrowhead per link. So a case where
  * nothing was visible, and both sides matched by showing nothing, fails.
  */
-export const atRest = (page: GraphicalLinkedList) => ({
+export const atRest = (page: HeldList) => ({
   visible: listDrawingOf(PAGE).length,
   expected: page.length === 0 ? 1 : 1 + 2 + 2 * page.length + 2 * (page.length - 1),
 });
