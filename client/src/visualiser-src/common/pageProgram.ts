@@ -61,23 +61,28 @@ const programOf = <Operation extends string, Step>(
     return { status: 'tooLong', end: run.end };
   };
 
-  let last: { call: string; recording: Recording<Step> } | null = null;
-  /** Records the call, unless it's the one recorded last: from an empty structure, it would be the same. */
-  const recordingOf = (operation: Operation, values: number[], args: number[]) => {
-    const call = JSON.stringify([operation, values, args]);
-    if (last?.call !== call) last = { call, recording: record(operation, values, args) };
-    return last.recording;
-  };
+  /** What `isTooLong` recorded, until `run` takes it: a long list's steps can be over 100 MB. */
+  let ready: { call: string; steps: Step[] } | null = null;
+  const callOf = (operation: Operation, values: number[], args: number[]) =>
+    JSON.stringify([operation, values, args]);
 
   return {
     code: (operation) => operationOf(operation).code,
     run(operation, values, ...args) {
-      const recording = recordingOf(operation, values, args);
+      const taken = ready;
+      ready = null;
+      if (taken?.call === callOf(operation, values, args)) return taken.steps;
+      const recording = record(operation, values, args);
       if (recording.status === 'tooLong') throw notReturned(operation, recording.end);
       return recording.steps;
     },
-    isTooLong: (operation, values, ...args) =>
-      recordingOf(operation, values, args).status === 'tooLong',
+    isTooLong(operation, values, ...args) {
+      ready = null;
+      const recording = record(operation, values, args);
+      if (recording.status === 'tooLong') return true;
+      ready = { call: callOf(operation, values, args), steps: recording.steps };
+      return false;
+    },
   };
 };
 
