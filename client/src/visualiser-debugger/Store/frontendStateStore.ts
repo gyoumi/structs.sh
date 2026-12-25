@@ -1,4 +1,5 @@
 import { UseBoundStore, StoreApi, create } from 'zustand';
+import { drawLists } from '../Component/Visualizer/Lists/drawLists';
 import { drawTrees } from '../Component/Visualizer/Trees/drawTrees';
 import {
   hasLinkedListAnnotation,
@@ -68,8 +69,7 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
     index: number,
     states: readonly StoredStep[],
     annotation: UserAnnotation,
-    recompute: RecomputeState,
-    previousFrontendState: FrontendState | undefined
+    recompute: RecomputeState
   ): FrontendState | undefined => {
     if (index < 0 || index >= states.length) return INITIAL_GRAPH;
     const trees = drawTrees(states[index].programState, annotation);
@@ -77,7 +77,7 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
     if (!hasLinkedListAnnotation(annotation)) {
       lists = undefined;
     } else if (recompute.status === 'recomputing' && index >= recompute.nextIndex) {
-      lists = previousFrontendState?.lists;
+      lists = drawLists(states[index].programState, annotation, undefined);
     } else {
       lists = history.listsAt(index, states, annotation);
     }
@@ -130,8 +130,7 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
           state.currentIndex,
           state.states,
           annotation,
-          nextRecompute,
-          state.currentFrontendState
+          nextRecompute
         ),
       });
     } else {
@@ -154,8 +153,7 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
         index,
         state.states,
         state.recompute.annotation,
-        state.recompute,
-        state.currentFrontendState
+        state.recompute
       ),
     });
   };
@@ -226,13 +224,7 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
 
       const currentFrontendState =
         state.currentIndex >= 0 && state.currentIndex < state.states.length
-          ? buildFrontendState(
-              state.currentIndex,
-              state.states,
-              annotation,
-              nextRecompute,
-              state.currentFrontendState
-            )
+          ? buildFrontendState(state.currentIndex, state.states, annotation, nextRecompute)
           : INITIAL_GRAPH;
 
       set({ recompute: nextRecompute, currentFrontendState });

@@ -869,7 +869,7 @@ annotationFor(type: TypeDeclaration, role: StructRole): DataStructureAnnotation 
   annotation can be made", in the list's words.
 - **"Not Visualized" now works.** Today the struct is still drawn after picking it, because
   only the panel's own copy changes. It works for lists too.
-- As today, a change redraws the latest step, not the ones before it.
+- As today, a change redraws the latest step, not the ones before it (changed in [step 5f](#18-the-debuggers-lists-on-the-list-pages-parts-step-5f), which recomputes every step).
 
 A pointer variable's role reads "Binary Tree Node" when it points to a tree's struct, by its
 type or by where it points. When neither says, it reads that if the program has trees and no
@@ -910,7 +910,7 @@ the list's graph.
 `<svg>`, so its nodes are the size of a list's. Lock, pan, zoom and the scale bar work on both.
 
 - The view is centred on the middle of the box around every node, of trees and lists. With no
-  tree on the canvas it's the average of the list's nodes, as today.
+  tree on the canvas it's the average of the list's nodes, as today (changed in [step 5f](#18-the-debuggers-lists-on-the-list-pages-parts-step-5f) to the middle of the box for list-only views too).
 - The `<g>` starts with an empty `<defs>`. svg.js puts arrowheads in the first `<defs>` of the
   `<svg>`, which would otherwise be a list pointer's, and React removes that one with it.
 - Colours are `canvasThemes` for the debugger's own light or dark mode. Changing the mode
@@ -1609,13 +1609,15 @@ scale (2), and one motion speed (400 ms).
   - Export `ListNodeDrawing = { boxTarget: Circle; numberTarget: Text; pointerTarget: Path; arrowTarget: Marker; x: number; y: number }`.
   - Add `GraphicalLinkedListNode.drawing(label: number | string): ListNodeDrawing`: creates the hidden circle
     (`shapeAttributes`), text (`textAttributes` + `listNodeFontSize(label)`), path (`pathAttributes`) and its
-    own `<marker>` (`arrowTarget`, kept so removing a node removes its marker from `<defs>`).
+    own `<marker>` (`arrowTarget`, kept so removing a node removes its marker from `<defs>`; note SVG.js
+    places markers in the root `<svg>`'s first `<defs>`, which is `TreeLayer`'s, so tests look markers up by id).
   - `from(input)` delegates to `drawing(input)` and keeps plotting `getPointerPath(0, topOffset, nodePathWidth, topOffset)`
     (`Q`, 8 entries) so the linked-list page's `Q`-to-`Q` morphs stay identical.
 - **`client/src/visualiser-src/linked-list-visualiser/data-structure/pointerMarkers.ts`**:
   - Extract a shared arrow-path helper (`addPointerArrow(group, variant)`) and font/fill styling helper.
   - Export standalone `createPointerArrow(): G` (a hidden `<g>` with the list page's
-    `M18 27L25 1L32 27L25 23L18 27Z` triangle on the current canvas target, marked `data-pointer-marker="true"`)
+    `M18 27L25 1L32 27L25 23L18 27Z` triangle styled with `canvasTheme.currFill` and
+    `canvasTheme.currStroke` on the current canvas target, marked `data-pointer-marker="true"`)
     and `createPointerLabel(name: string): Text` (a standalone hidden `<text>` on the current canvas target in
     `canvasTheme.fontFamily`, size 18, weight 600, `anchor: 'middle'`, `fill: canvasTheme.pointerLabelColor`).
   - `drawPointerMarkers()` keeps building `#current` and `#prev` with non-hidden child labels and the
@@ -1639,8 +1641,8 @@ scale (2), and one motion speed (400 ms).
   Cleanup runs `lists.finish()` in `useLayoutEffect(() => () => lists.finish(), [lists])` (mirroring
   `TreeLayer.tsx`) so `getBBox()` never runs on detached SVG nodes.
 - `Component/Visualizer/Lists/ListAnimationProducer.ts` extends `LinkedListAnimationProducer` with
-  `showMarker`, `moveMarker`, `hideMarker`, `showName`, `moveName`, and `hideName` (matching
-  `ForestAnimationProducer`, 400 ms).
+  `showMarker`, `moveMarker` (both positioning the marker group via its `transform` so its CTM carries its
+  place), `hideMarker`, `showName`, `moveName`, and `hideName` (matching `ForestAnimationProducer`, 400 ms).
 - `Component/Visualizer/Lists/GraphicalLists.ts`:
   ```ts
   class GraphicalLists {
@@ -1673,10 +1675,11 @@ scale (2), and one motion speed (400 ms).
 **Pointer names (`Component/Visualizer/Lists/listNameSpots.ts`).** Pure function
 `listNameSpots(lists: DrawnLists, widthOf: (name: string) => number): Map<string, NameSpot>`:
 
-- Each pointed-at node has one marker triangle directly under it (centred at `node.x`, top at
-  `node.y + 26`, bottom at `node.y + 53`).
+- Each pointed-at node has one marker triangle directly under it, placed by translating the group by
+  `(node.x - 25, node.y + 26)` (so its tip `(25, 1)` sits at `(node.x, node.y + 27)` and its bottom at
+  `node.y + 53`).
 - Its variable names stack below the marker in the order `lists.names` has them, with no commas:
-  first baseline at `node.y + 74` (`26 + 48`, matching `pointerMarkers.ts`) and `20` between baselines,
+  first baseline at `node.y + 74` and `20` between baselines,
   fitting two names inside `drawLists`'s `ROOM_FOR_TWO_NAMES = 98` and adding 20 per name after that.
 - **Clearance from arrows from below (section 17):** sample each arrow from below (`curve[0].y > curve[3].y`)
   along `t ∈ [0, 1]` inside the stack's vertical text band `[topBaseline - 14, bottomBaseline + 4]`, using
@@ -1749,12 +1752,15 @@ stepping forward from step 0, without storing whole drawings for up to 100,000 s
     render and never triggers React 18 `useSyncExternalStore` loops).
   - `currentFrontendState` is recomputed when `currentIndex` changes, a step is pushed at `currentIndex`,
     `setAnnotation` runs, or a recompute chunk advances `nextIndex` past `currentIndex`.
-  - When `setAnnotation(annotation)` triggers `recomputing`, the first chunk (up to 256 steps / 8 ms) runs
-    synchronously so ordinary programs finish immediately in one turn; remaining chunks schedule via
-    `requestAnimationFrame` (or `setTimeout(..., 0)` fallback) and check `requestId` before applying. While
-    `status === 'recomputing'` and `currentIndex >= nextIndex`, `currentFrontendState` updates `trees`
-    immediately and keeps the last stable `lists` until a chunk reaches `nextIndex > currentIndex`, then
-    updates `currentFrontendState` and notifies subscribers.
+  - When `setAnnotation(annotation)` triggers `recomputing`, `history.clear()` runs first and the first chunk
+    (up to 256 steps / 8 ms) runs synchronously so ordinary programs finish immediately in one turn; remaining
+    chunks schedule via `requestAnimationFrame` (or `setTimeout(..., 0)` fallback) and check `requestId`
+    before applying. While `status === 'recomputing'` and `currentIndex >= nextIndex`, `currentFrontendState`
+    updates `trees` immediately and draws provisional `drawLists(states[currentIndex].programState, annotation, undefined)`
+    so the step's nodes, arrows, and names always match the displayed step and new annotation (never an earlier
+    step or old role), then updates to history-aligned places as soon as a chunk reaches `nextIndex > currentIndex`.
+    `resetTimeline()` also clears `history`. On step 0 (`states.length === 0`), `pushStep(state, userAnnotation)`
+    syncs the machine's annotation through `transition(..., { type: 'annotationChanged', annotation, total: 0 })`.
   - `globalStateStore` forwards annotation changes (`updateUserAnnotation`, `updateStackAnnotation`,
     `updateTypeAnnotation`, `removeTypeAnnotation`, `addTypeDeclaration`, `clearUserAnnotation`) directly
     to `useFrontendStateStore.getState().setAnnotation(userAnnotation)`, so `VisualizerMain.test.tsx` and
@@ -1790,8 +1796,9 @@ stepping forward from step 0, without storing whole drawings for up to 100,000 s
     `<g transform="scale(2)"><defs /></g>` children of `<svg>`).
   - In `listLayer`:
     - `list.nodes`: `<circle>`s + centred `<text>` labels (same logic as `treeLayer`).
-    - `list.lines`: `<path class="path">` cubic arrows (`M x0,y0 C x1,y1 x2,y2 x3,y3`), extracting start
-      `(x0, y0)`, end `(x3, y3)`, opacity, and `marker-end` arrowhead.
+    - `list.lines`: `<path class="path">` cubic arrows (parsing numeric coordinates across either comma- or
+      space-separated SVG.js `PathArray` formatting), extracting start `(x0, y0)`, end `(x3, y3)`, opacity,
+      and `marker-end` arrowhead.
     - `list.markers`: `<g data-pointer-marker="true">` triangles, recording tip `(x, y)` in canvas units
       (transforming `(25, 1)` through the group's CTM) and opacity.
     - `list.names`: every non-node `<text>` in `listLayer` with baseline centre `(x, y)`, `width`, and
@@ -1815,8 +1822,9 @@ stepping forward from step 0, without storing whole drawings for up to 100,000 s
 - **`e2e/support/debugger-frames.ts`**: `MOTION.list` matches `MOTION.tree` (`{ pace: 0.004, least: 350 }`),
   reflecting SVG.js's 400 ms transitions.
 - Re-record `e2e/fixtures/debugger-steps/` (`pnpm run e2e:record-debugger`) and verify by diff against the
-  previous recordings that **only** list node places and `char` labels in lists changed (every node count,
-  arrow topology, pointer name ownership, highlighted line, and tree place stays identical).
+  previous recordings that **only** list node places, `char` labels in lists, and position-based renumbering
+  of duplicate labels (`two_lists.json` step 20, hand-checked) changed (every node count, arrow topology,
+  pointer name ownership, highlighted line, and tree place stays identical).
 
 **Checked by:**
 

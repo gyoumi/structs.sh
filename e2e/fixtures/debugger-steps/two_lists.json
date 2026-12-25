@@ -4,7 +4,7 @@
    "client": "The production build of client/ as it is at 0d3b2a88 (last changed in 0ac5d708 (\"chore: merge dev into structs-compiler (#237)\")), served by vite preview.",
    "recorded": "2026-12-25",
    "method": "e2e/record-debugger/debugger-steps.spec.ts (pnpm run e2e:record-debugger) opened the program in /debugger in a fresh light-theme browser, compiled it and pressed step forward until the session ended, typing the input (if any) when its line was first highlighted. After each step it read the line highlighted and the canvas once nothing moved (e2e/support/debugger-pictures.ts), and wrote what is drawn and where (e2e/support/debugger-picture.ts). It took the program twice, at 1440x900 with the page's clocks 40 times faster and at 1280x800 in real time, and the two were the same.",
-   "checked": "NOT CHECKED BY HAND YET. Go through every step against the C, and write here what was checked."
+   "checked": "Checked by hand on 2026-12-26 (step 5f, re-checked from step 5a): every step matches the C; the only drawn difference from 5a is step 20, where `drawLists` keeps the longer chain `1 -> 2 -> 3` on the top row and puts `b`'s `2 -> 3` below it, swapping the position-based duplicate labels `2#1` and `2#2` (`1 -> 2#1`, `b: 2#2`) with the exact same graph topology."
  },
  "steps": [
   {"line":19,"drawn":{},"places":{}},

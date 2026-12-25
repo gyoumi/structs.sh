@@ -332,4 +332,34 @@ describe('chunked recomputation across >300 steps', () => {
       'after extra frames following superseded annotation change: step 400 keeps the second annotation’s label ("1400")'
     ).toEqual(['1400']);
   });
+
+  it('draws the jumped-to step provisionally when jumping past nextIndex mid-recomputation', async () => {
+    const states = Array.from({ length: 450 }, (_, i) => stateWithTwoValueFields(i, 1000 + i));
+    const expected = replayLists(states, NODE_ANNOTATION);
+    states.forEach((s) => useFrontendStateStore.getState().pushStep(s, EMPTY_ANN));
+    useFrontendStateStore.getState().jumpToState(10);
+
+    // First synchronous chunk covers <= 256 steps, so step 400 is still past nextIndex.
+    useGlobalStore.getState().updateTypeAnnotation(NODE_ANNOTATION.typeAnnotation['struct node']);
+    expect(
+      useFrontendStateStore.getState().recompute.status,
+      'precondition: 450 steps remain recomputing after the first 256-step synchronous chunk'
+    ).toBe('recomputing');
+
+    useFrontendStateStore.getState().jumpToState(400);
+    expect(
+      useFrontendStateStore
+        .getState()
+        .getCurrentStep()
+        .frontendState?.lists?.nodes.map((n) => n.label),
+      'jumping to step 400 while recomputing past step 256: immediately shows step 400’s provisional list ("400"), never step 10’s ("10")'
+    ).toEqual(['400']);
+
+    await expect
+      .poll(() => useFrontendStateStore.getState().getCurrentStep().frontendState?.lists, {
+        interval: 5,
+        timeout: 5000,
+      })
+      .toEqual(expected[400]);
+  });
 });
