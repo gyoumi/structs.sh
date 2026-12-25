@@ -78,11 +78,32 @@ describe('speedTurn', () => {
   });
 });
 
+describe('speedTurn, choosing', () => {
+  it('goes the shortest way to the target, keeping it, and chooses it there', () => {
+    for (const [from, target, ways] of [['1×', '2×', 4], ['0.25×', '4×', 2], ['3×', '3×', 0]]) {
+      for (const by of ['enter', 'space']) {
+        let menu = { status: 'open', speed: '1×', lit: from };
+        let act = { type: 'speed', visit: { status: 'choosing', by, target } };
+        for (let i = 0; i < ways; i++) {
+          const turn = speedTurn(menu, act.visit, () => 1, weighBy(3));
+          menu = speedKeyTransition(menu, { type: 'moved', by: turn.key });
+          assert.equal(turn.acts.length, 1, `${from} to ${target}, key ${i + 1}: got ${show(turn)}`);
+          [act] = turn.acts;
+        }
+        assert.equal(menu.lit, target, `${from} to ${target}: ${menu.lit} is lit after ${ways} keys`);
+        assert.deepEqual(speedTurn(menu, act.visit, () => 1, weighBy(3)), { key: by, acts: [] });
+      }
+    }
+  });
+});
+
 describe('stopOf', () => {
   it('the stop of each act', () => {
     const cases = [
       [{ type: 'key', stop: 'run', key: 'enter' }, 'run'], [{ type: 'tools', left: 1, target: null }, 'toolbar'], [{ type: 'idleTools', left: 1 }, 'toolbar'],
-      [{ type: 'slider', left: 1 }, 'slider'], [{ type: 'nearEnd' }, 'slider'], [{ type: 'raise' }, 'speed'], [{ type: 'hold', ms: 5 }, null], [{ type: 'swap' }, null],
+      [{ type: 'press', name: 'end' }, 'toolbar'], [{ type: 'untilEnd', by: 'next' }, 'toolbar'], [{ type: 'setPlaying', playing: true }, 'toolbar'],
+      [{ type: 'slider', left: 1 }, 'slider'], [{ type: 'nearEnd' }, 'slider'], [{ type: 'speed', visit: { status: 'opening', left: 1 } }, 'speed'], [{ type: 'raise' }, 'speed'],
+      [{ type: 'hold', ms: 5 }, null], [{ type: 'end' }, null], [{ type: 'then' }, null], [{ type: 'swap' }, null], [{ type: 'nextCrumb' }, null],
     ];
     for (const [act, wanted] of cases) assert.equal(stopOf(act), wanted, show(act));
   });

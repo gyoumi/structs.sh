@@ -8,12 +8,12 @@
 // on that button or the slider, so every check of 3a.5 holds for it. The
 // slider's value may have played on since it was seen by `drift`: up to the
 // shortest run's pace at the speed shown, for the time since the state before
-// and 100ms more. Within 1s of each move of the toolbar's watch the page
+// 100ms more, and for how old the frame was that showed it. Within 1s of each move of the toolbar's watch the page
 // shows its Tab stop, focus and tooltip, and within 1s of each key on Speed
 // the menu shows its watch. The trace's words: those of 3a.5 (a slider key is
 // control `slide`), the focus reader's, each key's (toolKeys.ts),
-// `slide:pageUp:middle` and `slide:pageDown:middle` away from both ends (and
-// `:playing` when it played there), and `toolBack` when a Tab lands on a toolbar whose stop is not `start`.
+// `slide:pageUp:paused` or `:playing` (and pageDown's) for a page key from the
+// middle that must be seen to move the slider, and `toolBack` when a Tab lands on a toolbar whose stop is not `start`.
 import { extract, type State } from '@antithesishq/bombadil/browser';
 import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from '../debugger/configProgress.ts';
 import { CRUMBS_PATH } from './crumbsPage.ts';
@@ -25,7 +25,7 @@ import { IDLE, type PlaybackWatch } from './playbackWatch.ts';
 import type { RunEvent } from './runWatch.ts';
 import { SPEED_CLOSED, speedKeyDifference, speedKeyTransition, type SpeedKeys } from './speedKeys.ts';
 import { OUTSIDE, followFocus, toolFocusDifference, toolFocusTransition, type ToolFocus } from './toolFocus.ts';
-import { TOOL_KEYS, driftOf, inMiddle, isSlideKey, keyName, offGridRange, onTenth, toolKeyEffectOf, wordsByKey, type ToolKeyEffect } from './toolKeys.ts';
+import { TOOL_KEYS, driftOf, isSlideKey, keyName, offGridRange, onTenth, pagedWord, toolKeyEffectOf, wordsByKey, type ToolKeyEffect } from './toolKeys.ts';
 import { readSpeedKeys, readTools } from './toolKeyPage.ts';
 
 export type ToolKeyModel = Omit<PlayModel, 'waitFor'> & FocusPart & {
@@ -46,6 +46,13 @@ const MATCH_WAIT_MS = 2000;
 /** How late after the state before a key may come, over the time between the two states. */
 const KEY_LATE_MS = 100;
 
+/** How long ago the frame the page shows began, in ms: on a busy page playback has gone on since. */
+function frameAge(state: State): number {
+  const frame = Number(state.document.timeline.currentTime ?? NaN);
+  const age = state.window.performance.now() - frame;
+  return Number.isFinite(age) ? Math.max(0, age) : 0;
+}
+
 /** The click a key's playback action stands for: on the button that is the toolbar's stop, or on the slider (`tenth`: resting on a tenth). */
 function clickOf(effect: ToolKeyEffect | null, tools: ToolFocus, code: number | null, tenth: boolean): ToolbarClick | null {
   const action = effect?.playback ?? null;
@@ -64,8 +71,8 @@ function createToolKeyReader(): (state: State) => ToolKeyModel {
   let tools: ToolFocus = OUTSIDE;
   let speed: SpeedKeys = SPEED_CLOSED;
   let arrival: string | null = null;
-  /** The toolbar as the state before showed it, and when. */
-  let before: { playback: PlaybackWatch; slider: number | null; speed: number; at: number } = { playback: IDLE, slider: null, speed: 1, at: Date.now() };
+  /** The toolbar as the state before showed it, when, and how old the frame shown was then (ms). */
+  let before: { playback: PlaybackWatch; slider: number | null; speed: number; at: number; age: number } = { playback: IDLE, slider: null, speed: 1, at: Date.now(), age: 0 };
   /** Whether the slider rests on a tenth, not between two (toolKeys.ts, onTenth). */
   let tenth = false;
   let counts = { tools: 0, speed: 0 };
@@ -74,7 +81,7 @@ function createToolKeyReader(): (state: State) => ToolKeyModel {
   return (state: State): ToolKeyModel => {
     const now = Date.now();
     const code = keyCodeOf(state.lastAction);
-    const drift = driftOf(before.speed, now - before.at + KEY_LATE_MS);
+    const drift = driftOf(before.speed, now - before.at + before.age + KEY_LATE_MS);
     const effect = code === null ? null : toolKeyEffectOf(code, { focus, tools, speed, playback: before.playback, slider: before.slider, drift });
     const keyEffect = code === null || (effect !== null && code !== TOOL_KEYS.tab) ? null : focusReader.effectOf(code);
     click = clickOf(effect, tools, code, tenth);
@@ -95,10 +102,8 @@ function createToolKeyReader(): (state: State) => ToolKeyModel {
       speed = speedKeyTransition(speed, { type: 'arrived' });
     } else if (effect !== null) {
       did.push(...(code === null ? effect.words : wordsByKey(effect, code, speed.status === 'open')));
-      const paged = effect.words.find((word) => word === 'slide:pageUp' || word === 'slide:pageDown');
-      if (paged !== undefined && before.slider !== null && inMiddle(before.slider)) {
-        did.push(`${paged}:middle`, ...(before.playback.status === 'playing' ? [`${paged}:playing`] : []));
-      }
+      const paged = pagedWord(effect, before.slider, before.playback.status === 'playing');
+      if (paged !== null) did.push(paged);
       if (effect.tools !== null) tools = toolFocusTransition(tools, effect.tools);
       if (effect.speed !== null) speed = speedKeyTransition(speed, effect.speed);
     }
@@ -133,7 +138,7 @@ function createToolKeyReader(): (state: State) => ToolKeyModel {
     const focusSeen = speed.status === 'open'
       ? focus.status === 'on' && focus.stop === 'speed' && seenSpeed?.open === true && seenSpeed.lit === speed.lit
       : read.part.focusSeen && (!onToolbar || (tools.status === 'inside' && seenTools?.focused === tools.stop));
-    before = { playback: play.playback, slider: play.toolbar?.slider ?? null, speed: parseFloat(play.toolbar?.speed ?? '') || 1, at: now };
+    before = { playback: play.playback, slider: play.toolbar?.slider ?? null, speed: parseFloat(play.toolbar?.speed ?? '') || 1, at: now, age: frameAge(state) };
     return {
       ...play,
       ...read.part,

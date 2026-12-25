@@ -36,6 +36,8 @@ import { TOOL_KEYS, digitKey, inMiddle } from './toolKeys.ts';
 const MOST_ACTS = 12;
 /** How long Next or Play may take to reach the end from near it before Skip to the end is used. */
 const MOST_UNTIL_END_MS = 25000;
+/** PageDowns while it plays at most, for one seen to move back: on a very slow page none may be. */
+const MOST_PAGED = 4;
 const TAB: ActionTemplate = { PressKey: { code: TOOL_KEYS.tab } };
 /** Moves or keys on a stop, fewer weighing more so a lap costs little; keys in the open Speed list. */
 const VISIT: [number, number][] = [[3, 1], [3, 2], [2, 3], [2, 4]];
@@ -58,6 +60,7 @@ const played = game.times;
 let pauseHeld = false;
 let rested = false;
 let idleVisits = 0;
+let pagedPlaying = 0;
 
 const chance = (p: number): boolean => Math.random() < p;
 const owedFirst = (a: string, b: string): 'enter' | 'space' => (times(a) === 0 ? 'enter' : times(b) === 0 ? 'space' : pickOne(['enter', 'space'] as const) ?? 'enter');
@@ -156,8 +159,13 @@ function doAct(view: ToolKeyModel, act: Act): ActionTemplate[] | null {
       if (busy) return ['Wait'];
       // A visit to the slider mostly starts at an end; this way crosses the middle, so PageDown is owed here, paused and playing.
       if (inMiddle(view.toolbar?.slider ?? 0)) {
-        if (times('slide:pageDown:middle') === 0) return press(view, 'pageDown');
-        if (times('slide:pageDown:playing') === 0 && playback.status === 'paused') return replace({ type: 'setPlaying', playing: true }, { type: 'key', stop: 'slider', key: 'pageDown' }, act);
+        if (playback.status === 'paused' && times('slide:pageDown:paused') === 0) return press(view, 'pageDown');
+        // At a fast speed a PageDown while it plays may end where one that did nothing would: slowed first.
+        if (playback.status === 'paused' && times('slide:pageDown:playing') === 0 && pagedPlaying < MOST_PAGED) {
+          pagedPlaying += 1;
+          const slow: Act[] = speedOf(view) > 2 ? [{ type: 'key', stop: 'speed', key: 'digit:1' }, { type: 'hold', ms: DIGIT_MS }] : [];
+          return replace(...slow, { type: 'setPlaying', playing: true }, { type: 'key', stop: 'slider', key: 'pageDown' }, act);
+        }
       }
       return (view.toolbar?.slider ?? 100) < 87 ? press(view, 'pageUp') : done();
     case 'raise':

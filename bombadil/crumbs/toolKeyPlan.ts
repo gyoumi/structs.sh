@@ -207,6 +207,7 @@ export function idleOptions(times: Times, named: boolean): Options<ToolKey> {
 /** The keys that do nothing on the toolbar, also with a run; on the slider; on the closed Speed menu; and in its open list. */
 export const DEAD_TOOL = ['up', 'down', 'pageUp', 'pageDown'] as const;
 export const DEAD_SLIDE = ['enter', 'space', 'escape'] as const;
+const PAST_END: readonly SlideKey[] = ['right', 'pageUp', 'end'];
 const DEAD_SPEED = ['left', 'right', 'pageUp', 'pageDown', 'escape'] as const;
 const DEAD_LIST = ['left', 'right'] as const;
 /** Those of `keys` never pressed, by their word. */
@@ -232,14 +233,18 @@ export function slideOptions(times: Times, at: KeyAt): Options<SlideKey | (typeo
     const down = key === 'left' || key === 'down' || key === 'pageDown' || key === 'home';
     if (down) return at.from !== 'playing' || at.slider >= 1;
     // Paused just short of the end the slider may show 100 already.
-    if (at.from !== 'complete' && at.slider > 99.9) return false;
+    if (at.from === 'complete') return true;
+    if (at.slider > 99.9) return false;
     if (key === 'end') return at.phase !== 'try';
     return at.slider + (key === 'pageUp' ? 10 : 0.5) < top;
   };
-  const middle = (key: SlideKey) => ((key === 'pageUp' || key === 'pageDown') && inMiddle(at.slider) ? [`slide:${key}:middle`, `slide:${key}:middle`] : []);
+  const middle = (key: SlideKey) => ((key === 'pageUp' || key === 'pageDown') && inMiddle(at.slider) ? Array.from({ length: 2 }, () => `slide:${key}:${at.from === 'playing' ? 'playing' : 'paused'}`) : []);
   const keys: SlideKey[] = ['left', 'right', 'up', 'down', 'pageUp', 'pageDown', 'home', 'end'];
+  // At the end one of the keys that go no further is owed.
+  const stuck = at.from === 'complete' && PAST_END.every((key) => times(`deadSlide:${key}`) === 0);
+  const past = (key: SlideKey) => (stuck && PAST_END.includes(key) ? OWED : 0);
   return [
-    ...keys.filter(can).map((key): [number, SlideKey] => [1 + owed(times, `slide:${key}`, ...fromWords, ...middle(key)), key]),
+    ...keys.filter(can).map((key): [number, SlideKey] => [1 + owed(times, `slide:${key}`, ...fromWords, ...middle(key)) + past(key), key]),
     ...DEAD_SLIDE.map((key): [number, (typeof DEAD_SLIDE)[number]] => [1 + owed(times, `deadSlide:${key}`), key]),
   ];
 }
@@ -253,7 +258,8 @@ export function closedOptions(times: Times, speed: string): Options<Key> {
   return [
     ...opens.map((key): [number, Key] => [3 + owed(times, `open:${key}`), key]),
     ...digitsFor(speed, true).map((digit): [number, Key] => [1 + owed(times, `typed:${digit.slice(6)}`), digit]),
-    ...DEAD_SPEED.map((key): [number, Key] => [1 + owed(times, `deadSpeed:${key}`), key]),
+    // A dead key leaves the visit to go on, so those owed come first.
+    ...DEAD_SPEED.map((key): [number, Key] => [1 + 5 * owed(times, `deadSpeed:${key}`), key]),
   ];
 }
 

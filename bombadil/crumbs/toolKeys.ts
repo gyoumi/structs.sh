@@ -41,6 +41,20 @@ export function wordsByKey(effect: ToolKeyEffect, code: number, listOpen: boolea
 /** Whether PageUp and PageDown go a full ten from here, well away from both ends. */
 export const inMiddle = (slider: number): boolean => slider >= 15 && slider <= 85;
 
+/**
+ * The word of a page key from the middle of the slider, by whether it played
+ * (`slide:pageDown:playing`), or null: only when wherever it may land is past
+ * `from`, the value shown before, so one that did nothing cannot earn it.
+ */
+export function pagedWord(effect: ToolKeyEffect, from: number | null, playing: boolean): string | null {
+  const { playback } = effect;
+  if (playback?.type !== 'slide' || from === null || !inMiddle(from)) return null;
+  const as = playing ? 'playing' : 'paused';
+  // Left alone, it plays on to at most `to.max` less the ten; how far is not known where that is cut off at 100.
+  if (effect.words.includes('slide:pageUp')) return playback.to.min > playback.to.max - 10 && (!playing || playback.to.max < 100) ? `slide:pageUp:${as}` : null;
+  return effect.words.includes('slide:pageDown') && playback.to.max < from ? `slide:pageDown:${as}` : null;
+}
+
 const NONE: ToolKeyEffect = { tools: null, speed: null, playback: null, words: [] };
 const only = (...words: string[]): ToolKeyEffect => ({ ...NONE, words });
 
@@ -144,7 +158,8 @@ function onSlider(key: ToolKey | null, at: ToolKeyAt): ToolKeyEffect | null {
   const { playback, slider } = at;
   if (!isSlideKey(key) || slider === null || playback.status === 'idle') return only('deadSlide');
   const moving = playback.status === 'playing' || playback.status === 'landing';
-  const to = slideRange(key, slider, moving, at.drift);
+  // A slider that shows 100 may lie just short of it: End is dead only once the run is over.
+  const to = key === 'end' && playback.status !== 'complete' ? { min: 100, max: 100 } : slideRange(key, slider, moving, at.drift);
   return to === null ? only('deadSlide') : { ...NONE, playback: { type: 'slide', to }, words: [`slide:${key}`] };
 }
 

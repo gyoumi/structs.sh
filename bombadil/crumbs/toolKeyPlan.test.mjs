@@ -96,7 +96,8 @@ describe('slideOptions', () => {
   };
   it('PageUp and PageDown from the middle weigh more until pressed there', () => {
     for (const key of ['pageUp', 'pageDown']) {
-      const owed = [`slide:${key}:middle`];
+      const owed = [`slide:${key}:paused`];
+      assert.equal(weightOf(key, 50, [`slide:${key}:playing`]), weightOf(key, 50, []), `${key} at 50, paused, does not owe the one while playing`);
       assert.ok(weightOf(key, 50, owed) > weightOf(key, 50, []), `${key} at 50`);
       assert.equal(weightOf(key, 5, owed), weightOf(key, 5, []), `${key} at 5`);
     }

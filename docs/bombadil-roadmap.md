@@ -1196,7 +1196,8 @@ cookies and `Server-Timing` included.
       button (nothing with no run), a slide key moves the slider from the
       value it showed (and, while it plays, from up to `drift` further on:
       the shortest run's pace at the speed shown, for the time since the
-      state before and 100ms more), never past 0 or 100, and pauses there; a
+      state before, the age of the frame that showed it and 100ms more),
+      never past 0 or 100, and pauses there; a
       key that moves nothing is dead. Each brings words for the trace. While
       the slider may lie between two tenths (after Next, Previous or Pause,
       not after a slider key, Back to the start, Previous to the very start
@@ -1220,7 +1221,8 @@ cookies and `Server-Timing` included.
       slider from playing, paused and the end on both kinds of stages, every
       key on Speed, each dead key and each digit by name, PageUp and PageDown
       from the middle of the slider (PageUp on the way to the end passes it,
-      so PageDown is pressed there once paused and once playing), the wraps,
+      so PageDown is pressed there once paused and once playing, at 2× at
+      most, counted only when it must be seen to move back), the wraps,
       and coming back to a toolbar whose stop is not `start`. In the open list
       a digit is only a visit's last key, and a list open for over 2s that
       shows what it must is closed by Escape: it covers the controls, which
