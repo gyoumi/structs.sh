@@ -1066,7 +1066,7 @@ reused memory can still draw an arrow.
 
 Every visualiser page has a recording of its drawing at each step
 (`e2e/fixtures/visualiser-steps/`), which the browser tests replay and compare. The debugger
-gets the same, for trees and lists, before its lists change in step 5e.
+gets the same, for trees and lists, before its lists change in step 5f.
 
 Today's browser tests compare its node values with GDB at every step, but its edges and names
 only at chosen lines of a few programs. The arrows between list nodes aren't checked at all.
@@ -1081,7 +1081,7 @@ a program in `e2e/programs/`:
 - **Where it's drawn:** each node's place, in the canvas's own units and not in screen pixels, so
   the size of the window doesn't matter.
 
-The two are kept apart, so when step 5e changes how lists look, only the places of lists can
+The two are kept apart, so when step 5f changes how lists look, only the places of lists can
 change. What's drawn has to stay as recorded.
 
 **Programs.** Every program in `e2e/programs/` that draws something and ends by itself, and new
@@ -1471,6 +1471,117 @@ The other pages with a limit have it in the structure itself. A heap holds 15 ke
 into a full one plays its early return ("Table is full" in the hash table's C) and changes nothing. The list page's
 limit is in the recording, not in `linked_list.c`, so there's no line of C to play, and the form says it instead.
 
+### 17. Where the debugger's lists go (step 5e)
+
+The debugger's lists move onto the linked list page's parts in two steps, as trees did. 5e works out
+what's drawn and where, as `drawTrees` does. Nothing on the page changes until 5f, which draws it.
+
+**Chosen from pictures on 25 December 2026:**
+
+- Variable names go under the node with the list page's pointer marker, for any name.
+- A circular list's arrow back goes over the top, on the list page's own curve.
+- When two nodes point at the same node, the longest row stays straight and the others join it from
+  below. Today the whole list moves when a node joins it, which happens on every insert in the middle.
+- A `char` is written as in C, as in trees.
+- **Arrows into one node are spread evenly around it**, and nothing is drawn over anything else.
+
+```ts
+type Spot = { x: number; y: number };
+
+type DrawnLists = {
+  nodes: { key: string; label: string; x: number; y: number }[];
+  /** `curve` is a cubic: its start, two control points, and the middle of its arrowhead. */
+  arrows: { from: string; to: string; curve: [Spot, Spot, Spot, Spot] }[];
+  /** The variables pointing at a node, in the order the step's `variables` has them. Only nodes with one. */
+  names: { key: string; names: string[] }[];
+};
+
+/** Every list at a step, in the shared list parts' units, or undefined when no struct is a list. */
+drawLists(programState: ProgramState, annotation: UserAnnotation): DrawnLists | undefined;
+```
+
+It's in `Component/Visualizer/Lists/drawLists.ts`, and pure. It draws every struct on the heap that's
+annotated as a list, whatever the pointers do, and never throws. Labels and names follow the rules
+in [section 11](#11-trees-in-the-debugger-step-4c), which move to a module trees and lists
+share. A list's value is a `char` when its type is written `char`.
+
+**Rows.** An arrow goes from each node to the node its `next` points at, if that's drawn. Nodes
+joined by arrows, in either direction, are one list.
+
+- Each node goes one column to the left of the node it points at. The leftmost column of a list is
+  the first.
+- **The straight row** is the longest chain of nodes that ends the list. In a circular list the
+  circle's own nodes are in it, ending with the same last node as today
+  ([section 13](#13-recordings-of-what-the-debugger-draws-step-5a)), with the longest chain
+  that leads into its first node before them.
+- **Every other node that points into a row** starts a row below it, with the longest chain that leads
+  into that node. The same goes for nodes pointing into those rows. A row comes right after the row it
+  joins and any that join that row further left, each with everything that joins it. Rows that join
+  at the same node go longest first.
+- **When chains are as long as each other**, the one that goes first has, in this order: a node that a
+  struct that isn't a list node points at, as `list->head` does; a node that the earliest of the step's
+  `variables` points at; the node with the lowest address. So inserting or deleting the second
+  node keeps the list on its row, and the new or removed node goes below. Only a tie looks at variables.
+- Lists go down the page by the lowest address in each.
+
+**Places**, in the list page's units, which are half the debugger's:
+
+| | |
+|---|---|
+| A column | 102 across, `nodePathWidth`. The first is at x = 100, over a tree's first column |
+| The first row | y = 25, where it is today |
+| Under a row | 98 below its nodes' centres, which fits two names. 20 more for each name after the second on one node |
+| From there to the next row | 21, then 26 for the top half of its nodes |
+| Above a list's straight row | At least 63 in place of that 26: room for an arrow back. A taller arrow takes what it needs, and moves the first list down by what it needs over 63 |
+
+So rows of one list are 145 apart, and lists 182, unless a node has three names. A list keeps its
+places when it becomes circular, up to 9 nodes in the circle.
+
+**Arrows.** A node is a circle of radius 26 and an arrow ends 33.5 from the centre, the middle of an arrowhead whose
+tip touches the circle, as on the list page. Angles are measured at the node an arrow points at, from its centre: 180°
+is to the left and 90° is straight down.
+
+- **Along a row:** straight, arriving at 180°.
+- **From a row below:** `k` of them arrive evenly spread between the straight one and 115°, which leaves
+  the marker under the node clear: each is `min(45, 65 / k)` degrees from the one before. The nearest row's
+  arrow is the first after the straight one. An arrow leaves its node to the right, goes up between
+  the two columns, and arrives pointing at the node's centre. With the node it leaves at (0, h) and the one it points
+  at at (102, 0), for the `i`th of `k` from 1 at angle `a`:
+  - `lane = 40 + 34 i / (k + 1)`
+  - start (26, h), then control points (lane + 14, h) and `r` from the target's centre at angle `a`, where
+    `r = min((102 − lane) / −cos a, 34 + 0.6 h)`
+- **Back to the start of a circle:** the list page's curve (`Style.CURVED`) the other way round. It leaves its node up and to
+  the left at 45°, and arrives up and to the right of the other at 45°. Its control point is halfway across and
+  `max(105, 22 + 10 n)` above the row, for `n` columns, so a long one clears the nodes it passes over. A node that
+  points at itself has the same curve, from its left to its right.
+
+A curve with one control point is written as the cubic that draws the same line, and a straight arrow has its
+control points at a third and two thirds. So every arrow has the same form, and 5f can move any into any other.
+
+**What this keeps apart.** For up to three arrows from below, arrowheads don't touch. From four on they're
+as evenly spread, and closer than an arrowhead is wide. No arrow crosses another. An arrow from below passes at least 45
+to the right of the centres of the nodes in rows between, so a name up to 90 wide under one is clear of it. It passes at least 18 to the left of the centre
+of the node it points at, level with that node's names, so 5f moves those names right until they reach no more than 18
+left of the centre, as it does for a tree node under its parent's edge.
+
+**Tests.** Vitest: `drawLists` on real C, compiled and recorded, for inserting and deleting at each place, two and more
+rows joining at one node and at different ones, a row joining a row that joins, circles of 1 to 30 nodes
+with and without rows leading in, freed nodes, two kinds of list, chars, unset values and hidden names. For every step
+of every program in `e2e/programs/` with a list, and for random graphs: no two nodes overlap, no arrow crosses another or passes through a
+node, and arrows into a node are evenly spread. The same nodes, arrows and names are drawn as in the 5a recordings.
+
+### 18. The debugger's lists on the list page's parts (step 5f)
+
+To be written in full when 5e is in. It draws `DrawnLists` as `GraphicalForest` draws trees, with
+`GraphicalLinkedListNode`'s node and arrow, the page's pointer marker for any name, and motions from
+`LinkedListAnimationProducer`. It replaces the Framer Motion components, `linkedListLayout.ts` and the entity types.
+
+- **Changes to shared parts, agreed on 25 December 2026:** the marker takes a name, the node takes a label that isn't
+  a number, and an arrow can be given its curve. The list page looks the same.
+- **Names under a node that arrows from below point at** move right, clear of them (section 17).
+- **Names that are too wide:** one that would touch the names beside it goes down a line, as a tree's goes up.
+- The 5a recordings are made again. Only the places of lists, and the labels of `char`s in lists, can change.
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST visualiser comes from existing
@@ -1538,12 +1649,5 @@ and so does "Edit algorithm" on the visualiser pages.
 | **5b** | `linked_list.c`, and a session that runs it | The page's five operations in real C, `//@structs` annotations for a list, and a session that keeps one live list ([details](#14-linked_listc-and-a-session-with-a-list-step-5b)) |
 | **5c** | List steps, and playing them | From an operation's run to the steps the page shows, played with the page's own motions ([details](#15-list-steps-and-playing-them-step-5c)). Checked against the page's 27 recordings, and side by side with today's page |
 | **5d** | The linked list page on `linked_list.c` | The same look and motions as today, with its special cases written down as they were for BST ([details](#16-the-linked-list-page-on-linked_listc-step-5d)) |
-| **5e** | The debugger's lists on the shared parts | `GraphicalLinkedListNode` and its motions in place of Framer Motion. The look changes, so the user picks it from pictures first. Spec to be written |
-
-What 5e has to settle:
-
-- **The arrow back in a circular list.** It's a straight line today, so it runs through the nodes
-  between the last and the first. The hash table's wrap arc, which goes from the last slot back to
-  slot 0, is the nearest existing part.
-- **Lists that overlap.** When three or more rows of one list join, the third is drawn over the
-  first node of the next list. Each list needs as much height as its rows take.
+| **5e** | Where the debugger's lists go | `drawLists`: rows, names and arrows that never overlap, from the look picked on 25 December 2026 ([details](#17-where-the-debuggers-lists-go-step-5e)) |
+| **5f** | The debugger's lists on the shared parts | `GraphicalLinkedListNode` and its motions in place of Framer Motion ([details](#18-the-debuggers-lists-on-the-list-pages-parts-step-5f)) |
