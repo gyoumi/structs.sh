@@ -1452,14 +1452,16 @@ without adding each by hand, and at 100 nodes the page already draws the list as
 **Decided on 25 December 2026:** an operation whose recording reaches a limit (size, statements or time) is refused.
 The form says "This list is too long to play that. Try a shorter one." and nothing else changes: the list, the code
 panel, the last run and an animation that's still playing all stay as they are. Another operation on the same list
-that fits still plays.
+that fits still plays. An animation that's playing waits while the page tries the recording, and carries on from
+where it was: the controller pauses and plays the timeline again, so the time the page was blocked isn't counted.
 
 - `GraphicalLinkedList.validateOperation(command, args)` returns that message. It's called before the controller
   touches the last animation. It records nothing for `runOperations`, or for a `delete` of an index that isn't in
   the list.
 - `PageProgram` gains `isTooLong(operation, values, ...args): boolean`, which says whether recording the operation
   reaches a limit. For one that doesn't, `run` with the same arguments then gives the steps without recording it
-  again: the program keeps its last recording. That also saves recording it again when the theme changes.
+  again. The program keeps a recording only from `isTooLong` until that `run` takes it, since the steps of a long
+  list can take over 100 MB, and it never keeps a refusal, since the time limit depends on how busy the computer is.
 - `run` still throws for an operation that doesn't return, whatever stopped it. `isTooLong` throws for a crash,
   since that's a fault in the C and not a long list.
 - The BST page doesn't need it. Its values are 0 to 99 without repeats, so a tree has at most 100 nodes, and the
