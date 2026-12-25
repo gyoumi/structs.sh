@@ -1394,6 +1394,8 @@ export type LinkedListProgram = {
   code(operation: LinkedListOperation): string;
   /** Runs `operation` on a list that holds `values`, in order. */
   run(operation: LinkedListOperation, values: number[], ...args: number[]): ListStep[];
+  /** Whether recording `operation` on that list reaches a limit, so `run` would throw. */
+  isTooLong(operation: LinkedListOperation, values: number[], ...args: number[]): boolean;
 };
 
 /** Opens linked_list.c the first time it's called. Throws if the browser can't, and the next call tries again. */
@@ -1428,11 +1430,10 @@ Step 5c's side-by-side tests play it against the producer, and 5d's against the 
 
 **Drawn elements and motions.** None are new: they are the ones in section 15.
 
-**Very long lists: to be decided.** Every step of a recording reads the whole list, so a walk to the
-end of a list twice as long takes four times as long to record. Measured on 25 December 2026, on a
-laptop:
+**Very long lists.** Every step of a recording reads the whole list, so a walk to the end of a list
+twice as long takes four times as long to record. Measured on 25 December 2026, on a laptop:
 
-| Nodes | Deleting the last one, recorded | The same on today's page, in all |
+| Nodes | Deleting the last one, recorded | The same on the hand-written page, in all |
 |---|---|---|
 | 100 | 0.05 s | under 0.05 s |
 | 400 | 0.7 s | 0.2 s |
@@ -1442,6 +1443,26 @@ laptop:
 The limit is reached at about 730 nodes for that delete, 830 for an insert before the last node, 1,000 for a walk
 that `append` or `search` makes to the end, and 6,000 for `prepend`. Only a link can hold that many values
 without adding each by hand, and at 100 nodes the page already draws the list as a hairline.
+
+**Decided on 25 December 2026:** an operation whose recording reaches a limit (size, statements or time) is refused.
+The form says "This list is too long to play that. Try a shorter one." and nothing else changes: the list, the code
+panel, the last run and an animation that's still playing all stay as they are. Another operation on the same list
+that fits still plays.
+
+- `GraphicalLinkedList.validateOperation(command, args)` returns that message. It's called before the controller
+  touches the last animation. It records nothing for `runOperations`, or for a `delete` of an index that isn't in
+  the list.
+- `PageProgram` gains `isTooLong(operation, values, ...args): boolean`, which says whether recording the operation
+  reaches a limit. For one that doesn't, `run` with the same arguments then gives the steps without recording it
+  again: the program keeps its last recording. That also saves recording it again when the theme changes.
+- `run` still throws for an operation that doesn't return, whatever stopped it. `isTooLong` throws for a crash,
+  since that's a fault in the C and not a long list.
+- The BST page doesn't need it. Its values are 0 to 99 without repeats, so a tree has at most 100 nodes, and the
+  slowest operation on 100 nodes in one long chain records in about 0.13 s.
+
+The other pages with a limit have it in the structure itself. A heap holds 15 keys and a hash table 11, and inserting
+into a full one plays its early return ("Table is full" in the hash table's C) and changes nothing. The list page's
+limit is in the recording, not in `linked_list.c`, so there's no line of C to play, and the form says it instead.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
