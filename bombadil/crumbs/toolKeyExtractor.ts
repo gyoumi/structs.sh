@@ -13,7 +13,7 @@
 // the menu shows its watch. The trace's words: those of 3a.5 (a slider key is
 // control `slide`), the focus reader's, each key's (toolKeys.ts),
 // `slide:pageUp:paused` or `:playing` (and pageDown's) for a page key from the
-// middle that must be seen to move the slider, and `toolBack` when a Tab lands on a toolbar whose stop is not `start`.
+// middle that must be seen to move the slider, `slide:right:playing`, and `toolBack` when a Tab lands on a toolbar whose stop is not `start`.
 import { extract, type State } from '@antithesishq/bombadil/browser';
 import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from '../debugger/configProgress.ts';
 import { CRUMBS_PATH } from './crumbsPage.ts';
@@ -25,7 +25,7 @@ import { IDLE, type PlaybackWatch } from './playbackWatch.ts';
 import type { RunEvent } from './runWatch.ts';
 import { SPEED_CLOSED, speedKeyDifference, speedKeyTransition, type SpeedKeys } from './speedKeys.ts';
 import { OUTSIDE, followFocus, toolFocusDifference, toolFocusTransition, type ToolFocus } from './toolFocus.ts';
-import { TOOL_KEYS, driftOf, isSlideKey, keyName, offGridRange, onTenth, pagedWord, toolKeyEffectOf, wordsByKey, type ToolKeyEffect } from './toolKeys.ts';
+import { TOOL_KEYS, driftOf, isSlideKey, keyName, offGridRange, onTenth, middleWord, toolKeyEffectOf, wordsByKey, type ToolKeyEffect } from './toolKeys.ts';
 import { readSpeedKeys, readTools } from './toolKeyPage.ts';
 
 export type ToolKeyModel = Omit<PlayModel, 'waitFor'> & FocusPart & {
@@ -104,8 +104,8 @@ function createToolKeyReader(): (state: State) => ToolKeyModel {
       speed = speedKeyTransition(speed, { type: 'arrived' });
     } else if (effect !== null) {
       did.push(...(code === null ? effect.words : wordsByKey(effect, code, speed.status === 'open')));
-      const paged = pagedWord(effect, before.slider, before.playback.status === 'playing');
-      if (paged !== null) did.push(paged);
+      const middle = middleWord(effect, before.slider, before.playback.status === 'playing');
+      if (middle !== null) did.push(middle);
       if (effect.tools !== null) tools = toolFocusTransition(tools, effect.tools);
       if (effect.speed !== null) speed = speedKeyTransition(speed, effect.speed);
     }

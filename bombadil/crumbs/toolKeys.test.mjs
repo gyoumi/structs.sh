@@ -19,7 +19,7 @@ import {
   inside, movedBy, movedWay, open, opened, slideTo, typed,
 } from './toolKeyTestKit.mjs';
 
-const { TOOL_KEYS, digitKey, driftOf, offGridRange, onTenth, pagedWord, slideRange, toolKeyEffectOf, wordsByKey } = await import('./toolKeys.ts');
+const { TOOL_KEYS, digitKey, driftOf, offGridRange, onTenth, middleWord, slideRange, toolKeyEffectOf, wordsByKey } = await import('./toolKeys.ts');
 const { toolFocusTransition } = await import('./toolFocus.ts');
 const { speedKeyTransition } = await import('./speedKeys.ts');
 
@@ -49,15 +49,15 @@ describe('wordsByKey', () => {
   });
 });
 
-describe('pagedWord', () => {
+describe('middleWord', () => {
   const paged = (key, slider, playing, drift) =>
-    pagedWord(toolKeyEffectOf(K[key], atOf(ON_SLIDER, { playback: playing ? RUNS.playing : RUNS.paused, slider, drift })), slider, playing);
+    middleWord(toolKeyEffectOf(K[key], atOf(ON_SLIDER, { playback: playing ? RUNS.playing : RUNS.paused, slider, drift })), slider, playing);
   it('from the middle, and only when a key that did nothing could not land there too', () => {
     const cases = [
       ['pageDown', 50, false, 0, 'slide:pageDown:paused'], ['pageDown', 50, true, 4, 'slide:pageDown:playing'], ['pageUp', 50, true, 4, 'slide:pageUp:playing'], ['pageUp', 50, false, 0, 'slide:pageUp:paused'],
       // Paused where it had played on to, it would show 50 to 60.5: PageDown may land there as well.
       ['pageDown', 50, true, 10.5, null], ['pageDown', 50, true, 10, null], ['pageUp', 50, true, 10.5, null], ['pageUp', 84, true, 20, null],
-      ['pageDown', 5, false, 0, null], ['pageDown', 100, false, 0, null], ['right', 50, false, 0, null], ['home', 50, true, 1, null],
+      ['pageDown', 5, false, 0, null], ['pageDown', 100, false, 0, null], ['right', 50, false, 0, null], ['right', 50, true, 4, 'slide:right:playing'], ['right', 5, true, 1, null], ['home', 50, true, 1, null],
     ];
     // At a drift of ten the two ranges just touch, whatever the tenth (35.3 - 10 is less than 25.3 in floating point).
     for (let tenth = 150; tenth <= 790; tenth++) for (const key of ['pageUp', 'pageDown']) cases.push([key, tenth / 10, true, 10, null]);

@@ -1224,7 +1224,8 @@ cookies and `Server-Timing` included.
       key on Speed, each dead key and each digit by name, PageUp and PageDown
       from the middle of the slider (PageUp on the way to the end passes it,
       so PageDown is pressed there once paused and once playing, at 2× at
-      most, counted only when it must be seen to move back), the wraps,
+      most, counted only when it must be seen to move back, and so is Right
+      while playing), the wraps,
       and coming back to a toolbar whose stop is not `start`. In the open list
       a digit is only a visit's last key, and a list open for over 2s that
       shows what it must is closed by Escape: it covers the controls, which

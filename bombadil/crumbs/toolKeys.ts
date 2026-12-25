@@ -44,11 +44,13 @@ export const inMiddle = (slider: number): boolean => slider >= 15 && slider <= 8
 /**
  * The word of a page key from the middle of the slider, by whether it played
  * (`slide:pageDown:playing`), or null: only when wherever it may land is past
- * `from`, the value shown before, so one that did nothing cannot earn it.
+ * `from`, the value shown before, so one that did nothing cannot earn it. And
+ * `slide:right:playing`, for a Right that must not jump far.
  */
-export function pagedWord(effect: ToolKeyEffect, from: number | null, playing: boolean): string | null {
+export function middleWord(effect: ToolKeyEffect, from: number | null, playing: boolean): string | null {
   const { playback } = effect;
   if (playback?.type !== 'slide' || from === null || !inMiddle(from)) return null;
+  if (effect.words.includes('slide:right')) return playing ? 'slide:right:playing' : null;
   const as = playing ? 'playing' : 'paused';
   // Compared in whole tenths, as sums of tenths are not exact.
   const [low, high, was] = [playback.to.min, playback.to.max, from].map((value) => Math.round(value * 10));
