@@ -1,14 +1,7 @@
 import { DataStructureType, type UserAnnotation } from '@/visualiser-debugger/Types/annotationType';
 import type { ProgramState } from '@/visualiser-debugger/Types/programState';
-import {
-  crossing,
-  distanceTo,
-  type Lists,
-  RADIUS,
-  ARROW_END,
-  sample,
-  type Spot,
-} from './listsTestKit';
+import { crossing, distanceTo, sample } from './curveSampling';
+import { type Lists, RADIUS, ARROW_END, type Spot } from './listsTestKit';
 
 // What section 17 promises of every drawing, whatever the pointers do
 // ("Arrows", "What this keeps apart" and the first paragraphs), as a list of
