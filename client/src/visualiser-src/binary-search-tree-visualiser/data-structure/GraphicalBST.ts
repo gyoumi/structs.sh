@@ -1,6 +1,7 @@
 import GraphicalDataStructure from '@/visualiser-src/common/GraphicalDataStructure';
 import { Documentation } from '@/visualiser-src/common/typedefs';
 import { injectIds } from '@/visualiser-src/common/helpers';
+import { refusalToOpen } from '@/visualiser-src/common/pageProgram';
 import BSTStepAnimationProducer from '../animation-producer/BSTStepAnimationProducer';
 import { type BstOperation, openBst } from '../c/bstProgram';
 import GraphicalBSTNode from './GraphicalBSTNode';
@@ -49,13 +50,7 @@ class GraphicalBST extends GraphicalDataStructure {
 
   /** Every operation runs bst.c, so none can run in a browser that can't open it. */
   public validateOperation(_command: string, _args: string[]): string {
-    try {
-      openBst();
-      return '';
-    } catch (error) {
-      console.error(error);
-      return 'Couldn’t load the C code. Try again.';
-    }
+    return refusalToOpen(openBst);
   }
 
   public insert(input: number): BSTStepAnimationProducer {

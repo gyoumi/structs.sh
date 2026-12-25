@@ -145,20 +145,6 @@ export default class LinkedListAnimationProducer extends AnimationProducer {
     this.resetPositioning(headPointer, head);
   }
 
-  public resetPointersAndColor(node: GraphicalLinkedListNode) {
-    this.resetPointers();
-    this.resetColorNode(node);
-  }
-
-  public resetListAndColor(
-    headPointer: Path,
-    head: GraphicalLinkedListNode,
-    node: GraphicalLinkedListNode
-  ) {
-    this.resetList(headPointer, head);
-    this.resetColorNode(node);
-  }
-
   // Precondition: newHead's next pointer will never be null
   public newHeadPointToOldHead(newHead: GraphicalLinkedListNode) {
     this.showPointer(newHead);
