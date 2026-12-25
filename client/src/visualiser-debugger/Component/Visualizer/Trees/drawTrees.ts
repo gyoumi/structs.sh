@@ -7,14 +7,19 @@ import {
   UserAnnotation,
 } from '@/visualiser-debugger/Types/annotationType';
 import type { ProgramState } from '@/visualiser-debugger/Types/programState';
-import { labelOf, namesByNode } from '@/visualiser-debugger/Component/Visualizer/Util/nodeText';
+import {
+  labelOf,
+  namesAt,
+  namesByNode,
+  type NodeNames,
+} from '@/visualiser-debugger/Component/Visualizer/Util/nodeText';
 import { nodeSpot } from '@/visualiser-src/binary-search-tree-visualiser/util/helpers';
 
 export type DrawnTrees = {
   nodes: { key: string; label: string; x: number; y: number }[];
   edges: Forest['edges'];
   /** The variables pointing at a node. Only nodes with one. */
-  names: { key: string; names: string[] }[];
+  names: NodeNames[];
 };
 
 const FIRST_COLUMN_X = 100;
@@ -56,7 +61,6 @@ export const drawTrees = (
     trees.filter(({ value }) => value.isChar).map(({ typeName }) => typeName as string)
   );
   const placeOf = placeForest(forest, trees.length < annotations.length);
-  const names = namesByNode(programState, annotation);
   return {
     nodes: forest.nodes.map((node) => ({
       key: node.key,
@@ -64,9 +68,9 @@ export const drawTrees = (
       ...placeOf(node),
     })),
     edges: forest.edges,
-    names: forest.nodes.flatMap(({ key }) => {
-      const pointing = names.get(key);
-      return pointing === undefined ? [] : [{ key, names: pointing }];
-    }),
+    names: namesAt(
+      forest.nodes.map(({ key }) => key),
+      namesByNode(programState, annotation)
+    ),
   };
 };

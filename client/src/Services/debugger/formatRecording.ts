@@ -31,5 +31,6 @@ export const toProgramState = (file: SourceFile, step: Step): ProgramState => ({
     function: step.function,
   },
   variables: step.variables,
+  caller: step.caller,
   heap: step.heap,
 });

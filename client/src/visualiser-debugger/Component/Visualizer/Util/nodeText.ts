@@ -27,14 +27,24 @@ const charLabel = (code: number) => {
   return written === null ? String(code) : `'${written}'`;
 };
 
+/** A value as one line of text. A struct has no short form in C, and its fields can have any name. */
+const textOf = (value: Value): string => {
+  if (value === null) return '';
+  if (Array.isArray(value)) return value.map(textOf).join(',');
+  return typeof value === 'object' ? '{…}' : String(value);
+};
+
 /** What a node says. A value that isn't set yet is null. */
 export const labelOf = (value: Value, isChar: boolean) => {
   if (value === null) return NOT_SET;
-  const label = isChar && typeof value === 'number' ? charLabel(value) : String(value);
+  const label = isChar && typeof value === 'number' ? charLabel(value) : textOf(value);
   return label.length > LONGEST_LABEL ? `${label.slice(0, LONGEST_LABEL - 1)}…` : label;
 };
 
-/** The variables labelled at each address, in the order the step has them. */
+/** The variables pointing at a node, in the order the step's `variables` has them. */
+export type NodeNames = { key: string; names: string[] };
+
+/** The variables labelled at each address. */
 export const namesByNode = (
   { variables }: ProgramState,
   { stackAnnotation }: UserAnnotation
@@ -47,3 +57,10 @@ export const namesByNode = (
   });
   return names;
 };
+
+/** The names at each of these nodes that has one. */
+export const namesAt = (keys: string[], names: ReadonlyMap<string, string[]>): NodeNames[] =>
+  keys.flatMap((key) => {
+    const pointing = names.get(key);
+    return pointing === undefined ? [] : [{ key, names: pointing }];
+  });

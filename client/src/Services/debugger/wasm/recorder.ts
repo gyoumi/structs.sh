@@ -30,6 +30,11 @@ export type Step = {
   line: number;
   /** 0 in the function the run starts in, 1 in a function it called, and so on. */
   depth: number;
+  /**
+   * The latest step of the function that called this one, or of the nearest one above it that has
+   * a step. Null in the function the run starts in.
+   */
+  caller: Step | null;
   /** What the program printed while running this statement. */
   output: string;
   /** The variables in scope as the statement starts, innermost first. */
@@ -133,10 +138,13 @@ export const createRecorder = (
     );
     countSize(JSON.stringify(variables).length + heapSize);
 
+    const depth = calls.indexOf(call);
+    const callerWithStep = calls.findLast(({ stage }, i) => i < depth && latestOf(stage) !== null);
     return {
       function: call.function,
       line: call.at.line,
-      depth: calls.indexOf(call),
+      depth,
+      caller: callerWithStep === undefined ? null : latestOf(callerWithStep.stage)!.step,
       output: '',
       variables,
       heap,

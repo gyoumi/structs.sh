@@ -8,7 +8,12 @@ import {
   UserAnnotation,
 } from '@/visualiser-debugger/Types/annotationType';
 import type { ProgramState, Stack } from '@/visualiser-debugger/Types/programState';
-import { labelOf, namesByNode } from '@/visualiser-debugger/Component/Visualizer/Util/nodeText';
+import {
+  labelOf,
+  namesAt,
+  namesByNode,
+  type NodeNames,
+} from '@/visualiser-debugger/Component/Visualizer/Util/nodeText';
 import { nodePathWidth } from '@/visualiser-src/linked-list-visualiser/util/constants';
 import {
   arrowBack,
@@ -23,8 +28,8 @@ import { findListRows, type List, type ListNode, type ListRow } from './listRows
 export type DrawnLists = {
   nodes: ({ key: string; label: string } & Spot)[];
   arrows: { from: string; to: string; curve: Curve }[];
-  /** The variables pointing at a node, in the order the step's `variables` has them. Only nodes with one. */
-  names: { key: string; names: string[] }[];
+  /** The variables pointing at a node. Only nodes with one. */
+  names: NodeNames[];
 };
 
 type Heap = Record<string, HeapEntry>;
@@ -47,14 +52,21 @@ const pointersIn = (value: Value): string[] => {
   return Object.values(value).flatMap(pointersIn);
 };
 
-const readNodes = (heap: Heap, variables: Stack, lists: Annotations): Map<string, ListNode> => {
+/** Every variable's value, from the function the run starts in to the one it's in now. */
+const variablesFromOutermost = ({ variables, caller }: ProgramState): Value[] => {
+  const stacks: Stack[] = [variables];
+  for (let outer = caller; outer; outer = outer.caller) stacks.push(outer.variables);
+  return stacks.reverse().flatMap((stack) => Object.values(stack).map(({ value }) => value));
+};
+
+const readNodes = (heap: Heap, variables: Value[], lists: Annotations): Map<string, ListNode> => {
   const entries = Object.values(heap).sort((a, b) => Number(a.addr) - Number(b.addr));
   const headed = new Set(
     entries
       .filter(({ typeName }) => !lists.has(typeName))
       .flatMap(({ value }) => Object.values(value).flatMap((field) => pointersIn(field.value)))
   );
-  const pointers = Object.values(variables).map(({ value }) => value);
+  const pointers = variables.flatMap(pointersIn);
   const earliest = new Map(pointers.map((value, place) => [value, place] as const).reverse());
   return new Map(
     entries.flatMap(({ addr, typeName, value }) => {
@@ -136,8 +148,8 @@ export const drawLists = (
   if (annotations.length === 0) return undefined;
 
   const listsByStruct: Annotations = new Map(annotations.map((list) => [list.typeName, list]));
-  const { heap, variables }: { heap: Heap; variables: Stack } = programState;
-  const nodes = readNodes(heap, variables, listsByStruct);
+  const { heap }: { heap: Heap } = programState;
+  const nodes = readNodes(heap, variablesFromOutermost(programState), listsByStruct);
   const lists = findListRows(nodes);
   const names = namesByNode(programState, annotation);
   const spots = placeLists(lists, names);
@@ -152,9 +164,6 @@ export const drawLists = (
   return {
     nodes: keys.map((key) => ({ key, label: labelAt(key), ...spots.get(key)! })),
     arrows: lists.flatMap((list) => drawArrows(list, spots)),
-    names: keys.flatMap((key) => {
-      const pointing = names.get(key);
-      return pointing === undefined ? [] : [{ key, names: pointing }];
-    }),
+    names: namesAt(keys, names),
   };
 };

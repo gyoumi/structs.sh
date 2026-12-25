@@ -1503,7 +1503,11 @@ drawLists(programState: ProgramState, annotation: UserAnnotation): DrawnLists | 
 It's in `Component/Visualizer/Lists/drawLists.ts`, and pure. It draws every struct on the heap that's
 annotated as a list, whatever the pointers do, and never throws. Labels and names follow the rules
 in [section 11](#11-trees-in-the-debugger-step-4c), which move to a module trees and lists
-share. A list's value is a `char` when its type is written `char`.
+share. A list's value is a `char` when its type is written `char`. A value that's a struct is written `{…}`, in
+trees too, where it was `[object Ob…`.
+
+A step now links to the latest step of the function that called the one it's in (`caller`), which the ties
+below use. The recording already has that step, so it's no bigger.
 
 **Rows.** An arrow goes from each node to the node its `next` points at, if that's drawn. As in trees and
 in today's lists, a `next` that hasn't been set is followed too, so reused memory can still draw an
@@ -1520,12 +1524,18 @@ arrow. Nodes joined by arrows, in either direction, are one list.
   joins and any that join that row further left, each with everything that joins it. Rows that join
   at the same node go longest first.
 - **When chains are as long as each other**, the one that goes first has, in this order: a node that a
-  struct on the heap that isn't a list node points at, as `list->head` does; a node that the earliest of the step's
-  `variables` points at, of those pointing into either chain; the node with the lowest address. So inserting or
-  deleting the second node keeps the list on its row, and the new or removed node goes below. Only a tie looks at
-  variables, and it counts hidden ones, so hiding a name never moves a node.
-  A struct on the heap counts whatever it is, a tree node included, and so does a pointer in an array or a struct inside
-  it. A variable counts if it's the pointer itself, not a struct with one in it.
+  struct on the heap that isn't a list node points at, as `list->head` does; a node that the earliest variable
+  points at, of those pointing into either chain; the node with the lowest address.
+  - **Variables count from the outermost function in:** first those of the function the run starts in, then those of the
+    function it called, down to the one it's in. So a helper's own variables never beat the caller's `list`, and
+    calling it doesn't move anything. A caller's are as they were at its latest step.
+  - A struct on the heap counts whatever it is, a tree node included. In it and in a variable, a pointer inside an array or
+    another struct counts too.
+  - Only a tie looks at variables, and it counts hidden ones, so hiding a name never changes the row a node is on.
+
+  So inserting or deleting the second node keeps the list on its row, and the new or removed node goes below. The
+  exception is when no struct on the heap points at the list, and the other node's variable is declared before the
+  list's in the same function. Then the two swap rows until the pointers are changed.
 - Lists go down the page by the lowest address in each.
 
 **Places**, in the list page's units, which are half the debugger's:
@@ -1539,7 +1549,8 @@ arrow. Nodes joined by arrows, in either direction, are one list.
 | Above a list's straight row | At least 63 in place of that 26: room for an arrow back. An arrow whose control point is `H` above its row takes `63 + (H − 105) / 2`, and moves the first list down by what that is over 63 |
 
 So rows of one list are 145 apart, and lists 182, unless a node has three names. A list keeps its
-places when it becomes circular, up to 9 nodes in the circle.
+places when it becomes circular, up to 9 nodes in the circle, if its nodes were allocated from front to back. A
+circle's last node comes from the addresses, so any other list can turn as it closes, as it does today.
 
 **Arrows.** A node is a circle of radius 26 and an arrow ends 33.5 from the centre, the middle of an arrowhead whose
 tip touches the circle, as on the list page. Angles are measured at the node an arrow points at, from its centre: 180°
@@ -1564,10 +1575,16 @@ A curve with one control point is written as the cubic that draws the same line,
 control points at a third and two thirds. So every arrow has the same form, and 5f can move any into any other.
 
 **What this keeps apart.** For up to three arrows from below, arrowheads don't touch. From four on they're
-as evenly spread, and closer than an arrowhead is wide. No arrow crosses another. An arrow from below passes at least 45
-to the right of the centres of the nodes in rows between, so a name up to 90 wide under one is clear of it. It passes at least 18 to the left of the centre
-of the node it points at, level with that node's names, so 5f moves those names right until they reach no more than 18
-left of the centre, as it does for a tree node under its parent's edge.
+as evenly spread, and closer than an arrowhead is wide. No arrow crosses another.
+
+An arrow from below also has names to pass, which 5f has to place:
+
+- **Under the nodes in the rows between,** it passes to the right of their centres. The taller the arrow, the closer: for
+  single nodes joining at one node, 57 with two of them, 46 with six, 43 with ten and 35 with forty. So a name up to 90
+  wide is clear of it with six, and a wider name or a taller arrow needs a check.
+- **Under the node it points at,** it passes at least 18 to the left of the centre from 55 below, about where the names
+  start. So 5f moves those names right until they reach no more than 18 left of the centre, as it does for a tree node
+  under its parent's edge.
 
 **Tests.** Vitest: `drawLists` on real C, compiled and recorded, for inserting and deleting at each place, two and more
 rows joining at one node and at different ones, a row joining a row that joins, circles of 1 to 30 nodes

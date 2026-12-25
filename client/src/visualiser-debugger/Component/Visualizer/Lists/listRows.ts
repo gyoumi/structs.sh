@@ -6,7 +6,7 @@ export type ListNode = {
   address: number;
   /** Whether a struct that isn't a list node points at it. */
   isHeaded: boolean;
-  /** The place of the earliest variable pointing at it, or Infinity. */
+  /** The place of the earliest variable pointing at it, outermost function first, or Infinity. */
   variable: number;
 };
 
