@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CLANG_TIMEOUT } from '@/Services/debugger/wasm/__tests__/recordingTestKit';
-import { drawLists } from './drawLists';
 import { faultsOf } from './__tests__/listProperties';
 import {
   arrowBetween,
@@ -10,6 +9,7 @@ import {
   belowCurve,
   curveDistance,
   describeState,
+  drawSteps,
   type Lists,
   type Recorded,
   recorded,
@@ -78,8 +78,8 @@ const drawnAt = (name: string, marker: string) => {
   const { source, program } = programs.get(name)!;
   const state = stepAt(program, source, marker);
   return {
-    lists: drawLists(state, program.annotation),
-    where: `${name} at @${marker} (${describeState(state)})`,
+    lists: drawSteps(program)[program.states.indexOf(state)],
+    where: `${name} at @${marker}, drawn from every step before it (${describeState(state)})`,
   };
 };
 
@@ -281,7 +281,7 @@ describe('every step of every circle program here', () => {
   it('keeps every promise of section 17', () => {
     const faults = [...programs.values()].flatMap(({ program }) =>
       program.states.flatMap((state, index) => {
-        const found = faultsOf(state, program.annotation, drawLists(state, program.annotation));
+        const found = faultsOf(state, program.annotation, drawSteps(program)[index]);
         return found.length === 0
           ? []
           : [
@@ -292,7 +292,7 @@ describe('every step of every circle program here', () => {
     expect(programs.size, 'circle programs recorded by the tests above').toBe(12);
     expect(
       faults,
-      'Steps that break a promise: nodes and arrows each drawn once, no overlaps, no crossing arrows, no arrow through a node, arrows from below clear of the rows between, and arrows into a node (but the one back to the start of a circle) at 180° then every min(45, 65 / k)°'
+      'Steps that break a promise: nodes and arrows each drawn once, no overlaps, no crossing arrows, no arrow through a node, arrows from below right of the nodes in the rows between and left of the node they point at, and arrows into a node (but the one back to the start of a circle) at 180° then every min(45, 65 / k)°'
     ).toEqual([]);
   });
 });

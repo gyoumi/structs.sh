@@ -44,37 +44,25 @@ const graphOf = (seed: number): Graph => {
 };
 
 const graphs = Array.from({ length: GRAPHS }, (_, i) => graphOf(1000 + i));
+const sizes = graphs.map(({ nodes }) => nodes.length);
+
+const places = (lists: ReturnType<typeof drawLists>) =>
+  (lists?.nodes ?? [])
+    .map(({ key, x, y }) => `${key}@${x},${y}`)
+    .sort()
+    .join(' ');
 
 const describeGraph = ({ seed, nodes, variables }: Graph) =>
   `random graph seed ${seed}: ${describeMade(nodes, variables)}`;
 
-/**
- * Whether drawing the graph needs a tie broken (section 17, "When chains are
- * as long as each other"): some node has two nodes pointing into it, neither
- * on a circle with it, with equally long chains leading into them.
- */
-const hasTie = ({ nodes }: Graph) => {
-  const byAt = new Map(nodes.map((node) => [node.at, node]));
-  const onCircle = new Set<string>();
-  nodes.forEach((start) => {
-    let { at } = start;
-    for (let i = 0; i < nodes.length && byAt.has(at); i += 1) at = byAt.get(at)!.next;
-    if (!byAt.has(at)) return;
-    let walk = at;
-    do {
-      onCircle.add(walk);
-      walk = byAt.get(walk)!.next;
-    } while (walk !== at);
-  });
-  const into = (at: string) => nodes.filter((node) => node.next === at && !onCircle.has(node.at));
-  const depth = (at: string): number => 1 + Math.max(0, ...into(at).map((n) => depth(n.at)));
-  return nodes.some((node) => {
-    const depths = into(node.at).map((n) => depth(n.at));
-    return new Set(depths).size < depths.length;
-  });
-};
-
 describe('drawLists on random graphs', () => {
+  it('makes graphs of every size from 1 to 12', () => {
+    expect(
+      [...new Set(sizes)].sort((a, b) => a - b),
+      `the node counts of the ${GRAPHS} random graphs: each of 1 to 12 should come up`
+    ).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
+  });
+
   it(`keeps every promise of section 17 for ${GRAPHS} graphs`, () => {
     const faults = graphs.flatMap((graph) => {
       const lists = drawLists(madeState(graph.nodes, graph.variables), NODE_ANNOTATION);
@@ -83,7 +71,7 @@ describe('drawLists on random graphs', () => {
     });
     expect(
       faults.slice(0, 5),
-      `${faults.length} of ${GRAPHS} random graphs break a promise (first 5 shown). Each node drawn once; each next that points at a drawn node drawn once as an arrow, and nothing else; no two nodes' centres closer than 52; no two arrows cross (each sampled in pieces of about 2 units); no arrow within 26 of the centre of a node it doesn't join; an arrow from below at least 45 right of the centre of each node in the rows between, level with it; and the arrows into a node, leaving out the one back to the start of a circle, arrive 33.5 from its centre at 180° and then every min(45, 65 / k)° towards 115°`
+      `${faults.length} of ${GRAPHS} random graphs break a promise (first 5 shown). Each node drawn once; each next that points at a drawn node drawn once as an arrow, and nothing else; no two nodes' centres closer than 52; no two arrows cross (each sampled in pieces of about 2 units); no arrow within 26 of the centre of a node it doesn't join; an arrow from below right of the centre of each node in the rows between, level with it, and from 55 below the node it points at, at least 18 left of its centre (17 with seven to ten arrows into it, 15 with more); and the arrows into a node, leaving out the one back to the start of a circle, arrive 33.5 from its centre at 180° and then every min(45, 65 / k)° towards 115°`
     ).toEqual([]);
   });
 
@@ -106,15 +94,9 @@ describe('drawLists on random graphs', () => {
     ).toEqual([]);
   });
 
-  it('moves no node as a variable walks along the nodes, when no tie needs breaking', () => {
-    const untied = graphs.filter((graph) => !hasTie(graph));
-    const moves = untied.flatMap((graph) => {
+  it('moves no node as a variable walks along the nodes', () => {
+    const moves = graphs.flatMap((graph) => {
       const still = drawLists(madeState(graph.nodes), NODE_ANNOTATION);
-      const places = (lists: typeof still) =>
-        (lists?.nodes ?? [])
-          .map(({ key, x, y }) => `${key}@${x},${y}`)
-          .sort()
-          .join(' ');
       return graph.nodes.flatMap(({ at }) => {
         const walked = drawLists(madeState(graph.nodes, [['p', at]]), NODE_ANNOTATION);
         return places(walked) === places(still)
@@ -125,12 +107,51 @@ describe('drawLists on random graphs', () => {
       });
     });
     expect(
-      untied.length,
-      `random graphs with no tie to break, out of ${GRAPHS}: too few to say much`
-    ).toBeGreaterThanOrEqual(50);
+      moves.slice(0, 5),
+      `${moves.length} places moved (first 5 shown) when one pointer variable p was put on a node, in ${GRAPHS} random graphs. No rule looks at variables (section 17), and one name fits under a node without making its row taller`
+    ).toEqual([]);
+  });
+
+  it('moves nothing when drawn from its own drawing', () => {
+    const moves = graphs.flatMap((graph) => {
+      const state = madeState(graph.nodes, graph.variables);
+      const alone = drawLists(state, NODE_ANNOTATION);
+      const again = drawLists(state, NODE_ANNOTATION, alone);
+      return places(again) === places(alone)
+        ? []
+        : [
+            `${describeGraph(graph)}:\n    with no previous ${places(alone)}\n    from that        ${places(again)}`,
+          ];
+    });
     expect(
       moves.slice(0, 5),
-      `${moves.length} places moved (first 5 shown) when one pointer variable p was put on a node, in ${untied.length} random graphs with no tie (no node has two nodes pointing in, off a circle with it, with chains of the same length leading into them). Only a tie looks at variables (section 17), and one name fits under a node without making its row taller`
+      `${moves.length} of ${GRAPHS} random graphs (first 5 shown) moved when drawn again with their own drawing as previous: the chain that went first was on the shared node's row, and the other wasn't, so the same one goes first`
+    ).toEqual([]);
+  });
+
+  it('keeps every promise, and is the same whatever order the heap is in, drawn from another graph’s drawing', () => {
+    const faults = graphs.flatMap((graph, i) => {
+      const before = graphs[(i + 1) % GRAPHS];
+      const previous = drawLists(madeState(before.nodes, before.variables), NODE_ANNOTATION);
+      const state = madeState(graph.nodes, graph.variables);
+      const lists = drawLists(state, NODE_ANNOTATION, previous);
+      const reordered = drawLists(
+        madeState(shuffled(graph.nodes, seeded(graph.seed + 7)), graph.variables),
+        NODE_ANNOTATION,
+        previous
+      );
+      const found = faultsOf(state, NODE_ANNOTATION, lists);
+      if (JSON.stringify(canonical(lists)) !== JSON.stringify(canonical(reordered)))
+        found.push('with the heap in another order it differs');
+      return found.length === 0
+        ? []
+        : [
+            `${describeGraph(graph)}, from the drawing of seed ${before.seed}\n    ${found.join('\n    ')}`,
+          ];
+    });
+    expect(
+      faults.slice(0, 5),
+      `${faults.length} of ${GRAPHS} random graphs (first 5 shown), each drawn from the drawing of the next graph (the addresses come from one pool of 40, so they share some), break a promise of section 17 or differ when the heap is listed in another order`
     ).toEqual([]);
   });
 });

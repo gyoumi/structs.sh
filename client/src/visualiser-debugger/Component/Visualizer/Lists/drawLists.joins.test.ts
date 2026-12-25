@@ -7,6 +7,7 @@ import {
   belowCurve,
   curveDistance,
   describeState,
+  drawnAt,
   listsProgram,
   type Curve,
   type Lists,
@@ -192,26 +193,19 @@ describe('rows of equal length into one node: 10 -> 11 -> 12 -> 1 -> 2, with 20 
   }, CLANG_TIMEOUT);
 
   const straight = '10@100,25 11@202,25 12@304,25 1@406,25 2@508,25';
-  it('with no variable on either, the one with the lowest address goes first', () => {
-    const state = stepAt(program, source, 'look');
+  it('with neither on 1’s row at the step before, the one with the lowest address goes first', () => {
+    const { state, lists } = drawnAt(program, source, 'look');
     expect(
-      showNodes(drawLists(state, program.annotation)),
-      `${program.name} at @look (${describeState(state)}): look() has no pointer variables; 20 -> 21 was made before 30 -> 31, so has the lower addresses, and goes first`
+      showNodes(lists),
+      `${program.name} at @look, drawn from every step before it (${describeState(state)}): 20 -> 21 and 30 -> 31 both lead into 1. At the step before 30 -> 31 was joined up, 30 was a list of its own and 31 in a row below, so neither chain was on 1’s row, and 20 -> 21, made first with the lower addresses, goes first`
     ).toBe(`${straight} 20@202,170 21@304,170 30@202,315 31@304,315`);
   });
 
-  it('a row the earliest variable points into goes first', () => {
-    const state = stepAt(program, source, 'picked');
+  it('with no step before, the one with the lowest address goes first', () => {
+    const state = stepAt(program, source, 'look');
     expect(
       showNodes(drawLists(state, program.annotation)),
-      `${program.name} at @picked (${describeState(state)}): pick, declared first, points at 30, so 30 -> 31 goes first though first (on 20) is declared before second (on 30)`
-    ).toBe(`${straight} 30@202,170 31@304,170 20@202,315 21@304,315`);
-  });
-  it('skips an earlier variable that points into neither chain', () => {
-    const state = stepAt(program, source, 'skipped');
-    expect(
-      showNodes(drawLists(state, program.annotation)),
-      `${program.name} at @skipped (${describeState(state)}): pick, declared first, points at 1, the node both rows lead into, which is in neither chain; other, declared next, points at 30. So 30 -> 31 goes first, though 20 -> 21 has the lower addresses`
-    ).toBe(`${straight} 30@202,170 31@304,170 20@202,315 21@304,315`);
+      `${program.name} at @look drawn on its own, with no previous (${describeState(state)}): 20 -> 21 has the lower addresses, so goes first`
+    ).toBe(`${straight} 20@202,170 21@304,170 30@202,315 31@304,315`);
   });
 });

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { DataStructureType, type UserAnnotation } from '@/visualiser-debugger/Types/annotationType';
 import type { Addr, HeapStruct, ProgramState } from '@/visualiser-debugger/Types/programState';
-import type { DrawnLists } from '../drawLists';
+import { drawLists, type DrawnLists } from '../drawLists';
 import type { Recorded } from '../../Trees/__tests__/treesTestKit';
 
 // Helpers for drawLists' tests (docs/structs-compiler.md, section 17). Real C is
@@ -34,6 +34,29 @@ export const stepAt = (program: Recorded, source: string, marker: string, nth = 
   const state = stepsAtMarker(program, source, marker)[nth - 1];
   if (!state) throw new Error(`${program.name} has no visit ${nth} to @${marker}`);
   return state;
+};
+
+const drawings = new WeakMap<Recorded, (DrawnLists | undefined)[]>();
+
+/**
+ * Every step of `program` drawn in order, each from the drawing of the step
+ * before, as the page does (`previous`, section 17). The first has none.
+ */
+export const drawSteps = (program: Recorded) => {
+  const known = drawings.get(program);
+  if (known) return known;
+  const drawn: (DrawnLists | undefined)[] = [];
+  program.states.forEach((state, i) => {
+    drawn.push(drawLists(state, program.annotation, i === 0 ? undefined : drawn[i - 1]));
+  });
+  drawings.set(program, drawn);
+  return drawn;
+};
+
+/** The drawing of the `nth` step on the line marked `@marker`, drawn from every step before it. */
+export const drawnAt = (program: Recorded, source: string, marker: string, nth = 1) => {
+  const state = stepAt(program, source, marker, nth);
+  return { state, lists: drawSteps(program)[program.states.indexOf(state)] };
 };
 
 /** A C file next to this one. */
@@ -270,10 +293,13 @@ export const describeMade = (nodes: MadeNode[], variables: [string, string][] = 
 /** Seeded random numbers from 0 to 1 (Park and Miller's minimal standard generator). */
 export const seeded = (seed: number) => {
   let state = (Math.abs(Math.floor(seed)) % 2147483646) + 1;
-  return () => {
+  const next = () => {
     state = (state * 16807) % 2147483647;
     return (state - 1) / 2147483646;
   };
+  // A small seed's first numbers are tiny (1000 gives 0.008 first), so throw a few away.
+  Array.from({ length: 8 }).forEach(next);
+  return next;
 };
 
 /** `items` shuffled by `random`. */

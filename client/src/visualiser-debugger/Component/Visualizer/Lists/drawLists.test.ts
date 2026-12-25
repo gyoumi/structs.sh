@@ -2,10 +2,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { CLANG_TIMEOUT } from '@/Services/debugger/wasm/__tests__/recordingTestKit';
 import { DataStructureType, type UserAnnotation } from '@/visualiser-debugger/Types/annotationType';
 import { drawLists } from './drawLists';
+import { drawTrees } from '../Trees/drawTrees';
 import {
   defaultAnnotations,
   describeState,
   listsProgram,
+  madeState,
+  NODE_ANNOTATION,
   type Recorded,
   recorded,
   showArrows,
@@ -181,5 +184,116 @@ describe('details, on __tests__/details.c', () => {
       arrows: '1->2',
       names: ['0: x v', '1: e', '2: f', '3.14159265…: q', '9: z u', '??: g'],
     });
+  });
+});
+
+describe('states made by hand', () => {
+  // C can't make it: a struct node whose next is cast to a struct letter is
+  // recorded as a struct node.
+  it('draws an arrow to a node of another kind, and makes them one list', () => {
+    const annotation: UserAnnotation = {
+      typeAnnotation: {
+        ...NODE_ANNOTATION.typeAnnotation,
+        'struct letter': {
+          typeName: 'struct letter',
+          type: DataStructureType.LinkedList,
+          value: { name: 'c', typeName: 'char' },
+          next: { name: 'next', typeName: 'struct letter *' },
+        },
+      },
+      stackAnnotation: {},
+    };
+    const state = madeState([{ at: '0x100', value: 1, next: '0x200' }]);
+    state.heap['0x200'] = {
+      addr: '0x200',
+      typeName: 'struct letter',
+      value: {
+        c: { typeName: 'char', value: 97 },
+        next: { typeName: 'struct letter *', value: '0x0' },
+      },
+    };
+    const lists = drawLists(state, annotation);
+    expect(
+      { nodes: showNodes(lists), arrows: showArrows(lists) },
+      "made by hand: struct node 1@0x100 whose next holds 0x200, where struct letter 'a' is; both structs are drawn as lists. The node its next points at is drawn, so there's an arrow, and the two are one list on one row"
+    ).toEqual({ nodes: "1@100,25 'a'@202,25", arrows: "1->'a'" });
+  });
+
+  // C can't choose what reused memory holds, so the next is made by hand.
+  it('follows a next that was never set', () => {
+    const state = madeState([
+      { at: '0x100', value: 1, next: '0x200' },
+      { at: '0x200', value: 2, next: '0x0' },
+    ]);
+    state.heap['0x100'].value.next = { typeName: 'struct node *', value: '0x200', unset: true };
+    const lists = drawLists(state, NODE_ANNOTATION);
+    expect(
+      { nodes: showNodes(lists), arrows: showArrows(lists) },
+      'made by hand: 1@0x100 whose next was never written but holds 0x200 (as reused memory can), where 2 is. A next that was never set is followed, as trees and the old lists do, so 1 -> 2 is one row'
+    ).toEqual({ nodes: '1@100,25 2@202,25', arrows: '1->2' });
+  });
+});
+
+describe('a value that’s a struct', () => {
+  const pairs = `#include <stdlib.h>
+struct pair { int toString; int b; };
+struct node { struct pair value; struct node *next; };
+struct tree { struct pair value; struct tree *left; struct tree *right; };
+int main(void) {
+    struct node *n = malloc(sizeof(struct node));
+    n->value.toString = 1;
+    n->value.b = 2;
+    n->next = NULL;
+    struct tree *t = malloc(sizeof(struct tree));
+    t->value.toString = 3;
+    t->value.b = 4;
+    t->left = NULL;
+    t->right = NULL;
+    return 0; // @made
+}
+`;
+  const field = (name: string, typeName: string) => ({ name, typeName, isChar: false });
+  let program: Recorded;
+  beforeAll(async () => {
+    program = await recorded('pairs.c', pairs);
+  }, CLANG_TIMEOUT);
+
+  it('is labelled {…} in a list, even with a field called toString', () => {
+    const state = stepAt(program, pairs, 'made');
+    const annotation: UserAnnotation = {
+      typeAnnotation: {
+        'struct node': {
+          typeName: 'struct node',
+          type: DataStructureType.LinkedList,
+          value: { name: 'value', typeName: 'struct pair' },
+          next: { name: 'next', typeName: 'struct node *' },
+        },
+      },
+      stackAnnotation: {},
+    };
+    expect(
+      showNodes(drawLists(state, annotation)),
+      `pairs.c at @made (${describeState(state)}), struct node drawn as a list with value its struct pair { int toString; int b; } field: a value that's a struct is written {…}, and a field called toString mustn't break that`
+    ).toBe('{…}@100,25');
+  });
+
+  it('is labelled {…} in a tree, even with a field called toString', () => {
+    const state = stepAt(program, pairs, 'made');
+    const annotation: UserAnnotation = {
+      typeAnnotation: {
+        'struct tree': {
+          typeName: 'struct tree',
+          type: DataStructureType.BinaryTree,
+          value: field('value', 'struct pair'),
+          left: field('left', 'struct tree *'),
+          right: field('right', 'struct tree *'),
+        },
+      },
+      stackAnnotation: {},
+    };
+    expect(
+      drawTrees(state, annotation)?.nodes.map(({ label }) => label),
+      `pairs.c at @made (${describeState(state)}), struct tree drawn as a tree with value its struct pair { int toString; int b; } field: a value that's a struct is written {…} in trees too (section 17), and a field called toString mustn't break that`
+    ).toEqual(['{…}']);
   });
 });

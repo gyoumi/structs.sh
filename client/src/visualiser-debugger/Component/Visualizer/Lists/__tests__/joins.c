@@ -55,20 +55,12 @@ void different_nodes(void) {
     row = NULL; // @further-left
 }
 
-// 10 -> 11 -> 12 -> 1 -> 2, with 20 -> 21 and 30 -> 31 both into 1. pick and
-// other are declared first.
+// 10 -> 11 -> 12 -> 1 -> 2, with 20 -> 21 and 30 -> 31 both into 1.
 void equal_lengths(void) {
-    struct node *pick = NULL;
-    struct node *other = NULL;
     struct node *end = node(2, NULL);
     struct node *t = node(1, end);
     struct node *top = chain(10, 3, t);
     struct node *first = chain(20, 2, t);
     struct node *second = chain(30, 2, t);
     look();
-    pick = second;
-    pick = NULL; // @picked
-    pick = t;
-    other = second;
-    pick = NULL; // @skipped
 }

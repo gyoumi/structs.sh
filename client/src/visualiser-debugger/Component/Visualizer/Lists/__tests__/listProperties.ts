@@ -15,8 +15,10 @@ import {
 // faults in words. An empty list is a drawing that keeps every promise.
 
 const DIAMETER = 2 * RADIUS;
-/** How far right of a node's centre an arrow from below passes, in the rows between its ends. */
-const CLEAR_OF_NAMES = 45;
+/** How far below the node it points at an arrow from below starts keeping left of its centre. */
+const NAMES_START = 55;
+/** How far left of that centre it keeps, with this many arrows from below joining there. */
+const leftOfTarget = (fromBelow: number) => (fromBelow <= 6 ? 18 : fromBelow <= 10 ? 17 : 15);
 const RAD = Math.PI / 180;
 
 const close = (a: number, b: number, within = 1e-6) => Math.abs(a - b) <= within;
@@ -111,7 +113,8 @@ export const faultsOf = (
       })
   );
 
-  // Arrows from below are clear of the names under the nodes in the rows between.
+  // Arrows from below pass right of the centres of nodes in the rows between,
+  // and left of the centre of the node they point at from 55 below it.
   paths.forEach(({ arrow, points }) => {
     const [from, to] = [drawn.get(arrow.from)!, drawn.get(arrow.to)!];
     if (from.y <= to.y) return;
@@ -122,12 +125,23 @@ export const faultsOf = (
           (p, i) => i > 0 && (points[i - 1].y - node.y) * (p.y - node.y) <= 0
         );
         const nearest = Math.min(...level.map((p) => p.x - node.x));
-        if (nearest < CLEAR_OF_NAMES - 0.5) {
+        if (nearest <= 0) {
           faults.push(
-            `arrow ${label(arrow)} passes ${nearest.toFixed(2)} right of ${name(node.key)}'s centre, level with it; it should pass at least ${CLEAR_OF_NAMES} to the right`
+            `arrow ${label(arrow)} passes ${nearest.toFixed(2)} right of ${name(node.key)}'s centre, level with it; it should pass to the right of it`
           );
         }
       });
+    const fromBelow = placed.filter(
+      (each) => each.to === arrow.to && drawn.get(each.from)!.y > to.y
+    ).length;
+    const least = leftOfTarget(fromBelow);
+    const under = points.filter(({ y }) => y >= to.y + NAMES_START && y <= from.y);
+    const closest = Math.min(...under.map(({ x }) => to.x - x));
+    if (under.length > 0 && closest < least - 0.5) {
+      faults.push(
+        `arrow ${label(arrow)}, one of ${fromBelow} from below, passes ${closest.toFixed(2)} left of ${name(to.key)}'s centre from ${NAMES_START} below it; it should keep at least ${least} left`
+      );
+    }
   });
 
   // Arrows into a node: the one along its row at 180°, then those from below

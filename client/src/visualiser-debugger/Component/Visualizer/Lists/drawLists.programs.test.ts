@@ -3,10 +3,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { toProgramState } from '@/Services/debugger/formatRecording';
 import { CLANG_TIMEOUT, record } from '@/Services/debugger/wasm/__tests__/recordingTestKit';
 import { DataStructureType } from '@/visualiser-debugger/Types/annotationType';
-import { drawLists } from './drawLists';
-import { faultsOf } from './__tests__/listProperties';
+import { faultsOf, listNodesOf } from './__tests__/listProperties';
 import {
   describeState,
+  drawSteps,
   e2eProgram,
   type Lists,
   type Recorded,
@@ -14,7 +14,8 @@ import {
 } from './__tests__/listsTestKit';
 
 // drawLists at every step of every program in e2e/programs that has a list
-// and compiles (docs/structs-compiler.md, section 17), recorded for real here.
+// and compiles (docs/structs-compiler.md, section 17), recorded for real here
+// and drawn in order, each step from the drawing of the step before.
 //
 // Each step must keep section 17's promises, and draw the same nodes, arrows
 // and names as the 5a recordings' `list` layer (e2e/fixtures/debugger-steps/,
@@ -145,7 +146,7 @@ describe('every step of every program in e2e/programs with a list', () => {
   it('keeps every promise of section 17 at every step', () => {
     const faults = programs.flatMap((program) =>
       program.states.flatMap((state, index) => {
-        const found = faultsOf(state, program.annotation, drawLists(state, program.annotation));
+        const found = faultsOf(state, program.annotation, drawSteps(program)[index]);
         return found.length === 0
           ? []
           : [
@@ -155,7 +156,7 @@ describe('every step of every program in e2e/programs with a list', () => {
     );
     expect(
       faults,
-      `Steps of ${programs.map(({ name }) => name).join(', ')} that break a promise: each list node on the heap drawn once; each next that points at a drawn node drawn once as an arrow; no overlaps; no crossing arrows; no arrow through a node; arrows from below at least 45 right of the nodes in the rows between; and arrows into a node, but the one back to the start of a circle, at 180° then every min(45, 65 / k)°`
+      `Steps of ${programs.map(({ name }) => name).join(', ')} that break a promise: each list node on the heap drawn once; each next that points at a drawn node drawn once as an arrow; no overlaps; no crossing arrows; no arrow through a node; arrows from below right of the centres of the nodes in the rows between, and from 55 below the node they point at, at least 18 left of its centre (17 with seven to ten arrows, 15 with more); and arrows into a node, but the one back to the start of a circle, at 180° then every min(45, 65 / k)°`
     ).toEqual([]);
   });
 
@@ -170,7 +171,7 @@ describe('every step of every program in e2e/programs with a list', () => {
         ];
       }
       return program.states.flatMap((state, index) => {
-        const lists = drawLists(state, program.annotation);
+        const lists = drawSteps(program)[index];
         const wrong = difference(lists, layers[index].list);
         if (wrong === null) return [];
         return [
@@ -181,6 +182,41 @@ describe('every step of every program in e2e/programs with a list', () => {
     expect(
       differences,
       'Steps where drawLists draws other nodes (by label), arrows (from -> to) or names (name: node) than the 5a recording of the debugger’s list layer'
+    ).toEqual([]);
+  });
+
+  it('moves nothing while no next, node or name changes', () => {
+    let compared = 0;
+    const moves = programs.flatMap((program) => {
+      const drawn = drawSteps(program);
+      const pointers = (index: number) =>
+        JSON.stringify([
+          listNodesOf(program.states[index], program.annotation).sort((a, b) =>
+            a.key.localeCompare(b.key)
+          ),
+          [...(drawn[index]?.names ?? [])].sort((a, b) => a.key.localeCompare(b.key)),
+        ]);
+      const places = (index: number) =>
+        [...(drawn[index]?.nodes ?? [])]
+          .map(({ key, x, y }) => `${key}:${x},${y}`)
+          .sort()
+          .join(' ');
+      return program.states.flatMap((state, index) => {
+        if (index === 0 || pointers(index) !== pointers(index - 1)) return [];
+        compared += 1;
+        if (places(index) === places(index - 1)) return [];
+        return [
+          `${program.name}, step ${index + 1} (${describeState(state)}):\n      before ${places(index - 1)}\n      now    ${places(index)}`,
+        ];
+      });
+    });
+    expect(
+      compared,
+      'steps with the same nodes, nexts and names as the step before: too few to say much'
+    ).toBeGreaterThan(50);
+    expect(
+      moves,
+      `Steps whose list nodes, their nexts and the names drawn are as at the step before, but where a node moved (address:x,y), out of ${compared} such steps. Each step is drawn from the one before, and only pointers and names move anything`
     ).toEqual([]);
   });
 });

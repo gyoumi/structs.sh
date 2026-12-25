@@ -4,7 +4,7 @@
 // (docs/structs-compiler.md, section 17). front_to_back runs first, so its
 // nodes are at fresh addresses that go up as they're made: 1, 2, 3, then 9.
 // back_to_front makes 3, then 2, then 1. with_list keeps the head in a
-// struct list, and its functions have no variable on the head.
+// struct list on the heap, and changes it in helpers.
 
 struct node {
     int value;
