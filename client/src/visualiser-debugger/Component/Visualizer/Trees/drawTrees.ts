@@ -1,15 +1,13 @@
 import { drawForest, type Forest } from '@/Services/compiler/drawForest';
 import type { HeapEntry } from '@/Services/debugger/wasm/heap';
-import type { Value } from '@/Services/debugger/wasm/values';
 import {
   BinaryTreeAnnotation,
   DataStructureAnnotation,
   DataStructureType,
-  isStackVariableLabelled,
   UserAnnotation,
 } from '@/visualiser-debugger/Types/annotationType';
 import type { ProgramState } from '@/visualiser-debugger/Types/programState';
-import { NOT_SET } from '@/visualiser-debugger/Component/Visualizer/Util/util';
+import { labelOf, namesByNode } from '@/visualiser-debugger/Component/Visualizer/Util/nodeText';
 import { nodeSpot } from '@/visualiser-src/binary-search-tree-visualiser/util/helpers';
 
 export type DrawnTrees = {
@@ -21,32 +19,6 @@ export type DrawnTrees = {
 
 const FIRST_COLUMN_X = 100;
 const DEEPEST_ROW_Y_ABOVE_LISTS = -100;
-const LONGEST_LABEL = 11;
-
-const CHAR_ESCAPES: Record<number, string> = {
-  0: '\\0',
-  7: '\\a',
-  8: '\\b',
-  9: '\\t',
-  10: '\\n',
-  11: '\\v',
-  12: '\\f',
-  13: '\\r',
-  39: "\\'",
-  92: '\\\\',
-};
-
-const charLabel = (code: number) => {
-  const isPrintable = code >= 32 && code <= 126;
-  const written = CHAR_ESCAPES[code] ?? (isPrintable ? String.fromCharCode(code) : null);
-  return written === null ? String(code) : `'${written}'`;
-};
-
-const labelOf = (value: Value, isChar: boolean) => {
-  if (value === null) return NOT_SET;
-  const label = isChar && typeof value === 'number' ? charLabel(value) : String(value);
-  return label.length > LONGEST_LABEL ? `${label.slice(0, LONGEST_LABEL - 1)}…` : label;
-};
 
 const isTree = (annotation: DataStructureAnnotation): annotation is BinaryTreeAnnotation =>
   annotation.type === DataStructureType.BinaryTree;
@@ -59,16 +31,6 @@ const placeForest = ({ nodes }: Forest, isAboveLists: boolean) => {
     const { x, y } = nodeSpot(column, depth);
     return { x: FIRST_COLUMN_X + x - origin.x, y: rootY + y - origin.y };
   };
-};
-
-const namesByNode = ({ variables }: ProgramState, { stackAnnotation }: UserAnnotation) => {
-  const names = new Map<string, string[]>();
-  Object.entries(variables).forEach(([name, variable]) => {
-    if (typeof variable.value !== 'string') return;
-    if (!isStackVariableLabelled(stackAnnotation, name, variable)) return;
-    names.set(variable.value, [...(names.get(variable.value) ?? []), name]);
-  });
-  return names;
 };
 
 /** Every tree at a step, in the shared tree parts' units, or undefined when no struct is a tree. */

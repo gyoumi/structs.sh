@@ -1505,8 +1505,9 @@ annotated as a list, whatever the pointers do, and never throws. Labels and name
 in [section 11](#11-trees-in-the-debugger-step-4c), which move to a module trees and lists
 share. A list's value is a `char` when its type is written `char`.
 
-**Rows.** An arrow goes from each node to the node its `next` points at, if that's drawn. Nodes
-joined by arrows, in either direction, are one list.
+**Rows.** An arrow goes from each node to the node its `next` points at, if that's drawn. As in trees and
+in today's lists, a `next` that hasn't been set is followed too, so reused memory can still draw an
+arrow. Nodes joined by arrows, in either direction, are one list.
 
 - Each node goes one column to the left of the node it points at. The leftmost column of a list is
   the first.
@@ -1519,9 +1520,10 @@ joined by arrows, in either direction, are one list.
   joins and any that join that row further left, each with everything that joins it. Rows that join
   at the same node go longest first.
 - **When chains are as long as each other**, the one that goes first has, in this order: a node that a
-  struct that isn't a list node points at, as `list->head` does; a node that the earliest of the step's
-  `variables` points at; the node with the lowest address. So inserting or deleting the second
-  node keeps the list on its row, and the new or removed node goes below. Only a tie looks at variables.
+  struct on the heap that isn't a list node points at, as `list->head` does; a node that the earliest of the step's
+  `variables` points at, of those pointing into either chain; the node with the lowest address. So inserting or
+  deleting the second node keeps the list on its row, and the new or removed node goes below. Only a tie looks at
+  variables, and it counts hidden ones, so hiding a name never moves a node.
 - Lists go down the page by the lowest address in each.
 
 **Places**, in the list page's units, which are half the debugger's:
@@ -1532,7 +1534,7 @@ joined by arrows, in either direction, are one list.
 | The first row | y = 25, where it is today |
 | Under a row | 98 below its nodes' centres, which fits two names. 20 more for each name after the second on one node |
 | From there to the next row | 21, then 26 for the top half of its nodes |
-| Above a list's straight row | At least 63 in place of that 26: room for an arrow back. A taller arrow takes what it needs, and moves the first list down by what it needs over 63 |
+| Above a list's straight row | At least 63 in place of that 26: room for an arrow back. An arrow whose control point is `H` above its row takes `63 + (H − 105) / 2`, and moves the first list down by what that is over 63 |
 
 So rows of one list are 145 apart, and lists 182, unless a node has three names. A list keeps its
 places when it becomes circular, up to 9 nodes in the circle.
@@ -1548,12 +1550,13 @@ is to the left and 90° is straight down.
   the two columns, and arrives pointing at the node's centre. With the node it leaves at (0, h) and the one it points
   at at (102, 0), for the `i`th of `k` from 1 at angle `a`:
   - `lane = 40 + 34 i / (k + 1)`
-  - start (26, h), then control points (lane + 14, h) and `r` from the target's centre at angle `a`, where
-    `r = min((102 − lane) / −cos a, 34 + 0.6 h)`
+  - start (26, h), then control points (lane + 14, h) and `(102 − lane) / −cos a` from the target's centre at
+    angle `a`, which is right above the lane
 - **Back to the start of a circle:** the list page's curve (`Style.CURVED`) the other way round. It leaves its node up and to
-  the left at 45°, and arrives up and to the right of the other at 45°. Its control point is halfway across and
-  `max(105, 22 + 10 n)` above the row, for `n` columns, so a long one clears the nodes it passes over. A node that
-  points at itself has the same curve, from its left to its right.
+  the left at 45°, and arrives up and to the right of the other at 45°. Its control point is halfway between
+  the two nodes' centres and `max(105, 22 + 10 n)` above the row, where `n` is how many columns apart they are, so a
+  long one clears the nodes it passes over. A node that points at itself has the same curve with `n = 0`, from its left
+  to its right.
 
 A curve with one control point is written as the cubic that draws the same line, and a straight arrow has its
 control points at a third and two thirds. So every arrow has the same form, and 5f can move any into any other.
