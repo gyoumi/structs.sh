@@ -1430,8 +1430,8 @@ laptop:
 |---|---|---|
 | 100 | 0.05 s | under 0.05 s |
 | 400 | 0.7 s | 0.2 s |
-| 700 | about 2.3 s | 0.5 s |
-| 800 | Reaches the 50 MB limit, after about 2.5 s | plays |
+| 700 | 2.2 s | 0.5 s |
+| 800 | Reaches the 50 MB limit after 2.4 s, so it can't play | plays |
 
 The limit is reached at about 730 nodes for that delete, 830 for an insert before the last node, 1,000 for a walk
 that `append` or `search` makes to the end, and 6,000 for `prepend`. Only a link can hold that many values
