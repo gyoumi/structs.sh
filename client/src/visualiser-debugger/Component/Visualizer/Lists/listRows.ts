@@ -1,10 +1,12 @@
+import type { Spot } from './listArrows';
+
 export type ListNode = {
   key: string;
   /** The node it points at, if that's drawn. */
   next: string | null;
   address: number;
   /** Where it was at the step before, or null if it wasn't drawn. */
-  before: { x: number; y: number } | null;
+  before: Spot | null;
 };
 
 export type ListRow = {
@@ -31,18 +33,35 @@ type Outline = { end: string; circle: string[] };
 /** The longest chain that ends at a node. */
 type Chain = { length: number; lowestAddress: number };
 
-/**
- * Turns a circle so it ends with the node its row ends with. That's worked out from the addresses
- * alone, so the row stays put as variables move round the circle.
- */
-const turnCircle = (circle: string[], nodes: Nodes): string[] => {
+/** By row, then from the left. Anything that wasn't drawn goes last. */
+const comparePlaces = (a: Spot | null, b: Spot | null) => {
+  if (a === null || b === null) return Number(a === null) - Number(b === null);
+  return a.y - b.y || a.x - b.x;
+};
+
+const firstPlace = (keys: string[], nodes: Nodes): Spot | null =>
+  keys
+    .map((key) => nodes.get(key)!.before)
+    .reduce((first, place) => (comparePlaces(place, first) < 0 ? place : first));
+
+/** Where a circle's row starts when none of it was drawn at the step before. */
+const startByAddress = (circle: string[], nodes: Nodes): number => {
   const addresses = circle.map((key) => nodes.get(key)!.address);
   const goingUp = addresses.filter(
     (address, i) => addresses[(i + 1) % addresses.length] > address
   ).length;
   const isBuiltFrontToBack = goingUp * 2 >= circle.length;
   const first = addresses.reduce((a, b) => (isBuiltFrontToBack ? Math.min(a, b) : Math.max(a, b)));
-  const start = addresses.indexOf(first);
+  return addresses.indexOf(first);
+};
+
+/** Turns a circle so its row starts with the same node as at the step before. */
+const turnCircle = (circle: string[], nodes: Nodes): string[] => {
+  const place = firstPlace(circle, nodes);
+  const start =
+    place === null
+      ? startByAddress(circle, nodes)
+      : circle.findIndex((key) => nodes.get(key)!.before === place);
   return [...circle.slice(start), ...circle.slice(0, start)];
 };
 
@@ -112,7 +131,11 @@ const orderPointing = (
     const [chainA, chainB] = [chains.get(a)!, chains.get(b)!];
     if (chainA.length !== chainB.length) return chainB.length - chainA.length;
     const [placeA, placeB] = [placeOnRowBefore(a, joined), placeOnRowBefore(b, joined)];
-    return placeA === placeB ? chainA.lowestAddress - chainB.lowestAddress : placeA - placeB;
+    if (placeA !== placeB) return placeA - placeB;
+    return (
+      comparePlaces(nodes.get(a)!.before, nodes.get(b)!.before) ||
+      chainA.lowestAddress - chainB.lowestAddress
+    );
   };
 
   [...distance.keys()].reverse().forEach((key) => {
@@ -152,16 +175,27 @@ const splitIntoRows = (end: string, ordered: ReadonlyMap<string, string[]>): Lis
   return rows;
 };
 
-/** Every list, in rows that fit under each other. `nodes` are by key, lowest address first. */
+/**
+ * Every list, in rows that fit under each other, in the order they were in at the step before.
+ * `nodes` are by key, lowest address first, which is the order of lists that weren't drawn then.
+ */
 export const findListRows = (nodes: ReadonlyMap<string, ListNode>): List[] => {
   const pointing = findPointing(nodes);
-  return findLists(nodes).map((outline) => {
-    const { ordered, distance } = orderPointing(outline, nodes, pointing);
-    const furthest = [...distance.values()].reduce((a, b) => Math.max(a, b));
-    return {
-      rows: splitIntoRows(outline.end, ordered),
-      columns: new Map([...distance].map(([key, steps]) => [key, furthest - steps])),
-      circle: outline.circle.length === 0 ? null : { first: outline.circle[0], last: outline.end },
-    };
-  });
+  return findLists(nodes)
+    .map((outline) => {
+      const { ordered, distance } = orderPointing(outline, nodes, pointing);
+      const furthest = [...distance.values()].reduce((a, b) => Math.max(a, b));
+      const circle =
+        outline.circle.length === 0 ? null : { first: outline.circle[0], last: outline.end };
+      return {
+        place: firstPlace([...distance.keys()], nodes),
+        list: {
+          rows: splitIntoRows(outline.end, ordered),
+          columns: new Map([...distance].map(([key, steps]) => [key, furthest - steps])),
+          circle,
+        },
+      };
+    })
+    .sort((a, b) => comparePlaces(a.place, b.place))
+    .map(({ list }) => list);
 };

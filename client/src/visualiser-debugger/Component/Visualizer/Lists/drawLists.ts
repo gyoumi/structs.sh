@@ -31,6 +31,9 @@ export type DrawnLists = {
   names: NodeNames[];
 };
 
+/** What a step needs from the drawing of the step before. */
+export type PlacesBefore = { nodes: ({ key: string } & Spot)[] };
+
 type Heap = Record<string, HeapEntry>;
 type Annotations = ReadonlyMap<string, LinkedListAnnotation>;
 type Names = ReadonlyMap<string, string[]>;
@@ -48,7 +51,7 @@ const isList = (annotation: DataStructureAnnotation): annotation is LinkedListAn
 const readNodes = (
   heap: Heap,
   lists: Annotations,
-  previous: DrawnLists | undefined
+  previous: PlacesBefore | undefined
 ): Map<string, ListNode> => {
   const spotsBefore = new Map(previous?.nodes.map(({ key, x, y }) => [key, { x, y }]));
   return new Map(
@@ -125,12 +128,12 @@ const drawArrows = (list: List, spots: ReadonlyMap<string, Spot>): DrawnLists['a
 
 /**
  * Every list at a step, in the shared list parts' units, or undefined when no struct is a list.
- * `previous` is what this returned for the step before, so a list stays on its row.
+ * `previous` is what this returned for the step before, so nothing moves without a reason.
  */
 export const drawLists = (
   programState: ProgramState,
   annotation: UserAnnotation,
-  previous?: DrawnLists
+  previous?: PlacesBefore
 ): DrawnLists | undefined => {
   const annotations = Object.values(annotation.typeAnnotation).filter(isList);
   if (annotations.length === 0) return undefined;

@@ -1498,9 +1498,9 @@ type DrawnLists = {
 
 /**
  * Every list at a step, in the shared list parts' units, or undefined when no struct is a list.
- * `previous` is what this returned for the step before.
+ * `previous` is what this returned for the step before, of which it reads only the nodes' places.
  */
-drawLists(programState: ProgramState, annotation: UserAnnotation, previous?: DrawnLists): DrawnLists | undefined;
+drawLists(programState: ProgramState, annotation: UserAnnotation, previous?: PlacesBefore): DrawnLists | undefined;
 ```
 
 It's in `Component/Visualizer/Lists/drawLists.ts`, and pure. It draws every struct on the heap that's
@@ -1516,18 +1516,24 @@ arrow. Nodes joined by arrows, in either direction, are one list.
 - Each node goes one column to the left of the node it points at. The leftmost column of a list is
   the first.
 - **The straight row** is the longest chain of nodes that ends the list. In a circular list the
-  circle's own nodes are in it, ending with the same last node as today
-  ([section 13](#13-recordings-of-what-the-debugger-draws-step-5a)), with the longest chain
-  that leads into its first node before them.
+  circle's own nodes are in it, with the longest chain that leads into the first of them before them.
 - **Every other node that points into a row** starts a row below it, with the longest chain that leads
   into that node. The same goes for nodes pointing into those rows. A row comes right after the row it
   joins and any that join that row further left, each with everything that joins it. Rows that join
   at the same node go longest first.
-- **When chains are as long as each other, nobody moves.** They end at the same node, so the one that goes first is the
-  one that was on that node's row at the step before, or the one that was further left there if both were. So
-  inserting or deleting the second node keeps the list on its row, and the new or removed node goes below, whichever
-  variables the program has. If neither was, as at the first step, it's the one with the lowest address in it.
-- Lists go down the page by the lowest address in each.
+- **When chains are as long as each other, they stay where they are.** They end at the same node, so the one that goes
+  first is the one that was on that node's row at the step before, or the one that was further left there if both
+  were. The rest stay in the order they were in down the page, going by the node that points at the shared one. If neither
+  chain was drawn, as at the first step, the one with the lowest address in it goes first. So inserting or deleting
+  the second node keeps the list on its row, and the new or removed node goes below, whichever variables the
+  program has. Only a longer chain can take the row, as when several deleted nodes that still point at
+  each other aren't freed.
+- **A circle's row** starts with whichever of its nodes was first at the step before, by row and then from the left, so a
+  list stays where it is as it closes, and as nodes are inserted and deleted. If none was drawn, it's as today
+  ([section 13](#13-recordings-of-what-the-debugger-draws-step-5a)).
+- **Lists go down the page in the order they were in** at the step before, by the first node of each that was
+  drawn then, by row and then from the left. New ones go last, by the lowest address in each. So a list stays on top when a node is
+  made in a freed place, and when its last node is cut off.
 
 **Places**, in the list page's units, which are half the debugger's:
 
@@ -1540,8 +1546,7 @@ arrow. Nodes joined by arrows, in either direction, are one list.
 | Above a list's straight row | At least 63 in place of that 26: room for an arrow back. An arrow whose control point is `H` above its row takes `63 + (H − 105) / 2`, and moves the first list down by what that is over 63 |
 
 So rows of one list are 145 apart, and lists 182, unless a node has three names. A list keeps its
-places when it becomes circular, up to 9 nodes in the circle, if its nodes were allocated from front to back. A
-circle's last node comes from the addresses, so any other list can turn as it closes, as it does today.
+places when it becomes circular, up to 9 nodes in the circle.
 
 **Arrows.** A node is a circle of radius 26 and an arrow ends 33.5 from the centre, the middle of an arrowhead whose
 tip touches the circle, as on the list page. Angles are measured at the node an arrow points at, from its centre: 180°
@@ -1592,8 +1597,10 @@ To be written in full when 5e is in. It draws `DrawnLists` as `GraphicalForest` 
 - **Changes to shared parts, agreed on 25 December 2026:** the marker takes a name, the node takes a label that isn't
   a number, and an arrow can be given its curve. The list page looks the same.
 - **Each step is drawn from the one before it,** starting at the first, so a step looks the same however you get to it.
-  Steps reach the page one at a time, so each is worked out once as it arrives. What's kept for each has to stay
-  small, as a run can have 100,000 of them, and it's all worked out again when a struct's role changes.
+  Steps reach the page one at a time, so each is worked out once as it arrives, in about 0.1 ms for 100 nodes. A run can
+  have 100,000 steps, and whole drawings of those would take gigabytes. So only the nodes' places are kept, and only
+  where they differ from the step before. When a struct's role changes it's all worked out again, a part at a time so
+  the page doesn't freeze.
 - **Names under a node that arrows from below point at** move right, clear of them (section 17).
 - **Names that are too wide:** one that would touch the names beside it goes down a line, as a tree's goes up.
 - The 5a recordings are made again. Only the places of lists, and the labels of `char`s in lists, can change.
