@@ -11,11 +11,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # PRs that only change files the app and its tests never read (docs, agent
+  # config, Bombadil) skip the jobs below. scripts/e2e-needed.mjs has the list.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      needed: ${{ steps.needed.outputs.needed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A PR checks out its merge commit, whose first parent is the base.
+          fetch-depth: 2
+      - name: Can this change affect the app?
+        id: needed
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            node scripts/e2e-needed.mjs 'HEAD^1' HEAD >> "$GITHUB_OUTPUT"
+          else
+            echo 'needed=true' >> "$GITHUB_OUTPUT"
+          fi
+
   # --shard splits the suite across five runners, round-robin, through
   # e2e/support/balanced-shard-reporter.ts. The e2e job below is the one
   # check branch rules require.
   e2e-shard:
     name: e2e (${{ matrix.shard }}/5)
+    needs: changes
+    if: needs.changes.outputs.needed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -73,6 +97,8 @@ jobs:
 
   e2e-release:
     name: e2e-release
+    needs: changes
+    if: needs.changes.outputs.needed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -106,15 +132,24 @@ jobs:
 
   e2e:
     name: e2e
-    needs: [e2e-shard, e2e-release]
+    needs: [changes, e2e-shard, e2e-release]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Check every shard and the release image passed
+      - name: Check every shard and the release image passed, or weren't needed
         env:
+          CHANGES: ${{ needs.changes.result }}
+          NEEDED: ${{ needs.changes.outputs.needed }}
           RESULT: ${{ needs.e2e-shard.result }}
           RELEASE: ${{ needs.e2e-release.result }}
-        run: test "$RESULT" = success && test "$RELEASE" = success
+        run: |
+          case "$NEEDED" in
+            true) want=success ;;
+            false) want=skipped ;;
+            *) echo "The changes job didn't say whether E2E is needed (got '$NEEDED')."; exit 1 ;;
+          esac
+          echo "changes: $CHANGES, needed: $NEEDED, shards: $RESULT, release: $RELEASE (want $want)"
+          test "$CHANGES" = success && test "$RESULT" = "$want" && test "$RELEASE" = "$want"
 
   # Structs CRUMBS tests against the whole stack in docker-compose.crumbs.yml:
   # Postgres filled with the fixture puzzles, the game server with its clock
@@ -124,6 +159,8 @@ jobs:
   # shards above, and only crumbs-stack.spec.ts runs here.
   e2e-crumbs-stack:
     name: e2e-crumbs-stack
+    needs: changes
+    if: needs.changes.outputs.needed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
