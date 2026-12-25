@@ -154,4 +154,23 @@ describe('drawLists on random graphs', () => {
       `${faults.length} of ${GRAPHS} random graphs (first 5 shown), each drawn from the drawing of the next graph (the addresses come from one pool of 40, so they share some), break a promise of section 17 or differ when the heap is listed in another order`
     ).toEqual([]);
   });
+
+  it('moves nothing when drawn once more from a drawing made from another graph’s', () => {
+    const moves = graphs.flatMap((graph, i) => {
+      const before = graphs[(i + 1) % GRAPHS];
+      const previous = drawLists(madeState(before.nodes, before.variables), NODE_ANNOTATION);
+      const state = madeState(graph.nodes, graph.variables);
+      const first = drawLists(state, NODE_ANNOTATION, previous);
+      const again = drawLists(state, NODE_ANNOTATION, first);
+      return places(again) === places(first)
+        ? []
+        : [
+            `${describeGraph(graph)}, first drawn from the drawing of seed ${before.seed}:\n    then  ${places(first)}\n    again ${places(again)}`,
+          ];
+    });
+    expect(
+      moves.slice(0, 5),
+      `${moves.length} of ${GRAPHS} random graphs (first 5 shown) moved when drawn a second time, from their first drawing, with nothing changed. The first drawing came from the next graph's, so its rows, lists and circles can be in an order addresses wouldn't give; each should stay where it was`
+    ).toEqual([]);
+  });
 });

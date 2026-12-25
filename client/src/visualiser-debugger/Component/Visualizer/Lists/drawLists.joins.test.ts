@@ -193,11 +193,11 @@ describe('rows of equal length into one node: 10 -> 11 -> 12 -> 1 -> 2, with 20 
   }, CLANG_TIMEOUT);
 
   const straight = '10@100,25 11@202,25 12@304,25 1@406,25 2@508,25';
-  it('with neither on 1’s row at the step before, the one with the lowest address goes first', () => {
+  it('with neither on 1’s row at the step before, the one higher up the page goes first', () => {
     const { state, lists } = drawnAt(program, source, 'look');
     expect(
       showNodes(lists),
-      `${program.name} at @look, drawn from every step before it (${describeState(state)}): 20 -> 21 and 30 -> 31 both lead into 1. At the step before 30 -> 31 was joined up, 30 was a list of its own and 31 in a row below, so neither chain was on 1’s row, and 20 -> 21, made first with the lower addresses, goes first`
+      `${program.name} at @look, drawn from every step before it (${describeState(state)}): 20 -> 21 and 30 -> 31 both lead into 1. At the step before 30 -> 31 was joined up, 30 was a list of its own and 31 in a row below, so neither chain was on 1’s row; 21, which points at 1, was higher up the page than 31, so 20 -> 21 goes first`
     ).toBe(`${straight} 20@202,170 21@304,170 30@202,315 31@304,315`);
   });
 

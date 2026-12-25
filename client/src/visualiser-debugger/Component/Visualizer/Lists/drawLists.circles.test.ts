@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CLANG_TIMEOUT } from '@/Services/debugger/wasm/__tests__/recordingTestKit';
+import { drawLists } from './drawLists';
 import { faultsOf } from './__tests__/listProperties';
 import {
   arrowBetween,
@@ -18,9 +19,12 @@ import {
   stepAt,
 } from './__tests__/listsTestKit';
 
-// Circular lists (docs/structs-compiler.md, section 17, and section 13 for
-// which node is first), recorded for real. Each program is compiled on its
-// own, so its nodes are at fresh addresses that go up as they're made.
+// Circular lists (docs/structs-compiler.md, section 17), recorded for real
+// and drawn step by step, each from the drawing of the step before. A
+// circle's row starts with whichever of its nodes was first at the step
+// before, by row and then from the left; with none drawn, section 13 decides
+// by addresses. Each program is compiled on its own, so its nodes are at
+// fresh addresses that go up as they're made.
 //
 // The arrow back to the first node is the list page's curve the other way
 // round: from 26 up-left of the last node at 45°, to 33.5 up-right of the
@@ -80,6 +84,16 @@ const drawnAt = (name: string, marker: string) => {
   return {
     lists: drawSteps(program)[program.states.indexOf(state)],
     where: `${name} at @${marker}, drawn from every step before it (${describeState(state)})`,
+  };
+};
+
+/** The step at `marker` drawn on its own, with no previous. */
+const drawnAlone = (name: string, marker: string) => {
+  const { source, program } = programs.get(name)!;
+  const state = stepAt(program, source, marker);
+  return {
+    lists: drawLists(state, program.annotation),
+    where: `${name} at @${marker}, drawn on its own (${describeState(state)})`,
   };
 };
 
@@ -184,26 +198,50 @@ describe('circles made back to front', () => {
   beforeAll(async () => {
     await make('circle of 3, back to front', backToFront(3));
     await make('circle of 2, back to front', backToFront(2));
+    await make('circle of 5, back to front', backToFront(5));
   }, CLANG_TIMEOUT);
 
-  it('a circle of 3 keeps its places: most nexts go down, so the highest address, 1, is first', () => {
+  it('a circle of 3 keeps its places as it closes, and with no previous 1, the highest address, is first as most nexts go down', () => {
     const open = drawnAt('circle of 3, back to front', 'open');
     const closed = drawnAt('circle of 3, back to front', 'closed');
     expect(showNodes(open.lists), open.where).toBe(row(3));
     expect(
       moved(open.lists, closed.lists, 1e-9),
-      `${closed.where}: 3 -> 1 closes the circle. Nodes that moved`
+      `${closed.where}: 3 -> 1 closes the circle; 1 was first at the step before, so it stays first. Nodes that moved`
     ).toEqual([]);
     expectBackArrow(closed.lists, closed.where, '3', '1');
+    const alone = drawnAlone('circle of 3, back to front', 'closed');
+    expect(
+      showNodes(alone.lists),
+      `${alone.where}: with no step before, section 13 decides: 1 -> 2 and 2 -> 3 go down in address and 3 -> 1 up, so the highest address, 1, is first`
+    ).toBe(row(3));
   });
 
-  it('a circle of 2 swaps its nodes: as many nexts go up as down, so the lowest address, 2, is first', () => {
+  it('a circle of 2 keeps its places as it closes, though with no previous 2, the lowest address, would be first', () => {
+    const open = drawnAt('circle of 2, back to front', 'open');
     const closed = drawnAt('circle of 2, back to front', 'closed');
+    expect(showNodes(open.lists), open.where).toBe(row(2));
     expect(
       showNodes(closed.lists),
-      `${closed.where}: 1 -> 2 goes down in address and 2 -> 1 up, so 2 (made first) is first and 1 last`
+      `${closed.where}: 2 -> 1 closes the circle; 1 was first at the step before (by row, then from the left), so it stays first`
+    ).toBe('1@100,25 2@202,25');
+    expectBackArrow(closed.lists, closed.where, '2', '1');
+    const alone = drawnAlone('circle of 2, back to front', 'closed');
+    expect(
+      showNodes(alone.lists),
+      `${alone.where}: with no step before, section 13 decides: 1 -> 2 goes down in address and 2 -> 1 up, as many each way, so the lowest address, 2 (made first), is first`
     ).toBe('2@100,25 1@202,25');
-    expectBackArrow(closed.lists, closed.where, '1', '2');
+    expectBackArrow(alone.lists, alone.where, '1', '2');
+  });
+
+  it('a circle of 5 keeps its places as it closes', () => {
+    const open = drawnAt('circle of 5, back to front', 'open');
+    const closed = drawnAt('circle of 5, back to front', 'closed');
+    expect(showNodes(open.lists), open.where).toBe(row(5));
+    expect(
+      moved(open.lists, closed.lists, 1e-9),
+      `${closed.where}: 5 -> 1 closes the circle, and 1 was first at the step before. Nodes that moved`
+    ).toEqual([]);
   });
 });
 
@@ -262,18 +300,18 @@ describe('rows leading into a circle, and a node inserted into one', () => {
     expectBackArrow(lists, where, '3', '1');
   });
 
-  it('inserts a node into a circle as into any list', () => {
+  it('inserts a node into a circle as into any list, keeping the places it had as it was made', () => {
     const joined = drawnAt('insert', 'joined');
     expect(
       showNodes(joined.lists),
-      `${joined.where}: the circle 1 -> 2 -> 3 -> 1, and 9 -> 2: 9 starts a row below, one column left of 2`
-    ).toBe('1@100,25 2@202,25 3@304,25 9@100,170');
+      `${joined.where}: node(3, head) sets 3 -> 1 before 2 -> 3 is set on return, so for one step 3 -> 1 -> 2 is a plain row with 3 in the first column. 2 -> 3 then closes the circle, which starts with 3, first at the step before. 9 -> 2 starts a row below, one column left of 2`
+    ).toBe('3@100,25 1@202,25 2@304,25 9@202,170');
     const inserted = drawnAt('insert', 'inserted');
     expect(
       showNodes(inserted.lists),
-      `${inserted.where}: 1 -> 9 -> 2 -> 3 -> 1. As many nexts go up as down, so 1, the lowest address, stays first`
-    ).toBe('1@100,25 9@202,25 2@304,25 3@406,25');
-    expectBackArrow(inserted.lists, inserted.where, '3', '1');
+      `${inserted.where}: 1 -> 9 -> 2 -> 3 -> 1, still starting with 3, which was first at the step before`
+    ).toBe('3@100,25 1@202,25 9@304,25 2@406,25');
+    expectBackArrow(inserted.lists, inserted.where, '2', '3');
   });
 });
 
@@ -289,7 +327,7 @@ describe('every step of every circle program here', () => {
             ];
       })
     );
-    expect(programs.size, 'circle programs recorded by the tests above').toBe(12);
+    expect(programs.size, 'circle programs recorded by the tests above').toBe(13);
     expect(
       faults,
       'Steps that break a promise: nodes and arrows each drawn once, no overlaps, no crossing arrows, no arrow through a node, arrows from below right of the nodes in the rows between and left of the node they point at, and arrows into a node (but the one back to the start of a circle) at 180° then every min(45, 65 / k)°'

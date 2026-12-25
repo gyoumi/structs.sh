@@ -1,9 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CLANG_TIMEOUT } from '@/Services/debugger/wasm/__tests__/recordingTestKit';
+import type { ProgramState } from '@/visualiser-debugger/Types/programState';
 import { listNodesOf } from './__tests__/listProperties';
 import {
   describeState,
   drawSteps,
+  type Lists,
   listsProgram,
   type Recorded,
   recorded,
@@ -31,28 +33,67 @@ const between = (program: Recorded, start: string, done: string) => {
   return program.states.slice(from, to + 1).map((state, i) => ({ state, index: from + i }));
 };
 
-/** At each step, the nodes the list's head reaches that aren't on the first row, in words. */
-const offTheRow = (program: Recorded, fn: string, head: string) => {
+/** Each node's key and place, sorted, to compare steps by. */
+const placesIn = (lists: Lists) =>
+  [...(lists?.nodes ?? [])]
+    .map(({ key, x, y }) => `${key}:${x},${y}`)
+    .sort()
+    .join(' ');
+
+/** The list nodes on the heap and their nexts, sorted, to compare steps by. */
+const pointersIn = (program: Recorded, state: ProgramState) =>
+  listNodesOf(state, program.annotation)
+    .map(({ key, next }) => `${key}->${next}`)
+    .sort()
+    .join(' ');
+
+/** The nodes the node labelled `head` reaches by next, itself first. */
+const reachedFrom = (program: Recorded, state: ProgramState, lists: Lists, head: string) => {
+  const byKey = new Map((lists?.nodes ?? []).map((node) => [node.key, node]));
+  const nexts = new Map(listNodesOf(state, program.annotation).map((n) => [n.key, n.next]));
+  const reached: string[] = [];
+  const walk = (key: string | null | undefined): void => {
+    if (!key || !byKey.has(key) || reached.includes(key)) return;
+    reached.push(key);
+    walk(nexts.get(key));
+  };
+  walk(lists?.nodes.find(({ label }) => label === head)?.key);
+  return reached.map((key) => byKey.get(key)!);
+};
+
+/**
+ * At each step, in words: the nodes the list's head reaches that aren't on the
+ * first row; a head that isn't drawn at the last step; and places that changed
+ * though no node or next did since the step before.
+ */
+const faultsIn = (program: Recorded, fn: string, head: string) => {
   const drawn = drawSteps(program);
-  return between(program, fn, `${fn}-done`).flatMap(({ state, index }) => {
-    const lists = drawn[index];
-    const byKey = new Map((lists?.nodes ?? []).map((node) => [node.key, node]));
-    const nexts = new Map(listNodesOf(state, program.annotation).map((n) => [n.key, n.next]));
-    const first = lists?.nodes.find(({ label }) => label === head);
-    if (!first) return [];
-    const reached: string[] = [];
-    const walk = (key: string | null | undefined): void => {
-      if (!key || !byKey.has(key) || reached.includes(key)) return;
-      reached.push(key);
-      walk(nexts.get(key));
-    };
-    walk(first.key);
-    const off = reached.map((key) => byKey.get(key)!).filter(({ y }) => y !== 25);
-    if (off.length === 0) return [];
+  const steps = between(program, fn, `${fn}-done`);
+  const last = steps[steps.length - 1];
+  const missing = drawn[last.index]?.nodes.some(({ label }) => label === head)
+    ? []
+    : [
+        `@${fn}-done (${describeState(last.state)}): ${head} isn't drawn; drawn ${showNodes(drawn[last.index])}`,
+      ];
+  const moved = steps
+    .slice(1)
+    .flatMap(({ state, index }) =>
+      pointersIn(program, state) !== pointersIn(program, program.states[index - 1]) ||
+      placesIn(drawn[index]) === placesIn(drawn[index - 1])
+        ? []
+        : [
+            `step ${index + 1} (${describeState(state)}): no node or next changed, but places did (address:x,y)\n      before ${placesIn(drawn[index - 1])}\n      now    ${placesIn(drawn[index])}`,
+          ]
+    );
+  const off = steps.flatMap(({ state, index }) => {
+    const reached = reachedFrom(program, state, drawn[index], head);
+    const wrong = reached.filter(({ y }) => y !== 25);
+    if (wrong.length === 0) return [];
     return [
-      `step ${index + 1} (${describeState(state)}): ${reached.map((key) => byKey.get(key)!.label).join(' -> ')}, but ${off.map(({ label, y }) => `${label} is at y = ${y}`).join(', ')}; drawn ${showNodes(lists)}`,
+      `step ${index + 1} (${describeState(state)}): ${reached.map(({ label }) => label).join(' -> ')}, but ${wrong.map(({ label, y }) => `${label} is at y = ${y}`).join(', ')}; drawn ${showNodes(drawn[index])}`,
     ];
   });
+  return [...missing, ...moved, ...off];
 };
 
 describe('the list stays on its row at every step', () => {
@@ -103,8 +144,8 @@ describe('the list stays on its row at every step', () => {
     const program = programs.get(call)!;
     const fn = call.replace('()', '');
     expect(
-      offTheRow(program, fn, head),
-      `${program.name}, ${what}: from @${fn} to @${fn}-done, every node ${head} reaches by next should stay on the first row (y = 25). At a tie the chain on the shared node's row at the step before goes first, or the further left if both were, so the new or removed node goes in a row below. Steps where it didn't`
+      faultsIn(program, fn, head),
+      `${program.name}, ${what}: from @${fn} to @${fn}-done, every node ${head} reaches by next should stay on the first row (y = 25). At a tie the chain on the shared node's row at the step before goes first, or the further left if both were, so the new or removed node goes in a row below. ${head} should be drawn at @${fn}-done, and no place should change at a step where no node or next did. Faults`
     ).toEqual([]);
   });
 });
@@ -118,11 +159,7 @@ describe('two lists sharing a tail: a 1 -> 2 -> 5 -> 6 and b 3 -> 4 -> 5 -> 6, m
   it('moves no node on the return from build, or on calling length(b) and returning', () => {
     const drawn = drawSteps(program);
     const steps = between(program, 'linked', 'shared_tail-done');
-    const places = (index: number) =>
-      [...(drawn[index]?.nodes ?? [])]
-        .map(({ key, x, y }) => `${key}:${x},${y}`)
-        .sort()
-        .join(' ');
+    const places = (index: number) => placesIn(drawn[index]);
     const moves = steps
       .slice(1)
       .flatMap(({ state, index }) =>
@@ -132,6 +169,11 @@ describe('two lists sharing a tail: a 1 -> 2 -> 5 -> 6 and b 3 -> 4 -> 5 -> 6, m
               `step ${index + 1} (${describeState(state)}):\n      before ${places(index - 1)}\n      now    ${places(index)}`,
             ]
       );
+    const counts = steps.map(({ index }) => drawn[index]?.nodes.length ?? 0);
+    expect(
+      counts.filter((count) => count !== 6),
+      `${program.name}, from @linked to @shared_tail-done: the number of nodes drawn at each step that doesn't draw all six of 1, 2, 3, 4, 5 and 6`
+    ).toEqual([]);
     expect(
       steps.map(({ state }) => state.location.function),
       `${program.name}: the steps from @linked in build to @shared_tail-done should return to shared_tail, which calls build and length, and go into length`

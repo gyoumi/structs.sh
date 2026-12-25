@@ -10,11 +10,12 @@ import {
 
 // Which of two equally long chains into one node goes first
 // (docs/structs-compiler.md, section 17, "When chains are as long as each
-// other, nobody moves"): the one that was on that node's row in `previous`,
-// the drawing of the step before (any node of the chain at the y the shared
-// node had there); the one further left there if both were; and if neither
-// was, or there's no `previous`, the one with the lowest address anywhere in
-// it. A longer chain still goes first. Made by hand, so each case has exactly
+// other, they stay where they are"): the one that was on that node's row in
+// `previous`, the drawing of the step before (any node of the chain at the y
+// the shared node had there); the one further left there if both were; then
+// the rest in the order they were down the page, by the node pointing at the
+// shared one; and if neither chain was drawn, or there's no `previous`, the
+// one with the lowest address anywhere in it. A longer chain still goes first. Made by hand, so each case has exactly
 // the addresses and the step before it needs; `previous` is drawLists' own
 // drawing of the state before. Labels are values; x = 100 + 102 × column.
 
@@ -57,7 +58,7 @@ describe('two chains of one into 5, at a row of their own', () => {
     );
   });
 
-  it('with neither on 5’s row, the lowest address goes first, even when the other was drawn on another row', () => {
+  it('with neither on 5’s row, the one drawn at the step before goes first, though the other has the lower address', () => {
     const { previous, nodes, where } = drawFrom(
       [n(2, '0x30'), n(7, '0x50', '0x40'), n(5, '0x40')],
       [...now, n(7, '0x50')]
@@ -67,17 +68,33 @@ describe('two chains of one into 5, at a row of their own', () => {
     );
     expect(
       nodes,
-      `${where}: 5 was on y = 207, where neither 1 (not drawn) nor 2 (at y = 25) was, so 1, with the lower address, goes first; 7, now alone, is the next list`
-    ).toBe('1@100,25 5@202,25 2@100,170 7@100,352');
+      `${where}: 5 was on y = 207, where neither 1 nor 2 was; 2 was drawn (at y = 25) and 1 wasn't, so 2 goes first though 1 has the lower address; 7, now alone, is the next list`
+    ).toBe('2@100,25 5@202,25 1@100,170 7@100,352');
   });
 
-  it('with neither on 5’s row because 5 is new, the lowest address goes first', () => {
+  it('with neither on 5’s row because 5 is new, the one drawn at the step before goes first', () => {
     const { previous, nodes, where } = drawFrom([n(2, '0x30')], now);
     expect(previous, `${where}: the step before is 2 alone, on the first row`).toBe('2@100,25');
     expect(
       nodes,
-      `${where}: 5 wasn't drawn at the step before, so it had no row, and 1, with the lower address, goes first`
-    ).toBe('1@100,25 5@202,25 2@100,170');
+      `${where}: 5 wasn't drawn at the step before, so neither chain was on its row; 2 was drawn and 1 wasn't, so 2 goes first though 1 has the lower address`
+    ).toBe('2@100,25 5@202,25 1@100,170');
+  });
+
+  it('with both drawn but neither on 5’s row, the one higher up the page goes first', () => {
+    // 2 alone, then 1 is made: a new list goes last, so 1 is drawn below 2.
+    const first = drawLists(madeState([n(2, '0x30')]), NODE_ANNOTATION);
+    const second = drawLists(madeState([n(1, '0x10'), n(2, '0x30')]), NODE_ANNOTATION, first);
+    const nodes = showNodes(drawLists(madeState(now), NODE_ANNOTATION, second));
+    const where = `steps [${describeMade([n(2, '0x30')])}], then [${describeMade([n(1, '0x10'), n(2, '0x30')])}], then [${describeMade(now)}]`;
+    expect(
+      showNodes(second),
+      `${where}: at the second step 1 is a new list, so it goes below 2 though its address is lower`
+    ).toBe('2@100,25 1@100,207');
+    expect(
+      nodes,
+      `${where}: 5 is new, so neither chain was on its row; both were drawn, 2 higher up than 1, so 2 -> 5 is straight and 1 goes below`
+    ).toBe('2@100,25 5@202,25 1@100,170');
   });
 });
 
