@@ -131,7 +131,8 @@ export const playOn = (
 ) => withCanvasTarget(target, () => producer.play(steps));
 
 type Look = Record<string, string | number>;
-type Seen = { name: string; look: Look };
+/** One visible thing in a drawing, named so the two stages' can be paired, and how it looks. */
+export type Seen = { name: string; look: Look };
 
 const round = (value: number) => Math.round(value * 1000) / 1000;
 const num = (el: Element, attr: string) => round(Number(el.getAttribute(attr) ?? NaN));
@@ -270,6 +271,10 @@ export type CompareOptions = {
   counted: boolean;
   /** Samples between phase boundaries are this far apart. */
   every?: number;
+  /** Reads everything visible on a stage: the tree's drawingOf unless given. */
+  drawing?: (target: CanvasTarget) => Seen[];
+  /** Also compare the part of the drawing each step works on (the track's focusAt). */
+  focused?: boolean;
 };
 
 /** A paused controller on its timeline's start, and the producer it was built from if known. */
@@ -286,7 +291,7 @@ export const compareControllers = (
   input: string,
   { controller: page, producer: pageProducer }: Required<Timed>,
   { controller: compiled, producer }: Timed,
-  { counted, every = 20 }: CompareOptions
+  { counted, every = 20, drawing = drawingOf, focused = false }: CompareOptions
 ) => {
   const pagePhases = phasesOf(pageProducer);
   const compiledPhases = producer ? phasesOf(producer) : [];
@@ -318,9 +323,10 @@ export const compareControllers = (
 
   const read = (controller: VisualiserController, target: CanvasTarget, time: number) => ({
     line: controller.currentLine,
-    drawing: drawingOf(target),
+    drawing: drawing(target),
     bounds: JSON.stringify(controller.boundsAt(time)),
     ...(counted ? { counters: JSON.stringify(controller.countersAt(time)) } : {}),
+    ...(focused ? { focus: JSON.stringify(controller.track.focusAt(time)) } : {}),
   });
 
   const failures: string[] = [];
@@ -336,6 +342,9 @@ export const compareControllers = (
     }
     if (want.counters !== got.counters) {
       problems.unshift(`countersAt: expected ${want.counters}, actual ${got.counters}`);
+    }
+    if (want.focus !== got.focus) {
+      problems.unshift(`focusAt: expected ${want.focus}, actual ${got.focus}`);
     }
     if (want.bounds !== got.bounds) {
       problems.unshift(`boundsAt: expected ${want.bounds}, actual ${got.bounds}`);

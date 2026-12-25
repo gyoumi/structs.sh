@@ -108,10 +108,14 @@ beforeAll(async () => {
 describe('openSession with start: the root', () => {
   it('reads list, start and rootAt from the section', async () => {
     const { visual } = await openSession(listWasm);
-    expect(visual.list, 'session_list.c: visual.list').toEqual({
+    expect(
+      visual.list,
+      'session_list.c, whose only pointer to a node is `struct node *`: visual.list, with the names of a pointer to the list’s struct'
+    ).toEqual({
       struct: 'struct node',
       value: 'value',
       next: 'next',
+      pointers: ['struct node *'],
     });
     expect(visual.start, 'session_list.c: visual.start').toBe('new_list');
     expect(

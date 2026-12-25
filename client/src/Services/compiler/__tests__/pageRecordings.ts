@@ -3,13 +3,24 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { WrittenStep } from './treeStepsTestKit';
 
-// The BST page's own steps: the 63 recordings in
-// e2e/fixtures/visualiser-steps/binary-search-trees, made from the production
-// page by e2e/record/visualiser-steps.spec.ts (each file's `about` says how).
+// The visualiser pages' own steps, made from the production pages by
+// e2e/record/visualiser-steps.spec.ts (each file's `about` says how): the BST
+// page's 63 recordings in e2e/fixtures/visualiser-steps/binary-search-trees
+// here, the linked list page's in ./listStepsTestKit.ts.
 
 // A path, not `new URL(..., import.meta.url)`, which Vite rewrites for jsdom tests.
 export const fixture = (path: string) =>
   resolve(dirname(fileURLToPath(import.meta.url)), '../../../../../e2e/fixtures', path);
+
+/** The .json files in e2e/fixtures/`dir`, and each one read, named after its file. */
+export const recordingsIn = <T>(dir: string) => {
+  const files = readdirSync(fixture(dir)).filter((file) => file.endsWith('.json'));
+  const recordings: (T & { name: string })[] = files.map((file) => ({
+    name: file.replace(/\.json$/, ''),
+    ...JSON.parse(readFileSync(fixture(`${dir}/${file}`), 'utf8')),
+  }));
+  return { files, recordings };
+};
 
 export const RECORDINGS_DIR = 'visualiser-steps/binary-search-trees';
 export const RECORDING_COUNT = 63;
@@ -33,12 +44,11 @@ export type Recording = {
   played: { steps: RecordedStep[] };
 };
 
-export const FILES = readdirSync(fixture(RECORDINGS_DIR)).filter((file) => file.endsWith('.json'));
+const bstRecordings = recordingsIn<Omit<Recording, 'name'>>(RECORDINGS_DIR);
 
-export const RECORDINGS: Recording[] = FILES.map((file) => ({
-  name: file.replace(/\.json$/, ''),
-  ...JSON.parse(readFileSync(fixture(`${RECORDINGS_DIR}/${file}`), 'utf8')),
-}));
+export const FILES = bstRecordings.files;
+
+export const RECORDINGS: Recording[] = bstRecordings.recordings;
 
 export const writtenRecording = (recording: Recording): WrittenStep[] =>
   recording.played.steps.map(({ line, drawing }) => ({

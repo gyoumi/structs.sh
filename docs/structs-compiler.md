@@ -1221,6 +1221,150 @@ For a `tree` too:
   | Below 0 | Puts the node after the first one, or makes it the only one in an empty list. The lowest `int` is undefined in C, as `index - 1` overflows | Deletes the first node, or crashes on an empty list |
   | Past the end | Puts the node at the end | Reads through NULL, so the call ends in `crashed` and the list doesn't change |
 
+### 15. List steps, and playing them (step 5c)
+
+The same two halves as the BST page has: `listSteps` turns an operation's run into the steps the
+page shows, and `LinkedListStepAnimationProducer` plays them. The page doesn't use either until 5d.
+
+#### From a run to steps
+
+`listSteps(run, operation, list)` in `client/src/Services/compiler/listSteps.ts` is a pure function:
+
+```ts
+export type ListTone = 'plain' | 'lit' | 'red';
+
+/** Where an arrow ends. It's curved when it passes over a node on the row. */
+export type ListArrow = { to: string; curved: boolean };
+
+export type DrawnListNode = {
+  /** The node's address, as its key in a step's `heap`. */
+  key: string;
+  value: number;
+  /** On the row, or below the gap before that place. */
+  at: 'row' | 'below';
+  /** Its place, from 0. */
+  place: number;
+  tone: ListTone;
+  /** Its `next` arrow, or null when it has none. */
+  next: ListArrow | null;
+};
+
+export type ListStep = {
+  /** The line of the operation's `code` to highlight, from 1. */
+  line: number;
+  head: ListArrow | null;
+  /** By place, one below the row before the one on it. */
+  nodes: DrawnListNode[];
+  /** The variables that point at a place on the row, in the order they first appear. */
+  pointers: { name: string; place: number }[];
+};
+```
+
+**What it reads:** stops as in section 6, but a list operation is one call that loops, so there are
+no calls to tell apart, and a bare `return;` is a stop too. The root is the struct a `start` function
+made, and its first field of type pointer to the list's struct is `head`, whatever its name, and also
+when it's NULL. The **list before** and the **list after** are what it leads to in the first and last
+step. A run that didn't return gives no steps.
+
+- **Pointers to a node** can be written several ways, such as `struct node *`, `Node *` or a typedef
+  of the pointer itself, and a heap field's `typeName` has the one the field was declared with. So
+  `VisualList` has `pointers: string[]`, every name the program's debug data has for such a pointer,
+  seen through typedefs and qualifiers. `readVisualSection` works it out from the module's
+  `structs.debug`; the `structs.visual` section itself doesn't change.
+- **The operation's arguments** come from the run: `OperationRun` has `arguments: number[]`, what the
+  user gave, in order, as the C function got them (32-bit ints). The variables of the first step can't
+  give them, since those of an inner block come before the parameters, as in
+  `for (struct node *curr = ...; ...)`.
+- **A line's text** has no comments, also when a `/* ... */` started on an earlier line or a `//` one
+  goes on after a backslash at the end of its line, and nothing of what its strings say. This is `codeLines` in `runCalls.ts`, so trees' steps read it too.
+
+What is drawn starts as the list before, all plain, with no pointers. Tones and pointers stay until
+the last step. **A stop gives a step when its line does one of these to the drawing:**
+
+1. **Creates a node** that is in the list after, or links in one that already existed, such as another
+   list's first node. It is `lit`, at the place it has there: on the row if that's the last place,
+   otherwise `below`. If nodes that are still drawn go past that place on the row, it comes after them. It has the value it has in the list after from the start,
+   so a value set on a later line (`n->value = value;`) doesn't show the memory's old one first.
+2. **Points a variable at a node** that was in the list before. A new node isn't one, even when it gets
+   the memory of a node freed earlier. The variable's pointer is drawn at that node's place.
+   - If another drawn pointer is already on that node (`prev = curr`), the node has been passed, and
+     is `red`.
+   - If the operation frees that node later, it is `lit`.
+   - Pointing a variable at NULL changes nothing, so the pointer stays where it is.
+3. **Compares a node's value.** The line's text has the list's value field after `->` or `.`, and the
+   line read a drawn node. The node is `lit` if it holds the operation's first argument, and `red` if
+   not. (`step.reads` names the struct that was read, not the field, hence the text.)
+4. **Changes a link**, `head` included. The arrow follows it, and the nodes stay where they are. It is
+   curved when both ends are on the row and the target isn't the next place. For `head`, the next
+   place is 0.
+5. **Frees a node.** The node goes, with its arrow. Pointers at its place stay.
+
+A line that does several gives one step. A line that does none gives no step, and doesn't move the
+latest step's line. Nor does one that only does them to nodes that aren't drawn, such as those of
+another list that the root also points to. Comparing the same node again on another line does give a
+step, though only the highlighted line changes. In a tree's steps it can, but here the page never moves it.
+
+**The last step** draws the list after, on the row, all plain, with no pointers. Its line is the run's
+last stop if that is a `return`, with or without a value, or else the latest step's line. If there is
+neither, the run gives no steps.
+
+**Limits for now**, as for trees: C that doesn't keep to these gets missing or wrong steps, not an
+error. Values are numbers. The operation loops and doesn't recurse. The list has an end. A line frees
+a node only once nothing in the list points at it. The list gains at most one node, and a node that was
+in the list before keeps its value. A node that leaves the list is freed. A variable's pointer
+starts at the first node and moves on by one node at a time.
+
+#### Special cases on the linked list page
+
+`linkedListSteps` in `client/src/visualiser-src/linked-list-visualiser/c/linkedListSteps.ts` takes the
+same arguments, calls `listSteps`, and makes the page's exceptions:
+
+| # | When | What the page shows | What the rules give | Handled in |
+|---|---|---|---|---|
+| 1 | `delete` of index 0 | The node `curr` starts on stays plain, though it's the one deleted. At any other index it turns blue | It turns blue (rule 2) | `deleteFirst` |
+| 2 | `search` of an empty list | Nothing plays | One step, the empty list on `return` | `searchEmpty` |
+| 3 | `append`'s code | No semicolon after `curr->next = new_tail` | It doesn't compile | Added in `linked_list.c`; shown from 5d (section 14) |
+
+#### Playing the steps
+
+```ts
+export type DrawnList = { head: GraphicalLinkedListNode | null; headPointer: Path; length: number };
+
+export default class LinkedListStepAnimationProducer extends LinkedListDeleteAnimationProducer {
+  /** `list` is the list as drawn, such as a GraphicalLinkedList. It holds the new list once `play` returns. */
+  constructor(list: DrawnList);
+  /** Adds one run's steps to the timeline. Can be called again for another run of the same operation. */
+  play(steps: ListStep[]): void;
+}
+```
+
+It is in `linked-list-visualiser/animation-producer/`, and extends the delete producer because that
+has every motion the operations use. It adds no shape, colour or duration. The caller shows the code
+first, with `renderCode(operation.code)`. Drawn nodes and keys are matched by place, since values can
+repeat. Each step is compared with the one before it, and all its changes play together:
+
+| What changed | Existing method |
+|---|---|
+| A node is new | `addNodeAt` |
+| A pointer appears / moves on by one | `initialisePointer` / `movePointerToNext` |
+| A node turns blue / red | `highlightRightNode` / `highlightNotRightNode` |
+| `head` appears / goes / points straight at a node / curves over | `initialiseHead` / `setHeadToNull` / `pointHeadToPrependedNode` / `pointHeadToNext`. If it appears pointing somewhere other than where it last pointed, the matching one of the last two plays with `initialiseHead` |
+| An arrow appears, from a node on the row / below | `linkLastToNew` / `insertedNodePointToNext`. `linkLastToNew` takes the page's own arc as an option, for an arrow that appears curved |
+| An arrow points straight at a node / curves over / goes | `pointToInsertedNode` / `morphNextPointerToArc` / `setNextToNull` |
+| A node is gone | `deleteNode` |
+| The last step, if a node was freed | `resetListAndColor`, as in `delete` today. It fades the first node twice, which puts its colour a little off a single fade's |
+| The last step otherwise | `resetList`, which also fades the first node, and `resetColorNode` for the other coloured nodes |
+| The line, if it isn't highlighted already | `highlightCode` |
+
+`curr` and `prev` are the only pointers with a marker, so a variable with another name isn't drawn.
+
+**Checked against today's page**, as in section 7: `listSteps` with `linkedListSteps` against every
+step of the page's 27 recordings, then both producers side by side in jsdom at moments all through
+each animation, for those recordings, for random lists (repeated values too), and for several
+operations in a row on one list. Every circle, label, arrow and pointer, with its place, colour and
+opacity, has to be the same, and so do the step count and times, the highlighted line, and the part
+of the drawing each step works on (`focus`).
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST visualiser comes from existing
@@ -1286,17 +1430,20 @@ and so does "Edit algorithm" on the visualiser pages.
 |---|---|---|
 | **5a** | Record what the debugger draws | Every step of every program in `/debugger`, trees and lists, replayed by the browser tests ([details](#13-recordings-of-what-the-debugger-draws-step-5a)) |
 | **5b** | `linked_list.c`, and a session that runs it | The page's five operations in real C, `//@structs` annotations for a list, and a session that keeps one live list ([details](#14-linked_listc-and-a-session-with-a-list-step-5b)) |
-| **5c** | List steps, and playing them | From an operation's run to the steps the page shows, played with `LinkedListAnimationProducer`'s motions. Checked against the page's 27 recordings. Spec to be written |
+| **5c** | List steps, and playing them | From an operation's run to the steps the page shows, played with the page's own motions ([details](#15-list-steps-and-playing-them-step-5c)). Checked against the page's 27 recordings, and side by side with today's page |
 | **5d** | The linked list page on `linked_list.c` | The same look and motions as today, with its special cases written down as they were for BST. Spec to be written |
 | **5e** | The debugger's lists on the shared parts | `GraphicalLinkedListNode` and its motions in place of Framer Motion. The look changes, so the user picks it from pictures first. Spec to be written |
 
-What 5c and 5d have to settle:
+What 5d has to settle:
 
 - CRUMBS runs its own operations on `GraphicalLinkedList` (`runOperations`). It stays on the
   TypeScript, as CRUMBS is on hold.
 - **Very long lists.** Walking a list of several hundred nodes can reach the recording's size limit:
   deleting the last of 800 does. The call then ends in `sizeLimit` and changes nothing. Today's page
   plays it, so 5d needs an answer, and a shared link has no limit on its length.
+- **Something to compare with.** The side-by-side tests run today's operations in
+  `GraphicalLinkedList` itself. 5d has to keep a copy of them for the tests, as BST did
+  (`client/src/test/handWrittenBst/`), or the new code would be checked against itself.
 
 What 5e has to settle:
 

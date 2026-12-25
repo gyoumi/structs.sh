@@ -22,6 +22,8 @@ const NO_INPUT = { text: '', eof: false };
 export type OperationEnd = { returned: true } | Exclude<StoppedEnd, { waitingForInput: true }>;
 
 export type OperationRun = {
+  /** What the user gave, in order, as the C function got it. */
+  arguments: number[];
   /** What the debugger would record for the call, from the operation at depth 0. */
   steps: Step[];
   outputBeforeFirstStep: string;
@@ -224,6 +226,7 @@ export const openSession = (
       const recorder = createRecorder(debug, live.allocations, limits);
       const end = runOperation(named, args, recorder);
       return {
+        arguments: [...Int32Array.from(args)],
         steps: recorder.steps,
         outputBeforeFirstStep: recorder.outputBeforeFirstStep(),
         end,
