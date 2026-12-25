@@ -19,6 +19,8 @@ export default defineConfig({
   // GitHub's ubuntu-latest runners have 4 CPUs.
   workers: process.env.CI ? 4 : 3,
   forbidOnly: !!process.env.CI,
+  // balanced-shard-reporter.ts does the --shard split, so a CLI --reporter
+  // on a sharded run must keep it, or Playwright's uneven split comes back.
   reporter: [
     ['list'],
     ['./support/progress-reporter.ts'],

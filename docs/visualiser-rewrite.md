@@ -535,7 +535,7 @@ which must equal the last step's.
 - It runs in the normal suite. It adds about 15 minutes at 4 workers, so CI
   splits e2e over five shards instead of three. Playwright's own `--shard`
   cuts the test list into contiguous slices, which put every parity test in
-  the last two shards (one took 19 minutes, the others 9), so
+  the last two shards (19 and 14 minutes, while the others took 9), so
   `e2e/support/balanced-shard-reporter.ts` deals the tests out round-robin
   instead, and `scripts/e2e-shards.test.mjs` checks the split.
 - Each of these, in a scratch build, fails it: a wrong code line, a wrong

@@ -29,11 +29,13 @@ const SERIAL_FILE = 'crumbs-stack.spec.ts';
 // disturb one another:
 // - The html reporter in the config writes a report even in list mode. Its
 //   own report folder also leaves a developer's e2e/playwright-report alone.
-// - Playwright caches transformed test files in $PWTEST_CACHE_DIR, by default
-//   under os.tmpdir(). When several processes fill one empty cache at once,
-//   some of them print wrong line numbers for tests (seen in CI as
+// - Playwright caches transformed test files in
+//   $PLAYWRIGHT_TRANSFORM_CACHE_DIR, else $PWTEST_CACHE_DIR, else under
+//   os.tmpdir(). When several processes fill one empty cache at once, some of
+//   them print wrong line numbers for tests (seen in CI as
 //   crumbs-about.spec.ts:92:5 for a test on line 110), so the listings
-//   disagree. A cache and TMPDIR per listing avoid that.
+//   disagree. Pointing both variables and TMPDIR at folders of the listing's
+//   own avoids that, whatever the outer environment sets.
 const scratch = mkdtempSync(join(tmpdir(), 'e2e-shards-test-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
@@ -57,6 +59,7 @@ function list({ shard, clock = false, extraArgs = [] } = {}) {
     ...process.env,
     FORCE_COLOR: '0',
     PLAYWRIGHT_HTML_OUTPUT_DIR: join(own, 'report'),
+    PLAYWRIGHT_TRANSFORM_CACHE_DIR: join(own, 'transform-cache'),
     PWTEST_CACHE_DIR: join(own, 'transform-cache'),
     TMPDIR: join(own, 'tmp'),
   };
@@ -99,21 +102,23 @@ function list({ shard, clock = false, extraArgs = [] } = {}) {
   });
 }
 
-// Every listing one environment needs, started together.
-function listingsFor(clock) {
+// Every listing one environment needs, started together: the unsharded list
+// with the config's reporters, one per shard, and, when withPlain is set,
+// Playwright's own unsharded list for the "no --shard changes nothing" check.
+function listingsFor(clock, { withPlain }) {
   const shards = Array.from({ length: TOTAL }, (_, i) => i + 1);
   return Promise.all([
     list({ clock }),
     // A CLI --reporter override replaces the config's reporters, so this is
     // Playwright's own unsharded list with no balancing reporter loaded.
-    list({ clock, extraArgs: ['--reporter=list'] }),
+    withPlain ? list({ clock, extraArgs: ['--reporter=list'] }) : null,
     ...shards.map((shard) => list({ shard, clock })),
   ]).then(([unsharded, plain, ...byShard]) => ({ unsharded, plain, byShard }));
 }
 
-// Started once, at import, so all twelve listings run in parallel.
-const ciListings = listingsFor(false);
-const clockListings = listingsFor(true);
+// Started once, at import, so all 13 listings (7 + 6) run in parallel.
+const ciListings = listingsFor(false, { withPlain: true });
+const clockListings = listingsFor(true, { withPlain: false });
 ciListings.catch(() => {});
 clockListings.catch(() => {});
 
