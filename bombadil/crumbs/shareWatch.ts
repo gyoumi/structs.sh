@@ -48,3 +48,6 @@ export function shareTransition(state: ShareWatch, event: ShareEvent): ShareWatc
       return event satisfies never;
   }
 }
+
+/** Whether one more Share would show on the page: not once it failed with no stand-in to give a text to, nor with none placed. */
+export const shareShows = (state: ShareWatch, mode: ClipboardMode | null): boolean => mode !== null && shareTransition(state, { type: 'shared', mode }) !== state;

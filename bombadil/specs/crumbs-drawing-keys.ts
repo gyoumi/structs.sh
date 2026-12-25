@@ -16,7 +16,8 @@
 // (cameraFit.ts); a moved drawing stays exactly
 // where the keys left it through a run's steps and its end by Skip, until
 // Run, a swap, `0` or a new page. Enter or Space on Go back, the home link,
-// About, the theme and Share are 3a.7d's, panning and zooming by mouse 3a.7e's;
+// About, the theme and Share are 3a.7d's (crumbs-header-keys.ts), panning and
+// zooming by mouse 3a.7e's;
 // `+` and the number pad's + and - (Bombadil's PressKey has no modifiers and
 // does not know those keys; `=` and `-` are pressed), Shift+Tab, the phone
 // (3a.8), index drift (3c) and a moved drawing with the playback toolbar's

@@ -7,34 +7,24 @@
 // streak is checked against the days as the page read them: when its crumb
 // was shown, and when a game ended. A Share
 // click counts by where Share was in the state before, and only when it was
-// enabled there. While over, Share must be clickable too (blocked), and
-// Shares and stand-ins count as something happening (activity).
+// enabled there (shareReader.ts). While over, Share must be clickable too
+// (blocked), and Shares and stand-ins count as something happening
+// (activity).
 import { extract, type State } from '@antithesishq/bombadil/browser';
-import { customActionOf } from '../shared/actionOf.ts';
 import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from '../debugger/configProgress.ts';
-import type { ClickTarget } from '../visualiser/clickTarget.ts';
-import { clickedBox, storage } from './crumbsClicks.ts';
-import { endDifference, shareDifference, streakDifference, type SeenClipboard } from './endChecks.ts';
-import { DAYS_KEY, FORGET_DAYS, PLACE_CLIPBOARD } from './endCustom.ts';
+import { storage } from './crumbsClicks.ts';
+import { endDifference, streakDifference } from './endChecks.ts';
+import { DAYS_KEY } from './endCustom.ts';
 import { daysFrom, finishDay, streakOf, type Days } from './endDays.ts';
-import { readEnd, seenClipboard, shareSpot, type ShareSpot } from './endPage.ts';
 import { gameWords, gapBefore } from './endPlan.ts';
 import { createRunReader, type RunModel } from './runReader.ts';
-import { QUIET, shareTransition, type ShareEvent, type ShareWatch } from './shareWatch.ts';
+import { createShareReader, type SharePart } from './shareReader.ts';
 
-export type EndModel = Omit<RunModel, 'waitFor'> & {
+export type EndModel = Omit<RunModel, 'waitFor'> & SharePart & {
   /** The replies whose dated crumb is finished, as the spec's days have them. */
   finished: string[];
-  share: ShareWatch;
-  /** The stand-in in place for this arrival, or null: Share may only be clicked while there is one. */
-  clipboard: SeenClipboard | null;
-  /** Where to click Share, or null when it is not there. */
-  shareAt: ClickTarget | null;
   endDifference: string | null;
   streakDifference: string | null;
-  shareDifference: string | null;
-  /** Changes with every move, Share click, stand-in and arrival; null while away. shareWorks is about it. */
-  shareMove: string | null;
   waitFor: RunModel['waitFor'] | 'end' | 'streak' | 'share';
 };
 
@@ -49,45 +39,14 @@ function createEndReader(): (state: State) => EndModel {
   /** The days as the page last read them: forgetDays changes nothing it shows until it is loaded again. */
   let known: Days = {};
   const read = createRunReader((reply) => days[reply] ?? null);
-  let share: ShareWatch = QUIET;
-  let shareMoves = 0;
-  let arrival: string | null = null;
-  let arrivalSince = 0;
+  const readShare = createShareReader();
   /** How this arrival came about, from its word: the crumb may be shown only some states later. */
   let way = 'unknown';
-  let before: { share: ShareSpot | null; clipboard: SeenClipboard | null } = { share: null, clipboard: null };
-  let checks: { end: Check; streak: Check; share: Check } = { end: NO_CHECK, streak: NO_CHECK, share: NO_CHECK };
+  let checks: { end: Check; streak: Check } = { end: NO_CHECK, streak: NO_CHECK };
   let blockedAt: number | null = null;
-
-  /** The share events of this state, in order, with their words. */
-  function shareEvents(state: State, run: RunModel, now: number, did: string[]): ShareEvent[] {
-    const events: ShareEvent[] = [];
-    if (run.arrival !== arrival) {
-      arrival = run.arrival;
-      arrivalSince = now;
-      events.push({ type: 'arrived' });
-    }
-    const custom = customActionOf(state.lastAction);
-    if (custom?.name === FORGET_DAYS) did.push('forgot');
-    if (custom?.name === PLACE_CLIPBOARD) {
-      did.push(`placed:${String(custom.args[0])}`);
-      events.push({ type: 'placed' });
-    }
-    if (before.share !== null && clickedBox(state.lastAction, [before.share.box]) !== null) {
-      const mode = before.clipboard?.mode ?? null;
-      if (!before.share.enabled) did.push('deadShare');
-      else if (mode === null) did.push('shareWithoutStandIn');
-      else {
-        did.push(`share:${mode}`, `turn:${share.status}>${mode}`);
-        events.push({ type: 'shared', mode });
-      }
-    }
-    return events;
-  }
 
   return (state: State): EndModel => {
     const now = Date.now();
-    const doc = state.document;
     const win = state.window;
     days = readDays(win);
     const run = read(state);
@@ -111,49 +70,34 @@ function createEndReader(): (state: State) => EndModel {
       if (watch.tries.at(-1)?.kind === 'missed') did.push('backMissed');
     }
 
-    const wasShare = share;
-    for (const event of shareEvents(state, run, now, did)) {
-      share = shareTransition(share, event);
-      shareMoves += 1;
-    }
-    if (wasShare.status !== share.status && wasShare.status !== 'quiet' && share.status !== 'quiet') did.push(`note:${wasShare.status}>${share.status}`);
-
-    const clipboard = run.arrival === null ? null : seenClipboard(win, arrivalSince);
-    const spot = shareSpot(doc, win);
-    before = { share: spot, clipboard };
-    const seen = readEnd(doc, win, run.seen, clipboard);
+    const shared = readShare(state, run, known);
+    did.push(...shared.did);
     const differences = {
-      endDifference: endDifference(watch, seen),
-      streakDifference: streakDifference(watch, known, seen),
-      shareDifference: shareDifference(watch, share, known, seen),
+      endDifference: endDifference(watch, shared.seen),
+      streakDifference: streakDifference(watch, known, shared.seen),
     };
-    const shareMove = run.move && `${run.move}:${shareMoves}`;
     const was = checks;
     checks = {
       end: checkTransition(checks.end, checkEvent(run.move, differences.endDifference !== null, now)),
       streak: checkTransition(checks.streak, checkEvent(run.move, differences.streakDifference !== null, now)),
-      share: checkTransition(checks.share, checkEvent(shareMove, differences.shareDifference !== null, now)),
     };
-    did.push(...checkWords('end', was.end, checks.end), ...checkWords('streak', was.streak, checks.streak), ...checkWords('share', was.share, checks.share));
+    did.push(...checkWords('end', was.end, checks.end), ...checkWords('streak', was.streak, checks.streak), ...shared.checkDid);
 
-    const shareBlocked = watch.status === 'over' && run.path === '/crumbs' && spot?.clickable !== true;
+    const shareBlocked = watch.status === 'over' && run.path === '/crumbs' && shared.spot?.clickable !== true;
     blockedAt = shareBlocked ? blockedAt ?? now : null;
     const waiting = (check: Check) => check.status === 'open' && now - check.since < MAX_WAIT_MS;
     const waitFor = run.waitFor ?? (waiting(checks.end) ? 'end'
       : waiting(checks.streak) ? 'streak'
-        : waiting(checks.share) ? 'share'
+        : shared.openSince !== null && now - shared.openSince < MAX_WAIT_MS ? 'share'
           : blockedAt !== null && now - blockedAt < MAX_WAIT_MS ? 'controls'
             : null);
     return {
       ...run,
       ...differences,
       finished: Object.keys(days),
-      share,
-      clipboard,
-      shareAt: spot?.target ?? null,
-      shareMove,
+      ...shared.part,
       blocked: run.blocked || shareBlocked,
-      activity: run.activity && `${run.activity}:${shareMoves}`,
+      activity: run.activity && `${run.activity}:${shared.moves}`,
       waitFor,
       did,
     };
