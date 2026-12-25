@@ -12,7 +12,7 @@
 
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -25,9 +25,15 @@ const TOTAL = 5;
 const PARITY_FILE = 'visualiser-parity.spec.ts';
 const SERIAL_FILE = 'crumbs-stack.spec.ts';
 
-// The html reporter in the config writes a report even in list mode. Each
-// listing gets its own folder, so parallel listings don't race and a
-// developer's real e2e/playwright-report is left alone.
+// Each listing gets folders of its own, so the parallel listings can't
+// disturb one another:
+// - The html reporter in the config writes a report even in list mode. Its
+//   own report folder also leaves a developer's e2e/playwright-report alone.
+// - Playwright caches transformed test files in $PWTEST_CACHE_DIR, by default
+//   under os.tmpdir(). When several processes fill one empty cache at once,
+//   some of them print wrong line numbers for tests (seen in CI as
+//   crumbs-about.spec.ts:92:5 for a test on line 110), so the listings
+//   disagree. A cache and TMPDIR per listing avoid that.
 const scratch = mkdtempSync(join(tmpdir(), 'e2e-shards-test-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
@@ -45,7 +51,15 @@ function command(args, env) {
 function list({ shard, clock = false, extraArgs = [] } = {}) {
   const args = ['test', '-c', config, '--list', ...extraArgs];
   if (shard !== undefined) args.push(`--shard=${shard}/${TOTAL}`);
-  const env = { ...process.env, FORCE_COLOR: '0', PLAYWRIGHT_HTML_OUTPUT_DIR: join(scratch, `report-${runCount++}`) };
+  const own = join(scratch, `run-${runCount++}`);
+  mkdirSync(join(own, 'tmp'), { recursive: true });
+  const env = {
+    ...process.env,
+    FORCE_COLOR: '0',
+    PLAYWRIGHT_HTML_OUTPUT_DIR: join(own, 'report'),
+    PWTEST_CACHE_DIR: join(own, 'transform-cache'),
+    TMPDIR: join(own, 'tmp'),
+  };
   delete env.PW_TEST_REPORTER;
   delete env.E2E_CLOCK_URL;
   if (clock) env.E2E_CLOCK_URL = 'http://127.0.0.1:8081/clock';
