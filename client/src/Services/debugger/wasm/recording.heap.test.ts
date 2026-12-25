@@ -285,10 +285,11 @@ describe('recordRun: the heap', () => {
   );
 
   it(
-    'finds the struct inside each of 20,000 heap blocks quickly',
+    'finds the struct inside each of 20,000 heap blocks',
     async () => {
       // Each box's child starts inside the box, so the recorder has to find
       // which block it belongs to. The loop runs on one line, so one step.
+      // How fast it finds a block is checked in allocations.test.ts.
       const source = [
         '#include <stdlib.h>',
         'struct node { int value; struct node *next; };',
@@ -307,12 +308,12 @@ describe('recordRun: the heap', () => {
 
       const recording = await record('boxes.c', source, {
         statementLimit: Infinity,
-        timeLimitMs: 4000,
+        timeLimitMs: 30_000,
       });
 
       expect(
         recording.end,
-        'boxes.c (20,000 boxes, each with a struct node inside, 4 s time limit): how the run ended'
+        'boxes.c (20,000 boxes, each with a struct node inside, 30 s time limit): how the run ended'
       ).toEqual({ exitCode: 15 });
       expect(
         Object.keys(recording.steps.at(-1)?.heap ?? {}).length,
