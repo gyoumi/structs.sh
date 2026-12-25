@@ -43,6 +43,7 @@ const LANDS = [
   ['a slider click pauses where it was clicked, not at a step start', P5, slide(60, 64), seen('Play', 7, 62), paused(7, 62, false)],
   ['a slide to the end shown at the end is complete', P5, slide(99.6, 100), seen('Replay', OF, 100), C],
   ['a slide to 99.8 shows the step before the end, paused', P5, slide(99.6, 100), seen('Play', 11, 99.8), paused(11, 99.8, false)],
+  ['a slide to exactly the end completes the run', P5, slide(100, 100), seen('Replay', OF, 100), C],
   ['a slide to 0 is not exact, though it is a step start', P5, slide(0, 0.5), seen('Play', 0, 0), paused(0, 0, false)],
   ['a slide with two stages is the same', P5, slide(60, 64, 'two'), seen('Play', 7, 62), paused(7, 62, false)],
   // From part way into step 5 (slider 42).
@@ -127,6 +128,8 @@ const WAITS = [
   ['Previous from the end must leave the end', C, acted('back'), seen('Replay', OF, 100)],
   ['Previous from the end goes back one with one stage', C, acted('back'), seen('Play', 10, 90)],
   ['Back to the start from the end must leave the end', C, acted('start'), seen('Replay', OF, 100)],
+  ['a slide to exactly the end is not done at 100 short of the last step', P5, slide(100, 100), seen('Play', OF - 1, 100)],
+  ['a slide to exactly the end is not done while it can still play', P5, slide(100, 100), seen('Play', OF, 100)],
   ['a slider click from the end must leave the end', C, slide(30, 34), seen('Replay', OF, 100)],
   ['a slider click from the end lands where it was clicked', C, slide(30, 34), seen('Play', 4, 50)],
   ['Pause never lands before the place last seen', PL5, acted('toggle'), seen('Play', 4, 38)],
@@ -160,6 +163,26 @@ describe('playbackTransition: an action has not landed until then', () => {
     const acting = run(P5, acted('next'));
     for (const shown of [seen('Play', 5, 40), seen('Pause', 5, 43), seen('Pause', 6, 44)]) same(acting, shown, 'the step is still under way');
     after(acting, [seen('Play', 6, 45)], paused(6, 45, true), 'now it has paused at the next step');
+  });
+});
+
+describe('playbackTransition: a slider action that may land where it was taken from', () => {
+  // From step 5, slider 40: an arrow that may stay there or go a tenth back (B58).
+  const stayed = { ...paused(5, 40, false), late: { min: 39.9, max: 40 } };
+  const there = seen('Play', 5, 40);
+  it('seen there it may still move, once, within its range', () => {
+    after(P5, [slide(39.9, 40), there], stayed, 'it may not have moved yet');
+    after(stayed, [there, there], stayed, 'nothing new');
+    after(stayed, [seen('Play', 4, 39.9)], paused(4, 39.9, false), 'it moved late');
+    after(stayed, [seen('Play', 4, 40)], paused(4, 40, false), 'a step back within the same tenth');
+    after(stayed, [seen('Play', 4, 40), seen('Play', 4, 39.9)], paused(4, 40, false), 'only once');
+  });
+  it('never out of its range, and not by playing', () => {
+    for (const shown of [seen('Play', 4, 39.8), seen('Play', 5, 40.1), seen('Pause', 5, 39.9), seen('Play', 5, 39.9, OF + 1)]) same(stayed, shown, show(shown.seen));
+  });
+  it('one that must go elsewhere, or landed elsewhere, does not move again', () => {
+    after(P5, [slide(39.9, 40), seen('Play', 4, 39.9), there], paused(4, 39.9, false), 'landed at once');
+    after(P5, [slide(39.9, 39.9), there, seen('Play', 4, 39.9), there], paused(4, 39.9, false), 'it could not stay');
   });
 });
 

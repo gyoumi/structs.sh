@@ -28,13 +28,15 @@ export type Range = { min: number; max: number };
  * Where an action must land. `orEnd`: reaching the end (Replay at the last
  * step) lands it too, as playback may get there before the toolbar is seen.
  * `startOf`: the place it was taken from, when the start of that step is not
- * past it.
+ * past it. `mayStay`: the place it was taken from, when it may land there too:
+ * seen there, it may have landed or not have moved yet.
  */
-export type Landing = { as: 'paused' | 'playing' | 'complete'; step: Range; slider: Range; exact: boolean; action: string; orEnd?: boolean; startOf?: { step: number; slider: number } };
+export type Landing = { as: 'paused' | 'playing' | 'complete'; step: Range; slider: Range; exact: boolean; action: string; orEnd?: boolean; startOf?: { step: number; slider: number }; mayStay?: Place };
 export type PlaybackWatch =
   | { status: 'idle' }
   /** exact: at the very start of its step (reached by Next, Previous or Back to the start). */
-  | { status: 'paused'; place: Place; exact: boolean }
+  /** late: seen where a slider action was taken from (Landing, mayStay), it may still move once, to within this. */
+  | { status: 'paused'; place: Place; exact: boolean; late?: Range }
   /** The last place seen; null before the first. */
   | { status: 'playing'; place: Place | null }
   | { status: 'complete'; place: Place }
@@ -165,7 +167,10 @@ function landingOf(from: From, action: PlaybackAction, stages: Stages): Landing 
       return { as: 'complete', step: range(0, NO_TOP), slider: range(100, 100), exact: false, action: NAMES.end };
     case 'slide': {
       const of = from.kind === 'still' ? from.place.of : from.of ?? NO_TOP;
-      return { as: 'paused', step: range(0, of), slider: action.to, exact: false, action: 'a slider click', orEnd: action.to.max >= 99.9 };
+      const mayStay = from.kind === 'still' && !from.end && within(from.place.slider, action.to) ? { mayStay: from.place } : {};
+      // Only the very end can be meant (End on the slider, say): the run is over there.
+      if (tenths(action.to.min) >= 1000) return { as: 'complete', step: range(0, of), slider: range(100, 100), exact: false, action: 'a slider click' };
+      return { as: 'paused', step: range(0, of), slider: action.to, exact: false, action: 'a slider click', orEnd: action.to.max >= 99.9, ...mayStay };
     }
     default:
       return action satisfies never;
@@ -188,7 +193,8 @@ function landed(landing: Landing, seen: SeenPlayback): PlaybackWatch | null {
   if (landing.orEnd === true && atEnd(seen, place)) return { status: 'complete', place };
   switch (landing.as) {
     case 'paused':
-      return seen.label === 'Play' ? { status: 'paused', place, exact: landing.exact } : null;
+      if (seen.label !== 'Play') return null;
+      return { status: 'paused', place, exact: landing.exact, ...(landing.mayStay !== undefined && samePlace(landing.mayStay, place) ? { late: landing.slider } : {}) };
     case 'playing':
       return seen.label === 'Pause' ? { status: 'playing', place } : null;
     case 'complete':
@@ -208,6 +214,13 @@ function seenPlaying(state: Extract<PlaybackWatch, { status: 'playing' }>, seen:
   return { status: 'playing', place };
 }
 
+/** The toolbar seen while paused: the same, but for one late move of a slider action that might have stayed. */
+function seenPaused(state: Extract<PlaybackWatch, { status: 'paused' }>, seen: SeenPlayback): PlaybackWatch {
+  const place = placeOf(seen);
+  if (state.late === undefined || place === null || samePlace(state.place, place)) return state;
+  return seen.label === 'Play' && place.of === state.place.of && within(place.slider, state.late) ? { status: 'paused', place, exact: false } : state;
+}
+
 export function playbackTransition(state: PlaybackWatch, event: PlaybackEvent): PlaybackWatch {
   switch (event.type) {
     case 'cleared':
@@ -221,6 +234,7 @@ export function playbackTransition(state: PlaybackWatch, event: PlaybackEvent): 
     }
     case 'seen':
       if (state.status === 'playing') return seenPlaying(state, event.seen);
+      if (state.status === 'paused') return seenPaused(state, event.seen);
       return state.status === 'landing' ? landed(state.landing, event.seen) ?? state : state;
     default:
       return event satisfies never;
