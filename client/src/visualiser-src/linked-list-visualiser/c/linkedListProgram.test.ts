@@ -257,6 +257,159 @@ describe('program.run', () => {
   }, 60_000);
 });
 
+/** 800 values, 0 to 99 as a link holds them. Recording delete(799) on them reaches the size limit (near 730 nodes). */
+const LONG = Array.from({ length: 800 }, (_, i) => (i * 37) % 100);
+
+/** isTooLong, with a message that names the call if it isn't there or throws. */
+const tooLong = (operation: LinkedListOperation, values: number[], ...args: number[]) => {
+  const call = `program.isTooLong('${operation}', ${values.length > 10 ? `[${values.length} values]` : `[${values}]`}${args.map((a) => `, ${a}`).join('')})`;
+  if (typeof program.isTooLong !== 'function') {
+    throw new Error(`${call}: openLinkedList() has no isTooLong method`);
+  }
+  return program.isTooLong(operation, values, ...args);
+};
+
+describe('program.isTooLong (section 16, "Very long lists")', () => {
+  beforeAll(() => {
+    program = openLinkedList();
+  });
+
+  it('is true for deleting the last of 800 nodes, whose recording reaches the size limit, and false for prepend on the same list', () => {
+    expect(
+      tooLong('delete', LONG, LONG.length - 1),
+      `program.isTooLong('delete', [800 values], 799): recording it walks the whole list, past the 50 MB size limit (reached near 730 nodes)`
+    ).toBe(true);
+    expect(
+      tooLong('prepend', LONG, 5),
+      `program.isTooLong('prepend', [800 values], 5): prepend records a few steps, far below every limit`
+    ).toBe(false);
+  }, 30_000);
+
+  it('is false for an operation on a normal list', () => {
+    expect(tooLong('delete', [10, 20, 30], 2), "program.isTooLong('delete', [10,20,30], 2)").toBe(
+      false
+    );
+    expect(tooLong('append', [], 1), "program.isTooLong('append', [], 1)").toBe(false);
+  });
+
+  it('throws for a crash, a fault in the C rather than a long list', () => {
+    expect(typeof program.isTooLong, 'openLinkedList().isTooLong').toBe('function');
+    expect(
+      () => program.isTooLong('delete', [1, 2], 5),
+      "program.isTooLong('delete', [1,2], 5): linked_list.c reads through NULL past the end, so it crashes"
+    ).toThrow();
+  });
+});
+
+/**
+ * isTooLong(first), then run(then): run has to give `then`'s steps, as a
+ * session driven directly does, and never the recording isTooLong kept for
+ * `first` when `then` differs from it.
+ */
+type Call = { operation: LinkedListOperation; values: number[]; args: number[] };
+
+const call = (operation: LinkedListOperation, values: number[], ...args: number[]): Call => ({
+  operation,
+  values,
+  args,
+});
+
+const AFTER_IS_TOO_LONG: { name: string; first: Call; then: Call }[] = [
+  {
+    name: 'the same call',
+    first: call('delete', [10, 20, 30, 40], 2),
+    then: call('delete', [10, 20, 30, 40], 2),
+  },
+  {
+    name: 'another operation, same values and arguments',
+    first: call('search', [10, 20, 30], 2),
+    then: call('delete', [10, 20, 30], 2),
+  },
+  {
+    name: 'other values',
+    first: call('search', [10, 20, 30], 20),
+    then: call('search', [10, 20, 40], 20),
+  },
+  {
+    name: 'another argument',
+    first: call('search', [10, 20, 30], 20),
+    then: call('search', [10, 20, 30], 30),
+  },
+  {
+    name: 'values with the same digits, [1, 23] then [12, 3]',
+    first: call('search', [1, 23], 3),
+    then: call('search', [12, 3], 3),
+  },
+  {
+    name: 'arguments with the same digits, insert(1, 12) then insert(11, 2)',
+    first: call('insert', [5, 6], 1, 12),
+    then: call('insert', [5, 6], 11, 2),
+  },
+  {
+    name: 'the same values in another order',
+    first: call('delete', [10, 20, 30], 0),
+    then: call('delete', [30, 20, 10], 0),
+  },
+];
+
+const describeIt = ({ operation, values, args }: Call) => describeCall(operation, values, args);
+
+describe('program.run after program.isTooLong', () => {
+  beforeAll(() => {
+    program = openLinkedList();
+  });
+
+  it.each(AFTER_IS_TOO_LONG)(
+    '$name: run gives the steps a session driven directly gives',
+    async ({ first, then }) => {
+      expect(
+        tooLong(first.operation, first.values, ...first.args),
+        `program.isTooLong for ${describeIt(first)}`
+      ).toBe(false);
+      const got = program.run(then.operation, then.values, ...then.args);
+      const want = await direct(then.operation, then.values, then.args);
+      expect(
+        got,
+        `program.isTooLong for ${describeIt(first)}, then program.${describeIt(then)}: the steps, node keys included, against a session driven directly. Steps from ${describeIt(first)} mean run used the recording isTooLong kept for another call.\nExpected (line | head | row | below | pointers):\n${describeStepsOf(want)}\nActual:\n${describeStepsOf(got)}`
+      ).toEqual(want);
+    }
+  );
+
+  it('gives the right steps after isTooLong on two calls, and after one that was too long or crashed', async () => {
+    const a = call('search', [10, 20, 30], 30);
+    const b = call('search', [10, 20, 30], 10);
+    tooLong(a.operation, a.values, ...a.args);
+    tooLong(b.operation, b.values, ...b.args);
+    expect(
+      program.run(a.operation, a.values, ...a.args),
+      `program.isTooLong for ${describeIt(a)}, then for ${describeIt(b)}, then program.${describeIt(a)}: the steps, against a session driven directly`
+    ).toEqual(await direct(a.operation, a.values, a.args));
+    expect(
+      () => program.isTooLong('delete', [1, 2], 5),
+      "isTooLong('delete', [1,2], 5), a crash"
+    ).toThrow();
+    await expectLikeDirect('delete', [1, 2], [1]);
+  });
+
+  it('records once: run straight after isTooLong for the same call takes far less time than recording it', async () => {
+    const values = Array.from({ length: 400 }, (_, i) => (i * 37) % 100);
+    const what = `program.isTooLong('delete', [400 values], 399), then program.run with the same arguments`;
+    let started = performance.now();
+    expect(tooLong('delete', values, 399), `${what}: isTooLong`).toBe(false);
+    const recording = performance.now() - started;
+    started = performance.now();
+    const steps = program.run('delete', values, 399);
+    const running = performance.now() - started;
+    expect(
+      running,
+      `${what}: run took ${Math.round(running)} ms and isTooLong ${Math.round(recording)} ms. Recording that walk takes most of isTooLong's time, so a run that records it again takes about as long`
+    ).toBeLessThan(recording / 2);
+    expect(steps, `${what}: the steps, against a session driven directly`).toEqual(
+      await direct('delete', values, [399])
+    );
+  }, 30_000);
+});
+
 describe('when the browser can’t compile linked_list.c', () => {
   afterEach(() => {
     vi.restoreAllMocks();

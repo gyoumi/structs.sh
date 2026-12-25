@@ -12,7 +12,15 @@ export type PageProgram<Operation extends string, Step> = {
   code(operation: Operation): string;
   /** Runs `operation` on the structure that holds `values`. */
   run(operation: Operation, values: number[], ...args: number[]): Step[];
+  /** Whether recording `operation` on that structure reaches a limit, so `run` would throw. */
+  isTooLong(operation: Operation, values: number[], ...args: number[]): boolean;
 };
+
+type LimitReached = Exclude<OperationEnd, { returned: true } | { crashed: string }>;
+
+type Recording<Step> =
+  | { status: 'complete'; steps: Step[] }
+  | { status: 'tooLong'; end: LimitReached };
 
 type StepsOf<Step> = (run: OperationRun, operation: VisualOperation) => Step[];
 
@@ -37,20 +45,39 @@ const programOf = <Operation extends string, Step>(
     if (!found) throw new Error(`${file} has no ${operation} operation.`);
     return found;
   };
-  const mustReturn = (operation: Operation, end: OperationEnd) => {
-    if ('returned' in end) return;
-    throw new Error(`${file}'s ${operation} didn't return: ${JSON.stringify(end)}`);
+  const notReturned = (operation: Operation, end: OperationEnd) =>
+    new Error(`${file}'s ${operation} didn't return: ${JSON.stringify(end)}`);
+
+  const record = (operation: Operation, values: number[], args: number[]): Recording<Step> => {
+    const visual = operationOf(operation);
+    session.restore(empty);
+    build(values).forEach(([step, ...given]) => {
+      const end = session.apply(step, ...given);
+      if (!('returned' in end)) throw notReturned(step, end);
+    });
+    const run = session.call(operation, ...args);
+    if ('returned' in run.end) return { status: 'complete', steps: stepsOf(run, visual) };
+    if ('crashed' in run.end) throw notReturned(operation, run.end);
+    return { status: 'tooLong', end: run.end };
   };
+
+  let last: { call: string; recording: Recording<Step> } | null = null;
+  /** Records the call, unless it's the one recorded last: from an empty structure, it would be the same. */
+  const recordingOf = (operation: Operation, values: number[], args: number[]) => {
+    const call = JSON.stringify([operation, values, args]);
+    if (last?.call !== call) last = { call, recording: record(operation, values, args) };
+    return last.recording;
+  };
+
   return {
     code: (operation) => operationOf(operation).code,
     run(operation, values, ...args) {
-      const visual = operationOf(operation);
-      session.restore(empty);
-      build(values).forEach(([step, ...given]) => mustReturn(step, session.apply(step, ...given)));
-      const run = session.call(operation, ...args);
-      mustReturn(operation, run.end);
-      return stepsOf(run, visual);
+      const recording = recordingOf(operation, values, args);
+      if (recording.status === 'tooLong') throw notReturned(operation, recording.end);
+      return recording.steps;
     },
+    isTooLong: (operation, values, ...args) =>
+      recordingOf(operation, values, args).status === 'tooLong',
   };
 };
 

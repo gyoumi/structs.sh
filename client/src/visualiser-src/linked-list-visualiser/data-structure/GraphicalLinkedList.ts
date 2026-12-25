@@ -15,6 +15,8 @@ import LinkedListAnimationProducer from '../animation-producer/LinkedListAnimati
 import LinkedListStepAnimationProducer from '../animation-producer/LinkedListStepAnimationProducer';
 import type LinkedListRunAnimationProducer from '../animation-producer/LinkedListRunAnimationProducer';
 
+const TOO_LONG = 'This list is too long to play that. Try a shorter one.';
+
 // An linked list data structure containing all linked list operations.
 // Every operation producers a LinkedListAnimationProducer, which an VisualiserController
 // can then use to place SVG.Runners on a timeline to animate the operation.
@@ -89,9 +91,18 @@ export default class GraphicalLinkedList extends GraphicalDataStructure {
     drawPointerMarkers();
   }
 
-  /** The page's operations run linked_list.c, so they can't run in a browser that can't open it. */
-  public validateOperation(command: string, _args: string[]): string {
-    return command === 'runOperations' ? '' : refusalToOpen(openLinkedList);
+  /**
+   * The page's operations run linked_list.c, so they can't run in a browser that
+   * can't open it, or on a list too long to record.
+   */
+  public validateOperation(command: string, args: string[]): string {
+    if (command === 'runOperations') return '';
+    const refusal = refusalToOpen(openLinkedList);
+    if (refusal !== '') return refusal;
+    const operation = command as LinkedListOperation;
+    const given = args.map(Number);
+    if (operation === 'delete' && !this.holds(given[0])) return '';
+    return openLinkedList().isTooLong(operation, this.data, ...given) ? TOO_LONG : '';
   }
 
   public prepend(value: number): AnimationProducer {
@@ -112,8 +123,12 @@ export default class GraphicalLinkedList extends GraphicalDataStructure {
 
   /** C would read through NULL for an index that isn't in the list, so the page plays nothing for one. */
   public delete(index: number): AnimationProducer {
-    if (index < 0 || index >= this.length) return new LinkedListStepAnimationProducer(this);
+    if (!this.holds(index)) return new LinkedListStepAnimationProducer(this);
     return this.runInC('delete', index);
+  }
+
+  private holds(index: number): boolean {
+    return index >= 0 && index < this.length;
   }
 
   /** Shows the operation's code and plays one run of it. */

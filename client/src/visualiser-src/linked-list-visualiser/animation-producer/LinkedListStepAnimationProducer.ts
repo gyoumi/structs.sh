@@ -24,14 +24,11 @@ type Spot = Pick<DrawnListNode, 'at' | 'place'>;
 
 const FIRST_ON_ROW: Spot = { at: 'row', place: 0 };
 
-/** Whether every node and arrow of `drawing` is where it is in `last`, the list at rest. */
+/** Whether every node of `drawing`, with its arrow, is where it is in `last`, the list at rest. */
 const isLaidOut = (drawing: Drawing, last: ListStep): boolean => {
   const places = new Map(last.nodes.map(({ key, place }) => [key, place]));
-  return (
-    !drawing.head?.curved &&
-    drawing.nodes.every(
-      ({ key, at, place, next }) => at === 'row' && place === places.get(key) && !next?.curved
-    )
+  return drawing.nodes.every(
+    ({ key, at, place, next }) => at === 'row' && place === places.get(key) && !next?.curved
   );
 };
 
@@ -43,6 +40,9 @@ export default class LinkedListStepAnimationProducer extends LinkedListDeleteAni
 
   /** Where head's arrow was last drawn to, which it still is while hidden. */
   private headDrawnTo: Spot = FIRST_ON_ROW;
+
+  /** Whether this run pointed head's arrow anywhere, which leaves it starting 1 px off where it rests. */
+  private headWasPointed = false;
 
   /** `list` is the list as drawn. It holds the new list once `play` returns. */
   constructor(list: DrawnList) {
@@ -56,6 +56,7 @@ export default class LinkedListStepAnimationProducer extends LinkedListDeleteAni
     if (last === undefined) return;
     let before = this.matchDrawnNodes(steps[0]);
     this.headDrawnTo = FIRST_ON_ROW;
+    this.headWasPointed = false;
     steps.slice(0, -1).forEach((step) => {
       this.markLine(step.line);
       this.playChanges(before, step);
@@ -129,7 +130,7 @@ export default class LinkedListStepAnimationProducer extends LinkedListDeleteAni
       return;
     }
     const coloured = before.nodes.filter(({ tone }) => tone !== 'plain');
-    if (isLaidOut(before, last)) {
+    if (!this.headWasPointed && isLaidOut(before, last)) {
       this.resetPointers();
       coloured.forEach(({ key }) => this.resetColorNode(this.node(key)));
       return;
@@ -197,6 +198,7 @@ export default class LinkedListStepAnimationProducer extends LinkedListDeleteAni
     this.headDrawnTo = spot;
     if (old === null) this.initialiseHead(headPointer);
     if (old === null && wasThere) return;
+    this.headWasPointed = true;
     if (head.curved) this.pointHeadToNext(headPointer, this.node(head.to));
     else this.pointHeadToPrependedNode(headPointer, this.node(head.to));
   }
