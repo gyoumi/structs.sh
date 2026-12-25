@@ -1,12 +1,13 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CLANG_TIMEOUT } from '@/Services/debugger/wasm/__tests__/recordingTestKit';
+import type { DrawnLists } from '../Lists/drawLists';
 import { type Recorded, recorded, stepAtMarker } from '../Trees/__tests__/treesTestKit';
-import { LinkedListParser } from './linkedListParser';
+import { ProgramParser } from './programParser';
 
-// A list node's label (docs/structs-compiler.md, section 12): ?? only for a
-// value never written, 0 for a 0 that was, and a char as its number, so '\0'
-// is 0. Recorded for real; the annotation is each struct's default, as the
-// store has it.
+// A list node's label (docs/structs-compiler.md, sections 12, 17 & 18): ?? only
+// for a value never written, 0 for an int 0 that was, and a char written as in
+// C ('\0', 'a'). Recorded for real; parsed through ProgramParser with each
+// struct's default annotation.
 
 const SOURCE = `#include <stdlib.h>
 struct node { int value; struct node *next; };
@@ -36,16 +37,20 @@ describe('list labels, on a recording of zeros and a value never written', () =>
   it.each([
     ['unset', 'struct node whose value is never written (only next is)', '??'],
     ['zero', 'struct node with zero->value = 0', '0'],
-    ['nul', "struct cnode with nul->c = '\\0'", '0'],
-    ['letter', "struct cnode with letter->c = 'a'", '97'],
+    ['nul', "struct cnode with nul->c = '\\0'", "'\\0'"],
+    ['letter', "struct cnode with letter->c = 'a'", "'a'"],
   ])('%s: %s is labelled %s', (variable, what, expected) => {
     const state = stepAtMarker(program, SOURCE, 'labels');
-    const graph = new LinkedListParser().parseState(state, program.annotation);
+    const graph = new ProgramParser().parseState(state, program.annotation) as
+      | { lists?: DrawnLists }
+      | undefined;
     const pointer = state.variables[variable]?.value;
-    const labels = (graph?.nodes ?? []).map((node) => `${node.uid}: ${node.label}`).join(', ');
+    const labels = (graph?.lists?.nodes ?? [])
+      .map((node) => `${node.key}: ${node.label}`)
+      .join(', ');
     expect(
-      graph?.nodes.find((node) => node.uid === pointer)?.label,
-      `zeros_list.c at @labels, the ${what} (${variable} = ${String(pointer)}): its label. Every node drawn: ${labels || 'none'}`
+      graph?.lists?.nodes.find((node) => node.key === pointer)?.label,
+      `zeros_list.c at @labels, the ${what} (${variable} = ${String(pointer)}): its label in lists. Every node drawn: ${labels || 'none'}`
     ).toBe(expected);
   });
 });

@@ -1,8 +1,8 @@
-import type { RawCanvas, RawLayer, RawLine, RawName, RawNode } from './canvas-reader';
+import type { RawCanvas, RawLayer, RawLine, RawMarker, RawName, RawNode } from './canvas-reader';
 
 /**
  * What the debugger's canvas shows, from a read of it (canvas-reader.ts), split into what's drawn and
- * where it's drawn (docs/structs-compiler.md, section 13). Only shapes at least half opaque count.
+ * where it's drawn (docs/structs-compiler.md, sections 13 & 18). Only shapes at least half opaque count.
  *
  * A node is named by its label. When two nodes of a layer have the same label, each is named by its label
  * and its place in that layer's order from left to right, then top to bottom: `5#1`, `5#2`.
@@ -17,7 +17,7 @@ export type LayerDrawn = {
   names: string[];
   /** The arrows drawn without an arrowhead, as in `arrows`. Left out when there are none. */
   noArrowhead?: string[];
-  /** List names whose pointer is drawn wrong, as `curr: its arrow has no arrowhead`. Left out when there are none. */
+  /** List names whose pointer marker is missing, as `curr: its pointer marker isn't drawn`. Left out when there are none. */
   nameFaults?: string[];
 };
 
@@ -31,10 +31,7 @@ export type Places = { tree?: Record<string, [number, number]>; list?: Record<st
 export type Picture = { drawn: Drawn; places: Places; fading?: string[] };
 
 const SHOWN = 0.5;
-/**
- * How far, in canvas units, an arrow's end or a list pointer's tip may be from the node it belongs to. Every
- * recording's arrows end 52 to 80 from their nodes' centres, and list pointers' tips 70.
- */
+/** How far, in canvas units, an arrow's end may be from the node it belongs to. */
 const NEAR = 105;
 /**
  * Where the page puts a tree node's names (nameSpots.ts, in canvas units): stacked BASELINE_STEP apart, the lowest
@@ -44,14 +41,10 @@ const NEAR = 105;
 const NAME_REACH = 36;
 const BASELINE_STEP = 40;
 const LAST_BASELINE = 68;
-/**
- * Where a list name's text goes: its middle TEXT_BELOW, plus BASELINE_STEP a name, under its arrow's start, give or
- * take TEXT_SLACK; and across, the arrow under the middle half of the text, or within TEXT_SLACK of its middle for a
- * short name. The page centres a name by its width in Arial and draws it in another font, so a long name sits off
- * centre by more (18 for third_long_pointer), and by different amounts on other systems.
- */
-const TEXT_BELOW = 20;
-const TEXT_SLACK = 10;
+/** Where the page puts a list node's pointer marker tip and first name baseline (listNameSpots.ts, in canvas units). */
+const LIST_MARKER_Y = 54;
+const LIST_FIRST_BASELINE = 148;
+const LIST_X_REACH_MARGIN = 16;
 
 type Named = RawNode & { id: string };
 
@@ -82,31 +75,64 @@ const arrowOf = (nodes: Named[], line: RawLine, isTree: boolean): string => {
   return `${from} -> ${to} (${side})`;
 };
 
-/** A list name is on the node its arrow points up at. */
-const listNameOwner = (nodes: Named[], name: RawName) => nearest(nodes.filter(({ y }) => y < name.y), name.x, name.y);
-
-/** What's wrong with how a list name's pointer is drawn, as `curr: its arrow has no arrowhead`. */
-const pointerFaults = ({ name, pointer }: RawName): string[] => {
-  if (!pointer) return [];
-  const textBy =
-    Math.abs(pointer.textX - pointer.x1) <= Math.max(TEXT_SLACK, pointer.textWidth / 4) &&
-    Math.abs(pointer.textY - pointer.y1 - TEXT_BELOW - BASELINE_STEP * pointer.index) <= TEXT_SLACK;
-  return [
-    ...(pointer.opacity < SHOWN ? [`${name}: its arrow isn't drawn`] : []),
-    ...(pointer.arrowhead ? [] : [`${name}: its arrow has no arrowhead`]),
-    ...(textBy ? [] : [`${name}: its text is at (${Math.round(pointer.textX)}, ${Math.round(pointer.textY)}), not under its arrow`]),
-  ];
-};
-
-/** The names with `name`'s x whose baselines run BASELINE_STEP apart from it: one stack, above one node. */
-const stackOf = (names: RawName[], name: RawName): RawName[] => {
-  const column = names.filter((other) => Math.abs(other.x - name.x) < 1).sort((a, b) => a.y - b.y);
+/** The names with `name`'s x whose baselines run BASELINE_STEP apart from it: one stack, on one node. */
+const stackOf = (names: RawName[], name: RawName, xTolerance = 2): RawName[] => {
+  const column = names.filter((other) => Math.abs(other.x - name.x) <= xTolerance).sort((a, b) => a.y - b.y);
   const at = column.indexOf(name);
   let [top, bottom] = [at, at];
   while (top > 0 && Math.abs(column[top].y - column[top - 1].y - BASELINE_STEP) <= 2) top--;
   while (bottom < column.length - 1 && Math.abs(column[bottom + 1].y - column[bottom].y - BASELINE_STEP) <= 2) bottom++;
   return column.slice(top, bottom + 1);
 };
+
+const hasVisibleMarker = (node: Named, markers: RawMarker[]): boolean =>
+  markers.some(
+    (marker) =>
+      marker.opacity >= SHOWN &&
+      Math.abs(marker.x - node.x) <= 2 &&
+      Math.abs(marker.y - (node.y + LIST_MARKER_Y)) <= 4,
+  );
+
+/** Matches a list name's stack to the owning list node (section 18). */
+const listNameOwner = (
+  nodes: Named[],
+  markers: RawMarker[],
+  names: RawName[],
+  name: RawName,
+): Named | undefined => {
+  const stack = stackOf(names, name, 2);
+  const topBaseline = Math.min(...stack.map(({ y }) => y));
+  const widest = Math.max(...stack.map(({ width }) => width));
+  const candidates = nodes.filter((node) => {
+    if (topBaseline < node.y + LIST_FIRST_BASELINE - 2) return false;
+    const drops = (topBaseline - (node.y + LIST_FIRST_BASELINE)) / BASELINE_STEP;
+    if (drops <= -0.05 || Math.abs(drops - Math.round(drops)) >= 0.05) return false;
+    return Math.abs(name.x - node.x) <= widest / 2 + LIST_X_REACH_MARGIN;
+  });
+  if (candidates.length <= 1) return candidates[0];
+  const centered = candidates.filter((node) => Math.abs(name.x - node.x) <= 2);
+  const pool1 = centered.length > 0 ? centered : candidates;
+  if (pool1.length === 1) return pool1[0];
+  const marked = pool1.filter((node) => hasVisibleMarker(node, markers));
+  const pool2 = marked.length > 0 ? marked : pool1;
+  return [...pool2].sort(
+    (a, b) =>
+      Math.abs(name.x - a.x) - Math.abs(name.x - b.x) ||
+      Math.abs(topBaseline - (a.y + LIST_FIRST_BASELINE)) - Math.abs(topBaseline - (b.y + LIST_FIRST_BASELINE)),
+  )[0];
+};
+
+/** Flags any list name whose owning node lacks a visible pointer marker under its circle. */
+const pointerFaults = (
+  names: RawName[],
+  owners: ReadonlyMap<RawName, Named | undefined>,
+  markers: RawMarker[],
+): string[] =>
+  names.flatMap((name) => {
+    const owner = owners.get(name);
+    if (owner === undefined || hasVisibleMarker(owner, markers)) return [];
+    return [`${name.name}: its pointer marker isn't drawn`];
+  });
 
 /** The node in the row just above `node` with an arrow to it, nearest across: its parent, as nameSpots.ts finds it. */
 const parentOf = (node: Named, nodes: Named[], edges: [string, string][]) => {
@@ -123,7 +149,7 @@ const parentOf = (node: Named, nodes: Named[], edges: [string, string][]) => {
  * `(30 or 70)` when more than one node could own it, `(no node)` when none could.
  */
 const treeNameOwner = (nodes: Named[], edges: [string, string][], names: RawName[], name: RawName) => {
-  const stack = stackOf(names, name);
+  const stack = stackOf(names, name, 1);
   const shift = Math.max(0, Math.max(...stack.map(({ width }) => width)) / 2 - NAME_REACH);
   const lowest = Math.max(...stack.map(({ y }) => y));
   const owners = nodes.filter((node) => {
@@ -144,12 +170,18 @@ const layerOf = (raw: RawLayer, isTree: boolean): { drawn?: LayerDrawn; places?:
   const arrows = lines.map((line) => ({ arrow: arrowOf(nodes, line, isTree), arrowhead: line.arrowhead }));
   const edges = lines.map((line): [string, string] => [nearest(nodes, line.x1, line.y1), nearest(nodes, line.x2, line.y2)]);
   const noArrowhead = arrows.filter(({ arrowhead }) => !arrowhead).map(({ arrow }) => arrow);
-  const nameFaults = names.flatMap(pointerFaults);
+  const listOwners = isTree
+    ? new Map<RawName, Named | undefined>()
+    : new Map(names.map((name) => [name, listNameOwner(nodes, raw.markers, names, name)]));
+  const nameFaults = isTree ? [] : pointerFaults(names, listOwners, raw.markers);
   const drawn: LayerDrawn = {
     nodes: nodes.map(({ id }) => id).sort(),
     arrows: arrows.map(({ arrow }) => arrow).sort(),
     names: names
-      .map((name) => `${name.name}: ${isTree ? treeNameOwner(nodes, edges, names, name) : listNameOwner(nodes, name)}`)
+      .map((name) => {
+        const owner = isTree ? treeNameOwner(nodes, edges, names, name) : (listOwners.get(name)?.id ?? '(no node)');
+        return `${name.name}: ${owner}`;
+      })
       .sort(),
     ...(noArrowhead.length ? { noArrowhead: noArrowhead.sort() } : {}),
     ...(nameFaults.length ? { nameFaults: nameFaults.sort() } : {}),
@@ -165,6 +197,7 @@ const fadingIn = (raw: RawCanvas): string[] =>
   (['tree', 'list'] as const).flatMap((layer) => [
     ...raw[layer].nodes.filter(isFading).map(({ label, opacity }) => `${layer} node ${label} at ${opacity}`),
     ...raw[layer].lines.filter(isFading).map(({ x1, y1, x2, y2, opacity }) => `${layer} arrow (${x1}, ${y1}) to (${x2}, ${y2}) at ${opacity}`),
+    ...raw[layer].markers.filter(isFading).map(({ x, y, opacity }) => `${layer} marker (${x}, ${y}) at ${opacity}`),
     ...raw[layer].names.filter(isFading).map(({ name, opacity }) => `${layer} name ${name} at ${opacity}`),
   ]);
 

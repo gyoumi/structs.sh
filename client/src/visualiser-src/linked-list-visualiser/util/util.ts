@@ -6,8 +6,15 @@ const BASE_FONT_SIZE = 24;
 const INNER_LABEL_WIDTH = nodeDiameter - 10;
 const CHAR_WIDTH_RATIO = 0.65;
 
+export type Point = { readonly x: number; readonly y: number };
+
+export type CubicCurve = readonly [Point, Point, Point, Point];
+
+export const cubicPath = ([p0, p1, p2, p3]: CubicCurve): string =>
+  `M ${p0.x},${p0.y} C ${p1.x},${p1.y} ${p2.x},${p2.y} ${p3.x},${p3.y}`;
+
 /** Scales node labels above two characters so any signed 32-bit value fits inside the node circle. */
-export const listNodeFontSize = (value: number): string => {
+export const listNodeFontSize = (value: number | string): string => {
   const chars = String(value).length;
   if (chars <= 2) return String(BASE_FONT_SIZE);
   return String(

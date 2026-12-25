@@ -6,6 +6,7 @@ import {
   type BinaryTreeAnnotation,
   DataStructureType,
 } from '@/visualiser-debugger/Types/annotationType';
+import type { DrawnLists } from '../Visualizer/Lists/drawLists';
 import type { DrawnTrees } from '../Visualizer/Trees/drawTrees';
 import {
   fieldCaptions,
@@ -37,10 +38,10 @@ const ROLES_PROGRAM = 'roles_program.c, its types given to the store with addTyp
 const drawnNow = () => {
   const { parser, userAnnotation } = useGlobalStore.getState().visualizer;
   const graph = parser.parseState(STATE, userAnnotation) as
-    | (ReturnType<typeof parser.parseState> & { trees?: DrawnTrees })
+    | { lists?: DrawnLists; trees?: DrawnTrees }
     | undefined;
   return {
-    listNodes: graph?.nodes.map((node) => `${node.uid}:${node.label}`) ?? [],
+    listNodes: graph?.lists?.nodes.map((node) => `${node.key}:${node.label}`) ?? [],
     treeNodes: graph?.trees?.nodes.map((node) => `${node.key}:${node.label}`) ?? [],
   };
 };

@@ -18,6 +18,15 @@ function addMarker(this: Path, add: Marker) {
   add.fill(canvasTheme.ink);
   this.attr('markerUnits', 'userSpaceOnUse');
 }
+export interface ListNodeDrawing {
+  boxTarget: Circle;
+  numberTarget: Text;
+  pointerTarget: Path;
+  arrowTarget: Marker;
+  x: number;
+  y: number;
+}
+
 interface SVGData {
   pointerTarget: Path;
   boxTarget: Circle;
@@ -75,24 +84,33 @@ export default class GraphicalLinkedListNode {
     return headPointer;
   }
 
-  public static from(input: number) {
+  /** A hidden node with its circle, label, outgoing path, and arrowhead marker. */
+  public static drawing(label: number | string): ListNodeDrawing {
     const canvas = SVG(getCanvasTarget().canvas) as Svg;
-    const newPointer = canvas
-      .path()
-      .attr(pathAttributes)
-      .plot(getPointerPath(0, topOffset, nodePathWidth, topOffset));
-    const nodeShape = canvas.circle().attr(shapeAttributes);
-    const nodeValue = canvas
-      .text(String(input))
+    const arrowTarget = canvas
+      .marker(markerLength, markerLength, (add: Marker) => {
+        add.path(pathD);
+      })
+      .attr({ markerUnits: 'userSpaceOnUse', fill: canvasTheme.ink });
+    const pointerTarget = canvas.path().attr(pathAttributes);
+    pointerTarget.marker('end', arrowTarget);
+    const boxTarget = canvas.circle().attr(shapeAttributes);
+    const numberTarget = canvas
+      .text(String(label))
       .attr(textAttributes)
-      .attr('font-size', listNodeFontSize(input));
-    newPointer.marker('end', markerLength, markerLength, addMarker);
+      .attr('font-size', listNodeFontSize(label));
+    return { boxTarget, numberTarget, pointerTarget, arrowTarget, x: 0, y: 0 };
+  }
+
+  public static from(input: number) {
+    const { boxTarget, numberTarget, pointerTarget } = GraphicalLinkedListNode.drawing(input);
+    pointerTarget.plot(getPointerPath(0, topOffset, nodePathWidth, topOffset));
     return new GraphicalLinkedListNode({
       value: input,
       svgData: {
-        numberTarget: nodeValue,
-        boxTarget: nodeShape,
-        pointerTarget: newPointer,
+        numberTarget,
+        boxTarget,
+        pointerTarget,
       },
     });
   }

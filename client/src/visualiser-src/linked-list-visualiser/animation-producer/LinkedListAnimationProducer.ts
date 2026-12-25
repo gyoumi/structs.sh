@@ -3,8 +3,10 @@ import { topOffset, nodePathWidth, insertedNodeTopOffset, CURRENT, PREV } from '
 import { actualNodeDiameter, nodeDiameter } from '../../common/constants';
 import AnimationProducer, { DrawingBounds } from '../../common/AnimationProducer';
 import { getCanvasTarget } from '../../common/canvasTarget';
-import GraphicalLinkedListNode from '../data-structure/GraphicalLinkedListNode';
-import { getPointerPath, Style } from '../util/util';
+import GraphicalLinkedListNode, {
+  type ListNodeDrawing,
+} from '../data-structure/GraphicalLinkedListNode';
+import { cubicPath, type CubicCurve, getPointerPath, type Point, Style } from '../util/util';
 import { canvasTheme } from '../../common/canvasTheme';
 
 /** Where a node created at `index` of a list that is `length` long once it holds the node first appears. */
@@ -177,6 +179,41 @@ export default class LinkedListAnimationProducer extends AnimationProducer {
         .animate()
         .plot(getPointerPath(node.x, node.y, node.next!.x, node.next!.y) as any)
     );
+  }
+
+  public createNodeAtSpot(node: ListNodeDrawing, { x, y }: Point): void {
+    node.boxTarget.cx(x).cy(y);
+    node.numberTarget.cx(x).cy(y);
+    node.x = x;
+    node.y = y;
+    this.addSequenceAnimation(node.boxTarget.animate().attr({ opacity: 1 }));
+    this.addSequenceAnimation(node.numberTarget.animate().attr({ opacity: 1 }));
+  }
+
+  public moveNodeTo(node: ListNodeDrawing, { x, y }: Point): void {
+    node.x = x;
+    node.y = y;
+    this.addSequenceAnimation(node.boxTarget.animate().cx(x).cy(y));
+    this.addSequenceAnimation(node.numberTarget.animate().cx(x).cy(y));
+  }
+
+  public freeNodeDrawing(node: ListNodeDrawing): void {
+    this.addSequenceAnimation(node.boxTarget.animate().attr({ opacity: 0 }));
+    this.addSequenceAnimation(node.numberTarget.animate().attr({ opacity: 0 }));
+    this.addSequenceAnimation(node.pointerTarget.animate().attr({ opacity: 0 }));
+  }
+
+  public showArrow(path: Path, curve: CubicCurve): void {
+    path.plot(cubicPath(curve));
+    this.addSequenceAnimation(path.animate().attr({ opacity: 1 }));
+  }
+
+  public moveArrow(path: Path, curve: CubicCurve): void {
+    this.addSequenceAnimation(path.animate().plot(cubicPath(curve) as any));
+  }
+
+  public hideArrow(path: Path): void {
+    this.addSequenceAnimation(path.animate().attr({ opacity: 0 }));
   }
 
   private showPointer(node: GraphicalLinkedListNode, style: Style = Style.STRAIGHT) {

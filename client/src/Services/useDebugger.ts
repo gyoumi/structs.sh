@@ -13,10 +13,8 @@ import {
 import { useQueue } from './useQueue';
 
 const addToTimeline = (state: ProgramState) => {
-  const { parser, userAnnotation } = useGlobalStore.getState().visualizer;
-  useFrontendStateStore
-    .getState()
-    .pushOrReplaceLatestStep(state, parser.parseState(state, userAnnotation));
+  const { userAnnotation } = useGlobalStore.getState().visualizer;
+  useFrontendStateStore.getState().pushStep(state, userAnnotation);
 };
 
 export const useDebugger = () => {

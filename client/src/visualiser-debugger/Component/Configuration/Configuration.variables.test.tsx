@@ -2,6 +2,7 @@
 import '@/test/setup';
 import { describe, expect, it } from 'vitest';
 import { useGlobalStore } from '@/visualiser-debugger/Store/globalStateStore';
+import type { DrawnLists } from '../Visualizer/Lists/drawLists';
 import type { DrawnTrees } from '../Visualizer/Trees/drawTrees';
 import {
   loadProgram,
@@ -10,7 +11,7 @@ import {
   roleOf,
   setUpPanelEnvironment,
 } from './__tests__/panel';
-import { STATE, TREE_NODE } from './__tests__/rolesProgram';
+import { LIST_NODE, STATE, TREE_NODE } from './__tests__/rolesProgram';
 
 // The Configure panel's Stack Variable section (docs/structs-compiler.md,
 // section 11): a pointer variable's role reads "Binary Tree Node" when it
@@ -32,16 +33,15 @@ const roles = (labels: string[]) => labels.map((label) => `${label}: ${roleOf(la
 const namesNow = () => {
   const { parser, userAnnotation } = useGlobalStore.getState().visualizer;
   const graph = parser.parseState(STATE, userAnnotation) as
-    | (ReturnType<typeof parser.parseState> & {
-        trees?: DrawnTrees;
-        pointers?: { label: string }[];
-      })
+    | { trees?: DrawnTrees; lists?: DrawnLists }
     | undefined;
   return {
     tree: (graph?.trees?.names ?? []).map(
       ({ key, names }) => `${key}: ${names.join(' ') || '(no names)'}`
     ),
-    list: (graph?.pointers ?? []).map(({ label }) => label),
+    list: (graph?.lists?.names ?? []).map(
+      ({ key, names }) => `${key}: ${names.join(' ') || '(no names)'}`
+    ),
   };
 };
 
@@ -100,8 +100,8 @@ describe('names drawn on tree nodes', () => {
     await renderPanel();
     expect(
       namesNow(),
-      `${AT_STATE}: parsing the step with the store’s annotation. Tree t and Node *root are named on the tree node ${TREE_NODE} (t first, as in the step’s variables); l is a list pointer label`
-    ).toEqual({ tree: [`${TREE_NODE}: t root`], list: ['l'] });
+      `${AT_STATE}: parsing the step with the store’s annotation. Tree t and Node *root are named on the tree node ${TREE_NODE} (t first, as in the step’s variables); l is named on the list node ${LIST_NODE}`
+    ).toEqual({ tree: [`${TREE_NODE}: t root`], list: [`${LIST_NODE}: l`] });
   });
 
   it('a variable picked as Not Visualized has no name', async () => {

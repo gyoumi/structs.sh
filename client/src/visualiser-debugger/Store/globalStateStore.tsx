@@ -9,6 +9,7 @@ import { defaultAnnotation } from '../Component/Configuration/structRoles';
 import { DataStructureAnnotation, StackAnnotation, UserAnnotation } from '../Types/annotationType';
 import { ProgramState, INITIAL_PROGRAM_STATE } from '../Types/programState';
 import { VisualizerType } from '../Types/visualizerType';
+import { useFrontendStateStore } from './frontendStateStore';
 
 export type UiState = {
   visualizerDimension: {
@@ -55,10 +56,6 @@ export const DEFAULT_GLOBAL_STORE: GlobalStateStore = {
   consoleChunks: [],
 };
 
-export const NODE_SIZE = 30;
-export const EDGE_WIDTH = 6;
-export const NODE_MIN_DISTANCE = 75;
-
 type GlobalStoreActions = {
   setVisualizerType: (type: VisualizerType) => void;
   updateDimensions: (width: number, height: number) => void;
@@ -77,7 +74,7 @@ type GlobalStoreActions = {
 
 export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalStoreActions>> =
   create<GlobalStateStore & GlobalStoreActions>()(
-    devtools((set) => ({
+    devtools((set, get) => ({
       ...DEFAULT_GLOBAL_STORE,
       setVisualizerType: (type: VisualizerType) => {
         set(
@@ -122,6 +119,7 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
           false,
           'updateUserAnnotation'
         );
+        useFrontendStateStore.getState().setAnnotation(get().visualizer.userAnnotation);
       },
       updateStackAnnotation: (stackAnnotation) => {
         set(
@@ -140,6 +138,7 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
           false,
           'updateStackAnnotation'
         );
+        useFrontendStateStore.getState().setAnnotation(get().visualizer.userAnnotation);
       },
       updateTypeAnnotation: (typeAnnotation) => {
         set(
@@ -158,6 +157,7 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
           false,
           'updateTypeAnnotation'
         );
+        useFrontendStateStore.getState().setAnnotation(get().visualizer.userAnnotation);
       },
       removeTypeAnnotation: (typeName) => {
         set(
@@ -174,6 +174,7 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
           false,
           'removeTypeAnnotation'
         );
+        useFrontendStateStore.getState().setAnnotation(get().visualizer.userAnnotation);
       },
       addTypeDeclaration: (type: TypeDeclaration) => {
         const annotation = defaultAnnotation(type);
@@ -200,6 +201,9 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
           false,
           'addTypeDeclaration'
         );
+        if (annotation !== null) {
+          useFrontendStateStore.getState().setAnnotation(get().visualizer.userAnnotation);
+        }
       },
       setLatestProgramState: (programState: ProgramState) => {
         set({ latestProgramState: programState }, false, 'setLatestProgramState');
@@ -230,6 +234,7 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
           false,
           'clearUserAnnotation'
         );
+        useFrontendStateStore.getState().setAnnotation(get().visualizer.userAnnotation);
       },
       appendConsoleChunks: (chunk: string | string[]) => {
         if (Array.isArray(chunk)) {

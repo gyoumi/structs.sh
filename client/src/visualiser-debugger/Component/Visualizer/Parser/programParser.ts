@@ -1,17 +1,23 @@
 import { UserAnnotation } from '../../../Types/annotationType';
-import { FrontendState, INITIAL_GRAPH } from '../../../Types/frontendType';
+import { FrontendState } from '../../../Types/frontendType';
 import { ProgramState } from '../../../Types/programState';
+import { drawLists, type PlacesBefore } from '../Lists/drawLists';
 import { drawTrees } from '../Trees/drawTrees';
-import { LinkedListParser } from './linkedListParser';
 import { Parser } from './parser';
 
 /** A program's linked lists, with its trees beside them. */
 export class ProgramParser implements Parser {
-  private readonly lists = new LinkedListParser();
-
-  parseState(programState: ProgramState, annotation: UserAnnotation): FrontendState | undefined {
-    const lists = this.lists.parseState(programState, annotation);
+  parseState(
+    programState: ProgramState,
+    annotation: UserAnnotation,
+    previousLists?: PlacesBefore
+  ): FrontendState | undefined {
     const trees = drawTrees(programState, annotation);
-    return trees === undefined ? lists : { ...(lists ?? INITIAL_GRAPH), trees };
+    const lists = drawLists(programState, annotation, previousLists);
+    if (trees === undefined && lists === undefined) return undefined;
+    return {
+      ...(trees !== undefined ? { trees } : {}),
+      ...(lists !== undefined ? { lists } : {}),
+    };
   }
 }

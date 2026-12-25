@@ -3,21 +3,20 @@ import { CLANG_TIMEOUT, record } from '@/Services/debugger/wasm/__tests__/record
 import { toProgramState } from '@/Services/debugger/formatRecording';
 import type { ProgramState } from '../../../Types/programState';
 import { VisualizerType } from '../../../Types/visualizerType';
-import { drawTrees } from '../Trees/drawTrees';
+import { drawLists, type DrawnLists } from '../Lists/drawLists';
+import { drawTrees, type DrawnTrees } from '../Trees/drawTrees';
 import { defaultAnnotations, e2eProgram, recorded } from '../Trees/__tests__/treesTestKit';
 import { parserFactory } from './parserFactory';
 import STATES from '../__tests__/recordedStates.json';
 
-// A parse gives the trees as `trees`, beside the list's graph, and the list is
-// drawn exactly where it was before trees were drawn (docs/structs-compiler.md,
-// section 11). The expected list places below are what the parser drew for
-// these steps before step 4c. ../__tests__/recordedStates.json holds the steps,
-// for the jsdom tests that can't record; the last test here checks it still
-// matches a fresh recording.
+// ProgramParser returns { trees, lists } using drawTrees and drawLists
+// (docs/structs-compiler.md, sections 11 & 18). ../__tests__/recordedStates.json
+// holds the steps for jsdom tests that can't record; the last test checks it
+// still matches a fresh recording.
 
-type Graph = NonNullable<ReturnType<ReturnType<typeof parserFactory>['parseState']>> & {
-  pointers?: { label: string; attachedUid: string }[];
-  trees?: ReturnType<typeof drawTrees>;
+type Graph = {
+  trees?: DrawnTrees;
+  lists?: DrawnLists;
 };
 
 const states = STATES as unknown as Record<string, ProgramState>;
@@ -33,33 +32,35 @@ const parse = async (program: string, line: number) => {
   return { graph, state, annotation };
 };
 
-const listOf = (graph: Graph) => ({
-  nodes: graph.nodes.map(({ label, x, y }) => `${label}@${x},${y}`),
-  edges: graph.edges.map(({ fromNodeUid, toNodeUid }) => {
-    const label = (uid: string) => graph.nodes.find((node) => node.uid === uid)?.label;
-    return `${label(fromNodeUid)}->${label(toNodeUid)}`;
-  }),
-  pointers: (graph.pointers ?? []).map(({ label, attachedUid }) => {
-    const node = graph.nodes.find(({ uid }) => uid === attachedUid);
-    return `${label} at ${node?.label ?? attachedUid}`;
-  }),
-});
+const listOf = (lists: DrawnLists | undefined) => {
+  if (!lists) return undefined;
+  const label = (key: string) => lists.nodes.find((node) => node.key === key)?.label;
+  return {
+    nodes: lists.nodes.map(({ label: text, x, y }) => `${text}@${x},${y}`),
+    arrows: lists.arrows.map(({ from, to }) => `${label(from)}->${label(to)}`),
+    names: lists.names.map(({ key, names }) => `${label(key) ?? key}: ${names.join(' ')}`),
+  };
+};
 
-const LIST_BEFORE_TREES = {
-  nodes: ['1@200,50', '2@400,50', '3@600,50'],
-  edges: ['1->2', '2->3'],
-  pointers: ['list at 1'],
+const EXPECTED_LIST = {
+  nodes: ['1@100,25', '2@202,25', '3@304,25'],
+  arrows: ['1->2', '2->3'],
+  names: ['1: list'],
 };
 
 describe('a program with a tree and a list', () => {
   it(
-    'tree_and_list.c line 41: the list where it was, and the trees beside it',
+    'tree_and_list.c line 41: draws the list with drawLists and the tree with drawTrees',
     async () => {
       const { graph, state, annotation } = await parse('tree_and_list.c', 41);
       expect(
-        listOf(graph),
-        'e2e/programs/tree_and_list.c line 41, the tree 20 (10, 30) and the list 1 -> 2 -> 3, each struct’s default role: the list’s nodes as label@x,y, its edges and pointer labels, as before trees were drawn'
-      ).toEqual(LIST_BEFORE_TREES);
+        graph.lists,
+        'e2e/programs/tree_and_list.c line 41: the parse’s `lists` is drawLists for the same step and annotation'
+      ).toEqual(drawLists(state, annotation));
+      expect(
+        listOf(graph.lists),
+        'e2e/programs/tree_and_list.c line 41, the list 1 -> 2 -> 3: nodes as label@x,y, arrows, and pointer names'
+      ).toEqual(EXPECTED_LIST);
       expect(
         graph.trees,
         'e2e/programs/tree_and_list.c line 41: the parse’s `trees` is drawTrees for the same step and annotation'
@@ -77,8 +78,8 @@ describe('a program with a tree and a list', () => {
     async () => {
       const { graph } = await parse('tree_and_list.c', 37);
       expect(
-        [graph.nodes.length, graph.trees?.nodes.map(({ label }) => label).join(' ')],
-        'e2e/programs/tree_and_list.c line 37, the tree built and no list node: list nodes drawn, and the labels in `trees`'
+        [graph.lists?.nodes.length, graph.trees?.nodes.map(({ label }) => label).join(' ')],
+        'e2e/programs/tree_and_list.c line 37, the tree built and no list node: empty `lists.nodes`, and the labels in `trees`'
       ).toEqual([0, '10 20 30']);
     },
     CLANG_TIMEOUT
@@ -87,13 +88,17 @@ describe('a program with a tree and a list', () => {
 
 describe('a program with only a list', () => {
   it(
-    'linked_list.c line 20: the same graph as before, and no trees',
+    'linked_list.c line 20: draws the list with drawLists, and no trees',
     async () => {
-      const { graph } = await parse('linked_list.c', 20);
+      const { graph, state, annotation } = await parse('linked_list.c', 20);
       expect(
-        listOf(graph),
-        'e2e/programs/linked_list.c line 20, the list 1 -> 2 -> 3: the list’s nodes as label@x,y, its edges and pointer labels, as before trees were drawn'
-      ).toEqual(LIST_BEFORE_TREES);
+        graph.lists,
+        'e2e/programs/linked_list.c line 20: `lists` matches drawLists for the same step and annotation'
+      ).toEqual(drawLists(state, annotation));
+      expect(
+        listOf(graph.lists),
+        'e2e/programs/linked_list.c line 20, the list 1 -> 2 -> 3: nodes, arrows, and pointer names'
+      ).toEqual(EXPECTED_LIST);
       expect(
         graph.trees,
         'e2e/programs/linked_list.c line 20: `trees`, with no struct drawn as a tree'
@@ -125,9 +130,9 @@ int main(void) {
         defaultAnnotations(recording.types)
       ) as Graph;
       expect(
-        listOf(graph).pointers,
-        '`List l` (typedef struct node *List) pointing at a list node on the last line: a variable counts as a pointer by its value being an address, so l is named as `struct node *l` would be'
-      ).toEqual(['l at 4']);
+        listOf(graph.lists)?.names,
+        '`List l` (typedef struct node *List) pointing at a list node on the last line: a variable counts as a pointer by its value being an address, so l is named on node 4'
+      ).toEqual(['4: l']);
     },
     CLANG_TIMEOUT
   );
