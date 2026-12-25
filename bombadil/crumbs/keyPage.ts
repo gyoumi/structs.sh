@@ -17,7 +17,7 @@ import { boxOf, gameButton, readGame, seenText, slotButtons } from './swapPage.t
 const ABOUT = 'header button[aria-label="About Structs CRUMBS"]';
 const TOGGLE = 'header button[aria-label="Dark mode"]';
 const HOME = `header a[aria-label="${LABELS.home}"]`;
-const DRAWINGS = 'main [aria-roledescription="drawing"]';
+export const DRAWINGS = 'main [aria-roledescription="drawing"]';
 const TOOLBAR = 'main [role="toolbar"][aria-label="Playback"]';
 const SPEED = 'main [aria-label="Speed"]';
 const HELP_SUMMARY = 'Keyboard controls';

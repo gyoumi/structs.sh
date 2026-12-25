@@ -219,6 +219,10 @@ jobs:
             what: the playback toolbar, the slider and Speed by keyboard
             # Every button and the slider from every place, on both kinds of stages, and every key on Speed need several games in one run.
             time_limit: 90s
+          - spec: crumbs-drawing-keys
+            what: keys on a drawing
+            # Every camera key on both kinds of stages, before, during and after a run, needs several games in one run.
+            time_limit: 90s
     env:
       TIME_LIMIT: ${{ inputs.time_limit || matrix.time_limit || '60s' }}
     steps:
