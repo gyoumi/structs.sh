@@ -11,8 +11,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Playwright's --shard splits the suite across five runners. The e2e job
-  # below is the one check branch rules require.
+  # --shard splits the suite across five runners, round-robin, through
+  # e2e/support/balanced-shard-reporter.ts. The e2e job below is the one
+  # check branch rules require.
   e2e-shard:
     name: e2e (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
