@@ -1529,11 +1529,14 @@ arrow. Nodes joined by arrows, in either direction, are one list.
   program has. Only a longer chain can take the row, as when several deleted nodes that still point at
   each other aren't freed.
 - **A circle's row** starts with whichever of its nodes was first at the step before, by row and then from the left, so a
-  list stays where it is as it closes, and as nodes are inserted and deleted. If none was drawn, it's as today
-  ([section 13](#13-recordings-of-what-the-debugger-draws-step-5a)).
-- **Lists go down the page in the order they were in** at the step before, by the first node of each that was
-  drawn then, by row and then from the left. New ones go last, by the lowest address in each. So a list stays on top when a node is
-  made in a freed place, and when its last node is cut off.
+  list stays where it is as it closes and as nodes are inserted. A deleted node that still points into the circle leads into its
+  row, so the row moves a column right until the node is freed. A circle that grows from one node keeps that node
+  first. If none was drawn, it's as today ([section 13](#13-recordings-of-what-the-debugger-draws-step-5a)).
+- **Lists go down the page in the order they were in** at the step before. A list was on the row most of its
+  nodes were on, or the higher one if two rows had as many, and lists from the same row go from the left. New ones go
+  last, by the lowest address in each. So a list stays on top when a node is made in a freed place and when its last
+  node is cut off, and when one node moves to another list, only that
+  node changes rows.
 
 **Places**, in the list page's units, which are half the debugger's:
 
@@ -1546,7 +1549,7 @@ arrow. Nodes joined by arrows, in either direction, are one list.
 | Above a list's straight row | At least 63 in place of that 26: room for an arrow back. An arrow whose control point is `H` above its row takes `63 + (H − 105) / 2`, and moves the first list down by what that is over 63 |
 
 So rows of one list are 145 apart, and lists 182, unless a node has three names. A list keeps its
-places when it becomes circular, up to 9 nodes in the circle.
+places when its last node points back along its straight row, up to 9 nodes in the circle.
 
 **Arrows.** A node is a circle of radius 26 and an arrow ends 33.5 from the centre, the middle of an arrowhead whose
 tip touches the circle, as on the list page. Angles are measured at the node an arrow points at, from its centre: 180°

@@ -44,6 +44,25 @@ const firstPlace = (keys: string[], nodes: Nodes): Spot | null =>
     .map((key) => nodes.get(key)!.before)
     .reduce((first, place) => (comparePlaces(place, first) < 0 ? place : first));
 
+/**
+ * The leftmost place on the row most of a list's nodes were on, the higher one if two had as many.
+ * So a list stays put when a node from another one joins it.
+ */
+const mainPlace = (keys: string[], nodes: Nodes): Spot | null => {
+  const rows = new Map<number, { count: number; first: Spot }>();
+  keys.forEach((key) => {
+    const { before } = nodes.get(key)!;
+    if (before === null) return;
+    const row = rows.get(before.y) ?? { count: 0, first: before };
+    const first = before.x < row.first.x ? before : row.first;
+    rows.set(before.y, { count: row.count + 1, first });
+  });
+  const [main] = [...rows.values()].sort(
+    (a, b) => b.count - a.count || comparePlaces(a.first, b.first)
+  );
+  return main?.first ?? null;
+};
+
 /** Where a circle's row starts when none of it was drawn at the step before. */
 const startByAddress = (circle: string[], nodes: Nodes): number => {
   const addresses = circle.map((key) => nodes.get(key)!.address);
@@ -188,7 +207,7 @@ export const findListRows = (nodes: ReadonlyMap<string, ListNode>): List[] => {
       const circle =
         outline.circle.length === 0 ? null : { first: outline.circle[0], last: outline.end };
       return {
-        place: firstPlace([...distance.keys()], nodes),
+        place: mainPlace([...distance.keys()], nodes),
         list: {
           rows: splitIntoRows(outline.end, ordered),
           columns: new Map([...distance].map(([key, steps]) => [key, furthest - steps])),
