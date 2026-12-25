@@ -13,8 +13,8 @@
 // holds across all of it. The slots, Run and Skip by keyboard are
 // crumbs-keys.ts's (3a.7a), the toolbar, slider and Speed by keyboard
 // crumbs-toolbar-keys.ts's (3a.7b), keys on a drawing
-// crumbs-drawing-keys.ts's (3a.7c); the rest of the keyboard (3a.7d) and the
-// phone (3a.8) are not covered here.
+// crumbs-drawing-keys.ts's (3a.7c), the header and Share by keyboard
+// crumbs-header-keys.ts's (3a.7d); the phone (3a.8) is not covered here.
 //
 //   node bombadil/run.mjs --crumbs-api --spec bombadil/specs/crumbs-header.ts \
 //     --path /crumbs --allow-path /crumbs --allow-path /

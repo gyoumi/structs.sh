@@ -71,8 +71,11 @@ const boxWords = (box: Shape['box']): string => `[${box.map((n) => Math.round(n 
 const REFIT_ZOOM = 0.01;
 /** How well every shape must follow the new fit (px). */
 const REFIT_SLACK = 0.3;
-/** The outer box of some shapes. */
-function outerOf(shapes: readonly Shape[]): { left: number; top: number; width: number; height: number } {
+/** Whether a shape takes up room: the arrow heads in the drawing's defs have an empty box at the window's corner, which no zoom moves. */
+const hasRoom = ({ box }: Shape): boolean => box[2] > 0 || box[3] > 0;
+/** The outer box of the shapes that take up room. */
+function outerOf(all: readonly Shape[]): { left: number; top: number; width: number; height: number } {
+  const shapes = all.filter(hasRoom);
   const left = Math.min(...shapes.map(({ box }) => box[0]));
   const top = Math.min(...shapes.map(({ box }) => box[1]));
   const right = Math.max(...shapes.map(({ box }) => box[0] + box[2]));
@@ -88,6 +91,7 @@ function refitted(before: readonly Shape[], after: readonly Shape[]): readonly S
   const reach = Math.abs(zoom - 1) * (a.width + a.height) + REFIT_SLACK;
   if (Math.abs(zoom - 1) > REFIT_ZOOM || Math.abs(b.left - a.left) > reach || Math.abs(b.top - a.top) > reach) return before;
   const moved = before.map((shape): Shape => {
+    if (!hasRoom(shape)) return shape;
     const [x, y, width, height] = shape.box;
     return { ...shape, box: [b.left + (x - a.left) * zoom, b.top + (y - a.top) * zoom, width * zoom, height * zoom] };
   });

@@ -14,7 +14,7 @@
 // help is as the keys left it. Keys inside the playback toolbar, the slider
 // and Speed are 3a.7b's (crumbs-toolbar-keys.ts), keys on a drawing 3a.7c's
 // (crumbs-drawing-keys.ts), and Enter or Space on the header and Share
-// 3a.7d's; Shift+Tab is not
+// 3a.7d's (crumbs-header-keys.ts); Shift+Tab is not
 // covered (Bombadil's PressKey has no modifiers), nor the phone (3a.8).
 //
 //   node bombadil/run.mjs --crumbs-api --spec bombadil/specs/crumbs-keys.ts \

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { deepFreeze, expectCall, expectSame, show } from './crumbsTestKit.mjs';
 
-const { QUIET, shareTransition } = await import('./shareWatch.ts');
+const { QUIET, shareShows, shareTransition } = await import('./shareWatch.ts');
 
 const watch = (status, asked) => ({ status, asked });
 const ARRIVED = { type: 'arrived' };
@@ -79,4 +79,16 @@ describe('shareTransition: a game\'s Shares', () => {
     walk([shared('copies'), shared('refuses'), PLACED, ARRIVED]);
     assert.equal(JSON.stringify(QUIET), before, 'QUIET is the same as before');
   });
+});
+
+describe('shareShows: whether one more Share would show', () => {
+  const HIDDEN = [['failed', 'missing'], ['quiet', null], ['copied', null], ['failed', null]];
+  for (const status of ['quiet', 'copied', 'failed']) {
+    for (const mode of ['copies', 'refuses', 'missing', null]) {
+      const shows = !HIDDEN.some(([note, stand]) => note === status && stand === mode);
+      it(`the note ${status}, the stand-in ${mode ?? 'not placed'}: ${shows ? 'shows' : 'does not show'}`, () => {
+        for (const asked of [0, 2]) assert.equal(shareShows(deepFreeze(watch(status, asked)), mode), shows, `${asked} asked`);
+      });
+    }
+  }
 });

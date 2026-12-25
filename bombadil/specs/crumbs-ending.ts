@@ -12,7 +12,7 @@
 // check of 3a.3 but the Speed menu's still holds. The playback toolbar is
 // 3a.5's, the theme and About 3a.6's, the keyboard 3a.7a's (crumbs-keys.ts),
 // 3a.7b's (crumbs-toolbar-keys.ts), 3a.7c's (crumbs-drawing-keys.ts) and
-// 3a.7d's, the phone 3a.8's.
+// 3a.7d's (crumbs-header-keys.ts), the phone 3a.8's.
 //
 //   node bombadil/run.mjs --crumbs-api --spec bombadil/specs/crumbs-ending.ts \
 //     --path /crumbs --allow-path /crumbs --allow-path /

@@ -7,10 +7,11 @@
 // arrival) the score card's last words are right once over (endMatches), and
 // the streak badge in a game (streakMatches); within 1s of each Share click,
 // stand-in or arrival, the share note and the texts the stand-in was given
-// are (shareWorks). The generator waits while a check is open, so a page that
-// never matches fails rather than being moved on from.
+// are (shareWorks, shareRules.ts). The generator waits while a check is
+// open, so a page that never matches fails rather than being moved on from.
 import { endCell } from './endExtractor.ts';
 import { runPropertiesOf, settlesWithinOf } from './runRules.ts';
+import { sharePropertiesOf } from './shareRules.ts';
 
 const model = () => endCell.current;
 const rules = runPropertiesOf(model);
@@ -37,5 +38,4 @@ export const endMatches = settlesWithin(2, (m) => m.move, (m) => m.endDifference
  */
 export const streakMatches = settlesWithin(2, (m) => m.move, (m) => m.streakDifference !== null);
 
-/** Within 1s of each Share click, stand-in or arrival, the share note is right, and the stand-in holds exactly the texts Share was asked to copy. */
-export const shareWorks = settlesWithin(1, (m) => m.shareMove, (m) => m.shareDifference !== null);
+export const shareWorks = sharePropertiesOf(model).shareWorks;

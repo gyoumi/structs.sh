@@ -90,6 +90,12 @@ describe('lookDifference: a stage fitted anew (B56)', () => {
   it('so is one of two stages', () => {
     expectNull([...nodes('light'), ...nodes('light', 1, { stage: 1 })], [...nodes('dark'), ...nodes('dark', 1.006, { stage: 1 })], 'light', 'dark', 'the fit of the second', 'refit');
   });
+  it('the arrow heads in the defs, empty at the corner of the window, do not hide the zoom (B59)', () => {
+    const head = (theme) => shape(0, 'path', '', INK[theme], NONE, 1, [0, 0, 0, 0]);
+    for (const zoom of [1.0073, 1.0057, 1.004]) expectNull([head('light'), ...nodes('light')], [head('dark'), ...nodes('dark', zoom)], 'light', 'dark', `zoom ${zoom} with an arrow head`, 'refit');
+    expectDiff([head('light'), ...nodes('light')], [head('dark'), ...nodes('dark', 1.02)], 'light', 'dark', 'zoomed by 2% with an arrow head', 'refit');
+    expectDiff([head('light'), ...nodes('light')], [head('dark'), ...nodes('dark', 1.0073)], 'light', 'dark', 'zoomed with no allowance', null);
+  });
   it('a zoom by 2% is not', () => expectDiff(nodes('light'), nodes('dark', 1.02), 'light', 'dark', 'zoomed by 2%', 'refit'));
   it('nor one shape 1.5px off, zoomed or not', () => {
     for (const zoom of [1, 1.006]) for (const lone of [0, 1, 2, 3]) expectDiff(nodes('light'), nodes('dark', zoom, { lone }), 'light', 'dark', `shape ${lone} off at zoom ${zoom}`, 'refit');

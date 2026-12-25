@@ -12,7 +12,8 @@
 // spec (3a.7a) for the focus and the help, and within 1s the toolbar shows
 // its one Tab stop, focus and tooltip, and the Speed menu its speed, list,
 // lit speed and choice. Keys on a drawing are 3a.7c's, Enter or Space on Go
-// back, the home link, About, the theme and Share 3a.7d's; Shift+Tab and keys with
+// back, the home link, About, the theme and Share 3a.7d's
+// (crumbs-header-keys.ts); Shift+Tab and keys with
 // modifiers are not covered (Bombadil's PressKey has none), nor two digits in
 // quick succession in the Speed menu, the phone (3a.8) or index drift (3c).
 //
