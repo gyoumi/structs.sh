@@ -1,103 +1,48 @@
 # Visualiser rewrite roadmap
 
-The hash table, and the heap after it, run their algorithms in Rust. The
-browser calls `crumbs.wasm`'s `step_log` export, gets back the steps the
-algorithm took, and a TypeScript step player turns each step into motion made
-from the shared drawing parts. The four older visualisers (linked lists, BSTs,
-AVL trees and sorting) still run their algorithms in TypeScript, mixed in with
-the drawing code.
-
-This rewrite moves those four onto the same path, so every visualiser works
-the same way. It is a one-to-one copy: the Rust engine does everything the
-TypeScript one does, step for step, quirks included, and nothing is cut,
-merged or improved on the way. Fixes and improvements come after the goal.
-
-Today Structs CRUMBS keeps a second copy of most of these algorithms in Rust
-to score tries, and Vitest "parity" tests check that the two copies agree.
-The rewrite leaves that scoring code alone. When it's done, the visualisers
-and the crumbs page draw from the new Rust engine and the TypeScript
-algorithms are deleted. Folding the crumb templates onto the new engine, so
-each algorithm exists once, is a follow-up.
-
-None of the decisions below are final. Change this document when they change.
+The goal is to run the same C that students read while preserving each
+existing page's behaviour. This document owns the recordings, compatibility
+rules and migration order. See [Adding algorithms](adding-algorithms.md)
+for the contributor workflow and the
+[Structs compiler plan](https://github.com/gyoumi/structs.sh/blob/structs-compiler/docs/structs-compiler.md)
+for the compiler and debugger implementation.
 
 ## Where things stand
 
-The Rust side is less finished than it looks. `game-server/crumbs` has
-algorithms for the crumb templates only, and their step logs are made for
-scoring (a count of comparisons or rotations), not for drawing:
-
-| Visualiser | Operations today (TypeScript) | Already in Rust |
-|---|---|---|
-| Sorting | bubble, insertion, selection, merge, quick; add and remove values | bubble (`bubble.rs`), insertion and merge (`insertion_beats_merge.rs`), quick (`quicksort.rs`). No selection sort |
-| Linked list | append, prepend, insert at index, delete at index, search, the hidden `runOperations` | insert and delete at index (`linked_list_index_drift.rs`). No append, prepend or search |
-| BST | insert, delete, rotate left, rotate right, three traversals, the hidden `insertAll` | insert only (`tree.rs`) |
-| AVL tree | insert, delete, three traversals, the hidden `insertAll` | insert with rotations (`tree.rs`, `avl_rotations.rs`). No delete or traversals |
-
-The crumbs page also draws with the TypeScript visualisers: it calls
-`evaluateCrumb` in wasm for the score, then plays the TypeScript run.
+- **On `dev`** the specification and recordings (0a–0g) are complete.
+  Sorting, linked lists, BSTs and AVL trees still use TypeScript. The
+  hash table and heap use Rust step logs through `crumbs.wasm`.
+- **On `structs-compiler`** the BST page runs `bst.c` and the debugger
+  draws binary trees. Linked lists are next. We will assess the remaining
+  topics separately as we learn what the compiler can express.
+- **Paused.** The BST decision on 23 December 2026 supersedes the Rust
+  BST port. Set aside the [other proposed Rust ports and engine switch](https://github.com/gyoumi/structs.sh/blob/318abbbc3ee1e7d415fa276bc377d850a4aca0db/docs/visualiser-rewrite.md#checkpoints)
+  while we evaluate compiled C.
+  Neither the shared Rust crate nor graph traversals block the list work.
 
 ## What gets deleted, and what stays
 
-The goal deletes the TypeScript **algorithms**: the code in
-`GraphicalBST`, `GraphicalAVL`, `GraphicalLinkedList`, `bstInsert.ts`,
-`avlInsert.ts`, `avlRotate.ts`, `linkedListRun.ts`,
-`sorting-visualiser/algorithms/` and the like that decides what happens next.
-It also deletes the engine switch added below. The Vitest `*.parity.test.ts`
-files that compare the TypeScript visualisers with the crumb templates are
-rewritten to compare the new engine with them instead, and
-`visualiser-parity.spec.ts` keeps checking the page against the recordings.
-
-The **drawing parts** stay: `GraphicalBSTNode`, `GraphicalSortsElement`,
-`GraphicalLinkedListNode`, the animation producers and their motions, and the
-page. `.claude/rules/visualisers.md` requires every visualiser to be built
-from them, and the hash table and heap already are. The rewrite changes what
-calls those motions (a step player reading a Rust step log, as the hash table
-does), not what the user sees.
+Replace the algorithm for one topic at a time. Keep the shared SVG.js
+drawing parts, animation producers, controls, theme and share links.
+Remove the old production implementation once the new one passes the
+same tests. A test-only reference can stay while it catches differences
+the recordings miss. Keep CRUMBS scoring unchanged during the ports.
 
 ## Branches
 
-- The spec (before checkpoint 1) goes straight into `dev`, one PR per step.
-  Those PRs only add tests that pass on today's visualisers, so they protect
-  `dev` from the day they land.
-- From checkpoint 1, `visualiser-rewrite` is the parent branch, created from
-  `dev`. Every rewrite PR targets it.
-- Merge `dev` into `visualiser-rewrite` regularly. The heap and hash table v2
-  also add to `step_log_wire.rs` and `Services/crumbs/crumbs.ts`, so the
-  merges keep those conflicts small.
-- `visualiser-rewrite` merges into `dev` at the goal. Until then users get the
-  TypeScript visualisers. Pushes to it don't deploy.
-- Changes to the public API of the `crumbs` crate need a matching PR in
-  snitch, which pins the crate by git rev.
+The spec landed in `dev`. Compiler changes target `structs-compiler`.
+Bring `dev` into that branch to keep tests current. Keep compiler changes
+out of the [upstream release](move-to-upstream.md) and carry the branch
+upstream with work in progress. The [fork staging site](staging.md)
+follows `dev`, so check the compiler branch on its own build.
 
 ## How progress is measured
 
-The Playwright suite in `e2e/` is the spec. It checks what a user sees, so
-the same tests run against both engines:
-
-- `?engine=wasm` on a visualiser or crumbs URL picks the Rust engine for that
-  page. Without it, the page uses the TypeScript engine, as it does today.
-- `E2E_ENGINE=wasm` (`pnpm run e2e:engine-wasm`) runs the suite against the
-  Rust engine, using `e2e/known-failures/engine-wasm.json`. CI runs both.
-- Only the engine list is engine-specific. Today `e2e/support/test.ts` merges
-  every file in `e2e/known-failures/`. 1a keeps loading the others (such as
-  the debugger's `wasm.json`) on every run, and loads `engine-wasm.json` only
-  when `E2E_ENGINE=wasm`.
-- The wasm list starts with exactly the tests that fail on the Rust engine
-  when 1a lands and aren't already on another list, found with a strict run
-  (`E2E_STRICT=1 E2E_ENGINE=wasm`), not a hand-picked list. The debugger's
-  existing entry stays in `wasm.json`, and tests that don't depend on the
-  engine, such as the crumbs header, aren't on it. It shrinks as each visualiser moves over, and the
-  summary at the end of each run gives the count.
-- The tests describe today's behaviour, quirks included, so the Rust engine
-  copies the quirks too. Each quirk a test writer finds goes under "Quirks to
-  fix later" below and is fixed after the goal, with its test changed in the
-  same PR.
-
-Underneath, `cargo test` covers each Rust algorithm and its step log, and
-Vitest covers each step player driving `VisualiserController`.
-`.claude/rules/testing.md` applies throughout: tests first, written by a
-different agent from the one writing the code.
+Run the real compiled operations in Vitest and compare the resulting
+steps with the recorded page. Check the player through the controller
+and run the existing Playwright suite on the candidate. Compare motion
+between steps as well as settled drawings. Keep compiler and instrumenter
+tests alongside the code they exercise.
 
 ### Recordings of today's visualisers
 
@@ -114,33 +59,23 @@ checked by hand before they're trusted.
 
 `visualiser-parity.spec.ts` replays each case on the engine under test and
 compares every step with its recording. On the TypeScript engine it checks
-the recordings are still current. On the Rust engine it is the parity spec.
-The Rust engine matches the recordings exactly, quirks included. A recording
-is never edited to make the Rust engine pass.
+the recordings are still current. Run the same comparisons on each
+replacement. Investigate any mismatch before changing a fixture.
 
 ## Before checkpoint 1: the spec
+
+Steps 0a to 0g below record the original test plan and what each step
+pinned on the TypeScript pages. Keep those expectations through each port.
 
 ```
 0a. Shared shell ──► 0b. Sorting ──► 0c. Linked list ──► 0d. BST ──► 0e. AVL ──► 0f. Crumbs ──► 0g. Recordings
 ```
 
-The visualiser tests today cover one happy path per operation. This step
-writes a test for every behaviour a user can reach, including the edges and
-the errors, against the TypeScript engine. Each step is one PR into `dev`,
-written by a test writer from the behaviour list below and from using the
-app. There is no implementer: the tests pass on today's engine. A behaviour
-that looks wrong is still tested as it is today, and goes under "Quirks to fix
-later".
-
-Each step starts by writing its behaviour list into this document, checked
-against the code and the running app, and the user agrees to it before tests
-are written. The lists below are the starting point.
-
 ### 0a. Shared shell, for every topic
 
 The page around the drawing behaves the same for every visualiser, but most
 of its tests use one topic, usually the linked list. 0a runs them on all four
-(linked list, BST, AVL, sorting), table-driven, so a Rust engine that breaks
+(linked list, BST, AVL, sorting), table-driven, so a new engine that breaks
 one topic's playback fails a test. Each item says whether a test exists today.
 
 **Playback** (today: linked list only, timeline click on sorting)
@@ -589,8 +524,8 @@ which must equal the last step's.
 - It records each case twice at 1440x900 and once on a 390x844 phone. The
   three must be identical, or it writes nothing and names the case and the
   step that differed.
-- It records the TypeScript engine only. When 1a adds the engine switch, it
-  passes `?engine=ts`.
+- Capture the baseline on the original TypeScript page before switching
+  implementations. Compare the candidate against that same recording.
 
 **`visualiser-parity.spec.ts`**
 
@@ -598,9 +533,11 @@ which must equal the last step's.
   A failure names the case, the step and the first difference.
 - A case with no recording fails, and so does a recording with no case.
 - It runs in the normal suite. It adds about 15 minutes at 4 workers, so CI
-  splits e2e over five shards instead of three, and gives each 30 minutes
-  instead of 20: Playwright splits by test count, and the shard that gets the
-  long sorting recordings takes over 20.
+  splits e2e over five shards instead of three. Playwright's own `--shard`
+  cuts the test list into contiguous slices, which put every parity test in
+  the last two shards (19 and 14 minutes, while the others took 9), so
+  `e2e/support/balanced-shard-reporter.ts` deals the tests out round-robin
+  instead, and `scripts/e2e-shards.test.mjs` checks the split.
 - Each of these, in a scratch build, fails it: a wrong code line, a wrong
   colour, a step dropped, and a step added.
 
@@ -663,164 +600,59 @@ the C code shown and the TypeScript that drew them:
 Each step's code line, drawing and readouts follow the code, apart from the
 quirks already listed. Two new ones are under "Found in 0g".
 
-**The baseline.** With 0g, the suite on the TypeScript engine has 1,115
-tests, and `known-failures/wasm.json` holds the one debugger entry it had
-before. Each checkpoint below is measured against this count.
-
-**Done when:** every behaviour in 0a to 0f has a test, each passes on the
-TypeScript engine, and the parity
-spec passes on the TypeScript engine. The total becomes the count every
-checkpoint below is measured against.
+**The baseline.** When 0g landed the suite had 1,115 tests and
+`known-failures/wasm.json` held one debugger entry. Keep the recorded
+cases and assertions intact as new tests are added.
 
 **Done in #177.** The spec (0a to 0g) is complete.
 
 ## Checkpoints
 
-The checkpoints wait for the shared tools in
-[Adding algorithms and visualisers](adding-algorithms.md), agreed on
-22 December 2026. The order is:
+The numbers here follow the compiler plan. Steps 0a–0g above remain
+the reference for the existing pages.
 
-1. The fork moves to the main repo, through staging to production
-   ([move-to-upstream.md](move-to-upstream.md)).
-2. Adding algorithms checkpoints 1 to 3:
-   - the `algorithms` crate and the event callback, on the heap;
-   - generated TypeScript types and request dispatch, with the hash table
-     as the second user;
-   - rebuild on save.
-3. Adding algorithms checkpoints 4 to 6, which are graphs part 2:
-   - BFS and DFS, which extract the shared step player helper and the named
-     C code markers;
-   - the contributor tools;
-   - Dijkstra and its CRUMBS puzzles.
-4. Checkpoint 1 below, then the rest, built with those tools and checked
-   against the 0a to 0g spec and recordings. The spec stays on `dev` and
-   protects it in the meantime.
+### 1–4. BST and debugger trees
 
-```
-Spec ──► 1. Sorting plays from Rust ──► 2. Lists play from Rust ──► 3. Trees play from Rust ──► Goal: TypeScript algorithms deleted
-          └──────────── tidy step at the end of each, tidy checkpoint before the merge into dev ────────────┘
-```
+Complete on the compiler branch. [#205](https://github.com/gyoumi/structs.sh/pull/205)
+switched the BST page to compiled C. [#212](https://github.com/gyoumi/structs.sh/pull/212)
+added debugger trees and [#214](https://github.com/gyoumi/structs.sh/pull/214)
+distinguished an initialised zero from unset memory. Keep all 63 BST
+recordings passing. A tree beside a list must still work in the debugger.
 
-### 1. Sorting plays from Rust
+### 5. Linked lists
 
-With `?engine=wasm`, every sort, and the sorting crumbs, play from step logs
-made in Rust. The crumb templates still score with their own code, unchanged.
+| Step | Change | Evidence |
+|---|---|---|
+| 5a | Record debugger drawings before replacing the list renderer | Check nodes, arrows, pointer names and positions forward, backward and during motion. Include a cycle, shared tails, mixed structures and a crash. |
+| 5b | Run the five list operations in C | Exercise real programs, including empty lists, repeated values and refused edits. |
+| 5c | Turn those runs into list page animations | Match all 27 list recordings, including steps with only a code change. |
+| 5d | Switch the page to compiled C | Keep the existing controls, replay, sharing and the hidden `runOperations` path working. |
+| 5e | Draw debugger lists with the shared parts | Review the intended visual changes separately. Route a cycle's return arrow around intermediate nodes and check that a third joining row cannot overlap another list. |
 
-This goes first because the unknown is whether a step player can match an
-existing visualiser at every step, not only draw a new one as the hash table
-did. Sorting answers that most cheaply: the drawing is a row of bars, and
-four of the five sorts are already in Rust. It also makes the `step_log`
-wire format take a second family of algorithms before the harder ones depend
-on it.
+The page keeps its existing look. For 5e compare the proposed debugger
+drawings with the originals and approve deliberate differences before
+updating expectations. Keep zoom, pointer labels and tree placement covered.
 
-Steps, roughly: 1a the engine switch, the wasm known-failures list, and
-loading each engine's list only for that engine, 1b
-selection sort and visualiser-grade step logs for the other four in Rust,
-1c the sorting step player, 1d crumbs' sorting stages on the same engine.
+### After lists
 
-**Done when:** the sorting, shared-shell (sorting rows) and sorting crumbs
-tests pass on wasm, and the sorting parity recordings match at every step.
-
-### 2. Lists play from Rust
-
-The same for the linked list: all five operations and `runOperations`, and
-the index drift crumb. Rust gains append, prepend and search.
-
-**Done when:** the linked list and linked list crumbs tests pass on wasm,
-with the recordings matching at every step.
-
-### 3. Trees play from Rust
-
-The same for the BST and AVL tree, and the tree crumbs. This is the largest
-checkpoint: Rust gains BST delete, rotations and traversals, and AVL delete
-and traversals, and the step player has to drive the tree's layout and its
-delete and rotation motions. It is split small, for example 3a the tree
-engine with insert and traversals, 3b BST delete, 3c rotations, 3d AVL
-insert, 3e AVL delete, 3f the tree crumbs.
-
-The upset crumb's recordings hold one stage part-way through a motion (see
-"Upset crumbs stop with one stage part-way through a motion" under "Quirks
-to fix later"), so 3f's step player has to stop both stages at the same
-shared time as today for those recordings to match.
-
-**Done when:** every test passes on wasm, `engine-wasm.json` is empty, and
-every recording matches.
-
-### Goal: TypeScript algorithms deleted
-
-- 4a. Make the Rust engine the default. `?engine=ts` still picks the
-  TypeScript engine, in case something was missed.
-- Tidy checkpoint (structure, comments, tests, checks), then merge
-  `visualiser-rewrite` into `dev` with a side-by-side video of each
-  visualiser on both engines. Users get the Rust engine from the next
-  deploy, with `?engine=ts` as the fallback.
-- 4b. After that deploy has been out for a while with nothing found, a PR
-  into `dev` deletes the TypeScript algorithms, the engine switch, the
-  TypeScript run of the e2e suite, and the recordings script. An archive
-  branch keeps the TypeScript engine.
-  - `visualiser-parity.spec.ts` and its recordings stay, and keep checking
-    the page at every step.
-  - The Vitest `*.parity.test.ts` files, which compare the TypeScript
-    visualisers with the crumb templates' scores, are rewritten to compare
-    the new engine with the templates, so scoring stays covered.
+Review sorting and AVL separately against the relevant recordings.
+[Graph work](graphs.md#part-2-extend-it) starts with its own baseline
+and a traversal experiment. Retain the current heap and hash table
+implementations while they meet their requirements.
 
 ## Decisions
 
-Agreed on 13 December 2026:
-
-- **The goal deletes the TypeScript algorithms only.** The drawing parts and
-  animation producers stay, as the visualiser rule requires.
-- **The spec describes today's behaviour, quirks included.** The Rust engine
-  copies them, so the move changes nothing a user sees. Quirks are listed
-  below and fixed after the goal.
-- **Sorting, then lists, then trees.**
-- **The port is a one-to-one copy.** The Rust engine handles every
-  behaviour the TypeScript engine has: every branch, every Next step and its
-  code line, every highlight and colour, every comparison readout and
-  counter, the hidden operations (`insertAll`, `runOperations`) and the edge
-  cases, quirks included. Nothing is cut, no two steps are merged, and
-  nothing is optimised. Each port step starts by listing every branch and
-  every animation call in the TypeScript it replaces, each mapped to the Rust
-  step that copies it, and the reviewer checks that list against the
-  TypeScript file. Fixes and improvements wait until after the goal.
-- **The crumb templates' scoring code isn't touched.** Scores stay exactly as
-  they are, and snitch needs no change during the rewrite.
-- **The spec lands straight in `dev`.** `visualiser-rewrite` starts at
-  checkpoint 1.
-- **The algorithms move to a crate of their own**, separate from `crumbs`,
-  which depends on it. The hash table v1 plan and the hash table v2
-  follow-ups already pointed this way. What it's called and what goes in it
-  were settled later (below).
-
-### Settled before checkpoint 1
-
-Agreed on 22 December 2026, following
-[Adding algorithms and visualisers](adding-algorithms.md), which tries each
-choice on the heap, the hash table and graph traversals first.
-
-- **The crate is `algorithms`.** The heap moves into it first and the hash
-  table second, before any of this rewrite's ports. The browser keeps one
-  wasm file, `crumbs.wasm`, with its `step_log` export. `crumbs` re-exports
-  the algorithms and keeps template rules, scoring and search.
-- **A step in the Rust log says what happened, not which line ran.**
-  Quicksort shows why the question mattered. The Rust log today has two
-  kinds of step, `Compare` and `Swap`, which is all scoring needs, while the
-  visualiser shows more: the pivot lights up (line 11), `i` appears (12),
-  `i` and `j` move (14, 15), the two halves are coloured (16), each a Next
-  step with its own code line.
-  - Rust sends events like `ChoosePivot`, `MovePointer`, `Compare`, `Swap`
-    and `PlacePivot` through a callback, with no line numbers, colours or
-    durations. The hash table's step log already has events without line
-    numbers; the callback is new in adding algorithms.
-  - TypeScript handles every kind of event, and the compiler flags one that
-    has no handler. It picks the motion, and the code line from a named
-    marker in the C (`// @compare`), which is stripped before the C is
-    shown. Moving a statement moves its highlight with it.
-  - The other option, Rust logging the line number of each line of C it
-    runs, would make Rust change whenever the C shown changes.
-  - Because the port is one-to-one, each Next step in the TypeScript
-    visualiser is still exactly one event, including a step that only moves
-    the highlighted line, and the 0g recordings check that at every step.
+- **Preserve behaviour during a port.** Account for every Next step,
+  code line, colour, counter and hidden operation, including `insertAll`.
+  Keep quirks in the page adapter and document exceptions, as for
+  [BST deletion and duplicate insertion](https://github.com/gyoumi/structs.sh/blob/2da85190e4ac270ec57e4d32b578efd198d1b683/docs/structs-compiler.md#special-cases-on-the-bst-page).
+  A compatibility rule must never add a false stop in a student's program.
+- **Keep the recordings independent.** Review a sample against the original
+  page or C program. Show that a missing arrowhead, an extra pointer label
+  or a jump during an animation fails the relevant check. Wait for the
+  animation to finish before taking a settled measurement.
+- **Separate fixes from migrations.** Change a quirk and its tests in a
+  dedicated change. Keep the existing CRUMBS parity tests through the port.
 
 ## Quirks to fix later
 
@@ -987,9 +819,8 @@ insertion-vs-merge crumbs play long enough to Skip.
 
 ## Follow-ups
 
-- **One copy of each algorithm.** Move the crumb templates onto the new
-  engine, so scoring counts from the same step log the visualiser plays, and
-  delete the templates' own copies. Scores must not change: the templates'
-  `cargo test` suites and today's parity tests (rewritten to compare the
-  templates with the new engine) prove it. Needs a matching snitch PR.
-- Fixes for everything under "Quirks to fix later".
+- After the move upstream, assess sharing execution with CRUMBS one
+  template at a time. Require identical scores, counters, solved status
+  and replay of stored puzzle versions before retiring the current scoring
+  code. A public `crumbs` API change needs a matching snitch PR.
+- Fix the quirks above separately from each port.

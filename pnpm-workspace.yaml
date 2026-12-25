@@ -16,5 +16,7 @@ peerDependencyRules:
 # ship prebuilt, so they don't need to run.
 allowBuilds:
   '@parcel/watcher': false
+  esbuild: false
   fsevents: false
   unrs-resolver: false
+  workerd: false

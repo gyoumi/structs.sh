@@ -11,5 +11,8 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.{ts,tsx}'],
     environment: 'node',
+    // CI runs a test up to three times slower than usual on a busy runner, so
+    // the default 5 s fails tests that normally take about 2 s.
+    testTimeout: 30_000,
   },
 });

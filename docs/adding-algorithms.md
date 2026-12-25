@@ -1,230 +1,88 @@
 # Adding algorithms and visualisers
 
-Someone adding breadth-first search (BFS) to Graphs should be able to write
-the traversal in Rust, show what each step does in TypeScript and supply the
-C students read. They should be able to test the traversal without a browser
-and work on the animation without recompiling Rust.
+Use the C students read to run the algorithm whenever the Structs compiler
+can reproduce the behaviour we need. Keep drawing and playback in TypeScript.
+The [compiler plan](https://github.com/gyoumi/structs.sh/blob/structs-compiler/docs/structs-compiler.md)
+owns the compiler and debugger. This page describes how to add an algorithm.
+The [rewrite spec](visualiser-rewrite.md) owns compatibility with existing
+pages, and [Graphs](graphs.md#part-2-extend-it) owns traversal behaviour.
 
-**Status** — Proposal, 20 December 2026. The commands and interfaces below
-are examples of the intended workflow. Start with the existing heap, then
-try the workflow on BFS and depth-first search (DFS) in
-[graphs part 2](graphs.md#part-2-extend-it). The graph editor and the
-[staging release](graph-staging.md) can ship independently.
+## What works today
+
+On `structs-compiler`, the BST page runs real C and the debugger draws
+trees. Linked lists are next. The branch stays separate from the
+[move upstream](move-to-upstream.md). The fork's `dev` still uses its
+existing implementations.
+
+The [earlier proposal](https://github.com/gyoumi/structs.sh/blob/318abbbc3ee1e7d415fa276bc377d850a4aca0db/docs/adding-algorithms.md)
+started with a shared Rust crate, generated TypeScript bindings and a
+separate C listing. Pause that extraction. The heap and hash table keep
+their Rust step logs, the compiler keeps its Rust instrumenter, and
+CRUMBS keeps its current scoring code. Revisit each port on its merits.
 
 ## What a contributor writes
 
-| Contribution | Work specific to it |
-|---|---|
-| An algorithm on an existing topic | Rust function and events, operation label and arguments, TypeScript handlers, C snippet and tests |
-| A new data structure | Also its model, layout, initial data, editing operations, snapshot and share format, and topic registration |
-| A CRUMBS puzzle on an existing algorithm | Constraints, scoring, generation, search and puzzle UI. Reuse the algorithm and player |
+1. **A worked example.** Give the input, result and what a student sees
+   at each Next step. When replacing an existing implementation, capture
+   its behaviour first. Include refused operations and steps where only
+   the highlighted line changes.
+2. **The C operation.** Start from the
+   [BST example](https://github.com/gyoumi/structs.sh/blob/2da85190e4ac270ec57e4d32b578efd198d1b683/client/src/visualiser-src/binary-search-tree-visualiser/c/bst.c).
+   Its `//@structs` annotations describe the tree and exported operations.
+   Vite compiles the built-in source through a `.c?session` import.
+   The compiled module carries the displayed source and its line mapping.
+   Student programs in the debugger still compile in a browser worker.
+3. **A function that turns a recorded run into drawing steps.** For the
+   BST, each step describes the whole tree, its highlights and the source
+   line to show. Keep page-specific compatibility rules beside that page.
+   The debugger must still show what a student's own program did.
+4. **A player and tests.** Reuse the existing animation producers, theme
+   and transport. Test the real compiled operation, then replay the
+   example through the controller and Playwright. Check previous step,
+   rewind, scrubbing and the final shared structure. A new topic also
+   needs its editor, layout, snapshot format and registration.
 
-For example, from the repo root a contributor would run
-`pnpm new:algorithm graphs bfs`, then `pnpm dev`. The first command would
-create the files below and register the operation. The second would build
-the engine, start the client and watch both languages for changes.
+## Where to try it next
 
-```text
-game-server/algorithms/
-  src/graphs/bfs.rs
-  tests/bfs.rs
-client/src/visualiser-src/graph-visualiser/algorithms/
-  bfs.ts
-  bfs.code.ts
-  bfs.test.ts
-```
+### Linked lists
 
-The contributor fills in a failing example first. On a graph with edges
-1–2, 1–3 and 2–4 and an isolated vertex 5, BFS from 1 visits 1, 2, 3, 4.
-DFS visits 1, 2, 4, 3. Neither visits 5. Keep this example from the
-[graph spec](graphs.md#5-bfs-and-dfs) all the way from Rust to Playwright.
+Use the debugger drawing recordings and the existing list page recordings
+to check two separate changes. Run the page's operations in C, then reuse
+the page's drawing parts for lists in the debugger. Keep the debugger's
+pointer names, aliases and mixed tree and list programs covered. See the
+[rewrite checkpoints](visualiser-rewrite.md#checkpoints).
 
-## How one run works
+### Graph traversals
 
-The Rust function takes a validated graph, a start vertex and a function
-to call for each event. The graph supplies neighbours in ascending order.
-Here's the part of BFS that discovers a vertex.
+Try one [BFS example](graphs.md#5-bfs-and-dfs) before committing to a graph
+interface. The current annotations describe a tree. Show how a graph,
+visited vertices and queue are identified from a real C run. Compare the
+recording with the expected discovery order and the displayed C. Then
+repeat with DFS and a stack. Share only the parts both examples need.
 
-```rust
-for w in graph.neighbours(v) {
-    emit(BfsStep::ExamineEdge { from: v, to: w });
-    if visited.insert(w) {
-        emit(BfsStep::Discover { from: v, to: w });
-        queue.push_back(w);
-        emit(BfsStep::Enqueue { vertex: w });
-    }
-}
-```
+If a recording cannot distinguish a discovery from a repeated edge check,
+document the missing information and try a small explicit annotation.
+Keep the editor usable throughout. Decide whether to adopt the compiler
+for traversals after both prototypes pass. Ship BFS and DFS together.
 
-The browser asks for the result and all events in one call. A CRUMBS
-template can count events during the same run. For a puzzle about the
-longest queue, update the current and maximum lengths on enqueue and
-dequeue, including the initial enqueue. The generator can score thousands
-of inputs without building a step vector for each one.
+### Contributor tools
 
-The TypeScript player gets a generated union of events. Each handler sees
-only the fields of its event. It decides which line of C to highlight and
-which existing motions to record.
-
-```ts
-type StepHandlers<Step extends { kind: string }, View> = {
-  [K in Step['kind']]: (step: Extract<Step, { kind: K }>, view: View) => void;
-};
-
-const discover: StepHandlers<BfsStep, GraphView>['discover'] = ({ from, to }, view) => {
-  view.code('discover');
-  view.graph.markTreeEdge(from, to);
-};
-```
-
-The snippet author marks the matching statement with
-`visited[w] = true; // @discover`. The client strips the marker before
-display and resolves it to a line in the displayed snippet. Moving the
-statement moves the highlight with it. Rust knows nothing about the line
-number, colour or animation duration.
-
-## Checkpoints
-
-### 1. Move one existing algorithm behind the new interface
-
-Use the [heap](heap.md) as the first example. It already has a Rust
-implementation, a step player, native and WASM tests, and two views of
-the same data. That gives us a working visualiser to compare against
-before adding a new one.
-
-1. Pin the existing requests, replies and errors for insert, pop and
-   rebuild. Include equal keys, a missing right child, empty and full heaps.
-2. Extract a pure `algorithms` crate in the Rust workspace. Move the heap
-   implementation there and re-export its existing public API from
-   `crumbs`. Keep one browser build, `crumbs.wasm`, and the existing
-   `step_log` export. Keep template rules, scoring and search in `crumbs`.
-3. Let the algorithm emit events through a callback. Keep a recording
-   wrapper for existing callers. Test that consuming events as they arrive
-   gives the same counts as reading the recorded run.
-
-**Done when** the existing heap player runs unchanged, the native and WASM
-results agree on the pinned examples, and min and max heaps still play the
-same steps in the tree and array views.
-
-### 2. Generate the TypeScript interface and request dispatch
-
-Today a heap change can touch [the Rust types](../game-server/crumbs/src/heap.rs),
-[request decoding](../game-server/crumbs/src/step_log_wire.rs),
-[a second set of types](../client/src/Services/crumbs/heapTypes.ts) and
-[a browser wrapper](../client/src/Services/crumbs/crumbs.ts).
-
-- Follow the [HTTP API's use of ts-rs](../game-server/api/src/lib.rs) to
-  generate request, event and result types. Keep generation out of the
-  browser build. Check for stale declarations in CI.
-- Register each operation once with its wire name, input, output and Rust
-  entry point. Use the same registry for dispatch and typed client calls
-  such as `bfs({ graph, start: 1 })`. Keep memory management, loading and
-  error handling in the existing shared bridge.
-- Exercise the real WASM boundary. Check field names, tags, explicit nulls,
-  unknown fields and the current field-specific error messages. Generated
-  declarations alone cannot check what crosses the wire.
-- Migrate the hash table as the second example. Remove handwritten copies
-  once their callers use the generated interface.
-
-**Done when** adding an event in Rust makes the TypeScript check flag a
-missing handler, and registering the next algorithm needs no edits to the
-WASM loader or hand-written request switch.
-
-### 3. Rebuild on save
-
-Add a root development command that builds the required WASM files and
-bindings before starting the client. On a Rust edit, rebuild only the
-affected engine with a development profile. Keep the release builds in CI
-and production. On a TypeScript edit, leave Cargo alone.
-
-Publish the matching bindings and WASM only after a successful build.
-Reload the page to replace the cached module. Show build errors and recover
-on the next save. Start with a full reload before considering a way to
-preserve playback across engine changes.
-
-**Done when** a fresh checkout can run the example with one command after
-installing dependencies. Try a Rust edit, a broken build, a fix and an
-animation-only edit. Record the time from each save to seeing the change.
-
-### 4. Build BFS and DFS, then share the repeated parts
-
-Build BFS first and DFS second. Ship them together as planned in
-[graphs step 5](graphs.md#5-bfs-and-dfs). Keep the four graph editing
-operations in TypeScript. The two traversals share the graph, start vertex
-and playback controls.
-
-- Give the Rust graph one validated representation for both traversals.
-  Test non-consecutive labels, cycles, unreachable vertices and neighbour
-  order. Mark a vertex discovered at the point the displayed algorithm does.
-- Draw the queue and stack with sorting's boxes and pointers. Reuse the
-  existing node and edge highlights. Compare the two runs side by side at
-  the same theme and speed.
-- Extract the repeated work from the two players. A shared helper records
-  each step, highlights its code, sets focus and finishes the sequence,
-  including steps with no visible motion. Keep playback, rewind, theme
-  changes and timing in the existing shell and animation producers.
-- Keep drawing helpers small. For example, a queue and stack can share
-  array boxes and a pointer. Dijkstra can reuse graph highlights without
-  taking on either traversal's rules for visiting vertices. Add helpers
-  as the second use appears.
-- Require one typed handler per event kind. Check that every referenced
-  code marker exists exactly once in its snippet. Distinguish the initial
-  enqueue from later enqueues when they run different lines of C.
-
-**Done when** the example at the top passes in Rust, through WASM and in
-the browser. Next step shows the right queue or stack, graph and C line.
-Inserting a blank line in the snippet keeps the right statement highlighted.
-
-### 5. Turn the examples into contributor tools
-
-1. Add the scaffold command shown above. Generate the registration, starter
-   files and a test to fill in from the patterns that survived both
-   traversals. Reject an unknown topic or duplicate name without overwriting
-   work. Document how to do the same steps by hand.
-2. Share test helpers for recording native runs, comparing WASM replies and
-   playing a real trace in Vitest. Run the applicable existing Playwright
-   cases for stepping, rewind, theme switching and sharing on new topics.
-3. Add a development-only playground. Select an input, inspect the event,
-   C line and counters beside each frame, and save the starting state and
-   trace as a fixture. Replay the fixture without loading Rust. Keep a
-   separate test that regenerates it with the real engine and reports drift.
-
-**Done when** a contributor can add an operation on an existing topic
-without editing shared playback, serialisation or drawing code. A second
-contributor can reproduce an animation bug from the fixture alone.
-
-### 6. Try the workflow on Dijkstra and CRUMBS
-
-Use the scaffold for [Dijkstra](graphs.md#6-dijkstra). Extend the heap's
-sift logic to order entries by distance, then vertex number. Reuse the
-graph player, heap array and sorting boxes for the distance table.
-
-Test a graph where two vertices tie. From 1, both 2 and 3 cost 1 to reach.
-The edge from 2 to 4 costs 5 and the edge from 3 to 4 costs 2. Visiting 2
-first gives vertex 4 a tentative distance of 6, then visiting 3 corrects it
-to 3. The first discovery and the later correction are distinct events.
-
-**Done when** the player shows that correction and “Dijkstra changes its
-mind” scores exactly one correction on the same input. Compare recorded
-and score-only runs across small weight assignments. Add “Fool BFS” using
-the existing traversals and distances, and note any shared code it still
-needed to change.
+Once two topics use the same workflow, document the common steps for
+running a single operation and inspecting its recording. Measure rebuild
+time after editing C, recovery after a compile error and replay after an
+animation-only change. Check the compressed client size and first operation
+time as compiled topics accumulate. A built-in topic should open without
+downloading the debugger's C compiler.
 
 ## How this fits the existing plans
 
-- [Graphs part 2](graphs.md#decisions) currently puts the algorithms in
-  `crumbs`. This proposal moves their implementations into `algorithms`
-  and keeps the browser entry point in `crumbs`. Settle the crate split
-  before placing the first traversal. The graph work owns the student-facing
-  behaviour and release order.
-- The [visualiser rewrite](visualiser-rewrite.md#decisions) keeps its
-  recordings, one-to-one playback and order of sorting, lists, then trees.
-  Use the shared tools for those ports. Preserve every Next step, including
-  steps that change only the highlighted line.
-- The agreed rewrite leaves existing scoring alone until its
-  [follow-up](visualiser-rewrite.md#follow-ups). At that point move one
-  template at a time to the shared implementation. Compare scores, solved
-  status and counters with the old version before deleting it. Keep stored
-  puzzle versions reproducible. Coordinate public `crumbs` API changes with
-  the matching snitch PR. New graph puzzles can share the algorithm from
-  their first version.
+- [Dijkstra](graphs.md#6-dijkstra) follows BFS and DFS. Keep a worked case
+  where a distance improves after discovery. A later puzzle can use that
+  case to check its correction count.
+- [CRUMBS scoring](visualiser-rewrite.md#follow-ups) waits until after the
+  move upstream. Before sharing an implementation with scoring, compare
+  the browser and server on fixed inputs, including saved puzzle versions,
+  and check that score-only runs agree with the animation.
+- Editing built-in C in the browser is separate work. Run user code in a
+  worker that can be stopped even if a loop emits no steps. Test cancellation
+  and recovery before enabling it.

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { describeGraph, readGraph } from './graph-view';
 import { describeList, type ListView } from './list-notation';
 import { LIST_ROLES, READ_LIST_SOURCE } from './list-view';
 import { LIST_SHAPES } from './list-drawing';
@@ -34,7 +35,7 @@ export interface ShownStep {
   line: number | null;
   /** The narration line under the code panel's "Code" heading ("Insert 23"). */
   narration: string;
-  /** The drawing in its topic reader's notation: `describeView` (sorting), `describeList`, `describeTreeView`. */
+  /** The drawing in its topic reader's notation. */
   drawing: Record<string, string>;
 }
 
@@ -46,6 +47,7 @@ export interface PlayedRun {
 
 /** Each topic's drawing reader (the one its own specs use), the shapes that must hold still, and its notation. */
 const READERS: Record<VisualiserTopic, { source: string; roles: Record<string, string>; shapes: string; notation: (view: never) => Record<string, string> }> = {
+  graphs: { source: readGraph.toString(), roles: {}, shapes: 'circle, text, line, path', notation: describeGraph },
   'sorting-algorithms': { source: READ_VIEW_SOURCE, roles: ROLE_OF, shapes: SORTING_SHAPES, notation: (view: SortingView) => ({ ...describeView(view) }) },
   'linked-lists': { source: READ_LIST_SOURCE, roles: LIST_ROLES, shapes: LIST_SHAPES, notation: (view: ListView) => ({ ...describeList(view) }) },
   'binary-search-trees': { source: READ_TREE_SOURCE, roles: TREE_ROLES, shapes: TREE_STEP_SHAPES, notation: (view: TreeView) => ({ ...describeTreeView(view) }) },
@@ -80,6 +82,12 @@ const recordingReader = (topic: VisualiserTopic): DrawingReader => {
 /** How a case reads in failure messages: `binary-search-trees/insert-15-on-full: /visualiser/binary-search-trees [50, 30] then insert(15)`. */
 export const describeCase = (c: VisualiserCase): string =>
   `${c.topic}/${c.name}: /visualiser/${c.topic} [${c.data.join(', ')}]${[...c.before, c.operation].map((op, i) => `${i ? ', then' : ' then'} ${op.command}(${op.args.join(', ')})`).join('')}`;
+
+/** Use the same share link to open the case and to identify it in the recording. */
+export const caseSegment = (c: VisualiserCase): string => {
+  if (c.topic === 'graphs') return c.data.join('-');
+  return c.data.length ? c.data.map(v => String(v).padStart(2, '0')).join('') : 'empty';
+};
 
 /** Plays one case and reads it: the visualiser's narration, readout, marked line and drawing. */
 export class VisualiserRecording {
@@ -155,7 +163,7 @@ export class VisualiserRecording {
    * step settles, the readout reads `Step N of M` and the code panel marks one line (or none) that holds still.
    */
   async play(c: VisualiserCase, context: string): Promise<PlayedRun> {
-    await this.visualiser.open(c.topic, c.data.length ? c.data : 'empty');
+    await this.visualiser.open(c.topic, caseSegment(c));
     await this.visualiser.transport.setSpeed(5);
     let ended: ShownStep | null = null;
     for (const operation of [...c.before, c.operation]) ended = await this.runToTheEnd(c.topic, operation, context);

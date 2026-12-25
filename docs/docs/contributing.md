@@ -34,7 +34,9 @@ choose) and runs type checks, lint, the client's unit tests, the e2e
 lint rules, knip, and the instrumenter's cargo checks, for
 the areas you touched. It rebuilds the instrumenter or the puzzles
 WebAssembly module first when their sources changed or the build is
-missing. CI runs these plus the client build and the e2e suite.
+missing. CI runs these plus the client build and the e2e suite. It skips the
+e2e suite when a PR only changes files the app never reads, such as docs
+(`scripts/e2e-needed.mjs` has the list).
 
 CI also checks every PR for a few things a reviewer would otherwise have to
 catch (`scripts/pr-rules.mjs`). These rules run from the base branch, so a
