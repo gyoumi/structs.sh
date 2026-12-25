@@ -1,13 +1,12 @@
 import { asKey } from '@/Services/compiler/treeShape';
 import type { HeapEntry } from '@/Services/debugger/wasm/heap';
-import type { Value } from '@/Services/debugger/wasm/values';
 import {
   DataStructureAnnotation,
   DataStructureType,
   LinkedListAnnotation,
   UserAnnotation,
 } from '@/visualiser-debugger/Types/annotationType';
-import type { ProgramState, Stack } from '@/visualiser-debugger/Types/programState';
+import type { ProgramState } from '@/visualiser-debugger/Types/programState';
 import {
   labelOf,
   namesAt,
@@ -46,42 +45,27 @@ const ROOM_ABOVE_JOINING_ROW = 26;
 const isList = (annotation: DataStructureAnnotation): annotation is LinkedListAnnotation =>
   annotation.type === DataStructureType.LinkedList;
 
-const pointersIn = (value: Value): string[] => {
-  if (typeof value === 'string') return [value];
-  if (value === null || typeof value === 'number') return [];
-  return Object.values(value).flatMap(pointersIn);
-};
-
-/** Every variable's value, from the function the run starts in to the one it's in now. */
-const variablesFromOutermost = ({ variables, caller }: ProgramState): Value[] => {
-  const stacks: Stack[] = [variables];
-  for (let outer = caller; outer; outer = outer.caller) stacks.push(outer.variables);
-  return stacks.reverse().flatMap((stack) => Object.values(stack).map(({ value }) => value));
-};
-
-const readNodes = (heap: Heap, variables: Value[], lists: Annotations): Map<string, ListNode> => {
-  const entries = Object.values(heap).sort((a, b) => Number(a.addr) - Number(b.addr));
-  const headed = new Set(
-    entries
-      .filter(({ typeName }) => !lists.has(typeName))
-      .flatMap(({ value }) => Object.values(value).flatMap((field) => pointersIn(field.value)))
-  );
-  const pointers = variables.flatMap(pointersIn);
-  const earliest = new Map(pointers.map((value, place) => [value, place] as const).reverse());
+const readNodes = (
+  heap: Heap,
+  lists: Annotations,
+  previous: DrawnLists | undefined
+): Map<string, ListNode> => {
+  const spotsBefore = new Map(previous?.nodes.map(({ key, x, y }) => [key, { x, y }]));
   return new Map(
-    entries.flatMap(({ addr, typeName, value }) => {
-      const list = lists.get(typeName);
-      if (list === undefined) return [];
-      const next = asKey(value[list.next.name]?.value);
-      const node: ListNode = {
-        key: addr,
-        next: next !== null && lists.has(heap[next]?.typeName) ? next : null,
-        address: Number(addr),
-        isHeaded: headed.has(addr),
-        variable: earliest.get(addr) ?? Infinity,
-      };
-      return [[addr, node] as const];
-    })
+    Object.values(heap)
+      .sort((a, b) => Number(a.addr) - Number(b.addr))
+      .flatMap(({ addr, typeName, value }) => {
+        const list = lists.get(typeName);
+        if (list === undefined) return [];
+        const next = asKey(value[list.next.name]?.value);
+        const node: ListNode = {
+          key: addr,
+          next: next !== null && lists.has(heap[next]?.typeName) ? next : null,
+          address: Number(addr),
+          before: spotsBefore.get(addr) ?? null,
+        };
+        return [[addr, node] as const];
+      })
   );
 };
 
@@ -139,17 +123,21 @@ const drawArrows = (list: List, spots: ReadonlyMap<string, Spot>): DrawnLists['a
   return [...alongRows, ...fromBelow, { from: last, to: first, curve: back }];
 };
 
-/** Every list at a step, in the shared list parts' units, or undefined when no struct is a list. */
+/**
+ * Every list at a step, in the shared list parts' units, or undefined when no struct is a list.
+ * `previous` is what this returned for the step before, so a list stays on its row.
+ */
 export const drawLists = (
   programState: ProgramState,
-  annotation: UserAnnotation
+  annotation: UserAnnotation,
+  previous?: DrawnLists
 ): DrawnLists | undefined => {
   const annotations = Object.values(annotation.typeAnnotation).filter(isList);
   if (annotations.length === 0) return undefined;
 
   const listsByStruct: Annotations = new Map(annotations.map((list) => [list.typeName, list]));
   const { heap }: { heap: Heap } = programState;
-  const nodes = readNodes(heap, variablesFromOutermost(programState), listsByStruct);
+  const nodes = readNodes(heap, listsByStruct, previous);
   const lists = findListRows(nodes);
   const names = namesByNode(programState, annotation);
   const spots = placeLists(lists, names);

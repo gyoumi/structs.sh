@@ -1,13 +1,10 @@
-/** A list node, and what decides which of two equally long chains goes first. */
 export type ListNode = {
   key: string;
   /** The node it points at, if that's drawn. */
   next: string | null;
   address: number;
-  /** Whether a struct that isn't a list node points at it. */
-  isHeaded: boolean;
-  /** The place of the earliest variable pointing at it, outermost function first, or Infinity. */
-  variable: number;
+  /** Where it was at the step before, or null if it wasn't drawn. */
+  before: { x: number; y: number } | null;
 };
 
 export type ListRow = {
@@ -32,21 +29,7 @@ type Nodes = ReadonlyMap<string, ListNode>;
 type Outline = { end: string; circle: string[] };
 
 /** The longest chain that ends at a node. */
-type Chain = Omit<ListNode, 'key' | 'next'> & { length: number };
-
-const goesBefore = (a: Chain, b: Chain) =>
-  b.length - a.length ||
-  Number(b.isHeaded) - Number(a.isHeaded) ||
-  // Two chains no variable points into have Infinity each, which don't subtract.
-  (a.variable === b.variable ? 0 : a.variable - b.variable) ||
-  a.address - b.address;
-
-const extend = (chain: Chain | undefined, node: ListNode): Chain => ({
-  length: 1 + (chain?.length ?? 0),
-  isHeaded: node.isHeaded || (chain?.isHeaded ?? false),
-  variable: Math.min(node.variable, chain?.variable ?? Infinity),
-  address: Math.min(node.address, chain?.address ?? Infinity),
-});
+type Chain = { length: number; lowestAddress: number };
 
 /**
  * Turns a circle so it ends with the node its row ends with. That's worked out from the addresses
@@ -86,41 +69,64 @@ const findLists = (nodes: Nodes): Outline[] => {
   return lists;
 };
 
-const findPrevious = (nodes: Nodes): Map<string, string[]> => {
-  const previous = new Map([...nodes.keys()].map((key) => [key, [] as string[]]));
+const findPointing = (nodes: Nodes): Map<string, string[]> => {
+  const pointing = new Map([...nodes.keys()].map((key) => [key, [] as string[]]));
   nodes.forEach(({ key, next }) => {
-    if (next !== null) previous.get(next)!.push(key);
+    if (next !== null) pointing.get(next)!.push(key);
   });
-  return previous;
+  return pointing;
 };
 
 /** The nodes pointing at each one of a list, the one on its own row first, and how far each is from the end. */
-const orderPrevious = (
+const orderPointing = (
   { end, circle }: Outline,
   nodes: Nodes,
-  previous: ReadonlyMap<string, string[]>
+  pointing: ReadonlyMap<string, string[]>
 ) => {
   const onCircle = new Set(circle);
   const distance = new Map([[end, 0]]);
   distance.forEach((steps, key) => {
-    previous.get(key)!.forEach((from) => {
+    pointing.get(key)!.forEach((from) => {
       if (from !== end) distance.set(from, steps + 1);
     });
   });
 
   const ordered = new Map<string, string[]>();
   const chains = new Map<string, Chain>();
+
+  /** How far left the longest chain ending at `from` was on the row `joined` was on, or Infinity. */
+  const placeOnRowBefore = (from: string, joined: ListNode) => {
+    let furthestLeft = Infinity;
+    let key: string | undefined = from;
+    while (key !== undefined) {
+      const { before } = nodes.get(key)!;
+      if (before !== null && before.y === joined.before?.y) {
+        furthestLeft = Math.min(furthestLeft, before.x);
+      }
+      [key] = ordered.get(key)!;
+    }
+    return furthestLeft;
+  };
+
+  const goesBefore = (a: string, b: string, joined: ListNode) => {
+    const [chainA, chainB] = [chains.get(a)!, chains.get(b)!];
+    if (chainA.length !== chainB.length) return chainB.length - chainA.length;
+    const [placeA, placeB] = [placeOnRowBefore(a, joined), placeOnRowBefore(b, joined)];
+    return placeA === placeB ? chainA.lowestAddress - chainB.lowestAddress : placeA - placeB;
+  };
+
   [...distance.keys()].reverse().forEach((key) => {
-    const into = previous
+    const node = nodes.get(key)!;
+    const into = pointing
       .get(key)!
       .filter((from) => from !== end)
-      .sort(
-        (a, b) =>
-          Number(onCircle.has(b)) - Number(onCircle.has(a)) ||
-          goesBefore(chains.get(a)!, chains.get(b)!)
-      );
+      .sort((a, b) => Number(onCircle.has(b)) - Number(onCircle.has(a)) || goesBefore(a, b, node));
     ordered.set(key, into);
-    chains.set(key, extend(chains.get(into[0]), nodes.get(key)!));
+    const longest = chains.get(into[0]);
+    chains.set(key, {
+      length: 1 + (longest?.length ?? 0),
+      lowestAddress: Math.min(node.address, longest?.lowestAddress ?? Infinity),
+    });
   });
   return { ordered, distance };
 };
@@ -148,9 +154,9 @@ const splitIntoRows = (end: string, ordered: ReadonlyMap<string, string[]>): Lis
 
 /** Every list, in rows that fit under each other. `nodes` are by key, lowest address first. */
 export const findListRows = (nodes: ReadonlyMap<string, ListNode>): List[] => {
-  const previous = findPrevious(nodes);
+  const pointing = findPointing(nodes);
   return findLists(nodes).map((outline) => {
-    const { ordered, distance } = orderPrevious(outline, nodes, previous);
+    const { ordered, distance } = orderPointing(outline, nodes, pointing);
     const furthest = [...distance.values()].reduce((a, b) => Math.max(a, b));
     return {
       rows: splitIntoRows(outline.end, ordered),

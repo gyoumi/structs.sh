@@ -61,9 +61,6 @@ export type HeapStruct = {
 };
 export type Heap = Record<Addr, HeapStruct>;
 
-/** A function waiting for a call it made, as it was at its latest step. */
-export type Caller = { variables: Stack; caller: Caller | null };
-
 export type ProgramState = {
   location: {
     fileName: string;
@@ -71,10 +68,7 @@ export type ProgramState = {
     lineNumber: number;
     function: string;
   };
-  /** The variables of the function it's in. */
   variables: Stack;
-  /** Null or left out in the function the run starts in. */
-  caller?: Caller | null;
   heap: Heap;
 };
 
