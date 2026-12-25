@@ -12,12 +12,12 @@ Update this page when work starts, finishes a checkpoint or changes order.
 
 | Workstream | Plan | Status | Next |
 |---|---|---|---|
-| [Graphs](#graphs) | [`graphs.md`](graphs.md) | Editor on `dev` (#170) | Verify on staging and capture the editor's steps before changing it |
+| [Graphs](#graphs) | [`graphs.md`](graphs.md) | Editor on `dev` (#170) with step recordings | Verify on staging before adding weights and direction |
 | [Adding algorithms and visualisers](#adding-algorithms-and-visualisers) | [`adding-algorithms.md`](adding-algorithms.md) | Compiled C works for BST on the compiler branch | Try the workflow on linked lists, then prototype BFS and DFS |
 | [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec 0a to 0g on `dev` (#177), BST and debugger trees on `structs-compiler` | Record debugger drawings before migrating lists |
 | [Hash table v2](#hash-table-v2) | [`hash-table-v2.md`](hash-table-v2.md) | Strategy picker merged into `hash-table-v2` (#157) | 3c (re-insert keys on switch) |
 | [Heap](#heap) | [`heap.md`](heap.md) | v1 merged (#163) | Its follow-ups |
-| [Regression testing](#regression-testing) | This page and `bombadil-roadmap.md` on `bombadil` | Step recordings for four visualiser topics and CRUMBS | Graph recordings and screenshot baselines |
+| [Regression testing](#regression-testing) | This page and `bombadil-roadmap.md` on `bombadil` | Step recordings for five visualiser topics and CRUMBS | Screenshot baselines |
 | [Debugger tips](#debugger-tips) | To write: `debugger-tips.md` | Not started | Write the plan |
 | [Call stack view](#call-stack-view) | To write: `call-stack.md` | Not started | Write the plan |
 | [Share links](#share-links) | This page | Links open the finished structure, including graphs | Optional replay comes later |
@@ -28,7 +28,7 @@ Update this page when work starts, finishes a checkpoint or changes order.
 ## Order
 
 ```
-Now      Upstream preparation · Compiler branch (lists) · Graph recordings · Bombadil · Renovate config
+Now      Upstream preparation · Compiler branch (lists) · Bombadil · Renovate config
   │
 Soon     The move to the main repo, through staging to production
   │
@@ -84,8 +84,8 @@ until after the move upstream.
 
 The [behaviour spec](visualiser-rewrite.md) is on `dev` through 0g
 ([#177](https://github.com/gyoumi/structs.sh/pull/177)). Its recordings
-cover sorting, lists, BSTs, AVL trees and CRUMBS. Graphs have separate
-Playwright scenarios.
+cover sorting, lists, BSTs, AVL trees and CRUMBS. The same suite now
+replays the [graph editor recordings](graphs.md#before-changing-the-editor).
 
 On [`structs-compiler`](https://github.com/gyoumi/structs.sh/blob/structs-compiler/docs/structs-compiler.md)
 the BST page runs compiled C and the debugger draws trees. The next

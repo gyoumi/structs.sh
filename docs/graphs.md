@@ -249,14 +249,16 @@ release order. Only part 1 is needed for the move upstream.
 
 ### Before changing the editor
 
-The [0g recordings](visualiser-rewrite.md#0g-recordings) cover four older
-topics. Graphs have [Playwright scenarios](../e2e/tests/graphs.spec.ts)
-but no equivalent set of recordings. Use the [worked example](graph-staging.md#a-worked-example-for-design-review-and-tests)
-to capture the four editing operations on the existing page first.
+The [graph recordings](../e2e/fixtures/visualiser-steps/graphs) use the
+[worked example](graph-staging.md#a-worked-example-for-design-review-and-tests)
+to check all four edits. They also cover deleting an isolated vertex and
+inserting the first vertex. [Replay them](../e2e/README.md#graph-editor-baseline)
+to compare positions, edge endpoints, emphasis, narration and the
+highlighted C line at each step.
 
-Record positions, edge endpoints, emphasis, narration and the highlighted
-C line at each step. Check rewind, scrubbing and sharing during a paused
-deletion. Sample motion to catch an edge detaching from a moving vertex.
+The [Playwright scenarios](../e2e/tests/graphs.spec.ts) check rewind,
+scrubbing and sharing during a paused deletion. They also sample motion
+to catch an edge detaching from a moving vertex.
 The [Bombadil checks](https://github.com/gyoumi/structs.sh/blob/156145f5/bombadil/visualiser/graphProperties.ts)
 on the `bombadil` branch cover random edits and settled drawings. The
 recordings pin the exact sequence for a known input.
