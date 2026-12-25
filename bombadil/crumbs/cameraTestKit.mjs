@@ -10,8 +10,8 @@ export const FOLLOWING_W = { status: 'following' };
 export const movedTo = (v) => ({ status: 'moved', view: v });
 export const guessedAt = (v, from) => ({ status: 'guessed', view: v, from });
 export const REFITTED = { type: 'refitted' };
-export const keyed = (key, shown, size, stepped = false) => ({ type: 'keyed', key, shown, size, stepped });
-export const seenView = (v) => ({ type: 'seen', view: v });
+export const keyed = (key, shown, size, playing = false) => ({ type: 'keyed', key, shown, size, playing });
+export const seenView = (v, stepped = true) => ({ type: 'seen', view: v, stepped });
 
 /** The camera keys' codes, by hand from the contract. */
 export const CAM = { zoomIn: 187, zoomOut: 189, fit: 48, up: 87, left: 65, down: 83, right: 68 };

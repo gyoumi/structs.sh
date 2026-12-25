@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { deepFreeze, show } from './crumbsTestKit.mjs';
 
-const { fitDifference } = await import('./cameraFit.ts');
+const { fitDifference, outsideDifference } = await import('./cameraFit.ts');
 
 const STAGE = { x: 200, y: 300, width: 836.8282, height: 216 };
 const BIG = { x: 40, y: 0, width: 1200, height: 800 };
@@ -105,4 +105,26 @@ describe('fitDifference: each way a page can be wrong', () => {
     wrong(boxAt(CX, CY, FREE_W - 24, 150), STAGE, 0.8, 0.01, '12px short of each side margin, past 10.368');
     wrong(boxAt(640, 400, 1080, 300), BIG, 0.9, 0, '4px short of the 56px margins (60px would be 5%: the hold matters)');
   });
+});
+
+describe('outsideDifference: a following drawing while a run plays', () => {
+  const stage = { x: 100, y: 200, width: 600, height: 300 };
+  const inside = { x: 150, y: 250, width: 400, height: 200 };
+  const cases = [
+    ['nothing shown yet', null, true],
+    ['inside', inside, true],
+    ['filling the stage', stage, true],
+    ['2px out at the left', { ...inside, x: 98 }, true],
+    ['3px out at the left', { ...inside, x: 97 }, false],
+    ['3px out at the right', { ...inside, x: 303 }, false],
+    ['3px out at the top', { ...inside, y: 197 }, false],
+    ['3px out at the bottom', { ...inside, y: 303 }, false],
+    ['wholly off the stage', { ...inside, x: 1284 }, false],
+  ];
+  for (const [name, box, fine] of cases) {
+    it(name, () => {
+      const got = outsideDifference(box, stage);
+      assert.equal(got === null, fine, `${name}: got ${got}`);
+    });
+  }
 });

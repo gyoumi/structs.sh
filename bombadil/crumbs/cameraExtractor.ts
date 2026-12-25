@@ -6,15 +6,15 @@
 // following; then each watch sees the view the page shows (cameraPage.ts).
 // Within 1s of each cameraMove (a key on a drawing, a dead camera key, Run, a
 // swap, an arrival) the views are as the watches say and each picture is
-// where its style says; a following drawing at rest (before the first Run of
-// an arrangement, or once over) is fitted (cameraFit.ts) within 1s of each
-// move of the cameras or the run; a camera seen right since the last
+// where its style says; a following drawing at rest (whenever no
+// try runs) is fitted (cameraFit.ts), and one while a try runs is inside its
+// stage, within 1s of each move of the cameras or the run; a camera seen right since the last
 // cameraMove never goes wrong without one (heldMoved). The trace's words:
 // those of the keys reader, and cameraWords.ts'.
 import { extract, type State } from '@antithesishq/bombadil/browser';
 import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from '../debugger/configProgress.ts';
-import { fitDifference } from './cameraFit.ts';
-import { cameraKeyEffectOf, cameraKeyOf, drawingOf } from './cameraKeys.ts';
+import { fitDifference, outsideDifference } from './cameraFit.ts';
+import { cameraKeyEffectOf, cameraKeyOf, drawingOf, wouldShow } from './cameraKeys.ts';
 import { readCameras, type SeenCamera } from './cameraPage.ts';
 import { cameraDifference, cameraTransition, FOLLOWING, sameView, viewText, viewToLeave, type CameraWatch, type View } from './cameraWatch.ts';
 import { deadNameOf, placeOf, timeOf } from './cameraWords.ts';
@@ -34,10 +34,12 @@ export type CameraModel = Omit<KeyModel, 'waitFor'> & {
   cameraMove: string | null;
   /** A picture not where its style says; null while each is (a following drawing during a run aside). */
   glideDifference: string | null;
-  /** A following drawing at rest that is not fitted; null otherwise. */
+  /** A following drawing not fitted at rest, or out of its stage while a try runs; null otherwise. */
   fitDifference: string | null;
   /** A camera seen right since the last cameraMove that went wrong without one; else null. */
   heldMoved: string | null;
+  /** Whether a drawing the client fitted rests on the page, so a wrong move of it would show. */
+  resting: boolean;
   /** When both drawings were last put back to following (Date.now()); null while away. */
   refittedAt: number | null;
   waitFor: KeyModel['waitFor'] | 'camera';
@@ -45,12 +47,14 @@ export type CameraModel = Omit<KeyModel, 'waitFor'> & {
 
 /** The generator waits for the cameras at most this long: 1s over their properties. */
 const MATCH_WAIT_MS = 2000;
-/** How far off a drawing fitted at the end may be, of the stage's size (B56). */
-const LOOSE_OVER = 0.01;
+/** How far off a drawing fitted at a run's end may be, of the stage's size (B56). */
+const LOOSE_AFTER = 0.01;
+/** A step may show in a drawing's place up to this many states before the caption says it. */
+const STEP_STATES = 2;
 
 /** What the next state needs of this one. */
-type Before = { views: (View | null)[]; sizes: ({ width: number; height: number } | null)[]; caption: string | null; status: string; values: string; tries: number };
-const NO_BEFORE: Before = { views: [], sizes: [], caption: null, status: 'away', values: '', tries: 0 };
+type Before = { views: (View | null)[]; sizes: ({ width: number; height: number } | null)[]; caption: string | null; status: string; values: string; tries: number; resting: boolean };
+const NO_BEFORE: Before = { views: [], sizes: [], caption: null, status: 'away', values: '', tries: 0, resting: false };
 
 const drawingCount = (stops: readonly string[]): number => stops.filter((stop) => drawingOf(stop) !== null).length;
 const isMoved = (watch: CameraWatch | undefined): boolean => watch?.status === 'moved';
@@ -64,6 +68,8 @@ function createCameraReader(): (state: State) => CameraModel {
   let moves = 0;
   let keys = 0;
   let refittedAt: number | null = null;
+  /** The last key on a drawing: the caption before it, and how many states ago it was. */
+  let lastKey: { caption: string | null; states: number } | null = null;
   /** Whether each camera was seen right since the last cameraMove (`metFor`). */
   let met: boolean[] = [];
   /** Where the client last placed each drawing, while it followed. */
@@ -110,9 +116,11 @@ function createCameraReader(): (state: State) => CameraModel {
         const was = cameras.at(drawing) ?? FOLLOWING;
         const shown = before.views.at(drawing) ?? (was.status === 'following' ? null : was.view);
         const size = before.sizes.at(drawing) ?? null;
-        const stepped = caption !== before.caption || ended;
         // A drawing not placed yet takes no key.
-        const after = shown === null || size === null ? was : cameraTransition(was, { type: 'keyed', key, shown, size, stepped });
+        const after = shown === null || size === null ? was : cameraTransition(was, { type: 'keyed', key, shown, size, playing: before.status === 'running' });
+        lastKey = { caption: before.caption, states: -1 };
+        // `0` takes a moved drawing away from where the keys left it, too.
+        if (key === 'fit') toLeave[drawing] = viewToLeave(was, placed.at(drawing) ?? null);
         cameras = cameras.map((camera, i) => (i === drawing ? after : camera));
         if (shown !== null && size !== null) keyed = { drawing, was, after };
         if (keyed !== null && drawing === 1) did.push('second');
@@ -126,9 +134,7 @@ function createCameraReader(): (state: State) => CameraModel {
       } else if (code !== null) {
         const key = cameraKeyOf(code);
         const place = focusBefore.status === 'on' ? placeOf(focusBefore.stop) : null;
-        if (key !== null) did.push(`deadCamera:${key}`);
-        if (key === 'fit' && cameras.some(isMoved)) did.push('deadFit:moved');
-        if (place !== null) did.push(`deadAt:${place}`);
+        if (key !== null && wouldShow(key, cameras.some(isMoved), before.resting)) did.push(`deadCamera:${key}`, ...(place === null ? [] : [`deadAt:${place}`]));
       }
     }
     // Run or a swap puts both back to following, after the key.
@@ -136,10 +142,15 @@ function createCameraReader(): (state: State) => CameraModel {
     const swapped = before.status === 'ready' && watch.status === 'ready' && values !== before.values;
     if (model.arrival === arrival && (ran || swapped)) {
       if (cameras.some((camera) => camera.status !== 'following')) did.push(ran ? 'refit:run' : 'refit:swap');
+      if (ran && isMoved(cameras.at(1))) did.push('refit:second');
       refit();
     }
-    cameras = Array.from({ length: count }, (_, i) => cameraTransition(cameras.at(i) ?? FOLLOWING, { type: 'seen', view: seen.at(i)?.view ?? null }));
-    // A refit takes a moved drawing away from where the keys left it, also while a run plays, when no fit is asked of it.
+    // A later place counts for a key only when the caption, or the end, says within two states that the run went on.
+    lastKey = lastKey && { ...lastKey, states: lastKey.states + 1 };
+    const stepped = lastKey !== null && lastKey.states <= STEP_STATES && (caption !== lastKey.caption || watch.status !== 'running');
+    const guesses = cameras;
+    cameras = Array.from({ length: count }, (_, i) => cameraTransition(cameras.at(i) ?? FOLLOWING, { type: 'seen', view: seen.at(i)?.view ?? null, stepped }));
+    // A refit takes a moved drawing away from where the keys left it, also while a run plays.
     const viewAt = (i: number): View | null => seen.at(i)?.view ?? null;
     toLeave = cameras.map((camera, i) => {
       const [leave, view] = [toLeave.at(i) ?? null, viewAt(i)];
@@ -162,7 +173,10 @@ function createCameraReader(): (state: State) => CameraModel {
       const { drawing } = keyed;
       const stage = count === 2 ? 'two' : 'one';
       const time = before.status === watch.status ? timeOf(watch.status) : null;
-      if (cameras.at(drawing)?.status !== 'guessed') did.push(`cam:${effect.key}:${stage}`, ...(time === null ? [] : [`cam:${effect.key}:${time}`]));
+      // Not while guessed, nor when the view was taken from the page: that checks nothing.
+      const [guess, now] = [guesses.at(drawing), cameras.at(drawing)];
+      const taken = guess?.status === 'guessed' && now?.status === 'moved' && now.view !== guess.view;
+      if (now?.status !== 'guessed' && !taken) did.push(`cam:${effect.key}:${stage}`, ...(time === null ? [] : [`cam:${effect.key}:${time}`]));
       const statuses = cameras.map((camera) => camera.status).sort().join();
       if (statuses === 'following,moved') did.push('other');
     }
@@ -176,14 +190,16 @@ function createCameraReader(): (state: State) => CameraModel {
     const held = differences.findIndex((difference, i) => difference !== null && met[i]);
     met = met.map((was, i) => was || differences[i] === null);
 
-    const atRest = (watch.status === 'ready' && watch.stages === 'before') || watch.status === 'over';
+    const atRest = watch.status === 'ready' || watch.status === 'over';
     const glideAt = seen.findIndex((camera, i) => !camera.glided && (cameras.at(i)?.status !== 'following' || atRest));
-    const loose = watch.status === 'over' ? LOOSE_OVER : 0;
+    const loose = watch.status === 'ready' && watch.stages === 'before' ? 0 : LOOSE_AFTER;
     const fits = cameras.map((camera, i) => {
       const at = seen.at(i);
-      if (!atRest || camera.status !== 'following' || at === undefined || blank[i]) return null;
+      if (!inGame || camera.status !== 'following' || at === undefined || blank[i]) return null;
+      if (!atRest) return outsideDifference(at.box, at.stage);
       return at.view === null ? 'The drawing has no view in its style' : fitDifference(at.box, at.stage, at.view.scale, loose);
     });
+    const resting = atRest && cameras.some((camera, i) => camera.status === 'following' && viewAt(i) !== null);
     const fitAt = fits.findIndex((difference) => difference !== null);
     const firstAt = differences.findIndex((difference) => difference !== null);
     const result = {
@@ -207,6 +223,7 @@ function createCameraReader(): (state: State) => CameraModel {
       status: watch.status,
       values,
       tries,
+      resting,
     };
     return {
       ...model,
@@ -216,6 +233,7 @@ function createCameraReader(): (state: State) => CameraModel {
       views: seen.map((camera) => camera.view),
       cameraMove,
       ...result,
+      resting,
       refittedAt: arrival === null ? null : refittedAt,
       waitFor: model.waitFor ?? (waiting ? 'camera' : null),
       did,

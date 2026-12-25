@@ -224,6 +224,8 @@ describe('cameraTransition: the measured walks', () => {
     same(guess, seenView(before), 'the page still shows the place before: nothing moved yet');
     after(guess, [seenView(view(52, -24.25, 1.25))], movedTo(view(52, -24.25, 1.25)), 'the key went from the place before');
     after(guess, [seenView(view(52, -65.016, 1.25))], movedTo(view(52, -65.016, 1.25)), 'it followed the step first, then w: moved with that seen view');
+    same(guess, seenView(view(52, -65.016, 1.25), false), 'no step has gone: another place is just wrong');
+    after(guess, [seenView(view(52, -24.25, 1.25), false)], movedTo(view(52, -24.25, 1.25)), 'the key went from the place before, no step needed');
     const twice = after(guess, [keyed('up', stepped, WALK_SIZE)], guessedAt(view(52, 15.75, 1.25), before), 'a second w goes on from the guessed view, keeping from');
     after(twice, [seenView(view(52, -25.016, 1.25))], movedTo(view(52, -25.016, 1.25)), 'it followed the step first, then w twice');
   });

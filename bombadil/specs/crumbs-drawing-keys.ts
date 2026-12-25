@@ -12,7 +12,8 @@
 // and within 1s of each key on a drawing, dead camera key, Run, swap or
 // arrival every drawing shows the view its camera watch says
 // (cameraWatch.ts) and its picture is where its style says; a following
-// drawing at rest is fitted (cameraFit.ts); a moved drawing stays exactly
+// drawing at rest is fitted, and one while a run plays inside its stage
+// (cameraFit.ts); a moved drawing stays exactly
 // where the keys left it through a run's steps and its end by Skip, until
 // Run, a swap, `0` or a new page. Enter or Space on Go back, the home link,
 // About, the theme and Share are 3a.7d's, panning and zooming by mouse 3a.7e's;

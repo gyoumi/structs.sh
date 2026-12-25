@@ -6,9 +6,9 @@
 // moved it, it stays exactly where the keys left it (moved). A zoom multiplies
 // the scale by 1.2 or 1/1.2, held to at most 3 and at least the smaller of 0.3
 // and the scale it had, about the stage's centre; a pan moves it 40px. A key
-// pressed from following while a run went a step on may start from the place
-// the state before showed or from one a step later (guessed); the next view
-// seen says which. cameraDifference compares the watch with the page; viewToLeave
+// pressed from following while a run plays may start from the place the state
+// before showed, or from one a step later (guessed); the next views seen say
+// which, a later place only when the run did go a step on. cameraDifference compares the watch with the page; viewToLeave
 // says what a refit must change. Unit tested in Node.
 
 export type View = { x: number; y: number; scale: number };
@@ -21,15 +21,16 @@ export type CameraWatch =
   | { status: 'following' }
   /** A key moved it: it must show exactly `view`. */
   | { status: 'moved'; view: View }
-  /** Moved by a key from following in a state where the run went a step on: `view` is from where the state before showed it; `from` that place. */
+  /** Moved by a key from following while a run played: `view` is from where the state before showed it; `from` that place. */
   | { status: 'guessed'; view: View; from: View };
 
 export type CameraEvent =
   /** Arrival, Run, a swap. */
   | { type: 'refitted' }
-  /** A key on this drawing. shown: its view in the state before; size: the stage's; stepped: the run went a step on since the state before. */
-  | { type: 'keyed'; key: CameraKey; shown: View; size: Size; stepped: boolean }
-  | { type: 'seen'; view: View | null };
+  /** A key on this drawing. shown: its view in the state before; size: the stage's; playing: a run played, so it may have gone a step on. */
+  | { type: 'keyed'; key: CameraKey; shown: View; size: Size; playing: boolean }
+  /** The view the page shows. stepped: the run went a step on as the key landed, so the key may have started from a later place. */
+  | { type: 'seen'; view: View | null; stepped: boolean };
 
 export const FOLLOWING: CameraWatch = { status: 'following' };
 
@@ -73,7 +74,7 @@ function keyed(state: CameraWatch, key: Exclude<CameraKey, 'fit'>, event: Extrac
     case 'following': {
       // The client stops following even at a limit.
       const view = movedBy(event.shown, key, event.size);
-      return event.stepped ? { status: 'guessed', view, from: event.shown } : { status: 'moved', view };
+      return event.playing ? { status: 'guessed', view, from: event.shown } : { status: 'moved', view };
     }
     case 'moved': {
       const view = movedBy(state.view, key, event.size);
@@ -100,8 +101,8 @@ export function cameraTransition(state: CameraWatch, event: CameraEvent): Camera
       if (sameView(event.view, state.view)) return { status: 'moved', view: state.view };
       // Nothing moved yet: the page still shows where the key started from.
       if (sameView(event.view, state.from)) return state;
-      // It followed a step first, then the key moved it from there.
-      return { status: 'moved', view: event.view };
+      // It followed a step first, then the key moved it from there; with no step gone it is just wrong.
+      return event.stepped ? { status: 'moved', view: event.view } : state;
     default:
       return event satisfies never;
   }

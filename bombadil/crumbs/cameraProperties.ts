@@ -4,7 +4,8 @@
 // key on a drawing, a dead camera key, Run, a swap, an arrival) every drawing
 // shows the view its camera watch says (cameraWatch.ts), and its picture is
 // where its style says; within 1s of each move of the cameras or the run a
-// following drawing at rest is fitted (cameraFit.ts); and a camera seen right
+// following drawing at rest is fitted, and one while a run plays is inside its
+// stage (cameraFit.ts); and a camera seen right
 // since the last cameraMove never goes wrong without one, so a moved drawing
 // that a run's step or Skip moves fails. The generator waits while a check
 // is open (cameraExtractor.ts, waitFor), so it cannot cancel one, and a page
@@ -42,5 +43,5 @@ export const cameraGlides = settlesWithin(1, (m) => m.cameraMove, (m) => m.glide
 /** A camera seen right since the last cameraMove stays right until the next. */
 export const cameraHolds = always(() => model().heldMoved === null);
 
-/** A following drawing at rest is fitted within 1s of each move of the cameras or the run. */
+/** A following drawing at rest is fitted, and one while a run plays inside its stage, within 1s of each move of the cameras or the run. */
 export const cameraFits = settlesWithin(1, (m) => (m.cameraMove === null ? null : `${m.cameraMove}:${m.move}`), (m) => m.fitDifference !== null);

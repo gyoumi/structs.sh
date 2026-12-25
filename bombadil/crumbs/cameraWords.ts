@@ -3,8 +3,8 @@
 // them by these exact names. A key on a drawing is `cam:<key>` with the
 // stages (`one`, `two`) and the time (`idle` while ready, `run`, `over`);
 // a key that does nothing on a moved drawing is `deadDrawing:<name>`; a camera
-// key elsewhere is `deadCamera:<key>` with its place (`deadAt:<place>`), and
-// `0` there while a drawing is moved `deadFit:moved`. It
+// key elsewhere is `deadCamera:<key>` with its place (`deadAt:<place>`), only
+// when a wrong move would show (cameraKeys.ts, wouldShow). It
 // registers no extractor.
 import { CAMERA_KEYS, drawingOf } from './cameraKeys.ts';
 import type { CameraKey } from './cameraWatch.ts';
@@ -50,9 +50,8 @@ export const isDrawing = (stop: Stop): boolean => drawingOf(stop) !== null;
 /** Every word the spec writes, by its exact name: what the generator owes. */
 export const ALL_WORDS: readonly string[] = [
   ...CAMERA_NAMES.flatMap((key) => [`cam:${key}:one`, `cam:${key}:two`, ...TIMES.map((time) => `cam:${key}:${time}`)]),
-  'second', 'limit:in', 'limit:out', 'refit:run', 'refit:swap', 'refit:key', 'held:step', 'held:end', 'other',
+  'second', 'limit:in', 'limit:out', 'refit:run', 'refit:swap', 'refit:second', 'refit:key', 'held:step', 'held:end', 'other',
   ...DEAD_NAMES.map((name) => `deadDrawing:${name}`),
   ...CAMERA_NAMES.map((key) => `deadCamera:${key}`),
   ...DEAD_PLACES.map((place) => `deadAt:${place}`),
-  'deadFit:moved',
 ];

@@ -4,14 +4,14 @@
 // (camera keys where they do nothing on the way, a visit to a drawing, on two
 // stages often to both, now and then a swap after it and another visit, then
 // Run), the try (a visit, the run left to play a while with the drawing
-// moved, Skip) and after it (a visit, then a swap or Run; once over, a visit
+// moved, camera keys on the way to Skip, now and then `0`, Skip) and after it (a visit, then a swap or Run; once over, a visit
 // and the next crumb). A visit is 2 to 6 keys on a drawing (1 to 5 while a
 // run plays), or now and then a zoom pressed until its limit and once more.
 // Each act names the stop it is done on, and the generator Tabs there first;
 // the keys are chosen as they come up, those whose words (cameraWords.ts) are
 // still owed weighing most. Pure but for the random choices it is given; it
 // registers no extractor.
-import { CAMERA_KEYS } from './cameraKeys.ts';
+import { CAMERA_KEYS, wouldShow } from './cameraKeys.ts';
 import type { CameraKey, CameraWatch } from './cameraWatch.ts';
 import { CAMERA_NAMES, DEAD_DRAWING_KEYS, DEAD_NAMES, type DeadPlace, type Time } from './cameraWords.ts';
 import type { Stop } from './focusWatch.ts';
@@ -77,9 +77,9 @@ export function visitOptions(times: Times, at: KeyAt): Options<number> {
   return [...camera, ...dead].filter(([weight]) => weight > 0);
 }
 
-/** The camera key a dead act presses: one owed most; with a drawing moved, often `0`, which would show there. */
-export const deadKeyOf = (times: Times, weigh: Weigh, moved: boolean): number =>
-  weigh(CAMERA_NAMES.map((key): [number, number] => [1 + owed(times, `deadCamera:${key}`) + (moved && key === 'fit' ? 4 + 4 * owed(times, 'deadFit:moved') : 0), CAMERA_KEYS[key]])) ?? CAMERA_KEYS.fit;
+/** The camera key a dead act presses: one owed most, of those that would show if they did something; null when none would. */
+export const deadKeyOf = (times: Times, weigh: Weigh, moved: boolean, resting: boolean): number | null =>
+  weigh(CAMERA_NAMES.filter((key) => wouldShow(key, moved, resting)).map((key): [number, number] => [(key === 'fit' ? 4 : 1) * (1 + owed(times, `deadCamera:${key}`)), CAMERA_KEYS[key]]));
 
 /** The zoom a limit act presses next, or null when it is done: once the scale is at its limit and the key was pressed there. */
 export function limitKey(camera: CameraWatch, way: 'in' | 'out', pressedAtLimit: boolean): CameraKey | null {
@@ -115,7 +115,10 @@ const HOLDS: Options<number> = [[2, 1500], [2, 2500], [1, 3500]];
 /** The acts of a segment the page now shows. */
 export function segmentActs(segment: Segment, at: PlanAt): Act[] {
   // Until `0` was pressed elsewhere with a drawing moved, always; then now and then.
-  const afterVisit = owed(at.times, 'deadFit:moved') > 0 ? 1 : 0.2;
+  const afterVisit = owed(at.times, 'deadCamera:fit') > 0 ? 1 : 0.2;
+  // Until a Run found the second drawing moved, it is moved right before Run.
+  const second = at.drawings === 2 && owed(at.times, 'refit:second') > 0;
+  const run: Act[] = [...(second ? [{ type: 'key', stop: 'drawing:1', code: CAMERA_KEYS.up } as const] : []), { type: 'run' }];
   switch (segment.kind) {
     case 'before': {
       const swaps = owed(at.times, 'refit:swap') > 0 || at.chance(0.25) ? (at.chance(0.3) ? 2 : 1) : 0;
@@ -124,7 +127,7 @@ export function segmentActs(segment: Segment, at: PlanAt): Act[] {
         ...visits(at, 2, 6, 'idle'),
         ...Array.from({ length: swaps }, (): Act[] => [{ type: 'swap' }, ...(at.chance(0.5) ? visits(at, 2, 4, 'idle') : [])]).flat(),
         ...deadAt(at, ['toolbar', 'run'], afterVisit),
-        { type: 'run' },
+        ...run,
       ];
     }
     case 'try': {
@@ -134,11 +137,12 @@ export function segmentActs(segment: Segment, at: PlanAt): Act[] {
       // Now and then the drawing is fitted again while the run plays on.
       const fit: Act[] = drawing !== null && at.chance(0.3) ? [{ type: 'key', stop: `drawing:${drawing}`, code: CAMERA_KEYS.fit }] : [];
       return [
-        ...deadAt(at, ['skip', 'help', 'header'], 0.2),
         ...visit,
         { type: 'hold', ms: at.weigh(HOLDS) ?? 1500 },
-        ...fit,
+        // With the drawing moved, as only then a wrong move would show here.
         ...deadAt(at, ['toolbar'], afterVisit),
+        ...deadAt(at, ['skip', 'help'], 0.2),
+        ...fit,
         { type: 'skip' },
       ];
     }
@@ -146,7 +150,7 @@ export function segmentActs(segment: Segment, at: PlanAt): Act[] {
       if (at.over) return [...deadAt(at, ['header'], 0.1), ...visits(at, 2, 6, 'over'), ...deadAt(at, ['toolbar', 'help'], 0.2), { type: 'next' }];
       const visit = CAMERA_NAMES.some((key) => at.times(`cam:${key}:idle`) === 0) || at.chance(0.5) ? visits(at, 2, 4, 'idle') : [];
       const swap = owed(at.times, 'refit:swap') > 0 || at.chance(0.4);
-      return [...visit, swap ? { type: 'swap' } : { type: 'run' }];
+      return [...visit, ...(swap ? [{ type: 'swap' } as const] : run)];
     }
     default:
       return segment.kind satisfies never;

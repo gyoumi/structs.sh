@@ -106,9 +106,11 @@ function doAct(view: CameraModel, act: Act): ActionTemplate[] | null {
       step({ type: 'replaced', acts: [{ ...act, left: act.left - 1 }] });
       return press(view, CAMERA_KEYS[key]);
     }
-    case 'dead':
+    case 'dead': {
+      const code = deadKeyOf(times, pickWeighted, view.cameras.some((camera) => camera.status === 'moved'), view.resting);
       step({ type: 'done' });
-      return press(view, deadKeyOf(times, pickWeighted, view.cameras.some((camera) => camera.status === 'moved')));
+      return code === null ? null : press(view, code);
+    }
     case 'hold':
       if (watch.status !== 'running') return replace();
       if (plan.status === 'game' && plan.since === null) step({ type: 'began', at: Date.now() });

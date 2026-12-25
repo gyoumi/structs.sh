@@ -5,7 +5,9 @@
 // the left and right and 8% of its height (at most 56px) at the top and
 // bottom. Two loads may differ by about 1px (late fonts), so each edge and the
 // centre may be off by 2px, and by `loose` of the stage's size more (once a
-// run is over the end may be off by up to 1%, B56). Unit tested in Node.
+// run is over the end may be off by up to 1%, B56). While a
+// run plays no fit is asked, only that what shows is inside the stage
+// (outsideDifference). Unit tested in Node.
 
 export type Rect = { x: number; y: number; width: number; height: number };
 
@@ -41,4 +43,11 @@ export function fitDifference(box: Rect | null, stage: Rect, scale: number, loos
   const across = Math.abs(into.left) <= slack.x && Math.abs(into.right) <= slack.x;
   const down = Math.abs(into.top) <= slack.y && Math.abs(into.bottom) <= slack.y;
   return across || down ? null : `The drawing is drawn at scale ${scale}, below ${BIGGEST}, yet reaches neither both free margins left and right nor top and bottom`;
+}
+
+/** How a following drawing reaches out of its stage while a run plays, in words; null when it does not, or shows nothing yet. */
+export function outsideDifference(box: Rect | null, stage: Rect): string | null {
+  if (box === null) return null;
+  const out = Math.max(stage.x - box.x, box.x + box.width - (stage.x + stage.width), stage.y - box.y, box.y + box.height - (stage.y + stage.height));
+  return out <= SLACK_PX ? null : `The drawing reaches ${px(out)} out of its stage, though no key moved it`;
 }

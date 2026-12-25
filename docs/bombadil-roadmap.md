@@ -1263,14 +1263,17 @@ cookies and `Server-Timing` included.
       step of a run and its end by Skip. `=` and `-`
       zoom by 1.2 about the stage's centre, held to at most 3 and at least the
       smaller of 0.3 and the scale it had; w, a, s and d pan by 40px. A key
-      pressed from following in a state where the run went a step on may start
-      from a place a step later than the state before showed (guessed); the
-      next view seen says which.
+      pressed from following while a run plays may start from a place a step
+      later than the state before showed (guessed); the next views seen say
+      which, a later place only when the caption says within two states that
+      the run did go a step on. A key so judged by the page earns no word.
     - `cameraFit.ts` (pure) says whether a following drawing at rest is fitted:
       the box round its visible shapes centred in the stage within 2px, at
       scale 1.25 or as large as leaves 5% of the width (at most 56px) free at
       the left and right or 8% of the height (at most 56px) at the top and
-      bottom; once over 1% of the stage more (B56).
+      bottom; after a run 1% of the stage more (B56).
+      While a run plays it asks only that a following drawing is inside its
+      stage.
     - `cameraKeys.ts` (pure) says what a key does: on a drawing a camera key
       moves it, Tab goes on, any other key does nothing (`deadDrawing`);
       elsewhere a camera key does nothing (`deadCamera`) but on Speed, where a
@@ -1285,22 +1288,23 @@ cookies and `Server-Timing` included.
       (with the focus and the views of the state before), then Run, a swap or
       an arrival puts both drawings back to following, then each watch sees
       the view shown. A drawing the keys moved must leave that place at a refit
-      (`viewToLeave`), also while the run plays, when no fit is asked of it.
+      (`viewToLeave`), also while the run plays.
       Its words (`cameraWords.ts`): each camera key on one and
       two stages and before a run, while it plays and once over; `second`,
-      `limit:in`, `limit:out`, `refit:run`, `refit:swap`, `refit:key`,
+      `limit:in`, `limit:out`, `refit:run`, `refit:swap`,
+      `refit:second` (a Run with the second drawing moved), `refit:key`,
       `held:step`, `held:end`, `other`; each dead key on a moved drawing; each
       camera key where it does nothing, and where (a slot, the header, the
-      toolbar, Run, Skip, the help), and `0` there with a drawing moved
-      (`deadFit:moved`), as only then a wrong fit shows.
+      toolbar, Run, Skip, the help), only when a wrong move would show: with a
+      drawing moved, or for all but `0` with one fitted at rest.
     - The generator (`cameraActions.ts`, `cameraPlan.ts`) plays the array
       crumbs, one-stage and two-stage ones in turn, by keys alone. Before a
       Run it visits a drawing (on two stages often both) for 2 to 6 keys,
       presses camera keys on the way where they do nothing, now and then
       swaps by keys after a move (once or twice) and runs by Enter or Space;
       while the try runs it Tabs round to a drawing for 1 to 5 keys, lets the
-      run play 1.5s to 3.5s with the drawing moved, now and then presses `0`,
-      and goes back to Skip; after a try and once over it visits a drawing
+      run play 1.5s to 3.5s with the drawing moved, presses camera keys on the
+      way to Skip, now and then `0` on the drawing, and Skip; after a try and once over it visits a drawing
       too. A zoom is now and then pressed until its limit and once more. No
       camera key comes within 300ms of a refit, and no key but Tab unless the
       page has the focus where the watch says. Share and the header are
@@ -1309,8 +1313,8 @@ cookies and `Server-Timing` included.
       key on a drawing, dead camera key, Run, swap or arrival every drawing
       shows the view its watch says (`cameraMatches`) and its picture is
       where its style says (`cameraGlides`); within 1s of each move of the
-      cameras or the run a following drawing at rest is fitted
-      (`cameraFits`); a camera seen right since the last such move never goes
+      cameras or the run a following drawing at rest is fitted, and one while
+      a run plays inside its stage (`cameraFits`); a camera seen right since the last such move never goes
       wrong without one (`cameraHolds`). `gameGoesOn` counts a camera key as
       something happening.
     - Not covered: `+` and the number pad's + and - (Bombadil's `PressKey`

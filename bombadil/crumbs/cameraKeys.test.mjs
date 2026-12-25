@@ -16,7 +16,7 @@ import { deepFreeze, show } from './crumbsTestKit.mjs';
 import { CAM, CAMERA_KEY_NAMES, FOLLOWING_W, OTHER, TAB, WALK_SIZE, keyed, movedTo, view, watchNear } from './cameraTestKit.mjs';
 import { F_AWAY, WRAPPED, nowhere, on, tabbed } from './keyTestKit.mjs';
 
-const { CAMERA_KEYS, cameraKeyEffectOf, cameraKeyOf } = await import('./cameraKeys.ts');
+const { CAMERA_KEYS, cameraKeyEffectOf, cameraKeyOf, wouldShow } = await import('./cameraKeys.ts');
 const { cameraTransition } = await import('./cameraWatch.ts');
 const { focusTransition, stopsOf } = await import('./focusWatch.ts');
 
@@ -157,4 +157,14 @@ describe('a two-stage page walked by keys: a key moves only its own drawing', ()
     }
     assert.ok(page.cameras.every((c) => c.status === 'following'), `no key past the drawings should move a camera; got ${show(page.cameras)}`);
   });
+});
+
+describe('wouldShow: whether a wrong move by a camera key elsewhere would show', () => {
+  for (const key of CAMERA_KEY_NAMES) {
+    it(key, () => {
+      assert.equal(wouldShow(key, true, false), true, 'on a moved drawing it always would');
+      assert.equal(wouldShow(key, false, true), key !== 'fit', 'on a fitted one at rest all but 0 would');
+      assert.equal(wouldShow(key, false, false), false, 'on one the client places in a run none would');
+    });
+  }
 });
