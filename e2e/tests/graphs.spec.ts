@@ -1,12 +1,8 @@
 import { expect, test } from '../support/test';
+import { cycle, path, remaining, survivors, vertices } from '../support/graph-example';
+import { watchGraphMotion } from '../support/graph-motion';
 import { GraphPage } from '../support/graph-page';
 import { VisualiserStageView, WIDE } from '../support/stage-playback';
-
-const vertices = [2, 5, 9, 12, 17];
-const path = ['2-5', '5-9', '9-12', '12-17'];
-const cycle = ['2-5', '5-9', '5-12', '9-12', '12-17'];
-const survivors = [2, 9, 12, 17];
-const remaining = ['9-12', '12-17'];
 
 function reachableFrom(start: number, edges: string[]) {
   const reached = new Set([start]);
@@ -57,7 +53,13 @@ test.describe('Graph editor', () => {
     expect((await graph.drawing()).centres, 'delete 5: survivors still at their original positions').toEqual(
       before.centres.filter(([label]) => label !== 5),
     );
-    await graph.next('nV--');
+    await graph.shell.transport.setSpeed(0.25);
+    const frames = await watchGraphMotion(page, () => graph.next('nV--'));
+    expect(frames.some(frame => frame.y9 > 0 && frame.y9 < 70),
+      'delete 5: vertex 9 moves from y=70 to y=0 through an intermediate position').toBe(true);
+    expect(frames.filter(frame => frame.edges.join() !== remaining.join()),
+      'delete 5: edges 9-12 and 12-17 stay attached to both moving vertices on every frame').toEqual([]);
+    await graph.shell.transport.setSpeed(1);
     await graph.checkCircle('delete 5: vertex 2 stays isolated and survivors move onto a new circle', survivors, remaining);
     await graph.shell.transport.stepBack();
     await graph.expectCode('AdjMapRemove');
@@ -174,8 +176,17 @@ test.describe('Graph editor', () => {
     await graph.next('GraphRemoveEdge');
     await graph.checkFrame('resize and speed change preserve step order', vertices, remaining, [5]);
     await graph.checkShared(survivors, remaining);
-    await graph.shell.transport.seek(0.85, 'scrub to relayout after deleting 5');
-    await expect.poll(() => graph.shell.progress(), { message: 'scrub forward to relayout' }).toBeCloseTo(85, -1);
+    const frames = await watchGraphMotion(page, async () => {
+      await graph.shell.transport.seek(0.85, 'scrub to relayout after deleting 5');
+      await expect.poll(() => graph.shell.progress(), { message: 'scrub forward to relayout' }).toBeCloseTo(85, -1);
+      await graph.expectCode('nV--');
+    });
+    expect(frames.at(-1)?.edges, 'delete 5 at 85%: both surviving edges meet the paused vertices').toEqual(remaining);
+    const scrubbed = await graph.drawing();
+    expect(scrubbed.labels, 'delete 5 at 85%: only the four survivors are visible').toEqual(survivors);
+    const y9 = scrubbed.centres.find(([label]) => label === 9)?.[2];
+    expect(y9, 'delete 5 at 85%: vertex 9 has left its old position').toBeLessThan(70);
+    expect(y9, 'delete 5 at 85%: vertex 9 has not reached the new circle').toBeGreaterThan(0);
     await graph.shell.transport.seek(0.1, 'scrub back before removing any edges');
     await graph.checkFrame('scrubbing back reveals all edges', vertices, cycle, [5]);
     await graph.finish();

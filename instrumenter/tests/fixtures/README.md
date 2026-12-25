@@ -22,3 +22,9 @@ strings, and `tests/visual_list.rs` does the same with `linked_list.wasm`,
 `list_typedef.wasm` and `tree_and_list.wasm`. The instrumenter checks a `//@structs` annotation's struct and field
 names against the wasm's debug info, and everything else against the source
 text, so a source only has to match the wasm in its struct and field names.
+
+`unused_function.c` isn't from `e2e/programs/`: it's kept here beside its
+`unused_function.wasm`, made the same way with `compileC()`. Nothing calls
+`never_called`, which comes before the code that runs, so the linker leaves
+its code out but keeps its debug info, which gives the function the start
+address `0xffffffff`.

@@ -18,6 +18,14 @@ None of the decisions below are final. Change this document when they change.
 
 ## Where things stand
 
+**December update.** Upstream staging received `deef89e0` on 20 December.
+The [deployment](https://github.com/devsoc-unsw/structs.sh/actions/runs/50614012259)
+updated the manifest, but the site still returned HTTP 503 on 22 December.
+The [fork preview](staging.md) follows the fork's `dev` separately.
+Upstream has since merged #871 at `81b61f48`. The fork at `318abbbc` and
+upstream's `dev` have diverged. [Reconcile the histories](#1a-graphs)
+and repeat staging before promoting a release.
+
 On 20 December 2026, the fork's `dev` at `83131ab6` contained upstream's
 `dev` (`68b98a9e`), `staging` (`220cb888`) and `graphs-master` (`0f933fa0`).
 That commit was 104 commits ahead of upstream's `dev` and changed 841 files.
@@ -48,7 +56,7 @@ in this plan refer to upstream.
 
 | Upstream PR or branch | What it is | Plan |
 |---|---|---|
-| #871 `graphs-master` | The subcom's graph visualiser | In the fork's `dev` (1a). Check it on staging with the debugger |
+| #871 `graphs-master` | The subcom's graph visualiser | Merged upstream. Reconcile the final change with the fork's port (1a) |
 | #862 Vite 8.1.7, #855 react-router-dom 6.30.6, #820 axios 1.20.0, #823 ws 8.23.0, #825 uuid 11.1.1 | Client security updates | Matched in the fork's `pnpm-lock.yaml` |
 | #864 certifi 2026.10.18, #865 urllib3 2.8.0, #866 wcmatch 11.2 | Security updates to the docs site's Python packages | Matched in the fork's `docs/uv.lock` |
 | #837, #838, #839, #841, #842, #850, #851, #852 | ESLint, Radix UI and SVG.js updates confined to `client/package-lock.json` | The fork uses pnpm. Reassess these versions during the [Renovate changes](roadmaps.md#dependencies-and-front-end-fixes) |
@@ -73,26 +81,31 @@ own branches. Maintainers can close superseded PRs separately.
 
 #### 1a. Graphs
 
-**Decided:** #871 comes into the fork first, so the graph can be rebuilt on
-the fork's parts and UI before anyone uses it in production. #871 isn't
-merged into upstream's `dev` as it is.
+The fork ported the editor before upstream merged
+[#871](https://github.com/devsoc-unsw/structs.sh/pull/871).
 
 - [PR #169](https://github.com/gyoumi/structs.sh/pull/169) brought the
   editor into `graphs`. The fork disables merge commits in GitHub's PR
   menu. A fast-forward preserved the original import merge `1c77947d`.
 - [PR #170](https://github.com/gyoumi/structs.sh/pull/170) fast-forwarded
-  the fork's `dev` to `e55099ad`. The ancestry check below confirmed that
-  it includes #871 at `0f933fa0`. Run it again before staging in case the
-  upstream branch has changed. The last command must exit successfully.
+  the fork's `dev` to `e55099ad`, including #871 through `0f933fa0`.
+- The final upstream change `58298982` rejects unsafe vertex numbers and
+  corrects the displayed deletion code for gaps in the labels.
+  Keep the fork's validation on all vertex fields and its adjacency map
+  deletion loop. Test both cases.
+- Merge the latest upstream `dev` into a separate integration branch from
+  the fork's `dev`. Resolve conflicts against the port and review the
+  resulting tree. Preserve the merge commit when landing it on the fork.
+  A squash would lose the upstream ancestry needed for the fast-forward.
+  Keep `structs-compiler` separate. Verify the candidate with step 3 and
+  confirm both the original import and final PR head are ancestors.
 
   ```sh
-  git fetch origin dev
-  git fetch https://github.com/devsoc-unsw/structs.sh.git refs/pull/871/head
-  git merge-base --is-ancestor FETCH_HEAD origin/dev
+  git fetch origin dev || exit 1
+  git merge-base --is-ancestor 1c77947d origin/dev || exit 1
+  git fetch https://github.com/devsoc-unsw/structs.sh.git refs/pull/871/head || exit 1
+  git merge-base --is-ancestor FETCH_HEAD origin/dev || exit 1
   ```
-- After step 4, check whether GitHub marked #871 as merged. If it remains
-  open, confirm its latest head (`0f933fa0` as of 18 December) is in
-  upstream's `dev` before closing it with a link to the integration commit.
 
 #### 1b. Security updates
 
@@ -263,7 +276,7 @@ it.
   git fetch origin dev || exit 1
   candidate=$(git rev-parse FETCH_HEAD) || exit 1
   echo "$candidate"
-  for branch in staging dev graphs-master; do
+  for branch in staging dev; do
     git fetch "$upstream" "refs/heads/$branch" || exit 1
     git merge-base --is-ancestor FETCH_HEAD "$candidate" || exit 1
   done
@@ -289,10 +302,10 @@ it.
 **Done when** production serves the fork's `dev` and the GDB server is gone
 from DevSoc's cluster.
 
-- Pause merges on the fork's `dev` and upstream's `dev`, `staging` and
-  `graphs-master`. Fetch both remotes again. Confirm the fork's `dev` and
+- Pause merges on the fork's `dev` and upstream's `dev` and `staging`.
+  Fetch both remotes again. Confirm the fork's `dev` and
   upstream's `staging` still point to the tested commit and that it
-  contains upstream's latest `dev` and `graphs-master`. If anything needs
+  contains upstream's latest `dev`, including #871. If anything needs
   integrating, update the fork and repeat step 3.
 - Confirm graphs part 1 is done, CRUMBS is hidden and staging passed.
   Set `candidate` to the full commit ID recorded in step 3 and run

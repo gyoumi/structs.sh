@@ -433,7 +433,7 @@ describe('openSession: errors', () => {
     async () => {
       const compiled = await compileAndInstrument(
         'with_main.c',
-        `${small('//@structs op(insert, "Insert", value: int)')}\nint main(void) {\n    return 0;\n}\n`
+        `${small('//@structs op(insert, "Insert", value: int)')}\nint main(void) {\n    return insert(0, 1) != 0;\n}\n`
       );
       if (!compiled.ok) throw new Error(compiled.errors);
       expect(

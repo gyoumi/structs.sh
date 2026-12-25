@@ -8,12 +8,16 @@
 use structs_instrumenter::instrument;
 use wasmparser::{Parser, Payload, TypeRef, ValType, Validator};
 
-/// Programs from e2e/programs, compiled as the browser compiles them (see
-/// fixtures/README.md).
-const FIXTURES: [(&str, &[u8]); 3] = [
+/// Programs from e2e/programs, and fixtures/unused_function.c, compiled as
+/// the browser compiles them (see fixtures/README.md).
+const FIXTURES: [(&str, &[u8]); 4] = [
     ("hello", include_bytes!("fixtures/hello.wasm")),
     ("functions", include_bytes!("fixtures/functions.wasm")),
     ("linked_list", include_bytes!("fixtures/linked_list.wasm")),
+    (
+        "unused_function",
+        include_bytes!("fixtures/unused_function.wasm"),
+    ),
 ];
 
 /// Calls the instrumenter adds, which every instrumented program imports.
@@ -180,6 +184,41 @@ fn types_are_named_in_c_syntax() {
         ),
         "linked_list.wasm structs.debug: should name the 8-byte struct node, value first; got {debug}"
     );
+}
+
+/// The statement in `debug` on `line`, as written: `{"line":<line>,"variables":[...]}`.
+fn statement_on_line(debug: &str, line: u32) -> Option<&str> {
+    let start = debug.find(&format!(r#"{{"line":{line},"#))?;
+    let end = start + debug[start..].find("]}")? + 2;
+    Some(&debug[start..end])
+}
+
+#[test]
+fn code_that_runs_is_not_given_the_name_or_variables_of_a_function_nothing_calls() {
+    // fixtures/unused_function.c: never_called (lines 1-24) comes first and
+    // nothing calls it, so the linker leaves its code out. twice (25-28) and
+    // main (29-32) run.
+    let debug = debug_section(FIXTURES[3].1);
+
+    assert!(
+        debug.starts_with(r#"{"functions":["twice","main"],"#),
+        "unused_function.wasm structs.debug should list the functions that run, twice and main, and not never_called; got {debug}"
+    );
+    assert!(
+        !debug.contains(r#""name":"wrong""#) && !debug.contains(r#""name":"other""#),
+        "unused_function.wasm structs.debug: no statement should list never_called's locals wrong or other; got {debug}"
+    );
+    for (line, names) in [
+        (26, [r#""name":"number""#, r#""name":"result""#].as_slice()),
+        (27, [r#""name":"number""#, r#""name":"result""#].as_slice()),
+        (30, [r#""name":"answer""#].as_slice()),
+    ] {
+        let statement = statement_on_line(&debug, line);
+        assert!(
+            statement.is_some_and(|statement| names.iter().all(|name| statement.contains(name))),
+            "unused_function.wasm structs.debug: the statement on line {line} should list the variables {names:?}; got {statement:?} in {debug}"
+        );
+    }
 }
 
 #[test]

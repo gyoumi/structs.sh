@@ -16,14 +16,15 @@ import {
   STEP_CARD_RUN,
 } from './crumbs-sorting-cases';
 import { AVL_CASES, avlCrumb, DRIFT_CASES, driftCrumb, FORCED_CASES, UPSET_CASES, upsetCrumb } from './crumbs-structure-cases';
+import { graphData, path, remaining, survivors, vertices } from './graph-example';
 import { LONG_LIST } from './list-runs';
 import { SORTS, sortingRecording } from './sorting-runs';
 
 /**
- * Every run the visualiser rewrite's 0b to 0e specs make, each listed once and named, for the recordings in
- * e2e/fixtures/visualiser-steps/ (visualiser rewrite 0g): the topic, the data the page opens with (its share link),
+ * Runs from the visualiser rewrite's 0b to 0e specs and the graph editor example, each listed once and named for
+ * e2e/fixtures/visualiser-steps/: the topic, the data the page opens with (its share link),
  * any operations first run to their end on the same page (`before`), and the operation recorded. `from` names the
- * spec files that make the run. Then each crumbs template on each of 0f's inputs.
+ * related spec files. Then each crumbs template on each of 0f's inputs.
  *
  * The visualiser list was made by logging every open and Run the 0b to 0e specs (sorting-*, linked-list-append,
  * -prepend, -insert, -delete, -search and -long, bst-* and avl-*) made against today's build. A Run the page refuses
@@ -31,7 +32,7 @@ import { SORTS, sortingRecording } from './sorting-runs';
  * its runs at 1×; the runs are the same, and are recorded at 5× like the rest.
  */
 
-export type VisualiserTopic = 'sorting-algorithms' | 'linked-lists' | 'binary-search-trees' | 'avl-trees';
+export type VisualiserTopic = 'sorting-algorithms' | 'linked-lists' | 'binary-search-trees' | 'avl-trees' | 'graphs';
 
 /** An operation as the page names it: the engine command and the values typed into its boxes. */
 export interface VisualiserOperation {
@@ -48,7 +49,7 @@ export interface VisualiserCase {
   /** Operations run to their end, one after another, on the same page before the recorded one. */
   before: VisualiserOperation[];
   operation: VisualiserOperation;
-  /** The spec files (without .spec.ts) that make this run. */
+  /** Related spec files (without .spec.ts). */
   from: string[];
 }
 
@@ -290,7 +291,22 @@ const AVL: VisualiserCase[] = [
   avl('postorder-on-empty', [], op('postorderTraversal'), ["avl-traversal"]),
 ];
 
-export const VISUALISER_CASES: VisualiserCase[] = [...SORTING, ...LINKED_LIST, ...BST, ...AVL];
+// Keep the worked example on one page so an edit also tests the result of its predecessors.
+const graph = casesOf('graphs');
+const start = graphData(vertices, path);
+const connect = op('addEdge', 5, 12);
+const remove = op('delete', 5);
+const reinsert = op('insert', 5);
+const GRAPHS = [
+  graph('add-edge-5-12', start, connect, ['graphs']),
+  graph('delete-5-with-three-edges', start, remove, ['graphs'], [connect]),
+  graph('reinsert-5', start, reinsert, ['graphs'], [connect, remove]),
+  graph('delete-edge-17-12', start, op('deleteEdge', 17, 12), ['graphs'], [connect, remove, reinsert]),
+  graph('delete-isolated-2', graphData(survivors, remaining), op('delete', 2), ['graphs']),
+  graph('insert-0-on-empty', graphData([], []), op('insert', 0), ['graphs']),
+];
+
+export const VISUALISER_CASES: VisualiserCase[] = [...SORTING, ...LINKED_LIST, ...BST, ...AVL, ...GRAPHS];
 
 const SORTING_CASES_FILE = 'crumbs-sorting-cases.ts';
 const STRUCTURE_CASES_FILE = 'crumbs-structure-cases.ts';

@@ -90,8 +90,21 @@ pnpm exec playwright test -c e2e graphs.spec.ts visualiser-navigation.spec.ts la
 ```
 
 The scenarios cover all four edits, invalid input, New, Clear, layout,
-playback and shared links. Keep link encoding, controls and SVG details
-in `e2e/support/graph-page.ts` so the examples stay independent of the UI.
+playback and shared links. They sample the moving edges during deletion.
+The [recordings](fixtures/visualiser-steps/graphs) check each settled step
+of the [worked example](../docs/graph-staging.md#a-worked-example-for-design-review-and-tests),
+deleting an isolated vertex and inserting into an empty graph. To replay
+just those cases, run
+
+```sh
+pnpm exec playwright test -c e2e visualiser-parity.spec.ts --grep 'graphs/'
+```
+
+In each drawing, `5@83,-27` places vertex 5 at (83, −27) in SVG units.
+`5-12` joins the rims of vertices 5 and 12. The two lists `litVertices`
+and `litEdges` identify the highlighted parts. Keep the example inputs in
+`graph-example.ts`, controls in `graph-page.ts` and the drawing reader in
+`graph-view.ts` under `e2e/support/`.
 
 ## Known failures
 

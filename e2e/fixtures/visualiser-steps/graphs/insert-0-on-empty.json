@@ -1,0 +1,73 @@
+{
+ "about": {
+  "page": "/visualiser/graphs/0",
+  "client": "The production build of client/ as it is at f0493338 (last changed in 0b48c3b8 (\"fix(linked-list): centre the curr and prev arrows under their nodes (#209)\")), served by vite preview.",
+  "recorded": "2026-12-24",
+  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader's notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView, graph-view.ts describeGraph). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
+ },
+ "case": {
+  "topic": "graphs",
+  "name": "insert-0-on-empty",
+  "data": [
+   0
+  ],
+  "before": [],
+  "operation": {
+   "command": "insert",
+   "args": [
+    0
+   ]
+  },
+  "from": [
+   "graphs"
+  ]
+ },
+ "played": {
+  "ended": {
+   "readout": "Step 3 of 3",
+   "line": 3,
+   "narration": "Insert vertex 0",
+   "drawing": {
+    "vertices": "0@0,0",
+    "edges": "",
+    "litVertices": "",
+    "litEdges": ""
+   }
+  },
+  "steps": [
+   {
+    "readout": "Step 1 of 3",
+    "line": 3,
+    "narration": "Insert vertex 0",
+    "drawing": {
+     "vertices": "0@0,0",
+     "edges": "",
+     "litVertices": "",
+     "litEdges": ""
+    }
+   },
+   {
+    "readout": "Step 2 of 3",
+    "line": 3,
+    "narration": "Insert vertex 0",
+    "drawing": {
+     "vertices": "0@0,0",
+     "edges": "",
+     "litVertices": "0",
+     "litEdges": ""
+    }
+   },
+   {
+    "readout": "Step 3 of 3",
+    "line": 3,
+    "narration": "Insert vertex 0",
+    "drawing": {
+     "vertices": "0@0,0",
+     "edges": "",
+     "litVertices": "",
+     "litEdges": ""
+    }
+   }
+  ]
+ }
+}
