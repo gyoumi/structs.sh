@@ -50,9 +50,11 @@ export function pagedWord(effect: ToolKeyEffect, from: number | null, playing: b
   const { playback } = effect;
   if (playback?.type !== 'slide' || from === null || !inMiddle(from)) return null;
   const as = playing ? 'playing' : 'paused';
+  // Compared in whole tenths, as sums of tenths are not exact.
+  const [low, high, was] = [playback.to.min, playback.to.max, from].map((value) => Math.round(value * 10));
   // Left alone, it plays on to at most `to.max` less the ten; how far is not known where that is cut off at 100.
-  if (effect.words.includes('slide:pageUp')) return playback.to.min > playback.to.max - 10 && (!playing || playback.to.max < 100) ? `slide:pageUp:${as}` : null;
-  return effect.words.includes('slide:pageDown') && playback.to.max < from ? `slide:pageDown:${as}` : null;
+  if (effect.words.includes('slide:pageUp')) return low > high - 100 && (!playing || high < 1000) ? `slide:pageUp:${as}` : null;
+  return effect.words.includes('slide:pageDown') && high < was ? `slide:pageDown:${as}` : null;
 }
 
 const NONE: ToolKeyEffect = { tools: null, speed: null, playback: null, words: [] };

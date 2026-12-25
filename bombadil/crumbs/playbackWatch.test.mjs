@@ -166,6 +166,26 @@ describe('playbackTransition: an action has not landed until then', () => {
   });
 });
 
+describe('playbackTransition: a slider action that may land where it was taken from', () => {
+  // From step 5, slider 40: an arrow that may stay there or go a tenth back (B58).
+  const stayed = { ...paused(5, 40, false), late: { min: 39.9, max: 40 } };
+  const there = seen('Play', 5, 40);
+  it('seen there it may still move, once, within its range', () => {
+    after(P5, [slide(39.9, 40), there], stayed, 'it may not have moved yet');
+    after(stayed, [there, there], stayed, 'nothing new');
+    after(stayed, [seen('Play', 4, 39.9)], paused(4, 39.9, false), 'it moved late');
+    after(stayed, [seen('Play', 4, 40)], paused(4, 40, false), 'a step back within the same tenth');
+    after(stayed, [seen('Play', 4, 40), seen('Play', 4, 39.9)], paused(4, 40, false), 'only once');
+  });
+  it('never out of its range, and not by playing', () => {
+    for (const shown of [seen('Play', 4, 39.8), seen('Play', 5, 40.1), seen('Pause', 5, 39.9), seen('Play', 5, 39.9, OF + 1)]) same(stayed, shown, show(shown.seen));
+  });
+  it('one that must go elsewhere, or landed elsewhere, does not move again', () => {
+    after(P5, [slide(39.9, 40), seen('Play', 4, 39.9), there], paused(4, 39.9, false), 'landed at once');
+    after(P5, [slide(39.9, 39.9), there, seen('Play', 4, 39.9), there], paused(4, 39.9, false), 'it could not stay');
+  });
+});
+
 describe('playbackTransition: Next at the end, and actions while idle', () => {
   it('Next at the end changes nothing', () => {
     for (const stages of ['one', 'two']) same(C, acted('next', stages), 'there is no step past the end');

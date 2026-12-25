@@ -45,6 +45,8 @@ export type ToolKeyModel = Omit<PlayModel, 'waitFor'> & FocusPart & {
 const MATCH_WAIT_MS = 2000;
 /** How late after the state before a key may come, over the time between the two states. */
 const KEY_LATE_MS = 100;
+/** A frame older than this says too little of the pace: playback may have gone on well past what it shows. */
+const STALE_MS = 100;
 
 /** How long ago the frame the page shows began, in ms: on a busy page playback has gone on since. */
 function frameAge(state: State): number {
@@ -138,13 +140,16 @@ function createToolKeyReader(): (state: State) => ToolKeyModel {
     const focusSeen = speed.status === 'open'
       ? focus.status === 'on' && focus.stop === 'speed' && seenSpeed?.open === true && seenSpeed.lit === speed.lit
       : read.part.focusSeen && (!onToolbar || (tools.status === 'inside' && seenTools?.focused === tools.stop));
-    before = { playback: play.playback, slider: play.toolbar?.slider ?? null, speed: parseFloat(play.toolbar?.speed ?? '') || 1, at: now, age: frameAge(state) };
+    const age = frameAge(state);
+    before = { playback: play.playback, slider: play.toolbar?.slider ?? null, speed: parseFloat(play.toolbar?.speed ?? '') || 1, at: now, age };
     return {
       ...play,
       ...read.part,
       // A Tab, the help, a toolbar move or a key on Speed is something going on too.
       activity: play.activity === null ? null : `${play.activity}:${read.counts}:${counts.tools}:${counts.speed}`,
       focusSeen,
+      // Not known from a stale frame: the generator then goes by the speed (toolKeyVisits.ts, nearEnd).
+      secondsToEnd: age > STALE_MS ? null : play.secondsToEnd,
       tools,
       toolsDifference,
       toolsMove,

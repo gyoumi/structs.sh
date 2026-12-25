@@ -59,6 +59,8 @@ describe('pagedWord', () => {
       ['pageDown', 50, true, 10.5, null], ['pageDown', 50, true, 10, null], ['pageUp', 50, true, 10.5, null], ['pageUp', 84, true, 20, null],
       ['pageDown', 5, false, 0, null], ['pageDown', 100, false, 0, null], ['right', 50, false, 0, null], ['home', 50, true, 1, null],
     ];
+    // At a drift of ten the two ranges just touch, whatever the tenth (35.3 - 10 is less than 25.3 in floating point).
+    for (let tenth = 150; tenth <= 790; tenth++) for (const key of ['pageUp', 'pageDown']) cases.push([key, tenth / 10, true, 10, null]);
     for (const [key, slider, playing, drift, wanted] of cases) {
       assert.equal(paged(key, slider, playing, drift), wanted, `${key} from ${slider}, ${playing ? `playing, drift ${drift}` : 'paused'}`);
     }

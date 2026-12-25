@@ -1202,6 +1202,8 @@ cookies and `Server-Timing` included.
       the slider may lie between two tenths (after Next, Previous or Pause,
       not after a slider key, Back to the start, Previous to the very start
       or the end: `onTenth`) an arrow may move it a tenth less (B58).
+      Seen where it was taken from, such an action may not have moved yet, so
+      `playbackWatch.ts` lets it move once more, within its range (`late`).
     - The page (`toolKeyPage.ts`): which buttons have tabindex 0, which is
       focused, the toolbar's tooltips really shown (they are always in the
       page, `hidden`: visibility, opacity and size are read), and in the
