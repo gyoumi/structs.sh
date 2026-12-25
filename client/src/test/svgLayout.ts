@@ -1,4 +1,4 @@
-import { beforeAll } from 'vitest';
+import { afterEach, beforeAll } from 'vitest';
 
 /**
  * jsdom has no SVG layout, so `getBBox()` doesn't exist there. svg.js asks for it whenever it
@@ -9,6 +9,20 @@ import { beforeAll } from 'vitest';
  * a line's ends. Text gets an empty box at its own x/y, which is where centred text
  * (`text-anchor: middle`, `dominant-baseline: middle`) has its centre. Anything else gets zeros.
  */
+/** How far every text's box sits below its own y, once loadWebFont has been called. */
+let textBoxDrop = 0;
+
+/**
+ * The page's web font arriving after text was drawn with the fallback font: from now on
+ * every text's box sits `by` below its own y, as the real font's box does. svg.js centres a
+ * label from its box, so a label centred before this stays put, and one centred again after
+ * it moves up by `by`. In a browser that is 0.85 px for the list's labels (step 5d in
+ * docs/structs-compiler.md, under "Playing the steps"). Undone after each test.
+ */
+export const loadWebFont = (by = 0.85) => {
+  textBoxDrop = by;
+};
+
 const attr = (el: Element, name: string) => {
   const value = Number(el.getAttribute(name));
   return Number.isFinite(value) ? value : 0;
@@ -57,7 +71,7 @@ export const layoutBox = (el: Element) => {
       return boxOfPoints([attr(el, 'x1'), attr(el, 'y1'), attr(el, 'x2'), attr(el, 'y2')]);
     case 'text':
     case 'tspan':
-      return { x: attr(el, 'x'), y: attr(el, 'y'), width: 0, height: 0 };
+      return { x: attr(el, 'x'), y: attr(el, 'y') + textBoxDrop, width: 0, height: 0 };
     default:
       return { x: 0, y: 0, width: 0, height: 0 };
   }
@@ -96,5 +110,8 @@ export const stubSvgLayout = ({ groups = false }: { groups?: boolean } = {}) => 
     ) {
       return box(this) as DOMRect;
     };
+  });
+  afterEach(() => {
+    textBoxDrop = 0;
   });
 };
