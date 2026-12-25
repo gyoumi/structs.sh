@@ -664,10 +664,12 @@ cookies and `Server-Timing` included.
   presses keys on the slots, Run, Skip and the help, and Tabs across the
   rest; 3a.7b plays a whole game by keys alone, on the slots, Run, Skip, the
   playback toolbar, the slider and the Speed menu; 3a.7c presses keys on a
-  drawing, and its camera keys where they do nothing. What was planned as one
-  step around a running game (the toolbar, the theme, About, the keyboard and
-  the phone) is split into 3a.5 to 3a.8, the keyboard in four (3a.7a to
-  3a.7d) and the mouse on a drawing in one more (3a.7e).
+  drawing, and its camera keys where they do nothing; 3a.7d presses Enter,
+  Space, Escape and the arrows on the header and Share, and leaves by key.
+  What was planned as one step around a running game (the toolbar, the
+  theme, About, the keyboard and the phone) is split into 3a.5 to 3a.8, the
+  keyboard in four (3a.7a to 3a.7d) and the mouse on a drawing in one more
+  (3a.7e).
   - **3a.1. The crumbs fixture API and loading today's crumb.** (Done in #208.)
     - `bombadil/crumbs/crumbReplies.ts` (pure) names every reply the fixture
       API can give: each e2e fixture crumb (`e2e/support/crumbs-*-fixtures.ts`,
@@ -1163,7 +1165,7 @@ cookies and `Server-Timing` included.
       `gameGoesOn` counts a Tab as something happening.
     - Found on the way: B57 (Skip by key leaves nothing focused).
     - Not covered: Shift+Tab (Bombadil's `PressKey` has no modifiers); keys on
-      the toolbar, the slider and Speed (3a.7b); a drawing (3a.7c); the header and Share (3a.7d);
+      the toolbar, the slider and Speed (3a.7b); a drawing (3a.7c); the header and Share (3a.7d, `crumbs-header-keys`);
       the page scrolling on a key; the phone (3a.8); index drift (3c).
     - Run it as a seventh `bombadil-crumbs` matrix entry (`crumbs-keys`), for
       90s, as every way to use the slots on both kinds of stages and a run
@@ -1245,7 +1247,7 @@ cookies and `Server-Timing` included.
       nothing).
     - Not covered: Shift+Tab and any key with a modifier (Bombadil's
       `PressKey` has none); two digits in quick succession in the Speed menu;
-      keys on a drawing (3a.7c); the header and Share (3a.7d); the phone (3a.8);
+      keys on a drawing (3a.7c); the header and Share (3a.7d, `crumbs-header-keys`); the phone (3a.8);
       index drift (3c).
     - Run it as an eighth `bombadil-crumbs` matrix entry
       (`crumbs-toolbar-keys`), for 90s, as every button from every place on
@@ -1321,7 +1323,7 @@ cookies and `Server-Timing` included.
       something happening.
     - Not covered: `+` and the number pad's + and - (Bombadil's `PressKey`
       has no modifiers and does not know those keys; `=` and `-` are
-      pressed); Shift+Tab; the header and Share (3a.7d); the mouse on a
+      pressed); Shift+Tab; the header and Share (3a.7d, `crumbs-header-keys`); the mouse on a
       drawing (3a.7e); a moved drawing with the playback toolbar's buttons and
       in a replay; a run that ends by itself with a drawing moved (at 1x one
       takes over a minute; 3a.7e's);
@@ -1329,9 +1331,88 @@ cookies and `Server-Timing` included.
     - Run it as a ninth `bombadil-crumbs` matrix entry
       (`crumbs-drawing-keys`), for 90s, as every camera key on both kinds of
       stages, before, during and after a run, needs several games in one run.
-  - **3a.7d. The header and Share by keyboard.** (Planned.) Enter or Space on
-    Go back, the home link, About, the theme and Share do what their clicks
-    do, and the theme switched with a moved drawing leaves it where it is.
+  - **3a.7d. The header and Share by keyboard.**
+    - The spec plays the array crumbs by keys as 3a.7c's does and turns to
+      the header and Share. Its cell (`headerKeyReader.ts`) joins the readers
+      of 3a.7c, 3a.6 and 3a.4, each moved out of its extractor so it is
+      shared, not copied: `cameraReader.ts` (`cameraExtractor.ts` keeps its
+      cell) and its properties `cameraRules.ts`; `headerReader.ts`
+      (`headerExtractor.ts` keeps its cell) and `headerRules.ts`; Share and the
+      stand-in, `shareReader.ts` (out of `endExtractor.ts`) and
+      `shareRules.ts`. The header reader takes a hook for a key's toggle and
+      About event; the keys reader passes on `finishedOf` and says when a key
+      asked to leave (`runReader.ts`, `KeyHooks.leaves`), so `staysOnPage`
+      counts it as a way out and a key that leaves unasked still fails. The
+      generator's camera steps moved to `cameraSteps.ts`, shared with
+      `cameraActions.ts`. 3a.2 to 3a.7c behave as before.
+    - `headerKeys.ts` (pure) says what a key does by the focus, the stops and
+      About's watch of the state before: a Tab onto About opens its tooltip
+      and a Tab off closes it; Enter or Space on Go back leaves, Enter on the
+      home link leaves (Space there does nothing), Enter or Space on About
+      opens or closes it, on the theme toggle switches the theme and on Share
+      shares; Escape closes an open About and does nothing elsewhere; Left and
+      Right do nothing on any of the five. `aboutWatch.ts` learns the four
+      key events, open by key.
+    - `leaveWatch.ts` (pure) says where a way out by key must lead: `/`, with
+      React Router's `history.state.idx` one less (Go back with an index
+      above 0) or one more (Go back with 0, the home link always).
+    - The cell acts each state with the key first, by the watches of the state
+      before; a toggle by key counts as a click everywhere (the theme check,
+      the recolour compare, `theme:<moment>:<stages>`). The days finished live
+      in its closure (kept when a game ends, forgotten on `startOver`): the
+      generator never reloads, so the page stays one document. Its words: each
+      key's (`key:<stop>:<key>`, `dead:<stop>:<key>`, `about:tabOn`,
+      `about:tabOff`, `about:opens`, `about:closes`, `about:escape`),
+      `themeMoved:<idle|run|over>` (a switch with a drawing moved away from its
+      place and shown right), `left:goBack:back`, `left:goBack:push`,
+      `left:home`, `leaveAt:<goBack|home>:<ready|run|over>`, `came:fresh`,
+      `came:over`, and Share's (`share:<mode>`, `turn:<note>><mode>`,
+      `note:<from>><to>`); every one of them (`headerKeyWords.ts`, `ALL_WORDS`)
+      is owed.
+    - The generator (`headerKeyActions.ts`, `headerKeyPlan.ts`) presses keys
+      only on /crumbs, no Click and no MouseDrag there. It asks for a crumb by
+      a way out by key, `startOver` on /, and comes back by Back, Forward or a
+      landing link, so Go back is pressed with index 0 and above. Before a try
+      it presses dead keys on Go back and the home link, uses About (a Tab on,
+      one to three of Enter, Space, Escape and an arrow, a Tab off now and then
+      while open), the theme by Enter or Space (now and then twice, now and
+      then a dead key there), moves a drawing by one or two camera keys and
+      goes round to the theme with it moved, and before the first Run now and
+      then leaves and comes back to the same fresh game; then Run. While the
+      try runs it does the same, lets the run play a little after a switch,
+      then Skip, or in the first try now and then leaves (and starts over).
+      Once over it does the same, then Share by Enter or Space one to five
+      times with the stand-in the turn of the note owes, dead keys on Share
+      (with a stand-in in place on which a Share would show, the only place a
+      key on Share earns its word), and now and then leaves and comes back to
+      the same game (a dated one over, up to three times while a word of a
+      finished game is owed, as the note is gone then; an undated one fresh).
+      While such a word is owed it turns to nothing "now and then", only to
+      what is owed, so a slow machine finishes enough games. While Go back from
+      history index 0 is owed, that is the way out taken there. The first
+      action of each arrival places a stand-in for the clipboard
+      (`placeClipboard`); Share is pressed only while one is in place and the
+      page has the focus on it. A theme key at rest waits for the stages to
+      rest (at most 1.5s).
+    - Properties (`headerKeyProperties.ts`): all of 3a.7c's, the header
+      spec's four (`themeMatches`, `themeOnlyRecolours`, `aboutMatches`,
+      `headerReachable`), `shareWorks`, and within 1s of each way out by key
+      the page is on / with the index it must have (`leavesMatch`). A theme
+      switched with a moved drawing must leave it where it is
+      (`cameraHolds`). `gameGoesOn` counts every press on the header or Share
+      and every stand-in as something happening.
+    - Found on the way: B59 (a finished tree crumb comes back drawn a little
+      too small), taken by the allowance of B56, which now leaves the arrow
+      heads in the defs out of a drawing's outer box.
+    - Not covered: Shift+Tab; the keyboard on /; the phone (3a.8); index
+      drift, and coming back to a dated game with 1 or 2 tries (3c), which
+      the run watch does not know, so a way out during a try starts over
+      before it comes back; About opened by the pointer and then used by
+      keys; the mouse on a drawing (3a.7e).
+    - Run it as a tenth `bombadil-crumbs` matrix entry
+      (`crumbs-header-keys`), for 90s, as the theme in every moment on both
+      kinds of stages, every way out and back and every turn of the share
+      note need several games in one run.
   - **3a.7e. The mouse on a drawing.** (Planned.) Panning a drawing by a drag
     and zooming it by the wheel, as the keys of 3a.7c do, and a run at 4x left
     to end by itself with a drawing moved.

@@ -102,8 +102,8 @@ export type ToolbarHooks = {
   controlOf: (action: Action | null) => string | null;
 };
 
-/** What the keys spec adds: the run watch's events of the key pressed this state, before the page's own. */
-export type KeyHooks = { events: () => RunEvent[] };
+/** What the keys specs add: the run watch's events of the key pressed this state, before the page's own; and whether that key asked to leave /crumbs (3a.7d). */
+export type KeyHooks = { events: () => RunEvent[]; leaves?: () => boolean };
 
 /** The generator waits for a check at most this long; the properties give up sooner. */
 const MAX_WAIT_MS = 6000;
@@ -188,7 +188,8 @@ export function createRunReader(finishedOf: (reply: string) => Finished | null =
     const shownReply = seen !== null && note !== null && note.receivedAt >= startedAt ? note.name : null;
 
     const control = toolbar?.controlOf(state.lastAction) ?? null;
-    const leaving = control !== null ? { type: 'game' as const, control } : exitActionOf(state.lastAction, before);
+    const asked = keys?.leaves?.() === true ? { type: 'wayOut' as const } : exitActionOf(state.lastAction, before);
+    const leaving = control !== null ? { type: 'game' as const, control } : asked;
     exit = exitTransition(exit, leaving);
     let thrownOff = started || mayLoad(state.lastAction) ? null : 'the page loaded again though nobody asked';
     started = true;

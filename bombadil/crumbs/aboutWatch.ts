@@ -4,13 +4,15 @@
 // the tooltip opens after about 140ms) or open, by a click or by the pointer.
 // A press on the button opens it, or keeps one opened by the pointer open,
 // and closes one opened by a click; a press anywhere else closes it. Nothing
-// else closes it: not a run, not its end, not waiting. aboutDifference
-// compares the watch with the page. The words are written out here by hand,
+// else closes it: not a run, not its end, not waiting. By keys (3a.7d) a
+// Tab onto the button opens it and a Tab off closes it; Enter or Space
+// closes an open one, however it was opened, and opens a closed one; Escape
+// closes it. aboutDifference compares the watch with the page. The words are written out here by hand,
 // never imported from client/, so a change there is caught. Unit tested in
 // Node.
 import type { Box } from './swapChecks.ts';
 
-export type AboutWatch = { status: 'away' } | { status: 'closed' } | { status: 'hovering' } | { status: 'open'; by: 'click' | 'hover' };
+export type AboutWatch = { status: 'away' } | { status: 'closed' } | { status: 'hovering' } | { status: 'open'; by: 'click' | 'hover' | 'key' };
 export type AboutEvent =
   /** A new arrival on /crumbs: closed. */
   | { type: 'arrived' }
@@ -19,7 +21,15 @@ export type AboutEvent =
   | { type: 'pressed'; on: 'about' | 'elsewhere' }
   /** The pointer came to rest on the button without a press there. */
   | { type: 'rested' }
-  | { type: 'seenOpen' };
+  | { type: 'seenOpen' }
+  /** A Tab brought the focus to the button. */
+  | { type: 'tabbedOn' }
+  /** A Tab took the focus off it. */
+  | { type: 'tabbedOff' }
+  /** Enter or Space was pressed on it. */
+  | { type: 'keyed' }
+  /** Escape was pressed on it. */
+  | { type: 'escaped' };
 /** The About button and its tooltip as the page shows them; boxes in window px. */
 export type SeenAbout = {
   button: boolean;
@@ -39,6 +49,7 @@ const CLOSED: AboutWatch = { status: 'closed' };
 const HOVERING: AboutWatch = { status: 'hovering' };
 const BY_CLICK: AboutWatch = { status: 'open', by: 'click' };
 const BY_HOVER: AboutWatch = { status: 'open', by: 'hover' };
+const BY_KEY: AboutWatch = { status: 'open', by: 'key' };
 
 /** What the open tooltip says, and the letters it makes bold. */
 export const ABOUT_TEXT: readonly string[] = [
@@ -74,6 +85,13 @@ export function aboutTransition(state: AboutWatch, event: AboutEvent): AboutWatc
       return state.status === 'closed' ? HOVERING : state;
     case 'seenOpen':
       return state.status === 'hovering' ? BY_HOVER : state;
+    case 'tabbedOn':
+      return state.status === 'closed' ? BY_KEY : state;
+    case 'tabbedOff':
+    case 'escaped':
+      return state.status === 'open' ? CLOSED : state;
+    case 'keyed':
+      return state.status === 'open' ? CLOSED : state.status === 'closed' ? BY_KEY : state;
     default:
       return event satisfies never;
   }
