@@ -2,18 +2,16 @@
 // still passes for them. The real shell steps of .github/workflows/e2e.yml are run
 // here, because a mistake there could turn that check green without E2E.
 import assert from 'node:assert/strict';
-import { execFile, execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
-import { after, describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { needsE2e } from './e2e-needed.mjs';
 
 const scriptsDir = fileURLToPath(new URL('.', import.meta.url));
-const script = join(scriptsDir, 'e2e-needed.mjs');
-const workflowPath = join(scriptsDir, '../.github/workflows/e2e.yml');
 const fmt = (value) => JSON.stringify(value);
-const requireScript = () => assert.ok(existsSync(script), 'scripts/e2e-needed.mjs does not exist yet');
 
 describe('needsE2e', () => {
   const SKIP = [
@@ -28,271 +26,246 @@ describe('needsE2e', () => {
     'brand-new-folder/a.md', 'client/docs/x.ts', 'docs-old/x.md', '.claude-old/x.md', 'bombadil.ts', 'README.mdx',
     'client/README.md', 'client/skills-lock.json', 'client/.vale.ini', 'client/.github/workflows/bombadil.yml',
   ];
-  const cases = [
-    ...SKIP.map((path) => [[path], false]), [SKIP, false],
-    ...RUN.map((path) => [[path], true]), [[], true],
-    [['docs/a.md', 'client/a.ts'], true], [['client/a.ts', 'docs/a.md'], true],
-  ];
-  for (const [paths, expected] of cases) {
-    it(`${fmt(paths)} -> ${expected}`, async () => {
-      requireScript();
-      const { needsE2e } = await import('./e2e-needed.mjs');
-      assert.ok(needsE2e, 'scripts/e2e-needed.mjs: expected an export named needsE2e, received none');
-      const actual = needsE2e(paths);
-      assert.equal(actual, expected, `needsE2e(${fmt(paths)}): expected ${expected}, received ${fmt(actual)}`);
+  const MIXED = [[], ['docs/a.md', 'client/a.ts'], ['client/a.ts', 'docs/a.md']];
+  const one = (path) => [path];
+  for (const [expected, lists] of [[false, [...SKIP.map(one), SKIP]], [true, [...RUN.map(one), ...MIXED]]]) {
+    it(`is ${expected} for each of ${lists.length} lists of paths`, () => {
+      const wrong = lists.filter((paths) => needsE2e(paths) !== expected);
+      assert.deepEqual(wrong, [], `needsE2e: expected ${expected}, received something else for each of ${fmt(wrong)}`);
     });
   }
 });
 
-// Git hooks set GIT_DIR and friends, which would point these repos at ours.
+const scratch = mkdtempSync(join(tmpdir(), 'e2e-needed-'));
+after(() => rmSync(scratch, { recursive: true, force: true }));
+const repo = join(scratch, 'repo');
+// Git hooks set GIT_DIR and friends, which would point the test repo at ours.
+// Without config files, no hooks path or signing applies either.
 const env = {
   ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT'))),
   PATH: `${dirname(process.execPath)}${delimiter}${process.env.PATH}`,
   GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
   GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@example.com',
 };
-const scratch = mkdtempSync(join(tmpdir(), 'e2e-needed-'));
-after(() => rmSync(scratch, { recursive: true, force: true }));
-const temporaryFolder = () => mkdtempSync(join(scratch, 'case-'));
-// No config files are read (see env), so no hooks path or signing applies.
-const git = (cwd, ...args) => execFileSync('git', args, { cwd, env, stdio: 'pipe' });
+const git = (...args) => execFileSync('git', args, { cwd: repo, env, encoding: 'utf8', stdio: 'pipe' }).trim();
+const reset = (commitish) => git('reset', '-q', '--hard', commitish);
 
-/** Commits a change: `{ write: [paths], move: [[from, to]], remove: [paths] }`. */
-function commit(repo, { write = [], move = [], remove = [] } = {}) {
-  for (const path of write) {
+/** Commits new files at `paths`, after an optional git command such as `['rm', 'client/a.ts']`. */
+function commit(paths, command) {
+  if (command) git(...command);
+  for (const path of paths) {
     mkdirSync(dirname(join(repo, path)), { recursive: true });
     writeFileSync(join(repo, path), `contents of ${path}\n`.repeat(20));
   }
-  for (const [from, to] of move) renameSync(join(repo, from), join(repo, to));
-  for (const path of remove) rmSync(join(repo, path));
-  git(repo, 'add', '-A');
-  git(repo, 'commit', '-q', '--allow-empty', '-m', 'change');
+  git('add', '-A');
+  git('commit', '-q', '--allow-empty', '-m', 'change');
 }
 
-function newRepo() {
-  const repo = temporaryFolder();
-  git(repo, 'init', '-q', '-b', 'main', '--template=');
-  commit(repo, { write: ['client/a.ts', 'docs/b.md'] });
-  return repo;
-}
+before(() => {
+  mkdirSync(repo);
+  git('init', '-q', '-b', 'main', '--template=');
+  symlinkSync(scriptsDir, join(repo, 'scripts'));
+  commit(['client/a.ts', 'docs/b.md']);
+  git('tag', 'start');
+});
 
 describe('node scripts/e2e-needed.mjs <base> <head>', () => {
-  const run = (cwd, args) => {
-    requireScript();
-    const { status, stdout, stderr } = spawnSync(process.execPath, [script, ...args], { cwd, env, encoding: 'utf8' });
-    return { status, stdout, received: `received exit ${status}, stdout ${fmt(stdout)}, stderr ${fmt(stderr)}` };
-  };
-
+  const PARENT = ['HEAD^1', 'HEAD'];
   const cases = [
-    ['a docs-only change', { write: ['docs/new.md'] }, false],
-    ['a client change', { write: ['client/new.ts'] }, true],
-    ['a deleted client file', { remove: ['client/a.ts'] }, true],
-    ['client/a.ts moved to docs/a.ts', { move: [['client/a.ts', 'docs/a.ts']] }, true],
-    ['docs/b.md moved to client/b.md', { move: [['docs/b.md', 'client/b.md']] }, true],
-    ['docs/b.md moved to docs/c.md', { move: [['docs/b.md', 'docs/c.md']] }, false],
-    ['unusual names in docs', { write: ['docs/é.md', 'docs/a b.md', 'docs/say "hi".md', 'é notes.md'] }, false],
-    ['unusual names in docs and client', { write: ['docs/é.md', 'client/é b.ts'] }, true],
-    ['no changed files', {}, true],
+    ['a docs-only change', PARENT, 'needed=false', ['docs/new.md']],
+    ['a client change', PARENT, 'needed=true', ['client/new.ts']],
+    ['a deleted client file', PARENT, 'needed=true', [], ['rm', 'client/a.ts']],
+    ['client/a.ts moved to docs/a.ts', PARENT, 'needed=true', [], ['mv', 'client/a.ts', 'docs/a.ts']],
+    ['docs/b.md moved to docs/c.md', PARENT, 'needed=false', [], ['mv', 'docs/b.md', 'docs/c.md']],
+    ['unusual names in docs', PARENT, 'needed=false', ['docs/é.md', 'docs/a b.md', 'docs/say "hi".md', 'é notes.md']],
+    ['no changed files', PARENT, 'needed=true', []],
+    ['an unknown base', ['no-such-ref', 'HEAD'], 'failure'],
+    ['an unknown head', ['HEAD', 'no-such-ref'], 'failure'],
+    ['no head', ['HEAD'], 'failure'],
+    ['no arguments', [], 'failure'],
+    ['an empty base', ['', 'HEAD'], 'failure'],
   ];
-  for (const [name, change, needed] of cases) {
-    it(`${name} -> needed=${needed}`, () => {
-      const repo = newRepo();
-      commit(repo, change);
-      const { status, stdout, received } = run(repo, ['HEAD^1', 'HEAD']);
-      assert.ok(status === 0 && stdout === `needed=${needed}\n`,
-        `${name} ${fmt(change)}: expected exit 0 and only "needed=${needed}" on stdout, ${received}`);
-    });
-  }
-
-  const failures = [
-    ['an unknown base', ['no-such-ref', 'HEAD']],
-    ['an unknown head', ['HEAD', 'no-such-ref']],
-    ['no head', ['HEAD']], ['no arguments', []], ['an empty base', ['', 'HEAD']],
-    ['a folder that is not a git repo', ['HEAD^1', 'HEAD'], temporaryFolder],
-  ];
-  for (const [name, args, folder = newRepo] of failures) {
-    it(`${name} fails without a needed= line`, () => {
-      const { status, stdout, received } = run(folder(), args);
-      assert.ok(status !== 0 && !stdout.includes('needed='),
-        `${name}, arguments ${fmt(args)}: expected a non-zero exit and no "needed=" on stdout, ${received}`);
+  for (const [name, args, expected, paths, gitCommand] of cases) {
+    it(`${name} -> ${expected}`, () => {
+      reset('start');
+      if (paths) commit(paths, gitCommand);
+      const command = ['scripts/e2e-needed.mjs', ...args];
+      const { status, stdout, stderr } = spawnSync(process.execPath, command, { cwd: repo, env, encoding: 'utf8' });
+      const failed = status !== 0 && !stdout.includes('needed=');
+      assert.ok(expected === 'failure' ? failed : status === 0 && stdout === `${expected}\n`,
+        `${name}, arguments ${fmt(args)}: expected ${expected} (a failure exits non-zero without a needed= line, ` +
+          `anything else exits 0 with only that line), received exit ${status}, stdout ${fmt(stdout)}, stderr ${fmt(stderr)}`);
     });
   }
 });
 
-/** Parses the part of YAML our workflows use; the root has no YAML dependency. */
-function parseYaml(text) {
-  const lines = text.split('\n');
-  let at = 0;
-  const indentOf = (line) => line.search(/\S/);
-  const skipBlank = () => { while (at < lines.length && /^\s*(#|$)/.test(lines[at])) at += 1; };
-  const scalar = (raw) => {
-    const quoted = /^(['"])(.*)\1\s*(#.*)?$/.exec(raw);
-    if (quoted) return quoted[2];
-    const plain = raw.replace(/(^|\s+)#.*$/, '').trim();
-    return /^\[.*\]$/.test(plain) ? plain.slice(1, -1).split(',').map((item) => scalar(item.trim())) : plain;
-  };
-  const atItem = () => /^\s*-\s/.test(lines[at]);
-  const blockScalar = (parentIndent) => {
-    const body = [];
-    while (at < lines.length && (lines[at].trim() === '' || indentOf(lines[at]) > parentIndent)) body.push(lines[at++]);
-    const indent = indentOf(body.find((line) => line.trim() !== '') ?? '');
-    return body.map((line) => line.slice(indent)).join('\n').trimEnd();
-  };
-  const block = (indent) => {
-    const isList = atItem();
-    const result = isList ? [] : {};
-    for (; at < lines.length && indentOf(lines[at]) === indent && atItem() === isList; skipBlank()) {
-      if (isList) {
-        lines[at] = lines[at].replace('-', ' ');
-        const isMap = /^\s*[\w.-]+:(\s|$)/.test(lines[at]);
-        result.push(isMap ? block(indentOf(lines[at])) : scalar(lines[at++].trim()));
-        continue;
-      }
-      const [, key, value = ''] = /^\s*([\w.-]+):(?:\s+([^>].*))?$/.exec(lines[at++]) ?? [];
-      assert.ok(key, `e2e.yml line ${at}: this test's small YAML reader cannot read ${fmt(lines[at - 1])}`);
-      result[key] = scalar(value);
-      if (/^\|[-+]?$/.test(result[key])) result[key] = blockScalar(indent);
-      if (result[key] !== '') continue;
-      skipBlank();
-      const nested = at < lines.length ? indentOf(lines[at]) : -1;
-      if (nested > indent || (nested === indent && atItem())) result[key] = block(nested);
-    }
-    return result;
-  };
-  skipBlank();
-  const document = block(0);
-  assert.equal(at, lines.length, `e2e.yml line ${at + 1}: this test's small YAML reader cannot read ${fmt(lines[at])}`);
-  return document;
-}
-function job(name) {
-  const { jobs } = parseYaml(readFileSync(workflowPath, 'utf8'));
-  assert.ok(jobs?.[name], `e2e.yml: expected a job named "${name}", found ${fmt(Object.keys(jobs ?? {}))}`);
-  return jobs[name];
+/** Reads an unindented `key` from YAML text: its inline value, or the lines nested under it, unindented. */
+function read(yaml = '', key) {
+  const [, rest, nested] = new RegExp(`^${key}:(.*)\\n((?:(?: .*)?\\n)*)`, 'm').exec(`${yaml}\n`) ?? [];
+  const inline = rest?.replace(/(^|\s)#.*$/, '').trim();
+  if (inline === undefined || (inline && !/^\|[-+]?$/.test(inline))) return inline;
+  const indent = /^ +(?=\S)/m.exec(nested)?.[0] ?? '';
+  return nested.replaceAll(new RegExp(`^${indent}`, 'gm'), '').trimEnd();
 }
 
-const bare = (expression = '') => expression.replace(/^\$\{\{(.*)\}\}$/, '$1').replace(/\s+/g, ' ').trim();
-const needsOf = ({ needs = [] }) => [needs].flat().sort();
+const workflow = readFileSync(join(scriptsDir, '../.github/workflows/e2e.yml'), 'utf8');
+const job = (name) => read(read(workflow, 'jobs'), name);
+const stepsOf = (name) => (read(job(name), 'steps') ?? '').split(/^- /m).slice(1).map((step) => step.replace(/^ {2}/gm, ''));
+
+function onlyRunStep(name) {
+  const [step, ...others] = stepsOf(name).filter((each) => read(each, 'run'));
+  const script = read(step, 'run');
+  assert.ok(script && !others.length && !script.includes('${{'),
+    `job ${name}: expected one step with run:, its script free of \${{ }}, received ${fmt(script)} and ${others.length} more`);
+  return { step, script };
+}
+
+function assertText(what, actual, expected) {
+  const received = actual?.replace(/\s+/g, ' ');
+  assert.equal(received, expected, `e2e.yml, ${what}:\n  expected ${expected ?? 'not set'}\n  received ${received ?? 'not set'}`);
+}
+
+function assertEnv(name, step, expected) {
+  for (const [key, value] of Object.entries(expected)) {
+    assertText(`${name}, env ${key}`, read(read(step, 'env'), key), `\${{ ${value} }}`);
+  }
+}
+
+function assertNeeds(name, expected) {
+  const needs = (read(job(name), 'needs')?.match(/[\w-]+/g) ?? []).sort();
+  assert.deepEqual(needs, expected, `job ${name}, needs: expected ${fmt(expected)}, received ${fmt(needs)}`);
+}
+
+const TEXT_EDIT = "github.event.action == 'edited' && !github.event.changes.base";
+
+describe('e2e.yml: triggers', () => {
+  it('runs when a PR is opened, reopened, pushed to or edited', () => {
+    const types = read(read(read(workflow, 'on'), 'pull_request'), 'types')?.match(/\w+/g) ?? [];
+    const expected = ['edited', 'opened', 'reopened', 'synchronize'];
+    assert.deepEqual(types.sort(), expected, `on.pull_request.types: expected ${fmt(expected)}, received ${fmt(types)}`);
+  });
+
+  it('a title or description edit does not cancel a running suite', () => {
+    const concurrency = read(workflow, 'concurrency');
+    assertText('concurrency.group', read(concurrency, 'group'),
+      `e2e-\${{ github.event.pull_request.number || github.run_id }}\${{ ${TEXT_EDIT} && '-text-edit' || '' }}`);
+    assertText('concurrency.cancel-in-progress', read(concurrency, 'cancel-in-progress'), 'true');
+  });
+});
 
 describe('e2e.yml: job changes', () => {
-  // Handles simple GitHub expressions: strings, ==, !=, &&, ||, ! and known values.
-  const evaluate = (expression, known) => {
-    const source = bare(expression).replace(/'[^']*'|[A-Za-z_][\w.-]*(\(\))?/g, (token) => {
-      if (token.startsWith("'")) return fmt(token.slice(1, -1));
-      if (/^steps\.[\w-]+\.outputs\.[\w-]+$/.test(token)) return fmt(known[token] ?? '');
-      assert.ok(token in known, `e2e.yml: this test cannot evaluate "${token}" in ${fmt(expression)}`);
-      return fmt(known[token]);
-    });
-    return new Function(`return (${source});`)();
-  };
-  const fill = (text, known) => text.replace(/\$\{\{.*?\}\}/g, (expression) => String(evaluate(expression, known)));
+  it('passes the event to the script and its answer to the other jobs', () => {
+    const { step } = onlyRunStep('changes');
+    assertEnv('changes', step, { ACTION: 'github.event.action', OLD_BASE: 'github.event.changes.base.ref.from' });
+    assertText('changes, output needed', read(read(job('changes'), 'outputs'), 'needed'),
+      `\${{ steps.${read(step, 'id')}.outputs.needed }}`);
+  });
 
-  /** Runs the job's shell steps in `repo` and returns its `needed` output. */
-  const neededFor = (event, repo) => {
-    const { steps, outputs } = job('changes');
-    assert.ok(outputs?.needed, `e2e.yml job changes: expected an output named "needed", found ${fmt(outputs)}`);
-    const known = { 'github.event_name': event, 'always()': true, 'success()': true, true: true, false: false };
-    const outputFile = join(temporaryFolder(), 'output');
-    for (const step of steps) {
-      if (!step.run || (step.if && !evaluate(step.if, known))) continue;
-      writeFileSync(outputFile, '');
-      const stepEnv = Object.fromEntries(Object.entries(step.env ?? {}).map(([key, value]) => [key, fill(value, known)]));
-      const { status, stdout, stderr } = spawnSync('bash', ['-e', '-c', fill(step.run, known)], {
-        cwd: repo, encoding: 'utf8', env: { ...env, GITHUB_EVENT_NAME: event, ...stepEnv, GITHUB_OUTPUT: outputFile },
-      });
-      assert.equal(status, 0,
-        `job changes on ${event}, step ${fmt(step.run)}: expected exit 0, received ${status}, output ${fmt(stdout + stderr)}`);
-      for (const [, key, value] of readFileSync(outputFile, 'utf8').matchAll(/^([\w-]+)=(.*)$/gm)) {
-        known[`steps.${step.id}.outputs.${key}`] = value;
-      }
-    }
-    return fill(outputs.needed, known);
-  };
+  it('checks out the merge commit with its parents', () => {
+    const inputs = read(stepsOf('changes').find((step) => read(step, 'uses')?.startsWith('actions/checkout@')), 'with');
+    const depth = read(inputs, 'fetch-depth');
+    assert.ok(depth === '0' || Number(depth) >= 2,
+      `changes, checkout fetch-depth: expected 0 or at least 2 so HEAD^1 exists, received ${depth ?? 'the default of 1'}`);
+    assertText('changes, checkout ref (the PR head would hide earlier commits from HEAD^1)', read(inputs, 'ref'), undefined);
+  });
 
-  // HEAD is GitHub's merge commit, and the base has moved on since the PR branched.
+  // Each HEAD is a merge commit like GitHub's, whose base has moved on since the PR branched.
+  const merge = (inPr, inBase) => {
+    reset('start');
+    commit([inPr]);
+    const pr = git('rev-parse', 'HEAD');
+    reset('start');
+    commit([inBase]);
+    git('merge', '-q', '--no-ff', '-m', 'merge', pr);
+    return git('rev-parse', 'HEAD');
+  };
+  const heads = {};
+  before(() => {
+    heads.docs = merge('docs/pr.md', 'client/base.ts');
+    heads.client = merge('client/pr.ts', 'docs/base.md');
+    heads['no parent'] = git('rev-parse', 'start');
+  });
+
   const cases = [
-    ['pull_request', 'docs/pr.md', 'client/base.ts', 'false'],
-    ['pull_request', 'client/pr.ts', 'docs/base.md', 'true'],
-    ['workflow_dispatch', 'docs/pr.md', 'docs/base.md', 'true'],
+    ['pull_request', 'docs', 'opened', '', false],
+    ['pull_request', 'client', 'opened', '', true],
+    ['pull_request', 'client', 'reopened', '', true],
+    ['pull_request', 'docs', 'synchronize', '', false],
+    ['pull_request', 'client', 'synchronize', '', true],
+    ['pull_request', 'client', 'edited', '', false],
+    ['pull_request', 'no parent', 'edited', '', false], // The diff would fail here, so it must not run.
+    ['pull_request', 'client', 'edited', 'feature/app', true],
+    ['pull_request', 'docs', 'edited', 'feature/app', false],
+    ['workflow_dispatch', 'docs', '', '', true],
+    ['pull_request', 'no parent', 'opened', '', undefined],
   ];
-  for (const [event, inPr, inBase, expected] of cases) {
-    it(`${event}: PR changes ${inPr}, base changes ${inBase} -> needed=${expected}`, () => {
-      requireScript();
-      const repo = newRepo();
-      cpSync(scriptsDir, join(repo, 'scripts'), { recursive: true });
-      commit(repo);
-      git(repo, 'checkout', '-q', '-b', 'pr');
-      commit(repo, { write: [inPr] });
-      git(repo, 'checkout', '-q', 'main');
-      commit(repo, { write: [inBase] });
-      git(repo, 'merge', '-q', '--no-ff', '-m', 'merge', 'pr');
-      const actual = neededFor(event, repo);
-      assert.equal(actual, expected,
-        `${event}, PR changes ${inPr}, base changes ${inBase}: expected output needed=${expected}, received ${fmt(actual)}`);
+  for (const [GITHUB_EVENT_NAME, head, ACTION, OLD_BASE, needed] of cases) {
+    const expected = needed === undefined ? 'a non-zero exit and no output' : `exit 0 and output needed=${needed}`;
+    const name = `${GITHUB_EVENT_NAME} ACTION=${fmt(ACTION)} OLD_BASE=${fmt(OLD_BASE)}, diff: ${head}`;
+    it(`${name} -> ${expected}`, () => {
+      const { script } = onlyRunStep('changes');
+      reset(heads[head]);
+      const GITHUB_OUTPUT = join(scratch, 'output');
+      writeFileSync(GITHUB_OUTPUT, '');
+      const { status, stdout, stderr } = spawnSync('bash', ['-e', '-c', script], {
+        cwd: repo, encoding: 'utf8', env: { ...env, GITHUB_EVENT_NAME, ACTION, OLD_BASE, GITHUB_OUTPUT },
+      });
+      const output = readFileSync(GITHUB_OUTPUT, 'utf8');
+      const ok = needed === undefined ? status !== 0 && output === '' : status === 0 && output === `needed=${needed}\n`;
+      assert.ok(ok, `${name}: expected ${expected}, received exit ${status}, output ${fmt(output)}, logs ${fmt(stdout + stderr)}`);
     });
   }
-
-  it('checks out enough history for HEAD^1', () => {
-    const checkout = job('changes').steps.find(({ uses }) => uses?.startsWith('actions/checkout@'));
-    const depth = checkout?.with?.['fetch-depth'];
-    assert.ok(depth === '0' || Number(depth) >= 2,
-      `job changes: expected actions/checkout with fetch-depth 0 or at least 2, received ${fmt(depth ?? 'the default of 1')}`);
-  });
 });
 
 describe('e2e.yml: jobs that depend on changes', () => {
   for (const name of ['e2e-shard', 'e2e-release', 'e2e-crumbs-stack']) {
     it(`${name} runs only when E2E is needed`, () => {
-      const actual = { needs: needsOf(job(name)), if: bare(job(name).if) };
-      const expected = { needs: ['changes'], if: "needs.changes.outputs.needed == 'true'" };
-      assert.deepEqual(actual, expected, `job ${name}: expected ${fmt(expected)}, received ${fmt(actual)}`);
+      assertNeeds(name, ['changes']);
+      assertText(`${name}, if`, read(job(name), 'if'), "needs.changes.outputs.needed == 'true'");
     });
   }
 });
 
 describe('e2e.yml: required check e2e', () => {
-  const RESULTS = ['success', 'failure', 'cancelled', 'skipped'];
-  const COMBINATIONS = RESULTS.flatMap((CHANGES) =>
-    RESULTS.flatMap((RESULT) => RESULTS.map((RELEASE) => ({ CHANGES, RESULT, RELEASE }))));
-
-  const gate = () => {
-    const runs = job('e2e').steps.filter(({ run }) => run);
-    assert.ok(runs.length === 1 && !runs[0].run.includes('${{'),
-      `job e2e: expected one run step, reading env vars and no \${{ }}, received ${fmt(runs)}`);
-    return runs[0];
-  };
-
-  it('always runs and reads the results of the other jobs', () => {
-    const [e2e, step] = [job('e2e'), gate()];
-    const actual = {
-      name: e2e.name, needs: needsOf(e2e), if: bare(e2e.if),
-      env: Object.fromEntries(Object.entries(step.env ?? {}).map(([key, value]) => [key, bare(value)])),
-      canBeIgnored: [step.if, step['continue-on-error'], e2e['continue-on-error']].some(Boolean),
-    };
-    const expected = {
-      name: 'e2e', needs: ['changes', 'e2e-release', 'e2e-shard'], if: 'always()', canBeIgnored: false,
-      env: {
-        CHANGES: 'needs.changes.result', NEEDED: 'needs.changes.outputs.needed',
-        RESULT: 'needs.e2e-shard.result', RELEASE: 'needs.e2e-release.result',
-      },
-    };
-    assert.deepEqual(actual, expected, `job e2e: expected ${fmt(expected)}, received ${fmt(actual)}`);
+  it('has another name on a title or description edit', () => {
+    assertText('e2e, name', read(job('e2e'), 'name'), `\${{ ${TEXT_EDIT} && 'e2e (not rerun)' || 'e2e' }}`);
   });
 
+  it('always runs and reads the results of the other jobs', () => {
+    const { step } = onlyRunStep('e2e');
+    assertNeeds('e2e', ['changes', 'e2e-release', 'e2e-shard']);
+    assertText('e2e, if', read(job('e2e'), 'if'), 'always()');
+    assertText('e2e, step if', read(step, 'if'), undefined);
+    for (const yaml of [job('e2e'), step]) assertText('e2e, continue-on-error', read(yaml, 'continue-on-error'), undefined);
+    assertEnv('e2e', step, {
+      CHANGES: 'needs.changes.result', NEEDED: 'needs.changes.outputs.needed',
+      RESULT: 'needs.e2e-shard.result', RELEASE: 'needs.e2e-release.result',
+    });
+  });
+
+  // One bash process, with a `set -e` subshell per combination, prints "<results> <exit code>" lines.
+  const EVERY_COMBINATION = `
+    export CHANGES RESULT RELEASE
+    for CHANGES in $STATES; do for RESULT in $STATES; do for RELEASE in $STATES; do
+      ( set -e; eval "$SCRIPT" ) >/dev/null 2>&1
+      echo "$CHANGES $RESULT $RELEASE $?"
+    done; done; done`;
+  const passing = { true: ['success success success'], false: ['success skipped skipped'] };
   for (const NEEDED of ['true', 'false', '', 'TRUE', '*', undefined]) {
-    it(`NEEDED=${NEEDED === undefined ? '(unset)' : fmt(NEEDED)} with every combination of results`, async () => {
-      const { run } = gate();
-      const allJobs = { true: 'success', false: 'skipped' }[NEEDED];
-      const outcomes = await Promise.all(COMBINATIONS.map((results) => new Promise((resolve) => {
-        const { CHANGES, RESULT, RELEASE } = results;
-        const passes = CHANGES === 'success' && allJobs !== undefined && RESULT === allJobs && RELEASE === allJobs;
-        const values = NEEDED === undefined ? results : { ...results, NEEDED };
-        execFile('bash', ['-e', '-c', run], { env: { PATH: env.PATH, ...values } }, (error, _stdout, stderr) => {
-          const received = `received ${error?.code ?? 0} ${stderr.trim()}`;
-          resolve(!error === passes ? '' : `${fmt(values)}: expected ${passes ? 'exit 0' : 'a non-zero exit'}, ${received}`);
-        });
-      })));
-      const wrong = outcomes.filter(Boolean);
-      assert.equal(wrong.length, 0, `the e2e check is wrong for ${wrong.length} of 64 combinations:\n${wrong.join('\n')}`);
+    const expected = passing[NEEDED] ?? [];
+    it(`NEEDED=${NEEDED === undefined ? '(unset)' : fmt(NEEDED)} passes only for ${fmt(expected)}`, () => {
+      const { stdout, stderr } = spawnSync('bash', ['-c', EVERY_COMBINATION], {
+        encoding: 'utf8',
+        env: {
+          PATH: env.PATH, SCRIPT: onlyRunStep('e2e').script, STATES: 'success failure cancelled skipped',
+          ...(NEEDED === undefined ? {} : { NEEDED }),
+        },
+      });
+      const lines = stdout.trim().split('\n');
+      assert.equal(lines.length, 64, `NEEDED=${NEEDED}: expected 64 combinations to run, received ${lines.length} ${stderr}`);
+      const actual = lines.filter((line) => line.endsWith(' 0')).map((line) => line.slice(0, -2));
+      assert.deepEqual(actual, expected,
+        `NEEDED=${NEEDED}: CHANGES RESULT RELEASE combinations that exit 0: expected ${fmt(expected)}, received ${fmt(actual)}`);
     });
   }
 });

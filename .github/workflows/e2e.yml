@@ -2,12 +2,17 @@ name: E2E
 
 on:
   pull_request:
+    # edited re-runs E2E when the PR is retargeted, as the new base can add app
+    # changes to a PR that skipped it. Editing only the title or description
+    # also starts this workflow: that run tests nothing, cancels nothing, and
+    # names its last job differently so it can't stand in for the e2e check.
+    types: [opened, reopened, synchronize, edited]
   workflow_dispatch:
 
 # A new push to a PR cancels the run for the push before it, which would
 # otherwise hold a runner for a commit nobody will look at.
 concurrency:
-  group: e2e-${{ github.event.pull_request.number || github.run_id }}
+  group: e2e-${{ github.event.pull_request.number || github.run_id }}${{ github.event.action == 'edited' && !github.event.changes.base && '-text-edit' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -26,11 +31,16 @@ jobs:
           fetch-depth: 2
       - name: Can this change affect the app?
         id: needed
+        env:
+          ACTION: ${{ github.event.action }}
+          OLD_BASE: ${{ github.event.changes.base.ref.from }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            node scripts/e2e-needed.mjs 'HEAD^1' HEAD >> "$GITHUB_OUTPUT"
-          else
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
             echo 'needed=true' >> "$GITHUB_OUTPUT"
+          elif [ "$ACTION" = edited ] && [ -z "$OLD_BASE" ]; then
+            echo 'needed=false' >> "$GITHUB_OUTPUT"
+          else
+            node scripts/e2e-needed.mjs 'HEAD^1' HEAD >> "$GITHUB_OUTPUT"
           fi
 
   # --shard splits the suite across five runners, round-robin, through
@@ -131,7 +141,7 @@ jobs:
           retention-days: 7
 
   e2e:
-    name: e2e
+    name: ${{ github.event.action == 'edited' && !github.event.changes.base && 'e2e (not rerun)' || 'e2e' }}
     needs: [changes, e2e-shard, e2e-release]
     if: always()
     runs-on: ubuntu-latest
