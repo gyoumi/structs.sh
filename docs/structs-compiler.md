@@ -1524,6 +1524,8 @@ arrow. Nodes joined by arrows, in either direction, are one list.
   `variables` points at, of those pointing into either chain; the node with the lowest address. So inserting or
   deleting the second node keeps the list on its row, and the new or removed node goes below. Only a tie looks at
   variables, and it counts hidden ones, so hiding a name never moves a node.
+  A struct on the heap counts whatever it is, a tree node included, and so does a pointer in an array or a struct inside
+  it. A variable counts if it's the pointer itself, not a struct with one in it.
 - Lists go down the page by the lowest address in each.
 
 **Places**, in the list page's units, which are half the debugger's:

@@ -1,0 +1,186 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { toProgramState } from '@/Services/debugger/formatRecording';
+import { CLANG_TIMEOUT, record } from '@/Services/debugger/wasm/__tests__/recordingTestKit';
+import { DataStructureType } from '@/visualiser-debugger/Types/annotationType';
+import { drawLists } from './drawLists';
+import { faultsOf } from './__tests__/listProperties';
+import {
+  describeState,
+  e2eProgram,
+  type Lists,
+  type Recorded,
+  recorded,
+} from './__tests__/listsTestKit';
+
+// drawLists at every step of every program in e2e/programs that has a list
+// and compiles (docs/structs-compiler.md, section 17), recorded for real here.
+//
+// Each step must keep section 17's promises, and draw the same nodes, arrows
+// and names as the 5a recordings' `list` layer (e2e/fixtures/debugger-steps/,
+// section 13): made by e2e/record-debugger/debugger-steps.spec.ts from the
+// debugger's canvas on 24 December 2026 and checked by hand against the C.
+// The recordings name a node by its label, and two nodes with one label `2#1`
+// and `2#2` by where the old layout put them, so nodes with one label may be
+// matched either way round. A list of chars would show letters now, not
+// numbers, but no recording has one.
+
+const PROGRAMS = new URL('../../../../../../e2e/programs/', import.meta.url);
+const RECORDINGS = new URL('../../../../../../e2e/fixtures/debugger-steps/', import.meta.url);
+/** What the recordings typed, by program (see each recording's `about.input`). */
+const INPUT: Record<string, string> = { 'read_input.c': '4\n2\n6\n' };
+
+type Layer = { nodes: string[]; arrows: string[]; names: string[] };
+type Recorded5a = { steps: { line: number; drawn: 'as before' | { list?: Layer } }[] };
+
+/** The recording's list layer at each step, with nothing drawn as empty. */
+const listLayers = (file: string): { line: number; list: Layer }[] | null => {
+  let recording: Recorded5a;
+  try {
+    recording = JSON.parse(readFileSync(new URL(file, RECORDINGS), 'utf8'));
+  } catch {
+    return null;
+  }
+  let last: Layer = { nodes: [], arrows: [], names: [] };
+  return recording.steps.map(({ line, drawn }) => {
+    if (drawn !== 'as before') last = drawn.list ?? { nodes: [], arrows: [], names: [] };
+    return { line, list: last };
+  });
+};
+
+const labelOfId = (id: string) => id.replace(/#\d+$/, '');
+
+/** Every way to give each drawn node a recording id with its label. */
+const matchings = (
+  nodes: NonNullable<Lists>['nodes'],
+  ids: string[],
+  given: Map<string, string> = new Map()
+): Map<string, string>[] => {
+  if (nodes.length === 0) return [given];
+  const [{ key, label }, ...rest] = nodes;
+  const used = new Set(given.values());
+  return ids
+    .filter((id) => !used.has(id) && labelOfId(id) === label)
+    .flatMap((id) => matchings(rest, ids, new Map([...given, [key, id]])));
+};
+
+/** drawLists' drawing in the recording's terms, with nodes named by `ids`. */
+const asLayer = (lists: NonNullable<Lists>, ids: Map<string, string>): Layer => ({
+  nodes: lists.nodes.map(({ key }) => ids.get(key) ?? key).sort(),
+  arrows: lists.arrows
+    .map(({ from, to }) => `${ids.get(from) ?? from} -> ${ids.get(to) ?? to}`)
+    .sort(),
+  names: lists.names
+    .flatMap(({ key, names }) => names.map((name) => `${name}: ${ids.get(key) ?? key}`))
+    .sort(),
+});
+
+/** Null when `lists` draws what `layer` recorded, else the closest it comes. */
+const difference = (lists: Lists, layer: Layer): Layer | null => {
+  const drawn = lists ?? { nodes: [], arrows: [], names: [] };
+  const expected = JSON.stringify({
+    ...layer,
+    nodes: [...layer.nodes].sort(),
+    arrows: [...layer.arrows].sort(),
+    names: [...layer.names].sort(),
+  });
+  const tries = matchings(drawn.nodes, layer.nodes).map((ids) => asLayer(drawn, ids));
+  if (tries.some((mine) => JSON.stringify(mine) === expected)) return null;
+  const [closest] = tries;
+  return closest ?? asLayer(drawn, new Map(drawn.nodes.map(({ key, label }) => [key, label])));
+};
+
+const sources = readdirSync(PROGRAMS)
+  .filter((file) => file.endsWith('.c'))
+  .sort();
+
+/** The program recorded, with the input its recording typed, or why it couldn't be. */
+const recordProgram = async (file: string): Promise<Recorded | string> => {
+  const source = e2eProgram(file);
+  try {
+    const program = await recorded(file, source);
+    if (!INPUT[file]) return program;
+    const recording = await record(file, source, { input: { text: INPUT[file], eof: true } });
+    const states = recording.steps.map((step) =>
+      toProgramState({ name: file, code: source }, step)
+    );
+    return { ...program, recording, states };
+  } catch (error) {
+    return `${file} (doesn't compile: ${String(error).split('\n')[0]})`;
+  }
+};
+
+const hasList = ({ annotation }: Recorded) =>
+  Object.values(annotation.typeAnnotation).some(
+    ({ type }) => type === DataStructureType.LinkedList
+  );
+
+describe('every step of every program in e2e/programs with a list', () => {
+  const programs: Recorded[] = [];
+  const skipped: string[] = [];
+  beforeAll(async () => {
+    const made = await Promise.all(sources.map(recordProgram));
+    made.forEach((each) => {
+      if (typeof each === 'string') skipped.push(each);
+      else if (hasList(each)) programs.push(each);
+    });
+  }, CLANG_TIMEOUT);
+
+  it('finds the programs with a list', () => {
+    expect(
+      programs.map(({ name }) => name),
+      `programs in e2e/programs whose structs include a list by default (not compiled: ${skipped.join('; ') || 'none'})`
+    ).toEqual(
+      expect.arrayContaining([
+        'append.c',
+        'circular.c',
+        'list_middle.c',
+        'shared_next.c',
+        'two_lists.c',
+        'read_input.c',
+      ])
+    );
+  });
+
+  it('keeps every promise of section 17 at every step', () => {
+    const faults = programs.flatMap((program) =>
+      program.states.flatMap((state, index) => {
+        const found = faultsOf(state, program.annotation, drawLists(state, program.annotation));
+        return found.length === 0
+          ? []
+          : [
+              `${program.name}, step ${index + 1} (${describeState(state)}):\n    ${found.join('\n    ')}`,
+            ];
+      })
+    );
+    expect(
+      faults,
+      `Steps of ${programs.map(({ name }) => name).join(', ')} that break a promise: each list node on the heap drawn once; each next that points at a drawn node drawn once as an arrow; no overlaps; no crossing arrows; no arrow through a node; arrows from below at least 45 right of the nodes in the rows between; and arrows into a node, but the one back to the start of a circle, at 180° then every min(45, 65 / k)°`
+    ).toEqual([]);
+  });
+
+  it('draws the same nodes, arrows and names as the 5a recordings, at every step', () => {
+    const differences = programs.flatMap((program) => {
+      const layers = listLayers(program.name.replace(/\.c$/, '.json'));
+      if (layers === null) return [`${program.name}: no recording in e2e/fixtures/debugger-steps`];
+      const lines = program.states.map((s) => s.location.lineNumber).join(' ');
+      if (lines !== layers.map(({ line }) => line).join(' ')) {
+        return [
+          `${program.name}: recorded here, its steps are on lines ${lines}; the recording's are on ${layers.map(({ line }) => line).join(' ')}`,
+        ];
+      }
+      return program.states.flatMap((state, index) => {
+        const lists = drawLists(state, program.annotation);
+        const wrong = difference(lists, layers[index].list);
+        if (wrong === null) return [];
+        return [
+          `${program.name}, step ${index + 1} (${describeState(state)}):\n      recorded nodes [${layers[index].list.nodes.join(', ')}] arrows [${layers[index].list.arrows.join(', ')}] names [${layers[index].list.names.join(', ')}]\n      drawn    nodes [${wrong.nodes.join(', ')}] arrows [${wrong.arrows.join(', ')}] names [${wrong.names.join(', ')}]`,
+        ];
+      });
+    });
+    expect(
+      differences,
+      'Steps where drawLists draws other nodes (by label), arrows (from -> to) or names (name: node) than the 5a recording of the debugger’s list layer'
+    ).toEqual([]);
+  });
+});
