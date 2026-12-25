@@ -25,10 +25,10 @@ export function drawingOf(stop: string): number | null {
 
 /**
  * Whether a camera key that wrongly moved or fitted a drawing would show: on a
- * moved one always, on a fitted one at rest (resting) but for `0`. On one the
+ * one away from its place always, on a fitted one at rest (resting) but for `0`. On one the
  * client places while a run plays nothing would, as any place there may be right.
  */
-export const wouldShow = (key: CameraKey, moved: boolean, resting: boolean): boolean => moved || (resting && key !== 'fit');
+export const wouldShow = (key: CameraKey, away: boolean, resting: boolean): boolean => away || (resting && key !== 'fit');
 
 const DEAD_CAMERA: CameraKeyEffect = { drawing: null, key: null, words: ['deadCamera'] };
 

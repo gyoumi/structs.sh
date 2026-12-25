@@ -15,7 +15,7 @@
 // control blocked (cameraExtractor.ts, waitFor) it only waits.
 import { actions, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
-import { CAMERA_KEYS } from './cameraKeys.ts';
+import { CAMERA_KEYS, cameraKeyOf } from './cameraKeys.ts';
 import { cameraCell, type CameraModel } from './cameraExtractor.ts';
 import { deadKeyOf, limitKey, segmentActs, stopOf, visitOptions, type Act } from './cameraPlan.ts';
 import { stopAt, timeOf, type DeadPlace } from './cameraWords.ts';
@@ -82,7 +82,8 @@ function doAct(view: CameraModel, act: Act): ActionTemplate[] | null {
     return null;
   };
   // A camera key waits out a refit before its act moves on.
-  if ((act.type === 'visit' || act.type === 'limit' || act.type === 'dead') && settling(view)) return ['Wait'];
+  const camera = act.type === 'visit' || act.type === 'limit' || act.type === 'dead' || (act.type === 'key' && cameraKeyOf(act.code) !== null);
+  if (camera && settling(view)) return ['Wait'];
   switch (act.type) {
     case 'key':
       step({ type: 'done' });
@@ -91,7 +92,7 @@ function doAct(view: CameraModel, act: Act): ActionTemplate[] | null {
       const camera = view.cameras.at(act.drawing);
       const time = timeOf(watch.status);
       if (act.left <= 0 || camera === undefined || time === null || blank(view, act.drawing)) return replace();
-      const code = pickWeighted(visitOptions(times, { stage: view.cameras.length === 2 ? 'two' : 'one', time, camera })) ?? CAMERA_KEYS.fit;
+      const code = pickWeighted(visitOptions(times, { stage: view.cameras.length === 2 ? 'two' : 'one', time, away: view.away.at(act.drawing) === true })) ?? CAMERA_KEYS.up;
       step({ type: 'replaced', acts: [{ ...act, left: act.left - 1 }] });
       return press(view, code);
     }
@@ -107,7 +108,7 @@ function doAct(view: CameraModel, act: Act): ActionTemplate[] | null {
       return press(view, CAMERA_KEYS[key]);
     }
     case 'dead': {
-      const code = deadKeyOf(times, pickWeighted, view.cameras.some((camera) => camera.status === 'moved'), view.resting);
+      const code = deadKeyOf(times, pickWeighted, view.away.some(Boolean), view.resting);
       step({ type: 'done' });
       return code === null ? null : press(view, code);
     }

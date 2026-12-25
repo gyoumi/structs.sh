@@ -19,7 +19,7 @@ const SCALE_SLACK = 0.001;
 
 const px = (n: number): string => `${Math.round(n * 10) / 10}px`;
 
-/** How a following drawing at rest is not fitted, in words; null when it is. box: round the visible shapes, stage: both in window px; loose: the share of the stage's size it may be off (0 before a run, 0.01 once over). */
+/** How a following drawing at rest is not fitted, in words; null when it is. box: round the visible shapes, stage: both in window px; loose: the share of the stage's size it may be off (0 before a run, 0.01 after one). */
 export function fitDifference(box: Rect | null, stage: Rect, scale: number, loose: number): string | null {
   if (box === null || box.width <= 0 || box.height <= 0) return 'The drawing shows no shapes to fit';
   const slack = { x: SLACK_PX + loose * stage.width, y: SLACK_PX + loose * stage.height };

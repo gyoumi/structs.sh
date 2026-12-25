@@ -109,7 +109,7 @@ export function cameraTransition(state: CameraWatch, event: CameraEvent): Camera
 }
 
 /**
- * The view a refit (Run, a swap) must take a drawing away from: where the keys
+ * The view a refit (Run, a swap, `0`) must take a drawing away from: where the keys
  * left it. Null when no key moved it, or when they left it where the client
  * last placed it (fitted), as a refit may well place it there again.
  */

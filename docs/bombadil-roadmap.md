@@ -1288,7 +1288,8 @@ cookies and `Server-Timing` included.
       (with the focus and the views of the state before), then Run, a swap or
       an arrival puts both drawings back to following, then each watch sees
       the view shown. A drawing the keys moved must leave that place at a refit
-      (`viewToLeave`), also while the run plays.
+      (`viewToLeave`), also while the run plays, unless it is fitted right there
+      (a tree that grew may be).
       Its words (`cameraWords.ts`): each camera key on one and
       two stages and before a run, while it plays and once over; `second`,
       `limit:in`, `limit:out`, `refit:run`, `refit:swap`,
@@ -1304,7 +1305,8 @@ cookies and `Server-Timing` included.
       swaps by keys after a move (once or twice) and runs by Enter or Space;
       while the try runs it Tabs round to a drawing for 1 to 5 keys, lets the
       run play 1.5s to 3.5s with the drawing moved, presses camera keys on the
-      way to Skip, now and then `0` on the drawing, and Skip; after a try and once over it visits a drawing
+      way to Skip, now and then `0` on the drawing, and Skip; until a Run found
+      the second drawing moved, a key moves it right before Run; after a try and once over it visits a drawing
       too. A zoom is now and then pressed until its limit and once more. No
       camera key comes within 300ms of a refit, and no key but Tab unless the
       page has the focus where the watch says. Share and the header are

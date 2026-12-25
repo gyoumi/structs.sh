@@ -5,7 +5,8 @@
 // stages often to both, now and then a swap after it and another visit, then
 // Run), the try (a visit, the run left to play a while with the drawing
 // moved, camera keys on the way to Skip, now and then `0`, Skip) and after it (a visit, then a swap or Run; once over, a visit
-// and the next crumb). A visit is 2 to 6 keys on a drawing (1 to 5 while a
+// and the next crumb). Until a Run found the second drawing moved, a key moves it
+// right before Run. A visit is 2 to 6 keys on a drawing (1 to 5 while a
 // run plays), or now and then a zoom pressed until its limit and once more.
 // Each act names the stop it is done on, and the generator Tabs there first;
 // the keys are chosen as they come up, those whose words (cameraWords.ts) are
@@ -64,22 +65,22 @@ export function stopOf(act: Act, placeStop: (place: DeadPlace) => Stop | null): 
 }
 
 /** Where a key on a drawing is pressed: one stage or two, and when. */
-export type KeyAt = { stage: 'one' | 'two'; time: Time; camera: CameraWatch };
+export type KeyAt = { stage: 'one' | 'two'; time: Time; away: boolean };
 
-/** The keys of a visit with their weights: the camera keys, those owed here most; `0` more while a moved one's refit is owed; on a moved one dead keys while owed. */
+/** The keys of a visit with their weights: the camera keys, those owed here most; `0` and, while owed, dead keys only on a drawing away from its place, as on another they would tell nothing. */
 export function visitOptions(times: Times, at: KeyAt): Options<number> {
-  const moved = at.camera.status !== 'following';
   const camera = CAMERA_NAMES.map((key): [number, number] => {
-    const refit = key === 'fit' ? (moved ? owed(times, 'refit:key') + 1 : -1) : 0;
+    if (key === 'fit' && !at.away) return [0, CAMERA_KEYS[key]];
+    const refit = key === 'fit' ? owed(times, 'refit:key') + 1 : 0;
     return [2 + refit + owed(times, `cam:${key}:${at.stage}`) + owed(times, `cam:${key}:${at.time}`), CAMERA_KEYS[key]];
   });
-  const dead = DEAD_NAMES.map((name): [number, number] => [moved && times(`deadDrawing:${name}`) === 0 ? 4 : 0, DEAD_DRAWING_KEYS[name]]);
+  const dead = DEAD_NAMES.map((name): [number, number] => [at.away && times(`deadDrawing:${name}`) === 0 ? 4 : 0, DEAD_DRAWING_KEYS[name]]);
   return [...camera, ...dead].filter(([weight]) => weight > 0);
 }
 
 /** The camera key a dead act presses: one owed most, of those that would show if they did something; null when none would. */
-export const deadKeyOf = (times: Times, weigh: Weigh, moved: boolean, resting: boolean): number | null =>
-  weigh(CAMERA_NAMES.filter((key) => wouldShow(key, moved, resting)).map((key): [number, number] => [(key === 'fit' ? 4 : 1) * (1 + owed(times, `deadCamera:${key}`)), CAMERA_KEYS[key]]));
+export const deadKeyOf = (times: Times, weigh: Weigh, away: boolean, resting: boolean): number | null =>
+  weigh(CAMERA_NAMES.filter((key) => wouldShow(key, away, resting)).map((key): [number, number] => [(key === 'fit' ? 4 : 1) * (1 + owed(times, `deadCamera:${key}`)), CAMERA_KEYS[key]]));
 
 /** The zoom a limit act presses next, or null when it is done: once the scale is at its limit and the key was pressed there. */
 export function limitKey(camera: CameraWatch, way: 'in' | 'out', pressedAtLimit: boolean): CameraKey | null {
@@ -149,7 +150,8 @@ export function segmentActs(segment: Segment, at: PlanAt): Act[] {
     case 'replay': {
       if (at.over) return [...deadAt(at, ['header'], 0.1), ...visits(at, 2, 6, 'over'), ...deadAt(at, ['toolbar', 'help'], 0.2), { type: 'next' }];
       const visit = CAMERA_NAMES.some((key) => at.times(`cam:${key}:idle`) === 0) || at.chance(0.5) ? visits(at, 2, 4, 'idle') : [];
-      const swap = owed(at.times, 'refit:swap') > 0 || at.chance(0.4);
+      // A tree is blank after a swap, with nothing to move: run again as it is while the second drawing's Run is owed.
+      const swap = !second && (owed(at.times, 'refit:swap') > 0 || at.chance(0.4));
       return [...visit, ...(swap ? [{ type: 'swap' } as const] : run)];
     }
     default:
