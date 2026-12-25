@@ -2,19 +2,54 @@ name: E2E
 
 on:
   pull_request:
+    # edited re-runs E2E when the PR is retargeted, as the new base can add app
+    # changes to a PR that skipped it. Editing only the title or description
+    # also starts this workflow: that run tests nothing, cancels nothing, and
+    # names its last job differently so it can't stand in for the e2e check.
+    types: [opened, reopened, synchronize, edited]
   workflow_dispatch:
 
 # A new push to a PR cancels the run for the push before it, which would
 # otherwise hold a runner for a commit nobody will look at.
 concurrency:
-  group: e2e-${{ github.event.pull_request.number || github.run_id }}
+  group: e2e-${{ github.event.pull_request.number || github.run_id }}${{ github.event.action == 'edited' && !github.event.changes.base && '-text-edit' || '' }}
   cancel-in-progress: true
 
 jobs:
-  # Playwright's --shard splits the suite across five runners. The e2e job
-  # below is the one check branch rules require.
+  # PRs that only change files the app and its tests never read (docs, agent
+  # config, Bombadil) skip the jobs below. scripts/e2e-needed.mjs has the list.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      needed: ${{ steps.needed.outputs.needed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A PR checks out its merge commit, whose first parent is the base.
+          fetch-depth: 2
+      - name: Can this change affect the app?
+        id: needed
+        env:
+          ACTION: ${{ github.event.action }}
+          OLD_BASE: ${{ github.event.changes.base.ref.from }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo 'needed=true' >> "$GITHUB_OUTPUT"
+          elif [ "$ACTION" = edited ] && [ -z "$OLD_BASE" ]; then
+            echo 'needed=false' >> "$GITHUB_OUTPUT"
+          else
+            node scripts/e2e-needed.mjs 'HEAD^1' HEAD >> "$GITHUB_OUTPUT"
+          fi
+
+  # --shard splits the suite across five runners, round-robin, through
+  # e2e/support/balanced-shard-reporter.ts. The e2e job below is the one
+  # check branch rules require.
   e2e-shard:
     name: e2e (${{ matrix.shard }}/5)
+    needs: changes
+    if: needs.changes.outputs.needed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -72,6 +107,8 @@ jobs:
 
   e2e-release:
     name: e2e-release
+    needs: changes
+    if: needs.changes.outputs.needed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -104,16 +141,25 @@ jobs:
           retention-days: 7
 
   e2e:
-    name: e2e
-    needs: [e2e-shard, e2e-release]
+    name: ${{ github.event.action == 'edited' && !github.event.changes.base && 'e2e (not rerun)' || 'e2e' }}
+    needs: [changes, e2e-shard, e2e-release]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Check every shard and the release image passed
+      - name: Check every shard and the release image passed, or weren't needed
         env:
+          CHANGES: ${{ needs.changes.result }}
+          NEEDED: ${{ needs.changes.outputs.needed }}
           RESULT: ${{ needs.e2e-shard.result }}
           RELEASE: ${{ needs.e2e-release.result }}
-        run: test "$RESULT" = success && test "$RELEASE" = success
+        run: |
+          case "$NEEDED" in
+            true) want=success ;;
+            false) want=skipped ;;
+            *) echo "The changes job didn't say whether E2E is needed (got '$NEEDED')."; exit 1 ;;
+          esac
+          echo "changes: $CHANGES, needed: $NEEDED, shards: $RESULT, release: $RELEASE (want $want)"
+          test "$CHANGES" = success && test "$RESULT" = "$want" && test "$RELEASE" = "$want"
 
   # Structs CRUMBS tests against the whole stack in docker-compose.crumbs.yml:
   # Postgres filled with the fixture puzzles, the game server with its clock
@@ -123,6 +169,8 @@ jobs:
   # shards above, and only crumbs-stack.spec.ts runs here.
   e2e-crumbs-stack:
     name: e2e-crumbs-stack
+    needs: changes
+    if: needs.changes.outputs.needed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

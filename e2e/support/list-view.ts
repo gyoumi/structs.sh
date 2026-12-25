@@ -23,9 +23,10 @@ import type { ListArrow, ListNode, ListPointer, ListView } from './list-notation
  *   nine points along its length and must stay within 1.5 of today's line or curve, and end within 3° of its
  *   direction. The head arrow starts from the word `head` as if it were a node at (26, 150), except that a curved
  *   head arrow is drawn as if from a node at (0, 150), so it starts at (18.4, 131.6), left of the word.
- * - `curr`'s triangle is centred 2.2 right of and 39 below the centre of the node it sits under, `prev`'s 3.1
- *   right and 39 below (their groups are placed by their whole box, and the labels differ in width); each
- *   triangle is 14 by 26, filled (prev's at fill-opacity 0.65) and stroked, with its label centred 27 below it.
+ * - `curr`'s and `prev`'s triangles are each centred under the node they sit under: at its x (within 0.5, so
+ *   a pointer whose group is placed by its left edge, which drew them 2.2 and 3.1 right, fails) and 39 below its
+ *   centre (within 1); each triangle is 14 by 26, filled (prev's at fill-opacity 0.65) and stroked, with its label
+ *   centred 27 below it, and so centred on the node too.
  *   The triangle is a chevron pointing up at its node: its tip is the middle of its top edge, its base corners
  *   the ends of its bottom edge.
  *
@@ -406,7 +407,9 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
 
   // curr and prev: a triangle and a label in a group.
   const pointers: ListPointer[] = [];
-  for (const [name, id, dx, fillOpacity] of [['curr', 'current', 2.2, 1], ['prev', 'prev', 3.1, 0.65]] as const) {
+  // How far a triangle's middle may sit from its node's x: tight enough to catch a leftover of 1.
+  const CENTRED = 0.5;
+  for (const [name, id, fillOpacity] of [['curr', 'current', 1], ['prev', 'prev', 0.65]] as const) {
     const group = svg.querySelector(`:scope > g#${id}`);
     const triangle = group?.querySelector('path') ?? null;
     const label = group?.querySelector('text') ?? null;
@@ -417,9 +420,11 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
       used.add(triangle);
       const box = boxOf(triangle);
       const style = getComputedStyle(triangle);
-      place = Math.round((box.cx - dx - 128) / 102);
-      const spot = { x: 128 + 102 * place + dx, y: 189 };
-      if (!near(box.cx, spot.x) || !near(box.cy, spot.y)) marks.push(`moved ${signed(box.cx - spot.x)},${signed(box.cy - spot.y)}`);
+      place = Math.round((box.cx - 128) / 102);
+      const spot = { x: 128 + 102 * place, y: 189 };
+      const across = box.cx - spot.x;
+      if (!near(across, 0, CENTRED)) marks.push(`${Math.abs(across).toFixed(1)} ${across > 0 ? 'right' : 'left'} of its node's centre`);
+      if (!near(box.cy, spot.y)) marks.push(`moved 0,${signed(box.cy - spot.y)}`);
       if (!near(box.right - box.left, 14) || !near(box.bottom - box.top, 26)) marks.push(`size ${Math.round(box.right - box.left)}x${Math.round(box.bottom - box.top)}`);
       marks.push(...chevronMarks(triangle, box));
       marks.push(...paintMarks(triangle, true, true));
@@ -444,7 +449,7 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     } else {
       used.add(label as Element);
       const text = boxOf(label as SVGGraphicsElement);
-      place = Math.round((text.cx - dx - 128) / 102);
+      place = Math.round((text.cx - 128) / 102);
       marks.push('no triangle');
     }
     pointers.push({ name, place, marks });

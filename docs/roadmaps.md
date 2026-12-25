@@ -5,37 +5,36 @@ what comes next, and what it waits on. [`roadmap.md`](roadmap.md) is the
 product plan: the stages from the debugger rewrite to accounts and
 leaderboards. This page is the work list underneath it.
 
-The move status was updated on 20 December 2026. Other statuses are from
-18 December. Change this page when a workstream
-starts, finishes a checkpoint or changes order.
+The compiler, graph and rewrite plans were reconciled in December 2026.
+Update this page when work starts, finishes a checkpoint or changes order.
 
 ## At a glance
 
 | Workstream | Plan | Status | Next |
 |---|---|---|---|
-| [Graphs](#graphs) | [`graphs.md`](graphs.md) | Editor merged into the fork's `dev` (#170) | Verify the editor with the debugger on staging |
-| [Adding algorithms and visualisers](#adding-algorithms-and-visualisers) | [`adding-algorithms.md`](adding-algorithms.md) | Proposed | Try the shared Rust interface on the heap before BFS and DFS |
-| [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec steps 0a to 0e merged | 0f (CRUMBS, #168), then 0g (recordings) |
+| [Graphs](#graphs) | [`graphs.md`](graphs.md) | Editor on `dev` (#170) with step recordings | Verify on staging before adding weights and direction |
+| [Adding algorithms and visualisers](#adding-algorithms-and-visualisers) | [`adding-algorithms.md`](adding-algorithms.md) | Compiled C works for BST on the compiler branch | Try the workflow on linked lists, then prototype BFS and DFS |
+| [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec 0a to 0g on `dev` (#177), BST and debugger trees on `structs-compiler` | Record debugger drawings before migrating lists |
 | [Hash table v2](#hash-table-v2) | [`hash-table-v2.md`](hash-table-v2.md) | Strategy picker merged into `hash-table-v2` (#157) | 3c (re-insert keys on switch) |
 | [Heap](#heap) | [`heap.md`](heap.md) | v1 merged (#163) | Its follow-ups |
-| [Regression testing](#regression-testing) | This page, and `bombadil-roadmap.md` on `bombadil` | e2e suite in CI. Bombadil's checkpoint 0 on `bombadil` (#160) | Rewrite spec 0f and 0g, screenshot baselines, Bombadil checkpoint 1 |
+| [Regression testing](#regression-testing) | This page and `bombadil-roadmap.md` on `bombadil` | Step recordings for five visualiser topics and CRUMBS | Screenshot baselines |
 | [Debugger tips](#debugger-tips) | To write: `debugger-tips.md` | Not started | Write the plan |
 | [Call stack view](#call-stack-view) | To write: `call-stack.md` | Not started | Write the plan |
 | [Share links](#share-links) | This page | Links open the finished structure, including graphs | Optional replay comes later |
 | [Monitoring](#monitoring) | This page | Removed with the GDB debugger | Pyroscope in the game server, Faro in the client |
 | [Dependencies and front-end fixes](#dependencies-and-front-end-fixes) | This page | Not started | Renovate config |
-| [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | Branches, settings and deployment rules checked | Arrange the rollout window, reviewer and rollback plan (step 2) |
+| [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | First staging manifest updated. Upstream merged #871 separately | Reconcile histories and verify the new candidate on upstream staging |
 
 ## Order
 
 ```
-Now      Upstream preparation · Rewrite spec 0f and 0g · Bombadil checkpoint 1 · Renovate config
+Now      Upstream preparation · Compiler branch (lists) · Bombadil · Renovate config
   │
 Soon     The move to the main repo, through staging to production
   │
 Next     Screenshot baselines · Dependency majors · Debugger tips · Monitoring
   │
-Then     Call stack view · Graphs part 2 · Bombadil checkpoints 2 and 3
+Then     Call stack view · Graphs part 2 · Review remaining compiler ports
   │
 Always   Front-end fixes, in small PRs
 ```
@@ -43,17 +42,20 @@ Always   Front-end fixes, in small PRs
 What decides the order:
 
 - **Tests before upgrades.** The dependency majors (MUI, React Router,
-  zustand) change code under every visualiser. The rewrite's remaining spec
-  steps and the screenshot baselines go in first, so an upgrade that changes
+  zustand) change code under every visualiser. The screenshot baselines go
+  in first, after the rewrite's spec, so an upgrade that changes
   what a user sees fails CI.
-- **Tips before Bombadil's debugger checkpoint.** Bombadil's checkpoint 2a
-  works around the onboarding tour, which can catch random clicks. The tips
-  work deletes the tour, so Bombadil's debugger specs come after it and don't
-  need the workaround.
+- **Keep debugger checks current.** When the debugger changes its
+  drawings or replaces the tour with tips, check the existing Bombadil
+  scenarios against the new controls and rendered shapes.
 - **Tips before the call stack view.** One of the tips points at the stack
   the first time a program calls a function, and the stack view gives it
   something worth pointing at. The two can be built in either order, but
   they ship better together.
+- **Record before replacing.** Compiler work can proceed on its own
+  branch during the upstream move. Use the existing page recordings and
+  capture debugger drawings before changing how lists render. Capture
+  graph editor steps before adding weights and direction.
 - **Graphs part 2 waits for part 1.** Dijkstra needs a priority queue that
   keeps a vertex with each distance. The existing Rust heap stores integers.
 - **The move waits for a production-ready fork.** Account for the remaining
@@ -72,24 +74,25 @@ then follow with Dijkstra and CRUMBS puzzles.
 
 ## Adding algorithms and visualisers
 
-The [contributor roadmap](adding-algorithms.md) proposes generating the
-TypeScript interface from Rust and sharing the work of playing a step log.
-Try it on the heap, build BFS and DFS with it, then use Dijkstra to check
-that the animation and a CRUMBS puzzle count the same events. This fits
-with graphs part 2 and can start independently of the staging release.
+The [contributor roadmap](adding-algorithms.md) explains how to run
+the displayed C and turn the recording into animation steps. The
+earlier Rust crate extraction is paused. The heap and hash table keep
+their existing Rust implementations. CRUMBS scoring stays unchanged
+until after the move upstream.
 
 ## Visualiser rewrite
 
-Moves linked lists, BSTs, AVL trees and sorting onto Rust step logs, as the
-hash table and heap already work, step for step and quirks included. The
-Playwright suite is the spec, and the steps that pin each visualiser's
-behaviour land in `dev` before any code changes.
+The [behaviour spec](visualiser-rewrite.md) is on `dev` through 0g
+([#177](https://github.com/gyoumi/structs.sh/pull/177)). Its recordings
+cover sorting, lists, BSTs, AVL trees and CRUMBS. The same suite now
+replays the [graph editor recordings](graphs.md#before-changing-the-editor).
 
-**Status:** 0a shell (#158), 0b sorting (#159), 0c linked list (#164),
-0d BST (#165) and 0e AVL (#167) are merged. Next come 0f CRUMBS (#168)
-and 0g recordings, then checkpoint 1 on the `visualiser-rewrite` branch.
-
-[`visualiser-rewrite.md`](visualiser-rewrite.md) has the plan.
+On [`structs-compiler`](https://github.com/gyoumi/structs.sh/blob/structs-compiler/docs/structs-compiler.md)
+the BST page runs compiled C and the debugger draws trees. The next
+[checkpoint](visualiser-rewrite.md#checkpoints) covers both linked list
+surfaces. The page keeps its existing behaviour while the debugger
+adopts the shared drawing parts. Keep this branch separate from the
+move upstream. [Fork staging](staging.md) serves `dev`.
 
 ## Hash table v2
 
@@ -111,9 +114,9 @@ Each layer catches a different kind of break:
 | Layer | Catches | State |
 |---|---|---|
 | Vitest and `cargo test` | Logic: parsers, stores, state machines, Rust algorithms | In CI |
-| Playwright e2e | A behaviour a user sees changing: each operation, playback, sharing, the debugger's every-step and GDB comparisons, CRUMBS | In CI. The rewrite's spec steps 0f and 0g are still to come |
+| Playwright e2e | A behaviour a user sees changing: each operation, playback, sharing, the debugger's every-step and GDB comparisons, CRUMBS | In CI, with the rewrite's spec (0a to 0g) and its recordings of every visualiser step |
 | Screenshot baselines | A drawing or layout changing: a node in the wrong place, a colour that ignores the theme | Not started |
-| Bombadil | Sequences nobody scripted: a second operation mid-run, odd input, theme switches during playback. It checks rules that hold on every state, such as "no `NaN` coordinates" or "an AVL tree stays balanced" | Checkpoint 0 on `bombadil` |
+| Bombadil | Sequences nobody scripted, such as a second operation mid-run or a theme change during playback | Visualisers and debugger covered on `bombadil`. CRUMBS checks in progress |
 | Other browsers and staging | Firefox and Safari differences, and a broken deploy | Not started |
 
 Playwright stays the spec for exact behaviour. Bombadil doesn't replace it.
@@ -122,12 +125,11 @@ finds the interleavings a scripted test doesn't try.
 
 Steps:
 
-1. **Finish the rewrite's spec steps** 0f and 0g. They protect `dev` as
-   soon as they land.
-2. **Bombadil checkpoint 1**, the visualisers. Its roadmap lists five topics.
-   Add the heap, which merged after it was written. Playwright covers
-   the graph editor. Add graph properties after the current
-   Bombadil work is complete.
+1. **The rewrite's spec steps** 0a to 0g are merged (#177) and protect
+   `dev`.
+2. **Graph recordings.** The `bombadil` branch includes heap (#189) and
+   graph (#190) properties. Use [Playwright recordings](graphs.md#before-changing-the-editor)
+   for exact playback. Extend the properties when graph modes change.
 3. **Screenshot baselines.** Playwright's `toHaveScreenshot` on settled
    states (never mid-animation) for each topic, in both themes, on desktop
    and phone. Run them in Docker so fonts render the same everywhere, with
@@ -139,10 +141,11 @@ Steps:
    stays hidden until launch, then check that today's puzzle loads.
 6. **A bundle size limit** in CI. A first visit to the debugger downloads
    about 27 MB of compiler.
-7. **Bombadil checkpoints 2 and 3** (debugger, then CRUMBS), after the
-   debugger tips have deleted the tour.
+7. **Bombadil.** Debugger checks through #206 are on the parent branch.
+   Continue the CRUMBS checks there independently of the game launch.
 
-`bombadil-roadmap.md` on the `bombadil` branch has Bombadil's own plan.
+See the [Bombadil roadmap](https://github.com/gyoumi/structs.sh/blob/bombadil/docs/bombadil-roadmap.md)
+for the detailed plan.
 
 ## Debugger tips
 
@@ -194,7 +197,7 @@ Each saved step has the active function, line, depth and local variables
    back, and nothing is logged as a console error.
 4. **A call tree.** Fibonacci or permutations drawn as a tree from BST's
    nodes, with repeated calls highlighted. This could become a "Recursion and
-   backtracking" topic of its own on a Rust step log, for interview revision.
+   backtracking" topic of its own for interview revision.
 
 ## Share links
 
@@ -309,9 +312,8 @@ game server's.
    - Offline, a run cut short breaks the next one until the network is back.
      A service worker would fix it, along with opening the debugger offline.
 
-Dependency PRs go into `dev`. Each parent branch (`visualiser-rewrite`,
-`graphs`, `bombadil`) merges `dev` soon after, so the upgrade is tested there
-too.
+Dependency PRs go into `dev`. Merge `dev` into active parent branches,
+including `structs-compiler`, to test the upgrade there too.
 
 ## Moving to the main repo
 
@@ -325,5 +327,7 @@ were closed in favour of client-side sharing. Serving the wasm debugger
 in production and removing the GDB server finishes stage 0 of
 [`roadmap.md`](roadmap.md).
 
-The [readiness checklist](move-to-upstream.md#2-upstream-is-ready)
-records the settings to copy and the coordination still needed before staging.
+Upstream merged #871 after the original import. Follow the
+[integration steps](move-to-upstream.md#1a-graphs) before repeating
+staging. The [readiness checklist](move-to-upstream.md#2-upstream-is-ready)
+records the settings to copy and the remaining coordination.

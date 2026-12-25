@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type BrowserContextOptions } from '@playwright/test';
 import { CrumbsRecording, crumbsRunProblems, type CrumbsCase, type CrumbsPlayed } from '../support/crumbs-recording';
 import { CRUMBS_CASES, VISUALISER_CASES, type VisualiserCase } from '../support/visualiser-cases';
-import { describeCase, runProblems, VisualiserRecording, type PlayedRun } from '../support/visualiser-recording';
+import { caseSegment, describeCase, runProblems, VisualiserRecording, type PlayedRun } from '../support/visualiser-recording';
 import { clientCommit, firstDifference, writeRecording } from '../support/visualiser-steps-files';
 
 /**
@@ -11,9 +11,6 @@ import { clientCommit, firstDifference, writeRecording } from '../support/visual
  * Each case is played three times in a fresh light-theme browser at Speed 5×: twice at 1440x900 and once on a
  * 390x844 phone. The three must be identical, and the end Run reaches by itself must be the last step; otherwise it
  * writes nothing for that case and fails naming the case, the step and the first difference.
- *
- * It records the TypeScript engine, the only one there is. When 1a adds the engine switch, the pages it opens pass
- * `?engine=ts`.
  */
 
 const TAKES: [string, BrowserContextOptions][] = [
@@ -52,7 +49,7 @@ const takeProblems = <Played extends { ended: unknown; steps: unknown[] }>(all: 
 };
 
 const VISUALISER_METHOD =
-  'e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader\'s notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take.';
+  'e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader\'s notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView, graph-view.ts describeGraph). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take.';
 
 const CRUMBS_METHOD =
   'e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) served the crumb on /crumbs in a fresh light-theme browser (building Index drift\'s operations first), set Speed 5x, pressed Run and waited for it to end by itself (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), and read after each step the Step N of M readout, each stage\'s drawing in its visualiser\'s notation, every readout of the template, the count beside each stage of a two-stage crumb, and quicksort\'s Step card. It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take.';
@@ -65,7 +62,7 @@ test.describe('record every visualiser case', () => {
       const problems = [...takeProblems(all), ...runProblems(all[0][1])];
       expect(problems, `${ctx}: the three takes should be identical and the end should be the last step, or nothing is written`).toEqual([]);
       writeRecording<VisualiserCase, PlayedRun>(c.topic, c.name, {
-        about: { page: `/visualiser/${c.topic}/${c.data.length ? c.data.map((v) => String(v).padStart(2, '0')).join('') : 'empty'}`, client: clientCommit(), recorded: RECORDED, method: VISUALISER_METHOD },
+        about: { page: `/visualiser/${c.topic}/${caseSegment(c)}`, client: clientCommit(), recorded: RECORDED, method: VISUALISER_METHOD },
         case: c,
         played: all[0][1],
       });
