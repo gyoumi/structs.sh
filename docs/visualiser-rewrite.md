@@ -533,9 +533,11 @@ which must equal the last step's.
   A failure names the case, the step and the first difference.
 - A case with no recording fails, and so does a recording with no case.
 - It runs in the normal suite. It adds about 15 minutes at 4 workers, so CI
-  splits e2e over five shards instead of three, and gives each 30 minutes
-  instead of 20: Playwright splits by test count, and the shard that gets the
-  long sorting recordings takes over 20.
+  splits e2e over five shards instead of three. Playwright's own `--shard`
+  cuts the test list into contiguous slices, which put every parity test in
+  the last two shards (one took 19 minutes, the others 9), so
+  `e2e/support/balanced-shard-reporter.ts` deals the tests out round-robin
+  instead, and `scripts/e2e-shards.test.mjs` checks the split.
 - Each of these, in a scratch build, fails it: a wrong code line, a wrong
   colour, a step dropped, and a step added.
 
