@@ -66,19 +66,30 @@ const codeShown = (target: CanvasTarget) =>
     .map((text) => text.textContent)
     .join('\n');
 
-/** The code each producer shows, as its `code` and as the code canvas draws it. */
+/** A change the compiled page makes to the hand-written page's code, and what it is, for messages. */
+export type CodeChange = { change: (code: string) => string; what: string };
+
+const UNCHANGED: CodeChange = { change: (code) => code, what: '' };
+
+/**
+ * The code each producer shows, as its `code` and as the code canvas draws
+ * it, against the hand-written page's with `change` made to it.
+ */
 export const compareCode = (
   label: string,
   page: AnimationProducer,
-  compiled: AnimationProducer
+  compiled: AnimationProducer,
+  { change, what }: CodeChange = UNCHANGED
 ) => {
-  expect(compiled.code, `${label}: the producer's code, against the hand-written page's`).toBe(
-    page.code
-  );
+  const changed = what ? `, ${what}` : '';
+  expect(
+    compiled.code,
+    `${label}: the producer's code, against the hand-written page's${changed}`
+  ).toBe(change(page.code));
   expect(
     codeShown(COMPILED),
-    `${label}: the code canvas's lines, against the hand-written page's`
-  ).toBe(codeShown(PAGE));
+    `${label}: the code canvas's lines, against the hand-written page's${changed}`
+  ).toBe(change(codeShown(PAGE)));
 };
 
 /** Both drawings at rest, the same. */

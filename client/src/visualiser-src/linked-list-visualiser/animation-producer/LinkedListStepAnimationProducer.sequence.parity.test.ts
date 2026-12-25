@@ -22,6 +22,7 @@ import {
   describeInput,
   listDrawingOf,
   loadedList,
+  loadedPage,
   onPage,
   playOn,
 } from '@/test/listStepParity';
@@ -121,7 +122,7 @@ describe('play() called again on the same producer', () => {
     '$ops.0.command $ops.length times: one operation after another, as the page plays them one by one',
     async ({ data, ops }) => {
       freshStages();
-      const page = loadedList(PAGE, data);
+      const page = loadedPage(data);
       const list = loadedList(COMPILED, data);
       const session = await listSessionWith('play twice', linkedList, data);
       const played = ops.map((o) => ({ op: o, ...compiledSteps(session, o) }));
