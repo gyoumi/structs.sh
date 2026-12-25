@@ -10,8 +10,8 @@
 // when a game ends, forgotten on startOver, and given to the run reader (a
 // dated crumb comes back over) and to Share's check. The trace's words: those
 // of the readers and of headerKeys.ts, `themeMoved:<time>`, `left:...`,
-// `leaveAt:<way>:<moment>` and `came:<fresh|over>`. A dead key on Share earns
-// its word only where a Share would have shown.
+// `leaveAt:<way>:<moment>` and `came:<fresh|over>`. A key on Share earns its
+// word only where a Share shows.
 import { extract, type State } from '@antithesishq/bombadil/browser';
 import { customActionOf } from '../shared/actionOf.ts';
 import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from '../debugger/configProgress.ts';
@@ -40,8 +40,8 @@ export type HeaderKeyModel = Omit<CameraModel, 'waitFor'> & SharePart & {
 /** The generator waits for Share or a way out at most this long: 1s over their properties. */
 const MATCH_WAIT_MS = 2000;
 
-/** The words of the dead keys on Share. */
-const DEAD_SHARE: readonly string[] = [deadWord('share', 'escape'), deadWord('share', 'arrow')];
+/** The words of the keys on Share: earned only where a Share shows, as a wrong one would not be seen elsewhere. */
+const SHARE_KEYS: readonly string[] = ['key:share:enter', 'key:share:space', deadWord('share', 'escape'), deadWord('share', 'arrow')];
 
 /** Where the page is: its path, and history.state.idx. */
 function placeOf(state: State): Place {
@@ -49,10 +49,10 @@ function placeOf(state: State): Place {
   return { path: state.window.location.pathname, idx: typeof idx === 'number' ? idx : null };
 }
 
-/** Whether some drawing was moved and shown right in this model. */
+/** Whether some drawing was moved away from where the client placed it, so a refit would show, and shown right in this model. */
 function someMovedRight(model: CameraModel | null): boolean {
   if (model === null) return false;
-  return model.cameras.some((camera, i) => camera.status === 'moved' && !(model.cameraDifference ?? '').startsWith(`drawing:${i}:`));
+  return model.cameras.some((camera, i) => camera.status === 'moved' && model.away.at(i) === true && !(model.cameraDifference ?? '').startsWith(`drawing:${i}:`));
 }
 
 function createHeaderKeyReader(): (state: State) => HeaderKeyModel {
@@ -95,7 +95,7 @@ function createHeaderKeyReader(): (state: State) => HeaderKeyModel {
     if (effect !== null) {
       counts = { ...counts, presses: counts.presses + 1 };
       const shows = before.share !== null && shareShows(before.share.share, before.share.clipboard?.mode ?? null);
-      did.push(...effect.words.filter((word) => shows || !DEAD_SHARE.includes(word)));
+      did.push(...effect.words.filter((word) => shows || !SHARE_KEYS.includes(word)));
     }
     // The page reads the days when its crumb is shown, and again when a game ends.
     const shown = camera.did.some((word) => word.startsWith('reply:'));

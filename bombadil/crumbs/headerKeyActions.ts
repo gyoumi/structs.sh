@@ -90,7 +90,7 @@ function follow(view: HeaderKeyModel): void {
   if (sameSegment(plan.segment, segment) && plan.acts.length > 0) return;
   steps.dropLimit();
   const { reply } = watch.board;
-  const at = { drawings: view.cameras.length, stages: twoStages(reply) ? 'two' as const : 'one' as const, dated: isDated(reply), backs, times, chance, weigh: pickWeighted };
+  const at = { drawings: view.cameras.length, stages: twoStages(reply) ? 'two' as const : 'one' as const, dated: isDated(reply), backs, first: view.back === null, times, chance, weigh: pickWeighted };
   step({ type: 'planned', segment, acts: headerSegmentActs(segment, watch.status === 'over', at) });
 }
 
@@ -169,7 +169,7 @@ function play(view: HeaderKeyModel): ActionTemplate[] {
 /** One move while asking for a crumb: out by a way out by key, startOver on /, then back. */
 function ask(view: HeaderKeyModel, asking: Extract<Plan<HeaderAct>, { status: 'asking' }>): ActionTemplate[] {
   if (view.path === CRUMBS_PATH) {
-    askingBy ??= wayFor(times, pickWeighted, leaveMomentOf(view.watch.status));
+    askingBy ??= wayFor(times, pickWeighted, leaveMomentOf(view.watch.status), view.back === null);
     const tabs = tabsTo(view.focus, askingBy, view.stops);
     if (tabs === null) return ['Wait'];
     if (tabs > 0 || !view.focusSeen) return [TAB];

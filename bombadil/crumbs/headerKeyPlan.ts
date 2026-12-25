@@ -80,6 +80,8 @@ export type PlanAt = {
   dated: boolean;
   /** How often this game came back by a way out. */
   backs: number;
+  /** The page is the first of its history (index 0), where Go back adds an entry instead. */
+  first: boolean;
   times: Times;
   chance: (p: number) => boolean;
   weigh: Weigh;
@@ -137,9 +139,12 @@ function movedTheme(at: PlanAt, time: Time, p: number): HeaderAct[] {
   return [{ type: 'nudge', drawing, left: at.chance(0.5) ? 2 : 1 }, { type: 'theme', code: enterOrSpace(at, (key) => `key:theme:${key}`) }];
 }
 
-/** The way out to take at this moment: one still owed then weighs most. */
-export const wayFor = (times: Times, weigh: Weigh, moment: LeaveMoment | null): Way =>
-  weigh(WAYS.map((way): [number, Way] => [(way === 'goBack' ? 2 : 1) + (moment !== null && owes(times, leaveAtWord(way, moment)) ? 2 * OWED : 0), way])) ?? 'goBack';
+/** Whether only Go back will do: from the first page of the history, while that is owed, as little leads back there. */
+const owesFirst = (times: Times, first: boolean): boolean => first && owes(times, 'left:goBack:push');
+
+/** The way out to take at this moment: Go back from the history's first page while owed, else one still owed at the moment weighs most. */
+export const wayFor = (times: Times, weigh: Weigh, moment: LeaveMoment | null, first: boolean): Way =>
+  owesFirst(times, first) ? 'goBack' : weigh(WAYS.map((way): [number, Way] => [(way === 'goBack' ? 2 : 1) + (moment !== null && owes(times, leaveAtWord(way, moment)) ? 2 * OWED : 0), way])) ?? 'goBack';
 
 /** A way out by key: Go back by Enter or Space, or the home link by Enter, those owed (at this moment too) weighing most. */
 function wayOut(at: PlanAt, moment: LeaveMoment, back: boolean): HeaderAct {
@@ -149,7 +154,7 @@ function wayOut(at: PlanAt, moment: LeaveMoment, back: boolean): HeaderAct {
     [1 + here('goBack') + (owes(at.times, 'key:goBack:space') ? OWED : 0), ['goBack', KEYS.space]],
     [1 + here('home') + (owes(at.times, 'key:home:enter') || owes(at.times, 'left:home') ? OWED : 0), ['home', KEYS.enter]],
   ];
-  const [by, code] = at.weigh(options) ?? ['goBack', KEYS.enter];
+  const [by, code] = at.weigh(options.filter(([, [way]]) => way === 'goBack' || !owesFirst(at.times, at.first))) ?? ['goBack', KEYS.enter];
   return { type: 'leave', by, code, back };
 }
 
@@ -182,8 +187,9 @@ const HOLDS: Options<number> = [[2, 800], [1, 1500]];
 /**
  * The acts of a segment the page now shows (`over`: the game is over). While
  * a word only a finished game brings is owed, and in a game come back to,
- * nothing is done now and then, only what is owed: on a slow machine a run of
- * the spec finishes only a few games.
+ * nothing is turned to now and then, only what is owed (a second theme press
+ * and a dead key beside a theme or Share press aside): on a slow machine a run
+ * of the spec finishes only a few games.
  */
 export function headerSegmentActs(segment: Segment, over: boolean, at: PlanAt): HeaderAct[] {
   const spare = at.backs === 0 && owedOf(at.times, OVER_WORDS) === 0;
@@ -192,14 +198,14 @@ export function headerSegmentActs(segment: Segment, over: boolean, at: PlanAt): 
     case 'before':
     case 'replay': {
       if (over) {
-        const out = backToOver(at) || leavesNow(at, 'over', [], 0.7, 0.2);
+        const out = backToOver(at) || leavesNow(at, 'over', [], 0.7, now(0.2));
         return [
           ...deadHeader(at, now(0.1)), ...aboutUse(at, now(0.2)), ...themeUse(at, 'over', now(0.4)), ...movedTheme(at, 'over', now(0.25)),
           ...shareUse(at), out ? wayOut(at, 'over', true) : { type: 'next' },
         ];
       }
       const first = segment.kind === 'before';
-      const out = first && leavesNow(at, 'ready', ['came:fresh', ...WAY_WORDS], 0.5, 0.12);
+      const out = first && leavesNow(at, 'ready', ['came:fresh', ...WAY_WORDS], 0.5, now(0.12));
       return [
         ...deadHeader(at, now(0.2)), ...aboutUse(at, now(0.3)), ...themeUse(at, first ? 'before' : 'complete', now(0.4)), ...movedTheme(at, 'idle', now(0.25)),
         out ? wayOut(at, 'ready', true) : { type: 'run' },

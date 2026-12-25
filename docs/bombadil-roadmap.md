@@ -1363,35 +1363,37 @@ cookies and `Server-Timing` included.
       generator never reloads, so the page stays one document. Its words: each
       key's (`key:<stop>:<key>`, `dead:<stop>:<key>`, `about:tabOn`,
       `about:tabOff`, `about:opens`, `about:closes`, `about:escape`),
-      `themeMoved:<idle|run|over>` (a switch with a drawing moved and shown
-      right), `left:goBack:back`, `left:goBack:push`, `left:home`,
-      `leaveAt:<goBack|home>:<ready|run|over>`, `came:fresh`, `came:over`,
-      and Share's
-      (`share:<mode>`, `turn:<note>><mode>`, `note:<from>><to>`); every one of
-      them (`headerKeyWords.ts`, `ALL_WORDS`) is owed.
+      `themeMoved:<idle|run|over>` (a switch with a drawing moved away from its
+      place and shown right), `left:goBack:back`, `left:goBack:push`,
+      `left:home`, `leaveAt:<goBack|home>:<ready|run|over>`, `came:fresh`,
+      `came:over`, and Share's (`share:<mode>`, `turn:<note>><mode>`,
+      `note:<from>><to>`); every one of them (`headerKeyWords.ts`, `ALL_WORDS`)
+      is owed.
     - The generator (`headerKeyActions.ts`, `headerKeyPlan.ts`) presses keys
       only on /crumbs, no Click and no MouseDrag there. It asks for a crumb by
       a way out by key, `startOver` on /, and comes back by Back, Forward or a
-      landing link, so Go back is pressed with index 0 and above. Before a
-      try it presses dead keys on Go back and the home link, uses About (a
-      Tab on, one to three of Enter, Space, Escape and an arrow, a Tab off
-      now and then while open), the theme by Enter or Space (now and then
-      twice, now and then a dead key there), moves a drawing by one or two
-      camera keys and goes round to the theme with it moved, and before the
-      first Run now and then leaves and comes back to the same fresh game;
-      then Run. While the try runs it does the same, lets the run play a
-      little after a switch, then Skip, or in the first try now and then
-      leaves (and starts over). Once over it does the same, then Share by
-      Enter or Space one to five times with the stand-in the turn of the note
-      owes, dead keys on Share (with a stand-in in place on which a Share
-      would show, the only place they earn their words), and now and then leaves and comes back to the
-      same game (a dated one over, up to three times while a word of a
+      landing link, so Go back is pressed with index 0 and above. Before a try
+      it presses dead keys on Go back and the home link, uses About (a Tab on,
+      one to three of Enter, Space, Escape and an arrow, a Tab off now and then
+      while open), the theme by Enter or Space (now and then twice, now and
+      then a dead key there), moves a drawing by one or two camera keys and
+      goes round to the theme with it moved, and before the first Run now and
+      then leaves and comes back to the same fresh game; then Run. While the
+      try runs it does the same, lets the run play a little after a switch,
+      then Skip, or in the first try now and then leaves (and starts over).
+      Once over it does the same, then Share by Enter or Space one to five
+      times with the stand-in the turn of the note owes, dead keys on Share
+      (with a stand-in in place on which a Share would show, the only place a
+      key on Share earns its word), and now and then leaves and comes back to
+      the same game (a dated one over, up to three times while a word of a
       finished game is owed, as the note is gone then; an undated one fresh).
-      While such a word is owed it does only what is owed, nothing "now and
-      then", so a slow machine finishes enough games. The first action of each arrival
-      places a stand-in for the clipboard (`placeClipboard`); Share is
-      pressed only while one is in place and the page has the focus on it. A
-      theme key at rest waits for the stages to rest (at most 1.5s).
+      While such a word is owed it turns to nothing "now and then", only to
+      what is owed, so a slow machine finishes enough games. While Go back from
+      history index 0 is owed, that is the way out taken there. The first
+      action of each arrival places a stand-in for the clipboard
+      (`placeClipboard`); Share is pressed only while one is in place and the
+      page has the focus on it. A theme key at rest waits for the stages to
+      rest (at most 1.5s).
     - Properties (`headerKeyProperties.ts`): all of 3a.7c's, the header
       spec's four (`themeMatches`, `themeOnlyRecolours`, `aboutMatches`,
       `headerReachable`), `shareWorks`, and within 1s of each way out by key
