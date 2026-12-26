@@ -1,7 +1,7 @@
 // Checkpoint 3a.5 properties for playing back a run of today's crumb: those
 // of 3a.3 (runRules.ts) but runMovesOn (a paused try stands still) and
 // fastRunEnds, of the playback extractor's model (playExtractor.ts); there
-// controlsReachable also needs all five buttons and the slider's rail while a
+// controlsReachable also needs all five buttons, the slider's rail and the Speed menu while a
 // run is loaded, gameGoesOn counts toolbar moves, and speedMatches checks the
 // Speed menu with all eleven speeds (speedChoice.ts). And five more about the
 // toolbar (playRules.ts). The generator only waits while a check is open (playActions.ts), so

@@ -186,6 +186,12 @@ export function segmentActs(segment: Segment, at: { swap: boolean; moves: number
   }
 }
 
+/** The speed still to be chosen from an open list, which the next segment does first; none when the list is closed. */
+export function pendingChoice(acts: readonly Act[], listOpen: boolean): Act[] {
+  const next = acts.at(0);
+  return listOpen && next?.type === 'choose' ? [next] : [];
+}
+
 /** The acts after a replay. Run while it plays first makes sure it plays. */
 export function thenActs(then: Then): Act[] {
   switch (then) {

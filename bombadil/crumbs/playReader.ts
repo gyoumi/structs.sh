@@ -250,11 +250,12 @@ export function createPlayReader(keys: PlayKeyHooks | null = null): (state: Stat
     did.push(...checkWords('toolbar', wasChecks.toolbar, checks.toolbar), ...checkWords('speed', wasChecks.speed, checks.speed));
     menuOpenSince = seenChoice?.open ? menuOpenSince ?? now : null;
 
-    // While a run is loaded, all five buttons and the slider's rail can be clicked.
+    // While a run is loaded, all five buttons, the slider's rail and, with its list closed, the Speed menu can be clicked.
     const spots = onCrumbs ? toolbarSpots(doc, state.window) : NO_SPOTS;
     const covered = menuOpenSince !== null && now - menuOpenSince < MENU_GRACE_MS;
     const loaded = inGame && playback.status !== 'idle' && toolbar !== null && toolbarDifference === null;
-    const toolbarBlocked = loaded && !covered && (Object.values(spots.buttons).some((spot) => !spot.clickable) || spots.rail?.clickable !== true);
+    const toolbarBlocked = loaded && !covered && (Object.values(spots.buttons).some((spot) => !spot.clickable) || spots.rail?.clickable !== true
+      || (seenChoice?.open !== true && (spots.menu?.target ?? null) === null));
     blockedAt = toolbarBlocked ? blockedAt ?? now : null;
     before = { spots, slider: toolbar?.slider ?? null, on: toolbar === null ? null : toolbar.on };
 

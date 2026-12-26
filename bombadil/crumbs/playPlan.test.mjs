@@ -9,7 +9,7 @@ import { describe, it } from 'node:test';
 import { deepFreeze, show } from './crumbsTestKit.mjs';
 
 const {
-  ENDINGS, ENDING_WORDS, actsOf, endingActs, endingOf, planTransition, sameSegment, segmentActs, segmentOf, thenActs, thenOptions,
+  ENDINGS, ENDING_WORDS, actsOf, endingActs, endingOf, pendingChoice, planTransition, sameSegment, segmentActs, segmentOf, thenActs, thenOptions,
 } = await import('./playPlan.ts');
 
 const step = (plan, ...events) => events.reduce((now, event) => planTransition(deepFreeze(now), deepFreeze(event)), deepFreeze(structuredClone(plan)));
@@ -136,5 +136,18 @@ describe('the acts', () => {
     assert.deepEqual(segmentActs({ kind: 'try', k: 0 }, { swap: true, moves: 2, rest: true }), [HOLD, { type: 'move' }, { type: 'move' }, { type: 'end' }], 'plays a while first');
     assert.deepEqual(segmentActs({ kind: 'replay', k: 0 }, { swap: true, moves: 1, rest: true }), [{ type: 'hold', ms: 2000, playing: false }, { type: 'move' }, { type: 'then' }], 'rests first');
     assert.deepEqual(segmentActs({ kind: 'replay', k: 1 }, { swap: true, moves: 1, rest: false }), [{ type: 'move' }, { type: 'then' }]);
+  });
+});
+
+describe('pendingChoice', () => {
+  const CHOOSE = deepFreeze({ type: 'choose', speed: '2×' });
+  const HOLDS = deepFreeze({ type: 'hold', ms: 1500, playing: true });
+  it('is the speed still to be chosen from an open list when a try ends', () => {
+    assert.deepEqual(pendingChoice([CHOOSE, HOLDS], true), [CHOOSE], 'only the choice, not the playing after it');
+  });
+  it('is nothing with the list closed, or when no speed comes next', () => {
+    assert.deepEqual(pendingChoice([CHOOSE, HOLDS], false), []);
+    assert.deepEqual(pendingChoice([HOLDS, CHOOSE], true), []);
+    assert.deepEqual(pendingChoice([], true), []);
   });
 });

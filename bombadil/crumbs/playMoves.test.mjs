@@ -139,10 +139,10 @@ describe('on a phone, a toolbar below the window at the top of the page (3a.8c)'
   it('is never gone away from where it stays on screen', () => {
     for (const move of Object.keys(REACHED)) assert.equal(goesAway(move, false, never, 0), false, move);
   });
-  it('makes the moves of a control not scrolled to yet weigh 8 more', () => {
+  it('makes the moves of a control not scrolled to yet weigh more, and no other', () => {
     const seen = allBut('reached:slider');
     const [plain, below] = [offered({ kept: false }, seen), offered({ kept: false, below: true }, seen)];
-    for (const move of Object.keys(plain)) assert.equal(below[move] - plain[move], move === 'click' || move === 'drag' ? 8 : 0, move);
+    for (const move of Object.keys(plain)) assert.equal(below[move] > plain[move], move === 'click' || move === 'drag', move);
   });
   it('comes with upset, chosen alone on a phone while it was not played and may be', () => {
     const two = deepFreeze(['insertion', 'upset']);

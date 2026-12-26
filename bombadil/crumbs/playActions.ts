@@ -29,7 +29,7 @@ import { CRUMBS_PATH, HOME_PATH } from './crumbsPage.ts';
 import { playCell, stagesOf, type PlayModel } from './playExtractor.ts';
 import { REPLAY_MOVES, TRY_MOVES, belowFirst, goesAway, leastStages, moveOptions, speedOptions, type From } from './playMoves.ts';
 import {
-  actsOf, endingActs, endingOf, planTransition, sameSegment, segmentActs, segmentOf, thenActs, thenOptions,
+  actsOf, endingActs, endingOf, pendingChoice, planTransition, sameSegment, segmentActs, segmentOf, thenActs, thenOptions,
   type Act, type Plan, type PlanEvent,
 } from './playPlan.ts';
 import { scrollFirst, toolbarBelow } from './playReach.ts';
@@ -161,7 +161,9 @@ function follow(view: PlayModel): void {
   const rest = segment.kind === 'replay' && !rested;
   if (rest) rested = true;
   const moves = segment.kind === 'try' ? TRY_MOVES : REPLAY_MOVES;
-  step({ type: 'planned', segment, acts: segmentActs(segment, { swap: Math.random() < 0.5, moves: pickWeighted(moves) ?? 3, rest }) });
+  // A speed about to be chosen when the try ended is still chosen, so the list is not left open.
+  const carried = pendingChoice(plan.acts, view.choice.status !== 'closed');
+  step({ type: 'planned', segment, acts: [...carried, ...segmentActs(segment, { swap: Math.random() < 0.5, moves: pickWeighted(moves) ?? 3, rest })] });
 }
 
 /** One action for the act under way; `done` when it is the act's last. */
@@ -237,6 +239,8 @@ function move(view: PlayModel): ActionTemplate[] {
   switch (plan.status) {
     case 'asking':
       if (!plan.startedOver) {
+        // The run's first crumb is chosen here, as only now it is known whether this is a phone.
+        if (plan.from === null) chooseNext(view);
         step({ type: 'startedOver', from: view.arrival });
         return [startOver(plan.reply)];
       }
@@ -247,10 +251,8 @@ function move(view: PlayModel): ActionTemplate[] {
         return ['Wait'];
       }
       // Previous step that seems to have done nothing is used once more: now it must go to an earlier step.
-      const paused = view.playback.status === 'paused' || view.playback.status === 'complete';
-      const partView = { spots: view.spots, scroll: view.scroll, paused, menuOpen: view.choice.status === 'open' };
       if (view.backAgain) {
-        const backY = scrollFirst({ type: 'button', name: 'back' }, partView);
+        const backY = scrollFirst({ type: 'button', name: 'back' }, view);
         return backY === null ? at(view.spots.buttons.back?.target) : [wheelTo(view, backY)];
       }
       const act = plan.acts.at(0);
@@ -258,7 +260,7 @@ function move(view: PlayModel): ActionTemplate[] {
       // Never act on the toolbar just before playback reaches the end: by the time the action came, it may have ended the try or need Replay.
       const toolbarAct = act.type === 'button' || act.type === 'rail' || act.type === 'drag' || act.type === 'move' || act.type === 'end';
       if (toolbarAct && nearEnd(view)) return ['Wait'];
-      const docY = scrollFirst(act, partView);
+      const docY = scrollFirst(act, view);
       return docY === null ? doAct(view, act, plan.since) : [wheelTo(view, docY)];
     }
     default:

@@ -24,9 +24,11 @@ const spotsAt = (top, bottom, railY, y) => {
     menu: { box: box(top, bottom, y), target: null }, options: [],
   };
 };
-const upset = (y, changes = {}) => deepFreeze({ spots: spotsAt(831, 871, 895, y), scroll: { y, max: 505, height: H }, paused: false, menuOpen: false, ...changes });
-const insertion = (y) => deepFreeze({ spots: spotsAt(759, 799, 823, y), scroll: { y, max: 434, height: H }, paused: false, menuOpen: false });
-const NONE = deepFreeze({ spots: { buttons: {}, rail: null, menu: null, options: [] }, scroll: { y: 0, max: 0, height: H }, paused: true, menuOpen: false });
+const PLAYING = { phone: true, playback: { status: 'playing' }, choice: { status: 'closed', speed: '1×' } };
+const PAUSED = { playback: { status: 'paused' } };
+const upset = (y, changes = {}) => deepFreeze({ spots: spotsAt(831, 871, 895, y), scroll: { y, max: 505, height: H }, ...PLAYING, ...changes });
+const insertion = (y) => deepFreeze({ spots: spotsAt(759, 799, 823, y), scroll: { y, max: 434, height: H }, ...PLAYING });
+const NONE = deepFreeze({ spots: { buttons: {}, rail: null, menu: null, options: [] }, scroll: { y: 0, max: 0, height: H }, ...PLAYING, ...PAUSED });
 const BUTTON = { type: 'button', name: 'next' };
 
 describe('scrollFirst', () => {
@@ -47,7 +49,8 @@ describe('scrollFirst', () => {
     assert.equal(scrollFirst({ type: 'rail', at: 'any' }, insertion(0)), null);
   });
   it('is Play for a hold that must play, and the button of a wait for the end, only while paused', () => {
-    const paused = upset(0, { paused: true });
+    const paused = upset(0, PAUSED);
+    assert.equal(scrollFirst({ type: 'untilEnd', by: 'play' }, upset(0, { playback: { status: 'complete' } })), 851, 'the end is at rest too');
     assert.equal(scrollFirst({ type: 'hold', ms: 900, playing: true }, paused), 851);
     assert.equal(scrollFirst({ type: 'hold', ms: 900, playing: true }, upset(0)), null, 'it plays already');
     assert.equal(scrollFirst({ type: 'hold', ms: 900, playing: false }, paused), null, 'it only waits');
@@ -55,8 +58,8 @@ describe('scrollFirst', () => {
     assert.equal(scrollFirst({ type: 'untilEnd', by: 'play' }, upset(0)), null);
   });
   it('is null while the Speed list is open, off the toolbar, and with no toolbar', () => {
-    assert.equal(scrollFirst({ type: 'choose', speed: '2×' }, upset(0, { menuOpen: true })), null);
-    for (const type of ['gameSkip', 'run', 'swap', 'away', 'nextCrumb', 'move', 'end', 'then']) assert.equal(scrollFirst({ type }, upset(0, { paused: true })), null, type);
+    assert.equal(scrollFirst({ type: 'choose', speed: '2×' }, upset(0, { choice: { status: 'open', speed: '1×' } })), null);
+    for (const type of ['gameSkip', 'run', 'swap', 'away', 'nextCrumb', 'move', 'end', 'then']) assert.equal(scrollFirst({ type }, upset(0, PAUSED)), null, type);
     for (const act of [BUTTON, { type: 'rail', at: 'any' }, { type: 'menu' }]) assert.equal(scrollFirst(act, NONE), null, act.type);
   });
 });
@@ -68,5 +71,10 @@ describe('toolbarBelow', () => {
   it('does not for a toolbar on screen at the top, or none', () => {
     for (const y of [0, 263]) assert.equal(toolbarBelow(insertion(y)), false, `scrolled to ${y}`);
     assert.equal(toolbarBelow(NONE), false);
+  });
+  it('and scrollFirst never ask to scroll in a wider window, where it is a fault', () => {
+    const desktop = upset(0, { phone: false });
+    assert.equal(toolbarBelow(desktop), false);
+    for (const act of [BUTTON, { type: 'rail', at: 'any' }, { type: 'menu' }]) assert.equal(scrollFirst(act, desktop), null, act.type);
   });
 });

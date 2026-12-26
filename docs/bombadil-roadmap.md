@@ -838,7 +838,7 @@ cookies and `Server-Timing` included.
     - Not covered: the final score label, message, Share and reload at the
       end (3a.4); the rest of the playback toolbar (but for choosing 5×)
       (3a.5); the theme and About (3a.6), the keyboard (3a.7) and the phone
-      (3a.8); the drawing and the
+      (3a.8a); the drawing and the
       live counts step by step during a run (3b); tries kept over a reload
       (3c).
     - Run it as a third `bombadil-crumbs` matrix entry (`crumbs-running`).
@@ -914,7 +914,7 @@ cookies and `Server-Timing` included.
       an empty note; an undated one starts afresh. The shared defaults apply,
       `noConsoleErrors` included.
     - Not covered: the playback toolbar (3a.5), the theme and About (3a.6),
-      the keyboard (3a.7) and the phone (3a.8); the drawing and the counts
+      the keyboard (3a.7) and the phone (3a.8b); the drawing and the counts
       step by step (3b); tries
       kept over a reload in the middle of a game or a run, spoiled or full
       storage, and other tabs (3c); the browser's own clipboard, which the
@@ -1005,7 +1005,7 @@ cookies and `Server-Timing` included.
       through). The try ends once, however playback reached the end. The shared
       defaults apply, `noConsoleErrors` included.
     - Not covered: the theme and About (3a.6), the keyboard (3a.7) and the
-      phone (3a.8); a pause, a slider move or a new speed while Next with one
+      phone, where this spec runs too (3a.8c); a pause, a slider move or a new speed while Next with one
       stage is still playing to the next step; how far Next with two stages
       goes on while playing, as it really jumps; whether Previous from the
       middle of a step skips that step's start; what each step must draw and
@@ -1558,14 +1558,15 @@ cookies and `Server-Timing` included.
       in all. Run scrolls the toolbar into view, so the generator scrolls away
       again: before a move in upset it goes to the top of the page, always
       until the move's control was scrolled to once, then now and then. On a
-      phone upset is the first two-stage crumb played.
+      phone upset is the first crumb played.
     - The thumb moves while a run plays, so a click on the toolbar is not kept
       while the page scrolls, as one on a slot is (`reach.ts`): `playReach.ts`
       (pure) says where the part lies that the next act uses, the page is
       scrolled there, and the act then chooses its place. `playPage.ts` reads
       the buttons, the slider and the Speed menu's trigger with `reachTarget`
       and `scrollsTo` (`reachPage.ts`), so off screen on a phone they count as
-      reachable, and in a wider window as a fault.
+      reachable, and in a wider window as a fault. The Speed menu's trigger must
+      now be reachable while a run is loaded too, on the desktop as well.
     - Properties: all of 3a.5's plus 3a.8a's `pageScrolls`, `runShown`,
       `stripMatches` and `stripAgrees`, so the strip is also checked while a
       run is paused and in the replay after it. Words: 3a.8a's,
