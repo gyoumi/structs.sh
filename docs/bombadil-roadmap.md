@@ -1331,7 +1331,7 @@ cookies and `Server-Timing` included.
     - Run it as a ninth `bombadil-crumbs` matrix entry
       (`crumbs-drawing-keys`), for 90s, as every camera key on both kinds of
       stages, before, during and after a run, needs several games in one run.
-  - **3a.7d. The header and Share by keyboard.**
+  - **3a.7d. The header and Share by keyboard.** (Done in #234.)
     - The spec plays the array crumbs by keys as 3a.7c's does and turns to
       the header and Share. Its cell (`headerKeyReader.ts`) joins the readers
       of 3a.7c, 3a.6 and 3a.4, each moved out of its extractor so it is
@@ -1413,9 +1413,70 @@ cookies and `Server-Timing` included.
       (`crumbs-header-keys`), for 90s, as the theme in every moment on both
       kinds of stages, every way out and back and every turn of the share
       note need several games in one run.
-  - **3a.7e. The mouse on a drawing.** (Planned.) Panning a drawing by a drag
-    and zooming it by the wheel, as the keys of 3a.7c do, and a run at 4x left
-    to end by itself with a drawing moved.
+  - **3a.7e. The mouse on a drawing.**
+    - The spec plays the array crumbs by mouse alone (no `PressKey`, only
+      `Click`, `MouseDrag`, `ScrollUp`, `ScrollDown`, `startOver`,
+      `dropSelection`, `Reload`, `Back` and `Wait`) with one camera watch per
+      drawing beside 3a.3's `createRunReader`.
+    - `cameraWatch.ts` (pure) adds `WHEEL_RATE = 0.0015`, `pannedBy`,
+      `zoomedAround`, and `dragged` / `wheeled` events to `cameraTransition`
+      (3a.7c and 3a.7d behave as before). A drag pans by exact `(dx, dy)` in
+      screen pixels; a zero-delta drag or plain click leaves a following
+      drawing following (`returnTo: 'auto'`). A wheel turn zooms by
+      `exp(-deltaY * 0.0015)` around `(point.x, point.y)` in stage coordinates,
+      held to `[min(0.3, scale), 3]`, and stops following even at a limit. From
+      following while a run plays, a drag or wheel starts as `guessed` and
+      settles to `moved` on the next seen view.
+    - `mouseEvents.ts` (pure) classifies each `MouseDrag`, `ScrollUp`,
+      `ScrollDown` and `Click` against the stages and any open Speed listbox of
+      the state before: a drag starting inside a drawing (flagging `outsideEnd`
+      when released past the stage edge and `ontoOther` when released over the
+      other drawing, exercising `setPointerCapture`), a wheel over a drawing
+      (with stage-local `point`), a plain click on a drawing, or a dead
+      drag/wheel starting outside every drawing (which must move nothing).
+      Actions inside an open Speed listbox are ignored as camera moves.
+    - `mouseExtractor.ts` wraps `createRunReader()` with per-drawing
+      `CameraWatch` tracking, `readCameras`, `fitDifference` /
+      `outsideDifference`, `data-dragging` release checks, a check that no
+      mouse action on or beside a drawing leaves the page, and
+      `held:natural:one` / `held:natural:two` tracking when a 5× run finishes
+      by itself with a drawing moved. The page has no room to scroll at
+      1280×800, so `wheelNote.ts` reads whether the client kept each wheel turn
+      on a drawing from the page (`preventDefault`). A click on a following
+      drawing earns `click:stillFollows` only when it came during a run and the
+      drawing, left alone, is fitted anew at the run's end; one before the
+      first run, where the drawing must not move, earns `click:standsStill`.
+      Its 34 words live in `mouseWords.ts` (`ALL_WORDS`):
+      `drag:{one,two,idle,run,over,outside,across}`,
+      `wheel:{in,out}:{one,two,idle,run,over}`, `wheel:offCentre` (at least
+      60px from the stage centre), `second`, `other`, `limit:{in,out}`,
+      `refit:{run,swap,second}`, `held:{step,skip,natural:one,natural:two}`,
+      `click:stillFollows`, `click:standsStill`, `deadDrag`, `deadWheel` (only a
+      turn that would have zoomed a drawing) and `wheel:kept`.
+    - The generator (`mouseActions.ts`, `mousePlan.ts`, pure) plays one-stage
+      and two-stage array crumbs in turn, prioritising non-`'long'` templates
+      while natural 5× runs are still owed. It clamps all coordinates inside
+      the viewport, performs drags (inside, outside the stage edge, and across
+      onto the other drawing), wheels (in, out, off-centre, and to the 0.3 / 3
+      limits plus one past), plain clicks on a following drawing before the
+      first run and during a run (not moved again until it ends), dead drags
+      from outside onto a drawing, dead wheels outside drawings, mouse swaps
+      after moves, and 5× runs left to end by themselves with a drawing moved
+      on both one and two stages. A run is skipped only when its step has not
+      changed for 12s, so a false 5× fails `fastRunEnds`. A drag may select
+      text, which Linux would drag on the next press (3a.6), so a selection is
+      dropped first. What is owed weighs most.
+    - Properties (`mouseProperties.ts`): all 12 of `runPropertiesOf` plus
+      `cameraMatches`, `cameraGlides`, `cameraHolds`, `cameraFits`,
+      `dragReleases` (`data-dragging` never stays set after release) and
+      `wheelStaysPut` (a wheel turn on a drawing is kept from the page).
+    - Found on the way: B60 (panning a drawing highlights its labels).
+    - Not covered: touch/pinch gestures and phone layout (3a.8); middle- or
+      right-button drags (Bombadil `MouseDrag` uses the primary button); wheel
+      zooms while actively dragging; `linked-list-index-drift` and saved tries
+      across reloads (3c).
+    - Run it as an eleventh `bombadil-crumbs` matrix entry
+      (`crumbs-drawing-mouse`), for 90s.
   - **3a.8. The phone.** The phone layout holds: every control can be reached
     and the game plays as on the desktop.
 - **3b. Array and tree templates (six templates, single and dual stages).**
