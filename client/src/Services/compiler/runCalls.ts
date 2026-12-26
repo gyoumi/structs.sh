@@ -34,6 +34,8 @@ export type Stop = {
   afterRecursing: boolean;
   /** The call of the operation this line made, if it made one. */
   callee: Call | null;
+  /** The steps in the helpers this line called, in order. */
+  helpers: Step[];
   /** What this line printed, helpers it called included. */
   output: string;
 };
@@ -56,6 +58,10 @@ const returnsValue = (text: string) => /\breturn\b(?!\s*;)/.test(text);
 /** Whether the stop is its call's returning line: the last one, returning a value. */
 export const isReturningLine = (stop: Stop) =>
   stop.call.stops.at(-1) === stop && returnsValue(stop.text);
+
+/** The state once the line is done and, if it returns, the caller has stored what it returned. */
+export const settledStep = (stop: Stop): Step =>
+  isReturningLine(stop) ? stop.call.returnedTo : stop.after;
 
 /** Each source line of the operation, with its line in `code` and its text there. */
 export const codeLines = (operation: VisualOperation) => {
@@ -115,7 +121,10 @@ export const readCalls = (
 
   steps.forEach((step) => {
     if (step.function !== operation.function) {
-      if (running !== null) running.output += step.output;
+      if (running !== null) {
+        running.output += step.output;
+        running.helpers.push(step);
+      }
       return;
     }
     const call = callAt(step);
@@ -130,6 +139,7 @@ export const readCalls = (
       step,
       afterRecursing: call.callees.length > 0,
       callee: null,
+      helpers: [],
       output: step.output,
     };
   });

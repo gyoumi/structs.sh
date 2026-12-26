@@ -63,6 +63,26 @@ export const readTree = (
   return { root: root !== null && nodes.has(root) ? root : null, nodes };
 };
 
+/** Every tree node on the heap, by key, whether a root reaches it or not. */
+export const readNodes = (heap: Record<string, HeapEntry>, tree: VisualTree): TreeShape['nodes'] =>
+  new Map(
+    Object.values(heap)
+      .filter((entry) => isTreeNode(entry, tree))
+      .map((entry) => [entry.addr, readNode(entry, tree)])
+  );
+
+/** The tree the heap's nodes form, or null if they don't all belong to one. */
+export const wholeTree = (heap: Record<string, HeapEntry>, tree: VisualTree): TreeShape | null => {
+  const nodes = readNodes(heap, tree);
+  const children = [...nodes.values()]
+    .flatMap((node) => SIDES.map((side) => node[side]))
+    .filter((key) => key !== null);
+  const linked = new Set(children);
+  if (linked.size !== children.length || children.some((key) => !nodes.has(key))) return null;
+  const roots = [...nodes.keys()].filter((key) => !linked.has(key));
+  return roots.length === 1 ? { root: roots[0], nodes } : null;
+};
+
 export const childOf = (shape: LinkedTree, key: string, side: Side) => {
   const child = shape.nodes.get(key)?.[side] ?? null;
   return child !== null && shape.nodes.has(child) ? child : null;

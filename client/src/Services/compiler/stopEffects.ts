@@ -1,52 +1,43 @@
 import type { VisualTree } from '../debugger/wasm/visualSection';
-import { type Call, isReturningLine, type Stop } from './runCalls';
-import { asKey, isTreeNode, linkOf, type Side, SIDES } from './treeShape';
-
-export type Link = { from: string; side: Side; to: string | null };
+import { finds } from './findsNode';
+import { type HeapChange, heapChange, type Link } from './heapChange';
+import { type Call, isReturningLine, settledStep, type Stop } from './runCalls';
+import {
+  asKey,
+  isTreeNode,
+  layOut,
+  linkOf,
+  readNodes,
+  type Side,
+  SIDES,
+  type TreeShape,
+  wholeTree,
+} from './treeShape';
+import { wayBackUp, type WayBackUpEffect } from './wayBackUp';
 
 /** What a stop's line does that the page shows, one for each rule. */
 export type Effect =
   | { does: 'enter'; key: string; tone: 'outline' | 'lit' | 'red' }
   | { does: 'print'; key: string }
-  | { does: 'pickToMove'; key: string }
+  | { does: 'pickOut'; key: string }
   | { does: 'walk'; from: string; side: Side; end: 'node' | 'missing' }
   | { does: 'walkToNothing' }
-  | { does: 'create'; keys: string[] }
-  | { does: 'free'; keys: string[] }
-  | { does: 'relink'; links: Link[] };
+  /** `tree` is the tree the new nodes are now part of, or null if they aren't yet. */
+  | { does: 'create'; keys: string[]; tree: TreeShape | null }
+  /** `nodes` are the nodes once the call has returned, to see what takes a freed one's place. */
+  | { does: 'free'; keys: string[]; nodes: TreeShape['nodes'] }
+  | { does: 'relink'; links: Link[] }
+  /** `top` is the highest node that moved. */
+  | { does: 'rearrange'; tree: TreeShape; top: string }
+  | { does: 'setValue'; key: string; value: number }
+  | WayBackUpEffect;
 
 export type OperationContext = {
   tree: VisualTree;
-  /** The operation's first argument, if it has one. */
-  wanted: number | null;
+  /** The name of the operation's first argument, if it has one. */
+  argument: string | null;
   /** Whether the tree is the same after the operation as before it. */
   unchanged: boolean;
-};
-
-type HeapChange = { created: string[]; freed: string[]; links: Link[] };
-
-const heapChange = ({ step, after }: Stop, tree: VisualTree): HeapChange => {
-  const change: HeapChange = { created: [], freed: [], links: [] };
-  Object.values(step.heap).forEach((entry) => {
-    if (!isTreeNode(entry, tree)) return;
-    const then = after.heap[entry.addr];
-    if (!isTreeNode(then, tree)) {
-      change.freed.push(entry.addr);
-      return;
-    }
-    if (then === entry) return;
-    SIDES.forEach((side) => {
-      const old = linkOf(entry, tree, side);
-      const link = { from: entry.addr, side, to: linkOf(then, tree, side) };
-      if (link.to !== old) change.links.push(link);
-    });
-  });
-  Object.values(after.heap).forEach((entry) => {
-    if (isTreeNode(entry, tree) && !isTreeNode(step.heap[entry.addr], tree)) {
-      change.created.push(entry.addr);
-    }
-  });
-  return change;
 };
 
 const recursesOrReturns = (stop: Stop) => stop.callee !== null || isReturningLine(stop);
@@ -76,7 +67,8 @@ const enters = (stop: Stop, context: OperationContext): Effect[] => {
   const { node, stops } = stop.call;
   if (node === null || stops[0] !== stop) return [];
   const value = stop.step.heap[node]?.value[context.tree.value]?.value;
-  if (context.wanted === null || value !== context.wanted) {
+  const wanted = context.argument === null ? null : stop.step.variables[context.argument]?.value;
+  if (typeof wanted !== 'number' || value !== wanted) {
     return [{ does: 'enter', key: node, tone: 'outline' }];
   }
   return [{ does: 'enter', key: node, tone: context.unchanged ? 'red' : 'lit' }];
@@ -101,7 +93,7 @@ const picksToMove = (
       key !== asKey(step.variables[name]?.value) &&
       key !== call.node &&
       isTreeNode(after.heap[key], context.tree);
-    return given && relinkedLater(stop, key) ? [{ does: 'pickToMove', key }] : [];
+    return given && relinkedLater(stop, key) ? [{ does: 'pickOut', key }] : [];
   });
 };
 
@@ -147,25 +139,60 @@ const walkEffects = (walk: Walk): Effect[] => {
   }
 };
 
-/** Rules 5 to 7: creates a node, frees a node, changes a link. */
-const changesHeap = ({ created, freed, links }: HeapChange): Effect[] => [
-  ...(created.length > 0 ? [{ does: 'create' as const, keys: created }] : []),
-  ...(freed.length > 0 ? [{ does: 'free' as const, keys: freed }] : []),
-  ...(links.length > 0 ? [{ does: 'relink' as const, links }] : []),
+/** Whether the line's helpers change links, which makes it one move. */
+const movesNodes = ({ helpers }: Stop, tree: VisualTree) => {
+  const first = helpers[0];
+  const last = helpers.at(-1);
+  if (first === undefined || last === undefined) return [];
+  return heapChange(first.heap, last.heap, tree).links.map(({ from }) => from);
+};
+
+/** Rule 7: changes links, one by one or, through a helper that leaves one whole tree, as a move. */
+const relinks = (stop: Stop, links: Link[], tree: VisualTree): Effect[] => {
+  if (links.length === 0) return [];
+  const moved = movesNodes(stop, tree);
+  const whole = moved.length > 0 ? wholeTree(settledStep(stop).heap, tree) : null;
+  if (whole === null) return [{ does: 'relink', links }];
+  const places = layOut(whole);
+  const depthOf = (key: string) => places.get(key)?.depth ?? Infinity;
+  const top = moved.reduce((highest, key) => (depthOf(key) < depthOf(highest) ? key : highest));
+  return [{ does: 'rearrange', tree: whole, top }];
+};
+
+/** Rules 5 to 8: creates a node, frees a node, changes links, changes a value. */
+const changesHeap = (
+  stop: Stop,
+  { created, freed, links, values }: HeapChange,
+  tree: VisualTree
+): Effect[] => [
+  ...(created.length > 0
+    ? [
+        {
+          does: 'create' as const,
+          keys: created,
+          tree: wholeTree(settledStep(stop).heap, tree),
+        },
+      ]
+    : []),
+  ...(freed.length > 0
+    ? [{ does: 'free' as const, keys: freed, nodes: readNodes(stop.call.returnedTo.heap, tree) }]
+    : []),
+  ...relinks(stop, links, tree),
+  ...values.map((change): Effect => ({ does: 'setValue', ...change })),
 ];
 
 /**
- * What a stop's line does: draws a step, does one of the rules without a step
+ * What a stop's line does: draws steps, does one of the rules without a step
  * (so it doesn't move the latest step's line), or does none of them.
  */
 export type StopOutcome =
-  | { gives: 'step'; effects: Effect[] }
-  | { gives: 'noStep' }
-  | { gives: 'nothing' };
+  /** The effects of each step. */
+  { gives: 'steps'; steps: Effect[][] } | { gives: 'noStep' } | { gives: 'nothing' };
 
 /** What each stop's line does, by the stop's order. */
 export const stopOutcomes = (stops: Stop[], context: OperationContext): StopOutcome[] => {
-  const changes = stops.map((stop) => heapChange(stop, context.tree));
+  const { tree } = context;
+  const changes = stops.map(({ step, after }) => heapChange(step.heap, after.heap, tree));
   const relinkedLater = relinkedLaterBy(stops, changes);
   return stops.map((stop): StopOutcome => {
     const walk = walks(stop, context);
@@ -174,9 +201,12 @@ export const stopOutcomes = (stops: Stop[], context: OperationContext): StopOutc
       ...prints(stop),
       ...picksToMove(stop, context, relinkedLater),
       ...walkEffects(walk),
-      ...changesHeap(changes[stop.order]),
+      ...changesHeap(stop, changes[stop.order], tree),
+      ...(context.unchanged ? [] : wayBackUp(stop, tree, changes)),
     ];
-    if (effects.length > 0) return { gives: 'step', effects };
+    const found = finds(stop, changes[stop.order], tree);
+    if (found.length > 0) return { gives: 'steps', steps: found };
+    if (effects.length > 0) return { gives: 'steps', steps: [effects] };
     return walk.to === 'childUnshown' ? { gives: 'noStep' } : { gives: 'nothing' };
   });
 };

@@ -4,13 +4,13 @@ import type { Op } from './bstStage';
 // for one kind of operation on one shape of tree (a "class"), so every class
 // is sure to occur; the tree and the value are random.
 
-type Shape = { value: number; left: Shape | null; right: Shape | null };
+export type Shape = { value: number; left: Shape | null; right: Shape | null };
 
 const LCG_MODULUS = 2147483647;
 const LCG_MULTIPLIER = 48271;
 
 /** Park-Miller LCG, as in sortingParity's seededCases. */
-const createRng = (seed: number) => {
+export const createRng = (seed: number) => {
   let state = (seed % (LCG_MODULUS - 1)) + 1;
   return (maxExclusive: number) => {
     state = (state * LCG_MULTIPLIER) % LCG_MODULUS;
