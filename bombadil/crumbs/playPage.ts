@@ -12,12 +12,13 @@ import { getFingerprint, type Fingerprint } from '@antithesishq/bombadil/browser
 import { isShown } from '../shared/opacity.ts';
 import { clickTarget, isDisabledControl, type ClickTarget } from '../visualiser/clickTarget.ts';
 import { textOf } from './crumbsPage.ts';
+import { reachTarget, scrollsTo } from './reachPage.ts';
 import { BUTTONS, type ButtonName, type SeenPlayback } from './playbackWatch.ts';
 import type { SeenChoice } from './speedChoice.ts';
 import type { Box } from './swapChecks.ts';
 import { boxOf, seenText } from './swapPage.ts';
 
-/** A button on screen: its box, where to click it (disabled too), and whether it is really shown and can be clicked now. */
+/** A button: its box, where to click it (disabled too), and whether it is really shown and can be clicked; off screen on a phone, once scrolled to (reachPage.ts). */
 export type ButtonSpot = { box: Box; target: ClickTarget | null; clickable: boolean };
 /** The slider's rail (the track two levels above its input) and the thumb's middle. */
 export type RailSpot = { box: Box; fingerprint: Fingerprint; y: number; thumbX: number; clickable: boolean };
@@ -94,7 +95,7 @@ export function toolbarSpots(doc: Document, win: Window): ToolbarSpots {
   const buttons: Partial<Record<ButtonName, ButtonSpot>> = {};
   BUTTONS.forEach((name, i) => {
     const button = parts.buttons[i];
-    if (button !== undefined) buttons[name] = { box: boxOf(button), target: clickTarget(doc, win, button, true), clickable: isShown(button, doc.body, win) && clickTarget(doc, win, button) !== null };
+    if (button !== undefined) buttons[name] = { box: boxOf(button), target: reachTarget(doc, win, button, true), clickable: isShown(button, doc.body, win) && reachTarget(doc, win, button) !== null };
   });
   const thumb = parts.input?.parentElement ?? null;
   const track = thumb?.parentElement ?? null;
@@ -104,10 +105,11 @@ export function toolbarSpots(doc: Document, win: Window): ToolbarSpots {
     const y = (box.top + box.bottom) / 2;
     const thumbBox = boxOf(thumb);
     const slider = track.closest('[role="group"]') ?? track;
-    const onScreen = box.right - box.left > 2 && y >= 0 && y < win.innerHeight && box.left >= 0 && box.right <= win.innerWidth;
-    const clickable = onScreen && isShown(track, doc.body, win) && !parts.input?.disabled && [0.1, 0.5, 0.9].every((f) => reaches(doc, slider, box.left + (box.right - box.left) * f, y));
+    const fits = box.right - box.left > 2 && box.left >= 0 && box.right <= win.innerWidth;
+    const uncovered = y >= 0 && y < win.innerHeight ? [0.1, 0.5, 0.9].every((f) => reaches(doc, slider, box.left + (box.right - box.left) * f, y)) : scrollsTo(win, box.left, y);
+    const clickable = fits && uncovered && isShown(track, doc.body, win) && !parts.input?.disabled;
     rail = { box, fingerprint: getFingerprint(track), y, thumbX: (thumbBox.left + thumbBox.right) / 2, clickable };
   }
   const options = speedOptions(doc).map((option) => ({ label: textOf(option), box: boxOf(option), target: clickTarget(doc, win, option) }));
-  return { buttons, rail, menu: parts.menu && { box: boxOf(parts.menu), target: clickTarget(doc, win, parts.menu) }, options };
+  return { buttons, rail, menu: parts.menu && { box: boxOf(parts.menu), target: reachTarget(doc, win, parts.menu) }, options };
 }

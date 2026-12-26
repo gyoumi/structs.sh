@@ -14,10 +14,12 @@
 // playback reached the end, and every check of 3a.3 but runMovesOn and fastRunEnds still holds. The
 // theme and About are covered by crumbs-header.ts (3a.6), the slots, Run and
 // Skip by keyboard by crumbs-keys.ts (3a.7a), the toolbar by keyboard by
-// crumbs-toolbar-keys.ts (3a.7b); the phone (3a.8) is not covered here.
+// crumbs-toolbar-keys.ts (3a.7b). At 390x844 (--viewport phone, 3a.8c) what is off
+// screen is scrolled to first, and the phone's own checks of crumbs-running.ts
+// hold too.
 //
 //   node bombadil/run.mjs --crumbs-api --spec bombadil/specs/crumbs-playback.ts \
-//     --path /crumbs --allow-path /crumbs --allow-path /
+//     --path /crumbs --allow-path /crumbs --allow-path / [--viewport phone]
 export {
   noHttpErrorCodes,
   noUncaughtExceptions,
@@ -45,4 +47,8 @@ export {
   playingMovesOn,
   samePlaceSameView,
   speedIsReal,
+  pageScrolls,
+  runShown,
+  stripMatches,
+  stripAgrees,
 } from '../crumbs/playProperties.ts';

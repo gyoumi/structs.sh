@@ -32,6 +32,8 @@ export type Act =
   | { type: 'gameSkip' }
   | { type: 'run' }
   | { type: 'swap' }
+  /** On a phone: scroll to the top of the page, where two drawings push the toolbar below the window. */
+  | { type: 'away' }
   | { type: 'nextCrumb' }
   /** Chosen when it comes up, by what the page shows then: a move, the try's ending, or what follows a replay. */
   | { type: 'move' }
@@ -182,6 +184,12 @@ export function segmentActs(segment: Segment, at: { swap: boolean; moves: number
     default:
       return segment.kind satisfies never;
   }
+}
+
+/** The speed still to be chosen from an open list, which the next segment does first; none when the list is closed. */
+export function pendingChoice(acts: readonly Act[], listOpen: boolean): Act[] {
+  const next = acts.at(0);
+  return listOpen && next?.type === 'choose' ? [next] : [];
 }
 
 /** The acts after a replay. Run while it plays first makes sure it plays. */
