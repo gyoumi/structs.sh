@@ -1,6 +1,6 @@
 // Scrolling to a control before clicking it on a phone (3a.8a), as a pure
-// reducer for the running generator (reachActions.ts). At 390×844 the page is
-// taller than the window, so a slot, Run, Skip, the Speed menu or Go back may
+// reducer for the generators (reachActions.ts). At 390×844 the page is taller
+// than the window, so a slot, Run, Skip, Share, the Speed menu or Go back may
 // lie above or below it. A click wanted there is kept with its place in the
 // page (docY), and each step scrolls toward it, aiming to put it in the middle
 // of the window, until it is on screen; then it is clicked where it is now.

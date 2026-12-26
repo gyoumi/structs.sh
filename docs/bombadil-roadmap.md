@@ -1480,8 +1480,8 @@ cookies and `Server-Timing` included.
     - Run it as an eleventh `bombadil-crumbs` matrix entry
       (`crumbs-drawing-mouse`), for 90s.
   - **3a.8. The phone, in five steps.** At 390x844 the page is one column,
-    about 945 to 1380px tall, so the slots, Run and the score are never all on
-    screen. The specs of 3a.3 to 3a.7e are run again at that size, with all
+    about 945 to 1410px tall, so the slots, Run and the score are never all on
+    screen. The specs of 3a.1 to 3a.7e are run again at that size, with all
     their properties, once their generators can scroll to a control; what
     only a phone shows gets properties of its own. Touch and pinch are not
     covered (Bombadil has no such action), nor are the keyboard specs, as
@@ -1499,7 +1499,8 @@ cookies and `Server-Timing` included.
       strip: the big readout's value, `/ goal`, the star or cross, for
       quicksort the Step card's comparison (true to itself), and `n left`.
     - `reachPage.ts` gives `reachTarget` (clickTarget on screen; above or below
-      the window, the off-screen centre when scrolling can reach it), used for
+      the window, up to 860px wide, the off-screen centre when scrolling can
+      reach it; in a wider one a control off screen is a fault), used for
       the slots, Run, Skip, the Speed trigger, Go back, the home link and, when
       none is on screen, the landing page's links to /crumbs above the window
       (that page may come back scrolled down: B61), and the runner's box;

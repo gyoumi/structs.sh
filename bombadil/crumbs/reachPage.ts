@@ -9,6 +9,7 @@
 import { getFingerprint } from '@antithesishq/bombadil/browser';
 import { clickTarget, isDisabledControl, type ClickTarget } from '../visualiser/clickTarget.ts';
 import { reachable, type PageScroll } from './reach.ts';
+import { STRIP_WIDTH } from './stripChecks.ts';
 
 /** The drawings' stages; keyPage.ts and the camera and mouse specs read them too. */
 export const DRAWINGS = 'main [aria-roledescription="drawing"]';
@@ -25,11 +26,12 @@ export function pageScroll(win: Window): PageScroll {
  * screen; when it is only above or below the window, still displayed, wide
  * and high, within the window's width, and reachable by scrolling, its centre
  * off screen (what covers it can only be told once it is on screen); else null.
- * A disabled one only with `disabledToo`.
+ * Only on a phone: in a wider window the game fits, so a control off screen is
+ * a fault. A disabled one only with `disabledToo`.
  */
 export function reachTarget(doc: Document, win: Window, el: Element, disabledToo = false): ClickTarget | null {
   const target = clickTarget(doc, win, el, disabledToo);
-  if (target !== null) return target;
+  if (target !== null || win.innerWidth > STRIP_WIDTH) return target;
   if (!disabledToo && isDisabledControl(el)) return null;
   const style = win.getComputedStyle(el);
   if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity || '1') <= 0) return null;
