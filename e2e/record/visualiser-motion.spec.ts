@@ -1,14 +1,13 @@
 import { test, expect } from '@playwright/test';
-import { describeMotionCase, MOTION_CASES } from '../support/motion-cases';
+import { browserFor, describeMotionCase, MOTION_CASES } from '../support/motion-cases';
 import { motionProblems, writeMotion } from '../support/motion-files';
 import { playMotion } from '../support/motion-recording';
-import { WIDE } from '../support/stage-playback';
 import { clientCommit } from '../support/visualiser-steps-files';
 
 /**
  * Records every case in motion-cases.ts from today's build into e2e/fixtures/visualiser-motion/<topic>/<case>.json,
  * for visualiser-motion.spec.ts. `pnpm run e2e:record-visualiser` runs it with the settled steps' recorder. Each case
- * is played twice, each time in a fresh browser at 1440x900, and one whose takes differ is not written.
+ * is played twice, each time in a fresh browser, and one whose takes differ is not written.
  */
 
 const RECORDED = new Date().toISOString().slice(0, 10);
@@ -20,7 +19,7 @@ for (const c of MOTION_CASES) {
   test(`motion of ${c.topic}/${c.name}`, async ({ browser }) => {
     const context = describeMotionCase(c);
     const take = async (name: string) => {
-      const page = await browser.newPage({ viewport: WIDE, colorScheme: c.theme });
+      const page = await browser.newPage(browserFor(c));
       try {
         return await playMotion(page, c, `${context}, ${name}`);
       } finally {

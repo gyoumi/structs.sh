@@ -1,22 +1,21 @@
 import { test, expect } from '../support/visualiser-test';
-import { describeMotionCase, MOTION_CASES } from '../support/motion-cases';
+import { browserFor, describeMotionCase, MOTION_CASES } from '../support/motion-cases';
 import { motionOf, motionProblems, recordedMotions } from '../support/motion-files';
 import { playMotion } from '../support/motion-recording';
-import { WIDE } from '../support/stage-playback';
 
 /**
  * What the binary search tree and linked list pages show part of the way through a step. The other specs and
  * visualiser-parity.spec.ts read each step once it has settled, so they can't see a node that moves too late, an
  * edge that slides in where it should fade, or a step that takes longer than it did. Here each case is moved through
  * with the progress slider, forwards and back, about four places to a step, and everything visible is compared with
- * e2e/fixtures/visualiser-motion/. Some cases are several operations on one page, in both themes. The slider is a
+ * e2e/fixtures/visualiser-motion/. Some cases are several operations on one page, in both themes, and some are on a phone. The slider is a
  * share of the whole run, so a run that is slower by the same factor throughout is not noticed.
  */
 
 test.describe('every tree and list case moves as recorded', () => {
   for (const c of MOTION_CASES) {
-    test.describe(`in the ${c.theme} theme`, () => {
-      test.use({ viewport: WIDE, colorScheme: c.theme });
+    test.describe(`on a ${c.screen} in the ${c.theme} theme`, () => {
+      test.use(browserFor(c));
 
       test(`${c.topic}/${c.name}`, async ({ page }) => {
         test.setTimeout(300_000);

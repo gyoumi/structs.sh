@@ -2,8 +2,9 @@ import { VISUALISER_CASES, type VisualiserOperation, type VisualiserTopic } from
 
 /**
  * The runs of the binary search tree and linked list pages that visualiser-motion.spec.ts reads part of the way
- * through their steps: every one of visualiser-cases.ts' runs of theirs, and longer sessions of several operations
- * on one page, in both themes, since an operation starts from whatever the last one left drawn.
+ * through their steps: every one of visualiser-cases.ts' runs of theirs, longer sessions of several operations on one
+ * page, in both themes, since an operation starts from whatever the last one left behind, and runs on a phone, where
+ * a new node needs the stage to zoom out first.
  */
 
 export interface MotionCase {
@@ -11,6 +12,8 @@ export interface MotionCase {
   /** The recording's file name, under e2e/fixtures/visualiser-motion/<topic>/. */
   name: string;
   theme: 'light' | 'dark';
+  /** 1440x900, or a 390x844 phone. */
+  screen: 'desktop' | 'phone';
   /** The values the page opens with; [] opens it empty. */
   data: number[];
   /** Run one after another on the same page. Every one of them is read. */
@@ -25,11 +28,12 @@ const SINGLE: MotionCase[] = VISUALISER_CASES.filter(({ topic }) => TOPICS.inclu
   topic,
   name,
   theme: 'light',
+  screen: 'desktop',
   data,
   operations: [...before, operation],
 }));
 
-type Session = Omit<MotionCase, 'theme'>;
+type Session = Omit<MotionCase, 'theme' | 'screen'>;
 
 const TREE_SESSIONS: Session[] = [
   {
@@ -63,7 +67,7 @@ const LIST_SESSIONS: Session[] = [
     topic: 'linked-lists',
     name: 'every-operation-in-turn',
     data: [10, 20, 30],
-    operations: [op('append', 40), op('prepend', 5), op('insert', 15, 2), op('search', 30), op('delete', 2), op('delete', 0), op('append', 50)],
+    operations: [op('append', 40), op('prepend', 5), op('insert', 15, 2), op('search', 30), op('delete', 5), op('delete', 0), op('append', 50)],
   },
   {
     topic: 'linked-lists',
@@ -85,13 +89,25 @@ const LIST_SESSIONS: Session[] = [
   },
 ];
 
+/** Runs that make a tree or a list wider or taller than it was, and one on a list too long for a phone. */
+const PHONE_RUNS = ['insert-15-on-full-7', 'insert-85-on-full-7', 'insert-99-on-chain', 'append-40-on-10-20-30', 'prepend-5-on-10-20-30', 'delete-10-on-long-list'];
+
 const THEMES = ['light', 'dark'] as const;
 
 export const MOTION_CASES: MotionCase[] = [
   ...SINGLE,
-  ...[...TREE_SESSIONS, ...LIST_SESSIONS].flatMap((session) => THEMES.map((theme) => ({ ...session, name: `session-${session.name}-${theme}`, theme }))),
+  ...SINGLE.filter(({ name }) => PHONE_RUNS.includes(name)).map((c): MotionCase => ({ ...c, name: `phone-${c.name}`, screen: 'phone' })),
+  ...[...TREE_SESSIONS, ...LIST_SESSIONS].flatMap((session) => THEMES.map((theme) => ({ ...session, name: `session-${session.name}-${theme}`, theme, screen: 'desktop' as const }))),
 ];
 
 /** How a case reads in failure messages. */
-export const describeMotionCase = ({ topic, data, theme, operations }: MotionCase): string =>
-  `/visualiser/${topic} [${data.join(', ')}] in the ${theme} theme, then ${operations.map(({ command, args }) => `${command}(${args.join(', ')})`).join(', ')}`;
+export const describeMotionCase = ({ topic, data, theme, screen, operations }: MotionCase): string =>
+  `/visualiser/${topic} [${data.join(', ')}] on a ${screen} in the ${theme} theme, then ${operations.map(({ command, args }) => `${command}(${args.join(', ')})`).join(', ')}`;
+
+const SCREENS = {
+  desktop: { viewport: { width: 1440, height: 900 } },
+  phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+};
+
+/** The browser a case is played in. */
+export const browserFor = ({ theme, screen }: MotionCase) => ({ ...SCREENS[screen], colorScheme: theme });

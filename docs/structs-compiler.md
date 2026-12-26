@@ -1863,16 +1863,21 @@ step once it has settled, so a fault that only shows on the way there passes the
 | All of a tree step's motions play at once instead of in turn | Not noticed | Noticed |
 | A tree step that changes nothing takes no time | Not noticed | Noticed |
 | The stage zooms out for a new node when it appears, not before | Not noticed | Noticed |
-| The list forgets how long it is after an operation | Not noticed | Noticed |
+| The list forgets how long it is after an operation, so deleting a value just added does nothing | Not noticed | Noticed |
 | A tree's nodes move slower than its edges (shared code) | Only by CRUMBS' step counts | Noticed |
+
+The new test notices all five, and four more that weren't run against the browser tests before: an edge that slides in
+instead of appearing in place, a tree that closes up a phase late, a list's node that fades once where it faded
+twice, and a list pointer that moves slower.
 
 **What is recorded.** `visualiser-motion.spec.ts` opens a case, presses Run, and takes over with the progress slider
 before anything has moved. It reads the page at about four places to a step, forwards and then back, and compares
 each with `e2e/fixtures/visualiser-motion/<topic>/<case>.json`: the readout, the code line marked, every visible
 shape's place, colours and opacity, and the stage's pan and zoom.
 
-- **Cases:** the pages' 90 runs in `visualiser-cases.ts`, and 8 sessions of 3 to 9 operations on one page, each in
-  both themes, since an operation starts from whatever the last one left drawn.
+- **Cases:** the pages' 90 runs in `visualiser-cases.ts`, 8 sessions of 3 to 9 operations on one page, each in both
+  themes, since an operation starts from whatever the last one left behind, and 6 runs on a phone, where a new node
+  needs the stage to zoom out first.
 - **Tolerances:** labels and the stage may be 1 px off, since they are placed by measuring text. Everything else may be
   off by its rounding, and a colour by 3 in 255.
 - **Not noticed:** a run that is slower by the same factor throughout, since the slider is a share of the run. And
