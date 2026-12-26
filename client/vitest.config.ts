@@ -1,8 +1,10 @@
 import { defineConfig } from 'vitest/config';
+import { compilerFiles } from './src/Services/debugger/wasm/compilerFiles';
 
 // Kept separate from vite.config.ts so tests don't load the type checker or
 // Pigment plugins.
 export default defineConfig({
+  plugins: [compilerFiles()],
   resolve: {
     tsconfigPaths: true,
   },

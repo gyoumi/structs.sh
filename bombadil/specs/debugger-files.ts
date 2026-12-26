@@ -34,6 +34,7 @@ export {
   treeStored,
   openFileShown,
   dialogShown,
+  saveWarningShown,
   filesSurviveReload,
   fileCompiles,
 } from '../debugger/filesProperties.ts';

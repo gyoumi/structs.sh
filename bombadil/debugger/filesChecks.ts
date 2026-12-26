@@ -173,3 +173,11 @@ export function storedProblem(watch: StorageWatch, expected: FolderNode, stored:
   if (fromLast === null) return null;
   return `storage is full and the stored tree is neither the model's (${difference}) nor the last one stored (${fromLast})`;
 }
+
+/** Whether the save-failure warning alert matches the last save outcome. Null when right. */
+export function saveWarningProblem(expectedFailed: boolean, shown: boolean): string | null {
+  if (expectedFailed === shown) return null;
+  return expectedFailed
+    ? 'save warning: expected after a failed save, missing'
+    : 'save warning: expected hidden when the last save succeeded, shown';
+}

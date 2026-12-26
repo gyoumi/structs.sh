@@ -1,4 +1,24 @@
 import { IFileDirNode, IFileFileNode, IFileSystem, INITIAL_LOCAL_STORAGE_FS } from './IFileSystem';
+import { useSaveStatusStore } from '../../../Store/saveStatusStore';
+
+/**
+ * Makes every item in the tree reachable by its path. Older versions stored wrong `path` and `parentPath` fields,
+ * and allowed names no path can reach: `src/a.c` means a.c in src, and an item with no name means its folder.
+ */
+const repairPaths = (dir: IFileDirNode): void => {
+  Object.entries(dir.children).forEach(([oldName, child]) => {
+    let name = oldName.replaceAll('/', '_') || 'unnamed';
+    if (name !== oldName) {
+      while (name in dir.children) name = `_${name}`;
+      delete dir.children[oldName];
+      dir.children[name] = child;
+    }
+    child.name = name;
+    child.parentPath = dir.path;
+    child.path = `${dir.path}/${name}`;
+    if (child.type === 'dir') repairPaths(child);
+  });
+};
 
 export class LocalStorageFS implements IFileSystem {
   root: IFileDirNode;
@@ -7,8 +27,10 @@ export class LocalStorageFS implements IFileSystem {
     const data = localStorage.getItem('fileSystem');
     if (data) {
       this.root = JSON.parse(data);
+      repairPaths(this.root);
     } else {
       this.root = INITIAL_LOCAL_STORAGE_FS;
+      repairPaths(this.root);
       this.saveChanges(); // Save the initial structure to localStorage
     }
 
@@ -69,25 +91,29 @@ export class LocalStorageFS implements IFileSystem {
   saveChanges(): void {
     try {
       localStorage.setItem('fileSystem', JSON.stringify(this.root));
+      useSaveStatusStore.setState({ status: 'saved' });
     } catch (error) {
+      useSaveStatusStore.setState({ status: 'failed' });
       console.warn('Could not save the file tree to localStorage:', error);
     }
   }
 
+  /**
+   * The item at exactly this path. A missing part never falls back to the nearest folder: callers delete and edit
+   * what they get.
+   */
   // TODO: Not cached, refactor later to increase performance
   private findNodeByPath(path: string): IFileDirNode | IFileFileNode | undefined {
     const segments = path.split('/').filter(Boolean);
-    let current: IFileDirNode | IFileFileNode | undefined = this.root;
+    if (segments[0] === this.root.name) segments.shift();
 
-    segments.forEach((segment: string) => {
-      // @ts-ignore
-      if (current.type === 'dir' && current.children[segment]) {
-        // @ts-ignore
-        current = current.children[segment];
-      }
-    });
-
-    return current;
+    return segments.reduce<IFileDirNode | IFileFileNode | undefined>(
+      (node, segment) =>
+        node?.type === 'dir' && Object.hasOwn(node.children, segment)
+          ? node.children[segment]
+          : undefined,
+      this.root
+    );
   }
 
   doesDirExists(dirPath: string): boolean {

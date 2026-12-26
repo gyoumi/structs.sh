@@ -1,6 +1,6 @@
 // What a line entered at the console's prompt should do (2c.2), as a pure
 // function of the tree and the working folder. Where a client bug makes the
-// page wrong (B14, B22 to B24, B26 in docs/bombadil-findings.md) this says
+// page wrong (B23, B24, B26 in docs/bombadil-findings.md) this says
 // what is right; the spec never types those lines.
 import { childPath, nodeAt, parentOf, withFolder, withoutNode } from './filesTree.ts';
 import { EMPTY_TEXT, type FolderNode, type Path, type TreeNode } from './filesWatch.ts';
@@ -46,33 +46,37 @@ const appended = (tree: FolderNode, cwd: Path, nodes: TreeNode[]): FolderNode =>
   nodes.length === 0 ? tree : withFolder(tree, cwd, (folder) => ({ ...folder, children: [...folder.children, ...nodes] }));
 
 function ls(tree: FolderNode, cwd: Path, arg: string): ShellResult {
-  if (!isAlive(tree, cwd)) return unchanged(tree, cwd);
+  if (!isAlive(tree, cwd)) return unchanged(tree, cwd, 'ls: .: No such file or directory\n');
   const found = arg === '' ? { node: nodeAt(tree, cwd) } : nodeBelow(tree, cwd, arg);
   return unchanged(tree, cwd, found?.node?.kind === 'folder' ? namesIn(found.node) : '');
 }
 
 function mkdir(tree: FolderNode, cwd: Path, name: string): ShellResult {
-  const folder = nodeAt(tree, cwd);
-  if (folder?.kind !== 'folder') return unchanged(tree, cwd);
   if (name === '') return unchanged(tree, cwd, 'mkdir: missing operand\n');
-  // B24: the page prints this and creates the folder all the same.
   if (name.includes('/')) return unchanged(tree, cwd, `mkdir: cannot create directory ${name}`);
+  const folder = nodeAt(tree, cwd);
+  if (folder?.kind !== 'folder') return unchanged(tree, cwd, `mkdir: ${name}: No such file or directory\n`);
   if (folder.children.some((c) => c.name === name)) return unchanged(tree, cwd, 'failed to create a new directory, directory exists');
   return unchanged(appended(tree, cwd, [{ kind: 'folder', name, children: [] }]), cwd);
 }
 
 function touch(tree: FolderNode, cwd: Path, arg: string): ShellResult {
-  const folder = nodeAt(tree, cwd);
-  if (folder?.kind !== 'folder' || arg === '') return unchanged(tree, cwd);
+  if (arg === '') return unchanged(tree, cwd);
   if (arg.includes('/')) return unchanged(tree, cwd, "Unable to create file: '/' cannot exists in a file name.\n");
-  const names = [...new Set(arg.split(/\s+/))].filter((name) => !folder.children.some((c) => c.name === name));
+  const rawNames = arg.split(/\s+/).filter(Boolean);
+  const folder = nodeAt(tree, cwd);
+  if (folder?.kind !== 'folder') {
+    return unchanged(tree, cwd, rawNames.map((name) => `touch: ${name}: No such file or directory\n`).join(''));
+  }
+  const names = [...new Set(rawNames)].filter((name) => !folder.children.some((c) => c.name === name));
   return unchanged(appended(tree, cwd, names.map((name) => ({ kind: 'file', name, text: EMPTY_TEXT }))), cwd);
 }
 
 function rm(tree: FolderNode, cwd: Path, arg: string): ShellResult {
   if (arg === '') return unchanged(tree, cwd);
   const found = isAlive(tree, cwd) ? nodeBelow(tree, cwd, arg) : null;
-  if (found?.node.kind !== 'file') return unchanged(tree, cwd, `rm: ${arg}: is not a file\n`);
+  if (!found) return unchanged(tree, cwd, `rm: ${arg}: No such file exists\n`);
+  if (found.node.kind !== 'file') return unchanged(tree, cwd, `rm: ${arg}: is not a file\n`);
   return { tree: withoutNode(tree, found.path), cwd, output: '', clears: false, removed: found.path };
 }
 

@@ -6,7 +6,6 @@ import { useGlobalStore } from '@/visualiser-debugger/Store/globalStateStore';
 import { useFrontendStateStore } from '@/visualiser-debugger/Store/frontendStateStore';
 import { useUserFsStateStore } from '@/visualiser-debugger/Store/userFsStateStore';
 import useConsolePathStore from '@/visualiser-debugger/Store/consolePathStore';
-import { IFileFileNode } from '@/visualiser-debugger/Component/FileTree/FS/IFileSystem';
 import CustomCaret from './CustomCaret';
 
 type ConsoleProp = {
@@ -34,8 +33,8 @@ const Console = ({ scrollToBottom }: ConsoleProp) => {
 
   useEffect(() => {
     if (isSessionActive) {
-      const file = fileSystem.getFileFromPath(currFocusFilePath) as IFileFileNode;
-      appendConsoleChunks(`${prefix}gcc -g ${file.name} -o a\n`);
+      const file = fileSystem.getFileFromPath(currFocusFilePath);
+      if (file?.type === 'file') appendConsoleChunks(`${prefix}gcc -g ${file.name} -o a\n`);
       setInput('');
     } else {
       setInput(prefix);

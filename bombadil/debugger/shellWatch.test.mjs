@@ -104,7 +104,7 @@ describe('submitted at the prompt', () => {
   });
   it('the tree comes with the event and is not kept', () => {
     const dead = without(T, 'root/work');
-    expectNext(atPrompt({ cwd: 'root/work', draft: 'rm top.c' }), submitted(dead), atPrompt({ cwd: 'root/work', shown: text([echo('root/work', 'rm top.c'), 'rm: top.c: is not a file']) }), 'B14: the command runs on the tree given');
+    expectNext(atPrompt({ cwd: 'root/work', draft: 'rm top.c' }), submitted(dead), atPrompt({ cwd: 'root/work', shown: text([echo('root/work', 'rm top.c'), 'rm: top.c: No such file exists']) }), 'the command runs on the tree given');
   });
 });
 

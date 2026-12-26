@@ -7,7 +7,7 @@
 // (file) or children (folder).
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { dialogProblem, readTree, rowsDifference, storedProblem, treeDifference } from './filesChecks.ts';
+import { dialogProblem, readTree, rowsDifference, saveWarningProblem, storedProblem, treeDifference } from './filesChecks.ts';
 
 const show = (value) => (value === undefined ? 'undefined' : JSON.stringify(value));
 const deepFreeze = (value) => {
@@ -247,5 +247,16 @@ describe('storedProblem', () => {
     fine({ status: 'full', lastStored: NOW }, NOW, 'the last stored tree is the current one');
     wrong({ status: 'full', lastStored: OLD }, OTHER, ['root/work/hello.c'], 'neither the model\'s tree nor the last stored one');
     wrong({ status: 'full', lastStored: OLD }, root(), ['work'], 'everything lost');
+  });
+});
+
+describe('saveWarningProblem', () => {
+  it('is null when the alert matches whether the last save failed', () => {
+    expectResult('saveWarningProblem', saveWarningProblem, [false, false], null, 'save succeeded and warning is hidden');
+    expectResult('saveWarningProblem', saveWarningProblem, [true, true], null, 'save failed and warning is shown');
+  });
+  it('names the mismatch otherwise', () => {
+    expectProblem('saveWarningProblem', saveWarningProblem, [true, false], ['missing'], 'save failed but no warning is shown');
+    expectProblem('saveWarningProblem', saveWarningProblem, [false, true], ['shown'], 'save succeeded but warning is still shown');
   });
 });

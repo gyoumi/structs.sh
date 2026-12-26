@@ -56,19 +56,17 @@ export const withText = (tree, path, text) => {
 };
 
 // Selections, dialogs, states ---------------------------------------------------
-export const NOTHING = { status: 'nothing' };
 export const inFolder = (folderPath) => ({ status: 'folder', folder: folderPath });
+export const ROOT_SELECTED = inFolder('root');
 const parentPath = (path) => path.slice(0, path.lastIndexOf('/'));
 export const onFile = (filePath, folderPath = parentPath(filePath)) => ({ status: 'file', file: filePath, folder: folderPath });
-export const fileDeleted = (filePath, folderPath = parentPath(filePath)) => ({ status: 'fileDeleted', file: filePath, folder: folderPath });
-export const folderDeleted = (folderPath) => ({ status: 'folderDeleted', folder: folderPath });
 
 export const CLOSED = { status: 'closed' };
 export const creating = (what, name = '') => ({ status: 'create', what, name });
 export const DELETING = { status: 'delete' };
 
 export const UNLOADED = { status: 'unloaded' };
-export const loaded = ({ tree = TREE, expanded = [], selection = NOTHING, dialog = CLOSED } = {}) =>
+export const loaded = ({ tree = TREE, expanded = [], selection = ROOT_SELECTED, dialog = CLOSED } = {}) =>
   ({ status: 'loaded', tree, expanded, selection, dialog });
 
 // Events ----------------------------------------------------------------------
