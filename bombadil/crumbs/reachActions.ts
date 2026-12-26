@@ -1,13 +1,13 @@
-// Scrolling to a control before clicking it, for the running generator
-// (runActions.ts, 3a.8a). On a phone the page is taller than the window, so a
-// click the plan chose may lie off screen. When nothing is being reached, the
-// plan's actions are taken; if one of them is a click off screen, one of them
-// is chosen evenly, and when that is off screen it is kept (reach.ts) and the
-// page is scrolled toward it by wheel turns on the left gutter, never on a
-// drawing, until it can be clicked where it is now. The plan has already moved
-// on when it returns a click, which is why the click is kept. A click on
-// screen passes through as it is. On the desktop nothing is off screen, so
-// the plan's actions pass through unchanged.
+// Scrolling to a control before clicking it, for the running and ending
+// generators (runActions.ts, 3a.8a; endActions.ts, 3a.8b). On a phone the page
+// is taller than the window, so a click the plan chose may lie off screen.
+// When nothing is being reached, the plan's actions are taken; if one of them
+// is a click off screen, one of them is chosen evenly, and when that is off
+// screen it is kept (reach.ts) and the page is scrolled toward it by wheel
+// turns on the left gutter, never on a drawing, until it can be clicked where
+// it is now. The plan has already moved on when it returns a click, which is
+// why the click is kept. A click on screen passes through as it is. On the
+// desktop nothing is off screen, so the plan's actions pass through unchanged.
 import type { ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ClickTarget } from '../visualiser/clickTarget.ts';
 import { pickOne } from './crumbsChoice.ts';

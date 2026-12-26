@@ -17,7 +17,8 @@
 // blocked (endExtractor.ts, waitFor) it only waits; it waits up to 12s for a
 // run that stops moving, so runMovesOn fails first. It never touches the
 // Speed menu, the rest of the playback toolbar, About or the theme, and
-// presses no keys.
+// presses no keys. On a phone (3a.8b) a click off screen is reached by
+// scrolling the page first (reachActions.ts).
 import { actions, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import type { ClickTarget } from '../visualiser/clickTarget.ts';
@@ -31,6 +32,8 @@ import {
   DAYS, EXTRA_COUNTS, dayOptions, extraOptions, isDated, modeOptions, owedMode, owesRest, planTransition, wantsOptions,
   type Asking, type Extra, type Plan, type PlanEvent, type Turn,
 } from './endPlan.ts';
+import { onScreen } from './reach.ts';
+import { reaching } from './reachActions.ts';
 import { outcomeOf, steer, type Outcome } from './runPlan.ts';
 import { triedOf } from './crumbScores.ts';
 import type { RunWatch } from './runWatch.ts';
@@ -60,11 +63,20 @@ const WAYS_BACK = ['link', 'back', 'forward'];
 /** The notes rested on in this run. */
 const rested = new Set<ShareWatch['status']>();
 
-/** The extras to do once a game is over. Coming back weighs as if never done after a missed last try, until such a game came back: its reason must come back too. */
-function extrasPlan({ board: { reply }, tries }: Extract<RunWatch, { status: 'over' }>): Extra[] {
+/** Whether Share lies below the window while the page is at its top (two drawings on a phone) and was not scrolled to yet. */
+const owesShare = ({ shareAt, scroll }: EndModel): boolean =>
+  shareAt !== null && !onScreen(shareAt.point.y + scroll.y, scroll) && seen.times('reached:share') === 0;
+
+/**
+ * The extras to do once a game is over. Coming back weighs as if never done
+ * after a missed last try, until such a game came back: its reason must come
+ * back too. So does Reload while Share is to be scrolled to: a game just
+ * ended is still scrolled to it, one reloaded is at the top.
+ */
+function extrasPlan(view: EndModel, { board: { reply }, tries }: Extract<RunWatch, { status: 'over' }>): Extra[] {
   const count = weighted(EXTRA_COUNTS, 1);
   const owesMissed = tries.at(-1)?.kind === 'missed' && seen.times('backMissed') === 0;
-  const cameBack = (way: 'reload' | 'leave') => !owesMissed && (way === 'reload' ? ['reload'] : WAYS_BACK).some((kind) => seen.times(`backOver:${kind}`) > 0);
+  const cameBack = (way: 'reload' | 'leave') => !owesMissed && !(way === 'reload' && owesShare(view)) && (way === 'reload' ? ['reload'] : WAYS_BACK).some((kind) => seen.times(`backOver:${kind}`) > 0);
   return Array.from({ length: count }, () => weighted<Extra[]>(extraOptions(isDated(reply), cameBack), ['share'])).flat();
 }
 
@@ -156,12 +168,12 @@ function follow(view: EndModel): void {
   if (arrival === null || watch.status === 'away' || watch.status === 'loading') return;
   if (plan.status === 'asking') {
     const wants = watch.status === 'ready' ? weighted<Outcome[]>(wantsOptions(watch.board.reply, (word) => seen.times(word) > 0), ['below', 'below', 'below']) : [];
-    step({ type: 'shown', arrival, over: watch.status === 'over', wants, extras: watch.status === 'over' ? extrasPlan(watch) : [] });
+    step({ type: 'shown', arrival, over: watch.status === 'over', wants, extras: watch.status === 'over' ? extrasPlan(view, watch) : [] });
   }
   if (plan.status === 'playing' && plan.arrival === arrival) {
     const { turn } = plan;
     if (view.did.includes('swap')) step({ type: 'swapped' });
-    if (watch.status === 'over') step({ type: 'over', extras: extrasPlan(watch) });
+    if (watch.status === 'over') step({ type: 'over', extras: extrasPlan(view, watch) });
     else if (watch.status === 'running' && turn?.status === 'swapping') step({ type: 'ran', at: Date.now() });
     else if (watch.status === 'running' && watch.begun && view.progress !== null) step({ type: 'moved', progress: view.progress });
     else if (watch.status === 'ready' && turn?.status === 'running') step({ type: 'ended' });
@@ -273,5 +285,5 @@ export const endActions: ActionGenerator<ActionTemplate> = actions(() => {
   follow(view);
   if (view.waitFor !== null) return ['Wait'];
   if (view.path !== CRUMBS_PATH && view.path !== HOME_PATH) return backToCrumbs(view);
-  return move(view);
+  return reaching(view, () => move(view));
 });

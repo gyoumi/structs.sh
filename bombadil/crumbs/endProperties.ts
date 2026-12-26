@@ -27,6 +27,10 @@ export const controlsReachable = rules.controlsReachable;
 export const staysOnPage = rules.staysOnPage;
 export const noAlerts = rules.noAlerts;
 export const gameGoesOn = rules.gameGoesOn;
+export const pageScrolls = rules.pageScrolls;
+export const runShown = rules.runShown;
+export const stripMatches = rules.stripMatches;
+export const stripAgrees = rules.stripAgrees;
 
 /** Once over, the Score with its label (the best try's), the Goal reached badge, the reason the last try missed and the last word are right within 2s of each move. */
 export const endMatches = settlesWithin(2, (m) => m.move, (m) => m.endDifference !== null);

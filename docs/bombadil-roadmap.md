@@ -648,8 +648,8 @@ wedged workers, deadlocked controls, or broken SVGs.
   ──► 3a.5 Playback toolbar ──► 3a.6 Theme & About ──► 3a.7a Keys on the slots, Run & Skip
   ──► 3a.7b Keys on the toolbar, slider & Speed ──► 3a.7c Keys on a drawing ──► 3a.7d Keys on the header & Share
   ──► 3a.7e The mouse on a drawing ──► 3a.8a Playing on a phone
-  ──► 3a.8b The toolbar, the end & Share on a phone ──► 3a.8c The header on a phone
-  ──► 3a.8d The drawings on a phone, and turning it
+  ──► 3a.8b Swapping, the end & Share on a phone ──► 3a.8c The playback toolbar on a phone
+  ──► 3a.8d The header on a phone ──► 3a.8e The drawings on a phone, and turning it
   ──► 3b. Array & tree templates (6) ──► 3c. Index-drift, persistence & failures
 ```
 
@@ -659,7 +659,7 @@ answers 502. No proxy in front of `vite preview` is needed: with
 `VITE_CRUMBS_SERVER_URL` set, Vite's own `preview.proxy` sends `/api` there,
 cookies and `Server-Timing` included.
 
-- **3a. The fixture API and the core game, in fifteen steps.** 3a.1 never clicks
+- **3a. The fixture API and the core game, in sixteen steps.** 3a.1 never clicks
   Run, a slot, About or the theme, 3a.2 only the slots, 3a.3 only the
   slots, Run, Skip and the Speed menu, 3a.4 only the slots, Run, Skip and
   Share, 3a.5 only the slots, Run, Skip, the playback toolbar and the
@@ -1480,9 +1480,9 @@ cookies and `Server-Timing` included.
       across reloads (3c).
     - Run it as an eleventh `bombadil-crumbs` matrix entry
       (`crumbs-drawing-mouse`), for 90s.
-  - **3a.8. The phone, in four steps.** At 390x844 the page is one column,
-    about 945 to 1380px tall, so the slots, Run and the score are never all on
-    screen. The specs of 3a.3 to 3a.7e are run again at that size, with all
+  - **3a.8. The phone, in five steps.** At 390x844 the page is one column,
+    about 945 to 1410px tall, so the slots, Run and the score are never all on
+    screen. The specs of 3a.1 to 3a.7e are run again at that size, with all
     their properties, once their generators can scroll to a control; what
     only a phone shows gets properties of its own. Touch and pinch are not
     covered (Bombadil has no such action), nor are the keyboard specs, as
@@ -1500,7 +1500,8 @@ cookies and `Server-Timing` included.
       strip: the big readout's value, `/ goal`, the star or cross, for
       quicksort the Step card's comparison (true to itself), and `n left`.
     - `reachPage.ts` gives `reachTarget` (clickTarget on screen; above or below
-      the window, the off-screen centre when scrolling can reach it), used for
+      the window, up to 860px wide, the off-screen centre when scrolling can
+      reach it; in a wider one a control off screen is a fault), used for
       the slots, Run, Skip, the Speed trigger, Go back, the home link and, when
       none is on screen, the landing page's links to /crumbs above the window
       (that page may come back scrolled down: B61), and the runner's box;
@@ -1527,11 +1528,34 @@ cookies and `Server-Timing` included.
       `runShown:scrolled`, `strip:{goal,missed,none}`, `strip:comparison`.
     - Run it as a twelfth `bombadil-crumbs` matrix entry
       (`crumbs-running-phone`, `--viewport phone`), for 90s.
-  - **3a.8b. The playback toolbar, the end and Share on a phone.** The playback,
-    ending and swapping specs at 390x844.
-  - **3a.8c. The header on a phone.** The header and loading specs at 390x844:
+  - **3a.8b. Swapping, the end and Share on a phone.** The swapping and ending
+    specs at 390x844, each with all its properties.
+    - The swapping spec runs unchanged: the slots are at the top of the page,
+      so all of them are on screen, in one row or, for upset's 14 numbers, two.
+    - In the ending spec Share is read with `reachTarget` (`endPage.ts`), and
+      the generator (`endActions.ts`) scrolls to any click off screen first
+      (`reachActions.ts`, 3a.8a). With one drawing Share is on screen from the
+      top of the page; with two it is below the window until scrolled to.
+      `Copied!` stands beside it; the longer `Couldn’t copy — try again.` takes
+      the line below.
+      A game just ended is still scrolled to Share, so the first with two
+      drawings is likely reloaded, which brings it back at the top.
+    - Properties: the ending spec gains 3a.8a's `pageScrolls`, `runShown`,
+      `stripMatches` and `stripAgrees`, so the strip is also checked once the
+      game is over: `0 left`, the big readout's value (the last run's, not the
+      best try's) and the star or cross. At 1280x800 they hold as in the
+      running spec. Words: 3a.8a's, `reached:share` and
+      `strip:over`.
+    - Not covered: the playback toolbar (3a.8c), the header (3a.8d), and the
+      strip while swapping, which the running and ending specs check.
+    - Run them as a thirteenth and a fourteenth `bombadil-crumbs` matrix entry
+      (`crumbs-swapping-phone`, `crumbs-ending-phone`), for 90s each.
+  - **3a.8c. The playback toolbar on a phone.** The playback spec at 390x844:
+    the buttons, the slider (clicks on its rail and drags) and the Speed menu,
+    each reached by scrolling.
+  - **3a.8d. The header on a phone.** The header and loading specs at 390x844:
     the theme, About and the ways out, from a page scrolled down too.
-  - **3a.8d. The drawings on a phone, and turning it.** The mouse spec at
+  - **3a.8e. The drawings on a phone, and turning it.** The mouse spec at
     390x844, where a wheel turn beside a drawing scrolls the page and one on
     it does not; and a window turned to 844x390 and back, or as narrow as
     320px, where every drawing is fitted again.
