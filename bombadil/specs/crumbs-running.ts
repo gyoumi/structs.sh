@@ -11,10 +11,15 @@
 // stay clickable; the Speed menu works; no click throws the player off the
 // page; no alert shows; and the game never comes to a standstill. The game's
 // end and Share are 3a.4's; the same game played by keys is 3a.7a's
-// (crumbs-keys.ts).
+// (crumbs-keys.ts). At 390x844 (--viewport phone, 3a.8a) the page is taller
+// than the window: a control off screen is scrolled to by wheel turns on the
+// page's gutter before it is clicked, the page must move after each, Run must
+// bring the drawings and the playback toolbar into view, and the score strip
+// above the slots must be right. On the desktop there is no strip, the runner
+// is in view and nothing is scrolled.
 //
 //   node bombadil/run.mjs --crumbs-api --spec bombadil/specs/crumbs-running.ts \
-//     --path /crumbs --allow-path /crumbs --allow-path /
+//     --path /crumbs --allow-path /crumbs --allow-path / [--viewport phone]
 export {
   noHttpErrorCodes,
   noUncaughtExceptions,
@@ -39,4 +44,8 @@ export {
   staysOnPage,
   noAlerts,
   gameGoesOn,
+  pageScrolls,
+  runShown,
+  stripMatches,
+  stripAgrees,
 } from '../crumbs/runProperties.ts';

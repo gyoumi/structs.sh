@@ -12,7 +12,9 @@
 // new one restarts it. The generator waits while a check is open or a control
 // is blocked (runReader.ts, waitFor), and waits for a run's steps before it
 // skips (runActions.ts), so a page that never matches, a dead control or a run
-// that stops fails rather than being moved on from.
+// that stops fails rather than being moved on from. On a phone (3a.8a) the
+// page moves after each wheel turn on its gutter, Run brings the drawings and
+// the playback toolbar into view, and the score strip above the slots is right.
 import { always, eventually } from '@antithesishq/bombadil';
 import type { RunModel } from './runReader.ts';
 
@@ -71,5 +73,13 @@ export function runPropertiesOf(model: () => Omit<RunModel, 'waitFor'>) {
      * rather than passing unseen.
      */
     gameGoesOn: settlesWithin(15, (m) => m.activity, (m) => m.activity !== null),
+    /** Within 1s of each wheel turn on the gutter with room to go that way, the page moved that way. */
+    pageScrolls: settlesWithin(1, (m) => m.scrollAsk, (m) => m.scrollStuck),
+    /** Within 2s of Run the drawings and the playback toolbar are in view, unless a wheel turn came first: the client scrolls them there. */
+    runShown: settlesWithin(2, (m) => m.runScroll, (m) => m.runScroll !== null && m.runnerDifference !== null),
+    /** The phone's score strip (value, goal, mark, comparison, tries left) is right within 2s of each move, as the score card; wider than 860px it is not displayed. */
+    stripMatches: settlesWithin(2, (m) => m.move, (m) => m.stripDifference !== null),
+    /** In every state the strip's value and comparison are the cards' own, and the comparison is true to itself: the page draws them together. */
+    stripAgrees: always(() => model().stripUnlike === null),
   };
 }

@@ -1,10 +1,12 @@
 // Reads /crumbs for the loading spec (3a.1): whether it says it is loading,
 // shows a notice with Try again, or shows a crumb (its eyebrow, rules, goal,
 // tries, slots or lists, and target tree), and where the controls that ask
-// again or leave can be clicked. Class names are hashed by CSS modules, so
+// again or leave can be clicked (Go back and the home link once scrolled to
+// on a phone, reachPage.ts). Class names are hashed by CSS modules, so
 // parts are found by role, label and position, never by class.
 import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
 import type { SeenPage } from './loadWatch.ts';
+import { reachTarget } from './reachPage.ts';
 
 export const CRUMBS_PATH = '/crumbs';
 export const HOME_PATH = '/';
@@ -82,22 +84,33 @@ export type CrumbsTargets = {
   tryAgain: ClickTarget | null;
   goBack: ClickTarget | null;
   home: ClickTarget | null;
-  /** The landing page's links to /crumbs. */
+  /** The landing page's links to /crumbs that are on screen; with none there, those above the window (landingLinks). */
   links: ClickTarget[];
 };
 
 const targetOf = (doc: Document, win: Window, el: Element | null | undefined): ClickTarget | null => (el ? clickTarget(doc, win, el) : null);
 
+/**
+ * The landing page's links to /crumbs on screen. It may come back scrolled down
+ * (B61): with none on screen, those above the window, to scroll up to. Never
+ * those below it: at the top, a covered link must leave none.
+ */
+function landingLinks(doc: Document, win: Window): ClickTarget[] {
+  const links = Array.from(doc.querySelectorAll(`a[href="${CRUMBS_PATH}"]`));
+  const shown = links.flatMap((link) => targetOf(doc, win, link) ?? []);
+  return shown.length > 0 ? shown : links.flatMap((link) => reachTarget(doc, win, link) ?? []).filter(({ point }) => point.y < 0);
+}
+
 export function crumbsTargets(doc: Document, win: Window): CrumbsTargets {
   const onCrumbs = win.location.pathname === CRUMBS_PATH;
   const header = doc.querySelector('header');
   const goBack = Array.from(header?.querySelectorAll('button') ?? []).find((button) => textOf(button) === LABELS.goBack);
+  const home = header?.querySelector(`a[aria-label="${LABELS.home}"]`);
   return {
     tryAgain: onCrumbs ? targetOf(doc, win, tryAgainButton(doc)) : null,
-    goBack: onCrumbs ? targetOf(doc, win, goBack) : null,
-    home: onCrumbs ? targetOf(doc, win, header?.querySelector(`a[aria-label="${LABELS.home}"]`)) : null,
-    links: win.location.pathname === HOME_PATH
-      ? Array.from(doc.querySelectorAll(`a[href="${CRUMBS_PATH}"]`)).flatMap((link) => targetOf(doc, win, link) ?? [])
-      : [],
+    // The header scrolls away with the page on a phone: Go back and the home link may be clicked once scrolled to.
+    goBack: onCrumbs && goBack ? reachTarget(doc, win, goBack) : null,
+    home: onCrumbs && home ? reachTarget(doc, win, home) : null,
+    links: win.location.pathname === HOME_PATH ? landingLinks(doc, win) : [],
   };
 }
