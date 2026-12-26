@@ -7,25 +7,26 @@ import { type Recording, RECORDINGS } from '@/Services/compiler/__tests__/pageRe
 import { sessionWith } from '@/Services/compiler/__tests__/treeStepsTestKit';
 import { randomCases } from '@/test/bstStepCases';
 import {
-  COMPILED,
   compiledProducer,
   compiledSteps,
   describeOp,
-  drawingDifferences,
   drawingOf,
-  freshStages,
-  loadedTree,
+  loadedBst,
   type Op,
-  PAGE,
-  pausedController,
   playOn,
-} from '@/test/bstStepParity';
+} from '@/test/bstStage';
+import {
+  drawingDifferences,
+  freshStages,
+  pausedController,
+  SECOND_STAGE,
+  STAGE,
+} from '@/test/stages';
 import { stubSvgLayout } from '@/test/svgLayout';
 import type { BstStep } from '../c/bstSteps';
 import bst from '../c/bst.c?session';
 
-// What the side-by-side parity tests can't show about BSTStepAnimationProducer
-// (step 2b, "Playing the steps" in docs/structs-compiler.md). Needs the
+// BSTStepAnimationProducer (step 2b, "Playing the steps" in docs/structs-compiler.md). Needs the
 // instrumenter built first: `pnpm run instrumenter`.
 
 stubSvgLayout();
@@ -63,7 +64,7 @@ describe('BSTStepAnimationProducer uses only existing motions', () => {
     })),
   ])('$label: every runner lasts 1, 400 or 500 ms', async ({ label, data, op }) => {
     const { steps, code } = await stepsOn(label, data, op);
-    const tree = { root: loadedTree(COMPILED, data).root };
+    const tree = { root: loadedBst(data).root };
     const producer = compiledProducer(tree, code);
     playOn(producer, steps);
     const phases: RunnerInfo[] = producer.allRunners;
@@ -82,7 +83,7 @@ describe('BSTStepAnimationProducer uses only existing motions', () => {
 
 /** The code panel's lines whose background is the accent, as line numbers from 1. */
 const highlightedCode = () =>
-  [...document.querySelector(COMPILED.code)!.querySelectorAll('rect')]
+  [...document.querySelector(STAGE.code)!.querySelectorAll('rect')]
     .map((rect, i) => ({ line: i + 1, fill: (rect.getAttribute('fill') ?? '').toLowerCase() }))
     .filter(({ fill }) => fill === canvasTheme.accent.toLowerCase())
     .map(({ line }) => line);
@@ -106,9 +107,13 @@ describe('a step with line: null leaves the highlighted line alone', () => {
         .filter((line) => line !== null)
         .at(-1) ?? null;
 
-    const reference = compiledProducer({ root: loadedTree(PAGE, data).root }, code, PAGE);
-    playOn(reference, steps, PAGE);
-    const producer = compiledProducer({ root: loadedTree(COMPILED, data).root }, code);
+    const reference = compiledProducer(
+      { root: loadedBst(data, SECOND_STAGE).root },
+      code,
+      SECOND_STAGE
+    );
+    playOn(reference, steps, SECOND_STAGE);
+    const producer = compiledProducer({ root: loadedBst(data).root }, code);
     playOn(producer, withNulls);
     const intact = pausedController(reference);
     const controller = pausedController(producer);
@@ -134,7 +139,7 @@ describe('a step with line: null leaves the highlighted line alone', () => {
             `code lines with the accent background expected [${want ?? ''}], actual [${marked}]`
           );
         }
-        found.push(...drawingDifferences(drawingOf(PAGE), drawingOf(COMPILED)));
+        found.push(...drawingDifferences(drawingOf(SECOND_STAGE), drawingOf(STAGE)));
         return found.length === 0
           ? []
           : [`At ${time} ms, step ${k + 1} (line ${withNulls[k].line}):\n  ${found.join('\n  ')}`];
@@ -158,7 +163,7 @@ describe('a step that only closes up the tree after a free', () => {
       { ...steps[freed], line: 1 },
       ...steps.slice(freed + 1),
     ];
-    const producer = compiledProducer({ root: loadedTree(COMPILED, data).root }, code);
+    const producer = compiledProducer({ root: loadedBst(data).root }, code);
     playOn(producer, closing);
     const { stepTimes, duration } = pausedController(producer);
     expect(
@@ -174,9 +179,9 @@ describe('play([]) adds nothing and leaves the tree', () => {
     { name: 'a loaded tree', data: [50, 30, 70, 20, 40] },
   ])('on a new producer, for $name', ({ data }) => {
     freshStages();
-    const { root } = loadedTree(COMPILED, data);
+    const { root } = loadedBst(data);
     const tree = { root };
-    const before = drawingOf(COMPILED);
+    const before = drawingOf(STAGE);
     const producer = compiledProducer(tree, 'int main(void) {\n}');
     playOn(producer, []);
     expect(
@@ -188,7 +193,7 @@ describe('play([]) adds nothing and leaves the tree', () => {
       true
     );
     expect(
-      drawingDifferences(before, drawingOf(COMPILED)),
+      drawingDifferences(before, drawingOf(STAGE)),
       `play([]) on [${data}]: the drawing before (expected) against after (actual)`
     ).toEqual([]);
   });
@@ -197,7 +202,7 @@ describe('play([]) adds nothing and leaves the tree', () => {
     const data = [50, 30, 70, 20, 40];
     const op = { command: 'insert', args: [35] };
     const { steps, code } = await stepsOn('play([]) after insert(35)', data, op);
-    const tree = { root: loadedTree(COMPILED, data).root };
+    const tree = { root: loadedBst(data).root };
     const producer = compiledProducer(tree, code);
     playOn(producer, steps);
     const phases = producer.allRunners.length;

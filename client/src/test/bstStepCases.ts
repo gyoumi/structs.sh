@@ -1,8 +1,8 @@
-import type { Op } from './bstStepParity';
+import type { Op } from './bstStage';
 
-// Seeded random trees and operations for the BSTStepAnimationProducer parity
-// tests. Each case asks for one kind of operation on one shape of tree (a
-// "class"), so every class is sure to occur; the tree and the value are random.
+// Seeded random trees and operations for the BST page's tests. Each case asks
+// for one kind of operation on one shape of tree (a "class"), so every class
+// is sure to occur; the tree and the value are random.
 
 type Shape = { value: number; left: Shape | null; right: Shape | null };
 

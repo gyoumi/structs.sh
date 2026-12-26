@@ -1,8 +1,8 @@
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import type { CanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import type { WrittenListStep } from '@/Services/compiler/__tests__/listStepsTestKit';
-import type { Seen } from './bstStepParity';
-import { listDrawingOf } from './listStepParity';
+import { listDrawingOf } from './listStage';
+import type { Seen } from './stages';
 
 // A jsdom stage's linked list (listDrawingOf) written in the notation of the
 // e2e recordings (e2e/support/list-notation.ts): `head`, `row`, `below` and

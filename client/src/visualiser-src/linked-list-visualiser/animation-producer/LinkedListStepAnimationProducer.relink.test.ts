@@ -4,7 +4,7 @@ import { canvasTheme, setCanvasTheme } from '@/visualiser-src/common/canvasTheme
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import oddLists from '@/Services/compiler/fixtures/odd_lists.c?session';
 import twoLists from '@/Services/compiler/fixtures/two_lists.c?session';
-import type { Seen } from '@/test/bstStepParity';
+import type { Seen } from '@/test/stages';
 import {
   centreOf,
   curved,

@@ -10,13 +10,6 @@ import { describeRun, operationOf } from '@/Services/compiler/__tests__/treeStep
 import type { ListStep } from '@/Services/compiler/listSteps';
 import type { Session, SessionSnapshot } from '@/Services/debugger/wasm/session';
 import {
-  appendCodeSnippet,
-  deleteCodeSnippet,
-  insertCodeSnippet,
-  prependCodeSnippet,
-  searchCodeSnippet,
-} from '@/test/handWrittenList/codeSnippets';
-import {
   type LinkedListOperation,
   type LinkedListProgram,
   openLinkedList,
@@ -34,18 +27,6 @@ import linkedList from './linked_list.c?session';
 // built first: `pnpm run instrumenter` from the repo root.
 
 const OPERATIONS: LinkedListOperation[] = ['prepend', 'append', 'insert', 'search', 'delete'];
-
-/** The page's code before step 5d. Append's last line gains its semicolon (special case 3). */
-const PAGE_CODE: Record<LinkedListOperation, string> = {
-  prepend: prependCodeSnippet,
-  append: appendCodeSnippet.replace(
-    '    curr->next = new_tail\n}',
-    '    curr->next = new_tail;\n}'
-  ),
-  insert: insertCodeSnippet,
-  search: searchCodeSnippet,
-  delete: deleteCodeSnippet,
-};
 
 const describeCall = (operation: string, values: number[], args: number[]) =>
   `run('${operation}', [${values}]${args.map((a) => `, ${a}`).join('')})`;
@@ -131,23 +112,12 @@ describe('program.code', () => {
     program = openLinkedList();
   });
 
-  it.each(OPERATIONS)('code(%s) is the page’s code for it, exactly', (operation) => {
+  it.each(OPERATIONS)('code(%s) is the C of the function it runs', async (operation) => {
+    const { session } = await builtWith('a session on linked_list.c opened directly', []);
     expect(
       program.code(operation),
-      `program.code('${operation}'), against the page's snippet before step 5d${operation === 'append' ? ' with the semicolon after `curr->next = new_tail` added' : ''}, every character`
-    ).toBe(PAGE_CODE[operation]);
-  });
-
-  it('shows append’s last line with its semicolon, and nothing else changed', () => {
-    const lines = program.code('append').split('\n');
-    expect(
-      lines.at(-2),
-      "program.code('append'): the line before the closing brace, as the page will show it from step 5d"
-    ).toBe('    curr->next = new_tail;');
-    expect(
-      lines.length,
-      "program.code('append'): how many lines, against the page's snippet before step 5d"
-    ).toBe(appendCodeSnippet.split('\n').length);
+      `program.code('${operation}'), against the operation's code in linked_list.c (c/linked_list.test.ts checks that against what the page was recorded showing)`
+    ).toBe(operationOf(session, operation).code);
   });
 });
 
