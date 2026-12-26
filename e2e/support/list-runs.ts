@@ -123,12 +123,11 @@ export class ListPage {
 
   /**
    * Waits until the run has ended and reads the end state, the values and the drawing in the same poll, so a
-   * drawing shown for one frame mid-run can't pass: Replay offered at `Step <steps> of <steps>`, or Play and "No
-   * steps yet" when `steps` is 0, and the drawing `values` at rest (`restingList`). `readoutShown: false` reads
-   * the readout on a phone, where it is hidden.
+   * drawing shown for one frame mid-run can't pass: Replay offered at `Step <steps> of <steps>`, and the drawing
+   * `values` at rest (`restingList`). `readoutShown: false` reads the readout on a phone, where it is hidden.
    */
   async expectEnded(steps: number, values: number[], message: string, { timeout = 30_000, readoutShown = true } = {}): Promise<void> {
-    const end = steps === 0 ? { button: 'Play', step: 'No steps yet' } : { button: 'Replay', step: `Step ${steps} of ${steps}` };
+    const end = { button: 'Replay', step: `Step ${steps} of ${steps}` };
     await expect
       .poll(async () => ({ ...(await this.playbackState(message, readoutShown)), values: await this.visualiser.values(), drawing: await this.drawing.describedNow() }), {
         message: `${message} (play button, step readout, the values left to right, and the drawing: the head arrow to the first node, plain nodes each linked straight to the next, no pointers)`,
