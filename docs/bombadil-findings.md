@@ -91,17 +91,9 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** the program's stdout is line-buffered, and the runner does not show the pending text when the program stops to read stdin.
   - **Temporary gate:** none. The model expects it: `bombadil/debugger/stdinRun.ts` gives a waiting run no output, and `consoleChecks.ts` shows no program line until the run ends its reading. When fixing B13, make `expectedRun` return a waiting run's output so far (the prompts printed before the read, e.g. `Enter list size: `) and let `consoleChecks.ts` require it before the lines typed in answer.
 
-- **B14. A deleted file or folder stays selected, so the next Delete, Create or edit hits its nearest folder.** (The most serious found so far: work is lost.)
+- **B14. [Fixed in #245] A deleted file or folder stays selected, so the next Delete, Create or edit hits its nearest folder.** (The most serious found so far: work is lost.)
   - **Found by:** `2c.1` probes on `/debugger`; with the gate removed, `treeShown` and `treeStored` fail within seconds of a live `debugger-files` run (a second Delete after deleting `root/lists/linked_list.c` removed `lists`; a double-click on Delete with `root/empty/hello.c` open removed `empty`), and `noEngineFailure` fails for Compile.
-  - **Repro:**
-    - *Second delete:* open a file in a folder, click Delete and confirm, then click Delete and confirm again. The whole folder goes, with every file in it. An ordinary double-click on the dialog's Delete button does the same, as the button stays clickable while the dialog fades: opening `2521_Tut02/linked_list_delete.c` and double-clicking Delete removed the folder and the other program in it. After deleting a folder, the second Delete removes its parent.
-    - *Typing:* after deleting the open file the editor still shows it, and typing there is silently lost. Creating the same name again highlights it as open, but typing is still lost, also after clicking it, until another file is opened first.
-    - *Create:* after deleting a folder, Create puts the item in an ancestor with the dead path (`root/F/after.c` inside `root`), so a Delete before opening it removes nothing or the wrong item.
-    - *Compile:* after deleting the open file, Compile in a folder prints `The compiler failed: Cannot convert undefined or null to object`; in `root` a toast says `No file being selected`.
-    - *Console working folder (2c.2):* a working folder deleted in the pane stays the console's: `ls` lists its nearest existing folder, `touch` stores files there with the dead path (`root/main.c` stored with path `root/work/main.c`), and `rm top.c` in a deleted `work` deleted `root/top.c`.
-    - *Console `rm` (2c.2):* `rm` of the open file leaves it selected, as Delete does, with the same consequences.
-  - **Root cause:** `FileManager.tsx` never clears `currFocusFilePath` or `currFocusDirPath` after a delete (its `currFocus = 'root'` only changes a local), and `LocalStorageFS.findNodeByPath` skips path segments that do not exist, so a dead path means its nearest existing ancestor. `CodeEditor.tsx` keeps the deleted file's object as `currFile`.
-  - **Temporary gate:** `bombadil/debugger/filesActions.ts`: while a deleted file is selected (`fileDeleted` in `filesWatch.ts`) it never clicks Delete or Compile, never writes into the editor and never creates the same path again, until it opens another file or reloads; while a deleted folder is selected (`folderDeleted`) it never clicks Create or Delete until it selects another folder, opens a file or reloads; it never double-clicks Delete. The model expects the rest (the recreated file highlighted, `openFileShown` not checked in `fileDeleted`). Removing the typing or the same-path gate makes no property fail, as the model expects the edit lost. `bombadil/debugger/shellCommands.ts` (`isGated`): in a deleted working folder only `pwd` and `cd root` are entered (or the page is reloaded), and after `rm` of the open file the pane's gates above apply (`fileDeleted`), with `touch` and `mkdir` never making its path again; with the working-folder gate removed, `treeStored` fails in a live `debugger-shell` run (the `touch` above). Remove the gates when fixing B14, make a delete (and `rm` of the open file, the `shellRan` event) clear the selection in `filesWatch.ts`, let `shellRun.ts` follow the fixed page in a dead working folder, and check `openFileShown` after a delete.
+  - **Fix:** #245 made `LocalStorageFS.findNodeByPath` match exact paths only, reset selection to `root` on Delete and `rm` of the open file, guarded double-clicks on Delete, and returned errors in a deleted console working folder. Temporary gates and `fileDeleted`/`folderDeleted` model states were removed in `filesWatch.ts`, `filesActions.ts`, `filesExtractor.ts`, `shellCommands.ts`, `shellActions.ts`, and `shellRun.ts`.
 
 - **B15. A folder cannot be deleted while a file is open.**
   - **Found by:** `2c.1` probes on `/debugger`.
@@ -109,11 +101,9 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `FileManager.tsx` deletes `currFocusFilePath || currFocusDirPath`, so an open file always wins.
   - **Temporary gate:** none. The model expects it: `filesWatch.ts` deletes the open file whatever folder was selected since. When fixing B15, make `confirmed` in a delete dialog delete what the page then deletes (the last thing clicked, or what the dialog names).
 
-- **B16. Create before anything is selected stores the item with a broken path.**
+- **B16. [Fixed in #245] Create before anything is selected stores the item with a broken path.**
   - **Found by:** `2c.1` probes on `/debugger`; with the gate removed, `treeStored` fails in a live `debugger-files` run (`root/Data: expected path "root/Data", got "/Data"`).
-  - **Repro:** load `/debugger`, and before clicking any folder or file click Create new file, type `a.c` and Create. It is stored in `root` with path `/a.c` and parentPath `''`; it opens and saves, but Delete does nothing to it, ever. Create new folder is refused instead, with a false `Folder already exists.`
-  - **Root cause:** `currFocusDirPath` starts as `''`; `getDirFromPath('')` returns the root, and `handleCreate` builds the path from the empty string; `LocalStorageFS.addDir` rejects an empty parentPath, which `handleCreate` reports as a duplicate.
-  - **Temporary gate:** `bombadil/debugger/filesActions.ts` never opens a create dialog before a folder or file is selected (`nothing`). Remove that gate when fixing B16.
+  - **Fix:** #245 initialised `currFocusDirPath` to `'root'`. Temporary gate removed in `filesWatch.ts`, `filesActions.ts`, and `shellActions.ts`.
 
 - **B17. Some names break the tree.**
   - **Found by:** `2c.1` probes on `/debugger`; with `a/b` allowed, `treeStored` fails in a live `debugger-files` run (`root/work/a/b: expected a name, not empty and without "/", got "a/b"`).
@@ -137,11 +127,9 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `INITIAL_LOCAL_STORAGE_FS` in `IFileSystem.ts` gives it parentPath `2521_Tut02` instead of `root/2521_Tut02`.
   - **Temporary gate:** none. `bombadil/specs/debugger-files.ts` writes its own small tree first (`filesPrograms.ts`) and checks nothing before.
 
-- **B20. When storage is full, work is lost without a word.**
+- **B20. [Fixed in #246] When storage is full, work is lost without a word.**
   - **Found by:** `2c.1` probes on `/debugger`.
-  - **Repro:** fill `localStorage`, then create files and edit: the page carries on, but only warns in the browser's console, and after a reload the unsaved work is gone. Pasting a text too long to fit over a whole file also loses the copy saved before: the file is stored empty (Ace saves the removal, which fits, then fails to save the insertion).
-  - **Root cause:** `LocalStorageFS.saveChanges` catches the quota error and only calls `console.warn`.
-  - **Temporary gate:** none. The model expects it: `filesExtractor.ts` follows the last tree stored while full, and `filesSurviveReload` expects it after a reload. When fixing B20, check that the page tells the person and keep that check.
+  - **Fix:** #246 added a warning alert in `FileManager` while the last `localStorage` save failed, and deferred `CodeEditor` saves in a microtask so oversized pastes keep the previous saved copy. `filesStorage.ts` no longer allows an emptied intermediate save, and `saveWarningShown` in `filesProperties.ts` checks the alert appears on failed saves and clears once a save succeeds.
 
 - **B21. A file named `.` or `..` can be created but never compiles.** (Minor.)
   - **Found by:** the `2c.1` review, in a live run that only creates `..`, writes a valid program into it and clicks Compile.
@@ -149,11 +137,9 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `FileManager.tsx` accepts any name that is not blank, and the name is passed to clang as it is.
   - **Temporary gate:** `openValidFile` in `bombadil/debugger/filesExtractor.ts` expects no session from such a file (`FOLDER_NAMES`); the tree and storage checks still cover it. When fixing B21, refuse the names in the create dialog, add them to `isForbiddenName` in `filesNames.ts` and remove that gate.
 
-- **B22. `rm` deletes a file that was not named.** (Work is lost, as serious as B14.)
+- **B22. [Fixed in #245] `rm` deletes a file that was not named.** (Work is lost, as serious as B14.)
   - **Found by:** `2c.2` probes on `/debugger`; with the gate removed, `treeStored` and `consoleShown` fail at once in a live `debugger-shell` run (`rm nope/main` removed `root/main` and printed nothing; `rm ../counter.c` removed `counter.c` from the working folder).
-  - **Repro:** at the prompt in `root`, `rm nope/top.c` deletes `root/top.c`; in `root/work`, `rm ../hello.c` deletes `root/work/hello.c` instead of `root/hello.c`; `rm top.c/x` deletes `top.c`. All silent, with no undo. `cd` looks paths up the same way before checking them strictly, so it only gets the message wrong: `cd nope/top.c` and `cd ../top.c` in `root` say `Not a directory`, and `cd ../lists` in `root/work` says `No such file or directory` although `lists` is there.
-  - **Root cause:** `consolePathStore.removeFile` looks the path up with `LocalStorageFS.getFileFromPath`, whose `findNodeByPath` skips segments that do not exist (as in B14), so `..`, a missing folder or a part below a file are ignored.
-  - **Temporary gate:** `bombadil/debugger/shellCommands.ts` (`isGated`): `rm` paths only through folders that exist, with no empty, `.` or `..` part, and no `cd` to a missing path that leads the page to a file. `shellRun.ts` finds exactly the path named, and `..` inside a path only as an item called that. When fixing B22, remove the gate and, if `..` starts to work inside paths, make `shellRun.ts` follow it.
+  - **Fix:** #245 made `LocalStorageFS.findNodeByPath` exact (no skipped segments) and fixed `rm` on missing paths to print `rm: <name>: No such file exists`. Removed the `throughFolders` and `misnamedByCd` gates in `shellCommands.ts` (empty path segments remain gated with B26).
 
 - **B23. Commands are recognised by their first letters, and a missing or oddly spaced name is taken literally.**
   - **Found by:** `2c.2` probes on `/debugger`; with the gate removed, a live `debugger-shell` run fails at once: `mkdir` alone (`consoleShown`: expected `mkdir: missing operand`, and `treeStored`: a folder called `mkdir`), `touch  a` (`treeStored`: a file with an empty name) and `rmdir x` (`consoleShown`: `rm: rmdir x: is not a file` shown).
@@ -161,11 +147,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `Console.tsx` tests `command.startsWith('ls')` (and `mkdir`, `cd`, `touch`, `rm`) and takes the argument as `command.replace('mkdir ', '')`, so the verb need not be a whole word and a line without the space keeps the verb as its argument; `listFiles` takes no argument.
   - **Temporary gate:** `bombadil/debugger/shellCommands.ts` (`isGated`): none of these is entered; `ls` only alone. `shellRun.ts` takes verbs as whole words, ignores spaces around arguments and lists `ls PATH`. Remove the gate when fixing B23.
 
-- **B24. `mkdir a/b` says it cannot, then creates `a/b`.**
-  - **Found by:** `2c.2` probes on `/debugger`; with the gate removed (here and in `isForbiddenName`, B17), `treeStored` and `treeShown` fail at once in a live `debugger-shell` run (`root/a/b: expected a name, not empty and without "/", got "a/b"`).
-  - **Repro:** at the prompt, `mkdir a/b` prints `mkdir: cannot create directory a/b` and creates a folder called `a/b` all the same, which breaks the tree as in B17 and cannot be removed. Neither mkdir message (`cannot create directory`, `failed to create a new directory, directory exists`) ends its line, so the next prompt runs on in the same line (`...directory existsstructs.sh/root % pwd`).
-  - **Root cause:** `consolePathStore.createNewDir` does not return after the `/` message, and neither message ends with `\n`.
-  - **Temporary gate:** `bombadil/debugger/shellCommands.ts` (`isGated`): no `/` in a `mkdir` name (also refused by `isForbiddenName`). The missing newline is not gated: `shellRun.ts` prints both messages without one, as the page does. When fixing B24, remove the gate and end both messages with `\n` in `shellRun.ts` and its tests.
+- **B24. `mkdir` error messages lack a trailing newline (folder creation on `mkdir a/b` fixed in #245).**
+  - **Found by:** `2c.2` probes on `/debugger`.
+  - **Repro:** neither `mkdir` error message (`mkdir: cannot create directory ...`, `failed to create a new directory, directory exists`) ends its line, so the next prompt runs on in the same line (`...directory existsstructs.sh/root % pwd`). (#245 added the missing `return`, so `mkdir a/b` no longer creates `a/b`.)
+  - **Root cause:** `consolePathStore.createNewDir` omits `\n` on both error messages.
+  - **Temporary gate:** `bombadil/debugger/shellCommands.ts` (`isGated`): no `/` in a `mkdir` name (also refused by `isForbiddenName`). The missing newline is not gated: `shellRun.ts` prints both messages without one, as the page does. When fixing the rest of B24, end both messages with `\n` in `shellRun.ts` and its tests.
 
 - **B25. The file pane is one command behind the console.**
   - **Found by:** `2c.2` probes on `/debugger`.
@@ -181,8 +167,8 @@ and remove any temporary action-generator workaround recorded below.
 
 - **B27. The console's messages and argument handling are inconsistent.** (Minor.)
   - **Found by:** `2c.2` probes on `/debugger`.
-  - **Repro:** an unknown command (`foo`, `cat hello.c`) says nothing at all, not `command not found`; `rm` of a missing file says `rm: nope.c: is not a file` (its `No such file exists` message can never show); `touch a b` makes two files, `mkdir a b` one folder called `a b`.
-  - **Root cause:** `Console.tsx` ignores unknown commands; `removeFile` finds the nearest folder for a missing path (B22); `createNewFile` splits its argument at spaces and `createNewDir` does not.
+  - **Repro:** an unknown command (`foo`, `cat hello.c`) says nothing at all, not `command not found`; `touch a b` makes two files, `mkdir a b` one folder called `a b`. (#245 fixed `rm` of a missing file to print `No such file exists`.)
+  - **Root cause:** `Console.tsx` ignores unknown commands; `createNewFile` splits its argument at spaces and `createNewDir` does not.
   - **Temporary gate:** none. `shellRun.ts` expects it. When fixing B27, change `shellRun.ts` and its tests to the new messages.
 
 - **B28. A command after a leading space does nothing.** (Minor.)
