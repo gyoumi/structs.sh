@@ -4,7 +4,7 @@ import { VISUALISER_CASES, type VisualiserOperation, type VisualiserTopic } from
  * The runs of the binary search tree and linked list pages that visualiser-motion.spec.ts reads part of the way
  * through their steps: every one of visualiser-cases.ts' runs of theirs, longer sessions of several operations on one
  * page, in both themes, since an operation starts from whatever the last one left behind, and runs on a phone, where
- * a new node needs the stage to zoom out first.
+ * the stage has to zoom to fit what is drawn.
  */
 
 export interface MotionCase {

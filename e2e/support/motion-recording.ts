@@ -102,6 +102,7 @@ const stateOf = async (visualiser: DetailedVisualiserPage) => {
 const start = async (visualiser: DetailedVisualiserPage, { command, args }: VisualiserOperation, context: string): Promise<string> => {
   const before = await stateOf(visualiser);
   await visualiser.run(command, ...args);
+  expect(await visualiser.operationError(command), `${context}: the operation should run, with no error under its boxes`).toBe('');
   let readout = '';
   await expect
     .poll(
@@ -134,7 +135,6 @@ export const playMotion = async (page: Page, c: MotionCase, context: string): Pr
     const at = `${context}, operation ${index + 1} of ${c.operations.length}`;
     const steps = Number(/ of (\d+)$/.exec(await start(visualiser, operation, at))?.[1] ?? 0);
     const samples = await readPlaces(page, steps ? placesFor(steps) : [], at);
-    expect(await visualiser.operationError(operation.command), `${at}: the operation should run, with no error under its boxes`).toBe('');
     runs.push({ steps, narration: await visualiser.narration(), samples });
   }
   return runs;

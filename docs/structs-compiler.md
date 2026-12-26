@@ -1877,8 +1877,8 @@ shape's place, outline, colours and opacity, and the stage's pan and zoom. It co
 each operation too, and what an operation that plays nothing leaves on the page.
 
 - **Cases:** the pages' 90 runs in `visualiser-cases.ts`, 8 sessions of 3 to 9 operations on one page, each in both
-  themes, since an operation starts from whatever the last one left behind, and 6 runs on a phone: 5 that add a node,
-  which needs the stage to zoom out first, and a delete on a long list.
+  themes, since an operation starts from whatever the last one left behind, and 6 runs on a phone, where the stage is zoomed
+  to fit what is drawn. A tree zooms out before a new node appears, and a list after.
 - **Tolerances:** labels and the stage may be 1 px off, since they are placed by measuring text. A label may be 2.5 px
   off in height: one drawn as the page opens may be measured before its font has loaded, and keeps that place until it
   moves. Everything else may be off by its rounding, and a colour by 3 in 255.

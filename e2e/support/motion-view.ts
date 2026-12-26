@@ -18,7 +18,7 @@ export function readMotion(svg: SVGSVGElement): MotionView {
   const view: MotionView = {};
   const taken = new Map<string, number>();
   const round = (value: number, places: number) => Number(value.toFixed(places));
-  const numbers = (text: string) => (text.match(/-?\d*\.?\d+(?:e-?\d+)?/gi) ?? []).map((n) => round(Number(n), 1));
+  const aNumber = /[+-]?\d*\.?\d+(?:e[+-]?\d+)?/gi;
   /** The shape and the groups it is in, out to the drawing itself. */
   const outwards = (shape: Element) => {
     const chain: Element[] = [];
@@ -37,9 +37,9 @@ export function readMotion(svg: SVGSVGElement): MotionView {
   };
   const unpainted = (el: Element) => !/^(image|use)$/.test(el.tagName) && paint(el, 'fill') === 'none' && paint(el, 'stroke') === 'none';
   /** An attribute written as commands and numbers, such as a path's `d`: the commands as one string, and each number. */
-  const spell = (look: ShapeLook, name: string, text: string) => {
-    look[name] = (text.match(/[a-df-z]+/gi) ?? []).join(' ');
-    numbers(text).forEach((value, i) => (look[`${name}${i}`] = value));
+  const spell = (look: ShapeLook, name: string, text: string, places: number) => {
+    look[name] = (text.replace(aNumber, ' ').match(/[a-z]+/gi) ?? []).join(' ');
+    (text.match(aNumber) ?? []).forEach((value, i) => (look[`${name}${i}`] = round(Number(value), places)));
   };
   const shapes = Array.from(svg.querySelectorAll('circle, ellipse, line, path, polygon, polyline, rect, image, use, text')).filter((shape) => !shape.closest('defs') && !unpainted(shape));
   shapes.forEach((shape, index) => {
@@ -52,22 +52,24 @@ export function readMotion(svg: SVGSVGElement): MotionView {
     taken.set(base, count);
     if (opacity <= 0) return;
     const look: ShapeLook = { opacity, fill: paint(shape, 'fill'), stroke: paint(shape, 'stroke') };
-    for (const name of ['cx', 'cy', 'r', 'rx', 'ry', 'x1', 'y1', 'x2', 'y2', 'x', 'y', 'width', 'height', 'font-size', 'stroke-width']) {
+    for (const name of ['cx', 'cy', 'r', 'rx', 'ry', 'x1', 'y1', 'x2', 'y2', 'x', 'y', 'width', 'height']) {
       if (shape.hasAttribute(name)) look[name] = round(Number(shape.getAttribute(name)), 1);
     }
-    for (const name of ['fill-opacity', 'stroke-opacity']) {
-      if (shape.hasAttribute(name)) look[name] = round(Number(shape.getAttribute(name)), 2);
-    }
+    const style = getComputedStyle(shape);
+    look['stroke-width'] = round(parseFloat(style.strokeWidth), 1);
+    if (kind === 'text') look['font-size'] = round(parseFloat(style.fontSize), 1);
+    if (Number(style.fillOpacity) < 1) look['fill-opacity'] = round(Number(style.fillOpacity), 2);
+    if (Number(style.strokeOpacity) < 1) look['stroke-opacity'] = round(Number(style.strokeOpacity), 2);
     for (const name of ['d', 'points']) {
-      if (shape.hasAttribute(name)) spell(look, name, shape.getAttribute(name) ?? '');
+      if (shape.hasAttribute(name)) spell(look, name, shape.getAttribute(name) ?? '', 1);
     }
     const moved = outwards(shape).flatMap((el) => (el === svg ? [] : (el.getAttribute('transform') ?? [])));
-    if (moved.length) spell(look, 'transform', moved.join(' '));
+    if (moved.length) spell(look, 'transform', moved.join(' '), 2);
     const marker = /url\("?#([^")]+)"?\)/.exec(shape.getAttribute('marker-end') ?? '');
     const arrowhead = marker ? document.getElementById(marker[1]) : null;
     if (arrowhead) {
       look.arrowhead = paint(arrowhead, 'fill');
-      look.arrowheadOpacity = round(Number(arrowhead.getAttribute('opacity') ?? 1), 2);
+      look.arrowheadOpacity = round(Number(getComputedStyle(arrowhead).opacity), 2);
     }
     view[count === 1 ? base : `${base} ${count}`] = look;
   });
@@ -76,8 +78,8 @@ export function readMotion(svg: SVGSVGElement): MotionView {
   return view;
 }
 
-/** The least opacity that is read as shown, and so how far one may be off its recording. */
-const OPACITY_ROUNDING = 0.011;
+/** How far a number read to two decimal places, such as an opacity, may be off its recording. */
+const FINE_ROUNDING = 0.011;
 
 /**
  * How far a number may be off its recording. Labels and the camera are placed by measuring text, which differs a
@@ -85,13 +87,13 @@ const OPACITY_ROUNDING = 0.011;
  * its font has loaded, and keeps that place until it moves. The rest is computed, so it may only be off by its rounding.
  */
 const toleranceOf = (shape: string, name: string): number => {
-  if (/opacity$/i.test(name) || name === 'scale') return OPACITY_ROUNDING;
+  if (/opacity$/i.test(name) || /^(scale|transform\d+)$/.test(name)) return FINE_ROUNDING;
   if (shape.includes("'s text") && name === 'y') return 2.5;
   return shape === 'camera' || (shape.includes("'s text") && name === 'x') ? 1.1 : 0.11;
 };
 
 /** Whether a shape is so faint that rounding decides if it is read as shown. */
-const barelyShown = (look: ShapeLook): boolean => Number(look.opacity) <= OPACITY_ROUNDING;
+const barelyShown = (look: ShapeLook): boolean => Number(look.opacity) <= FINE_ROUNDING;
 
 /** Whether two colours are the same to within a shade no one would see. */
 const sameColour = (was: string, is: string): boolean => {
