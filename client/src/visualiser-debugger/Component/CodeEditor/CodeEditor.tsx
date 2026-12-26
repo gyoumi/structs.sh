@@ -24,13 +24,10 @@ const CodeEditor: React.FC = () => {
 
   useEffect(() => {
     // Update currFile based on currFocusFilePath
-    const file = fileSystem.getFileFromPath(currFocusFilePath) as IFileFileNode;
-    if (file === undefined) {
-      return;
-    }
-    setOnboardingCurrFile(file.name);
+    const file = fileSystem.getFileFromPath(currFocusFilePath);
     setCurrFile(file);
     setCode(file?.data || '');
+    if (file) setOnboardingCurrFile(file.name);
   }, [currFocusFilePath, fileSystem, setOnboardingCurrFile]);
 
   const markers: IMarker[] = [
@@ -48,7 +45,9 @@ const CodeEditor: React.FC = () => {
   const handleSetCode = (newCode: string) => {
     if (currFile && currFile.data !== newCode) {
       currFile.data = newCode;
-      fileSystem.saveChanges();
+      // Pasting over a selection arrives as two changes, a removal and an insertion. Save after both: if the new
+      // text doesn't fit in storage, the copy saved before must not have been replaced by an emptied file.
+      queueMicrotask(() => fileSystem.saveChanges());
       setCode(newCode);
     }
   };
@@ -56,6 +55,7 @@ const CodeEditor: React.FC = () => {
   return (
     <AceEditor
       value={code}
+      readOnly={!currFile}
       onChange={handleSetCode}
       mode="c_cpp"
       theme={darkMode ? 'tomorrow_night' : 'tomorrow'}

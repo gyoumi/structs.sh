@@ -12,6 +12,7 @@ __pycache__/
 .mypy_cache/
 *.tsbuildinfo
 .wrangler/
+.cache/
 
 # Secrets. Commit a .env.example instead.
 .env

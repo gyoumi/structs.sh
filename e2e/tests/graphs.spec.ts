@@ -46,7 +46,7 @@ test.describe('Graph editor', () => {
     await graph.rewind();
     await graph.next('while (');
     await graph.checkFrame('delete 5: highlight 5 with all edges still present', vertices, cycle, [5]);
-    await graph.next('GraphRemoveEdge');
+    await graph.next('GraphRemoveEdge(g, v, firstNeighbour(g, v))');
     await graph.checkFrame('delete 5: all three incident edges fade in one step', vertices, remaining, [5]);
     await graph.next('AdjMapRemove');
     await graph.checkFrame('delete 5: vertex disappears before relayout', survivors, remaining);
@@ -173,7 +173,7 @@ test.describe('Graph editor', () => {
     await graph.shell.transport.setSpeed(2);
     await page.setViewportSize({ width: 1024, height: 768 });
     await graph.expectCode('while (');
-    await graph.next('GraphRemoveEdge');
+    await graph.next('GraphRemoveEdge(g, v, firstNeighbour(g, v))');
     await graph.checkFrame('resize and speed change preserve step order', vertices, remaining, [5]);
     await graph.checkShared(survivors, remaining);
     const frames = await watchGraphMotion(page, async () => {
@@ -212,9 +212,19 @@ test.describe('Graph editor', () => {
     await graph.finish();
     const before = await graph.drawing();
     await graph.checkCircle('sparse three-digit labels and edge', [123, 456], ['123-456']);
-    await graph.run('insert', Number.MAX_SAFE_INTEGER + 1);
-    await graph.expectRejected('Vertex labels must be non-negative safe integers.', Number.MAX_SAFE_INTEGER + 1);
-    expect(await graph.drawing(), 'unsafe integer must not create a rounded label').toEqual(before);
+    const unsafe = Number.MAX_SAFE_INTEGER + 1;
+    for (const [command, ...args] of [
+      ['insert', unsafe],
+      ['delete', unsafe],
+      ['addEdge', unsafe, 123],
+      ['addEdge', 123, unsafe],
+      ['deleteEdge', unsafe, 456],
+      ['deleteEdge', 456, unsafe],
+    ] as const) {
+      await graph.run(command, ...args);
+      await graph.expectRejected('Vertex labels must be non-negative safe integers.', ...args);
+      expect(await graph.drawing(), `${command}(${args}): reject unsafe labels without changing the graph`).toEqual(before);
+    }
   });
 
   test('phone keypad edits the second endpoint, Enter runs and Fit shows all 20 labels', async ({ page }) => {
