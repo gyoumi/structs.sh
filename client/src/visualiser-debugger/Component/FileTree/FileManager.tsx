@@ -1,4 +1,5 @@
 import React, { useState, useReducer } from 'react';
+import Alert from '@mui/material/Alert';
 import Tooltip from '@mui/material/Tooltip';
 import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
@@ -13,6 +14,7 @@ import AddIcon from '@mui/icons-material/Add';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
 import { handleWorkspaceOpen } from '@/visualiser-debugger/Store/onboardingStore';
 import { useUserFsStateStore } from '@/visualiser-debugger/Store/userFsStateStore';
+import { useSaveStatusStore } from '@/visualiser-debugger/Store/saveStatusStore';
 import Folder from './Folder';
 import './css/WorkspaceSelector.css';
 import { IFileDirNode, IFileFileNode, IFileType } from './FS/IFileSystem';
@@ -23,6 +25,7 @@ const WorkspaceSelector = () => {
   const { fileSystem, currFocusDirPath, currFocusFilePath, resetRootPaths } =
     useUserFsStateStore.getState();
   const currFocus = currFocusFilePath || currFocusDirPath;
+  const saveStatus = useSaveStatusStore((state) => state.status);
   const [dialog, setDialog] = useState<DialogKind>('closed');
   const [createType, setCreateType] = useState<IFileType>('File');
   const [newItemName, setNewItemName] = useState('');
@@ -145,6 +148,11 @@ const WorkspaceSelector = () => {
           </Tooltip>
         </Box>
       </Box>
+      {saveStatus === 'failed' && (
+        <Alert severity="warning">
+          Couldn’t save your files to this browser. Copy your code somewhere safe before you leave.
+        </Alert>
+      )}
       <div
         className="rootDirectory"
         onClick={handleWorkspaceOpen}
