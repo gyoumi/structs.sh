@@ -1666,9 +1666,11 @@ scale (2), and one motion speed (400 ms).
   | An arrow is new | Hidden path is plotted synchronously at `[p0 + Δfrom, p1 + Δfrom, p2 + Δto, p3 + Δto]` (where `Δ = spotBefore - spotNow`, or `{ x: 0, y: 0 }` for a new endpoint), fades in, and if either endpoint moved animates to `after.curve` | `showArrow`, `moveArrow` |
   | An arrow is gone | Fades out | `hideArrow` |
   | An arrow's curve changed (different target, moved endpoint, or straight ↔ joining ↔ circle) | Morphs smoothly from the old cubic to the new cubic | `moveArrow` |
-  | A node gains its first pointing variable | One marker triangle (`createPointerArrow()`) placed under `(node.x, node.y + 26)` fades in | `showMarker` |
+  | A variable moves to a node with no marker | The marker slides from the node the variable was on, solid all the way. If other variables still point at that node, it keeps its marker, and a second one, solid from the start, slides from there | `moveMarker` |
+  | A node's last variable moves to a node that has a marker, and no other takes its place | Its marker slides onto that one, solid all the way, and is removed by the next `show` or `finish` | `moveMarker` |
+  | A node with no marker gains only variables that weren't drawn before | One marker triangle (`createPointerArrow()`) placed under `(node.x, node.y + 26)` fades in | `showMarker` |
   | A pointed-at node moved | Its marker triangle moves with it, at the node's own ease-out pace | `moveMarker` |
-  | A node loses its last pointing variable | Its marker triangle fades out and is removed on `finish` | `hideMarker` |
+  | A node loses its last pointing variable, and none of the ones it had is drawn any more | Its marker triangle fades out and is removed by the next `show` or `finish` | `hideMarker` |
   | A variable name is new / moved / gone | Matched by variable name; fades in, moves to its new spot, or fades out (400 ms) | `showName`, `moveName`, `hideName` |
   | Nothing changed | Nothing plays | |
 

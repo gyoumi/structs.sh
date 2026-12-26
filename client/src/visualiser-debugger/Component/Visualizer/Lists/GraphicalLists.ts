@@ -1,23 +1,19 @@
-import type { Element, G, Text } from '@svgdotjs/svg.js';
+import type { Element, Text } from '@svgdotjs/svg.js';
 import GraphicalLinkedListNode, {
   type ListNodeDrawing,
 } from '@/visualiser-src/linked-list-visualiser/data-structure/GraphicalLinkedListNode';
-import {
-  createPointerArrow,
-  createPointerLabel,
-} from '@/visualiser-src/linked-list-visualiser/data-structure/pointerMarkers';
+import { createPointerLabel } from '@/visualiser-src/linked-list-visualiser/data-structure/pointerMarkers';
 import { listNodeFontSize } from '@/visualiser-src/linked-list-visualiser/util/util';
 import VisualiserController from '@/visualiser-src/controller/VisualiserController';
 import type { DrawnLists } from './drawLists';
+import { GraphicalMarkers } from './GraphicalMarkers';
 import type { Curve, Spot } from './listArrows';
-import ListAnimationProducer, { markerTranslate } from './ListAnimationProducer';
+import ListAnimationProducer from './ListAnimationProducer';
 import { listNameSpots, type NameSpot } from './listNameSpots';
 
 type DrawnArrow = { to: string; curve: Curve };
 
 type GraphicalNode = { drawing: ListNodeDrawing; label: string; arrow: DrawnArrow | null };
-
-type GraphicalMarker = { group: G; spot: Spot };
 
 type GraphicalName = { text: Text; spot: NameSpot };
 
@@ -49,7 +45,7 @@ export class GraphicalLists {
 
   private readonly nodes = new Map<string, GraphicalNode>();
 
-  private readonly markers = new Map<string, GraphicalMarker>();
+  private readonly markers = new GraphicalMarkers();
 
   private readonly names = new Map<string, GraphicalName>();
 
@@ -81,7 +77,6 @@ export class GraphicalLists {
   public redraw(): void {
     this.finish();
     this.nodes.forEach(({ drawing }) => shapesOf(drawing).forEach((shape) => shape.remove()));
-    this.markers.forEach(({ group }) => group.remove());
     this.names.forEach(({ text }) => text.remove());
     this.nodes.clear();
     this.markers.clear();
@@ -179,31 +174,12 @@ export class GraphicalLists {
   }
 
   private placeMarkers(producer: ListAnimationProducer): void {
-    const pointedKeys = new Set(
-      this.lists.names.filter(({ names }) => names.length > 0).map(({ key }) => key)
-    );
-    this.markers.forEach(({ group }, key) => {
-      if (pointedKeys.has(key)) return;
-      producer.hideMarker(group);
-      this.leaving.push(group);
-      this.markers.delete(key);
+    const pointed = this.lists.names.flatMap(({ key, names }) => {
+      const drawing = this.nodes.get(key)?.drawing;
+      if (drawing === undefined || names.length === 0) return [];
+      return [{ key, spot: { x: drawing.x, y: drawing.y }, names }];
     });
-
-    pointedKeys.forEach((key) => {
-      const node = this.nodes.get(key);
-      if (node === undefined) return;
-      const spot: Spot = { x: node.drawing.x, y: node.drawing.y };
-      const drawn = this.markers.get(key);
-      if (drawn === undefined) {
-        const group = createPointerArrow();
-        group.transform(markerTranslate(spot));
-        producer.showMarker(group);
-        this.markers.set(key, { group, spot });
-      } else if (!isSameSpot(drawn.spot, spot)) {
-        producer.moveMarker(drawn.group, spot);
-        drawn.spot = spot;
-      }
-    });
+    this.leaving.push(...this.markers.place(producer, pointed));
   }
 
   private placeNames(producer: ListAnimationProducer): void {
