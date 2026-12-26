@@ -239,9 +239,9 @@ in this order and labelled as the page's narration names them:
 | `preorder_traversal` | Pre-order | |
 | `postorder_traversal` | Post-order | |
 
-- Their code is the page's code today, line for line
-  (`e2e/fixtures/visualiser-code/binary-search-trees.json`), including a typo and
-  a leftover comment ([special cases](#special-cases-on-the-bst-page) 4 and 5).
+- Their code is the hand-written page's code, line for line
+  (`e2e/fixtures/visualiser-code/binary-search-trees.json`), but for a typo and
+  a leftover comment that [step 6b](#the-special-case-on-the-bst-page) took out.
 - The helpers they call, `create_new_node` and `tree_join`, aren't shown.
   `tree_join` makes the smallest node of the right subtree the new root, as the
   page does.
@@ -418,8 +418,8 @@ out the motions from each step and the one before.
 of 7 nodes takes 8 steps on the page, where C stops on 23 lines. The rules below
 give the page's steps. None of them names an operation. A trial of them drew the same
 trees as the page in 60 of its 63 recordings, and the other 3 are the duplicate
-inserts. The page's few exceptions are kept apart, as
-[special cases](#special-cases-on-the-bst-page).
+inserts. The page's one exception is kept apart, as a
+[special case](#the-special-case-on-the-bst-page).
 
 **What it reads:**
 
@@ -509,29 +509,33 @@ Step 4 runs users' C, so it has to lift these or detect them. Working out the
 tree's struct for C with no annotations moves there too, as the first step that
 needs it.
 
-#### Special cases on the BST page
+#### The special case on the BST page
 
-The compiled page has to look exactly like today's, so the BST page doesn't use
-`treeSteps` directly. It uses `bstSteps` in
+The BST page doesn't use `treeSteps` directly. It uses `bstSteps` in
 `client/src/visualiser-src/binary-search-tree-visualiser/c/bstSteps.ts`, which
-takes the same three arguments, calls `treeSteps`, and changes what the page does
-differently. `treeSteps` itself has no special cases, so step 4 and other trees
-don't pick these up.
+takes the same three arguments, calls `treeSteps`, and changes one step.
+`treeSteps` itself has no special cases, so step 4 and other trees don't pick it up.
 
-These are all of them:
+| When | What the page shows | What C gives | Handled in |
+|---|---|---|---|
+| `delete` finds the node | The step is on `} else {` | With no child or one, the line that picks the case, such as `new_root = NULL;`. With two, the last check, `} else if (node->right == NULL) {`. C doesn't stop on `} else {` as it enters that branch | `findOnElse` in `bstSteps.ts` |
 
-| # | When | What the page shows | What C gives | Handled in |
-|---|---|---|---|---|
-| 1 | `delete` finds the node | The step is on `} else {` | With no child or one, the line that picks the case, such as `new_root = NULL;`. With two, the last check, `} else if (node->right == NULL) {`. C doesn't stop on `} else {` as it enters that branch | `findOnElse` in `bstSteps.ts` |
-| 2 | `insert` finds the value already there | The red step stays on the line that walked to the node, or on no line at the root (`line: null`) | `else if (value > node->value)`, the comparison that failed | `insertDuplicate` in `bstSteps.ts` |
-| 3 | The same insert ends | The plain tree twice, both on `return node;` | Once | `insertDuplicate` in `bstSteps.ts` |
-| 4 | `delete`'s code | A leftover comment from a 2025 event, `// DOD{...}` (#762), which moves every later line down by one | Nothing: it's a comment | Kept in `bst.c` |
-| 5 | `rotate_right`'s code | A typo, `struce node *node` | It doesn't compile | Kept in `bst.c`, with `#define struce struct` above the operations. The code panel doesn't show that line |
+It's kept because C's own line changes with the node's children, while `} else {`
+always says the same thing: neither comparison held, so this is the node.
 
 `bstSteps.test.ts` checks every step of the page's 63 recordings with no
-differences allowed, and that 1 to 3 change only those deletes and inserts.
-`bst.test.ts` checks the code. To drop a case later, delete its function or line
-here and in the code, then re-record the page.
+differences allowed, and that this changes only the deletes that find their value.
+`bst.test.ts` checks the code.
+
+**Dropped in step 6b.** The compiled page first had to look exactly like the
+hand-written one, which took four more:
+
+| What the page showed | What it shows now |
+|---|---|
+| `insert` of a value already there: the red step stayed on the line that walked to the node, or on no line at the root | `else if (value > node->value)`, the comparison that failed |
+| The same insert ended on the plain tree twice | Once |
+| A leftover comment from a 2025 event in `delete`'s code, `// DOD{...}` (#762) | No comment, so every later line is one higher up |
+| A typo in `rotate_right`'s code, `struce node *node` | `struct node *node` |
 
 ### 7. Playing the steps (step 2b)
 
@@ -546,7 +550,7 @@ export default class BSTStepAnimationProducer extends BSTInsertAnimationProducer
   /** `tree.root` is the tree as drawn. It holds the new tree once `play` returns. */
   constructor(tree: BSTRoot);
   /** Adds one operation's steps to the timeline. Can be called again for the next one. */
-  play(steps: BstStep[]): void;
+  play(steps: TreeStep[]): void;
 }
 ```
 
@@ -590,8 +594,7 @@ How they combine:
    nothing has to move), then plays the rest, if there is any, as a second phase.
 4. An empty tree has nothing to fade, so its step is only the change of line.
 5. A step's line is highlighted along with the motions of its first phase, if it
-   isn't already. It only gets a phase of its own when the step has no motions. A step
-   with `line: null` leaves the highlight alone.
+   isn't already. It only gets a phase of its own when the step has no motions.
 
 **Beside the drawing**, as an insert has today:
 
@@ -601,11 +604,11 @@ How they combine:
   it has no parent. Other steps leave them as they were. Finding that step means
   looking ahead to the one that creates the node.
 
-**Checked against today's page.** The test plays today's `GraphicalBST` and this
+**Checked against the hand-written page.** Until step 6b, a test played the hand-written `GraphicalBST` and this
 producer side by side in jsdom, for the page's 63 recordings and for random trees,
 runs of several operations, and `insertAll`. At moments all through each
-animation, everything visible has to be the same: every circle, label, edge and
-arrowhead, with its place, colour and opacity. So do the step times, the duration,
+animation, everything visible had to be the same: every circle, label, edge and
+arrowhead, with its place, colour and opacity. So did the step times, the duration,
 the highlighted line, the stage's bounds, and an insert's count.
 
 ### 8. The BST page on `bst.c` (step 3)
@@ -634,7 +637,7 @@ export type BstProgram = {
   /** The operation's C, as the code panel shows it. */
   code(operation: BstOperation): string;
   /** Runs `operation` on the tree that inserting `values` in order builds. */
-  run(operation: BstOperation, values: number[], ...args: number[]): BstStep[];
+  run(operation: BstOperation, values: number[], ...args: number[]): TreeStep[];
 };
 
 /** Opens bst.c the first time it's called. Throws if the browser can't, and the next call tries again. */
@@ -681,11 +684,11 @@ nothing and leaves the tree alone.
 rotation snippets. The traversals and their snippets stay, because the AVL tree uses
 them. `BSTInsertAnimationProducer` stays without `renderInsertCode`.
 
-**The page as it was, for the tests.** The hand-written BST moves to
-`client/src/test/handWrittenBst/` unchanged, and only tests use it. It's what "exactly
-like today's page" is checked against: 2b's side-by-side tests play it against the
-producer, and step 3's play it against the new `GraphicalBST`. Delete it once the page
-is meant to look different, for example when a special case is dropped.
+**The page as it was, for the tests.** The hand-written BST moved to
+`client/src/test/handWrittenBst/` unchanged, and only tests used it. It was what "exactly
+like today's page" was checked against: 2b's side-by-side tests played it against the
+producer, and step 3's played it against the new `GraphicalBST`. Step 6b deleted it, since the
+page is now meant to look different.
 
 ### 9. No stop on a branch's closing brace (step 4a)
 
@@ -1316,14 +1319,16 @@ starts at the first node and moves on by one node at a time.
 
 #### Special cases on the linked list page
 
-`linkedListSteps` in `client/src/visualiser-src/linked-list-visualiser/c/linkedListSteps.ts` takes the
-same arguments, calls `listSteps`, and makes the page's exceptions:
+There are none: the page plays `listSteps`' steps as they are. Until step 6b, it made two exceptions to
+look exactly like the hand-written page:
 
-| # | When | What the page shows | What the rules give | Handled in |
-|---|---|---|---|---|
-| 1 | `delete` of index 0 | The node `curr` starts on stays plain, though it's the one deleted. At any other index it turns blue | It turns blue (rule 2) | `deleteFirst` |
-| 2 | `search` of an empty list | Nothing plays | One step, the empty list on `return` | `searchEmpty` |
-| 3 | `append`'s code | No semicolon after `curr->next = new_tail` | It doesn't compile | Added in `linked_list.c`; shown from 5d (section 14) |
+| What the page showed | What it shows now |
+|---|---|
+| `delete` of index 0: the node being deleted stayed plain, though at any other index it turns blue | It turns blue (rule 2) |
+| `search` of an empty list: nothing played | One step, the empty list on `return` |
+
+The hand-written page's code for `append` had no semicolon after `curr->next = new_tail`. `linked_list.c` has it, and
+the page shows it from 5d (section 14).
 
 #### Playing the steps
 
@@ -1362,26 +1367,25 @@ repeat. Each step is compared with the one before it, and all its changes play t
 Laying the list out shows even when every node is already in place, because it centres every label again.
 A label drawn before the web font loads sits 0.85 px off until something centres it. So `append`, `search`
 and an `insert` at the end leave the nodes alone, as today's page does. (Found by comparing the two pages in
-a browser in step 5d. jsdom's text never changes size, so the side-by-side tests now change it once the list is drawn.)
+a browser in step 5d. jsdom's text never changes size, so the side-by-side tests changed it once the list was drawn.)
 
 One difference is left. The hand-written `prepend`, and `insert` at 0, laid out the one node they added to an empty
 list, and `append` didn't, though all three draw the same. The steps can't tell them apart, so none does now. It only
 shows if the web font arrives while that first node is being added: its label then stays 0.85 px off until the list
 is next laid out.
 
-**Checked against today's page**, as in section 7: `listSteps` with `linkedListSteps` against every
+**Checked against the hand-written page**, as in section 7: `listSteps` with the page's special cases against every
 step of the page's 27 recordings, then both producers side by side in jsdom at moments all through
 each animation, for those recordings, for random lists (repeated values too), and for several
 operations in a row on one list. Every circle, label, arrow and pointer, with its place, colour and
-opacity, has to be the same, and so do the step count and times, the highlighted line, and the part
-of the drawing each step works on (`focus`).
+opacity, had to be the same, and so did the step count and times, the highlighted line, and the part
+of the drawing each step works on (`focus`). Since step 6b, the recordings alone are the check.
 
 ### 16. The linked list page on `linked_list.c` (step 5d)
 
 `GraphicalLinkedList` runs `linked_list.c` for its five operations, and plays them with
 `LinkedListStepAnimationProducer`, as section 8 did for BST. What a user sees doesn't change, apart
-from the semicolon `append`'s last line gains
-([special case 3](#special-cases-on-the-linked-list-page)).
+from the semicolon `append`'s last line gains.
 
 **What needs the C and what doesn't.** Loading, New, Clear, sharing and switching theme only draw the
 list, so they work as before. Structs CRUMBS runs its own operations, `runOperations`, on the same
@@ -1428,10 +1432,10 @@ search producers, `util/codeSnippets.ts`, and the methods only those used: `rend
 `movePointerToNextAndHighlight`, `initialisePointerAndHighlight`, `resetPointersAndColor`, and
 `LinkedListAnimationProducer`'s own `resetListAndColor`. CRUMBS still uses the rest.
 
-**The page as it was, for the tests.** The hand-written list moves to
-`client/src/test/handWrittenList/` unchanged, and only tests use it, as `handWrittenBst` is for BST.
-Step 5c's side-by-side tests play it against the producer, and 5d's against the new
-`GraphicalLinkedList`. Delete it once the page is meant to look different.
+**The page as it was, for the tests.** The hand-written list moved to
+`client/src/test/handWrittenList/` unchanged, and only tests used it, as `handWrittenBst` was for BST.
+Step 5c's side-by-side tests played it against the producer, and 5d's against the new
+`GraphicalLinkedList`. Step 6b deleted it.
 
 **Drawn elements and motions.** None are new: they are the ones in section 15.
 
@@ -1850,9 +1854,9 @@ stepping forward from step 0, without storing whole drawings for up to 100,000 s
 
 ### 19. Recordings of the pages' motion (step 6a)
 
-`client/src/test/handWrittenBst/` and `handWrittenList/` are the two pages as they were before they ran C.
-Only tests use them, as the reference for "exactly like today's page". Deleting them leaves the browser
-tests as that reference, so the browser tests have to notice what the side-by-side tests do.
+`client/src/test/handWrittenBst/` and `handWrittenList/` were the two pages as they were before they ran C.
+Only tests used them, as the reference for "exactly like today's page". Deleting them in step 6b leaves the browser
+tests as that reference, so the browser tests had to notice what the side-by-side tests did.
 
 **They didn't.** Measured on 26 December 2026 by breaking the pages on purpose and running the 293 browser tests
 that touch them. The recordings of section 13's kind for these pages (`e2e/fixtures/visualiser-steps/`) read each
@@ -1915,7 +1919,7 @@ layers) comes from existing shared parts:
 | **1a** | `instrumenter/` memory-read hooks | Call `structs.read(address)` before each `load` and `memory.copy` in the program's own functions, and pass it on from `run.ts` ([details](#5-instrumenter-extensions-instrumenter)). `cargo test` for the import, Vitest running real C for which addresses are reported and when |
 | **1b** | `//@structs` annotation parser & `structs.visual` custom section | The instrumenter takes the C source too, reads its `//@structs` annotations, and embeds the `structs.visual` JSON in the `.wasm` ([details](#5-instrumenter-extensions-instrumenter)). `cargo test` for the section and each error, Vitest compiling annotated C in the browser's pipeline |
 | **1c** | `bst.c`, compiled by Vite, and the session that runs it | Write `bst.c` with all 7 BST operations, compile it through a `?session` import, run operations on one live tree with `openSession`, and record `step.reads` ([details](#4-persistent-wasm-session-for-interactive-operations-step-1c)). Vitest running the real `bst.c` |
-| **2a** | `treeSteps`: from an operation's run to the steps the page shows | A pure function from `OperationRun` to `TreeStep[]` ([details](#6-from-a-run-to-the-steps-the-page-shows-step-2a)). `bstSteps` adds the page's [special cases](#special-cases-on-the-bst-page). Vitest runs the real `bst.c` and compares every step with the page's 63 recordings |
+| **2a** | `treeSteps`: from an operation's run to the steps the page shows | A pure function from `OperationRun` to `TreeStep[]` ([details](#6-from-a-run-to-the-steps-the-page-shows-step-2a)). `bstSteps` adds the page's [special cases](#the-special-case-on-the-bst-page). Vitest runs the real `bst.c` and compares every step with the page's 63 recordings |
 | **2b** | `BSTStepAnimationProducer`: play the steps | Turns `bstSteps`' steps into the page's own animations, with existing motions only ([details](#7-playing-the-steps-step-2b)). Vitest plays it beside today's page and compares the drawing all through each animation. A side-by-side video |
 | **3** | The BST page on `bst.c` | `GraphicalBST` runs `bst.c` and plays its steps, in place of the hand-written operations ([details](#8-the-bst-page-on-bstc-step-3)). Vitest plays it beside the hand-written BST, and every existing unit and Playwright test passes unweakened. A video of the page beside the AVL tree at the same speed and theme |
 | **4a** | No stop on a branch's closing brace | The debugger no longer stops on `} else {` as it leaves the branch above ([details](#9-no-stop-on-a-branchs-closing-brace-step-4a)). Vitest stepping through every kind of branch and loop, and the GDB comparison of `e2e/programs/bst.c` comes off the known failures |
@@ -1964,4 +1968,4 @@ and so does "Edit algorithm" on the visualiser pages.
 | Step | Scope | Deliverable |
 |---|---|---|
 | **6a** | Record the pages' motion | Browser tests that notice what the side-by-side tests do ([details](#19-recordings-of-the-pages-motion-step-6a)) |
-| **6b** | Delete the hand-written BST and linked list | Only `bst.c` and `linked_list.c` are left. The special cases [on the BST page](#special-cases-on-the-bst-page) and [on the linked list page](#special-cases-on-the-linked-list-page) are kept or dropped one by one first |
+| **6b** | Delete the hand-written BST and linked list | Only `bst.c` and `linked_list.c` are left. Of the special cases, [one on the BST page](#the-special-case-on-the-bst-page) is kept, and the rest there and [on the linked list page](#special-cases-on-the-linked-list-page) are dropped. The pages' recordings are made again where that changes them |

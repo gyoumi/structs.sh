@@ -7,7 +7,7 @@ import { codeRecording } from '../support/visualiser-code';
  * The code panel and its narration line, for every operation in each topic's menu. What each shows is
  * compared with e2e/fixtures/visualiser-code/<topic>.json, recorded from today's build by a script that ran
  * every operation and stepped through it (the file's `about` says how). Checked against the C snippets in
- * the client's codeSnippets.ts files, typos included (`struce node`, `a[j-1]))`).
+ * the client's codeSnippets.ts files, typos included (`a[j-1]))`).
  * Runs play at 5× to keep the suite quick; the lines marked are the same at 1×, where they were recorded.
  */
 
