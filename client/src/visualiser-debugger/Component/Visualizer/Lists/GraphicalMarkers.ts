@@ -25,46 +25,48 @@ export class GraphicalMarkers {
   /** The node each variable drawn pointed at, by name. */
   private nodeOf = new Map<string, string>();
 
-  /** Plays from the markers drawn to one under each of `pointed`. Returns those to remove after. */
+  /**
+   * Plays from the markers drawn to one under each of `pointed`, a marker sliding with every variable
+   * that moves. Returns those to remove after.
+   */
   public place(producer: ListAnimationProducer, pointed: readonly PointedNode[]): Element[] {
     const before = this.markers;
     const nodeBefore = this.nodeOf;
     const stillPointedAt = new Set(pointed.map(({ key }) => key));
     const freed = new Map([...before].filter(([key]) => !stillPointedAt.has(key)));
+    const leaving: Element[] = [];
     this.markers = new Map();
     this.nodeOf = new Map(pointed.flatMap(({ key, names }) => names.map((name) => [name, key])));
 
     pointed.forEach(({ key, spot, names }) => {
       const own = before.get(key);
-      if (own !== undefined) {
-        slide(producer, own, spot);
-        this.markers.set(key, { group: own.group, spot });
-        return;
-      }
-      const cameFrom = names.flatMap((name) => nodeBefore.get(name) ?? []);
-      const from = cameFrom.find((node) => freed.has(node)) ?? cameFrom[0];
-      const start = from === undefined ? undefined : before.get(from);
-      if (from === undefined || start === undefined) {
+      const cameFrom = new Set(names.flatMap((name) => nodeBefore.get(name) ?? []));
+      cameFrom.delete(key);
+      const arriving = [...cameFrom].flatMap((from): GraphicalMarker[] => {
+        const start = before.get(from);
+        if (start === undefined) return [];
+        // The node it came from keeps its own marker while a variable points at it.
+        const group = freed.get(from)?.group ?? markerAt(start.spot).opacity(1);
+        freed.delete(from);
+        return [{ group, spot: start.spot }];
+      });
+      if (own === undefined && arriving.length === 0) {
         const group = markerAt(spot);
         producer.showMarker(group);
         this.markers.set(key, { group, spot });
         return;
       }
-      // The node it came from keeps its own marker while another variable points at it.
-      const group = freed.get(from)?.group ?? markerAt(start.spot).opacity(1);
-      freed.delete(from);
-      slide(producer, { group, spot: start.spot }, spot);
-      this.markers.set(key, { group, spot });
+      const [kept, ...extra] = own === undefined ? arriving : [own, ...arriving];
+      [kept, ...extra].forEach((marker) => slide(producer, marker, spot));
+      this.markers.set(key, { group: kept.group, spot });
+      leaving.push(...extra.map(({ group }) => group));
     });
 
-    freed.forEach((marker, key) => {
-      const joined = pointed.find(({ names }) =>
-        names.some((name) => nodeBefore.get(name) === key)
-      );
-      if (joined === undefined) producer.hideMarker(marker.group);
-      else slide(producer, marker, joined.spot);
+    freed.forEach(({ group }) => {
+      producer.hideMarker(group);
+      leaving.push(group);
     });
-    return [...freed.values()].map(({ group }) => group);
+    return leaving;
   }
 
   public clear(): void {

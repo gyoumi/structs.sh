@@ -11,9 +11,7 @@ import type { Curve, Spot } from './listArrows';
 import ListAnimationProducer from './ListAnimationProducer';
 import { listNameSpots, type NameSpot } from './listNameSpots';
 
-type DrawnArrow = { to: string; curve: Curve };
-
-type GraphicalNode = { drawing: ListNodeDrawing; label: string; arrow: DrawnArrow | null };
+type GraphicalNode = { drawing: ListNodeDrawing; label: string; arrow: Curve | null };
 
 type GraphicalName = { text: Text; spot: NameSpot };
 
@@ -156,7 +154,7 @@ export class GraphicalLists {
         if (!isSameCurve(startCurve, after.curve)) {
           producer.moveArrow(node.drawing.pointerTarget, after.curve);
         }
-        node.arrow = { to: after.to, curve: after.curve };
+        node.arrow = after.curve;
         return;
       }
 
@@ -166,10 +164,10 @@ export class GraphicalLists {
         return;
       }
 
-      if (before !== null && !isSameCurve(before.curve, after.curve)) {
+      if (before !== null && !isSameCurve(before, after.curve)) {
         producer.moveArrow(node.drawing.pointerTarget, after.curve);
       }
-      node.arrow = { to: after.to, curve: after.curve };
+      node.arrow = after.curve;
     });
   }
 

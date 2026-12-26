@@ -1666,8 +1666,7 @@ scale (2), and one motion speed (400 ms).
   | An arrow is new | Hidden path is plotted synchronously at `[p0 + Δfrom, p1 + Δfrom, p2 + Δto, p3 + Δto]` (where `Δ = spotBefore - spotNow`, or `{ x: 0, y: 0 }` for a new endpoint), fades in, and if either endpoint moved animates to `after.curve` | `showArrow`, `moveArrow` |
   | An arrow is gone | Fades out | `hideArrow` |
   | An arrow's curve changed (different target, moved endpoint, or straight ↔ joining ↔ circle) | Morphs smoothly from the old cubic to the new cubic | `moveArrow` |
-  | A variable moves to a node with no marker | The marker slides from the node the variable was on, solid all the way. If other variables still point at that node, it keeps its marker, and a second one, solid from the start, slides from there | `moveMarker` |
-  | A node's last variable moves to a node that has a marker, and no other takes its place | Its marker slides onto that one, solid all the way, and is removed by the next `show` or `finish` | `moveMarker` |
+  | A variable moves to another node | A marker slides with it from the node it was on, solid all the way: one for each node that variables came from. A node keeps its own marker while any variable points at it, so the marker that slides away from it, or onto it, is a second one. Extra markers on a node are removed by the next `show` or `finish` | `moveMarker` |
   | A node with no marker gains only variables that weren't drawn before | One marker triangle (`createPointerArrow()`) placed under `(node.x, node.y + 26)` fades in | `showMarker` |
   | A pointed-at node moved | Its marker triangle moves with it, at the node's own ease-out pace | `moveMarker` |
   | A node loses its last pointing variable, and none of the ones it had is drawn any more | Its marker triangle fades out and is removed by the next `show` or `finish` | `hideMarker` |
@@ -1762,6 +1761,7 @@ stepping forward from step 0, without storing whole drawings for up to 100,000 s
     updates `trees` immediately and draws provisional `drawLists(states[currentIndex].programState, annotation, undefined)`
     so the step's nodes, arrows, and names always match the displayed step and new annotation (never an earlier
     step or old role), then updates to history-aligned places as soon as a chunk reaches `nextIndex > currentIndex`.
+    A layer that then looks the same stays the same object, so motion it's playing isn't cut short.
     `resetTimeline()` also clears `history`. On step 0 (`states.length === 0`), `pushStep(state, userAnnotation)`
     syncs the machine's annotation through `transition(..., { type: 'annotationChanged', annotation, total: 0 })`.
   - `globalStateStore` forwards annotation changes (`updateUserAnnotation`, `updateStackAnnotation`,

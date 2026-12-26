@@ -2,12 +2,17 @@
 import '@/test/setup';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TypeDeclaration } from '@/Services/debugger/wasm/debugSection';
-import { drawLists, type DrawnLists } from '../Component/Visualizer/Lists/drawLists';
-import { madeState, NODE_ANNOTATION } from '../Component/Visualizer/Lists/__tests__/listsTestKit';
+import { drawLists } from '../Component/Visualizer/Lists/drawLists';
+import {
+  madeState,
+  NODE_ANNOTATION,
+  showNodes,
+} from '../Component/Visualizer/Lists/__tests__/listsTestKit';
 import { DataStructureType, type UserAnnotation } from '../Types/annotationType';
 import type { ProgramState } from '../Types/programState';
 import { useFrontendStateStore } from './frontendStateStore';
 import { useGlobalStore } from './globalStateStore';
+import { placesTimeline, replayLists } from './__tests__/timelineTestKit';
 
 // frontendStateStore + globalStateStore integration (docs/structs-compiler.md,
 // section 18): referentially stable getCurrentStep().frontendState, exact
@@ -48,14 +53,6 @@ const nextFrame = () =>
   new Promise<void>((resolve) => {
     requestAnimationFrame(() => resolve());
   });
-
-const replayLists = (states: ProgramState[], annotation: UserAnnotation) => {
-  const out: (DrawnLists | undefined)[] = [];
-  states.forEach((state, i) => {
-    out.push(drawLists(state, annotation, i === 0 ? undefined : out[i - 1]));
-  });
-  return out;
-};
 
 /** Builds a timeline where previous node spots affect later steps (joins, splits, cycles, empty). */
 const buildTimeline = (count: number): ProgramState[] =>
@@ -248,25 +245,34 @@ describe('globalStateStore annotation wiring without Controls mounted', () => {
 });
 
 describe('chunked recomputation across >300 steps', () => {
-  it('completes asynchronously across 450 steps and matches sequential replay at step 400', async () => {
-    const states = buildTimeline(450);
+  it('completes asynchronously across 450 steps and matches sequential replay at step 401', async () => {
+    const states = placesTimeline(450);
     const expected = replayLists(states, NODE_ANNOTATION);
 
     states.forEach((s) => useFrontendStateStore.getState().pushStep(s, EMPTY_ANN));
-    useFrontendStateStore.getState().jumpToState(400);
+    useFrontendStateStore.getState().jumpToState(401);
     expect(
       useFrontendStateStore.getState().getCurrentStep().frontendState?.lists,
-      'precondition: before list annotation is set, step 400 has no lists'
+      'precondition: before list annotation is set, step 401 has no lists'
     ).toBeUndefined();
 
     useGlobalStore.getState().updateTypeAnnotation(NODE_ANNOTATION.typeAnnotation['struct node']);
+
+    const provisional = showNodes(drawLists(states[401], NODE_ANNOTATION, undefined));
+    expect(
+      {
+        shown: showNodes(useFrontendStateStore.getState().getCurrentStep().frontendState?.lists),
+        differs: provisional !== showNodes(expected[401]),
+      },
+      'precondition: right after the annotation change, step 401 (past the first chunk) shows its provisional lists, which put 401 on top where a sequential replay keeps 2 -> 3, so only a later chunk can correct it'
+    ).toEqual({ shown: provisional, differs: true });
 
     await expect
       .poll(() => useFrontendStateStore.getState().getCurrentStep().frontendState?.lists, {
         interval: 5,
         timeout: 5000,
       })
-      .toEqual(expected[400]);
+      .toEqual(expected[401]);
   });
 
   it('rejects stale chunks if resetTimeline() intervenes mid-recomputation', async () => {
@@ -334,32 +340,34 @@ describe('chunked recomputation across >300 steps', () => {
   });
 
   it('draws the jumped-to step provisionally when jumping past nextIndex mid-recomputation', async () => {
-    const states = Array.from({ length: 450 }, (_, i) => stateWithTwoValueFields(i, 1000 + i));
+    const states = placesTimeline(450);
     const expected = replayLists(states, NODE_ANNOTATION);
     states.forEach((s) => useFrontendStateStore.getState().pushStep(s, EMPTY_ANN));
     useFrontendStateStore.getState().jumpToState(10);
 
-    // First synchronous chunk covers <= 256 steps, so step 400 is still past nextIndex.
+    // First synchronous chunk covers <= 256 steps, so step 401 is still past nextIndex.
     useGlobalStore.getState().updateTypeAnnotation(NODE_ANNOTATION.typeAnnotation['struct node']);
     expect(
       useFrontendStateStore.getState().recompute.status,
       'precondition: 450 steps remain recomputing after the first 256-step synchronous chunk'
     ).toBe('recomputing');
 
-    useFrontendStateStore.getState().jumpToState(400);
+    useFrontendStateStore.getState().jumpToState(401);
+    const provisional = showNodes(drawLists(states[401], NODE_ANNOTATION, undefined));
     expect(
-      useFrontendStateStore
-        .getState()
-        .getCurrentStep()
-        .frontendState?.lists?.nodes.map((n) => n.label),
-      'jumping to step 400 while recomputing past step 256: immediately shows step 400’s provisional list ("400"), never step 10’s ("10")'
-    ).toEqual(['400']);
+      showNodes(useFrontendStateStore.getState().getCurrentStep().frontendState?.lists),
+      'jumping to step 401 while recomputing past step 256: immediately shows step 401’s provisional lists (401 alone on top, as if it were the first step), never step 10’s'
+    ).toBe(provisional);
+    expect(
+      showNodes(expected[401]),
+      'precondition: a sequential replay keeps 2 -> 3 on top at step 401, unlike the provisional drawing, so only a later chunk can correct it'
+    ).not.toBe(provisional);
 
     await expect
       .poll(() => useFrontendStateStore.getState().getCurrentStep().frontendState?.lists, {
         interval: 5,
         timeout: 5000,
       })
-      .toEqual(expected[400]);
+      .toEqual(expected[401]);
   });
 });

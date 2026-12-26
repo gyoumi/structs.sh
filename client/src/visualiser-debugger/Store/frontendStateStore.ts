@@ -41,6 +41,18 @@ const INITIAL_STEP: TimelineEntry = {
 const CHUNK_MAX_STEPS = 256;
 const CHUNK_MAX_MS = 8;
 
+/**
+ * The provisional drawing of a step with its lists put where the recompute has them. A layer that
+ * looks the same stays the same object: drawing it again would end the motion it's playing.
+ */
+const withListsOf = (
+  provisional: FrontendState | undefined,
+  recomputed: FrontendState | undefined
+): FrontendState | undefined =>
+  JSON.stringify(provisional?.lists) === JSON.stringify(recomputed?.lists)
+    ? provisional
+    : { ...provisional, lists: recomputed?.lists };
+
 type ScheduledHandle = { cancel: () => void };
 
 const scheduleNext = (fn: () => void): ScheduledHandle => {
@@ -117,7 +129,10 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
     if (crossedCurrent) {
       set({
         recompute: nextRecompute,
-        currentFrontendState: buildFrontendState(state.currentIndex, state.states, annotation),
+        currentFrontendState: withListsOf(
+          state.currentFrontendState,
+          buildFrontendState(state.currentIndex, state.states, annotation)
+        ),
       });
     } else {
       set({ recompute: nextRecompute });

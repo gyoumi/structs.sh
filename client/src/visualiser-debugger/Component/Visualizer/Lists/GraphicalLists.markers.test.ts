@@ -11,6 +11,21 @@ import {
 } from '@/visualiser-src/common/canvasTarget';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import type { DrawnLists } from './drawLists';
+import {
+  badFrames,
+  describeSeen,
+  FRAME_MS,
+  isAt,
+  isOnSegment,
+  isStrictlyBetween,
+  markersOn,
+  type Seen,
+  seenAll,
+  solidAt,
+  someFrame,
+  type Spot,
+  visible,
+} from './__tests__/markersTestKit';
 import { GraphicalLists } from './GraphicalLists';
 
 // GraphicalLists' pointer markers while variables move (docs/structs-compiler.md,
@@ -31,58 +46,8 @@ const stageHtml = (t: CanvasTarget) =>
 
 const onStage = <T>(target: CanvasTarget, fn: () => T): T => withCanvasTarget(target, fn);
 
-const FRAME_MS = 1000 / 60;
 /** Far more frames than one 400 ms motion needs at any controller speed the page uses. */
 const FRAMES = 150;
-
-type Seen = { x: number; y: number; opacity: number };
-
-type Spot = { x: number; y: number };
-
-const round = (n: number, places = 1) => Math.round(n * 10 ** places) / 10 ** places;
-
-const opacityOf = (el: Element | null): number => {
-  if (el === null || el.tagName.toLowerCase() === 'svg') return 1;
-  const own = el.getAttribute('opacity');
-  return (own === null || own === '' ? 1 : Number(own)) * opacityOf(el.parentElement);
-};
-
-const translateOf = (el: Element) => {
-  const transform = el.getAttribute('transform') ?? '';
-  const matrix = /matrix\(([^)]+)\)/.exec(transform);
-  if (matrix) {
-    const parts = matrix[1].split(/[\s,]+/).map(Number);
-    return { dx: parts[4] ?? 0, dy: parts[5] ?? 0 };
-  }
-  const translate = /translate\(\s*([^,\s)]+)(?:[\s,]+([^)]+))?\)/.exec(transform);
-  if (translate) return { dx: Number(translate[1]), dy: Number(translate[2] ?? 0) };
-  return { dx: 0, dy: 0 };
-};
-
-const bySpot = (a: Seen, b: Seen) => a.x - b.x || a.y - b.y || a.opacity - b.opacity;
-
-/** Every pointer marker on the stage, hidden ones too, as the node spot it sits under. */
-const markersOn = (target: CanvasTarget): Seen[] =>
-  [...document.querySelector(target.canvas)!.querySelectorAll('g[data-pointer-marker="true"]')]
-    .map((g) => {
-      const { dx, dy } = translateOf(g);
-      return { x: round(dx + 25), y: round(dy - 26), opacity: round(opacityOf(g), 3) };
-    })
-    .sort(bySpot);
-
-const visible = (seen: Seen[]) => seen.filter(({ opacity }) => opacity > 0.001);
-const describeSeen = (seen: Seen[]) =>
-  seen.length === 0 ? 'none' : seen.map((m) => `(${m.x},${m.y}) opacity ${m.opacity}`).join(', ');
-const isAt = (m: Seen, spot: Spot) => m.x === spot.x && m.y === spot.y;
-
-/** Strictly between `from` and `to` on the line joining them (either axis may be still). */
-const isStrictlyBetween = (m: Seen, from: Spot, to: Spot) => {
-  const inside = (v: number, a: number, b: number) =>
-    a === b ? v === a : v > Math.min(a, b) && v < Math.max(a, b);
-  return inside(m.x, from.x, to.x) && inside(m.y, from.y, to.y);
-};
-const isOnSegment = (m: Seen, from: Spot, to: Spot) =>
-  isAt(m, from) || isAt(m, to) || isStrictlyBetween(m, from, to);
 
 const A: Spot = { x: 100, y: 25 };
 const B: Spot = { x: 202, y: 25 };
@@ -98,6 +63,38 @@ const twoNodes = (names: DrawnLists['names'], first: Spot = A, second: Spot = C)
   arrows: [],
   names,
 });
+
+/** Three unlinked nodes: 0x1 at A, 0x2 at A_LOW (called B below) and 0x3 at C. */
+const threeNodes = (names: DrawnLists['names']): DrawnLists => ({
+  nodes: [node('0x1', '1', A), node('0x2', '2', A_LOW), node('0x3', '3', C)],
+  arrows: [],
+  names,
+});
+
+/** p leaves head on A and q leaves tail on B (A_LOW); both move to C, which had no marker. */
+const TWO_MOVE: [DrawnLists, DrawnLists] = [
+  threeNodes([
+    { key: '0x1', names: ['head', 'p'] },
+    { key: '0x2', names: ['tail', 'q'] },
+  ]),
+  threeNodes([
+    { key: '0x1', names: ['head'] },
+    { key: '0x2', names: ['tail'] },
+    { key: '0x3', names: ['p', 'q'] },
+  ]),
+];
+
+/** curr leaves head on A for C, which already has tail. */
+const ONTO_KEPT: [DrawnLists, DrawnLists] = [
+  twoNodes([
+    { key: '0x1', names: ['head', 'curr'] },
+    { key: '0x2', names: ['tail'] },
+  ]),
+  twoNodes([
+    { key: '0x1', names: ['head'] },
+    { key: '0x2', names: ['tail', 'curr'] },
+  ]),
+];
 
 type Played = { frames: Seen[][]; finished: Seen[]; redrawn: Seen[]; fresh: Seen[] };
 
@@ -133,17 +130,6 @@ const play = (before: DrawnLists, after: DrawnLists): Played => {
   });
   return played;
 };
-
-/** Each frame that `ok` rejects, with what was drawn then. */
-const badFrames = (frames: Seen[][], ok: (shown: Seen[]) => boolean) =>
-  frames.flatMap((seen, i) =>
-    ok(visible(seen))
-      ? []
-      : [`frame ${i + 1} (${round((i + 1) * FRAME_MS, 0)} ms): ${describeSeen(visible(seen))}`]
-  );
-
-const someFrame = (frames: Seen[][], ok: (m: Seen) => boolean) =>
-  frames.some((seen) => visible(seen).some(ok));
 
 beforeEach(() => {
   document.body.innerHTML = stageHtml(MAIN) + stageHtml(FRESH);
@@ -316,13 +302,73 @@ describe('GraphicalLists: markers slide with their variables (section 18)', () =
     ]);
     const { frames, finished } = play(before, after);
     const context = 'head on A (100,25) and curr on C (304,25) swap nodes';
-    const solidAt = (shown: Seen[], spot: Spot) =>
-      shown.some((m) => isAt(m, spot) && m.opacity === 1);
 
     expect(
       badFrames(frames, (shown) => solidAt(shown, A) && solidAt(shown, C)),
       `${context}: every frame shows a marker at opacity 1 under A and under C`
     ).toEqual([]);
+    expect(
+      finished,
+      `${context}: after finish(), exactly two marker elements, under A and C, opacity 1`
+    ).toEqual([
+      { ...A, opacity: 1 },
+      { ...C, opacity: 1 },
+    ]);
+  });
+});
+
+describe('GraphicalLists: a marker slides with every variable that moves (section 18)', () => {
+  it('slides one marker from each node p and q came from when both move to C', () => {
+    const { frames, finished } = play(...TWO_MOVE);
+    const context =
+      'p leaves head on A (100,25) and q leaves tail on B (100,207); both move to C (304,25), which had no marker';
+    const onTheWay = (m: Seen) => isOnSegment(m, A, C) || isOnSegment(m, A_LOW, C);
+
+    expect(
+      badFrames(
+        frames,
+        (shown) =>
+          solidAt(shown, A) &&
+          solidAt(shown, A_LOW) &&
+          shown.every((m) => m.opacity === 1 && onTheWay(m))
+      ),
+      `${context}: every frame shows A’s and B’s markers still at opacity 1, and any other at opacity 1 on the way from A or B to C`
+    ).toEqual([]);
+    expect(
+      {
+        fromA: someFrame(frames, (m) => m.opacity === 1 && isStrictlyBetween(m, A, C)),
+        fromB: someFrame(frames, (m) => m.opacity === 1 && isStrictlyBetween(m, A_LOW, C)),
+      },
+      `${context}: a solid marker slides from each node a variable came from, so some frame shows one strictly between A and C and some frame one strictly between B and C; frames seen: ${seenAll(frames)}`
+    ).toEqual({ fromA: true, fromB: true });
+    expect(
+      finished,
+      `${context}: after finish(), exactly three marker elements, under A, B and C, opacity 1`
+    ).toEqual([
+      { ...A, opacity: 1 },
+      { ...A_LOW, opacity: 1 },
+      { ...C, opacity: 1 },
+    ]);
+  });
+
+  it('keeps A’s and C’s markers and slides a third from A to C when curr joins tail on C', () => {
+    const { frames, finished } = play(...ONTO_KEPT);
+    const context = 'head and curr on A (100,25), tail on C (304,25); curr moves to C';
+
+    expect(
+      badFrames(
+        frames,
+        (shown) =>
+          solidAt(shown, A) &&
+          solidAt(shown, C) &&
+          shown.every((m) => m.opacity === 1 && isOnSegment(m, A, C))
+      ),
+      `${context}: every frame shows A’s and C’s markers still at opacity 1, and any other at opacity 1 on the way from A to C`
+    ).toEqual([]);
+    expect(
+      someFrame(frames, (m) => m.opacity === 1 && isStrictlyBetween(m, A, C)),
+      `${context}: a third, solid marker slides with curr, so some frame shows one strictly between A and C; frames seen: ${seenAll(frames)}`
+    ).toBe(true);
     expect(
       finished,
       `${context}: after finish(), exactly two marker elements, under A and C, opacity 1`
@@ -382,6 +428,8 @@ describe('GraphicalLists: redraw() after marker motions matches a fresh drawing'
         { key: '0x2', names: ['head'] },
       ]),
     ],
+    ['p and q both move to C', ...TWO_MOVE],
+    ['curr joins tail on C', ...ONTO_KEPT],
   ];
 
   it('draws the same markers after finish() and after redraw() as a fresh GraphicalLists', () => {
