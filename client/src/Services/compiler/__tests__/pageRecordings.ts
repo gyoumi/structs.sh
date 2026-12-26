@@ -36,7 +36,7 @@ export const FUNCTIONS: Record<string, string> = {
   postorderTraversal: 'postorder_traversal',
 };
 
-type RecordedStep = { line: number | null; drawing: { nodes: string; edges: string } };
+type RecordedStep = { line: number; drawing: { nodes: string; edges: string } };
 
 export type Recording = {
   name: string;

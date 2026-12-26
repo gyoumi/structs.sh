@@ -14,7 +14,12 @@ import {
 } from '@/Services/compiler/__tests__/listStepsTestKit';
 import { writtenStage } from '@/test/listNotation';
 import { listDrawingOf, loadedList, onList } from '@/test/listStage';
-import { LIST_CLASSES, randomListCases, randomListSequences } from '@/test/listStepCases';
+import {
+  LIST_CLASSES,
+  listClassOf,
+  randomListCases,
+  randomListSequences,
+} from '@/test/listStepCases';
 import {
   freshStages,
   pausedController,
@@ -127,7 +132,7 @@ const CASES = randomListCases(20261227, 8);
 
 describe('one operation', () => {
   it('is tried on every kind of list it handles differently, with repeated values', () => {
-    const covered = new Set(CASES.map(({ op: random, wanted }) => `${random.command}: ${wanted}`));
+    const covered = new Set(CASES.map(({ data, op: random }) => listClassOf(data, random)));
     expect(
       Object.entries(LIST_CLASSES)
         .flatMap(([command, kinds]) => kinds.map((kind) => `${command}: ${kind}`))

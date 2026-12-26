@@ -239,9 +239,10 @@ in this order and labelled as the page's narration names them:
 | `preorder_traversal` | Pre-order | |
 | `postorder_traversal` | Post-order | |
 
-- Their code is the hand-written page's code, line for line
-  (`e2e/fixtures/visualiser-code/binary-search-trees.json`), but for a typo and
-  a leftover comment that [step 6b](#the-special-case-on-the-bst-page) took out.
+- Their code is what the page shows, line for line
+  (`e2e/fixtures/visualiser-code/binary-search-trees.json`). It's the hand-written
+  page's code, less a typo and a leftover comment that
+  [step 6b](#the-special-case-on-the-bst-page) took out.
 - The helpers they call, `create_new_node` and `tree_join`, aren't shown.
   `tree_join` makes the smallest node of the right subtree the new root, as the
   page does.
@@ -416,9 +417,8 @@ out the motions from each step and the one before.
 
 **Why not show every line C runs?** Inserting 15 into a full tree
 of 7 nodes takes 8 steps on the page, where C stops on 23 lines. The rules below
-give the page's steps. None of them names an operation. A trial of them drew the same
-trees as the page in 60 of its 63 recordings, and the other 3 are the duplicate
-inserts. The page's one exception is kept apart, as a
+give the page's steps. None of them names an operation. They draw the
+same trees as the page in all 63 of its recordings. One line it highlights differently is kept apart, as a
 [special case](#the-special-case-on-the-bst-page).
 
 **What it reads:**
@@ -1379,7 +1379,9 @@ step of the page's 27 recordings, then both producers side by side in jsdom at m
 each animation, for those recordings, for random lists (repeated values too), and for several
 operations in a row on one list. Every circle, label, arrow and pointer, with its place, colour and
 opacity, had to be the same, and so did the step count and times, the highlighted line, and the part
-of the drawing each step works on (`focus`). Since step 6b, the recordings alone are the check.
+of the drawing each step works on (`focus`). Since step 6b, the recordings check the
+steps and motions. `GraphicalLinkedList.test.ts` checks that the page ends each operation like one just opened on the
+same values, and `GraphicalLinkedList.font.test.ts` the labels when the font loads late.
 
 ### 16. The linked list page on `linked_list.c` (step 5d)
 
@@ -1919,7 +1921,7 @@ layers) comes from existing shared parts:
 | **1a** | `instrumenter/` memory-read hooks | Call `structs.read(address)` before each `load` and `memory.copy` in the program's own functions, and pass it on from `run.ts` ([details](#5-instrumenter-extensions-instrumenter)). `cargo test` for the import, Vitest running real C for which addresses are reported and when |
 | **1b** | `//@structs` annotation parser & `structs.visual` custom section | The instrumenter takes the C source too, reads its `//@structs` annotations, and embeds the `structs.visual` JSON in the `.wasm` ([details](#5-instrumenter-extensions-instrumenter)). `cargo test` for the section and each error, Vitest compiling annotated C in the browser's pipeline |
 | **1c** | `bst.c`, compiled by Vite, and the session that runs it | Write `bst.c` with all 7 BST operations, compile it through a `?session` import, run operations on one live tree with `openSession`, and record `step.reads` ([details](#4-persistent-wasm-session-for-interactive-operations-step-1c)). Vitest running the real `bst.c` |
-| **2a** | `treeSteps`: from an operation's run to the steps the page shows | A pure function from `OperationRun` to `TreeStep[]` ([details](#6-from-a-run-to-the-steps-the-page-shows-step-2a)). `bstSteps` adds the page's [special cases](#the-special-case-on-the-bst-page). Vitest runs the real `bst.c` and compares every step with the page's 63 recordings |
+| **2a** | `treeSteps`: from an operation's run to the steps the page shows | A pure function from `OperationRun` to `TreeStep[]` ([details](#6-from-a-run-to-the-steps-the-page-shows-step-2a)). `bstSteps` adds the page's [special case](#the-special-case-on-the-bst-page). Vitest runs the real `bst.c` and compares every step with the page's 63 recordings |
 | **2b** | `BSTStepAnimationProducer`: play the steps | Turns `bstSteps`' steps into the page's own animations, with existing motions only ([details](#7-playing-the-steps-step-2b)). Vitest plays it beside today's page and compares the drawing all through each animation. A side-by-side video |
 | **3** | The BST page on `bst.c` | `GraphicalBST` runs `bst.c` and plays its steps, in place of the hand-written operations ([details](#8-the-bst-page-on-bstc-step-3)). Vitest plays it beside the hand-written BST, and every existing unit and Playwright test passes unweakened. A video of the page beside the AVL tree at the same speed and theme |
 | **4a** | No stop on a branch's closing brace | The debugger no longer stops on `} else {` as it leaves the branch above ([details](#9-no-stop-on-a-branchs-closing-brace-step-4a)). Vitest stepping through every kind of branch and loop, and the GDB comparison of `e2e/programs/bst.c` comes off the known failures |

@@ -8,7 +8,7 @@ import { type TreeStep, treeSteps } from '../treeSteps';
 // instrumenter built first: `pnpm run instrumenter` from the repo root.
 
 /** A TreeStep in the notation of the page's recordings (e2e/support/tree-notation.ts). */
-export type WrittenStep = { line: number | null; nodes: string; edges: string };
+export type WrittenStep = { line: number; nodes: string; edges: string };
 
 const SIDE_STUB = { left: '↙', right: '↘' } as const;
 
@@ -18,7 +18,7 @@ const SIDE_STUB = { left: '↙', right: '↘' } as const;
  * child, or `·column,depth` for a freed node's gap. Each in the order the
  * TreeStep gives them. A key that isn't a drawn node is written `?key`.
  */
-export const written = (step: Omit<TreeStep, 'line'> & { line: number | null }): WrittenStep => {
+export const written = (step: TreeStep): WrittenStep => {
   const valueOf = (key: string) => {
     const node = step.nodes.find((n) => n.key === key);
     return node ? `${node.value}` : `?${key}`;

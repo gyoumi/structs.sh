@@ -35,7 +35,6 @@ export type Phase = Motion[];
 export type BoundsChange = { kind: 'keep' } | { kind: 'fit'; nodes: DrawnNode[] };
 
 export type StepPlan = {
-  line: number | null;
   phases: Phase[];
   /** Nodes that were there before and are given their first tone in this step. */
   passed: number;
@@ -247,7 +246,6 @@ export const planSteps = (rest: Drawing, steps: TreeStep[]): StepPlan[] => {
     const closeUp = index > 0 && freedKeys(drawings[index - 1], before).length > 0;
     const fit = fits.get(index);
     return {
-      line: step.line,
       phases: stepPhases(before, step, closeUp),
       passed: firstToned(before, step).length,
       bounds: fit === undefined ? { kind: 'keep' } : { kind: 'fit', nodes: fit },

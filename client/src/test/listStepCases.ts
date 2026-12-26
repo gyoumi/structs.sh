@@ -29,6 +29,32 @@ export const LIST_CLASSES: Record<string, string[]> = {
   delete: ['the only node', 'index 0', 'in the middle', 'the last node'],
 };
 
+/** Which of LIST_CLASSES `op` is on a list holding `data`, as `command: kind`. */
+export const listClassOf = (data: number[], { command, args: [first, index] }: ListOp): string => {
+  const at = (place: number, last: number) =>
+    place === 0 ? 'at 0' : place === last ? 'at the end' : 'in the middle';
+  const kind = (() => {
+    const isEmpty = data.length === 0;
+    switch (command) {
+      case 'insert':
+        return isEmpty ? 'at 0 of an empty list' : at(index, data.length);
+      case 'search':
+        if (isEmpty) return 'an empty list';
+        return data.includes(first) ? 'a value there, maybe more than once' : 'a value not there';
+      case 'delete':
+        if (data.length === 1) return 'the only node';
+        return {
+          'at 0': 'index 0',
+          'at the end': 'the last node',
+          'in the middle': 'in the middle',
+        }[at(first, data.length - 1)];
+      default:
+        return isEmpty ? 'an empty list' : 'a list';
+    }
+  })();
+  return `${command}: ${kind}`;
+};
+
 export type RandomListCase = { seed: number; data: number[]; op: ListOp; wanted: string };
 
 const opFor = (
