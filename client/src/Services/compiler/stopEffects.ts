@@ -15,6 +15,9 @@ import {
 } from './treeShape';
 import { wayBackUp, type WayBackUpEffect } from './wayBackUp';
 
+/** Part of the tree changes shape at once. `top` is the highest node that moved. */
+type Move = { does: 'rearrange'; tree: TreeShape; top: string };
+
 /** What a stop's line does that the page shows, one for each rule. */
 export type Effect =
   | { does: 'enter'; key: string; tone: 'outline' | 'lit' | 'red' }
@@ -27,8 +30,7 @@ export type Effect =
   /** `nodes` are the nodes once the call has returned, to see what takes a freed one's place. */
   | { does: 'free'; keys: string[]; nodes: TreeShape['nodes'] }
   | { does: 'relink'; links: Link[] }
-  /** `top` is the highest node that moved. */
-  | { does: 'rearrange'; tree: TreeShape; top: string }
+  | Move
   | { does: 'setValue'; key: string; value: number }
   | WayBackUpEffect;
 
@@ -139,30 +141,36 @@ const walkEffects = (walk: Walk): Effect[] => {
   }
 };
 
-/** Whether the line's helpers change links, which makes it one move. */
-const movesNodes = ({ helpers }: Stop, tree: VisualTree) => {
+/** The nodes whose links the line's helpers change. */
+const relinkedByHelpers = ({ helpers }: Stop, tree: VisualTree) => {
   const first = helpers[0];
   const last = helpers.at(-1);
   if (first === undefined || last === undefined) return [];
   return heapChange(first.heap, last.heap, tree).links.map(({ from }) => from);
 };
 
-/** Rule 7: changes links, one by one or, through a helper that leaves one whole tree, as a move. */
-const relinks = (stop: Stop, links: Link[], tree: VisualTree): Effect[] => {
-  if (links.length === 0) return [];
-  const moved = movesNodes(stop, tree);
+/** The move a line makes, through a helper that relinks and leaves one whole tree, or null. */
+const moveOf = (stop: Stop, { links }: HeapChange, tree: VisualTree): Move | null => {
+  const moved = links.length > 0 ? relinkedByHelpers(stop, tree) : [];
   const whole = moved.length > 0 ? wholeTree(settledStep(stop).heap, tree) : null;
-  if (whole === null) return [{ does: 'relink', links }];
+  if (whole === null) return null;
   const places = layOut(whole);
   const depthOf = (key: string) => places.get(key)?.depth ?? Infinity;
   const top = moved.reduce((highest, key) => (depthOf(key) < depthOf(highest) ? key : highest));
-  return [{ does: 'rearrange', tree: whole, top }];
+  return { does: 'rearrange', tree: whole, top };
+};
+
+/** Rule 7: changes links, in one move or one by one. */
+const relinks = (links: Link[], move: Move | null): Effect[] => {
+  if (move !== null) return [move];
+  return links.length > 0 ? [{ does: 'relink', links }] : [];
 };
 
 /** Rules 5 to 8: creates a node, frees a node, changes links, changes a value. */
 const changesHeap = (
   stop: Stop,
   { created, freed, links, values }: HeapChange,
+  move: Move | null,
   tree: VisualTree
 ): Effect[] => [
   ...(created.length > 0
@@ -177,7 +185,7 @@ const changesHeap = (
   ...(freed.length > 0
     ? [{ does: 'free' as const, keys: freed, nodes: readNodes(stop.call.returnedTo.heap, tree) }]
     : []),
-  ...relinks(stop, links, tree),
+  ...relinks(links, move),
   ...values.map((change): Effect => ({ does: 'setValue', ...change })),
 ];
 
@@ -193,6 +201,7 @@ export type StopOutcome =
 export const stopOutcomes = (stops: Stop[], context: OperationContext): StopOutcome[] => {
   const { tree } = context;
   const changes = stops.map(({ step, after }) => heapChange(step.heap, after.heap, tree));
+  const moves = stops.map((stop) => moveOf(stop, changes[stop.order], tree));
   const relinkedLater = relinkedLaterBy(stops, changes);
   return stops.map((stop): StopOutcome => {
     const walk = walks(stop, context);
@@ -201,8 +210,10 @@ export const stopOutcomes = (stops: Stop[], context: OperationContext): StopOutc
       ...prints(stop),
       ...picksToMove(stop, context, relinkedLater),
       ...walkEffects(walk),
-      ...changesHeap(stop, changes[stop.order], tree),
-      ...(context.unchanged ? [] : wayBackUp(stop, tree, changes)),
+      ...changesHeap(stop, changes[stop.order], moves[stop.order], tree),
+      ...(context.unchanged
+        ? []
+        : wayBackUp(stop, tree, changes, ({ order }) => moves[order] !== null)),
     ];
     const found = finds(stop, changes[stop.order], tree);
     if (found.length > 0) return { gives: 'steps', steps: found };

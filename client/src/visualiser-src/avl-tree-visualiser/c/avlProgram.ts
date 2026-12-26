@@ -1,14 +1,9 @@
 import type { TreeStep } from '../../../Services/compiler/treeSteps';
 import { type PageProgram, pageProgram } from '../../common/pageProgram';
 import avlWasm from './avl.c?session';
-import { avlSteps } from './avlSteps';
+import { type AvlOperation, avlSteps } from './avlSteps';
 
-export type AvlOperation =
-  | 'insert'
-  | 'delete'
-  | 'inorder_traversal'
-  | 'preorder_traversal'
-  | 'postorder_traversal';
+export type { AvlOperation };
 
 /** Its `run` runs an operation on the AVL tree whose values, in preorder, are given. */
 export type AvlProgram = PageProgram<AvlOperation, TreeStep>;

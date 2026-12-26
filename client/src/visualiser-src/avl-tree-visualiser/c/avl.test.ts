@@ -268,6 +268,9 @@ describe('avl.c on random runs of inserts and deletes', () => {
     Array.from({ length: 200 }, (_, i) => i + 1).forEach((v) => session.apply('insert', v));
     const { tree, problems } = readAvl(session);
     expect(problems, 'avl.c after insert(1) to insert(200): problems with the tree').toEqual([]);
+    expect(inorderOf(tree), 'avl.c after insert(1) to insert(200): the values, in order').toEqual(
+      Array.from({ length: 200 }, (_, i) => i + 1)
+    );
     // An AVL tree of height 11 has at least 232 nodes.
     expect(heightOf(tree), 'avl.c after insert(1) to insert(200): the height').toBeLessThanOrEqual(
       10

@@ -44,11 +44,11 @@ const looksBack = ({ stops }: Call, changes: HeapChange[]) => {
 export const wayBackUp = (
   stop: Stop,
   tree: VisualTree,
-  changes: HeapChange[]
+  changes: HeapChange[],
+  moves: (stop: Stop) => boolean
 ): WayBackUpEffect[] => {
   const { call, line, text, afterRecursing } = stop;
   if (call.node === null || !afterRecursing || !looksBack(call, changes)) return [];
-  const moves = ({ order }: Stop) => changes[order].links.length > 0;
   if (isReturningLine(stop)) return moves(stop) ? [] : [{ does: 'leave', key: call.node }];
   const next = call.stops[call.stops.indexOf(stop) + 1];
   if (!IF.test(text) || next?.line !== line + 1) return [];

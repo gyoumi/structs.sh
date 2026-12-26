@@ -5,7 +5,7 @@ import type { DrawnEdge, DrawnNode, EdgeEnd, NodeTone, TreeStep } from './treeSt
 
 type EdgeId = `${string} ${Side}`;
 
-/** What is drawn so far. Tones and lit edges stay until the last step. */
+/** What is drawn so far. Tones and lit edges stay until a move, leaving a node, or the last step. */
 export type Drawing = {
   nodes: Map<string, DrawnNode>;
   edges: Map<EdgeId, { from: string; side: Side; end: EdgeEnd }>;

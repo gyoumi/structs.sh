@@ -184,6 +184,13 @@ const VALUES: Case[] = [
 
 const LINKS: Case[] = [
   {
+    behaviour: 'links a helper changes aren’t a move when they leave a ring of nodes on its own',
+    data: [50, 30, 20],
+    fn: 'tie_off',
+    args: [],
+    expected: [at(2, '20@0,2 30@1,1 50[outline]@2,0', '20→30 30→20'), at(3, '50@0,0', '')],
+  },
+  {
     behaviour:
       'links a helper changes aren’t a move while a node has two parents, nor are links changed without a helper',
     data: [50, 30, 70],
@@ -276,9 +283,23 @@ const WAY_BACK_UP: Case[] = [
       at(2, '30@0,1 50[outline]@1,0', '50→30'),
       at(4, '30@0,1 50[outline]@1,0', '50→30[lit]'),
       at(2, '30[outline]@0,1 50[outline]@1,0', '50→30[lit]'),
-      // Looking at the missing left child of 30 draws nothing new.
-      at(4, '30[outline]@0,1 50[outline]@1,0', '50→30[lit]'),
-      at(4, '30@0,1 50@1,0', '50→30'),
+      at(3, '30@0,1 50@1,0', '50→30'),
+    ],
+  },
+  {
+    behaviour: 'a returning line that changes a link, but isn’t a move, still leaves its node',
+    data: [50, 30, 70],
+    fn: 'insert_cutting',
+    args: [20],
+    expected: [
+      at(2, '30@0,1 50[outline]@1,0 70@2,1', '50→30 50→70'),
+      at(4, '30@0,1 50[outline]@1,0 70@2,1', '50→30[lit] 50→70'),
+      at(2, '30[outline]@0,1 50[outline]@1,0 70@2,1', '50→30[lit] 50→70'),
+      at(4, '30[outline]@0,1 50[outline]@1,0 70@2,1', '30→↙[lit] 50→30[lit] 50→70'),
+      at(3, '20[lit]@0,2 30[outline]@1,1 50[outline]@2,0 70@3,1', '30→20[lit] 50→30[lit] 50→70'),
+      at(6, '20[lit]@0,2 30@1,1 50[outline]@2,0 70@3,1', '30→20 50→30[lit] 50→70'),
+      at(6, '20[lit]@0,2 30@1,1 50@2,0 70@3,1', '30→20 50→30'),
+      at(6, '20@0,2 30@1,1 50@2,0', '30→20 50→30'),
     ],
   },
 ];

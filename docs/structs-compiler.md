@@ -444,7 +444,8 @@ uses them. One line it highlights differently is kept apart, as a
   matches the page, which plays nothing for a rotation it can't do.
 
 **What is drawn** starts as the tree before, all plain, and each step adds to it.
-Tones and lit edges stay until the last step. A lit edge belongs to its parent and
+Tones and lit edges stay until the last step, unless a move (rule 7) or leaving a node
+(rule 10) turns them plain sooner. A lit edge belongs to its parent and
 side, so it stays lit when that side points at another node.
 
 **A stop gives a step when its line does one of these:**

@@ -2,6 +2,13 @@ import { type DrawnNode, type TreeStep, treeSteps } from '../../../Services/comp
 import type { OperationRun } from '../../../Services/debugger/wasm/session';
 import type { VisualOperation, VisualTree } from '../../../Services/debugger/wasm/visualSection';
 
+export type AvlOperation =
+  | 'insert'
+  | 'delete'
+  | 'inorder_traversal'
+  | 'preorder_traversal'
+  | 'postorder_traversal';
+
 /** The operation's lines from 1, by their text. */
 const linesOf = (operation: VisualOperation) => {
   const texts = operation.code.split('\n').map((text) => text.trim());
@@ -92,12 +99,17 @@ export const avlSteps = (
   tree: VisualTree
 ): TreeStep[] => {
   const steps = treeSteps(run, operation, tree);
-  switch (operation.function) {
+  const name = operation.function as AvlOperation;
+  switch (name) {
     case 'insert':
       return lightBalancedNodes(settleNewNode(steps), operation);
     case 'delete':
       return endDelete(findOnElse(steps, operation), operation);
-    default:
+    case 'inorder_traversal':
+    case 'preorder_traversal':
+    case 'postorder_traversal':
       return steps;
+    default:
+      throw new Error(`avl.c has no steps for ${name satisfies never}.`);
   }
 };

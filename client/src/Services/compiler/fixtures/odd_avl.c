@@ -184,11 +184,34 @@ struct node *insert_through(struct node *node, int value) {
 }
 
 //@structs op(walk_left_looking, "Walk left, looking at each node on the way up")
-void walk_left_looking(struct node *node) {
+struct node *walk_left_looking(struct node *node) {
     if (node == NULL)
-        return;
+        return NULL;
     walk_left_looking(node->left);
     look_at(node);
+    return node;
+}
+
+//@structs op(insert_cutting, "Insert, cutting off each right child on the way up", value: int)
+struct node *insert_cutting(struct node *node, int value) {
+    if (node == NULL)
+        return create_new_node(value);
+    node->left = insert_cutting(node->left, value);
+    look_at(node);
+    return node->right = NULL, node;
+}
+
+// Takes the left child away, and ties it and its own left child into a ring.
+void knot(struct node *node) {
+    struct node *child = node->left;
+    node->left = NULL;
+    child->left->left = child;
+}
+
+//@structs op(tie_off, "Tie the left children into a ring")
+struct node *tie_off(struct node *node) {
+    knot(node);
+    return node;
 }
 
 //@structs op(insert_checking, "Insert, with a check on one line that never holds", value: int)
