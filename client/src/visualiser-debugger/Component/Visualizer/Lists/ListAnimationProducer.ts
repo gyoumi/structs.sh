@@ -1,4 +1,4 @@
-import type { G, Text } from '@svgdotjs/svg.js';
+import { Ease, type G, type Text } from '@svgdotjs/svg.js';
 import LinkedListAnimationProducer from '@/visualiser-src/linked-list-visualiser/animation-producer/LinkedListAnimationProducer';
 import type { Spot } from './listArrows';
 import type { NameSpot } from './listNameSpots';
@@ -23,11 +23,12 @@ export default class ListAnimationProducer extends LinkedListAnimationProducer {
     const fromX = start.translateX ?? 0;
     const fromY = start.translateY ?? 0;
     const to = markerTranslate(spot);
+    const ease = new Ease();
     this.addSequenceAnimation(
       marker.animate().during((pos: number) => {
         marker.transform({
-          translateX: fromX + (to.translateX - fromX) * pos,
-          translateY: fromY + (to.translateY - fromY) * pos,
+          translateX: ease.step(fromX, to.translateX, pos),
+          translateY: ease.step(fromY, to.translateY, pos),
           origin: [0, 0],
         });
       })

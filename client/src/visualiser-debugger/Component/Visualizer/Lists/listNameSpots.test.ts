@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DrawnLists } from './drawLists';
-import { type Curve, joiningArrow, type Spot, straightArrow } from './listArrows';
+import { arrowBack, type Curve, joiningArrow, type Spot, straightArrow } from './listArrows';
 import { listNameSpots } from './listNameSpots';
 
 // Pointer name placement for debugger lists (docs/structs-compiler.md,
@@ -286,5 +286,32 @@ describe('clearance from neighbouring names and lower-row shapes', () => {
       },
       `when C@(202, 55) has a pointer marker ([195, 209] x [81, 108]), upperWide placed at ${JSON.stringify(withSpot)} must drop below y=108 (band top=${withSpot.y - 14})`
     ).toEqual({ stepOf20: true, clearsMarker: true });
+  });
+
+  it('drops a name past a circular list’s overhead arrow back instead of landing on it', () => {
+    // Upper row at y=25: A@(100, 25) and B@(150, 25) with wide names force B's name to drop.
+    // Lower circular list at y=207: C@(100, 207) -> D@(202, 207) with arrowBack peaking near y = 207 - 70 = 137.
+    const back = arrowBack({ x: 202, y: 207 }, { x: 100, y: 207 }, 1);
+    const lists: DrawnLists = {
+      nodes: [node('A', 100, 25), node('B', 150, 25), node('C', 100, 207), node('D', 202, 207)],
+      arrows: [
+        { from: 'C', to: 'D', curve: straightArrow({ x: 100, y: 207 }, { x: 202, y: 207 }) },
+        { from: 'D', to: 'C', curve: back },
+      ],
+      names: [
+        { key: 'A', names: ['wideA1', 'wideA2'] },
+        { key: 'B', names: ['wideB'] },
+      ],
+    };
+    const spot = spotsWith(lists, { wideA1: 100, wideA2: 100, wideB: 80 }).wideB;
+    // Cubic midpoint of back at t=0.5 has y = (1/8)*p0.y + (3/8)*p1.y + (3/8)*p2.y + (1/8)*p3.y ≈ 132.
+    const peakY = 0.125 * back[0].y + 0.375 * back[1].y + 0.375 * back[2].y + 0.125 * back[3].y;
+    const bandTop = spot.y - 14;
+    const bandBottom = spot.y + 4;
+    const touchesArc = bandTop < peakY + 7 && bandBottom > peakY - 7;
+    expect(
+      { stepOf20: (spot.y - 99) % 20 === 0, touchesArc },
+      `wideB dropped from B@(150, 25) above circular arrowBack peaking at y=${peakY.toFixed(1)}: placed at ${JSON.stringify(spot)} (band [${bandTop}, ${bandBottom}]) must not touch the arc`
+    ).toEqual({ stepOf20: true, touchesArc: false });
   });
 });

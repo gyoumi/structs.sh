@@ -27,23 +27,29 @@ const cubicAt = ([p0, p1, p2, p3]: Curve, t: number): Spot => {
   };
 };
 
-const sampleUpwardArrows = (arrows: DrawnLists['arrows']): Spot[] => {
-  const samples: Spot[] = [];
-  arrows.forEach(({ curve }) => {
-    if (curve[0].y <= curve[3].y) return;
-    for (let i = 0; i <= CURVE_SAMPLES; i += 1) {
-      samples.push(cubicAt(curve, i / CURVE_SAMPLES));
-    }
-  });
-  return samples;
+const samplesOf = (curve: Curve): Spot[] =>
+  Array.from({ length: CURVE_SAMPLES + 1 }, (_, i) => cubicAt(curve, i / CURVE_SAMPLES));
+
+type NodesByKey = ReadonlyMap<string, DrawnLists['nodes'][number]>;
+
+/**
+ * Whether an arrow joins from a lower row. Goes by its nodes' rows, not its curve's ends: a circle's
+ * arrow back ends a little higher than it starts.
+ */
+const isFromBelow = (
+  { from, to }: DrawnLists['arrows'][number],
+  nodeByKey: NodesByKey
+): boolean => {
+  const start = nodeByKey.get(from);
+  const end = nodeByKey.get(to);
+  return start !== undefined && end !== undefined && start.y > end.y;
 };
 
 const isHorizontalStraight = ([p0, p1, p2, p3]: Curve): boolean =>
   p0.y === p1.y && p1.y === p2.y && p2.y === p3.y;
 
-const staticObstacles = (lists: DrawnLists): Box[] => {
+const staticObstacles = (lists: DrawnLists, nodeByKey: NodesByKey): Box[] => {
   const boxes: Box[] = [];
-  const nodeByKey = new Map(lists.nodes.map((node) => [node.key, node]));
 
   lists.nodes.forEach(({ x, y }) => {
     boxes.push({
@@ -54,14 +60,26 @@ const staticObstacles = (lists: DrawnLists): Box[] => {
     });
   });
 
-  lists.arrows.forEach(({ curve }) => {
-    if (!isHorizontalStraight(curve)) return;
-    const [{ y }] = curve;
-    boxes.push({
-      left: Math.min(curve[0].x, curve[3].x),
-      right: Math.max(curve[0].x, curve[3].x),
-      top: y - ARROW_CLEARANCE,
-      bottom: y + ARROW_CLEARANCE,
+  lists.arrows.forEach((arrow) => {
+    const { curve } = arrow;
+    if (isHorizontalStraight(curve)) {
+      const [{ y }] = curve;
+      boxes.push({
+        left: Math.min(curve[0].x, curve[3].x),
+        right: Math.max(curve[0].x, curve[3].x),
+        top: y - ARROW_CLEARANCE,
+        bottom: y + ARROW_CLEARANCE,
+      });
+      return;
+    }
+    if (isFromBelow(arrow, nodeByKey)) return;
+    samplesOf(curve).forEach((p) => {
+      boxes.push({
+        left: p.x - ARROW_CLEARANCE,
+        right: p.x + ARROW_CLEARANCE,
+        top: p.y - ARROW_CLEARANCE,
+        bottom: p.y + ARROW_CLEARANCE,
+      });
     });
   });
 
@@ -144,8 +162,10 @@ export const listNameSpots = (
 ): Map<string, NameSpot> => {
   const placed: PlacedName[] = [];
   const nodeByKey = new Map(lists.nodes.map((node) => [node.key, node]));
-  const upwardSamples = sampleUpwardArrows(lists.arrows);
-  const obstacles = staticObstacles(lists);
+  const upwardSamples = lists.arrows
+    .filter((arrow) => isFromBelow(arrow, nodeByKey))
+    .flatMap(({ curve }) => samplesOf(curve));
+  const obstacles = staticObstacles(lists, nodeByKey);
 
   lists.names.forEach(({ key, names }) => {
     if (names.length === 0) return;

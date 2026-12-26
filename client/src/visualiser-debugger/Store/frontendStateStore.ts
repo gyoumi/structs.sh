@@ -1,6 +1,4 @@
 import { UseBoundStore, StoreApi, create } from 'zustand';
-import { drawLists } from '../Component/Visualizer/Lists/drawLists';
-import { drawTrees } from '../Component/Visualizer/Trees/drawTrees';
 import {
   hasLinkedListAnnotation,
   initialRecomputeState,
@@ -8,6 +6,7 @@ import {
   type RecomputeState,
 } from '../Component/Visualizer/Lists/listHistoryMachine';
 import { ListPlacesHistory } from '../Component/Visualizer/Lists/listPlacesHistory';
+import { ProgramParser } from '../Component/Visualizer/Parser/programParser';
 import type { UserAnnotation } from '../Types/annotationType';
 import { FrontendState, INITIAL_GRAPH } from '../Types/frontendType';
 import { ProgramState, INITIAL_PROGRAM_STATE } from '../Types/programState';
@@ -57,6 +56,7 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
   State & Action
 >((set, get) => {
   const history = new ListPlacesHistory();
+  const parser = new ProgramParser();
   let scheduledHandle: ScheduledHandle | null = null;
   let cachedStep: TimelineEntry = INITIAL_STEP;
 
@@ -68,21 +68,12 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
   const buildFrontendState = (
     index: number,
     states: readonly StoredStep[],
-    annotation: UserAnnotation,
-    recompute: RecomputeState
+    annotation: UserAnnotation
   ): FrontendState | undefined => {
     if (index < 0 || index >= states.length) return INITIAL_GRAPH;
-    const trees = drawTrees(states[index].programState, annotation);
-    let lists: FrontendState['lists'];
-    if (!hasLinkedListAnnotation(annotation)) {
-      lists = undefined;
-    } else if (recompute.status === 'recomputing' && index >= recompute.nextIndex) {
-      lists = drawLists(states[index].programState, annotation, undefined);
-    } else {
-      lists = history.listsAt(index, states, annotation);
-    }
-    if (trees === undefined && lists === undefined) return undefined;
-    return { ...(trees !== undefined ? { trees } : {}), ...(lists !== undefined ? { lists } : {}) };
+    // A step the recompute hasn't reached has no places before it yet: its lists are drawn as if it
+    // were the first step, until the chunk that reaches it draws them again.
+    return parser.parseState(states[index].programState, annotation, history.placesBefore(index));
   };
 
   const processChunkSteps = (
@@ -126,12 +117,7 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
     if (crossedCurrent) {
       set({
         recompute: nextRecompute,
-        currentFrontendState: buildFrontendState(
-          state.currentIndex,
-          state.states,
-          annotation,
-          nextRecompute
-        ),
+        currentFrontendState: buildFrontendState(state.currentIndex, state.states, annotation),
       });
     } else {
       set({ recompute: nextRecompute });
@@ -149,12 +135,7 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
     const state = get();
     set({
       currentIndex: index,
-      currentFrontendState: buildFrontendState(
-        index,
-        state.states,
-        state.recompute.annotation,
-        state.recompute
-      ),
+      currentFrontendState: buildFrontendState(index, state.states, state.recompute.annotation),
     });
   };
 
@@ -224,7 +205,7 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
 
       const currentFrontendState =
         state.currentIndex >= 0 && state.currentIndex < state.states.length
-          ? buildFrontendState(state.currentIndex, state.states, annotation, nextRecompute)
+          ? buildFrontendState(state.currentIndex, state.states, annotation)
           : INITIAL_GRAPH;
 
       set({ recompute: nextRecompute, currentFrontendState });

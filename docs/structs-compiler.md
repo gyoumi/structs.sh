@@ -1667,7 +1667,7 @@ scale (2), and one motion speed (400 ms).
   | An arrow is gone | Fades out | `hideArrow` |
   | An arrow's curve changed (different target, moved endpoint, or straight ↔ joining ↔ circle) | Morphs smoothly from the old cubic to the new cubic | `moveArrow` |
   | A node gains its first pointing variable | One marker triangle (`createPointerArrow()`) placed under `(node.x, node.y + 26)` fades in | `showMarker` |
-  | A pointed-at node moved | Its marker triangle moves with it | `moveMarker` |
+  | A pointed-at node moved | Its marker triangle moves with it, at the node's own ease-out pace | `moveMarker` |
   | A node loses its last pointing variable | Its marker triangle fades out and is removed on `finish` | `hideMarker` |
   | A variable name is new / moved / gone | Matched by variable name; fades in, moves to its new spot, or fades out (400 ms) | `showName`, `moveName`, `hideName` |
   | Nothing changed | Nothing plays | |
@@ -1681,9 +1681,9 @@ scale (2), and one motion speed (400 ms).
 - Its variable names stack below the marker in the order `lists.names` has them, with no commas:
   first baseline at `node.y + 74` and `20` between baselines,
   fitting two names inside `drawLists`'s `ROOM_FOR_TWO_NAMES = 98` and adding 20 per name after that.
-- **Clearance from arrows from below (section 17):** sample each arrow from below (`curve[0].y > curve[3].y`)
-  along `t ∈ [0, 1]` inside the stack's vertical text band `[topBaseline - 14, bottomBaseline + 4]`, using
-  clearance `7` (`6` gap + `1` half-stroke, since `strokeWidth = 2`).
+- **Clearance from arrows from below (section 17):** sample each arrow from below (its `from` node
+  is on a lower row than its `to` node) along `t ∈ [0, 1]` inside the stack's vertical text band
+  `[topBaseline - 14, bottomBaseline + 4]`, using clearance `7` (`6` gap + `1` half-stroke, since `strokeWidth = 2`).
   - Samples to the left of `node.x` that intersect `[x - widest / 2 - 7, node.x]` (arrows arriving at `node`
     from below) set a left fence `maxX + 7`. If the stack reaches past it, the whole stack shifts **right**
     until its left edge clears `leftFence`.
@@ -1696,8 +1696,9 @@ scale (2), and one motion speed (400 ms).
   While any name in the stack overlaps an already-placed name (`|a.y - b.y| < 20` and
   `|a.x - b.x| < (a.width + b.width) / 2 + 6`), cannot fit between a left and right arrow fence at its
   current `y`, or overlaps any other node's circle (`[ny - 26, ny + 26] × [nx - 26, nx + 26]`), horizontal
-  straight arrow, or pointer marker (`[nx - 7, nx + 7] × [ny + 26, ny + 53]`), the whole stack moves
-  **down** `20` at a time (re-checking fences at each new `y`) until clear.
+  straight arrow, a circle's arrow back (sampled as above, `7` clear on every side), or pointer marker
+  (`[nx - 7, nx + 7] × [ny + 26, ny + 53]`), the whole stack moves **down** `20` at a time (re-checking
+  fences at each new `y`) until clear.
   *(Known limit: in an extreme multi-row layout where a stack drops past a lower row's node circle, it lands
   below that lower row.)*
 
@@ -1715,8 +1716,8 @@ stepping forward from step 0, without storing whole drawings for up to 100,000 s
     so later steps never inherit stale spots), updates `lastPlaces`, and returns the `DrawnLists` for that step.
   - `placesBefore(index)` reconstructs `PlacesBefore` for step `index` (`index > 0`) by starting from the
     nearest checkpoint `<= index - 1` and applying at most 255 deltas (< 0.1 ms random access).
-  - `listsAt(index, states, annotation)` computes `drawLists(states[index], annotation, placesBefore(index))`
-    on demand for the displayed step only.
+  - The store draws the displayed step only, with
+    `ProgramParser.parseState(states[index].programState, annotation, history.placesBefore(index))`.
 - **`Component/Visualizer/Lists/listHistoryMachine.ts`** (explicit discriminated-union state machine,
   pure `transition(state, event)` with `satisfies never`, `Object.freeze`-safe):
   ```ts

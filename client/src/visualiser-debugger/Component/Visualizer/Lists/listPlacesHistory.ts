@@ -9,11 +9,6 @@ const toPlacesBefore = (places: ReadonlyMap<string, Spot>): PlacesBefore => ({
   nodes: [...places.entries()].map(([key, { x, y }]) => ({ key, x, y })),
 });
 
-type StateEntry = ProgramState | { readonly programState: ProgramState };
-
-const unwrapProgramState = (entry: StateEntry): ProgramState =>
-  'programState' in entry ? entry.programState : entry;
-
 /**
  * Sparse per-step history of list node places with periodic checkpoints, so random access matches
  * sequential replay from step 0 without retaining every step's full drawing.
@@ -80,16 +75,6 @@ export class ListPlacesHistory {
     }
 
     return toPlacesBefore(reconstructed);
-  }
-
-  public listsAt(
-    index: number,
-    states: readonly StateEntry[],
-    annotation: UserAnnotation
-  ): DrawnLists | undefined {
-    const entry = states[index];
-    if (entry === undefined) return undefined;
-    return drawLists(unwrapProgramState(entry), annotation, this.placesBefore(index));
   }
 
   public clear(): void {

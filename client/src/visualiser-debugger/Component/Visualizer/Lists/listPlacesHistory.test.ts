@@ -6,8 +6,8 @@ import { ListPlacesHistory } from './listPlacesHistory';
 import { madeState, NODE_ANNOTATION } from './__tests__/listsTestKit';
 
 // Sparse place history with 256-step checkpoints (docs/structs-compiler.md,
-// section 18): random access to placesBefore(i) and listsAt(i, states, ann)
-// matches a fresh sequential drawLists replay from step 0 at every step.
+// section 18): random access to placesBefore(i), and drawLists from it, matches
+// a fresh sequential drawLists replay from step 0 at every step.
 
 const EMPTY_ANNOTATION: UserAnnotation = { typeAnnotation: {}, stackAnnotation: {} };
 
@@ -24,6 +24,10 @@ const replayAll = (states: ProgramState[], annotation: UserAnnotation) => {
   });
   return { drawings, before };
 };
+
+/** A step's lists as the debugger draws them after a jump: from the places the history gives. */
+const drawnAt = (history: ListPlacesHistory, index: number, states: ProgramState[]) =>
+  drawLists(states[index], NODE_ANNOTATION, history.placesBefore(index));
 
 const sortedSpots = (places: PlacesBefore | undefined) =>
   places === undefined ? undefined : [...places.nodes].sort((a, b) => a.key.localeCompare(b.key));
@@ -147,8 +151,8 @@ describe('ListPlacesHistory basics', () => {
       'step 2 appended after empty step 1: matches sequential drawLists replay'
     ).toEqual(expected.drawings[2]);
     expect(
-      history.listsAt(2, states, NODE_ANNOTATION),
-      'random-access listsAt(2) after empty step 1: matches sequential drawLists replay'
+      drawnAt(history, 2, states),
+      'drawLists from placesBefore(2) after empty step 1: matches sequential drawLists replay'
     ).toEqual(expected.drawings[2]);
   });
 
@@ -158,10 +162,6 @@ describe('ListPlacesHistory basics', () => {
     expect(
       history.append(states[0], EMPTY_ANNOTATION),
       'append with no-list annotation: returns undefined'
-    ).toBeUndefined();
-    expect(
-      history.listsAt(0, states, EMPTY_ANNOTATION),
-      'listsAt(0) with no-list annotation: returns undefined'
     ).toBeUndefined();
   });
 
@@ -187,7 +187,7 @@ describe('ListPlacesHistory basics', () => {
 });
 
 describe('ListPlacesHistory across 600+ steps and multiple 256-step checkpoints', () => {
-  it('matches fresh sequential drawLists replay on append and random-access placesBefore/listsAt', () => {
+  it('matches fresh sequential drawLists replay on append and random-access placesBefore', () => {
     const states = buildLongTimeline(620);
     const expected = replayAll(states, NODE_ANNOTATION);
     const history = new ListPlacesHistory();
@@ -213,8 +213,8 @@ describe('ListPlacesHistory across 600+ steps and multiple 256-step checkpoints'
         `random-access placesBefore(${index}): matches spots from step ${index - 1}`
       ).toEqual(sortedSpots(expected.before[index]));
       expect(
-        history.listsAt(index, states, NODE_ANNOTATION),
-        `random-access listsAt(${index}): matches sequential drawLists replay`
+        drawnAt(history, index, states),
+        `drawLists from placesBefore(${index}): matches sequential drawLists replay`
       ).toEqual(expected.drawings[index]);
     });
   });
@@ -242,8 +242,8 @@ describe('ListPlacesHistory across 600+ steps and multiple 256-step checkpoints'
 
     [0, 1, 255, 256, 299, 300, 301, 511, 512, 599].forEach((i) => {
       expect(
-        history.listsAt(i, states, NODE_ANNOTATION),
-        `600-step sparse timeline, random-access listsAt(${i}): matches sequential replay`
+        drawnAt(history, i, states),
+        `600-step sparse timeline, drawLists from placesBefore(${i}): matches sequential replay`
       ).toEqual(expected.drawings[i]);
     });
   });
