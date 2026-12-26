@@ -13,7 +13,7 @@ import { fitDifference, outsideDifference, type Rect } from './cameraFit.ts';
 import { readCameras, type SeenCamera } from './cameraPage.ts';
 import { cameraDifference, cameraTransition, FOLLOWING, sameView, viewText, viewToLeave, wheelShows, type CameraWatch, type View } from './cameraWatch.ts';
 import { CRUMBS_PATH } from './crumbsPage.ts';
-import { textSelected } from './headerPage.ts';
+import { textSelected } from '../shared/textSelection.ts';
 import { DRAWINGS } from './keyPage.ts';
 import { mouseActionOf } from './mouseEvents.ts';
 import { moveWords } from './mouseWords.ts';

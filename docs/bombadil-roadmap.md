@@ -629,9 +629,10 @@ both before fuzzing deeper debugger workflows.
       engine defaults still apply.
     - Gates: B43 in `viewWatch.ts` (`shifted`), B45 in `viewExtractor.ts`
       (drags start only on the background or a node), B46 in the generator
-      (it unlocks only once the view is still), B49 (one viewport). Bombadil
-      does not see B44, B47 is not generated, the model expects B48, and B50
-      is not checked.
+      (it unlocks only once the view is still), B49 (one viewport), B62 in the
+      generator (it drops a selection in the drawing before a view move).
+      Bombadil does not see B44, B47 is not generated, the model expects B48,
+      and B50 is not checked.
     - Run it as a tenth entry in the `bombadil-debugger` matrix.
 
 **Done when** `/debugger` passes sustained Bombadil runs across valid C, syntax

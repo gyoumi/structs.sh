@@ -10,6 +10,7 @@
 // after drawingCell, whose subject it reads (drawingSubject). Module state
 // resets on reload, as the page's does.
 import { extract, type Action, type State } from '@antithesishq/bombadil/browser';
+import { textSelectedIn } from '../shared/textSelection.ts';
 import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
 import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from './configProgress.ts';
 import { drawingSubject } from './drawingExtractor.ts';
@@ -38,6 +39,8 @@ export type ViewModel = {
   lock: ClickTarget | null;
   /** Points a drag or a wheel event can start on: the svg itself or a node. */
   dragStarts: Point[];
+  /** Some of the drawing's labels are selected, as a drag may leave them: the generator drops that first (B62). */
+  selected: boolean;
   /** Locked, and nothing could have started a glide for 1.5s: a step, a lock, the drawing or the view moving (B46). */
   still: boolean;
   /** The view check still open, or a pan not yet at rest: the generator only waits. */
@@ -209,6 +212,7 @@ function nextModel(state: State): ViewModel {
     svg: svgRect,
     lock: button ? clickTarget(doc, state.window, button) : null,
     dragStarts: svg && svgRect ? dragStartsOf(doc, svg, svgRect) : [],
+    selected: svg !== null && textSelectedIn(state.window, svg),
     still: watch.status === 'locked' && now - stirredAt >= GLIDE_MS,
     waitFor: checkOpen || panOpen ? 'view' : null,
     matchedAfter,
