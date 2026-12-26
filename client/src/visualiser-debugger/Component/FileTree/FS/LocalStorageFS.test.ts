@@ -262,15 +262,17 @@ describe('loading a stored tree sets every path and parentPath from where the it
       'src/a.c': 'slash',
       'x/y': { 'z.c': 'Z' },
       x_y: 'taken',
+      '//proto//': 'P',
     });
     const fs = new LocalStorageFS();
-    const where = 'loaded root{src{a.c, ""}, "src/a.c", "x/y"{z.c}, x_y}';
+    const where = 'loaded root{src{a.c, ""}, "src/a.c", "x/y"{z.c}, x_y, "//proto//"}';
     const texts = {
       'root/src/a.c': 'nested',
       'root/src/unnamed': 'no name',
       'root/src_a.c': 'slash',
       'root/_x_y/z.c': 'Z',
       'root/x_y': 'taken',
+      'root/___proto__': 'P', // `__proto__` would set the object's prototype, not add a file
     };
     Object.entries(texts).forEach(([path, text]) => {
       expect(fs.getFileFromPath(path)?.data, `${where}: text of ${path}`).toBe(text);
@@ -287,7 +289,7 @@ describe('loading a stored tree sets every path and parentPath from where the it
     expect(
       storedItems().sort().join(', '),
       `${where}, deleted src_a.c and src/unnamed: items stored`
-    ).toBe('root/_x_y/, root/_x_y/z.c, root/src/, root/src/a.c, root/x_y');
+    ).toBe('root/___proto__, root/_x_y/, root/_x_y/z.c, root/src/, root/src/a.c, root/x_y');
   });
 
   test('a fresh browser: every bundled item has fields matching its place', async () => {

@@ -8,7 +8,7 @@ const repairPaths = (dir: IFileDirNode): void => {
   Object.entries(dir.children).forEach(([oldName, child]) => {
     let name = oldName.replaceAll('/', '_') || 'unnamed';
     if (name !== oldName) {
-      while (Object.hasOwn(dir.children, name)) name = `_${name}`;
+      while (name in dir.children) name = `_${name}`;
       delete dir.children[oldName];
       dir.children[name] = child;
     }
