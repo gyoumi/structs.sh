@@ -1096,8 +1096,8 @@ cookies and `Server-Timing` included.
       of its watch About shows what it must, and so whenever nothing happens
       (`aboutMatches`); within 4s the toggle and About can always be clicked on
       `/crumbs` (`headerReachable`).
-    - Not covered: the keyboard, Escape and focus (3a.7); the phone and touch
-      (3a.8); the theme while the Speed list is open; the stage's pan and zoom;
+    - Not covered: the keyboard, Escape and focus (3a.7); touch (3a.8; the
+      phone layout is covered in 3a.8d); the theme while the Speed list is open; the stage's pan and zoom;
       colours in the middle of a step (only stale ones are seen); the colours
       of the cards, slots, chips and toolbar, and the Step card's swatches;
       saved tries that a switch removes (3c, with reloads); a bug at one
@@ -1576,8 +1576,39 @@ cookies and `Server-Timing` included.
     - Run it as a fifteenth `bombadil-crumbs` matrix entry
       (`crumbs-playback-phone`), for 120s: a try takes longer on a phone, as
       upset is always played and scrolling takes time.
-  - **3a.8d. The header on a phone.** The header and loading specs at 390x844:
-    the theme, About and the ways out, from a page scrolled down too.
+  - **3a.8d. The header on a phone.** The header and loading specs at 390x844,
+    with all their properties: the theme, About and the ways out, from a page
+    scrolled down too.
+    - In the header spec (`headerPage.ts`), `spotOf` reads the toggle, About
+      and Go back with `reachTarget` (`reachPage.ts`), so off screen above the
+      window on a phone they count as reachable, and in a wider window as a
+      fault. `readAbout` passes `window.scrollY`, and `aboutWatch.ts` checks an
+      open About tooltip against document top when its button has scrolled
+      above the window (still enforcing horizontal bounds, placement below its
+      button, and window bottom).
+    - `headerReach.ts` (pure, unit tested) keeps a pending header action while
+      scrolling the header back onto screen on a phone (`headerReachTransition`,
+      `headerScrollDocY`), picks a safe gutter origin off every drawing for the
+      About hover drag (`hoverOrigin`), and decides when to scroll down on a
+      tall crumb before leaving (`shouldScrollDownBeforeLeave`).
+      `headerActions.ts` scrolls the header back onto screen before clicking
+      the toggle, About, Go back or the landing toggle, or hovering About;
+      `headerReader.ts` records `scrolled:{theme,about,hover,goBack}` and
+      `about:scrolled`.
+    - In the loading spec (`loadExtractor.ts`, `loadActions.ts`), phone scroll
+      tracking uses `scrollWatch.ts` and `reachPage.ts` with `reaching`
+      (`reachActions.ts`) so off-screen Go back, home and landing links (B61)
+      are scrolled into view before clicking. On a tall crumb it scrolls down
+      first (always while `reached:goBack` or `reached:home` is owed, then
+      35% of the time) before leaving through a header link.
+    - Properties: `crumbs-header` adds 3a.8a's `pageScrolls`, `runShown`,
+      `stripMatches` and `stripAgrees` alongside its four header properties;
+      `crumbs-loading` adds `pageScrolls`. At 1280x800 both behave as before
+      with zero wheel turns.
+    - Not covered: touch gestures; the drawings on a phone and turning it
+      (3a.8e).
+    - Run them as a sixteenth and a seventeenth `bombadil-crumbs` matrix entry
+      (`crumbs-loading-phone` for 60s, `crumbs-header-phone` for 120s).
   - **3a.8e. The drawings on a phone, and turning it.** The mouse spec at
     390x844, where a wheel turn beside a drawing scrolls the page and one on
     it does not; and a window turned to 844x390 and back, or as narrow as

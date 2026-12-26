@@ -45,6 +45,10 @@ export {
   playingMovesOn,
   samePlaceSameView,
   speedIsReal,
+  pageScrolls,
+  runShown,
+  stripMatches,
+  stripAgrees,
 } from '../crumbs/playProperties.ts';
 
 export { themeMatches, themeOnlyRecolours, aboutMatches, headerReachable } from '../crumbs/headerProperties.ts';

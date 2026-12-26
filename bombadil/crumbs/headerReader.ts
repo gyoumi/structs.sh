@@ -96,6 +96,10 @@ export function createHeaderReader(keyOf: () => HeaderKey | null = () => null): 
   let comparedRest = false;
   /** Left /crumbs for / by Go back, while there. */
   let leftByGoBack = false;
+  /** The header scrolled off the top of the window since the last header click/arrival (3a.8d). */
+  let wasHeaderOff = false;
+  /** Recorded `about:scrolled` for the currently open About tooltip. */
+  let aboutScrolledNoted = false;
   let nextSince: number | null = null;
   let switchedAt: number | null = null;
   let blockedAt: number | null = null;
@@ -116,14 +120,22 @@ export function createHeaderReader(keyOf: () => HeaderKey | null = () => null): 
     }
     const arrived = onCrumbs && (newDoc || path !== CRUMBS_PATH);
     const left = path === CRUMBS_PATH && !onCrumbs;
-    if (left) leftByGoBack = clickedBox(action, before.spots.goBack ? [before.spots.goBack.box] : []) !== null;
+    if (left) {
+      leftByGoBack = clickedBox(action, before.spots.goBack ? [before.spots.goBack.box] : []) !== null;
+      if (leftByGoBack && wasHeaderOff) did.push('scrolled:goBack');
+      wasHeaderOff = false;
+    }
     if (arrived) {
       counts = { ...counts, arrivals: counts.arrivals + 1 };
       if (leftByGoBack && path === HOME_PATH) did.push(LEFT_AND_BACK);
       leftByGoBack = false;
+      wasHeaderOff = false;
+      aboutScrolledNoted = false;
     }
     const samePage = !newDoc && path === here;
     path = here;
+    const isWheel = action !== null && typeof action === 'object' && ('ScrollUp' in action || 'ScrollDown' in action);
+    if (samePage && onCrumbs && before.spots.toggle !== null && before.spots.toggle.box.bottom < 0) wasHeaderOff = true;
 
     // What this state's action was, by the boxes of the state before (on the same page only).
     const point = clickPointOf(action);
@@ -143,6 +155,10 @@ export function createHeaderReader(keyOf: () => HeaderKey | null = () => null): 
       if (before.moment !== null && before.stages !== null) did.push(themeWord(before.moment, before.stages));
       if (toggledBefore) did.push(THEME_TWICE);
       if (comparedRest) did.push(THEME_BACK);
+      if (onCrumbs && wasHeaderOff) {
+        did.push('scrolled:theme');
+        wasHeaderOff = false;
+      }
     }
     toggledBefore = toggled;
     const themed = onCrumbs || here === HOME_PATH;
@@ -171,6 +187,22 @@ export function createHeaderReader(keyOf: () => HeaderKey | null = () => null): 
     if (about !== aboutWas) counts = { ...counts, aboutMoves: counts.aboutMoves + 1 };
     if (onAbout && before.moment !== null) did.push(aboutWord(before.moment));
     if (rested && before.moment !== null) did.push(hoverWord(before.moment));
+    if (onAbout && wasHeaderOff) {
+      did.push('scrolled:about');
+      wasHeaderOff = false;
+    }
+    if (rested && wasHeaderOff) {
+      did.push('scrolled:hover');
+      wasHeaderOff = false;
+    }
+    if (!seenAbout?.open) aboutScrolledNoted = false;
+    else if (!aboutScrolledNoted && seenAbout.buttonBox !== null && seenAbout.buttonBox.bottom < 0) {
+      did.push('about:scrolled');
+      aboutScrolledNoted = true;
+    }
+    if (samePage && action !== null && action !== 'Wait' && !isWheel && !toggled && !onAbout && !rested && (before.spots.toggle?.box.bottom ?? 0) >= 0) {
+      wasHeaderOff = false;
+    }
     const aboutDiff = aboutDifference(about, seenAbout);
     const arrival = onCrumbs ? `${docOrigin}:${counts.arrivals}` : null;
     const aboutMove = arrival && `${arrival}:${counts.aboutMoves}`;

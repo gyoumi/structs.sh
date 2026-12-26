@@ -255,6 +255,18 @@ jobs:
             viewport: phone
             # As on the desktop, and scrolling to each control takes time too.
             time_limit: 120s
+          - spec: crumbs-loading
+            name: crumbs-loading-phone
+            what: loading today's crumb on a 390x844 phone
+            viewport: phone
+            # Every reply and leaving from a scrolled-down page need enough requests in one run.
+            time_limit: 60s
+          - spec: crumbs-header
+            name: crumbs-header-phone
+            what: the theme and About on a 390x844 phone
+            viewport: phone
+            # As on the desktop, and scrolling between the header and the toolbar takes time too.
+            time_limit: 120s
     env:
       TIME_LIMIT: ${{ inputs.time_limit || matrix.time_limit || '60s' }}
     steps:

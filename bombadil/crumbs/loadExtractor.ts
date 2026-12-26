@@ -16,6 +16,11 @@ import { answerNoteOf, type AnswerNote } from './crumbReplies.ts';
 import { historyOf, pathOf, type History } from './crumbsNav.ts';
 import { crumbsTargets, CRUMBS_PATH, HOME_PATH, LABELS, readCrumbsPage, type CrumbsTargets } from './crumbsPage.ts';
 import { AWAY, loadDifference, loadTransition, type LoadEvent, type LoadWatch, type SeenPage } from './loadWatch.ts';
+import type { PageScroll } from './reach.ts';
+import { drawingBoxes, gutterPoint, pageScroll } from './reachPage.ts';
+import { STILL, scrollTransition, type ScrollWatch, type Way } from './scrollWatch.ts';
+import { STRIP_WIDTH } from './stripChecks.ts';
+import type { Box } from './swapChecks.ts';
 
 /** A path a click on the header or a landing link must lead to, and its number in this document. */
 type Heading = { to: string; subject: string; since: number };
@@ -43,13 +48,21 @@ export type LoadModel = History & {
   blocked: boolean;
   /** When the current request was made (Date.now()), while asking. */
   askedAt: number | null;
-  /** The generator only waits: for an answer, the page to match, a path, or blocked controls. */
-  waitFor: 'answer' | 'page' | 'path' | 'controls' | null;
+  /** Whether the window is as narrow as a phone's (3a.8d). */
+  phone: boolean;
+  scroll: PageScroll;
+  scrollAsk: string | null;
+  scrollStuck: boolean;
+  wheelFrom: { x: number; y: number };
+  arrival: string;
+  /** The generator only waits: for an answer, the page to match, a path, scroll, or blocked controls. */
+  waitFor: 'answer' | 'page' | 'path' | 'scroll' | 'controls' | null;
   did: string[];
 };
 
 /** The generator waits for a check at most this long; the properties give up sooner. */
 const MAX_WAIT_MS = 6000;
+const SAME_PX = 0.5;
 
 let watch: LoadWatch = AWAY;
 /** This document's answers, oldest first. */
@@ -62,6 +75,22 @@ let states = 0;
 let askedAt: number | null = null;
 /** Since when the controls are blocked. */
 let blockedAt: number | null = null;
+let scrollWatch: ScrollWatch = STILL;
+let scrollStarted: { doc: number; path: string } | null = null;
+let scrollPrev: { scroll: PageScroll; drawings: Box[] } | null = null;
+let scrollWheels = 0;
+let wheeledSinceClick = false;
+let scrollSince: number | null = null;
+let arrivals = 0;
+
+function wheelOf(action: Action | null): { way: Way; origin: { x: number; y: number } } | null {
+  if (action === null || typeof action !== 'object') return null;
+  if ('ScrollUp' in action) return { way: 'up', origin: action.ScrollUp.origin };
+  if ('ScrollDown' in action) return { way: 'down', origin: action.ScrollDown.origin };
+  return null;
+}
+
+const inBox = (p: { x: number; y: number }, box: Box): boolean => p.x >= box.left && p.x <= box.right && p.y >= box.top && p.y <= box.bottom;
 
 /** The path a click must lead to, or null when it was no header or landing link click. */
 function clickHeading(action: Action | null): string | null {
@@ -136,11 +165,39 @@ function nextModel(state: State): LoadModel {
 
   const expected = clickHeading(action);
   if (expected !== null) {
-    did.push(expected === CRUMBS_PATH ? 'click:link' : clickLabel(action) === LABELS.goBack ? 'click:goBack' : 'click:home');
+    const clickWord = expected === CRUMBS_PATH ? 'link' : clickLabel(action) === LABELS.goBack ? 'goBack' : 'home';
+    did.push(`click:${clickWord}`);
+    if (wheeledSinceClick) did.push(`reached:${clickWord}`);
+    wheeledSinceClick = false;
     headings += 1;
     heading = { to: expected, subject: `${Math.round(started)}:${headings}`, since: now };
   }
   if (heading !== null && heading.to === path) heading = null;
+
+  const scroll = pageScroll(state.window);
+  if (scrollStarted === null || scrollStarted.doc !== started || scrollStarted.path !== path) {
+    arrivals += 1;
+    scrollWatch = scrollTransition(scrollWatch, { type: 'arrived', y: scroll.y });
+    scrollStarted = { doc: started, path };
+    scrollPrev = null;
+    wheeledSinceClick = false;
+  }
+  const wheel = scrollPrev === null ? null : wheelOf(action);
+  if (wheel !== null && scrollPrev !== null && !scrollPrev.drawings.some((box) => inBox(wheel.origin, box))) {
+    const room = wheel.way === 'down' ? scrollPrev.scroll.max - scrollPrev.scroll.y > SAME_PX : scrollPrev.scroll.y > SAME_PX;
+    scrollWatch = scrollTransition(scrollWatch, { type: 'wheeled', way: wheel.way, room });
+    if (room) {
+      scrollWheels += 1;
+      wheeledSinceClick = true;
+    }
+  } else if (action !== null && action !== 'Wait' && expected === null) {
+    wheeledSinceClick = false;
+  }
+  const askedScroll = scrollWatch;
+  scrollWatch = scrollTransition(scrollWatch, { type: 'seen', y: scroll.y, now });
+  if (askedScroll.status === 'asked' && scrollWatch.status === 'moving') did.push(`scroll:${askedScroll.way}`);
+  scrollSince = scrollWatch.status !== 'still' ? scrollSince ?? now : null;
+  scrollPrev = { scroll, drawings: drawingBoxes(state.document) };
 
   const targets = crumbsTargets(state.document, state.window);
   const blocked = path === HOME_PATH ? targets.links.length === 0 : path === CRUMBS_PATH && (targets.goBack === null || targets.home === null);
@@ -150,8 +207,9 @@ function nextModel(state: State): LoadModel {
   const waitFor = watch.status === 'asking' && waiting(askedAt) ? 'answer'
     : check.status === 'open' && waiting(check.since) ? 'page'
       : heading !== null && waiting(heading.since) ? 'path'
-        : waiting(blockedAt) ? 'controls'
-          : null;
+        : waiting(scrollSince) ? 'scroll'
+          : waiting(blockedAt) ? 'controls'
+            : null;
   return {
     path,
     stamp,
@@ -168,6 +226,12 @@ function nextModel(state: State): LoadModel {
     blocked,
     ...historyOf(state),
     askedAt: watch.status === 'asking' ? askedAt : null,
+    phone: state.window.innerWidth <= STRIP_WIDTH,
+    scroll,
+    scrollAsk: scrollWheels === 0 ? null : `${Math.round(started)}:${scrollWheels}`,
+    scrollStuck: scrollWatch.status === 'asked',
+    wheelFrom: gutterPoint(state.document, state.window),
+    arrival: `${Math.round(started)}:${arrivals}`,
     waitFor,
     did,
   };

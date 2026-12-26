@@ -162,3 +162,27 @@ describe('aboutDifference: one test per way the page can be wrong', () => {
   ];
   for (const [why, watch, seen] of WRONG) it(why, () => expectDiff(watch, seen, why));
 });
+
+describe('aboutDifference: scrolled phone page (3a.8d)', () => {
+  const PHONE = { width: 390, height: 844 };
+  const PHONE_BTN_TOP = { left: 255, top: 24, right: 273, bottom: 42 };
+  const PHONE_TIP_TOP = { left: 52, top: 52, right: 372, bottom: 158 };
+  const PHONE_BTN_SCROLLED = { left: 255, top: -176, right: 273, bottom: -158 };
+  const PHONE_TIP_SCROLLED = { left: 52, top: -148, right: 372, bottom: -42 };
+  const phoneOpen = (more) => ({ ...OPEN, window: PHONE, buttonBox: PHONE_BTN_SCROLLED, box: PHONE_TIP_SCROLLED, scrollY: 200, ...more });
+
+  it('accepts an open tooltip anchored below its button at the top of a phone and once scrolled above the window', () => {
+    expectNull(BY_CLICK, phoneOpen({ buttonBox: PHONE_BTN_TOP, box: PHONE_TIP_TOP, scrollY: 0 }), 'open at top of 390x844 phone');
+    expectNull(BY_CLICK, phoneOpen({}), 'scrolled 200px down, tooltip stayed 10px below its button');
+    expectNull(BY_HOVER, phoneOpen({ buttonBox: { left: 255, top: -476, right: 273, bottom: -458 }, box: { left: 52, top: -448, right: 372, bottom: -342 }, scrollY: 500 }), 'scrolled 500px down');
+  });
+
+  it('still rejects horizontal overflow, placement above its button, or jumping past the document top or window bottom', () => {
+    expectDiff(BY_CLICK, phoneOpen({ box: { ...PHONE_TIP_SCROLLED, left: -4, right: 316 } }), 'past left of phone window while scrolled');
+    expectDiff(BY_CLICK, phoneOpen({ box: { ...PHONE_TIP_SCROLLED, left: 75, right: 395 } }), 'past right of phone window while scrolled');
+    expectDiff(BY_CLICK, phoneOpen({ box: { ...PHONE_TIP_SCROLLED, top: -190, bottom: -84 } }), 'above its scrolled button');
+    expectDiff(BY_CLICK, phoneOpen({ box: { ...PHONE_TIP_SCROLLED, top: -210, bottom: -104 } }), 'past the top of the document while scrolled');
+    expectDiff(BY_CLICK, phoneOpen({ box: { left: 52, top: 750, right: 372, bottom: 856 } }), 'past the bottom of the phone window');
+    expectDiff(BY_CLICK, phoneOpen({ buttonBox: PHONE_BTN_TOP, box: { left: 52, top: -10, right: 372, bottom: 96 }, scrollY: 200 }), 'above window when button is still on screen');
+  });
+});

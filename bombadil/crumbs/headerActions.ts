@@ -21,14 +21,17 @@ import { dropSelection } from '../shared/textSelection.ts';
 import { click } from './crumbsNav.ts';
 import { CRUMBS_PATH, HOME_PATH } from './crumbsPage.ts';
 import { headerCell, type HeaderModel } from './headerExtractor.ts';
-import { LEFT_AND_BACK, NO_ASIDE, THEME_HOME, asideDue, asideOptions, asideTransition, holdsForRest, type AsideEvent, type AsideState, type Moment } from './headerPlan.ts';
+import { LEFT_AND_BACK, NO_ASIDE, THEME_HOME, asideDue, asideOptions, asideTransition, holdsForRest, type Aside, type AsideEvent, type AsideState, type Moment } from './headerPlan.ts';
+import { FREE_HEADER, headerReachTransition, headerScrollDocY, hoverOrigin, shouldScrollDownBeforeLeave, type HeaderReach, type HeaderWant } from './headerReach.ts';
 import type { Stages } from './playbackWatch.ts';
 import { playStep, type AsideContext } from './playActions.ts';
-import { playCell } from './playExtractor.ts';
+import { playCell, type PlayModel } from './playExtractor.ts';
+import { wheelTo } from './reachActions.ts';
 
 /** How often each word of the header's trace (headerExtractor.ts, did) came up in this run. */
 const { add, times } = tally();
 let asides: AsideState = NO_ASIDE;
+let headerGoal: HeaderReach = FREE_HEADER;
 const step = (event: AsideEvent): void => {
   asides = asideTransition(asides, event);
 };
@@ -39,8 +42,6 @@ let decided: string | null = null;
 let lingering: { key: string; since: number } | null = null;
 const LINGER_MS = 3000;
 
-/** Where the pointer is pressed before it is brought to About: an empty place of the page. */
-const EMPTY_PLACE = { x: 20, y: 500 };
 /** The chance to leave by Go back while asking for a crumb, and to switch the theme on / then: higher while never done. */
 const LEAVE = { owed: 0.6, done: 0.25 };
 const HOME_SWITCH = { owed: 0.7, done: 0.3 };
@@ -52,71 +53,31 @@ const owesIn = (moment: Moment, stages: Stages, drawn: boolean): boolean => asid
 const toggle = (header: HeaderModel): ActionTemplate | null => (header.spots.toggle?.target ? click(header.spots.toggle.target) : null);
 
 /** The pointer brought to rest on About without a press there, or null when it cannot be clicked. */
-function hover(header: HeaderModel): ActionTemplate | null {
+function hover(header: HeaderModel, view: PlayModel): ActionTemplate | null {
   const about = header.spots.about;
   if (!about?.target) return null;
   const { x, y } = about.target.point;
-  return { MouseDrag: { from: EMPTY_PLACE, to: { x: Math.round(x), y: Math.round(y) }, steps: 3, delayMillis: 10 } };
+  return { MouseDrag: { from: hoverOrigin(view), to: { x: Math.round(x), y: Math.round(y) }, steps: 3, delayMillis: 10 } };
 }
 
-/** Leaving by Go back now and then while asking for a crumb, and a theme switch on / on the way. */
-function whileAsking(ctx: AsideContext, header: HeaderModel): ActionTemplate[] | null {
-  const key = `${header.path}:${ctx.view.arrival ?? 'away'}`;
-  if (decided === key) return null;
-  decided = key;
-  if (header.path === CRUMBS_PATH) {
-    const goBack = ctx.view.targets.goBack;
-    const chance = times(LEFT_AND_BACK) === 0 ? LEAVE.owed : LEAVE.done;
-    return goBack !== null && Math.random() < chance ? [click(goBack)] : null;
+/** The spot a header action needs on screen. */
+const spotFor = (header: HeaderModel, what: HeaderWant) =>
+  what === 'goBack' ? header.spots.goBack : what === 'about' || what === 'hover' ? header.spots.about : header.spots.toggle;
+
+/** Scrolls to a header control on a phone before using it, remembering the pending action until it is on screen. */
+function scrollOrTake(header: HeaderModel, view: PlayModel, what: HeaderWant, where: string, act: () => ActionTemplate[] | null): ActionTemplate[] | null {
+  const docY = headerScrollDocY(spotFor(header, what), view);
+  if (docY !== null) {
+    headerGoal = headerReachTransition(headerGoal, { type: 'wanted', what, where });
+    return [wheelTo(view, docY)];
   }
-  const action = header.path === HOME_PATH ? toggle(header) : null;
-  const chance = times(THEME_HOME) === 0 ? HOME_SWITCH.owed : HOME_SWITCH.done;
-  return action !== null && Math.random() < chance ? [action] : null;
+  headerGoal = headerReachTransition(headerGoal, { type: 'dropped' });
+  return act();
 }
 
-/** The theme click held for the stages to rest: taken once they have, given up past its time. */
-function held(header: HeaderModel, now: number): ActionTemplate[] | null {
-  if (asides.status !== 'holding') return null;
-  const action = toggle(header);
-  if (action === null || now > asides.until || header.moment === null) {
-    step({ type: 'broke', now });
-    return null;
-  }
-  if (!header.restful) return ['Wait'];
-  step({ type: 'took', aside: asides.aside, now });
-  return [action];
-}
-
-/** The header's aside for this state, or null to go on with the game. */
-function aside(ctx: AsideContext): ActionTemplate[] | null {
-  const header = headerCell.current;
-  const now = Date.now();
-  // The second of two clicks comes in the very next state, before the first is checked.
-  if (asides.status === 'second') {
-    const action = toggle(header);
-    step(action === null ? { type: 'broke', now } : { type: 'tookSecond', now });
-    return action === null ? null : [action];
-  }
-  if (header.selected) return [dropSelection()];
-  if (header.waitFor !== null) return ['Wait'];
-  if (ctx.asking) return whileAsking(ctx, header);
-  if (ctx.view.choice.status !== 'closed' || header.path !== CRUMBS_PATH) return null;
-  const holding = held(header, now);
-  if (holding !== null) return holding;
-  const { moment, stages, drawn } = header;
-  if (moment === null || stages === null) return null;
-  // A slot picked and the board before a run last a state or two: none is taken just before them while they owe one,
-  // and the game waits in them a while, so more than one can come.
-  if (ctx.next === 'swap' && moment !== 'picked' && (owesIn('picked', stages, drawn) || owesIn('before', stages, drawn))) return null;
-  const rare = (moment === 'picked' || moment === 'before') && owesIn(moment, stages, drawn);
-  const lingerKey = `${ctx.view.move ?? ''}:${moment}`;
-  if (lingering?.key !== lingerKey) lingering = { key: lingerKey, since: now };
-  const wait = rare && now - lingering.since < LINGER_MS ? ['Wait' as const] : null;
-  if (!asideDue(asides, now)) return wait;
-  const chosen = pickWeighted(asideOptions(times, moment, stages, drawn));
+/** Executes a game-moment aside once its header control is on screen. */
+function takeAside(header: HeaderModel, view: PlayModel, chosen: Aside, moment: Moment, now: number): ActionTemplate[] | null {
   switch (chosen) {
-    case null:
-      return wait;
     case 'theme':
     case 'themeTwice': {
       const action = toggle(header);
@@ -135,7 +96,7 @@ function aside(ctx: AsideContext): ActionTemplate[] | null {
       return [click(target)];
     }
     case 'hover': {
-      const action = hover(header);
+      const action = hover(header, view);
       if (action === null) return null;
       step({ type: 'took', aside: chosen, now });
       return [action];
@@ -143,6 +104,111 @@ function aside(ctx: AsideContext): ActionTemplate[] | null {
     default:
       return chosen satisfies never;
   }
+}
+
+/** Leaving by Go back now and then while asking for a crumb, and a theme switch on / on the way. */
+function whileAsking(ctx: AsideContext, header: HeaderModel, where: string): ActionTemplate[] | null {
+  const key = `${header.path}:${ctx.view.arrival ?? 'away'}`;
+  if (decided === key) return null;
+  if (header.path === CRUMBS_PATH) {
+    if (shouldScrollDownBeforeLeave(ctx.view, times('scrolled:goBack') === 0, Math.random())) {
+      return [wheelTo(ctx.view, ctx.view.scroll.max + ctx.view.scroll.height / 2)];
+    }
+    decided = key;
+    const goBack = ctx.view.targets.goBack;
+    const chance = times(LEFT_AND_BACK) === 0 || (ctx.view.phone && times('scrolled:goBack') === 0) ? LEAVE.owed : LEAVE.done;
+    if (goBack === null || Math.random() >= chance) return null;
+    return scrollOrTake(header, ctx.view, 'goBack', where, () => (header.spots.goBack?.target ? [click(header.spots.goBack.target)] : [click(goBack)]));
+  }
+  decided = key;
+  const action = header.path === HOME_PATH ? toggle(header) : null;
+  const chance = times(THEME_HOME) === 0 ? HOME_SWITCH.owed : HOME_SWITCH.done;
+  if (action === null || Math.random() >= chance) return null;
+  return scrollOrTake(header, ctx.view, 'homeTheme', where, () => {
+    const t = toggle(header);
+    return t === null ? null : [t];
+  });
+}
+
+/** The theme click held for the stages to rest: taken once they have, given up past its time. */
+function held(header: HeaderModel, view: PlayModel, now: number): ActionTemplate[] | null {
+  if (asides.status !== 'holding') return null;
+  const docY = headerScrollDocY(header.spots.toggle, view);
+  if (docY !== null) return [wheelTo(view, docY)];
+  const action = toggle(header);
+  if (action === null || now > asides.until || header.moment === null) {
+    step({ type: 'broke', now });
+    return null;
+  }
+  if (!header.restful) return ['Wait'];
+  step({ type: 'took', aside: asides.aside, now });
+  return [action];
+}
+
+/** Completes a pending header action once scrolling has brought its control onto screen. */
+function pendingGoal(ctx: AsideContext, header: HeaderModel, where: string, now: number): ActionTemplate[] | null {
+  if (headerGoal.status !== 'want') return null;
+  const { what } = headerGoal;
+  if (what === 'goBack') {
+    if (header.path !== CRUMBS_PATH || !ctx.asking) {
+      headerGoal = headerReachTransition(headerGoal, { type: 'dropped' });
+      return null;
+    }
+    return scrollOrTake(header, ctx.view, what, where, () => (header.spots.goBack?.target ? [click(header.spots.goBack.target)] : null));
+  }
+  if (what === 'homeTheme') {
+    if (header.path !== HOME_PATH) {
+      headerGoal = headerReachTransition(headerGoal, { type: 'dropped' });
+      return null;
+    }
+    return scrollOrTake(header, ctx.view, what, where, () => {
+      const t = toggle(header);
+      return t === null ? null : [t];
+    });
+  }
+  if (ctx.view.choice.status !== 'closed' || header.path !== CRUMBS_PATH || header.moment === null) {
+    headerGoal = headerReachTransition(headerGoal, { type: 'dropped' });
+    return null;
+  }
+  const moment = header.moment;
+  return scrollOrTake(header, ctx.view, what, where, () => takeAside(header, ctx.view, what, moment, now));
+}
+
+/** The header's aside for this state, or null to go on with the game. */
+function aside(ctx: AsideContext): ActionTemplate[] | null {
+  const header = headerCell.current;
+  const now = Date.now();
+  const where = `${header.path}:${ctx.view.arrival ?? 'away'}`;
+  headerGoal = headerReachTransition(headerGoal, { type: 'at', where });
+  // The second of two clicks comes in the very next state, before the first is checked.
+  if (asides.status === 'second') {
+    const docY = headerScrollDocY(header.spots.toggle, ctx.view);
+    if (docY !== null) return [wheelTo(ctx.view, docY)];
+    const action = toggle(header);
+    step(action === null ? { type: 'broke', now } : { type: 'tookSecond', now });
+    return action === null ? null : [action];
+  }
+  if (header.selected) return [dropSelection()];
+  if (header.waitFor !== null) return ['Wait'];
+  const continued = pendingGoal(ctx, header, where, now);
+  if (continued !== null) return continued;
+  if (ctx.asking) return whileAsking(ctx, header, where);
+  if (ctx.view.choice.status !== 'closed' || header.path !== CRUMBS_PATH) return null;
+  const holding = held(header, ctx.view, now);
+  if (holding !== null) return holding;
+  const { moment, stages, drawn } = header;
+  if (moment === null || stages === null) return null;
+  // A slot picked and the board before a run last a state or two: none is taken just before them while they owe one,
+  // and the game waits in them a while, so more than one can come.
+  if (ctx.next === 'swap' && moment !== 'picked' && (owesIn('picked', stages, drawn) || owesIn('before', stages, drawn))) return null;
+  const rare = (moment === 'picked' || moment === 'before') && owesIn(moment, stages, drawn);
+  const lingerKey = `${ctx.view.move ?? ''}:${moment}`;
+  if (lingering?.key !== lingerKey) lingering = { key: lingerKey, since: now };
+  const wait = rare && now - lingering.since < LINGER_MS ? ['Wait' as const] : null;
+  if (!asideDue(asides, now)) return wait;
+  const chosen = pickWeighted(asideOptions(times, moment, stages, drawn));
+  if (chosen === null) return wait;
+  return scrollOrTake(header, ctx.view, chosen, where, () => takeAside(header, ctx.view, chosen, moment, now));
 }
 
 /** The header spec's action generator. */
