@@ -29,6 +29,7 @@ const newFolder = (name) => folder(name);
 
 const ROOT_NAMES = 'work lists empty hello.c top.c my file.c my dir\n';
 const NOT_A_FILE = (path) => `rm: ${path}: is not a file\n`;
+const NO_SUCH_FILE = (path) => `rm: ${path}: No such file exists\n`;
 const NO_SUCH = (path) => `cd: ${path}: No such file or directory\n`;
 const NOT_A_DIR = (path) => `cd: ${path}: Not a directory\n`;
 const EXISTS = 'failed to create a new directory, directory exists';
@@ -164,19 +165,20 @@ describe('rm', () => {
     ];
     for (const [cwd, line, path] of cases) expectRun(T, cwd, line, result(without(T, path), cwd, { removed: path }), `measured: the path is relative to cwd, spaces inside kept; only ${path} goes`);
   });
-  it('a folder or a missing path prints "rm: PATH: is not a file" and a newline, removing nothing', () => {
-    for (const path of ['work', 'empty', 'nope.c', 'Top.c', 'work/sub', 'my dir']) expectRun(T, 'root', `rm ${path}`, result(T, 'root', { output: NOT_A_FILE(path) }), 'measured (B27: also for a missing file)');
+  it('a folder prints "rm: PATH: is not a file" and a missing path prints "rm: PATH: No such file exists"', () => {
+    for (const path of ['work', 'empty', 'work/sub', 'my dir']) expectRun(T, 'root', `rm ${path}`, result(T, 'root', { output: NOT_A_FILE(path) }), 'measured: existing directory');
+    for (const path of ['nope.c', 'Top.c']) expectRun(T, 'root', `rm ${path}`, result(T, 'root', { output: NO_SUCH_FILE(path) }), 'measured (#245): missing file');
   });
   it('B22: the exact path is found; a missing part is never skipped', () => {
     const misses = [
-      ['root', 'nope/top.c', 'the page deletes root/top.c'], ['root/work', '../hello.c', 'the page deletes work/hello.c; .. is not the parent'],
-      ['root', 'top.c/x', 'the page deletes top.c'], ['root', 'work/nope/hello.c', 'the page deletes work/hello.c'], ['root/work', 'sub/../hello.c', 'no item called .. in sub'],
+      ['root', 'nope/top.c', 'missing parent'], ['root/work', '../hello.c', '.. is not the parent'],
+      ['root', 'top.c/x', 'segment below a file'], ['root', 'work/nope/hello.c', 'missing middle segment'], ['root/work', 'sub/../hello.c', 'no item called .. in sub'],
       ['root/work', './hello.c', 'no item called . in work'],
     ];
-    for (const [cwd, path, page] of misses) expectRun(T, cwd, `rm ${path}`, result(T, cwd, { output: NOT_A_FILE(path) }), `B22: ${page}; right is to remove nothing`);
+    for (const [cwd, path, why] of misses) expectRun(T, cwd, `rm ${path}`, result(T, cwd, { output: NO_SUCH_FILE(path) }), `B22 (${why}): removes nothing`);
   });
   it('an empty path part misses (B26)', () => {
-    for (const path of ['work//hello.c', '/top.c', 'work/hello.c/', '//top.c']) expectRun(T, 'root', `rm ${path}`, result(T, 'root', { output: NOT_A_FILE(path) }), 'an empty part names nothing');
+    for (const path of ['work//hello.c', '/top.c', 'work/hello.c/', '//top.c']) expectRun(T, 'root', `rm ${path}`, result(T, 'root', { output: NO_SUCH_FILE(path) }), 'an empty part names nothing');
   });
   it('.. and . are only items of that name', () => {
     const tree = deepFreeze(root(file('..'), folder('.', file('x.c')), file('x.c')));
@@ -235,7 +237,7 @@ describe('unknown commands and blank lines', () => {
   });
 });
 
-describe('a working folder deleted in the pane (B14)', () => {
+describe('a working folder deleted in the pane (B14 fixed)', () => {
   const DEAD = without(T, 'root/work');
   const DEEP = 'root/work/sub';
   it('pwd, clear, cd .. and cd root work as always', () => {
@@ -245,14 +247,17 @@ describe('a working folder deleted in the pane (B14)', () => {
     expectRun(DEAD, 'root/work', 'cd ..', result(DEAD, 'root'), 'cd .. reaches a live folder again');
     expectRun(DEAD, DEEP, 'cd root', result(DEAD, 'root'), 'cd root always works');
   });
-  it('ls, touch and mkdir print nothing and change nothing', () => {
-    for (const line of ['ls', 'ls sub', 'touch a.c', 'touch top.c', 'mkdir d', 'mkdir lists']) {
-      expectNothing(DEAD, 'root/work', line, 'B14: the page lists the nearest live folder and stores items under the dead path');
-    }
+  it('ls, touch and mkdir print not-found messages and change nothing', () => {
+    expectRun(DEAD, 'root/work', 'ls', result(DEAD, 'root/work', { output: 'ls: .: No such file or directory\n' }), 'ls in a dead folder');
+    expectRun(DEAD, 'root/work', 'touch a.c', result(DEAD, 'root/work', { output: 'touch: a.c: No such file or directory\n' }), 'touch in a dead folder');
+    expectRun(DEAD, 'root/work', 'touch a.c b.c', result(DEAD, 'root/work', { output: 'touch: a.c: No such file or directory\ntouch: b.c: No such file or directory\n' }), 'touch multiple in a dead folder');
+    expectRun(DEAD, 'root/work', 'touch a/b', result(DEAD, 'root/work', { output: SLASH_IN_FILE }), 'slash check comes before dead-folder check');
+    expectRun(DEAD, 'root/work', 'mkdir d', result(DEAD, 'root/work', { output: 'mkdir: d: No such file or directory\n' }), 'mkdir in a dead folder');
+    expectRun(DEAD, 'root/work', 'mkdir a/b', result(DEAD, 'root/work', { output: 'mkdir: cannot create directory a/b' }), 'slash check comes before dead-folder check');
   });
   it('rm and cd print their not-found messages and change nothing', () => {
     for (const path of ['top.c', 'hello.c', 'lists/linked_list.c']) {
-      expectRun(DEAD, 'root/work', `rm ${path}`, result(DEAD, 'root/work', { output: NOT_A_FILE(path) }), `B14: the page removed root/${path}; nothing exists in a dead folder`);
+      expectRun(DEAD, 'root/work', `rm ${path}`, result(DEAD, 'root/work', { output: NO_SUCH_FILE(path) }), `nothing exists in a dead folder`);
     }
     for (const path of ['sub', 'lists', 'work']) expectRun(DEAD, 'root/work', `cd ${path}`, result(DEAD, 'root/work', { output: NO_SUCH(path) }), 'nothing exists in a dead folder');
   });

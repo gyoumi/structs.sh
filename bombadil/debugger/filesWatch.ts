@@ -1,7 +1,6 @@
 // The debugger's file manager as a pure reducer: the tree, which folders are
 // expanded, what is selected (the open file and the folder Create puts
 // things in) and the dialog open, from the clicks and keys the spec sends.
-// B14 (a deleted file or folder stays selected) gets states of its own.
 import { childPath, isAtOrBelow, nodeAt, parentOf, withFolder, withoutNode } from './filesTree.ts';
 
 export { nodeAt, parentOf };
@@ -14,13 +13,10 @@ export type FileNode = { kind: 'file'; name: string; text: string };
 export type FolderNode = { kind: 'folder'; name: string; children: readonly TreeNode[] };
 export type TreeNode = FileNode | FolderNode;
 
-/** `folder`: where Create goes; `folder` alone: no file open. B14: a deleted file or folder stays selected. */
+/** `folder`: where Create goes; `folder` alone: no file open. Starts at `root` and resets there on delete. */
 export type Selection =
-  | { status: 'nothing' }
   | { status: 'folder'; folder: Path }
-  | { status: 'file'; file: Path; folder: Path }
-  | { status: 'fileDeleted'; file: Path; folder: Path }
-  | { status: 'folderDeleted'; folder: Path };
+  | { status: 'file'; file: Path; folder: Path };
 
 export type Dialog =
   | { status: 'closed' }
@@ -60,25 +56,15 @@ export const NO_FILES: FilesWatch = { status: 'unloaded' };
 export const EMPTY_TEXT = '0:811c9dc5';
 
 const CLOSED: Dialog = { status: 'closed' };
-const NOTHING: Selection = { status: 'nothing' };
+const ROOT_SELECTED: Selection = { status: 'folder', folder: 'root' };
 
 function assertNever(value: never): never {
   throw new Error(`Unexpected value: ${JSON.stringify(value)}`);
 }
 
-/** The folder Create would use, or null (nothing selected, or a deleted folder). */
-export function createFolder(selection: Selection): Path | null {
-  switch (selection.status) {
-    case 'folder':
-    case 'file':
-    case 'fileDeleted':
-      return selection.folder;
-    case 'nothing':
-    case 'folderDeleted':
-      return null;
-    default:
-      return assertNever(selection);
-  }
+/** The folder Create would use. */
+export function createFolder(selection: Selection): Path {
+  return selection.folder;
 }
 
 export type CreateOutcome = 'creates' | 'exists' | 'blank' | 'nowhere';
@@ -88,8 +74,7 @@ export function createOutcome(state: FilesWatch): CreateOutcome | null {
   if (state.status !== 'loaded' || state.dialog.status !== 'create') return null;
   const { name } = state.dialog;
   if (name.trim() === '') return 'blank';
-  const folderPath = createFolder(state.selection);
-  const folder = folderPath === null ? null : nodeAt(state.tree, folderPath);
+  const folder = nodeAt(state.tree, createFolder(state.selection));
   if (folder?.kind !== 'folder') return 'nowhere';
   return folder.children.some((c) => c.name === name) ? 'exists' : 'creates';
 }
@@ -97,12 +82,9 @@ export function createOutcome(state: FilesWatch): CreateOutcome | null {
 /** Selecting a folder by expanding it: a file stays open. */
 function selectFolder(selection: Selection, folder: Path): Selection {
   switch (selection.status) {
-    case 'nothing':
     case 'folder':
-    case 'folderDeleted':
       return { status: 'folder', folder };
     case 'file':
-    case 'fileDeleted':
       return { ...selection, folder };
     default:
       return assertNever(selection);
@@ -121,18 +103,15 @@ function onFileClicked(state: Loaded, path: Path): Loaded {
   const folder = parentOf(path);
   if (folder === null || nodeAt(state.tree, path)?.kind !== 'file') return state;
   const { selection } = state;
-  const isSame = (selection.status === 'file' || selection.status === 'fileDeleted') && selection.file === path;
-  if (isSame && selection.folder === folder) return state;
-  // B14: the recreated file is highlighted, but typing in it is still lost.
-  const status = isSame && selection.status === 'fileDeleted' ? 'fileDeleted' : 'file';
-  return { ...state, selection: { status, file: path, folder } };
+  if (selection.status === 'file' && selection.file === path && selection.folder === folder) return state;
+  return { ...state, selection: { status: 'file', file: path, folder } };
 }
 
 function onCreate(state: Loaded, dialog: Extract<Dialog, { status: 'create' }>): Loaded {
   const outcome = createOutcome(state);
-  const folderPath = createFolder(state.selection);
   if (outcome === 'blank') return state;
-  if (outcome !== 'creates' || folderPath === null) return { ...state, dialog: CLOSED };
+  if (outcome !== 'creates') return { ...state, dialog: CLOSED };
+  const folderPath = createFolder(state.selection);
   const node: TreeNode =
     dialog.what === 'file' ? { kind: 'file', name: dialog.name, text: EMPTY_TEXT } : { kind: 'folder', name: dialog.name, children: [] };
   const tree = withFolder(state.tree, folderPath, (folder) => ({ ...folder, children: [...folder.children, node] }));
@@ -143,20 +122,16 @@ function onDelete(state: Loaded): Loaded {
   const { selection } = state;
   switch (selection.status) {
     case 'file':
-      return { ...state, tree: withoutNode(state.tree, selection.file), selection: { ...selection, status: 'fileDeleted' }, dialog: CLOSED };
+      return { ...state, tree: withoutNode(state.tree, selection.file), selection: ROOT_SELECTED, dialog: CLOSED };
     case 'folder':
-      if (parentOf(selection.folder) === null) return { ...state, dialog: CLOSED };
+      if (parentOf(selection.folder) === null) return { ...state, selection: ROOT_SELECTED, dialog: CLOSED };
       return {
         ...state,
         tree: withoutNode(state.tree, selection.folder),
         expanded: state.expanded.filter((p) => !isAtOrBelow(p, selection.folder)),
-        selection: { status: 'folderDeleted', folder: selection.folder },
+        selection: ROOT_SELECTED,
         dialog: CLOSED,
       };
-    case 'nothing':
-    case 'fileDeleted':
-    case 'folderDeleted':
-      return { ...state, dialog: CLOSED };
     default:
       return assertNever(selection);
   }
@@ -195,15 +170,15 @@ function onEdited(state: Loaded, text: string): Loaded {
   return { ...state, tree };
 }
 
-/** B14: rm of the open file leaves it selected, as Delete does. */
+/** rm of the open file clears selection back to root, as Delete does. */
 function onShellRan(state: Loaded, tree: FolderNode, removed: Path | null): Loaded {
   if (tree === state.tree) return state;
   const { selection } = state;
   const deleted = selection.status === 'file' && selection.file === removed;
-  return { ...state, tree, selection: deleted ? { ...selection, status: 'fileDeleted' } : selection };
+  return { ...state, tree, selection: deleted ? ROOT_SELECTED : selection };
 }
 
-const fresh = (tree: FolderNode): Loaded => ({ status: 'loaded', tree, expanded: [], selection: NOTHING, dialog: CLOSED });
+const fresh = (tree: FolderNode): Loaded => ({ status: 'loaded', tree, expanded: [], selection: ROOT_SELECTED, dialog: CLOSED });
 
 /** Events a modal dialog blocks. */
 const PAGE_EVENTS: readonly FilesEvent['type'][] = ['folderClicked', 'fileClicked', 'createClicked', 'deleteClicked', 'edited'];
@@ -258,11 +233,11 @@ export function openText(state: FilesWatch): string | null {
 
 export type Row = { path: Path; name: string; kind: 'file' | 'folder'; depth: number; open: boolean };
 
-/** The rows the tree pane shows, top to bottom. The highlighted file may be a recreated one at a deleted path (B14). */
+/** The rows the tree pane shows, top to bottom. */
 export function visibleRows(state: FilesWatch): readonly Row[] {
   if (state.status === 'unloaded') return [];
   const { selection, expanded } = state;
-  const highlighted = selection.status === 'file' || selection.status === 'fileDeleted' ? selection.file : null;
+  const highlighted = selection.status === 'file' ? selection.file : null;
   const rows: Row[] = [];
   const visit = (node: TreeNode, path: Path, depth: number) => {
     rows.push({ path, name: node.name, kind: node.kind, depth, open: node.kind === 'file' && path === highlighted });

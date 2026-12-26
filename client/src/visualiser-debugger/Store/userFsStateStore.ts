@@ -16,7 +16,7 @@ type Action = {
 
 export const useUserFsStateStore = create<UserFileSystemState & Action>((set) => ({
   fileSystem: new LocalStorageFS(),
-  currFocusDirPath: '',
+  currFocusDirPath: 'root',
   currFocusFilePath: '',
   setFocusDirPath: (path: string) => {
     set({ currFocusDirPath: path });
@@ -25,7 +25,6 @@ export const useUserFsStateStore = create<UserFileSystemState & Action>((set) =>
     set({ currFocusFilePath: path });
   },
   resetRootPaths: () => {
-    set({ currFocusFilePath: '' });
-    set({ currFocusDirPath: '' });
+    set({ currFocusFilePath: '', currFocusDirPath: 'root' });
   },
 }));

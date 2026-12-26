@@ -12,6 +12,7 @@ export const FILES_SELECTORS = {
   delete: '.Onboarding-deleteButton',
   dialog: '[role="dialog"]',
   nameField: '#name',
+  saveWarning: '.Onboarding-sidebar [role="alert"]',
 } as const;
 
 /** localStorage keys the spec writes: its tree was written once, and the filler that fills storage. */
@@ -134,6 +135,16 @@ export function readDialog(doc: Document): ShownDialog {
 }
 
 export const isNameFocused = (doc: Document): boolean => doc.activeElement?.matches(FILES_SELECTORS.nameField) ?? false;
+
+const SAVE_WARNING_TEXT = 'Couldn’t save your files';
+
+/** Whether the file pane is showing the storage-full warning alert. */
+export const readSaveWarning = (doc: Document): boolean =>
+  Array.from(doc.querySelectorAll(FILES_SELECTORS.saveWarning)).some(
+    (el) =>
+      (el.classList.contains('MuiAlert-standardWarning') || el.classList.contains('MuiAlert-colorWarning')) &&
+      (el.textContent?.includes(SAVE_WARNING_TEXT) ?? false),
+  );
 
 /** The stored `fileSystem` value parsed, `undefined` when missing, or a problem when it is not JSON. */
 export function readStored(win: Window): { value: unknown } | { problem: string } {

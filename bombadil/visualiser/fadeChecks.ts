@@ -38,22 +38,15 @@ export function readFade(nodes: Iterable<AnimatedNode>, page: number): DrawingFa
 }
 
 /**
- * Whether the fade `started` is over: nothing is fading, or a
- * newer fade replaced it. svg.js numbers animations upwards from each page
- * load. The newest number can also drop, when that animation ends before an
- * older one; that is still the same fade.
+ * The watch after seeing `seen` at `now`. Only a newer fade starts the clock
+ * again: svg.js numbers animations upwards from each page load, while a lower
+ * number means the newest part finished before an older one.
  */
-export function isFadeOver(
-  started: Extract<DrawingFade, { status: 'fading' }>,
-  now: DrawingFade,
-): boolean {
-  return now.status === 'still' || now.page !== started.page || now.newest > started.newest;
-}
-
-/** The watch after seeing `seen` at `now`. Only a newer fade starts the clock again. */
 export function watchFade(watch: FadeWatch, seen: DrawingFade, now: number): FadeWatch {
   if (seen.status === 'still') return seen;
-  if (watch.status === 'still' || isFadeOver(watch, seen)) return { ...seen, since: now };
+  if (watch.status === 'still' || seen.page !== watch.page || seen.newest > watch.newest) {
+    return { ...seen, since: now };
+  }
   return watch;
 }
 

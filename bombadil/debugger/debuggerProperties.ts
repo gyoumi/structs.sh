@@ -59,11 +59,17 @@ export const sessionCommandMatchesProgram = always(() =>
   isSessionCommandForProgram(compileWatch(), debuggerCell.current),
 );
 
-/** The compile whose session has started without its gcc line in the console yet, or null. */
+/**
+ * The compile whose session has started without its gcc line in the console yet, or null.
+ * Gated when the file was closed before the compile settled (`fileSwitched` and `editor.status === 'noFile'`,
+ * e.g. onboarding restart calling `resetRootPaths`): #245 stopped Console.tsx printing a bogus
+ * `gcc -g root -o a`, so B3 now prints no gcc line at all until another file is selected.
+ */
 const requestAwaitingCommand = (): number | null => {
-  const watch = compileWatch();
+  const { compile: watch, editor } = sessionCell.current;
   const page = debuggerCell.current;
   if (watch.status !== 'started' || page.kind === 'absent') return null;
+  if (watch.fileSwitched && editor.status === 'noFile') return null;
   return parseSessionCommands(page.consoleLines).length === 0 ? watch.requestId : null;
 };
 

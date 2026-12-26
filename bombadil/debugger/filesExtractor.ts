@@ -9,7 +9,7 @@ import { extract, type Action, type State } from '@antithesishq/bombadil/browser
 import { readDebugger } from './debuggerExtractor.ts';
 import { parseSessionCommands } from './debuggerChecks.ts';
 import { aceEditorOf, clickLabel, customActionOf, editorTextOf, textHash } from './editorExtractor.ts';
-import { dialogProblem, readTree, storedProblem, type ShownDialog, type StorageWatch } from './filesChecks.ts';
+import { dialogProblem, readTree, saveWarningProblem, storedProblem, type ShownDialog, type StorageWatch } from './filesChecks.ts';
 import {
   clickEvents,
   FILLER_KEY,
@@ -17,6 +17,7 @@ import {
   readAreas,
   readDialog,
   readRows,
+  readSaveWarning,
   readStored,
   SEEDED_KEY,
   type Areas,
@@ -24,7 +25,7 @@ import {
 } from './filesPage.ts';
 import { NO_COMPILE, transition as compileTransition, type FileCompile } from './filesCompile.ts';
 import { FILES_ACTIONS, programText, VALID_TEXTS } from './filesPrograms.ts';
-import { ROOMY, transition as storageTransition, type FilesStorage } from './filesStorage.ts';
+import { isSaveFailed, ROOMY, transition as storageTransition, type FilesStorage } from './filesStorage.ts';
 import {
   createOutcome,
   EMPTY_TEXT,
@@ -60,6 +61,7 @@ type Model =
       treeStored: string | null;
       openFileShown: string | null;
       dialogShown: string | null;
+      saveWarningShown: string | null;
       dialog: ShownDialog;
       shell: ShellModel;
     };
@@ -170,8 +172,6 @@ function editorProblem(doc: Document): string | null {
   if (watch.status !== 'loaded') return null;
   if (!aceEditorOf(doc)) return readDebugger(doc).kind === 'present' ? 'editor: expected on the page, missing' : null;
   const { selection } = watch;
-  // B14: the deleted file's text stays in the editor.
-  if (selection.status === 'fileDeleted') return null;
   const expected = openText(watch) ?? EMPTY_TEXT;
   const shown = textHash(editorTextOf(doc));
   const what = selection.status === 'file' ? `open file ${selection.file}` : `no file open (${selection.status})`;
@@ -198,7 +198,7 @@ function nextModel(state: State): Model {
   if (fresh && stored) {
     watch = transition(watch, { type: 'loaded', tree: stored });
     const full = win.localStorage.getItem(FILLER_KEY) !== null;
-    storage = full ? { status: 'full', lastStored: stored } : ROOMY;
+    storage = full ? { status: 'full', lastStored: stored, saveFailed: false } : ROOMY;
     did = ['loaded'];
   } else if (!fresh) {
     did = follow(state, stored);
@@ -208,6 +208,7 @@ function nextModel(state: State): Model {
   const dialog = readDialog(doc);
   const storageWatch: StorageWatch = storage.status === 'roomy' ? storage : { status: 'full', lastStored: storage.lastStored };
   const loaded = watch.status === 'loaded' ? watch : null;
+  const present = readDebugger(doc).kind === 'present';
   return {
     status: 'seeded',
     watch,
@@ -220,6 +221,7 @@ function nextModel(state: State): Model {
     treeStored: 'problem' in read ? read.problem : loaded && stored ? storedProblem(storageWatch, loaded.tree, stored) : null,
     openFileShown: editorProblem(doc),
     dialogShown: loaded ? dialogProblem(loaded.dialog, dialog) : null,
+    saveWarningShown: loaded && present ? saveWarningProblem(isSaveFailed(storage), readSaveWarning(doc)) : null,
     dialog,
     shell: shellModel(doc),
   };

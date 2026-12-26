@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import checker from 'vite-plugin-checker';
 import { pigment, type PigmentOptions } from '@pigment-css/vite-plugin';
 import { structsTheme } from './src/structsThemes';
+import { compilerFiles } from './src/Services/debugger/wasm/compilerFiles';
 
 const pigmentConfig: PigmentOptions = {
   transformLibraries: ['@mui/material'],
@@ -33,6 +34,7 @@ export default defineConfig(({ mode }) => ({
     ...(mode === 'production' ? [pigment(pigmentConfig)] : []),
     react(),
     checker({ typescript: true }),
+    compilerFiles(),
   ],
   resolve: {
     tsconfigPaths: true,
@@ -40,7 +42,8 @@ export default defineConfig(({ mode }) => ({
   // @yowasp/clang finds its wasm files next to its own script, which
   // pre-bundling would move.
   optimizeDeps: { exclude: ['@yowasp/clang'] },
-  worker: { format: 'es' },
+  // The compiler is bundled for a worker, which needs the same files.
+  worker: { format: 'es', plugins: () => [compilerFiles()] },
   build: { outDir: 'build' },
   server: {
     port: 3000,

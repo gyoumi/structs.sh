@@ -91,11 +91,10 @@ const typing = (lines: readonly string[]) =>
     [1, inConsole(() => lines.map((line) => typeText(line + STRAY)))],
   ]);
 
-/** The open file (not deleted), or null. */
+/** The open file, or null. */
 const openFile = (watch: Loaded): Path | null => (watch.selection.status === 'file' ? watch.selection.file : null);
-const deletedFile = (watch: Loaded): Path | null => (watch.selection.status === 'fileDeleted' ? watch.selection.file : null);
 
-const commandsOf = (watch: Loaded, shell: Prompt) => shellCommands(watch.tree, shell.cwd, openFile(watch), deletedFile(watch));
+const commandsOf = (watch: Loaded, shell: Prompt) => shellCommands(watch.tree, shell.cwd, openFile(watch));
 
 /** File rows the model still has (B25: a removed file's row stays until the pane redraws), other than the open one. */
 const otherFiles = (watch: Loaded, pick: (path: Path) => boolean = () => true) =>
@@ -107,7 +106,7 @@ function draftActions(watch: Loaded, shell: Prompt): ActionGenerator<ActionTempl
   const { draft } = shell;
   const whole = lines.includes(draft);
   const rests = lines.filter((line) => line.length > draft.length && line.startsWith(draft)).map((line) => line.slice(draft.length));
-  const sendable = !isGated(watch.tree, shell.cwd, draft, deletedFile(watch));
+  const sendable = !isGated(watch.tree, shell.cwd, draft);
   return weighted([
     [whole ? 30 : sendable && rests.length === 0 ? 2 : 0, enter],
     [rests.length > 0 ? 20 : 0, inConsole(() => rests.map(typeText))],
@@ -142,13 +141,11 @@ function paneActions(watch: Loaded, shell: Prompt): [number, ActionGenerator<Act
   const { selection, expanded } = watch;
   const tooMany = visibleRows(watch).length >= MAX_ROWS;
   const target = createFolder(selection);
-  // B16 and B14 (filesActions.ts): Create only into a folder selected and not deleted.
-  const canCreate = target !== null;
   const here = target === shell.cwd;
   const open = openFile(watch);
   const text = openText(watch);
-  // Delete removes a folder only with no file open since load: open few until then.
-  const folderMode = selection.status === 'folder' || selection.status === 'nothing';
+  // Delete removes a folder only with no file open since load or delete: open few until then.
+  const folderMode = selection.status === 'folder';
   const name = open?.slice(open.lastIndexOf('/') + 1) ?? '';
   // B21: a file named `.` or `..` never compiles.
   const compiles = text !== null && VALID_TEXTS.includes(text) && !FOLDER_NAMES.includes(name) && !isCompilerLoading();
@@ -159,11 +156,10 @@ function paneActions(watch: Loaded, shell: Prompt): [number, ActionGenerator<Act
     [here ? 0 : folderMode ? 20 : 6, rowClicks((r) => r.path === shell.cwd && r.path !== 'root')],
     [folderMode ? 1 : 3, otherFiles(watch)],
     [folderMode ? 1 : 4, otherFiles(watch, (path) => isAtOrBelow(path, shell.cwd))],
-    [canCreate ? (here ? 8 : 2) : 0, clicks((t) => t.createFile)],
-    [canCreate ? (here ? 3 : 1) : 0, clicks((t) => t.createFolder)],
-    // B14: never while a deleted file or folder is selected.
+    [here ? 8 : 2, clicks((t) => t.createFile)],
+    [here ? 3 : 1, clicks((t) => t.createFolder)],
     // Deleting the console's own folder leaves it in a dead one.
-    [selection.status === 'folder' && selection.folder !== 'root' && isAtOrBelow(shell.cwd, selection.folder) ? 40 : selection.status === 'file' || selection.status === 'folder' ? 1 : 0, clicks((t) => t.delete)],
+    [selection.status === 'folder' && selection.folder !== 'root' && isAtOrBelow(shell.cwd, selection.folder) ? 40 : 1, clicks((t) => t.delete)],
     [open === null ? 0 : text === EMPTY_TEXT ? 10 : shell.cwd === 'root' ? 1 : 4, programs(watch)],
     // A session started away from root shows that folder's prompt in its gcc line.
     [compiles ? (shell.cwd === 'root' ? 3 : 12) : 0, compile],
@@ -177,13 +173,13 @@ function promptActions(watch: Loaded, shell: Prompt): ActionGenerator<ActionTemp
   if (shell.draft !== '') return draftActions(watch, shell);
   const commands = commandsOf(watch, shell);
   const { selection } = watch;
-  // Into the folder selected in the pane, which Delete then removes under the console (B14).
+  // Into the folder selected in the pane, which Delete then removes under the console.
   const intoSelected = selection.status === 'folder' ? [...commands.cd, ...commands.cdDeep].filter((line) => `${shell.cwd}/${line.slice('cd '.length)}` === selection.folder) : [];
   const inDeadFolder = !isAlive(watch.tree, shell.cwd);
   return weighted([
     [consoleTargets.current.focused ? 60 : 40, commandActions(watch, shell)],
     [intoSelected.length > 0 ? 40 : 0, typing(intoSelected)],
-    [inDeadFolder ? 60 : 0, typing(commands.pwd)],
+    [inDeadFolder ? 40 : 0, typing([...commands.ls, ...commands.pwd, ...commands.rmMissing.slice(0, 2)])],
     ...paneActions(watch, shell),
   ]);
 }

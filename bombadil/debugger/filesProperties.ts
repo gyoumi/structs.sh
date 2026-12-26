@@ -25,8 +25,11 @@ export const treeStored = always(() => {
   return model.status === 'unseeded' ? !model.seedLost : model.treeStored === null;
 });
 
-/** Ace shows exactly the open file's text, and nothing with no file open (not checked while a deleted file is selected, B14). */
+/** Ace shows exactly the open file's text, and nothing with no file open. */
 export const openFileShown = always(() => loaded()?.openFileShown == null);
+
+/** The save-failure warning is shown while the last save failed, and hidden once a save succeeds. */
+export const saveWarningShown = always(() => loaded()?.saveWarningShown == null);
 
 const isDialogGone = (): boolean => {
   const now = loaded();

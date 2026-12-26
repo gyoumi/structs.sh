@@ -7,16 +7,15 @@ import { isAlive, runLine } from './shellRun.ts';
 import { isGated, shellCommands } from './shellCommands.ts';
 import { SHELL_TREE as T, show } from './shellTestKit.mjs';
 
-const expectGated = (cwd, lines, gated, why, deletedFile = null) => {
+const expectGated = (cwd, lines, gated, why) => {
   for (const line of lines) {
-    assert.equal(isGated(T, cwd, line, deletedFile), gated, `isGated(SHELL_TREE, ${show(cwd)}, ${show(line)}) should be ${gated}: ${why}`);
+    assert.equal(isGated(T, cwd, line), gated, `isGated(SHELL_TREE, ${show(cwd)}, ${show(line)}) should be ${gated}: ${why}`);
   }
 };
 
 describe('isGated', () => {
-  it('B14: in a deleted working folder only pwd and cd root', () => {
-    expectGated('root/gone', ['pwd', 'cd root'], false, 'they work in a dead working folder');
-    expectGated('root/gone', ['ls', 'touch a.c', 'mkdir d', 'rm top.c', 'cd ..', ''], true, 'the page acts on the nearest existing folder');
+  it('B14 fixed: commands in a deleted working folder are allowed', () => {
+    expectGated('root/gone', ['pwd', 'cd root', 'ls', 'touch a.c', 'mkdir d', 'rm top.c', 'cd ..', ''], false, 'the fixed page prints errors cleanly in a dead working folder');
   });
   it('B23: verbs recognised by their first letters, names after odd spaces', () => {
     expectGated('root', ['mkdir', 'touch', 'rm', 'cd', 'touchy', 'lsfoo', 'ls work', 'rmdir work', 'cdx', 'mkdir  d', 'touch  a.c', 'rm  top.c', 'cd  work'], true, 'the page takes them literally');
@@ -29,20 +28,17 @@ describe('isGated', () => {
   it('B24 and B17: names that break the tree', () => {
     expectGated('root', ['mkdir a/b', 'mkdir root', 'touch root', 'touch a.c root', 'mkdir constructor', 'touch 12'], true, 'such names break the tree');
     expectGated('root/work', ['mkdir root', 'touch root'], false, '`root` breaks the tree only in root');
-    expectGated('root', ["touch a/b"], false, 'touch refuses a `/` with its own message');
+    expectGated('root', ['touch a/b'], false, 'touch refuses a `/` with its own message');
   });
-  it('B22: rm only through folders that exist, never `..`', () => {
-    expectGated('root', ['rm nope/top.c', 'rm top.c/x', 'rm /top.c', 'rm work//hello.c', 'rm ./top.c', 'rm root/top.c'], true, 'the page skips the missing part and removes another file');
-    expectGated('root/work', ['rm ../hello.c', 'rm ..'], true, 'the page skips `..`');
-    expectGated('root', ['rm work/hello.c', 'rm work/sub/deep.c', 'rm nope.c', 'rm work/nope.c', 'rm my file.c', 'rm work', 'rm my dir/inner.c'], false, 'the page finds exactly the path named');
+  it('B22 fixed: rm with missing segments, `.` or `..` is allowed; only empty segments are gated', () => {
+    expectGated('root', ['rm /top.c', 'rm work//hello.c'], true, 'findNodeByPath drops empty path segments');
+    expectGated('root', ['rm nope/top.c', 'rm top.c/x', 'rm ./top.c', 'rm root/top.c', 'rm work/hello.c', 'rm work/sub/deep.c', 'rm nope.c', 'rm work/nope.c', 'rm my file.c', 'rm work', 'rm my dir/inner.c'], false, 'the fixed page finds exactly the path named');
+    expectGated('root/work', ['rm ../hello.c', 'rm ..'], false, 'the fixed page does not skip `..`');
   });
-  it('B26 and B22: no cd with empty parts, nor to a missing path that leads the page to a file', () => {
-    expectGated('root', ['cd work/', 'cd //work', 'cd /', 'cd work//sub', 'cd nope/top.c', 'cd ../top.c', 'cd hello.c/x'], true, 'the page keeps the slashes, or skips a missing part and finds a file');
+  it('B26: no cd with empty parts; B22 fixed so missing paths leading to a file are allowed', () => {
+    expectGated('root', ['cd work/', 'cd //work', 'cd /', 'cd work//sub'], true, 'the page keeps the slashes');
+    expectGated('root', ['cd nope/top.c', 'cd ../top.c', 'cd hello.c/x'], false, 'B22 fixed: missing paths report No such file or directory');
     expectGated('root/work', ['cd ..', 'cd root', 'cd sub', 'cd nope', 'cd hello.c', 'cd sub/deep.c', 'cd sub/nope', 'cd ../work', 'cd ../lists', 'cd nope/sub'], false, 'the page and the model agree');
-  });
-  it('B14: the deleted open file is not made again before another file is opened', () => {
-    expectGated('root', ['touch top.c', 'touch a.c top.c', 'mkdir top.c'], true, 'the path is still selected', 'root/top.c');
-    expectGated('root/work', ['touch top.c'], false, 'another folder', 'root/top.c');
   });
 });
 
@@ -54,11 +50,11 @@ describe('shellCommands', () => {
   ];
   for (const [cwd, open] of cases) {
     it(`in ${cwd} every line is allowed and does what its kind says`, () => {
-      const commands = shellCommands(T, cwd, open, null);
+      const commands = shellCommands(T, cwd, open);
       for (const [kind, lines] of Object.entries(commands)) {
         for (const line of lines) {
           const where = `${kind} ${show(line)} in ${cwd}`;
-          assert.equal(isGated(T, cwd, line, null), false, `${where} should not be gated`);
+          assert.equal(isGated(T, cwd, line), false, `${where} should not be gated`);
           const r = runLine(T, cwd, line);
           const changed = r.tree !== T;
           const expectations = {
@@ -73,7 +69,7 @@ describe('shellCommands', () => {
             rmInFolder: () => r.removed !== null && line.slice(3).includes('/'),
             rmOpenFile: () => r.removed === open,
             rmFolder: () => r.removed === null && r.output.endsWith('is not a file\n'),
-            rmMissing: () => r.removed === null && r.output.endsWith('is not a file\n'),
+            rmMissing: () => r.removed === null && r.output.endsWith('No such file exists\n'),
             cd: () => r.cwd.startsWith(`${cwd}/`) && isAlive(T, r.cwd),
             cdDeep: () => r.cwd.split('/').length > 2 && isAlive(T, r.cwd),
             cdUp: () => (cwd === 'root' ? r.cwd === cwd : r.cwd !== cwd) && r.output === '',
@@ -92,8 +88,11 @@ describe('shellCommands', () => {
       assert.ok(commands.mkdir.length > 0 && commands.ls.length === 1, `in ${cwd} there should be names to make and ls; got ${show(commands)}`);
     });
   }
-  it('in a deleted working folder only pwd and cd root', () => {
-    const lines = Object.values(shellCommands(T, 'root/gone', null, null)).flat();
-    assert.deepEqual(lines.sort(), ['cd root', 'pwd'], `got ${show(lines)}`);
+  it('in a deleted working folder includes ls, pwd, cd, rm, mkdir, and touch', () => {
+    const commands = shellCommands(T, 'root/gone', null);
+    assert.deepEqual(commands.ls, ['ls']);
+    assert.deepEqual(commands.pwd, ['pwd']);
+    assert.ok(commands.rmMissing.includes('rm top.c'), `expected root file in rmMissing; got ${show(commands.rmMissing)}`);
+    assert.ok(commands.mkdir.length > 0 && commands.touch.length > 0, 'mkdir and touch run in dead folder too');
   });
 });

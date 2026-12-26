@@ -1,6 +1,6 @@
 // Names the file manager spec (2c.1) types into the create dialog, and the
 // names it never creates (B17). Pure.
-import { parentOf, type Path } from './filesWatch.ts';
+import type { Path } from './filesWatch.ts';
 
 /**
  * Typed one or two at a time: plain names, names the seeded tree uses in
@@ -47,10 +47,6 @@ export const MAX_NAME_LENGTH = 24;
 export function isForbiddenName(name: string, folder: Path): boolean {
   return name.includes('/') || (name === 'root' && folder === 'root') || name in Object.prototype || /^\d+$/.test(name);
 }
-
-/** B14: the path of a deleted file that is still selected may not be created again before another file is opened. */
-export const isDeletedPath = (deletedFile: Path | null, folder: Path, name: string): boolean =>
-  deletedFile !== null && parentOf(deletedFile) === folder && deletedFile === `${folder}/${name}`;
 
 /** Regexp source matching exactly this text, for TypeText. */
 export const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

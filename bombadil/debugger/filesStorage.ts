@@ -1,16 +1,16 @@
-// What localStorage holds of the file tree while it is full, as a pure
-// reducer (2c.1). A save fits only when it is no longer than what is stored,
-// so the stored tree may lag behind the page's.
+// What localStorage holds of the file tree while it is full, and whether the
+// last save failed, as a pure reducer (2c.1). A save fits only when it is no
+// longer than what is stored, so the stored tree may lag behind the page's.
 import { treeDifference } from './filesChecks.ts';
-import { EMPTY_TEXT, openText, transition as filesTransition, type FilesEvent, type FilesWatch, type FolderNode } from './filesWatch.ts';
+import type { FilesEvent, FilesWatch, FolderNode } from './filesWatch.ts';
 
 type Loaded = Extract<FilesWatch, { status: 'loaded' }>;
 
 /** `freed`: the filler is gone, until the next save stores everything. */
 export type FilesStorage =
   | { status: 'roomy' }
-  | { status: 'full'; lastStored: FolderNode }
-  | { status: 'freed'; lastStored: FolderNode };
+  | { status: 'full'; lastStored: FolderNode; saveFailed: boolean }
+  | { status: 'freed'; lastStored: FolderNode; saveFailed: boolean };
 
 export type StorageEvent =
   | { type: 'filled'; tree: FolderNode }
@@ -20,6 +20,9 @@ export type StorageEvent =
 
 export const ROOMY: FilesStorage = { status: 'roomy' };
 
+/** Whether the last save failed, so the save-failure warning should be visible. */
+export const isSaveFailed = (state: FilesStorage): boolean => state.status !== 'roomy' && state.saveFailed;
+
 function assertNever(value: never): never {
   throw new Error(`Unexpected value: ${JSON.stringify(value)}`);
 }
@@ -27,30 +30,29 @@ function assertNever(value: never): never {
 /**
  * The trees the page saves for one event, in order. A refused create and a
  * delete that does nothing save the same tree; a console command saves its
- * tree. Writing a program replaces the
- * selected text, which Ace sends as two changes: the file emptied, then the
- * program.
+ * tree; editor edits save once in a microtask after remove + insert.
  */
 export function savedTrees(event: FilesEvent, before: Loaded, after: Loaded): FolderNode[] {
   if (after === before) return [];
-  if (event.type === 'confirmed' || event.type === 'shellRan') return [after.tree];
-  if (event.type !== 'edited') return [];
-  const emptied = filesTransition(before, { type: 'edited', text: EMPTY_TEXT });
-  if (openText(before) === EMPTY_TEXT || emptied.status !== 'loaded') return [after.tree];
-  return [emptied.tree, after.tree];
+  if (event.type === 'confirmed' || event.type === 'shellRan' || event.type === 'edited') return [after.tree];
+  return [];
 }
 
 /**
  * While full, a delete with nothing unsaved is shorter, so it must be stored;
- * otherwise the stored tree is followed when it is one the page saved.
+ * otherwise the stored tree is followed when it matches the tree saved, and a
+ * save that did not fit sets `saveFailed`.
  */
 function afterWork(state: Extract<FilesStorage, { status: 'full' }>, event: Extract<StorageEvent, { type: 'worked' }>): FilesStorage {
   const { before, after, stored } = event;
   const saved = savedTrees(event.event, before, after);
+  if (saved.length === 0) return state;
   const isDelete = event.event.type === 'confirmed' && before.dialog.status === 'delete' && after.tree !== before.tree;
-  if (isDelete && treeDifference(state.lastStored, before.tree) === null) return { ...state, lastStored: after.tree };
+  if (isDelete && treeDifference(state.lastStored, before.tree) === null) {
+    return { ...state, lastStored: after.tree, saveFailed: false };
+  }
   const fitted = stored && saved.findLast((tree) => treeDifference(tree, stored) === null);
-  return fitted ? { ...state, lastStored: fitted } : state;
+  return fitted ? { ...state, lastStored: fitted, saveFailed: false } : { ...state, saveFailed: true };
 }
 
 /** The storage after one event. Never mutates; returns the same object when nothing changes. */
@@ -58,9 +60,11 @@ export function transition(state: FilesStorage, event: StorageEvent): FilesStora
   switch (event.type) {
     case 'filled':
       if (state.status === 'full') return state;
-      return { status: 'full', lastStored: state.status === 'freed' ? state.lastStored : event.tree };
+      return state.status === 'freed'
+        ? { status: 'full', lastStored: state.lastStored, saveFailed: state.saveFailed }
+        : { status: 'full', lastStored: event.tree, saveFailed: false };
     case 'freed':
-      return state.status === 'full' ? { ...state, status: 'freed' } : state;
+      return state.status === 'full' ? { status: 'freed', lastStored: state.lastStored, saveFailed: state.saveFailed } : state;
     case 'worked':
       if (state.status === 'full') return afterWork(state, event);
       if (state.status === 'freed' && savedTrees(event.event, event.before, event.after).length > 0) return ROOMY;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { isFadeOver, isFadeStuck, readFade, watchFade } from './fadeChecks.ts';
+import { isFadeStuck, readFade, watchFade } from './fadeChecks.ts';
 
 // JSON.stringify turns NaN and Infinity into null, which would hide a result that is not JSON-safe.
 const show = (value) =>
@@ -77,30 +77,6 @@ describe('readFade', () => {
         const actual = readFade(toInput(nodes), PAGE);
         expectResult(`readFade(${form} of ${show(nodes)}, ${PAGE})`, actual, expected, why);
       }
-    });
-  }
-});
-
-// ---------- isFadeOver ----------
-
-describe('isFadeOver', () => {
-  const cases = [
-    [fading(5), still, true, 'nothing is fading any more'],
-    [fading(5), fading(6), true, 'a higher number on the same page is a newer fade'],
-    [fading(-1), fading(0), true, 'any number is newer than none'],
-    [fading(5), fading(5), false, 'the same number on the same page is the same fade'],
-    [fading(-1), fading(-1), false, 'a fade without numbers on the same page may be the same fade'],
-    [fading(5), fading(4), false, 'a lower number means the newest part finished while an older one is still going'],
-    [fading(5), fading(-1), false, 'losing every number while still active is not a restart'],
-    [fading(5), fading(5, RELOADED), true, 'a reload replaces the fade even when its number is the same'],
-    [fading(5), fading(1, RELOADED), true, 'a reload replaces the fade even when its number is lower'],
-    [fading(5), fading(9, RELOADED), true, 'a reload replaces the fade when its number is higher'],
-    [fading(5, RELOADED), fading(5, PAGE), true, 'any other page replaces the fade, even one with an earlier time'],
-  ];
-  for (const [started, now, expected, why] of cases) {
-    it(`${expected} when ${why}`, () => {
-      const actual = isFadeOver(started, now);
-      expectResult(`isFadeOver(${show(started)}, ${show(now)})`, actual, expected, why);
     });
   }
 });

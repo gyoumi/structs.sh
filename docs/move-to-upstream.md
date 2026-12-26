@@ -18,13 +18,22 @@ None of the decisions below are final. Change this document when they change.
 
 ## Where things stand
 
-**December update.** Upstream staging received `deef89e0` on 20 December.
-The [deployment](https://github.com/devsoc-unsw/structs.sh/actions/runs/50614012259)
-updated the manifest, but the site still returned HTTP 503 on 22 December.
-The [fork preview](staging.md) follows the fork's `dev` separately.
-Upstream has since merged #871 at `81b61f48`. The fork at `318abbbc` and
-upstream's `dev` have diverged. [Reconcile the histories](#1a-graphs)
-and repeat staging before promoting a release.
+**25 December 2026.** [Upstream staging](https://staging.structs.sh/)
+serves the app again after the HTTP 503 on 22 December. Its branch
+still points to the [20 December deployment](https://github.com/devsoc-unsw/structs.sh/actions/runs/50614012259)
+at `deef89e0`. All six [release checks](../e2e/README.md#release-client)
+passed on both staging and the separate [fork preview](staging.md).
+The running image tag still needs confirmation. Repeat [step 3](#3-staging)
+on the candidate that includes [upstream #871](#1a-graphs).
+
+On upstream staging, all 11 editor scenarios and six graph replays
+passed, as did an operation on each older visualiser. Two debugger tests
+timed out on parallel cold starts and passed individually. In fresh
+Chromium profiles, the compiler was ready after 11.5 seconds at 1280 px
+and 11.6 seconds at 390 px. Both sessions ran `hello.c` to completion
+and restarted without a request to `/dapi`. Cloudflare reported
+`DYNAMIC` for the compiler wasm on both visits. Recheck caching after
+the infrastructure handoff.
 
 On 20 December 2026, the fork's `dev` at `83131ab6` contained upstream's
 `dev` (`68b98a9e`), `staging` (`220cb888`) and `graphs-master` (`0f933fa0`).
@@ -89,20 +98,21 @@ The fork ported the editor before upstream merged
   menu. A fast-forward preserved the original import merge `1c77947d`.
 - [PR #170](https://github.com/gyoumi/structs.sh/pull/170) fast-forwarded
   the fork's `dev` to `e55099ad`, including #871 through `0f933fa0`.
-- The final upstream change `58298982` rejects unsafe vertex numbers and
-  corrects the displayed deletion code for gaps in the labels.
-  Keep the fork's validation on all vertex fields and its adjacency map
-  deletion loop. Test both cases.
-- Merge the latest upstream `dev` into a separate integration branch from
-  the fork's `dev`. Resolve conflicts against the port and review the
-  resulting tree. Preserve the merge commit when landing it on the fork.
-  A squash would lose the upstream ancestry needed for the fast-forward.
-  Keep `structs-compiler` separate. Verify the candidate with step 3 and
-  confirm both the original import and final PR head are ancestors.
+- Merge `457e78f2` joins the fork at `45c00d3b` with upstream's `dev`
+  at `81b61f48`, including the final #871 change `58298982`. Its tree
+  matches `45c00d3b`. The port already checks every vertex
+  field for unsafe numbers. Its displayed C removes actual neighbours
+  from the adjacency map even when labels have gaps. The
+  [editor tests](../e2e/tests/graphs.spec.ts) cover both fixes.
+- Fast-forward the fork to the reviewed integration head. Squashing or
+  rebasing would lose the upstream ancestry needed for deployment.
+  Keep `structs-compiler` separate. Before [step 3](#3-staging), verify
+  that the fork includes the original import, upstream merge and PR head.
 
   ```sh
   git fetch origin dev || exit 1
   git merge-base --is-ancestor 1c77947d origin/dev || exit 1
+  git merge-base --is-ancestor 81b61f48 origin/dev || exit 1
   git fetch https://github.com/devsoc-unsw/structs.sh.git refs/pull/871/head || exit 1
   git merge-base --is-ancestor FETCH_HEAD origin/dev || exit 1
   ```

@@ -117,7 +117,7 @@ Each layer catches a different kind of break:
 | Playwright e2e | A behaviour a user sees changing: each operation, playback, sharing, the debugger's every-step and GDB comparisons, CRUMBS | In CI, with the rewrite's spec (0a to 0g) and its recordings of every visualiser step |
 | Screenshot baselines | A drawing or layout changing: a node in the wrong place, a colour that ignores the theme | Not started |
 | Bombadil | Sequences nobody scripted, such as a second operation mid-run or a theme change during playback | Visualisers and debugger covered on `bombadil`. CRUMBS checks in progress |
-| Other browsers and staging | Firefox and Safari differences, and a broken deploy | Not started |
+| Other browsers and staging | Firefox and Safari differences, and a broken deploy | [Chromium checks](move-to-upstream.md#where-things-stand) run on staging. Other browsers and automatic checks after deployment still to come |
 
 Playwright stays the spec for exact behaviour. Bombadil doesn't replace it.
 It explores the app at random and shrinks any failure to a short trace, so it
@@ -136,7 +136,7 @@ Steps:
    one command to update the baselines when a change is meant.
 4. **Firefox and WebKit** for a small set of e2e tests, nightly. Firefox has
    never been tested.
-5. **Smoke-test staging** after each deploy. Load the landing page, run an
+5. **Automate staging checks** after each deploy. Load the landing page, run an
    operation on each visualiser and step through hello world. Check CRUMBS
    stays hidden until launch, then check that today's puzzle loads.
 6. **A bundle size limit** in CI. A first visit to the debugger downloads
@@ -327,7 +327,7 @@ were closed in favour of client-side sharing. Serving the wasm debugger
 in production and removing the GDB server finishes stage 0 of
 [`roadmap.md`](roadmap.md).
 
-Upstream merged #871 after the original import. Follow the
-[integration steps](move-to-upstream.md#1a-graphs) before repeating
-staging. The [readiness checklist](move-to-upstream.md#2-upstream-is-ready)
+The [integration merge](move-to-upstream.md#1a-graphs) preserves the
+final #871 changes and the fork's graph editor. Verify ancestry and
+repeat staging. The [readiness checklist](move-to-upstream.md#2-upstream-is-ready)
 records the settings to copy and the remaining coordination.

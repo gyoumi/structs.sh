@@ -55,7 +55,7 @@ const itemsIn = (tree: FolderNode, path: Path): number => {
 };
 
 const openPath = (watch: Loaded): Path | null =>
-  watch.selection.status === 'file' || watch.selection.status === 'fileDeleted' ? watch.selection.file : null;
+  watch.selection.status === 'file' ? watch.selection.file : null;
 
 /** Words for the trace, so a run's coverage can be counted. */
 function commandWords(line: string, result: ShellResult, before: Loaded, cwd: Path): string[] {
@@ -105,9 +105,8 @@ function submit(files: Loaded): { ran: ShellRan | null; did: string[] } {
 
 /** The item the pane's dialog just created, or null. */
 function paneCreated(before: Loaded, after: Loaded): Path | null {
-  const folder = createFolder(before.selection);
-  if (before.dialog.status !== 'create' || after.tree === before.tree || folder === null) return null;
-  return childPath(folder, before.dialog.name);
+  if (before.dialog.status !== 'create' || after.tree === before.tree) return null;
+  return childPath(createFolder(before.selection), before.dialog.name);
 }
 
 /**
