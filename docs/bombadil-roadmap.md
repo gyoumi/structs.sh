@@ -1550,9 +1550,30 @@ cookies and `Server-Timing` included.
       strip while swapping, which the running and ending specs check.
     - Run them as a thirteenth and a fourteenth `bombadil-crumbs` matrix entry
       (`crumbs-swapping-phone`, `crumbs-ending-phone`), for 90s each.
-  - **3a.8c. The playback toolbar on a phone.** The playback spec at 390x844:
-    the buttons, the slider (clicks on its rail and drags) and the Speed menu,
-    each reached by scrolling.
+  - **3a.8c. The playback toolbar on a phone.** The playback spec at 390x844,
+    with all its properties: the buttons, the slider and the Speed menu, each
+    scrolled to when it is off screen.
+    - With the page at its top only upset's toolbar lies below the window (its
+      buttons at 831 to 871px, its slider at 895px); the open Speed list fits
+      in all. Run scrolls the toolbar into view, so the generator scrolls away
+      again: before a move in upset it goes to the top of the page, always
+      until the move's control was scrolled to once, then now and then. On a
+      phone upset is the first two-stage crumb played.
+    - The thumb moves while a run plays, so a click on the toolbar is not kept
+      while the page scrolls, as one on a slot is (`reach.ts`): `playReach.ts`
+      (pure) says where the part lies that the next act uses, the page is
+      scrolled there, and the act then chooses its place. `playPage.ts` reads
+      the buttons, the slider and the Speed menu's trigger with `reachTarget`
+      and `scrollsTo` (`reachPage.ts`), so off screen on a phone they count as
+      reachable, and in a wider window as a fault.
+    - Properties: all of 3a.5's plus 3a.8a's `pageScrolls`, `runShown`,
+      `stripMatches` and `stripAgrees`, so the strip is also checked while a
+      run is paused and in the replay after it. Words: 3a.8a's,
+      `reached:toolbar` (its buttons), `reached:slider`, `reached:speed`.
+    - Not covered: the header (3a.8d); drags by touch.
+    - Run it as a fifteenth `bombadil-crumbs` matrix entry
+      (`crumbs-playback-phone`), for 120s: a try takes longer on a phone, as
+      upset is always played and scrolling takes time.
   - **3a.8d. The header on a phone.** The header and loading specs at 390x844:
     the theme, About and the ways out, from a page scrolled down too.
   - **3a.8e. The drawings on a phone, and turning it.** The mouse spec at

@@ -27,3 +27,7 @@ export const pausedHolds = rules.pausedHolds;
 export const playingMovesOn = rules.playingMovesOn;
 export const samePlaceSameView = rules.samePlaceSameView;
 export const speedIsReal = rules.speedIsReal;
+export const pageScrolls = rules.pageScrolls;
+export const runShown = rules.runShown;
+export const stripMatches = rules.stripMatches;
+export const stripAgrees = rules.stripAgrees;

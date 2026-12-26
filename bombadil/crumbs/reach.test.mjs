@@ -16,7 +16,7 @@ import { describe, it } from 'node:test';
 import { deepFreeze, expectCall, show } from './crumbsTestKit.mjs';
 import { transitionChecks } from './playbackTestKit.mjs';
 
-const { IDLE, onScreen, reachStep, reachTransition, reachable, runnerDifference } = await import('./reach.ts');
+const { IDLE, onScreen, reachStep, reachTransition, reachable, runnerDifference, turnTo } = await import('./reach.ts');
 const { same, after } = transitionChecks('reachTransition', reachTransition);
 
 const H = 844;
@@ -39,6 +39,14 @@ const MAX = { quicksort: 106, bubble: 159, forcedOrder: 347, insertion: 435, ups
 
 const RUN_UPSET = target('crumbs-run', 195, 965);
 const SLOT_UPSET = target('crumbs-slot-3', 120, 300);
+
+describe('turnTo', () => {
+  it('turns the wheel until a place is in the middle, as far as the page goes', () => {
+    assert.deepEqual(turnTo(895, scroll(0, 505)), { way: 'down', distance: 473 }, 'the rail of upset: 895 - 422');
+    assert.deepEqual(turnTo(0, scroll(335, 505)), { way: 'up', distance: 335 }, 'the top of the page');
+    assert.deepEqual(turnTo(1300, scroll(400, 505)), { way: 'down', distance: 105 }, 'not past the end');
+  });
+});
 
 describe('IDLE', () => {
   it('is idle', () => assert.deepEqual(IDLE, { status: 'idle' }, `IDLE should be {status: 'idle'}; got ${show(IDLE)}`));

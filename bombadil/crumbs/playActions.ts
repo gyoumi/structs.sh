@@ -1,21 +1,24 @@
 // Guided Bombadil actions for the playback spec (3a.5). It asks for the array
 // crumbs, unseen templates first, one-stage and two-stage ones (insertion,
-// upset) in turn, started over (startOver), and plays its game one
-// segment at a time (playPlan.ts): before each try 0 or 1 swap and Run; while
-// the try runs it first plays a while, then makes 3 to 8 moves on the toolbar
-// (Pause, Next, Next twice, Previous, Next then Previous, Back to the start,
-// a click on the rail, a drag by the thumb, a click back at a slider place
-// seen before, playing 0.8s to 1.5s, a new speed then playing), those the run
-// still owes weighing most (playMoves.ts), and ends the try the way seen
-// least (the game's Skip,
-// Skip to the end, a drag past the slider's end, or 97% then Next or Play
-// until the end). In the replay after it, 3 to 6 moves, then a swap, Run at
-// once or Run while it plays, or once over the next crumb. The run's first
-// Pause is held 1.2s, and after its first try it rests 2s, so what moves by
-// itself is seen; where Previous seemed to do nothing it is pressed again. While a check is open, a control blocked or a place
-// settling (playExtractor.ts, waitFor) it only waits; it never touches About
-// or the theme and presses no keys. The header spec (3a.6, headerActions.ts)
-// plays the same game through playStep, turning aside to the header.
+// upset) in turn, started over (startOver), and plays its game one segment at
+// a time (playPlan.ts): before each try 0 or 1 swap and Run; while the try
+// runs it first plays a while, then makes 3 to 8 moves on the toolbar (Pause,
+// Next, Next twice, Previous, Next then Previous, Back to the start, a click
+// on the rail, a drag by the thumb, a click back at a slider place seen
+// before, playing 0.8s to 1.5s, a new speed then playing), those the run still
+// owes weighing most (playMoves.ts), and ends the try the way seen least (the
+// game's Skip, Skip to the end, a drag past the slider's end, or 97% then Next
+// or Play until the end). In the replay after it, 3 to 6 moves, then a swap,
+// Run at once or Run while it plays, or once over the next crumb. The run's
+// first Pause is held 1.2s, and after its first try it rests 2s, so what moves
+// by itself is seen; where Previous seemed to do nothing it is pressed again.
+// While a check is open, a control blocked or a place settling
+// (playExtractor.ts, waitFor) it only waits; it never touches About or the
+// theme and presses no keys. On a phone (3a.8c) it scrolls to what it uses
+// first (playReach.ts, reachActions.ts), and with the toolbar below the window
+// at the top of the page it now and then goes there before a move. The header
+// spec (3a.6, headerActions.ts) plays the same game through playStep, turning
+// aside to the header.
 import { actions, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import type { ClickTarget } from '../visualiser/clickTarget.ts';
@@ -24,11 +27,13 @@ import { startOver } from './crumbsCustom.ts';
 import { backToCrumbs, click } from './crumbsNav.ts';
 import { CRUMBS_PATH, HOME_PATH } from './crumbsPage.ts';
 import { playCell, stagesOf, type PlayModel } from './playExtractor.ts';
-import { REPLAY_MOVES, TRY_MOVES, leastStages, moveOptions, speedOptions, type From } from './playMoves.ts';
+import { REPLAY_MOVES, TRY_MOVES, belowFirst, goesAway, leastStages, moveOptions, speedOptions, type From } from './playMoves.ts';
 import {
   actsOf, endingActs, endingOf, planTransition, sameSegment, segmentActs, segmentOf, thenActs, thenOptions,
   type Act, type Plan, type PlanEvent,
 } from './playPlan.ts';
+import { scrollFirst, toolbarBelow } from './playReach.ts';
+import { reaching, wheelTo } from './reachActions.ts';
 import { arrayCrumbOf, lockedSlots } from './swapWatch.ts';
 
 /** How long Play may take to reach the end from 97% before Skip to the end is used; playingMovesOn fails long before a stop. */
@@ -53,9 +58,9 @@ let rested = false;
 const at = (target: ClickTarget | null | undefined): ActionTemplate[] => (target ? [click(target)] : ['Wait']);
 const random = (low: number, high: number): number => low + Math.random() * (high - low);
 
-/** Chooses the next crumb: with the number of stages played least, unseen templates first. */
-function chooseNext(): void {
-  step({ type: 'chose', reply: chooseArrayReply((reply) => times(`reply:${reply}`), leastStages(ARRAY_REPLIES, stagesOf, times)) });
+/** Chooses the next crumb: with the number of stages played least, unseen templates first; on a phone the first of two stages is upset. */
+function chooseNext({ phone }: PlayModel): void {
+  step({ type: 'chose', reply: chooseArrayReply((reply) => times(`reply:${reply}`), belowFirst(leastStages(ARRAY_REPLIES, stagesOf, times), phone, times)) });
 }
 
 /** A click on the rail at a slider value, or null when there is no rail or the value is under the thumb. */
@@ -117,6 +122,7 @@ function chosen(view: PlayModel, act: Extract<Act, { type: 'move' | 'end' | 'the
   const pickSpeed = (atLeast = 0) => pickWeighted(speedOptions(speed, chose, times('speedsCompared') > 0, atLeast)) ?? '2×';
   switch (act.type) {
     case 'move': {
+      const below = toolbarBelow(view);
       const status = view.playback.status;
       const from: From = status === 'playing' || status === 'complete' ? status : 'paused';
       const move = pickWeighted(moveOptions(times, {
@@ -128,10 +134,11 @@ function chosen(view: PlayModel, act: Extract<Act, { type: 'move' | 'end' | 'the
         slowNext: view.stages === 'one' && parseFloat(speed) < 0.75,
         backAtEnd: !skipsLastStep(watch),
         kept: view.slidesKept.length > 0,
+        below,
       }));
       const acts = move === null ? [] : actsOf(move, { speed: pickSpeed(), firstPause: !pauseHeld, holdMs: random(800, 1500) });
       if (move === 'pause') pauseHeld = true;
-      return acts;
+      return move !== null && goesAway(move, below, times, Math.random()) ? [{ type: 'away' }, ...acts] : acts;
     }
     case 'end':
       return endingActs(endingOf(times, pickOne), slow ? pickSpeed(1) : null);
@@ -210,8 +217,10 @@ function doAct(view: PlayModel, act: Act, since: number | null): ActionTemplate[
       const target = pickOne(free)?.target;
       return board.status === 'picked' ? done(at(target)) : at(target);
     }
+    case 'away':
+      return view.scroll.y < 1 ? done(['Wait']) : [wheelTo(view, 0)];
     case 'nextCrumb':
-      chooseNext();
+      chooseNext(view);
       return ['Wait'];
     case 'move':
     case 'end':
@@ -234,16 +243,23 @@ function move(view: PlayModel): ActionTemplate[] {
       return view.path === CRUMBS_PATH ? ['Reload'] : backToCrumbs(view);
     case 'game': {
       if (view.path !== CRUMBS_PATH || view.arrival !== plan.arrival) {
-        chooseNext();
+        chooseNext(view);
         return ['Wait'];
       }
       // Previous step that seems to have done nothing is used once more: now it must go to an earlier step.
-      if (view.backAgain) return at(view.spots.buttons.back?.target);
+      const paused = view.playback.status === 'paused' || view.playback.status === 'complete';
+      const partView = { spots: view.spots, scroll: view.scroll, paused, menuOpen: view.choice.status === 'open' };
+      if (view.backAgain) {
+        const backY = scrollFirst({ type: 'button', name: 'back' }, partView);
+        return backY === null ? at(view.spots.buttons.back?.target) : [wheelTo(view, backY)];
+      }
       const act = plan.acts.at(0);
       if (act === undefined) return ['Wait'];
       // Never act on the toolbar just before playback reaches the end: by the time the action came, it may have ended the try or need Replay.
       const toolbarAct = act.type === 'button' || act.type === 'rail' || act.type === 'drag' || act.type === 'move' || act.type === 'end';
-      return toolbarAct && nearEnd(view) ? ['Wait'] : doAct(view, act, plan.since);
+      if (toolbarAct && nearEnd(view)) return ['Wait'];
+      const docY = scrollFirst(act, partView);
+      return docY === null ? doAct(view, act, plan.since) : [wheelTo(view, docY)];
     }
     default:
       return plan satisfies never;
@@ -273,7 +289,7 @@ export function playStep(view: PlayModel, aside: AsideOf | null = null): ActionT
   if (turned !== null) return turned;
   if (view.waitFor !== null) return ['Wait'];
   if (view.path !== CRUMBS_PATH && view.path !== HOME_PATH) return backToCrumbs(view);
-  return move(view);
+  return reaching(view, () => move(view));
 }
 
 /** The playback spec's action generator. */

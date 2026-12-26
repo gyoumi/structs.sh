@@ -32,6 +32,8 @@ export type Act =
   | { type: 'gameSkip' }
   | { type: 'run' }
   | { type: 'swap' }
+  /** On a phone: scroll to the top of the page, where two drawings push the toolbar below the window. */
+  | { type: 'away' }
   | { type: 'nextCrumb' }
   /** Chosen when it comes up, by what the page shows then: a move, the try's ending, or what follows a replay. */
   | { type: 'move' }
