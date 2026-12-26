@@ -1,8 +1,8 @@
 {
  "about": {
    "program": "e2e/programs/tree_to_list.c",
-   "client": "The production build of client/ as it is at ff4fe38e (last changed in 2da85190 (\"feat(debugger): show a real 0 as 0, not as unset (#214)\")), served by vite preview.",
-   "recorded": "2026-12-24",
+   "client": "The production build of client/ as it is at 8d842e54 (last changed in 8d842e54 (\"fix(debugger): don't cut a list's motion short when a recompute changes nothing\")), served by vite preview.",
+   "recorded": "2026-12-26",
    "method": "e2e/record-debugger/debugger-steps.spec.ts (pnpm run e2e:record-debugger) opened the program in /debugger in a fresh light-theme browser, compiled it and pressed step forward until the session ended, typing the input (if any) when its line was first highlighted. After each step it read the line highlighted and the canvas once nothing moved (e2e/support/debugger-pictures.ts), and wrote what is drawn and where (e2e/support/debugger-picture.ts). It took the program twice, at 1440x900 with the page's clocks 40 times faster and at 1280x800 in real time, and the two were the same.",
    "checked": "Checked by hand on 2026-12-24 (test sub-agent, step 5a), step by step against the C: each step's line is the next line the program runs; the nodes are the structs reachable from a variable in scope, with the values set so far (?? before a field is set); each arrow is a non-NULL next/left/right; each name sits on the node its pointer holds; list nodes sit left to right in next order and tree nodes by in-order column and depth. Walks a tree in order and builds a list 1 -> 2 -> 3 from it; the tree stays drawn above."
  },
@@ -25,19 +25,19 @@
   {"line":23,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":["left: 1","right: 3","t: 2"]}},"places":{"tree":{"1":[200,-200],"2":[328,-350],"3":[456,-200]}}},
   {"line":35,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":["root: 2"]}},"places":"as before"},
   {"line":27,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]}},"places":"as before"},
-  {"line":28,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]},"list":{"nodes":["??"],"arrows":[],"names":["n: ??"]}},"places":{"tree":{"1":[200,-200],"2":[328,-350],"3":[456,-200]},"list":{"??":[400,50]}}},
-  {"line":29,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]},"list":{"nodes":["3"],"arrows":[],"names":["n: 3"]}},"places":{"tree":{"1":[200,-200],"2":[328,-350],"3":[456,-200]},"list":{"3":[400,50]}}},
+  {"line":28,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]},"list":{"nodes":["??"],"arrows":[],"names":["n: ??"]}},"places":{"tree":{"1":[200,-200],"2":[328,-350],"3":[456,-200]},"list":{"??":[200,50]}}},
+  {"line":29,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]},"list":{"nodes":["3"],"arrows":[],"names":["n: 3"]}},"places":{"tree":{"1":[200,-200],"2":[328,-350],"3":[456,-200]},"list":{"3":[200,50]}}},
   {"line":30,"drawn":"as before","places":"as before"},
   {"line":36,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":["root: 2"]},"list":{"nodes":["3"],"arrows":[],"names":["list: 3"]}},"places":"as before"},
   {"line":27,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]},"list":{"nodes":["3"],"arrows":[],"names":["head: 3"]}},"places":"as before"},
-  {"line":28,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]},"list":{"nodes":["3","??"],"arrows":[],"names":["head: 3","n: ??"]}},"places":{"tree":{"1":[200,-200],"2":[328,-350],"3":[456,-200]},"list":{"3":[400,350],"??":[400,50]}}},
-  {"line":29,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]},"list":{"nodes":["2","3"],"arrows":[],"names":["head: 3","n: 2"]}},"places":{"tree":{"1":[200,-200],"2":[328,-350],"3":[456,-200]},"list":{"2":[400,50],"3":[400,350]}}},
-  {"line":30,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]},"list":{"nodes":["2","3"],"arrows":["2 -> 3"],"names":["head: 3","n: 2"]}},"places":{"tree":{"1":[200,-200],"2":[328,-350],"3":[456,-200]},"list":{"2":[200,50],"3":[400,50]}}},
+  {"line":28,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]},"list":{"nodes":["3","??"],"arrows":[],"names":["head: 3","n: ??"]}},"places":{"tree":{"1":[200,-200],"2":[328,-350],"3":[456,-200]},"list":{"3":[200,50],"??":[200,414]}}},
+  {"line":29,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]},"list":{"nodes":["2","3"],"arrows":[],"names":["head: 3","n: 2"]}},"places":{"tree":{"1":[200,-200],"2":[328,-350],"3":[456,-200]},"list":{"2":[200,414],"3":[200,50]}}},
+  {"line":30,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]},"list":{"nodes":["2","3"],"arrows":["2 -> 3"],"names":["head: 3","n: 2"]}},"places":{"tree":{"1":[200,-200],"2":[328,-350],"3":[456,-200]},"list":{"2":[200,50],"3":[404,50]}}},
   {"line":37,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":["root: 2"]},"list":{"nodes":["2","3"],"arrows":["2 -> 3"],"names":["list: 2"]}},"places":"as before"},
   {"line":27,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]},"list":{"nodes":["2","3"],"arrows":["2 -> 3"],"names":["head: 2"]}},"places":"as before"},
-  {"line":28,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]},"list":{"nodes":["2","3","??"],"arrows":["2 -> 3"],"names":["head: 2","n: ??"]}},"places":{"tree":{"1":[200,-200],"2":[328,-350],"3":[456,-200]},"list":{"2":[200,350],"3":[400,350],"??":[400,50]}}},
-  {"line":29,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]},"list":{"nodes":["1","2","3"],"arrows":["2 -> 3"],"names":["head: 2","n: 1"]}},"places":{"tree":{"1":[200,-200],"2":[328,-350],"3":[456,-200]},"list":{"1":[400,50],"2":[200,350],"3":[400,350]}}},
-  {"line":30,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]},"list":{"nodes":["1","2","3"],"arrows":["1 -> 2","2 -> 3"],"names":["head: 2","n: 1"]}},"places":{"tree":{"1":[200,-200],"2":[328,-350],"3":[456,-200]},"list":{"1":[200,50],"2":[400,50],"3":[600,50]}}},
+  {"line":28,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]},"list":{"nodes":["2","3","??"],"arrows":["2 -> 3"],"names":["head: 2","n: ??"]}},"places":{"tree":{"1":[200,-200],"2":[328,-350],"3":[456,-200]},"list":{"2":[200,50],"3":[404,50],"??":[200,414]}}},
+  {"line":29,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]},"list":{"nodes":["1","2","3"],"arrows":["2 -> 3"],"names":["head: 2","n: 1"]}},"places":{"tree":{"1":[200,-200],"2":[328,-350],"3":[456,-200]},"list":{"1":[200,414],"2":[200,50],"3":[404,50]}}},
+  {"line":30,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":[]},"list":{"nodes":["1","2","3"],"arrows":["1 -> 2","2 -> 3"],"names":["head: 2","n: 1"]}},"places":{"tree":{"1":[200,-200],"2":[328,-350],"3":[456,-200]},"list":{"1":[200,50],"2":[404,50],"3":[608,50]}}},
   {"line":38,"drawn":{"tree":{"nodes":["1","2","3"],"arrows":["2 -> 1 (left)","2 -> 3 (right)"],"names":["root: 2"]},"list":{"nodes":["1","2","3"],"arrows":["1 -> 2","2 -> 3"],"names":["list: 1"]}},"places":"as before"}
  ]
 }

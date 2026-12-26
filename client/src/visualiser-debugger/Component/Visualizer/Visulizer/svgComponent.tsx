@@ -33,10 +33,7 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   const [isLocked, setIsLocked] = useState(true);
-  const [centerCoord, setCenterCoord] = useState<Coord>({
-    x: 0,
-    y: 0,
-  });
+  const [centerCoord, setCenterCoord] = useState<Coord>(centerCoordProp);
   const { darkMode } = useTheme();
 
   // ... existing state and function definitions ...
@@ -64,21 +61,18 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
     const effectiveHeight = (Math.max(viewBoxHeight, 500) * 2) / (scalePercentage / 100);
 
     if (svgRef.current) {
-      if (isLocked) {
+      const viewBox = `${centerCoord.x - effectiveWidth / 2} ${
+        centerCoord.y - effectiveHeight / 2
+      } ${effectiveWidth} ${effectiveHeight}`;
+      if (isLocked && svgRef.current.getAttribute('viewBox') !== null) {
         controls.start({
-          viewBox: `${centerCoord.x - effectiveWidth / 2} ${
-            centerCoord.y - effectiveHeight / 2
-          } ${effectiveWidth} ${effectiveHeight}`,
+          viewBox,
           transition: {
             duration: 1.25, // this will set the duration to 200ms
           },
         });
       } else {
-        controls.set({
-          viewBox: `${centerCoord.x - effectiveWidth / 2} ${
-            centerCoord.y - effectiveHeight / 2
-          } ${effectiveWidth} ${effectiveHeight}`,
-        });
+        controls.set({ viewBox });
       }
     }
   }, [scalePercentage, controls, centerCoord, isLocked, viewBoxWidth, viewBoxHeight]);

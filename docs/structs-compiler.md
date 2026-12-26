@@ -869,7 +869,7 @@ annotationFor(type: TypeDeclaration, role: StructRole): DataStructureAnnotation 
   annotation can be made", in the list's words.
 - **"Not Visualized" now works.** Today the struct is still drawn after picking it, because
   only the panel's own copy changes. It works for lists too.
-- As today, a change redraws the latest step, not the ones before it.
+- As today, a change redraws the latest step, not the ones before it (changed in [step 5f](#18-the-debuggers-lists-on-the-list-pages-parts-step-5f), which recomputes every step).
 
 A pointer variable's role reads "Binary Tree Node" when it points to a tree's struct, by its
 type or by where it points. When neither says, it reads that if the program has trees and no
@@ -910,7 +910,7 @@ the list's graph.
 `<svg>`, so its nodes are the size of a list's. Lock, pan, zoom and the scale bar work on both.
 
 - The view is centred on the middle of the box around every node, of trees and lists. With no
-  tree on the canvas it's the average of the list's nodes, as today.
+  tree on the canvas it's the average of the list's nodes, as today (changed in [step 5f](#18-the-debuggers-lists-on-the-list-pages-parts-step-5f) to the middle of the box for list-only views too).
 - The `<g>` starts with an empty `<defs>`. svg.js puts arrowheads in the first `<defs>` of the
   `<svg>`, which would otherwise be a list pointer's, and React removes that one with it.
 - Colours are `canvasThemes` for the debugger's own light or dark mode. Changing the mode
@@ -1593,29 +1593,269 @@ node, and arrows into a node are evenly spread. The same nodes, arrows and names
 
 ### 18. The debugger's lists on the list page's parts (step 5f)
 
-To be written in full when 5e is in. It draws `DrawnLists` as `GraphicalForest` draws trees, with
-`GraphicalLinkedListNode`'s node and arrow, the page's pointer marker for any name, and motions from
-`LinkedListAnimationProducer`. It replaces the Framer Motion components, `linkedListLayout.ts` and the entity types.
+`/debugger` draws a program's linked lists from `drawLists` ([section 17](#17-where-the-debuggers-lists-go-step-5e)),
+with the linked list page's own nodes, arrows, pointer marker and motions in SVG.js, in place of the
+Framer Motion list components. Trees and lists now share one canvas, one theme (`canvasThemes`), one
+scale (2), and one motion speed (400 ms).
 
-- **Changes to shared parts, agreed on 25 December 2026:** the marker takes a name, the node takes a label that isn't
-  a number, and an arrow can be given its curve. The list page looks the same.
-- **Each step is drawn from the one before it,** starting at the first, so a step looks the same however you get to it.
-  Steps reach the page one at a time, so each is worked out once as it arrives, in about 0.1 ms for 100 nodes. A run can
-  have 100,000 steps, and whole drawings of those would take gigabytes. So only the nodes' places are kept, and only
-  where they differ from the step before. When a struct's role changes it's all worked out again, a part at a time so
-  the page doesn't freeze.
-- **Names under a node that arrows from below point at** move right, clear of them (section 17).
-- **Names that are too wide:** one that would touch the names beside it goes down a line, as a tree's goes up.
-- The 5a recordings are made again. Only the places of lists, and the labels of `char`s in lists, can change.
+**Changes to shared parts** (agreed on 25 December 2026; the linked list page looks and moves the same):
+
+- **`client/src/visualiser-src/linked-list-visualiser/util/util.ts`**:
+  - `listNodeFontSize(value: number | string)` accepts strings too (`'??'`, `'a'`, `'{…}'`), matching `treeNodeFontSize`.
+  - `type CubicCurve = readonly [Point, Point, Point, Point]` with structural `type Point = { readonly x: number; readonly y: number }`
+    (so `visualiser-src/` never imports from `visualiser-debugger/`).
+  - `cubicPath(curve: CubicCurve): string` formats a four-point cubic as `M x0,y0 C x1,y1 x2,y2 x3,y3`.
+- **`client/src/visualiser-src/linked-list-visualiser/data-structure/GraphicalLinkedListNode.ts`**:
+  - Export `ListNodeDrawing = { boxTarget: Circle; numberTarget: Text; pointerTarget: Path; arrowTarget: Marker; x: number; y: number }`.
+  - Add `GraphicalLinkedListNode.drawing(label: number | string): ListNodeDrawing`: creates the hidden circle
+    (`shapeAttributes`), text (`textAttributes` + `listNodeFontSize(label)`), path (`pathAttributes`) and its
+    own `<marker>` (`arrowTarget`, kept so removing a node removes its marker from `<defs>`; note SVG.js
+    places markers in the root `<svg>`'s first `<defs>`, which is `TreeLayer`'s, so tests look markers up by id).
+  - `from(input)` delegates to `drawing(input)` and keeps plotting `getPointerPath(0, topOffset, nodePathWidth, topOffset)`
+    (`Q`, 8 entries) so the linked-list page's `Q`-to-`Q` morphs stay identical.
+- **`client/src/visualiser-src/linked-list-visualiser/data-structure/pointerMarkers.ts`**:
+  - Extract a shared arrow-path helper (`addPointerArrow(group, variant)`) and font/fill styling helper.
+  - Export standalone `createPointerArrow(): G` (a hidden `<g>` with the list page's
+    `M18 27L25 1L32 27L25 23L18 27Z` triangle styled with `canvasTheme.currFill` and
+    `canvasTheme.currStroke` on the current canvas target, marked `data-pointer-marker="true"`)
+    and `createPointerLabel(name: string): Text` (a standalone hidden `<text>` on the current canvas target in
+    `canvasTheme.fontFamily`, size 18, weight 600, `anchor: 'middle'`, `fill: canvasTheme.pointerLabelColor`).
+  - `drawPointerMarkers()` keeps building `#current` and `#prev` with non-hidden child labels and the
+    `!canvasTheme.textPointerLabels` glyph fallback so the list page is completely unchanged.
+- **`client/src/visualiser-src/linked-list-visualiser/animation-producer/LinkedListAnimationProducer.ts`**:
+  - Add minimal shared motion primitives using SVG.js's existing default 400 ms duration (no new duration
+    constants): `createNodeAtSpot(node, spot)`, `moveNodeTo(node, spot)`, `freeNodeDrawing(node)`,
+    `showArrow(path, curve)`, `moveArrow(path, curve)`, and `hideArrow(path)`.
+  - **`showArrow(path, curve)` plots synchronously with `path.plot(cubicPath(curve))` before animating
+    `opacity: 1`** (never `animate(1).plot(...)`), guaranteeing that every `moveArrow` morphs a 10-element
+    `M ... C ...` `PathArray` into a 10-element `M ... C ...` `PathArray` (SVG.js 3.2.5 `Morphable.morph`
+    truncates if path command lengths differ).
+
+**How `ListLayer` and `GraphicalLists` draw it.** Mirrors `TreeLayer` and `GraphicalForest`
+([section 11](#11-trees-in-the-debugger-step-4c)):
+
+- `Component/Visualizer/Lists/ListLayer.tsx` renders `<g id={TARGET.canvas.slice(1)} transform="scale(2)"><defs /></g>`
+  — i.e., `id="debugger-lists-canvas"` from `namedCanvasTarget('debugger-lists')` (matching
+  `TreeLayer`'s `id="debugger-trees-canvas"`). `LIST_SCALE = 2` matches `TREE_SCALE = 2`. Changing the
+  debugger's light or dark mode updates `canvasTheme` and redraws both layers at once with no motion.
+  Cleanup runs `lists.finish()` in `useLayoutEffect(() => () => lists.finish(), [lists])` (mirroring
+  `TreeLayer.tsx`) so `getBBox()` never runs on detached SVG nodes.
+- `Component/Visualizer/Lists/ListAnimationProducer.ts` extends `LinkedListAnimationProducer` with
+  `showMarker`, `moveMarker` (both positioning the marker group via its `transform` so its CTM carries its
+  place), `hideMarker`, `showName`, `moveName`, and `hideName` (matching `ForestAnimationProducer`, 400 ms).
+- `Component/Visualizer/Lists/GraphicalLists.ts`:
+  ```ts
+  class GraphicalLists {
+    /** Plays from what's drawn to `lists`. Undefined is the same as no lists. */
+    show(lists: DrawnLists | undefined): void;
+    /** Ends any motion that's running, with everything where it was going. */
+    finish(): void;
+    /** Draws the last step shown from nothing, with no motion, in the current theme. */
+    redraw(): void;
+  }
+  ```
+  `show` finishes any running motion, compares what's drawn with `lists` by node key (`addr`) and variable
+  name, and plays the difference as one phase on a `VisualiserController` at 1×:
+
+  | What changed | Motion | Existing / shared method |
+  |---|---|---|
+  | A node is new | Placed at its spot and fades in | `createNodeAtSpot` |
+  | A node is gone | Circle, label and outgoing arrow fade out; all four shapes (including `arrowTarget`) are removed by the next `show` or `finish` | `freeNodeDrawing` |
+  | A node moved | Circle and label move together | `moveNodeTo` |
+  | A node's label changed | Label text and `listNodeFontSize` update at once, re-centred | none |
+  | An arrow is new | Hidden path is plotted synchronously at `[p0 + Δfrom, p1 + Δfrom, p2 + Δto, p3 + Δto]` (where `Δ = spotBefore - spotNow`, or `{ x: 0, y: 0 }` for a new endpoint), fades in, and if either endpoint moved animates to `after.curve` | `showArrow`, `moveArrow` |
+  | An arrow is gone | Fades out | `hideArrow` |
+  | An arrow's curve changed (different target, moved endpoint, or straight ↔ joining ↔ circle) | Morphs smoothly from the old cubic to the new cubic | `moveArrow` |
+  | A variable moves to another node | A marker slides with it from the node it was on, solid all the way: one for each node that variables came from. A node keeps its own marker while any variable points at it, so the marker that slides away from it, or onto it, is a second one. Extra markers on a node are removed by the next `show` or `finish` | `moveMarker` |
+  | A node with no marker gains only variables that weren't drawn before | One marker triangle (`createPointerArrow()`) placed under `(node.x, node.y + 26)` fades in | `showMarker` |
+  | A pointed-at node moved | Its marker triangle moves with it, at the node's own ease-out pace | `moveMarker` |
+  | A node loses its last pointing variable, and none of the ones it had is drawn any more | Its marker triangle fades out and is removed by the next `show` or `finish` | `hideMarker` |
+  | A variable name is new / moved / gone | Matched by variable name; fades in, moves to its new spot, or fades out (400 ms) | `showName`, `moveName`, `hideName` |
+  | Nothing changed | Nothing plays | |
+
+**Pointer names (`Component/Visualizer/Lists/listNameSpots.ts`).** Pure function
+`listNameSpots(lists: DrawnLists, widthOf: (name: string) => number): Map<string, NameSpot>`:
+
+- Each pointed-at node has one marker triangle directly under it, placed by translating the group by
+  `(node.x - 25, node.y + 26)` (so its tip `(25, 1)` sits at `(node.x, node.y + 27)` and its bottom at
+  `node.y + 53`).
+- Its variable names stack below the marker in the order `lists.names` has them, with no commas:
+  first baseline at `node.y + 74` and `20` between baselines,
+  fitting two names inside `drawLists`'s `ROOM_FOR_TWO_NAMES = 98` and adding 20 per name after that.
+- **Clearance from arrows from below (section 17):** sample each arrow from below (its `from` node
+  is on a lower row than its `to` node) along `t ∈ [0, 1]` inside the stack's vertical text band
+  `[topBaseline - 14, bottomBaseline + 4]`, using clearance `7` (`6` gap + `1` half-stroke, since `strokeWidth = 2`).
+  - Samples to the left of `node.x` that intersect `[x - widest / 2 - 7, node.x]` (arrows arriving at `node`
+    from below) set a left fence `maxX + 7`. If the stack reaches past it, the whole stack shifts **right**
+    until its left edge clears `leftFence`.
+  - After any rightward shift, samples to the right of `node.x` that intersect the stack's shifted horizontal
+    span (`sample.x > node.x && sample.x <= x + widest / 2 + 7`, i.e., tall arrows passing on the right side
+    of `node`) set a right fence `minX - 7`. If the stack reaches past it, the stack shifts **left** without
+    crossing any `leftFence` (and if `rightFence - leftFence < widest`, it cannot fit between fences at this
+    `y` and drops down below).
+- **Clearance from neighbouring names and lower-row shapes:** nodes are placed in `lists.names` order.
+  While any name in the stack overlaps an already-placed name (`|a.y - b.y| < 20` and
+  `|a.x - b.x| < (a.width + b.width) / 2 + 6`), cannot fit between a left and right arrow fence at its
+  current `y`, or overlaps any other node's circle (`[ny - 26, ny + 26] × [nx - 26, nx + 26]`), horizontal
+  straight arrow, a circle's arrow back (sampled as above, `7` clear on every side), or pointer marker
+  (`[nx - 7, nx + 7] × [ny + 26, ny + 53]`), the whole stack moves **down** `20` at a time (re-checking
+  fences at each new `y`) until clear.
+  *(Known limit: in an extreme multi-row layout where a stack drops past a lower row's node circle, it lands
+  below that lower row.)*
+
+**Sparse place history and chunked recomputation.** Each step's list layout depends on the step before it
+starting from step 0, so jumping on the slider or stepping back always draws the exact same layout as
+stepping forward from step 0, without storing whole drawings for up to 100,000 steps:
+
+- **`Component/Visualizer/Lists/listPlacesHistory.ts`** (pure data structure):
+  - Keeps only per-step diffs (`Map<string, Spot | null> | null`: added/moved keys map to their new `Spot`,
+    removed keys map to `null`, unchanged steps store `null`) plus full `PlacesBefore` checkpoints every
+    256 steps.
+  - `placesBefore(0)` returns `undefined`.
+  - `append(state, annotation)` computes `drawLists(state, annotation, lastPlaces)`, records only changed
+    keys (and for an empty-list step with `nodes: []`, records `null` removals for every key in `lastPlaces`
+    so later steps never inherit stale spots), updates `lastPlaces`, and returns the `DrawnLists` for that step.
+  - `placesBefore(index)` reconstructs `PlacesBefore` for step `index` (`index > 0`) by starting from the
+    nearest checkpoint `<= index - 1` and applying at most 255 deltas (< 0.1 ms random access).
+  - The store draws the displayed step only, with
+    `ProgramParser.parseState(states[index].programState, annotation, history.placesBefore(index))`.
+- **`Component/Visualizer/Lists/listHistoryMachine.ts`** (explicit discriminated-union state machine,
+  pure `transition(state, event)` with `satisfies never`, `Object.freeze`-safe):
+  ```ts
+  type RecomputeState =
+    | { status: 'idle'; annotation: UserAnnotation; builtCount: number; requestId: number }
+    | {
+        status: 'recomputing';
+        annotation: UserAnnotation;
+        nextIndex: number;
+        total: number;
+        requestId: number;
+      };
+  ```
+  Transition rules:
+  - `reset`: always increments `requestId` (`state.requestId + 1`, never resets to 0) and transitions to
+    `{ status: 'idle', annotation: state.annotation, builtCount: 0, requestId: state.requestId + 1 }`.
+  - `annotationChanged(annotation, total)`: always increments `requestId`. When `total === 0` or
+    `annotation` has no `LinkedList` struct, transitions straight to
+    `{ status: 'idle', annotation, builtCount: total, requestId }`. Otherwise transitions to
+    `{ status: 'recomputing', annotation, nextIndex: 0, total, requestId }`.
+  - `stepAppended(total)`: when `idle`, updates `builtCount` to `total` (and the store calls
+    `history.append` synchronously when `annotation` has lists). When `recomputing`, updates `total`
+    without calling `history.append` (the chunk loop catches up).
+  - `chunkProcessed({ requestId, nextIndex })`: ignored when `status !== 'recomputing'` or
+    `event.requestId !== state.requestId`. When `nextIndex >= state.total`, transitions to
+    `{ status: 'idle', annotation: state.annotation, builtCount: state.total, requestId: state.requestId }`;
+    otherwise updates `nextIndex`.
+- **Store and selector contract (`frontendStateStore.ts`, `globalStateStore.tsx`, `useDebugger.ts`, `Controls.tsx`, `VisualizerMain.tsx`):**
+  - `frontendStateStore` keeps `states: { programState: ProgramState }[]` (preserving `states.length` and
+    `states[i].programState` for `Controls.tsx` and `Controls.test.tsx`), `currentIndex`, `isActive`, and a
+    **cached, referentially stable** `currentFrontendState: FrontendState | undefined` (so
+    `useFrontendStateStore((s) => s.getCurrentStep().frontendState)` never allocates a new object per
+    render and never triggers React 18 `useSyncExternalStore` loops).
+  - `currentFrontendState` is recomputed when `currentIndex` changes, a step is pushed at `currentIndex`,
+    `setAnnotation` runs, or a recompute chunk advances `nextIndex` past `currentIndex`.
+  - When `setAnnotation(annotation)` triggers `recomputing`, `history.clear()` runs first and the first chunk
+    (up to 256 steps / 8 ms) runs synchronously so ordinary programs finish immediately in one turn; remaining
+    chunks schedule via `requestAnimationFrame` (or `setTimeout(..., 0)` fallback) and check `requestId`
+    before applying. While `status === 'recomputing'` and `currentIndex > nextIndex`, `currentFrontendState`
+    updates `trees` immediately and draws provisional `drawLists(states[currentIndex].programState, annotation, undefined)`
+    so the step's nodes, arrows, and names always match the displayed step and new annotation (never an earlier
+    step or old role), then updates to history-aligned places as soon as a chunk reaches `nextIndex > currentIndex`.
+    A layer that then looks the same stays the same object, so motion it's playing isn't cut short.
+    `resetTimeline()` also clears `history`. On step 0 (`states.length === 0`), `pushStep(state, userAnnotation)`
+    syncs the machine's annotation through `transition(..., { type: 'annotationChanged', annotation, total: 0 })`.
+  - `globalStateStore` forwards annotation changes (`updateUserAnnotation`, `updateStackAnnotation`,
+    `updateTypeAnnotation`, `removeTypeAnnotation`, `addTypeDeclaration`, `clearUserAnnotation`) directly
+    to `useFrontendStateStore.getState().setAnnotation(userAnnotation)`, so `VisualizerMain.test.tsx` and
+    `Configuration.*.test.tsx` stay wired even when `Controls` isn't mounted.
+  - Remove the redundant `useEffect` in `Controls.tsx:114-131` (which previously re-parsed only
+    `latestProgramState` and double-pushed steps); `useDebugger.ts` calls
+    `useFrontendStateStore.getState().pushStep(state, userAnnotation)`.
+
+**Canvas, `viewCentre`, and removed legacy code.**
+
+- `FrontendState` (`Types/frontendType.ts`) simplifies to `{ trees?: DrawnTrees; lists?: DrawnLists }`
+  (`INITIAL_GRAPH = {}`).
+- `viewCentre` centres on the bounding box of all drawn nodes across both `trees` and `lists`, scaled by 2
+  (or `{ x: 0, y: 0 }` when empty).
+- `ProgramParser.parseState(programState, annotation, previousLists?)` returns `{ trees, lists }` using
+  `drawTrees` and `drawLists`.
+- `LinkedList` (`Component/Visualizer/Visulizer/linkedListVisualizer.tsx`) renders only `SvgComponent`
+  with `<TreeLayer trees={graphState?.trees} />` and `<ListLayer lists={graphState?.lists} />`.
+- **Deleted:** `Component/Visualizer/Entities/` (all `BaseEntity/`, `CoreEntity/`, `DrawableEntities/`),
+  `Component/Visualizer/Util/hoverDebugger.tsx`, `Component/Visualizer/Parser/linkedListParser.ts`,
+  `linkedListHeap.ts`, `linkedListLayout.ts`, `linkedListEntities.ts`, `Component/Visualizer/Parser/util/`
+  (`unionFind.ts`, `rootedTree.ts`, `graph.ts`), unused legacy constants (`NODE_SIZE`, `EDGE_WIDTH`,
+  `NODE_MIN_DISTANCE`) in `globalStateStore.tsx`, and unit tests that only tested the deleted Framer Motion
+  entity/layout internals. Behavioural tests (`linkedListParser.labels.test.ts`, `treesBesideLists.test.ts`,
+  `Configuration.*.test.tsx`, `VisualizerMain.test.tsx`) are updated to test through `ProgramParser` /
+  `DrawnLists` / `ListLayer`.
+
+**E2E support and 5a recordings.**
+
+- **`e2e/support/canvas-reader.ts` and `e2e/support/drawing.ts`**:
+  - Identify `treeLayer` strictly by `#debugger-trees-canvas` and `listLayer` strictly by
+    `#debugger-lists-canvas` (updating `IN_TREE_LAYER` in `drawing.ts` too, since both layers are direct
+    `<g transform="scale(2)"><defs /></g>` children of `<svg>`).
+  - In `listLayer`:
+    - `list.nodes`: `<circle>`s + centred `<text>` labels (same logic as `treeLayer`).
+    - `list.lines`: `<path class="path">` cubic arrows (parsing numeric coordinates across either comma- or
+      space-separated SVG.js `PathArray` formatting), extracting start `(x0, y0)`, end `(x3, y3)`, opacity,
+      and `marker-end` arrowhead.
+    - `list.markers`: `<g data-pointer-marker="true">` triangles, recording tip `(x, y)` in canvas units
+      (transforming `(25, 1)` through the group's CTM) and opacity.
+    - `list.names`: every non-node `<text>` in `listLayer` with baseline centre `(x, y)`, `width`, and
+      `opacity` (same shape as `tree.names`).
+- **`e2e/support/debugger-picture.ts` and `e2e/support/drawing.ts` (`listNameOwner`, `pointerFaults`, `fadingIn`, `Drawing.namesOf`)**:
+  - Group visible list names into stacks (same `x` within 2 canvas units, baselines `40` canvas units apart,
+    i.e., `20` list units × scale 2) — parallel to `treeNameOwner`.
+  - Match each stack to the owning list node whose `y` satisfies `topBaseline >= node.y + 148 - 2` with
+    `(topBaseline - (node.y + 148)) / 40` a non-negative integer and `|stack.x - node.x| <= widest / 2 + 16`
+    canvas units (a left fence from an arrow left of `node.x` is at most `node.x + 7` list units = `+14`
+    canvas units, and a right fence shifts by `< widest / 2`). Disambiguate remaining candidates by preferring
+    an exact centre match (`<= 2`), then a node with a visible pointer marker (`|marker.x - node.x| <= 2`
+    and `|marker.y - (node.y + 54)| <= 4`), then smallest `|stack.x - node.x|`.
+  - `pointerFaults` validates that every list node owning at least one visible name has a visible pointer
+    marker (`opacity >= 0.5`) under its circle at `(node.x, node.y + 54)` (within 4 canvas units), and flags
+    any name whose owning node lacks one.
+  - `fadingIn` includes `list.markers` alongside nodes, lines, and names.
+  - In `e2e/support/drawing.ts`, compute `pxPerUnit` from any visible circle (tree or list) and scale
+    `Drawing.namesOf` offsets by `pxPerUnit` (or delegate `settledPointerLabels` to `readCanvas` +
+    `pictureOf` in canvas units while keeping screen-pixel reads for zoom/pan checks).
+- **`e2e/support/debugger-frames.ts`**: `MOTION.list` matches `MOTION.tree` (`{ pace: 0.004, least: 350 }`),
+  reflecting SVG.js's 400 ms transitions.
+- Re-record `e2e/fixtures/debugger-steps/` (`pnpm run e2e:record-debugger`) and verify by diff against the
+  previous recordings that **only** list node places, `char` labels in lists, and position-based renumbering
+  of duplicate labels (`two_lists.json` step 20, hand-checked) changed (every node count, arrow topology,
+  pointer name ownership, highlighted line, and tree place stays identical).
+
+**Checked by:**
+
+- Vitest: shared part extensions (`GraphicalLinkedListNode.drawing`, `listNodeFontSize`, `cubicPath`,
+  `pointerMarkers`, linked-list page parity tests untouched); `listNameSpots` (centred, stacked, shifted
+  right clear of joining arrows, shifted left clear of tall passing arrows, dropped down clear of wide
+  neighbours and lower-row circles/arrows/markers); `listPlacesHistory` (delta storage, `placesBefore(0)`,
+  empty-list removals, checkpoint random access matching sequential replay across 1,000+ steps);
+  `listHistoryMachine` (pure `transition`, `Object.freeze` immutability, stale `requestId` rejection,
+  chunked recomputation on role/annotation change, `total === 0` no-op, and `reset` incrementing
+  `requestId`); `GraphicalLists`, `ListLayer` (including `useLayoutEffect` cleanup), and `VisualizerMain`
+  in jsdom with `stubSvgLayout({ groups: true })` (forward, back, jump, theme redraw, marker/arrow/name
+  lifecycle, cubic morphing, equality with fresh draw, both layers together, light & dark themes, viewBox
+  centring, referentially stable store selectors).
+- Playwright: full debugger e2e suite (`debugger-drawings.spec.ts`, `debugger-trees.spec.ts`,
+  `debugger-views.spec.ts`, `debugger-real-zero.spec.ts`, `linked-list.spec.ts`, `every-step.spec.ts`,
+  `examples.spec.ts`, `types-and-variables.spec.ts`), plus frame-motion checks on list steps.
+- Visual comparison: side-by-side screenshots and video of the new SVG.js debugger lists vs the previous
+  Framer Motion version (and beside trees in `tree_and_list.c`, in light and dark modes).
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
-Every element and motion in the compiled BST visualiser comes from existing
-shared parts:
+Every element and motion in the compiled BST and linked-list visualisers (and the debugger's tree and list
+layers) comes from existing shared parts:
 
 | Element or motion | Existing part |
 |---|---|
-| Tree node circle & value text | `GraphicalBSTNode.from(value)` (`GenericGraphicalTreeNode`) |
+| Tree node circle & value text | `GraphicalBSTNode.from(value)` / `.drawing(label)` (`GenericGraphicalTreeNode`) |
 | Parent → child edges & arrows | `GraphicalBSTNode`'s `leftLineTarget` / `rightLineTarget` & arrow markers |
 | Inorder layout & stage bounds | `updateNodePositions` and `treeBounds` in `binary-search-tree-visualiser/util/helpers.ts` |
 | Node creation & fade-in | `BSTAnimationProducer.createNode` |
@@ -1623,6 +1863,9 @@ shared parts:
 | Edge highlight / show / hide | `BSTAnimationProducer.highlightLine`, `showLine`, `hideLine` |
 | Node movement & relayout (rotations, deletes) | `BSTAnimationProducer.updateBST`, `updateNode`, `updateLinesRecursive` |
 | Node deletion fade-out | `BSTAnimationProducer.freeNode` |
+| List node circle, label & outgoing arrow | `GraphicalLinkedListNode.from(value)` / `.drawing(label)` (`listNodeFontSize`, `cubicPath`) |
+| List node creation, movement, deletion & arrow morphing | `LinkedListAnimationProducer` (`createNodeAtSpot`, `moveNodeTo`, `freeNodeDrawing`, `showArrow`, `moveArrow`, `hideArrow`) |
+| List pointer marker & names (step 5f) | `pointerMarkers.ts` (`createPointerArrow`, `createPointerLabel`) — same triangle and label style as the list page's `curr` marker, with one arrow per pointed-at node and stacked names below it |
 | Colours, strokes, sizes, timings | `canvasTheme` tokens, `common/settings.ts`, `common/constants.ts`, existing 400 ms / 500 ms durations only |
 | Page chrome & playback | `Stage`, `Transport`, `Operations`, `DataActions`, `ZoomControls`, `CodePanel` unchanged |
 | Pointer names on tree nodes in the debugger (step 4c) | **New small part, agreed on 23 December 2026:** the names of the variables pointing at a node, such as `root` and `n`, centred above it with no arrow. Several names stack. A name moves to the side away from the edge coming in when it would touch it. It uses the font, size and `pointerLabelColor` of the linked list's `curr` and `prev` labels. The linked list's own marker goes below a node, where a tree has edges to its children |

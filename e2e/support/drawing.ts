@@ -1,4 +1,6 @@
 import { expect, type Locator } from '@playwright/test';
+import { readCanvas as readCanvasUnits } from './canvas-reader';
+import { pictureOf } from './debugger-picture';
 
 /** A pointer-name label and the value of the node it is drawn beside, or null if it is beside none. */
 export type PointerLabel = { name: string; node: string | null };
@@ -45,20 +47,10 @@ export const nodeValues = (labels: string[]): string[] =>
   labels.filter((label) => /^(-?\d+|\?\?|'([^'\\]|\\.)')$/.test(label));
 
 /**
- * The tree layer (docs/structs-compiler.md, section 11): a <g> right inside the
- * visualiser's <svg>, scaled by 2, whose first child is a <defs>. Its nodes and
- * edges are svg.js shapes, and a tree's names sit above their node.
+ * The tree layer (docs/structs-compiler.md, sections 11 & 18): `#debugger-trees-canvas`,
+ * a `<g transform="scale(2)"><defs /></g>` child of the visualiser's `<svg>`.
  */
-const IN_TREE_LAYER = `(el) => {
-  for (let at = el.parentElement; at; at = at.parentElement) {
-    if (at.tagName.toLowerCase() !== 'g' || at.parentElement?.tagName.toLowerCase() !== 'svg') continue;
-    if (at.firstElementChild?.tagName.toLowerCase() !== 'defs') continue;
-    const matrix = at.transform?.baseVal?.consolidate()?.matrix;
-    const css = getComputedStyle(at).transform;
-    if ((matrix && matrix.a === 2 && matrix.d === 2) || /^matrix\\(2, 0, 0, 2,/.test(css)) return true;
-  }
-  return false;
-}`;
+const IN_TREE_LAYER = `(el) => el.closest('#debugger-trees-canvas') !== null`;
 
 /**
  * Reads what the visual debugger's visualiser has drawn. DebuggerPage uses it;
@@ -101,8 +93,16 @@ export class Drawing {
    * to the nearest tree node below it whose centre is within that reach.
    */
   async settledPointerLabels(stableMs = 500, timeoutMs = 10_000): Promise<PointerLabel[]> {
-    const read = await this.settled(() => this.readCanvas(), stableMs, timeoutMs, 'moving', '');
-    return Drawing.namesOf(read);
+    const raw = await this.settled(() => readCanvasUnits(this.visualiser), stableMs, timeoutMs, 'moving', '');
+    const { drawn } = pictureOf(raw);
+    return [...(drawn.tree?.names ?? []), ...(drawn.list?.names ?? [])]
+      .map((entry) => {
+        const sep = entry.indexOf(': ');
+        const name = entry.slice(0, sep);
+        const owner = entry.slice(sep + 2);
+        return { name, node: owner === '(no node)' ? null : owner.replace(/#\d+$/, '') };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
 
   /** The tree layer's nodes, edges and names once the drawing has stopped moving. */
@@ -200,33 +200,24 @@ export class Drawing {
     }, IN_TREE_LAYER);
   }
 
-  /** Names from a read of the canvas, each with its node (see settledPointerLabels). */
+  /** Tree pointer names from a read of the canvas, each with its node. */
   private static namesOf(read: CanvasRead): PointerLabel[] {
     const visible = read.labels.filter(({ opacity }) => opacity >= 0.5);
     const isNode = (text: string) => nodeValues([text]).length === 1;
-    const listNodes = visible.filter(({ text, tree }) => isNode(text) && !tree);
     const treeNodes = visible.filter(({ text, tree }) => isNode(text) && tree);
     const unit = read.pxPerUnit ?? 1;
-    const names = visible.filter(({ text }) => !isNode(text) && text.trim() !== '');
+    const names = visible.filter(({ text, tree }) => tree && !isNode(text) && text.trim() !== '');
     const stackOf = (label: LabelWithPlace) =>
-      names.filter((other) => other.tree && Math.abs(other.x - label.x) <= SAME_COLUMN_PX);
+      names.filter((other) => Math.abs(other.x - label.x) <= SAME_COLUMN_PX);
     return names
       .map((label) => {
-        if (label.tree) {
-          const stack = stackOf(label);
-          const widest = Math.max(...stack.map(({ width }) => width));
-          const lowest = Math.max(...stack.map(({ y }) => y));
-          const reach = Math.max(0, widest / 2 - 18 * unit) + SAME_COLUMN_PX;
-          const owner = treeNodes
-            .filter((node) => node.y > lowest && Math.abs(node.x - label.x) <= reach)
-            .sort((a, b) => a.y - b.y)[0];
-          return { name: label.text.replace(/,$/, ''), node: owner?.text ?? null };
-        }
-        const above = listNodes.filter((node) => node.y < label.y);
-        const nearestX = Math.min(...above.map((node) => Math.abs(node.x - label.x)));
-        const owner = above
-          .filter((node) => Math.abs(node.x - label.x) <= nearestX + SAME_COLUMN_PX)
-          .sort((a, b) => b.y - a.y)[0];
+        const stack = stackOf(label);
+        const widest = Math.max(...stack.map(({ width }) => width));
+        const lowest = Math.max(...stack.map(({ y }) => y));
+        const reach = Math.max(0, widest / 2 - 18 * unit) + SAME_COLUMN_PX;
+        const owner = treeNodes
+          .filter((node) => node.y > lowest && Math.abs(node.x - label.x) <= reach)
+          .sort((a, b) => a.y - b.y)[0];
         return { name: label.text.replace(/,$/, ''), node: owner?.text ?? null };
       })
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -322,7 +313,7 @@ export class Drawing {
           const marker = id ? document.getElementById(id) : null;
           return { x1, y1, x2, y2, opacity: opacityOf(line), arrowhead: marker !== null && marker.querySelector('path') !== null };
         });
-      const circle = [...box.querySelectorAll('svg circle')].find((el) => inTreeLayer(el) && opacityOf(el) >= 0.5);
+      const circle = [...box.querySelectorAll('svg circle')].find((el) => !el.closest('defs') && opacityOf(el) >= 0.5);
       const pxPerUnit = circle ? Math.round((circle.getBoundingClientRect().width / 50) * 1000) / 1000 : null;
       return { labels, lines, pxPerUnit };
     }, IN_TREE_LAYER);

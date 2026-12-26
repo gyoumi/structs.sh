@@ -5,15 +5,13 @@ import type { Locator } from '@playwright/test';
  * `<svg>`'s viewBox, so neither the window's size nor where the locked view is centred changes them.
  * debugger-picture.ts turns a read into what's drawn and where; tests go through DebuggerPictures.
  *
- * The canvas holds two layers (docs/structs-compiler.md, section 11):
+ * The canvas holds two SVG.js layers (docs/structs-compiler.md, sections 11 & 18), both scaled by 2:
  *
- * - The tree layer, a `<g>` right inside the `<svg>`, scaled by 2, whose first child is a `<defs>`. Its
- *   nodes are svg.js circles with their label in a `<text>` centred on them, its arrows are `<line>`s
- *   with a `marker-end`, and every other `<text>` in it is a pointer name, centred on its x with its
- *   baseline at its y.
- * - The list, drawn by Framer Motion: a node is a `<g>` holding a `<circle>` and its label's `<text>`,
- *   an arrow between nodes is a `<g>` holding only a `<line>`, and a pointer is a `<g>` holding a
- *   `<line>` that points up at its node and a `<text>` for each name.
+ * - `#debugger-trees-canvas`: nodes are circles with centred `<text>` labels, edges are `<line>`s
+ *   with a `marker-end`, and every other `<text>` is a pointer name centred on its x with baseline y.
+ * - `#debugger-lists-canvas`: nodes are circles with centred `<text>` labels, arrows are
+ *   `<path class="path">` cubic Beziers with a `marker-end`, pointer markers are
+ *   `<g data-pointer-marker="true">` triangles, and every other `<text>` is a pointer name.
  */
 
 /** A shape's place in canvas units and how opaque it is, counting its ancestors and `display: none`. */
@@ -24,28 +22,13 @@ export type RawNode = RawShape & { label: string };
 /** An arrow from its start to the end its arrowhead is drawn at. */
 export type RawLine = { x1: number; y1: number; x2: number; y2: number; opacity: number; arrowhead: boolean };
 
-/**
- * A list pointer's arrow: whether it has an arrowhead, how opaque it is, its start (the end away from the node),
- * and the middle and width of the name's text, which is the `index`th (from 0) under the arrow.
- */
-export type RawPointer = {
-  arrowhead: boolean;
-  opacity: number;
-  x1: number;
-  y1: number;
-  textX: number;
-  textY: number;
-  textWidth: number;
-  index: number;
-};
+/** A list pointer marker triangle, recorded at its tip `(25, 1)` in canvas units. */
+export type RawMarker = RawShape;
 
-/**
- * A pointer name. In the tree layer x, y is the middle of its baseline and `width` its width; in the
- * list it's the tip of the pointer's arrow, under the node it points at, and `pointer` is the arrow.
- */
-export type RawName = RawShape & { name: string; width: number; pointer?: RawPointer };
+/** A pointer name: x, y is the middle of its baseline and `width` its width in canvas units. */
+export type RawName = RawShape & { name: string; width: number };
 
-export type RawLayer = { nodes: RawNode[]; lines: RawLine[]; names: RawName[] };
+export type RawLayer = { nodes: RawNode[]; lines: RawLine[]; markers: RawMarker[]; names: RawName[] };
 
 export type RawCanvas = { tree: RawLayer; list: RawLayer };
 
@@ -68,8 +51,8 @@ function readInPage(svgElement: Element): RawCanvas {
     }
     return round(opacity);
   };
-  const hasArrowhead = (line: Element) => {
-    const id = /url\(["']?#([^"')]+)/.exec(line.getAttribute('marker-end') ?? '')?.[1];
+  const hasArrowhead = (el: Element) => {
+    const id = /url\(["']?#([^"')]+)/.exec(el.getAttribute('marker-end') ?? '')?.[1];
     const marker = id ? document.getElementById(id) : null;
     return marker !== null && marker.tagName.toLowerCase() === 'marker' && marker.querySelector('path') !== null;
   };
@@ -78,58 +61,61 @@ function readInPage(svgElement: Element): RawCanvas {
     const end = at(line, number(line, 'x2'), number(line, 'y2'));
     return { x1: start.x, y1: start.y, x2: end.x, y2: end.y, opacity: opacityOf(line), arrowhead: hasArrowhead(line) };
   };
+  const cubicLineOf = (path: Element): RawLine | null => {
+    const nums = (path.getAttribute('d') ?? '').match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi)?.map(Number);
+    if (!nums || nums.length < 8) return null;
+    const start = at(path, nums[0], nums[1]);
+    const end = at(path, nums[nums.length - 2], nums[nums.length - 1]);
+    return { x1: start.x, y1: start.y, x2: end.x, y2: end.y, opacity: opacityOf(path), arrowhead: hasArrowhead(path) };
+  };
   const drawn = (el: Element) => el.closest('defs') === null;
 
-  const treeLayer = [...svg.children].find(
-    (g) => g.tagName.toLowerCase() === 'g' && g.firstElementChild?.tagName.toLowerCase() === 'defs' && /scale\(2\)/.test(g.getAttribute('transform') ?? ''),
-  );
-  const inTree = (el: Element) => treeLayer !== undefined && treeLayer.contains(el);
-  const tree: RawLayer = { nodes: [], lines: [], names: [] };
-  const list: RawLayer = { nodes: [], lines: [], names: [] };
-
-  const treeTexts = treeLayer ? [...treeLayer.querySelectorAll('text')].filter(drawn) : [];
-  const labelTexts = new Set<Element>();
-  for (const circle of treeLayer ? [...treeLayer.querySelectorAll('circle')].filter(drawn) : []) {
-    const cx = number(circle, 'cx');
-    const cy = number(circle, 'cy');
-    const r = number(circle, 'r');
-    const text = treeTexts.find((each) => {
-      const box = (each as SVGGraphicsElement).getBBox();
-      return !labelTexts.has(each) && Math.hypot(box.x + box.width / 2 - cx, box.y + box.height / 2 - cy) < r;
-    });
-    if (text) labelTexts.add(text);
-    tree.nodes.push({ label: text?.textContent ?? '', ...at(circle, cx, cy), opacity: opacityOf(circle) });
-  }
-  for (const text of treeTexts.filter((each) => !labelTexts.has(each))) {
-    const scale = matrixOf(text).a;
-    tree.names.push({
-      name: text.textContent ?? '',
-      ...at(text, number(text, 'x'), number(text, 'y')),
-      width: round((text as SVGGraphicsElement).getBBox().width * scale),
-      opacity: opacityOf(text),
-    });
-  }
-  if (treeLayer) tree.lines.push(...[...treeLayer.querySelectorAll('line')].filter(drawn).map(lineOf));
-
-  for (const circle of [...svg.querySelectorAll('circle')].filter((el) => drawn(el) && !inTree(el))) {
-    const label = circle.parentElement?.querySelector(':scope > text')?.textContent ?? '';
-    list.nodes.push({ label, ...at(circle, number(circle, 'cx'), number(circle, 'cy')), opacity: opacityOf(circle) });
-  }
-  for (const line of [...svg.querySelectorAll('line')].filter((el) => drawn(el) && !inTree(el))) {
-    const texts = [...(line.parentElement?.querySelectorAll(':scope > text') ?? [])];
-    if (texts.length === 0) {
-      list.lines.push(lineOf(line));
-      continue;
+  const readNodesAndNames = (container: Element, target: RawLayer) => {
+    const texts = [...container.querySelectorAll('text')].filter(drawn);
+    const labelTexts = new Set<Element>();
+    for (const circle of [...container.querySelectorAll('circle')].filter(drawn)) {
+      const cx = number(circle, 'cx');
+      const cy = number(circle, 'cy');
+      const r = number(circle, 'r');
+      const text = texts.find((each) => {
+        const box = (each as SVGGraphicsElement).getBBox();
+        return !labelTexts.has(each) && Math.hypot(box.x + box.width / 2 - cx, box.y + box.height / 2 - cy) < r;
+      });
+      if (text) labelTexts.add(text);
+      target.nodes.push({ label: text?.textContent ?? '', ...at(circle, cx, cy), opacity: opacityOf(circle) });
     }
-    const { x1, y1, x2: x, y2: y, opacity, arrowhead } = lineOf(line);
-    texts.forEach((text, index) => {
-      const box = (text as SVGGraphicsElement).getBBox();
-      const middle = at(text, box.x + box.width / 2, box.y + box.height / 2);
-      const textWidth = round(box.width * matrixOf(text).a);
-      const pointer = { arrowhead, opacity, x1, y1, textX: middle.x, textY: middle.y, textWidth, index };
-      list.names.push({ name: (text.textContent ?? '').replace(/,$/, ''), x, y, width: 0, opacity: opacityOf(text), pointer });
-    });
+    for (const text of texts.filter((each) => !labelTexts.has(each))) {
+      const scale = matrixOf(text).a;
+      target.names.push({
+        name: text.textContent ?? '',
+        ...at(text, number(text, 'x'), number(text, 'y')),
+        width: round((text as SVGGraphicsElement).getBBox().width * scale),
+        opacity: opacityOf(text),
+      });
+    }
+  };
+
+  const treeLayer = svg.querySelector('#debugger-trees-canvas');
+  const listLayer = svg.querySelector('#debugger-lists-canvas');
+  const tree: RawLayer = { nodes: [], lines: [], markers: [], names: [] };
+  const list: RawLayer = { nodes: [], lines: [], markers: [], names: [] };
+
+  if (treeLayer) {
+    readNodesAndNames(treeLayer, tree);
+    tree.lines.push(...[...treeLayer.querySelectorAll('line')].filter(drawn).map(lineOf));
   }
+
+  if (listLayer) {
+    readNodesAndNames(listLayer, list);
+    for (const path of [...listLayer.querySelectorAll('path.path')].filter(drawn)) {
+      const line = cubicLineOf(path);
+      if (line) list.lines.push(line);
+    }
+    for (const marker of [...listLayer.querySelectorAll('g[data-pointer-marker="true"]')].filter(drawn)) {
+      list.markers.push({ ...at(marker, 25, 1), opacity: opacityOf(marker) });
+    }
+  }
+
   return { tree, list };
 }
 

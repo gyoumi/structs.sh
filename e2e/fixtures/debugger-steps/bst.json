@@ -1,8 +1,8 @@
 {
  "about": {
    "program": "e2e/programs/bst.c",
-   "client": "The production build of client/ as it is at ff4fe38e (last changed in 2da85190 (\"feat(debugger): show a real 0 as 0, not as unset (#214)\")), served by vite preview.",
-   "recorded": "2026-12-24",
+   "client": "The production build of client/ as it is at 8d842e54 (last changed in 8d842e54 (\"fix(debugger): don't cut a list's motion short when a recompute changes nothing\")), served by vite preview.",
+   "recorded": "2026-12-26",
    "method": "e2e/record-debugger/debugger-steps.spec.ts (pnpm run e2e:record-debugger) opened the program in /debugger in a fresh light-theme browser, compiled it and pressed step forward until the session ended, typing the input (if any) when its line was first highlighted. After each step it read the line highlighted and the canvas once nothing moved (e2e/support/debugger-pictures.ts), and wrote what is drawn and where (e2e/support/debugger-picture.ts). It took the program twice, at 1440x900 with the page's clocks 40 times faster and at 1280x800 in real time, and the two were the same.",
    "checked": "Checked by hand on 2026-12-24 (test sub-agent, step 5a), step by step against the C: each step's line is the next line the program runs; the nodes are the structs reachable from a variable in scope, with the values set so far (?? before a field is set); each arrow is a non-NULL next/left/right; each name sits on the node its pointer holds; list nodes sit left to right in next order and tree nodes by in-order column and depth. Inserts 5, 3, 8 recursively: 3 goes left of 5, 8 right, with the arrow labelled (left)/(right); names of the recursive frames sit on the node they hold. The stop on the closing brace (line 23) is existing behaviour."
  },

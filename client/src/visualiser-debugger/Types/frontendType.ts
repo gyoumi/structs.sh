@@ -1,34 +1,11 @@
-import { EdgeEntity } from '../Component/Visualizer/Entities/BaseEntity/edgeEntity';
-import { NodeEntity } from '../Component/Visualizer/Entities/BaseEntity/nodeEntity';
+import type { DrawnLists } from '../Component/Visualizer/Lists/drawLists';
 import type { DrawnTrees } from '../Component/Visualizer/Trees/drawTrees';
-import { PointerEntity } from '../Component/Visualizer/Entities/BaseEntity/pointerEntity';
 
-export type EntityConcrete = NodeEntity | EdgeEntity | PointerEntity;
-
-export interface GenericGraph {
-  nodes: NodeEntity[];
-  edges: EdgeEntity[];
-
-  cacheEntity: {
-    [uid: string]: EntityConcrete;
-  };
-
+export type FrontendState = {
   /** Left out when no struct is a tree. */
   trees?: DrawnTrees;
-}
-
-export const INITIAL_GRAPH: GenericGraph = {
-  nodes: [],
-  edges: [],
-  cacheEntity: {},
+  /** Left out when no struct is a list. */
+  lists?: DrawnLists;
 };
 
-/**
- * Doubtful about assumption, linked list won't be linked list at sometime,
- * so how about we use a generic graph!!
- */
-export interface FrontendLinkedListGraph extends GenericGraph {
-  pointers: PointerEntity[];
-}
-
-export type FrontendState = GenericGraph;
+export const INITIAL_GRAPH: FrontendState = {};

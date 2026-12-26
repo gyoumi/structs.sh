@@ -16,12 +16,11 @@ const WHOLE = 0.98;
 export const FRAMES_SPEED = 3;
 /**
  * How fast a node's own motion can go, as a share of its whole path (old place to new) a ms of page time, and the
- * least time it takes from leaving its old place to reaching its new one, by layer. Trees move by svg.js's
- * `animate(400)`, eased by sin(pi t / 2): at most pi / 800 of the path a ms, and over 350 ms to come within AT of
- * the end. Lists move by Framer Motion's 1.5 s tween. Measured on rotate.c and list_middle.c, at normal and slowed
- * frame rates, tree moves went at most 0.0021 a ms and took at least 666 ms, list moves 0.0012 and 1263 ms.
+ * least time it takes from leaving its old place to reaching its new one, by layer. Both trees and lists move by
+ * svg.js's `animate(400)`, eased by sin(pi t / 2): at most pi / 800 of the path a ms, and over 350 ms to come
+ * within AT of the end.
  */
-const MOTION = { tree: { pace: 0.004, least: 350 }, list: { pace: 0.0025, least: 1_000 } } as const;
+const MOTION = { tree: { pace: 0.004, least: 350 }, list: { pace: 0.004, least: 350 } } as const;
 /** A share of the path a move between two frames may cover beyond its pace, for rounding and easing. */
 const SLACK = 0.05;
 /**
