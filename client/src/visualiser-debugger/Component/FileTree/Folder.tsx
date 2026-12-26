@@ -3,6 +3,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
+import { handleWorkspaceOpen } from '@/visualiser-debugger/Store/onboardingStore';
 import { IFileDirNode } from './FS/IFileSystem';
 import LeafFile from './LeafFile';
 import { useUserFsStateStore } from '../../Store/userFsStateStore';
@@ -11,14 +12,16 @@ import { assertUnreachable } from '../Visualizer/Util/util';
 export interface FolderParam {
   folder: IFileDirNode;
   depth: number;
+  onOpenFile?: () => void;
 }
 
-const Folder = ({ folder, depth }: FolderParam) => {
+const Folder = ({ folder, depth, onOpenFile }: FolderParam) => {
   const { setFocusDirPath } = useUserFsStateStore();
   const [isExpanded, setExpanded] = useState<boolean>(false);
   const expandFolder = () => {
     if (!isExpanded) {
       setFocusDirPath(folder.path);
+      if (depth === 0) handleWorkspaceOpen();
     }
     setExpanded(!isExpanded);
   };
@@ -34,6 +37,7 @@ const Folder = ({ folder, depth }: FolderParam) => {
       backgroundColor: '#AAAAAA33',
     },
     height: '20px',
+    '@media (max-width: 860px)': { height: '44px', width: 'auto', cursor: 'pointer' },
   };
 
   const iconStyle = {
@@ -49,10 +53,14 @@ const Folder = ({ folder, depth }: FolderParam) => {
       if (Object.prototype.hasOwnProperty.call(folder.children, key)) {
         switch (child.type) {
           case 'file':
-            children.push(<LeafFile file={child} depth={depth + 1} key={key} />);
+            children.push(
+              <LeafFile file={child} depth={depth + 1} key={key} onOpenFile={onOpenFile} />
+            );
             break;
           case 'dir':
-            children.push(<Folder folder={child as IFileDirNode} depth={depth + 1} key={key} />);
+            children.push(
+              <Folder folder={child} depth={depth + 1} key={key} onOpenFile={onOpenFile} />
+            );
             break;
           default:
             assertUnreachable(child);
@@ -67,7 +75,12 @@ const Folder = ({ folder, depth }: FolderParam) => {
   return (
     <Box>
       <Box sx={indentStyle} component="div" onClick={expandFolder}>
-        <IconButton size="small" style={iconStyle}>
+        <IconButton
+          size="small"
+          style={iconStyle}
+          aria-label={folder.name}
+          aria-expanded={isExpanded}
+        >
           <ExpandMoreIcon
             fontSize="inherit"
             style={{ fontSize: '16px', color: 'var(--text-primary)' }}
