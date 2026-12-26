@@ -34,9 +34,43 @@ export class MobileDebugger {
     await this.page.goto('/debugger');
   }
 
+  async startTour() {
+    await this.page.goto('/debugger');
+  }
+
+  get tourHeading() {
+    return this.page.getByRole('alertdialog').getByRole('heading');
+  }
+
+  async expectTourStep(step: number) {
+    const next = this.page.getByRole('button', { name: `Next (${step} of ` });
+    await expect(next, `the mobile debugger tour should reach step ${step}`).toBeVisible();
+    return next;
+  }
+
+  async advanceTour(...steps: number[]) {
+    for (const step of steps) {
+      const next = await this.expectTourStep(step);
+      await next.click();
+    }
+  }
+
+  async openTourFolder(name: string) {
+    await this.panels.Files.getByText(name, { exact: true }).click();
+  }
+
+  async skipTour() {
+    await this.page.getByRole('button', { name: 'Skip', exact: true }).click();
+    await expect(this.page.getByRole('alertdialog'), 'Skip should dismiss the debugger tour').toBeHidden();
+  }
+
   async select(name: Pane) {
     await this.button(name).click();
     await this.expectPane(name);
+  }
+
+  fileButton(name: string) {
+    return this.panels.Files.getByRole('button', { name, exact: true }).and(this.page.locator('button'));
   }
 
   async expectPane(active: Pane) {
@@ -86,9 +120,20 @@ export class MobileDebugger {
   }
 
   async expectDesktop() {
+    const context = `${this.page.viewportSize()!.width}px desktop debugger`;
     for (const name of panes) {
-      await expect(this.button(name), `desktop should hide the ${name} switch`).toBeHidden();
-      await expect(this.panels[name], `desktop should show ${name} alongside the other panes`).toBeInViewport();
+      await expect(this.button(name), `${context} should hide the ${name} switch`).toBeHidden();
+      await expect(this.panels[name], `${context} should show ${name} alongside the other panes`).toBeVisible();
+      await expect(this.panels[name], `${context} should fit ${name} on screen`).toBeInViewport({ ratio: 0.99 });
     }
+    const files = await boxOf(this.panels.Files, context);
+    const code = await boxOf(this.panels.Code, context);
+    const variables = await boxOf(this.panels.Variables, context);
+    const diagram = await boxOf(this.panels.Diagram, context);
+    expect(files.right, `${context} should keep Files left of Code`).toBeLessThanOrEqual(code.left);
+    expect(code.right, `${context} should keep Code left of Variables and Diagram`).toBeLessThanOrEqual(
+      Math.min(variables.left, diagram.left),
+    );
+    expect(variables.bottom, `${context} should stack Variables above Diagram`).toBeLessThanOrEqual(diagram.top);
   }
 }

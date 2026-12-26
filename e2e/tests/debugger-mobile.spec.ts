@@ -14,6 +14,50 @@ test('the debugger starts in Files through 860px and shows all panes above it', 
   await mobile.expectDesktop();
 });
 
+test('the phone tour follows the example from Files to Code, Variables and Diagram', async ({ debuggerPage }) => {
+  const mobile = new MobileDebugger(debuggerPage);
+  await mobile.startTour();
+  await mobile.advanceTour(1, 2, 3, 4, 5, 6, 7);
+  await mobile.openTourFolder('root');
+  await mobile.advanceTour(9);
+  await mobile.openTourFolder('LinkedListWorkspace');
+  await debuggerPage.selectProgram('linked_list_helper_fns.c');
+  await mobile.expectTourStep(11);
+  await expect(mobile.tourHeading, 'opening the example should introduce the editor').toHaveText('The Code Editor');
+  await mobile.expectPane('Code');
+  await mobile.advanceTour(11);
+  await debuggerPage.compileButton.click();
+  await mobile.expectTourStep(13);
+  await mobile.expectPane('Variables');
+  await mobile.advanceTour(13, 14);
+  await mobile.expectTourStep(15);
+  await mobile.expectPane('Diagram');
+  await mobile.skipTour();
+});
+
+test('Enter on a file opens its source in Code on a phone', async ({ debuggerPage }) => {
+  const mobile = new MobileDebugger(debuggerPage);
+  await debuggerPage.openPrograms('counter.c', 'hello.c');
+  await mobile.select('Files');
+  const file = mobile.fileButton('hello.c');
+  await expect(file, 'Files should expose hello.c as a native button').toBeVisible();
+  await file.press('Enter');
+  await mobile.expectPane('Code');
+  await mobile.expectUsableCode();
+});
+
+test('compiling an invalid file from Diagram reveals the diagnostics in Code', async ({ debuggerPage }) => {
+  const mobile = new MobileDebugger(debuggerPage);
+  await debuggerPage.openProgram('compile_error.c');
+  await mobile.select('Diagram');
+  await debuggerPage.compileButton.click();
+  await expect(debuggerPage.console, 'compile_error.c should identify the invalid expression').toContainText(
+    'undeclared_variable',
+  );
+  await expect(debuggerPage.console, 'compiling from Diagram should reveal the error to the user').toBeVisible();
+  await mobile.expectPane('Code');
+});
+
 test('a phone keeps hello.c, its output and the current step across panes and desktop resize', async ({
   debuggerPage, page,
 }) => {

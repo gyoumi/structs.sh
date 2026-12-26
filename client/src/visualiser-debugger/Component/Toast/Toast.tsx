@@ -40,7 +40,12 @@ const Toast: React.FC = () => {
     <AnimatePresence>
       {currentMessage && (
         <motion.div
-          style={{ position: 'fixed', top: '20px', right: '20px', zIndex: 1000 }}
+          style={{
+            position: 'fixed',
+            top: 'var(--debugger-toast-top, 20px)',
+            right: '20px',
+            zIndex: 1000,
+          }}
           initial={{ opacity: 0, y: -50 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -50 }}

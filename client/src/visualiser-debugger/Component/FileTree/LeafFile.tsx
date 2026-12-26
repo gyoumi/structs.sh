@@ -16,15 +16,18 @@ const LeafFile = ({ file, depth, onOpenFile }: LeafFileParam) => {
 
   const indentStyle = {
     marginLeft: `${10 + depth * 12}px`,
+    color: 'inherit',
+    border: 0,
+    padding: 0,
+    textAlign: 'left',
+    cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
-    width: '100%',
+    width: `calc(100% - ${10 + depth * 12}px)`,
     '@media (max-width: 860px)': {
       minHeight: '44px',
-      width: 'auto',
       gap: '4px',
       overflowWrap: 'anywhere',
-      cursor: 'pointer',
     },
     backgroundColor: isHighlighted ? '#AAAAAA80' : 'transparent',
     '&:hover': {
@@ -39,9 +42,10 @@ const LeafFile = ({ file, depth, onOpenFile }: LeafFileParam) => {
   };
 
   return (
-    <Box sx={indentStyle} onClick={handleFileClick}>
+    <Box component="button" type="button" sx={indentStyle} onClick={handleFileClick}>
       <InsertDriveFileIcon fontSize="small" style={{ fontSize: '12px' }} />
       <Typography
+        component="span"
         variant="body2"
         sx={{ marginLeft: '5px', userSelect: 'none', fontSize: '0.85rem' }}
       >

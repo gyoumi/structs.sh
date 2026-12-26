@@ -12,7 +12,6 @@ import DialogTitle from '@mui/material/DialogTitle';
 import CreateNewFolderIcon from '@mui/icons-material/CreateNewFolder';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
-import { handleWorkspaceOpen } from '@/visualiser-debugger/Store/onboardingStore';
 import { useUserFsStateStore } from '@/visualiser-debugger/Store/userFsStateStore';
 import { useSaveStatusStore } from '@/visualiser-debugger/Store/saveStatusStore';
 import Folder from './Folder';
@@ -152,17 +151,7 @@ const WorkspaceSelector = ({ onOpenFile }: { onOpenFile?: () => void }) => {
           Couldn’t save your files to this browser. Copy your code somewhere safe before you leave.
         </Alert>
       )}
-      <div
-        className="rootDirectory"
-        onClick={handleWorkspaceOpen}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            handleWorkspaceOpen();
-          }
-        }}
-      >
+      <div className="rootDirectory">
         {fileSystem ? (
           <div className="Onboarding-rootContent">
             <Folder folder={fileSystem.getRootDirectory()} depth={0} onOpenFile={onOpenFile} />

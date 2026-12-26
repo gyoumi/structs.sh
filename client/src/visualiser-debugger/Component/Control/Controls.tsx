@@ -45,10 +45,10 @@ const cancelPlayRequest = (stage: ControlsStage): ControlsStage => {
 const afterStepFetched = (stage: ControlsStage): ControlsStage =>
   stage === 'fetchingStepThenPlay' ? 'playRequested' : 'idle';
 
-const Controls = () => {
+const Controls = ({ showConsole }: { showConsole: () => void }) => {
   const { latestProgramState } = useGlobalStore();
   const { userAnnotation, parser } = useGlobalStore().visualizer;
-  const { startDebugging, requestSteps, requestNextStep } = useDebugger();
+  const { startDebugging, requestSteps, requestNextStep } = useDebugger(showConsole);
   const { states, currentIndex, stepForward, stepBackward, jumpToState, isActive } =
     useFrontendStateStore();
 

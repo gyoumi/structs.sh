@@ -1,4 +1,4 @@
-import { useRef, useEffect, useReducer } from 'react';
+import { useRef, useEffect, useReducer, useCallback } from 'react';
 import styles from '@/styles/DevelopmentMode.module.css';
 import globalStyles from '@/styles/global.module.css';
 import classNames from 'classnames';
@@ -8,6 +8,7 @@ import { Joyride } from 'react-joyride';
 import DynamicTabs from '@/components/TabResize/DynamicTabs';
 import { useDebuggerStore } from '@/Services/debugger/debuggerStore';
 import { ThemeProvider as MuiThemeProvider } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import DevelopmentModeNavbar from '@/components/Navbars/DevelopmentModeNavbar';
 import { createDebuggerTheme } from '@/structsThemes';
 import { useSaveStatusStore } from './Store/saveStatusStore';
@@ -21,14 +22,34 @@ import VisualizerMain from './Component/VisualizerMain';
 import FileManager from './Component/FileTree/FileManager';
 import { useGlobalStore } from './Store/globalStateStore';
 import { useUserFsStateStore } from './Store/userFsStateStore';
-import { onboardingStore, handleJoyrideCallback, OPEN_FILE_STEP } from './Store/onboardingStore';
+import { onboardingStore, handleJoyrideCallback, onboardingSteps } from './Store/onboardingStore';
 import { ThemeProvider as CustomThemeProvider, useTheme } from './Contexts/ThemeContexts';
+
+// A full-screen panel leaves no room for a tooltip beside it. Keep the
+// interactive file step anchored to the tree so its rows remain tappable.
+const mobileSteps = onboardingSteps.map((step) => {
+  switch (step.target) {
+    case '.Onboarding-sidebar':
+      return { ...step, target: '.Onboarding-rootContent' };
+    case '.Onboarding-codeEditor':
+    case '.Onboarding-inspectionMenu':
+    case '.Onboarding-configureMenu':
+    case '.Onboarding-visualiserBox':
+      return { ...step, placement: 'center' as const };
+    default:
+      return step;
+  }
+});
 
 const DevelopmentModeContent = () => {
   const inputElement = useRef<HTMLInputElement>(null);
   const { uiState, updateCurrFocusedTab } = useGlobalStore();
-  const { run, stepIndex, steps, onboardingCurrFile } = onboardingStore();
+  const { tour, dispatch: dispatchTour } = onboardingStore();
+  const steps = useMediaQuery('(max-width: 860px)') ? mobileSteps : onboardingSteps;
+  const run = tour.status === 'running';
+  const stepIndex = tour.status === 'running' ? tour.stepIndex : 0;
   const [pane, dispatch] = useReducer(transition, { status: 'files' });
+  const showConsole = useCallback(() => dispatch({ type: 'select', pane: 'code' }), []);
   const active = (run ? tourPane(steps[stepIndex]?.target) : undefined) ?? pane.status;
   const file = useUserFsStateStore((state) => state.currFocusFilePath.split('/').at(-1));
   const saveStatus = useSaveStatusStore((state) => state.status);
@@ -47,15 +68,6 @@ const DevelopmentModeContent = () => {
   const close = useDebuggerStore((state) => state.close);
 
   useEffect(() => {
-    if (onboardingCurrFile) {
-      if (onboardingStore.getState().stepIndex === OPEN_FILE_STEP) {
-        onboardingStore.getState().setRun(false);
-        onboardingStore.getState().setStepIndex(10);
-      }
-    }
-  }, [onboardingCurrFile]);
-
-  useEffect(() => {
     initialise();
     return close;
   }, [initialise, close]);
@@ -63,7 +75,7 @@ const DevelopmentModeContent = () => {
   const handleClickStart = (event: React.MouseEvent<HTMLElement>) => {
     event.preventDefault();
     resetRootPaths();
-    onboardingStore.getState().setRun(true);
+    dispatchTour({ type: 'start' });
   };
 
   return (
@@ -99,7 +111,12 @@ const DevelopmentModeContent = () => {
             style={{ overflowY: 'scroll' }}
           >
             <div className={styles.icon}>
-              <FileManager onOpenFile={() => dispatch({ type: 'openFile' })} />
+              <FileManager
+                onOpenFile={() => {
+                  dispatch({ type: 'openFile' });
+                  dispatchTour({ type: 'openFile' });
+                }}
+              />
             </div>
             <div
               style={{
@@ -152,7 +169,7 @@ const DevelopmentModeContent = () => {
             <VisualizerMain />
           </div>
           <div className={classNames(styles.pane, styles.timeline)}>
-            <Controls />
+            <Controls showConsole={showConsole} />
           </div>
         </div>
       </MuiThemeProvider>

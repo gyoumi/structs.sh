@@ -3,6 +3,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
+import { handleWorkspaceOpen } from '@/visualiser-debugger/Store/onboardingStore';
 import { IFileDirNode } from './FS/IFileSystem';
 import LeafFile from './LeafFile';
 import { useUserFsStateStore } from '../../Store/userFsStateStore';
@@ -20,6 +21,7 @@ const Folder = ({ folder, depth, onOpenFile }: FolderParam) => {
   const expandFolder = () => {
     if (!isExpanded) {
       setFocusDirPath(folder.path);
+      if (depth === 0) handleWorkspaceOpen();
     }
     setExpanded(!isExpanded);
   };
@@ -73,7 +75,12 @@ const Folder = ({ folder, depth, onOpenFile }: FolderParam) => {
   return (
     <Box>
       <Box sx={indentStyle} component="div" onClick={expandFolder}>
-        <IconButton size="small" style={iconStyle}>
+        <IconButton
+          size="small"
+          style={iconStyle}
+          aria-label={folder.name}
+          aria-expanded={isExpanded}
+        >
           <ExpandMoreIcon
             fontSize="inherit"
             style={{ fontSize: '16px', color: 'var(--text-primary)' }}
