@@ -18,7 +18,7 @@ type SavedSample = Omit<MotionSample, 'view'> & { changed: Changes };
 interface SavedMotion {
   about: Record<string, string>;
   case: MotionCase;
-  runs: { steps: number; samples: SavedSample[] }[];
+  runs: (Omit<MotionRun, 'samples'> & { samples: SavedSample[] })[];
 }
 
 const fileOf = ({ topic, name }: Pick<MotionCase, 'topic' | 'name'>) => new URL(`${topic}/${name}.json`, DIR);
@@ -53,7 +53,7 @@ const restored = (samples: SavedSample[]): MotionSample[] => {
 export const writeMotion = (about: Record<string, string>, c: MotionCase, runs: MotionRun[]): void => {
   mkdirSync(new URL(`${c.topic}/`, DIR), { recursive: true });
   const lines = (samples: SavedSample[]) => (samples.length ? `[\n${samples.map((sample) => JSON.stringify(sample)).join(',\n')}\n]` : '[]');
-  const written = runs.map(({ steps, samples }) => `{"steps":${steps},"samples":${lines(saved(samples))}}`);
+  const written = runs.map(({ steps, narration, samples }) => `{"steps":${steps},"narration":${JSON.stringify(narration)},"samples":${lines(saved(samples))}}`);
   writeFileSync(fileOf(c), `{"about":${JSON.stringify(about)},\n"case":${JSON.stringify(c)},\n"runs":[\n${written.join(',\n')}\n]}\n`);
 };
 
@@ -62,7 +62,7 @@ export const motionOf = (c: MotionCase, context: string): { case: MotionCase; ru
   const file = fileOf(c);
   if (!existsSync(file)) throw new Error(`${context}: e2e/fixtures/visualiser-motion/${c.topic}/${c.name}.json should hold this case's recording, and there is none (pnpm run e2e:record-visualiser writes it)`);
   const motion = JSON.parse(readFileSync(file, 'utf8')) as SavedMotion;
-  return { case: motion.case, runs: motion.runs.map(({ steps, samples }) => ({ steps, samples: restored(samples) })) };
+  return { case: motion.case, runs: motion.runs.map((run) => ({ ...run, samples: restored(run.samples) })) };
 };
 
 /** Every recording on disk, as `<topic>/<case>`. */
@@ -75,6 +75,8 @@ export const recordedMotions = (): string[] =>
 /** Where one run differs from its recording: the first few places that do, each with what differs there. */
 const runDifferences = (recorded: MotionRun, replayed: MotionRun): string[] => {
   if (recorded.steps !== replayed.steps) return [`it had ${recorded.steps} steps in the recording, has ${replayed.steps} now`];
+  if (recorded.narration !== replayed.narration) return [`it ended on "${recorded.narration}" in the recording, ends on "${replayed.narration}" now`];
+  if (recorded.samples.length !== replayed.samples.length) return [`it was read at ${recorded.samples.length} places in the recording, at ${replayed.samples.length} now`];
   return recorded.samples
     .flatMap((was, index) => {
       const is = replayed.samples[index];
@@ -91,7 +93,9 @@ const runDifferences = (recorded: MotionRun, replayed: MotionRun): string[] => {
 };
 
 /** Where a case's runs differ from their recordings, each naming its operation. Empty when they match. */
-export const motionProblems = (c: MotionCase, recorded: MotionRun[], replayed: MotionRun[]): string[] =>
-  c.operations.flatMap(({ command, args }, index) =>
+export const motionProblems = (c: MotionCase, recorded: MotionRun[], replayed: MotionRun[]): string[] => {
+  if (recorded.length !== c.operations.length || replayed.length !== c.operations.length) return [`it has ${c.operations.length} operations, ${recorded.length} in the recording and ${replayed.length} now`];
+  return c.operations.flatMap(({ command, args }, index) =>
     runDifferences(recorded[index], replayed[index]).map((difference) => `operation ${index + 1}, ${command}(${args.join(', ')}): ${difference}`),
   );
+};

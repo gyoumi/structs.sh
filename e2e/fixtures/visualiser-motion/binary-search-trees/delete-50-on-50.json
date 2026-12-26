@@ -1,8 +1,8 @@
-{"about":{"client":"The production build of client/ as it is at 4e027976 (last changed in 2a123b6c (\"refactor(debugger): tidy up after the list drawing review (#242)\")), served by vite preview.","recorded":"2026-12-26","method":"e2e/record/visualiser-motion.spec.ts (pnpm run e2e:record-visualiser) opened the case at Speed 0.25x and ran its operations one after another. As soon as each had started, it moved the progress slider from 0 to 100, back to 0 and to the end, and read at each place the readout, the code line marked and every visible shape (e2e/support/motion-view.ts). Two takes were the same; this is the first. A sample holds what changed since the one before."},
+{"about":{"client":"The production build of client/ as it is at a49b6405 (last changed in 2a123b6c (\"refactor(debugger): tidy up after the list drawing review (#242)\")), served by vite preview.","recorded":"2026-12-26","method":"e2e/record/visualiser-motion.spec.ts (pnpm run e2e:record-visualiser) opened the case at Speed 0.25x and ran its operations one after another. As soon as each had started, it moved the progress slider from 0 to 100, back to 0 and to the end, and read at each place the readout, the code line marked and every visible shape (e2e/support/motion-view.ts). Two takes were the same; this is the first. A sample holds what changed since the one before."},
 "case":{"topic":"binary-search-trees","name":"delete-50-on-50","theme":"light","screen":"desktop","data":[50],"operations":[{"command":"delete","args":[50]}]},
 "runs":[
-{"steps":3,"samples":[
-{"at":0,"readout":"Step 0 of 3","line":null,"changed":{"50's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":40,"cy":40,"r":25},"50's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":40,"y":41.7,"font-size":24},"camera":{"x":316,"y":342.5,"scale":1.25}}},
+{"steps":3,"narration":"Delete 50","samples":[
+{"at":0,"readout":"Step 0 of 3","line":null,"changed":{"50's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":40,"cy":40,"r":25,"stroke-width":2},"50's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":40,"y":41.7,"font-size":24},"camera":{"x":316,"y":342.5,"scale":1.25}}},
 {"at":5,"readout":"Step 0 of 3","line":10,"changed":{"50's circle":{"fill":"#eff3f8","stroke":"#242763"},"50's text":{"fill":"#33336a"}}},
 {"at":10,"readout":"Step 0 of 3","line":10,"changed":{"50's circle":{"fill":"#cfdceb","stroke":"#25316e"},"50's text":{"fill":"#555482"}}},
 {"at":15,"readout":"Step 0 of 3","line":10,"changed":{"50's circle":{"fill":"#b0c6de","stroke":"#263b79"},"50's text":{"fill":"#75749a"}}},
@@ -23,8 +23,7 @@
 {"at":90,"readout":"Step 1 of 3","line":20,"changed":{"50's circle":{"opacity":0.04},"50's text":{"opacity":0.04}}},
 {"at":95,"readout":"Step 1 of 3","line":20,"changed":{"50's circle":null,"50's text":null}},
 {"at":100,"readout":"Step 3 of 3","line":22,"changed":{"camera":{"x":0,"y":0,"scale":1}}},
-{"at":100,"readout":"Step 3 of 3","line":22,"changed":{}},
-{"at":90,"readout":"Step 1 of 3","line":20,"changed":{"camera":{"x":316,"y":342.5,"scale":1.25},"50's circle":{"opacity":0.04,"fill":"#2b65a6","stroke":"#2b65a6","cx":40,"cy":40,"r":25},"50's text":{"opacity":0.04,"fill":"#ffffff","stroke":"none","x":40,"y":41.7,"font-size":24}}},
+{"at":90,"readout":"Step 1 of 3","line":20,"changed":{"camera":{"x":316,"y":342.5,"scale":1.25},"50's circle":{"opacity":0.04,"fill":"#2b65a6","stroke":"#2b65a6","cx":40,"cy":40,"r":25,"stroke-width":2},"50's text":{"opacity":0.04,"fill":"#ffffff","stroke":"none","x":40,"y":41.7,"font-size":24}}},
 {"at":80,"readout":"Step 1 of 3","line":20,"changed":{"50's circle":{"opacity":0.21},"50's text":{"opacity":0.21}}},
 {"at":70,"readout":"Step 1 of 3","line":20,"changed":{"50's circle":{"opacity":0.5},"50's text":{"opacity":0.5}}},
 {"at":60,"readout":"Step 1 of 3","line":20,"changed":{"50's circle":{"opacity":0.86},"50's text":{"opacity":0.86}}},

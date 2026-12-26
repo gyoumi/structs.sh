@@ -19,6 +19,9 @@ export interface MotionSample {
 export interface MotionRun {
   /** How many steps the readout counts, 0 for an operation that plays nothing. */
   steps: number;
+  /** The narration once the run is at its end. */
+  narration: string;
+  /** Just the page as it is left, with no slider to move, for an operation that plays nothing. */
   samples: MotionSample[];
 }
 
@@ -30,12 +33,14 @@ const MOST_PLACES = 240;
 const placesFor = (steps: number): number[] => {
   const spread = (count: number) => Array.from({ length: count + 1 }, (_, i) => Math.round((i * 1000) / count) / 10);
   const forwards = Math.min(MOST_PLACES, Math.max(20, steps * PLACES_PER_STEP));
-  return [...spread(forwards), ...spread(Math.ceil(forwards / 2)).reverse(), 100];
+  return [...spread(forwards), ...spread(Math.ceil(forwards / 2)).reverse().slice(1), 100];
 };
 
-/** Moves the progress slider to each of `places` and reads the page there, once it has held still for a frame. */
+/**
+ * Moves the progress slider to each of `places` and reads the page there, once it has held still for a frame. With no
+ * places it reads the page as it is, once. The page needs `window.motionRead` (see `playMotion`).
+ */
 const readPlaces = async (page: Page, places: number[], context: string): Promise<MotionSample[]> => {
-  await page.addScriptTag({ content: `window.motionRead = ${readMotion.toString()};` });
   const result = await page.evaluate(async (at) => {
     const read = (window as unknown as { motionRead: (svg: SVGSVGElement) => MotionView }).motionRead;
     const svg = document.querySelector<SVGSVGElement>('#visualiser-canvas');
@@ -55,6 +60,7 @@ const readPlaces = async (page: Page, places: number[], context: string): Promis
       slider.dispatchEvent(new Event('input', { bubbles: true }));
       slider.dispatchEvent(new Event('change', { bubbles: true }));
     };
+    if (!at.length) return { samples: [{ at: 0, ...now() }] };
     // Pauses the run. A slider still at 0 would ignore being moved to 0, and the run would play on.
     moveTo(0.1);
     await frame();
@@ -79,12 +85,19 @@ const readPlaces = async (page: Page, places: number[], context: string): Promis
   return result.samples as MotionSample[];
 };
 
-/** What tells one run from the next: the readout, and the narration, which names the operation. */
-const stateOf = async (visualiser: DetailedVisualiserPage) => ({ readout: await visualiser.transport.readout(), narration: await visualiser.narration() });
+/**
+ * What tells one run from the next: the narration, which names the operation, and the readout. The readout is read
+ * last, so that a new narration never comes with the run before's readout.
+ */
+const stateOf = async (visualiser: DetailedVisualiserPage) => {
+  const narration = await visualiser.narration();
+  return { narration, readout: await visualiser.transport.readout() };
+};
 
 /**
- * Presses Run, and waits for the readout of the new run: Step 0 or a little on, or `No steps yet`. Every operation of
- * a case has another narration than the one before it, or follows one left at its last step.
+ * Presses Run, and waits for the readout of the new run: Step 0 or a little on, or `No steps yet`. The run before was
+ * left at its last step, so one that is narrated the same has started once the readout is at another step. One that is
+ * narrated differently may be at its last step already: some have a single step that takes a moment.
  */
 const start = async (visualiser: DetailedVisualiserPage, { command, args }: VisualiserOperation, context: string): Promise<string> => {
   const before = await stateOf(visualiser);
@@ -95,7 +108,7 @@ const start = async (visualiser: DetailedVisualiserPage, { command, args }: Visu
       async () => {
         const now = await stateOf(visualiser);
         readout = now.readout;
-        return JSON.stringify(now) !== JSON.stringify(before) && !/^Step (\d+) of \1$/.test(readout);
+        return now.narration !== before.narration || (readout !== before.readout && !/^Step (\d+) of \1$/.test(readout));
       },
       { message: `${context}: Run should start the operation, and the readout should show its first steps, or No steps yet`, intervals: [20] },
     )
@@ -105,7 +118,7 @@ const start = async (visualiser: DetailedVisualiserPage, { command, args }: Visu
 
 /**
  * Opens the case and runs its operations one after another on the same page, moving through each with the slider.
- * A run starts at the slowest speed and the slider takes over at once, before its first step has moved. So every step
+ * A run starts at the slowest speed and the slider takes over at once, during its first step. So every later step
  * is first drawn at a place the slider was put, not wherever the browser's frames fell: where two animations share a
  * colour, the second starts from what the first had drawn by then.
  */
@@ -113,11 +126,16 @@ export const playMotion = async (page: Page, c: MotionCase, context: string): Pr
   const visualiser = new DetailedVisualiserPage(page);
   await visualiser.open(c.topic, caseSegment(c));
   await visualiser.transport.setSpeed(0.25);
+  await page.addScriptTag({ content: `window.motionRead = ${readMotion.toString()};` });
+  // Labels are placed by measuring them, so those an operation draws or moves need the page's font.
+  await page.evaluate(async () => void (await document.fonts.ready));
   const runs: MotionRun[] = [];
   for (const [index, operation] of c.operations.entries()) {
     const at = `${context}, operation ${index + 1} of ${c.operations.length}`;
     const steps = Number(/ of (\d+)$/.exec(await start(visualiser, operation, at))?.[1] ?? 0);
-    runs.push({ steps, samples: steps ? await readPlaces(page, placesFor(steps), at) : [] });
+    const samples = await readPlaces(page, steps ? placesFor(steps) : [], at);
+    expect(await visualiser.operationError(operation.command), `${at}: the operation should run, with no error under its boxes`).toBe('');
+    runs.push({ steps, narration: await visualiser.narration(), samples });
   }
   return runs;
 };

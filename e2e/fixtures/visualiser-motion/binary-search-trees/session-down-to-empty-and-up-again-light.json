@@ -1,13 +1,13 @@
-{"about":{"client":"The production build of client/ as it is at 4e027976 (last changed in 2a123b6c (\"refactor(debugger): tidy up after the list drawing review (#242)\")), served by vite preview.","recorded":"2026-12-26","method":"e2e/record/visualiser-motion.spec.ts (pnpm run e2e:record-visualiser) opened the case at Speed 0.25x and ran its operations one after another. As soon as each had started, it moved the progress slider from 0 to 100, back to 0 and to the end, and read at each place the readout, the code line marked and every visible shape (e2e/support/motion-view.ts). Two takes were the same; this is the first. A sample holds what changed since the one before."},
+{"about":{"client":"The production build of client/ as it is at a49b6405 (last changed in 2a123b6c (\"refactor(debugger): tidy up after the list drawing review (#242)\")), served by vite preview.","recorded":"2026-12-26","method":"e2e/record/visualiser-motion.spec.ts (pnpm run e2e:record-visualiser) opened the case at Speed 0.25x and ran its operations one after another. As soon as each had started, it moved the progress slider from 0 to 100, back to 0 and to the end, and read at each place the readout, the code line marked and every visible shape (e2e/support/motion-view.ts). Two takes were the same; this is the first. A sample holds what changed since the one before."},
 "case":{"topic":"binary-search-trees","name":"session-down-to-empty-and-up-again-light","data":[20,10,30],"operations":[{"command":"delete","args":[20]},{"command":"delete","args":[10]},{"command":"delete","args":[30]},{"command":"inorderTraversal","args":[]},{"command":"rotateLeft","args":[30]},{"command":"insert","args":[7]},{"command":"insert","args":[4]},{"command":"rotateRight","args":[7]}],"theme":"light","screen":"desktop"},
 "runs":[
-{"steps":4,"samples":[
-{"at":0,"readout":"Step 0 of 4","line":null,"changed":{"20's line":{"opacity":1,"fill":"none","stroke":"#23225e","x1":87.1,"y1":59.8,"x2":61.7,"y2":89.5,"arrowhead":"#23225e","arrowheadOpacity":1},"20's line 2":{"opacity":1,"fill":"none","stroke":"#23225e","x1":120.9,"y1":59.8,"x2":146.3,"y2":89.5,"arrowhead":"#23225e","arrowheadOpacity":1},"20's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":104,"cy":40,"r":25},"20's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":104,"y":41.7,"font-size":24},"10's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":40,"cy":115,"r":25},"10's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":40,"y":116.7,"font-size":24},"30's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":168,"cy":115,"r":25},"30's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":168,"y":116.7,"font-size":24},"camera":{"x":236,"y":295.6,"scale":1.25}}},
+{"steps":4,"narration":"Delete 20","samples":[
+{"at":0,"readout":"Step 0 of 4","line":null,"changed":{"20's line":{"opacity":1,"fill":"#000000","stroke":"#23225e","x1":87.1,"y1":59.8,"x2":61.7,"y2":89.5,"stroke-width":3,"arrowhead":"#23225e","arrowheadOpacity":1},"20's line 2":{"opacity":1,"fill":"#000000","stroke":"#23225e","x1":120.9,"y1":59.8,"x2":146.3,"y2":89.5,"stroke-width":3,"arrowhead":"#23225e","arrowheadOpacity":1},"20's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":104,"cy":40,"r":25,"stroke-width":2},"20's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":104,"y":41.7,"font-size":24},"10's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":40,"cy":115,"r":25,"stroke-width":2},"10's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":40,"y":116.7,"font-size":24},"30's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":168,"cy":115,"r":25,"stroke-width":2},"30's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":168,"y":116.7,"font-size":24},"camera":{"x":236,"y":295.6,"scale":1.25}}},
 {"at":5,"readout":"Step 0 of 4","line":10,"changed":{"20's circle":{"fill":"#c2d3e5","stroke":"#253573"},"20's text":{"fill":"#62618c"}}},
 {"at":10,"readout":"Step 0 of 4","line":10,"changed":{"20's circle":{"fill":"#7da1c8","stroke":"#284b8a"},"20's text":{"fill":"#aaaac1"}}},
 {"at":15,"readout":"Step 0 of 4","line":10,"changed":{"20's circle":{"fill":"#497bb3","stroke":"#2a5b9c"},"20's text":{"fill":"#e0dfe8"}}},
 {"at":20,"readout":"Step 0 of 4","line":10,"changed":{"20's circle":{"fill":"#2e67a7","stroke":"#2b64a5"},"20's text":{"fill":"#fcfcfd"}}},
-{"at":25,"readout":"Step 1 of 4","line":18,"changed":{"20's circle":{"fill":"#2b65a6","stroke":"#2b65a6"},"20's text":{"fill":"#ffffff"},"30's line":{"opacity":0.05,"fill":"none","stroke":"#23225e","x1":142,"y1":115,"x2":73.5,"y2":115,"arrowhead":"#23225e","arrowheadOpacity":1}}},
+{"at":25,"readout":"Step 1 of 4","line":18,"changed":{"20's circle":{"fill":"#2b65a6","stroke":"#2b65a6"},"20's text":{"fill":"#ffffff"},"30's line":{"opacity":0.05,"fill":"#000000","stroke":"#23225e","x1":142,"y1":115,"x2":73.5,"y2":115,"stroke-width":3,"arrowhead":"#23225e","arrowheadOpacity":1}}},
 {"at":30,"readout":"Step 1 of 4","line":18,"changed":{"30's line":{"opacity":0.49}}},
 {"at":35,"readout":"Step 1 of 4","line":18,"changed":{"30's line":{"opacity":0.82}}},
 {"at":40,"readout":"Step 1 of 4","line":18,"changed":{"30's line":{"opacity":0.99}}},
@@ -23,21 +23,20 @@
 {"at":90,"readout":"Step 3 of 4","line":22,"changed":{}},
 {"at":95,"readout":"Step 3 of 4","line":22,"changed":{}},
 {"at":100,"readout":"Step 4 of 4","line":22,"changed":{"camera":{"x":276}}},
-{"at":100,"readout":"Step 4 of 4","line":22,"changed":{}},
 {"at":90,"readout":"Step 3 of 4","line":22,"changed":{}},
 {"at":80,"readout":"Step 3 of 4","line":22,"changed":{}},
 {"at":70,"readout":"Step 3 of 4","line":22,"changed":{"10's text":{"y":117.5},"30's line":{"x1":100.3,"y1":73.1,"x2":64.6,"y2":95.6},"30's circle":{"cx":119.4,"cy":58},"30's text":{"x":119.4,"y":60.5}}},
 {"at":60,"readout":"Step 3 of 4","line":20,"changed":{"10's text":{"y":116.7},"30's line":{"x1":142,"y1":115,"x2":73.5,"y2":115},"30's circle":{"cx":168,"cy":115},"30's text":{"x":168,"y":116.7}}},
-{"at":50,"readout":"Step 2 of 4","line":20,"changed":{"20's line":{"opacity":0.37,"fill":"none","stroke":"#23225e","x1":87.1,"y1":59.8,"x2":61.7,"y2":89.5,"arrowhead":"#23225e","arrowheadOpacity":0.37},"20's line 2":{"opacity":0.37,"fill":"none","stroke":"#23225e","x1":120.9,"y1":59.8,"x2":146.3,"y2":89.5,"arrowhead":"#23225e","arrowheadOpacity":0.37},"20's circle":{"opacity":0.37,"fill":"#2b65a6","stroke":"#2b65a6","cx":104,"cy":40,"r":25},"20's text":{"opacity":0.37,"fill":"#ffffff","stroke":"none","x":104,"y":41.7,"font-size":24}}},
+{"at":50,"readout":"Step 2 of 4","line":20,"changed":{"20's line":{"opacity":0.37,"fill":"#000000","stroke":"#23225e","x1":87.1,"y1":59.8,"x2":61.7,"y2":89.5,"stroke-width":3,"arrowhead":"#23225e","arrowheadOpacity":0.37},"20's line 2":{"opacity":0.37,"fill":"#000000","stroke":"#23225e","x1":120.9,"y1":59.8,"x2":146.3,"y2":89.5,"stroke-width":3,"arrowhead":"#23225e","arrowheadOpacity":0.37},"20's circle":{"opacity":0.37,"fill":"#2b65a6","stroke":"#2b65a6","cx":104,"cy":40,"r":25,"stroke-width":2},"20's text":{"opacity":0.37,"fill":"#ffffff","stroke":"none","x":104,"y":41.7,"font-size":24}}},
 {"at":40,"readout":"Step 1 of 4","line":18,"changed":{"20's line":{"opacity":1,"arrowheadOpacity":1},"20's line 2":{"opacity":1,"arrowheadOpacity":1},"20's circle":{"opacity":1},"20's text":{"opacity":1},"30's line":{"opacity":0.99}}},
 {"at":30,"readout":"Step 1 of 4","line":18,"changed":{"30's line":{"opacity":0.49}}},
 {"at":20,"readout":"Step 0 of 4","line":10,"changed":{"20's circle":{"fill":"#2e67a7","stroke":"#2b64a5"},"20's text":{"fill":"#fcfcfd"},"30's line":null}},
 {"at":10,"readout":"Step 0 of 4","line":10,"changed":{"20's circle":{"fill":"#7da1c8","stroke":"#284b8a"},"20's text":{"fill":"#aaaac1"}}},
 {"at":0,"readout":"Step 0 of 4","line":null,"changed":{"20's circle":{"fill":"#ffffff","stroke":"#23225e"},"20's text":{"fill":"#23225e"}}},
-{"at":100,"readout":"Step 4 of 4","line":22,"changed":{"20's line":null,"20's line 2":null,"20's circle":null,"20's text":null,"10's text":{"y":117.7},"30's circle":{"cx":104,"cy":40},"30's text":{"x":104,"y":42.7},"30's line":{"opacity":1,"fill":"none","stroke":"#23225e","x1":87.1,"y1":59.8,"x2":61.7,"y2":89.5,"arrowhead":"#23225e","arrowheadOpacity":1}}}
+{"at":100,"readout":"Step 4 of 4","line":22,"changed":{"20's line":null,"20's line 2":null,"20's circle":null,"20's text":null,"10's text":{"y":117.7},"30's circle":{"cx":104,"cy":40},"30's text":{"x":104,"y":42.7},"30's line":{"opacity":1,"fill":"#000000","stroke":"#23225e","x1":87.1,"y1":59.8,"x2":61.7,"y2":89.5,"stroke-width":3,"arrowhead":"#23225e","arrowheadOpacity":1}}}
 ]},
-{"steps":5,"samples":[
-{"at":0,"readout":"Step 0 of 5","line":null,"changed":{"10's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":40,"cy":115,"r":25},"10's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":40,"y":117.7,"font-size":24},"30's line":{"opacity":1,"fill":"none","stroke":"#23225e","x1":87.1,"y1":59.8,"x2":61.7,"y2":89.5,"arrowhead":"#23225e","arrowheadOpacity":1},"30's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":104,"cy":40,"r":25},"30's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":104,"y":42.7,"font-size":24},"camera":{"x":276,"y":295.6,"scale":1.25}}},
+{"steps":5,"narration":"Delete 10","samples":[
+{"at":0,"readout":"Step 0 of 5","line":null,"changed":{"10's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":40,"cy":115,"r":25,"stroke-width":2},"10's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":40,"y":117.7,"font-size":24},"30's line":{"opacity":1,"fill":"#000000","stroke":"#23225e","x1":87.1,"y1":59.8,"x2":61.7,"y2":89.5,"stroke-width":3,"arrowhead":"#23225e","arrowheadOpacity":1},"30's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":104,"cy":40,"r":25,"stroke-width":2},"30's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":104,"y":42.7,"font-size":24},"camera":{"x":276,"y":295.6,"scale":1.25}}},
 {"at":5,"readout":"Step 0 of 5","line":6,"changed":{"30's circle":{"stroke":"#263b79"},"30's text":{"fill":"#263b79"}}},
 {"at":10,"readout":"Step 0 of 5","line":6,"changed":{"30's circle":{"stroke":"#295494"},"30's text":{"fill":"#295494"}}},
 {"at":15,"readout":"Step 0 of 5","line":6,"changed":{"30's circle":{"stroke":"#2b63a4"},"30's text":{"fill":"#2b63a4"}}},
@@ -58,11 +57,10 @@
 {"at":90,"readout":"Step 4 of 5","line":22,"changed":{"30's circle":{"stroke":"#263d7b"},"30's text":{"fill":"#263d7b"}}},
 {"at":95,"readout":"Step 4 of 5","line":22,"changed":{"30's circle":{"stroke":"#242966"},"30's text":{"fill":"#242966"}}},
 {"at":100,"readout":"Step 5 of 5","line":22,"changed":{"30's circle":{"stroke":"#23225e"},"30's text":{"fill":"#23225e"},"camera":{"x":316,"y":342.5}}},
-{"at":100,"readout":"Step 5 of 5","line":22,"changed":{}},
 {"at":90,"readout":"Step 4 of 5","line":22,"changed":{"30's circle":{"stroke":"#263d7b"},"30's text":{"fill":"#263d7b"}}},
 {"at":80,"readout":"Step 4 of 5","line":22,"changed":{"30's circle":{"stroke":"#2b65a6","cx":42.1},"30's text":{"fill":"#2b65a6","x":42.1}}},
 {"at":70,"readout":"Step 4 of 5","line":22,"changed":{"30's circle":{"cx":94},"30's text":{"x":94}}},
-{"at":60,"readout":"Step 3 of 5","line":20,"changed":{"30's circle":{"cx":104},"30's text":{"x":104},"10's circle":{"opacity":0.38,"fill":"#2b65a6","stroke":"#2b65a6","cx":40,"cy":115,"r":25},"10's text":{"opacity":0.38,"fill":"#ffffff","stroke":"none","x":40,"y":117.7,"font-size":24},"30's line":{"opacity":0.38,"fill":"none","stroke":"#2b65a6","x1":87.1,"y1":59.8,"x2":61.7,"y2":89.5,"arrowhead":"#2b65a6","arrowheadOpacity":1}}},
+{"at":60,"readout":"Step 3 of 5","line":20,"changed":{"30's circle":{"cx":104},"30's text":{"x":104},"10's circle":{"opacity":0.38,"fill":"#2b65a6","stroke":"#2b65a6","cx":40,"cy":115,"r":25,"stroke-width":2},"10's text":{"opacity":0.38,"fill":"#ffffff","stroke":"none","x":40,"y":117.7,"font-size":24},"30's line":{"opacity":0.38,"fill":"#000000","stroke":"#2b65a6","x1":87.1,"y1":59.8,"x2":61.7,"y2":89.5,"stroke-width":3,"arrowhead":"#2b65a6","arrowheadOpacity":1}}},
 {"at":50,"readout":"Step 2 of 5","line":10,"changed":{"10's circle":{"opacity":1,"fill":"#356daa","stroke":"#2b62a2"},"10's text":{"opacity":1,"fill":"#f4f4f7"},"30's line":{"opacity":1}}},
 {"at":40,"readout":"Step 2 of 5","line":10,"changed":{"10's circle":{"fill":"#bacde2","stroke":"#263875"},"10's text":{"fill":"#6a6a92"}}},
 {"at":30,"readout":"Step 1 of 5","line":7,"changed":{"10's circle":{"fill":"#ffffff","stroke":"#23225e"},"10's text":{"fill":"#23225e"},"30's line":{"stroke":"#2a5c9d","arrowhead":"#2a5c9d"}}},
@@ -71,8 +69,8 @@
 {"at":0,"readout":"Step 0 of 5","line":null,"changed":{"30's circle":{"stroke":"#23225e"},"30's text":{"fill":"#23225e"}}},
 {"at":100,"readout":"Step 5 of 5","line":22,"changed":{"10's circle":null,"10's text":null,"30's line":null,"30's circle":{"cx":40},"30's text":{"x":40}}}
 ]},
-{"steps":3,"samples":[
-{"at":0,"readout":"Step 0 of 3","line":null,"changed":{"30's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":40,"cy":40,"r":25},"30's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":40,"y":42.7,"font-size":24},"camera":{"x":316,"y":342.5,"scale":1.25}}},
+{"steps":3,"narration":"Delete 30","samples":[
+{"at":0,"readout":"Step 0 of 3","line":null,"changed":{"30's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":40,"cy":40,"r":25,"stroke-width":2},"30's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":40,"y":42.7,"font-size":24},"camera":{"x":316,"y":342.5,"scale":1.25}}},
 {"at":5,"readout":"Step 0 of 3","line":10,"changed":{"30's circle":{"fill":"#eff3f8","stroke":"#242763"},"30's text":{"fill":"#33336a"}}},
 {"at":10,"readout":"Step 0 of 3","line":10,"changed":{"30's circle":{"fill":"#cfdceb","stroke":"#25316e"},"30's text":{"fill":"#555482"}}},
 {"at":15,"readout":"Step 0 of 3","line":10,"changed":{"30's circle":{"fill":"#b0c6de","stroke":"#263b79"},"30's text":{"fill":"#75749a"}}},
@@ -93,8 +91,7 @@
 {"at":90,"readout":"Step 1 of 3","line":20,"changed":{"30's circle":{"opacity":0.04},"30's text":{"opacity":0.04}}},
 {"at":95,"readout":"Step 1 of 3","line":20,"changed":{"30's circle":null,"30's text":null}},
 {"at":100,"readout":"Step 3 of 3","line":22,"changed":{"camera":{"x":0,"y":0,"scale":1}}},
-{"at":100,"readout":"Step 3 of 3","line":22,"changed":{}},
-{"at":90,"readout":"Step 1 of 3","line":20,"changed":{"camera":{"x":316,"y":342.5,"scale":1.25},"30's circle":{"opacity":0.04,"fill":"#2b65a6","stroke":"#2b65a6","cx":40,"cy":40,"r":25},"30's text":{"opacity":0.04,"fill":"#ffffff","stroke":"none","x":40,"y":42.7,"font-size":24}}},
+{"at":90,"readout":"Step 1 of 3","line":20,"changed":{"camera":{"x":316,"y":342.5,"scale":1.25},"30's circle":{"opacity":0.04,"fill":"#2b65a6","stroke":"#2b65a6","cx":40,"cy":40,"r":25,"stroke-width":2},"30's text":{"opacity":0.04,"fill":"#ffffff","stroke":"none","x":40,"y":42.7,"font-size":24}}},
 {"at":80,"readout":"Step 1 of 3","line":20,"changed":{"30's circle":{"opacity":0.21},"30's text":{"opacity":0.21}}},
 {"at":70,"readout":"Step 1 of 3","line":20,"changed":{"30's circle":{"opacity":0.5},"30's text":{"opacity":0.5}}},
 {"at":60,"readout":"Step 1 of 3","line":20,"changed":{"30's circle":{"opacity":0.86},"30's text":{"opacity":0.86}}},
@@ -106,11 +103,15 @@
 {"at":0,"readout":"Step 0 of 3","line":null,"changed":{"30's circle":{"fill":"#ffffff","stroke":"#23225e"},"30's text":{"fill":"#23225e"}}},
 {"at":100,"readout":"Step 3 of 3","line":22,"changed":{"30's circle":null,"30's text":null,"camera":{"x":0,"y":0,"scale":1}}}
 ]},
-{"steps":0,"samples":[]},
-{"steps":0,"samples":[]},
-{"steps":2,"samples":[
+{"steps":0,"narration":"In-order","samples":[
+{"at":0,"readout":"No steps yet","line":null,"changed":{"camera":{"x":0,"y":0,"scale":1}}}
+]},
+{"steps":0,"narration":"Rotate left 30","samples":[
+{"at":0,"readout":"No steps yet","line":null,"changed":{"camera":{"x":0,"y":0,"scale":1}}}
+]},
+{"steps":2,"narration":"Insert 7","samples":[
 {"at":0,"readout":"Step 0 of 2","line":null,"changed":{"camera":{"x":316,"y":342.5,"scale":1.25}}},
-{"at":5,"readout":"Step 0 of 2","line":3,"changed":{"7's circle":{"opacity":0.09,"fill":"#ecf1f7","stroke":"#242864","cx":40,"cy":40,"r":25},"7's text":{"opacity":0.09,"fill":"#36366c","stroke":"none","x":40,"y":42.7,"font-size":24}}},
+{"at":5,"readout":"Step 0 of 2","line":3,"changed":{"7's circle":{"opacity":0.09,"fill":"#ecf1f7","stroke":"#242864","cx":40,"cy":40,"r":25,"stroke-width":2},"7's text":{"opacity":0.09,"fill":"#36366c","stroke":"none","x":40,"y":42.7,"font-size":24}}},
 {"at":10,"readout":"Step 0 of 2","line":3,"changed":{"7's circle":{"opacity":0.27,"fill":"#c5d5e7","stroke":"#253472"},"7's text":{"opacity":0.27,"fill":"#5f5e8a"}}},
 {"at":15,"readout":"Step 0 of 2","line":3,"changed":{"7's circle":{"opacity":0.45,"fill":"#a1bad7","stroke":"#27407e"},"7's text":{"opacity":0.45,"fill":"#8584a6"}}},
 {"at":20,"readout":"Step 0 of 2","line":3,"changed":{"7's circle":{"opacity":0.6,"fill":"#7fa2c9","stroke":"#284a89"},"7's text":{"opacity":0.6,"fill":"#a8a7bf"}}},
@@ -130,7 +131,6 @@
 {"at":90,"readout":"Step 1 of 2","line":3,"changed":{"7's circle":{"fill":"#f6f8fb","stroke":"#232561"},"7's text":{"fill":"#2d2c65"}}},
 {"at":95,"readout":"Step 1 of 2","line":3,"changed":{"7's circle":{"fill":"#fdfdfe","stroke":"#23235f"},"7's text":{"fill":"#252460"}}},
 {"at":100,"readout":"Step 2 of 2","line":3,"changed":{"7's circle":{"fill":"#ffffff","stroke":"#23225e"},"7's text":{"fill":"#23225e"}}},
-{"at":100,"readout":"Step 2 of 2","line":3,"changed":{}},
 {"at":90,"readout":"Step 1 of 2","line":3,"changed":{"7's circle":{"fill":"#f6f8fb","stroke":"#232561"},"7's text":{"fill":"#2d2c65"}}},
 {"at":80,"readout":"Step 1 of 2","line":3,"changed":{"7's circle":{"fill":"#dae4f0","stroke":"#242e6a"},"7's text":{"fill":"#49487a"}}},
 {"at":70,"readout":"Step 1 of 2","line":3,"changed":{"7's circle":{"fill":"#b0c5de","stroke":"#263b79"},"7's text":{"fill":"#75759a"}}},
@@ -141,21 +141,21 @@
 {"at":20,"readout":"Step 0 of 2","line":3,"changed":{"7's circle":{"opacity":0.6,"fill":"#7fa2c9","stroke":"#284a89"},"7's text":{"opacity":0.6,"fill":"#a8a7bf"}}},
 {"at":10,"readout":"Step 0 of 2","line":3,"changed":{"7's circle":{"opacity":0.27,"fill":"#c5d5e7","stroke":"#253472"},"7's text":{"opacity":0.27,"fill":"#5f5e8a"}}},
 {"at":0,"readout":"Step 0 of 2","line":null,"changed":{"7's circle":null,"7's text":null}},
-{"at":100,"readout":"Step 2 of 2","line":3,"changed":{"7's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":40,"cy":40,"r":25},"7's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":40,"y":42.7,"font-size":24}}}
+{"at":100,"readout":"Step 2 of 2","line":3,"changed":{"7's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":40,"cy":40,"r":25,"stroke-width":2},"7's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":40,"y":42.7,"font-size":24}}}
 ]},
-{"steps":4,"samples":[
-{"at":0,"readout":"Step 0 of 4","line":null,"changed":{"7's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":40,"cy":40,"r":25},"7's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":40,"y":42.7,"font-size":24},"camera":{"x":316,"y":342.5,"scale":1.25}}},
+{"steps":4,"narration":"Insert 4","samples":[
+{"at":0,"readout":"Step 0 of 4","line":null,"changed":{"7's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":40,"cy":40,"r":25,"stroke-width":2},"7's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":40,"y":42.7,"font-size":24},"camera":{"x":316,"y":342.5,"scale":1.25}}},
 {"at":5,"readout":"Step 0 of 4","line":5,"changed":{"7's circle":{"stroke":"#25326f"},"7's text":{"fill":"#25326f"}}},
 {"at":10,"readout":"Step 0 of 4","line":5,"changed":{"7's circle":{"stroke":"#274584"},"7's text":{"fill":"#274584"}}},
 {"at":15,"readout":"Step 0 of 4","line":5,"changed":{"7's circle":{"stroke":"#295595"},"7's text":{"fill":"#295595"}}},
 {"at":20,"readout":"Step 0 of 4","line":5,"changed":{"7's circle":{"stroke":"#2a60a1"},"7's text":{"fill":"#2a60a1"}}},
 {"at":25,"readout":"Step 0 of 4","line":5,"changed":{"7's circle":{"stroke":"#2b65a6"},"7's text":{"fill":"#2b65a6"}}},
-{"at":30,"readout":"Step 1 of 4","line":6,"changed":{"7's line":{"opacity":0.16,"fill":"none","stroke":"#242c69","x1":29.8,"y1":63.9,"x2":21.1,"y2":84.2,"arrowhead":"#242c69","arrowheadOpacity":1}}},
+{"at":30,"readout":"Step 1 of 4","line":6,"changed":{"7's line":{"opacity":0.16,"fill":"#000000","stroke":"#242c69","x1":29.8,"y1":63.9,"x2":21.1,"y2":84.2,"stroke-width":3,"arrowhead":"#242c69","arrowheadOpacity":1}}},
 {"at":35,"readout":"Step 1 of 4","line":6,"changed":{"7's line":{"opacity":0.45,"stroke":"#27407f","arrowhead":"#27407f"}}},
 {"at":40,"readout":"Step 1 of 4","line":6,"changed":{"7's line":{"opacity":0.71,"stroke":"#295191","arrowhead":"#295191"}}},
 {"at":45,"readout":"Step 1 of 4","line":6,"changed":{"7's line":{"opacity":0.89,"stroke":"#2a5e9e","arrowhead":"#2a5e9e"}}},
 {"at":50,"readout":"Step 1 of 4","line":6,"changed":{"7's line":{"opacity":0.99,"stroke":"#2b64a5","arrowhead":"#2b64a5"}}},
-{"at":55,"readout":"Step 2 of 4","line":3,"changed":{"7's line":{"opacity":1,"stroke":"#2b65a6","x1":35.4,"y1":63.5,"x2":25.1,"y2":84.7,"arrowhead":"#2b65a6"},"7's circle":{"cx":46.3},"7's text":{"x":46.3},"4's circle":{"opacity":0.1,"fill":"#eaf0f6","stroke":"#242965","cx":40,"cy":115,"r":25},"4's text":{"opacity":0.1,"fill":"#39386e","stroke":"none","x":40,"y":117.7,"font-size":24}}},
+{"at":55,"readout":"Step 2 of 4","line":3,"changed":{"7's line":{"opacity":1,"stroke":"#2b65a6","x1":35.4,"y1":63.5,"x2":25.1,"y2":84.7,"arrowhead":"#2b65a6"},"7's circle":{"cx":46.3},"7's text":{"x":46.3},"4's circle":{"opacity":0.1,"fill":"#eaf0f6","stroke":"#242965","cx":40,"cy":115,"r":25,"stroke-width":2},"4's text":{"opacity":0.1,"fill":"#39386e","stroke":"none","x":40,"y":117.7,"font-size":24}}},
 {"at":60,"readout":"Step 2 of 4","line":3,"changed":{"7's line":{"x1":56.8,"y1":62,"x2":40.3,"y2":86.7},"7's circle":{"cx":70.2},"7's text":{"x":70.2},"4's circle":{"opacity":0.47,"fill":"#9bb6d5","stroke":"#274280"},"4's text":{"opacity":0.47,"fill":"#8b8aaa"}}},
 {"at":65,"readout":"Step 2 of 4","line":3,"changed":{"7's line":{"x1":74.1,"y1":60.7,"x2":52.5,"y2":88.3},"7's circle":{"cx":89.5},"7's text":{"x":89.5},"4's circle":{"opacity":0.77,"fill":"#5b88ba","stroke":"#295696"},"4's text":{"opacity":0.77,"fill":"#cdcdda"}}},
 {"at":70,"readout":"Step 2 of 4","line":3,"changed":{"7's line":{"x1":84.7,"y1":60,"x2":60,"y2":89.3},"7's circle":{"cx":101.2},"7's text":{"x":101.2},"4's circle":{"opacity":0.96,"fill":"#346caa","stroke":"#2b62a3"},"4's text":{"opacity":0.96,"fill":"#f6f5f8"}}},
@@ -165,7 +165,6 @@
 {"at":90,"readout":"Step 3 of 4","line":9,"changed":{"7's line":{"stroke":"#252f6c","arrowhead":"#252f6c"},"7's circle":{"stroke":"#252f6c"},"7's text":{"fill":"#252f6c"},"4's circle":{"fill":"#d7e2ee","stroke":"#252f6c"},"4's text":{"fill":"#4d4c7d"}}},
 {"at":95,"readout":"Step 3 of 4","line":9,"changed":{"7's line":{"stroke":"#232562","arrowhead":"#232562"},"7's circle":{"stroke":"#232562"},"7's text":{"fill":"#232562"},"4's circle":{"fill":"#f5f7fb","stroke":"#232562"},"4's text":{"fill":"#2e2d66"}}},
 {"at":100,"readout":"Step 4 of 4","line":9,"changed":{"7's line":{"stroke":"#23225e","arrowhead":"#23225e"},"7's circle":{"stroke":"#23225e"},"7's text":{"fill":"#23225e"},"4's circle":{"fill":"#ffffff","stroke":"#23225e"},"4's text":{"fill":"#23225e"},"camera":{"x":276,"y":295.6}}},
-{"at":100,"readout":"Step 4 of 4","line":9,"changed":{}},
 {"at":90,"readout":"Step 3 of 4","line":9,"changed":{"7's line":{"stroke":"#252f6c","arrowhead":"#252f6c"},"7's circle":{"stroke":"#252f6c"},"7's text":{"fill":"#252f6c"},"4's circle":{"fill":"#d7e2ee","stroke":"#252f6c"},"4's text":{"fill":"#4d4c7d"}}},
 {"at":80,"readout":"Step 3 of 4","line":9,"changed":{"7's line":{"stroke":"#295090","arrowhead":"#295090"},"7's circle":{"stroke":"#295090"},"7's text":{"fill":"#295090"},"4's circle":{"fill":"#6d95c2","stroke":"#295090"},"4's text":{"fill":"#bbbbcd"}}},
 {"at":70,"readout":"Step 2 of 4","line":3,"changed":{"7's line":{"stroke":"#2b65a6","x1":84.7,"y1":60,"x2":60,"y2":89.3,"arrowhead":"#2b65a6"},"7's circle":{"stroke":"#2b65a6","cx":101.2},"7's text":{"fill":"#2b65a6","x":101.2},"4's circle":{"opacity":0.96,"fill":"#346caa","stroke":"#2b62a3"},"4's text":{"opacity":0.96,"fill":"#f6f5f8"}}},
@@ -176,10 +175,10 @@
 {"at":20,"readout":"Step 0 of 4","line":5,"changed":{"7's line":null,"7's circle":{"stroke":"#2a60a1"},"7's text":{"fill":"#2a60a1"}}},
 {"at":10,"readout":"Step 0 of 4","line":5,"changed":{"7's circle":{"stroke":"#274584"},"7's text":{"fill":"#274584"}}},
 {"at":0,"readout":"Step 0 of 4","line":null,"changed":{"7's circle":{"stroke":"#23225e"},"7's text":{"fill":"#23225e"}}},
-{"at":100,"readout":"Step 4 of 4","line":9,"changed":{"7's circle":{"cx":104},"7's text":{"x":104},"7's line":{"opacity":1,"fill":"none","stroke":"#23225e","x1":87.1,"y1":59.8,"x2":61.7,"y2":89.5,"arrowhead":"#23225e","arrowheadOpacity":1},"4's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":40,"cy":115,"r":25},"4's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":40,"y":117.7,"font-size":24}}}
+{"at":100,"readout":"Step 4 of 4","line":9,"changed":{"7's circle":{"cx":104},"7's text":{"x":104},"7's line":{"opacity":1,"fill":"#000000","stroke":"#23225e","x1":87.1,"y1":59.8,"x2":61.7,"y2":89.5,"stroke-width":3,"arrowhead":"#23225e","arrowheadOpacity":1},"4's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":40,"cy":115,"r":25,"stroke-width":2},"4's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":40,"y":117.7,"font-size":24}}}
 ]},
-{"steps":5,"samples":[
-{"at":0,"readout":"Step 0 of 5","line":null,"changed":{"7's line":{"opacity":1,"fill":"none","stroke":"#23225e","x1":87.1,"y1":59.8,"x2":61.7,"y2":89.5,"arrowhead":"#23225e","arrowheadOpacity":1},"7's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":104,"cy":40,"r":25},"7's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":104,"y":42.7,"font-size":24},"4's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":40,"cy":115,"r":25},"4's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":40,"y":117.7,"font-size":24},"camera":{"x":276,"y":295.6,"scale":1.25}}},
+{"steps":5,"narration":"Rotate right 7","samples":[
+{"at":0,"readout":"Step 0 of 5","line":null,"changed":{"7's line":{"opacity":1,"fill":"#000000","stroke":"#23225e","x1":87.1,"y1":59.8,"x2":61.7,"y2":89.5,"stroke-width":3,"arrowhead":"#23225e","arrowheadOpacity":1},"7's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":104,"cy":40,"r":25,"stroke-width":2},"7's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":104,"y":42.7,"font-size":24},"4's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":40,"cy":115,"r":25,"stroke-width":2},"4's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":40,"y":117.7,"font-size":24},"camera":{"x":276,"y":295.6,"scale":1.25}}},
 {"at":5,"readout":"Step 0 of 5","line":2,"changed":{"7's circle":{"fill":"#bfd1e4","stroke":"#253674"},"7's text":{"fill":"#65658f"}}},
 {"at":10,"readout":"Step 0 of 5","line":2,"changed":{"7's circle":{"fill":"#789dc6","stroke":"#284d8c"},"7's text":{"fill":"#afafc5"}}},
 {"at":15,"readout":"Step 0 of 5","line":2,"changed":{"7's circle":{"fill":"#4477b1","stroke":"#2a5d9d"},"7's text":{"fill":"#e5e5ec"}}},
@@ -192,7 +191,7 @@
 {"at":50,"readout":"Step 2 of 5","line":4,"changed":{"7's line":{"opacity":0.44}}},
 {"at":55,"readout":"Step 2 of 5","line":4,"changed":{"7's line":{"opacity":0.12}}},
 {"at":60,"readout":"Step 2 of 5","line":4,"changed":{"7's line":null}},
-{"at":65,"readout":"Step 3 of 5","line":5,"changed":{"4's line 2":{"opacity":0.26,"fill":"none","stroke":"#23225e","x1":56.9,"y1":95.2,"x2":82.3,"y2":65.5,"arrowhead":"#23225e","arrowheadOpacity":1}}},
+{"at":65,"readout":"Step 3 of 5","line":5,"changed":{"4's line 2":{"opacity":0.26,"fill":"#000000","stroke":"#23225e","x1":56.9,"y1":95.2,"x2":82.3,"y2":65.5,"stroke-width":3,"arrowhead":"#23225e","arrowheadOpacity":1}}},
 {"at":70,"readout":"Step 3 of 5","line":5,"changed":{"4's line 2":{"opacity":0.68}}},
 {"at":75,"readout":"Step 3 of 5","line":5,"changed":{"4's line 2":{"opacity":0.94}}},
 {"at":80,"readout":"Step 4 of 5","line":6,"changed":{"7's circle":{"fill":"#326aa9","stroke":"#2b63a4","cy":42.9},"7's text":{"fill":"#f8f8fa","y":45.6},"4's line 2":{"opacity":1,"y1":93.9,"y2":66.4},"4's circle":{"fill":"#326aa9","stroke":"#2b63a4","cy":112.1},"4's text":{"fill":"#f8f8fa","y":114.8}}},
@@ -200,17 +199,16 @@
 {"at":90,"readout":"Step 4 of 5","line":6,"changed":{"7's circle":{"fill":"#c3d4e6","stroke":"#253572","cy":103.2},"7's text":{"fill":"#61608b","y":105.9},"4's line 2":{"y1":65.4,"y2":85.7},"4's circle":{"fill":"#c3d4e6","stroke":"#253572","cy":51.8},"4's text":{"fill":"#61608b","y":54.6}}},
 {"at":95,"readout":"Step 4 of 5","line":6,"changed":{"7's circle":{"fill":"#eff4f8","stroke":"#242763","cy":114.7},"7's text":{"fill":"#33326a","y":117.4},"4's line 2":{"y1":59.9,"y2":89.4},"4's circle":{"fill":"#eff4f8","stroke":"#242763","cy":40.3},"4's text":{"fill":"#33326a","y":43}}},
 {"at":100,"readout":"Step 5 of 5","line":6,"changed":{"7's circle":{"fill":"#ffffff","stroke":"#23225e","cy":115},"7's text":{"fill":"#23225e","y":117.7},"4's line 2":{"y1":59.8,"y2":89.5},"4's circle":{"fill":"#ffffff","stroke":"#23225e","cy":40},"4's text":{"fill":"#23225e","y":42.7}}},
-{"at":100,"readout":"Step 5 of 5","line":6,"changed":{}},
 {"at":90,"readout":"Step 4 of 5","line":6,"changed":{"7's circle":{"fill":"#c3d4e6","stroke":"#253572","cy":103.2},"7's text":{"fill":"#61608b","y":105.9},"4's line 2":{"y1":65.4,"y2":85.7},"4's circle":{"fill":"#c3d4e6","stroke":"#253572","cy":51.8},"4's text":{"fill":"#61608b","y":54.6}}},
 {"at":80,"readout":"Step 4 of 5","line":6,"changed":{"7's circle":{"fill":"#326aa9","stroke":"#2b63a4","cy":42.9},"7's text":{"fill":"#f8f8fa","y":45.6},"4's line 2":{"y1":93.9,"y2":66.4},"4's circle":{"fill":"#326aa9","stroke":"#2b63a4","cy":112.1},"4's text":{"fill":"#f8f8fa","y":114.8}}},
 {"at":70,"readout":"Step 3 of 5","line":5,"changed":{"7's circle":{"fill":"#2b65a6","stroke":"#2b65a6","cy":40},"7's text":{"fill":"#ffffff","y":42.7},"4's line 2":{"opacity":0.68,"y1":95.2,"y2":65.5},"4's circle":{"fill":"#2b65a6","stroke":"#2b65a6","cy":115},"4's text":{"fill":"#ffffff","y":117.7}}},
 {"at":60,"readout":"Step 2 of 5","line":4,"changed":{"4's line 2":null}},
-{"at":50,"readout":"Step 2 of 5","line":4,"changed":{"7's line":{"opacity":0.44,"fill":"none","stroke":"#23225e","x1":87.1,"y1":59.8,"x2":61.7,"y2":89.5,"arrowhead":"#23225e","arrowheadOpacity":1}}},
+{"at":50,"readout":"Step 2 of 5","line":4,"changed":{"7's line":{"opacity":0.44,"fill":"#000000","stroke":"#23225e","x1":87.1,"y1":59.8,"x2":61.7,"y2":89.5,"stroke-width":3,"arrowhead":"#23225e","arrowheadOpacity":1}}},
 {"at":40,"readout":"Step 1 of 5","line":3,"changed":{"7's line":{"opacity":1},"4's circle":{"fill":"#3069a8","stroke":"#2b63a4"},"4's text":{"fill":"#fafafb"}}},
 {"at":30,"readout":"Step 1 of 5","line":3,"changed":{"4's circle":{"fill":"#8aaace","stroke":"#274786"},"4's text":{"fill":"#9c9cb7"}}},
 {"at":20,"readout":"Step 0 of 5","line":2,"changed":{"7's circle":{"fill":"#2c66a7"},"7's text":{"fill":"#fefefe"},"4's circle":{"fill":"#ffffff","stroke":"#23225e"},"4's text":{"fill":"#23225e"}}},
 {"at":10,"readout":"Step 0 of 5","line":2,"changed":{"7's circle":{"fill":"#789dc6","stroke":"#284d8c"},"7's text":{"fill":"#afafc5"}}},
 {"at":0,"readout":"Step 0 of 5","line":null,"changed":{"7's circle":{"fill":"#ffffff","stroke":"#23225e"},"7's text":{"fill":"#23225e"}}},
-{"at":100,"readout":"Step 5 of 5","line":6,"changed":{"7's line":null,"7's circle":{"cy":115},"7's text":{"y":117.7},"4's circle":{"cy":40},"4's text":{"y":42.7},"4's line 2":{"opacity":1,"fill":"none","stroke":"#23225e","x1":56.9,"y1":59.8,"x2":82.3,"y2":89.5,"arrowhead":"#23225e","arrowheadOpacity":1}}}
+{"at":100,"readout":"Step 5 of 5","line":6,"changed":{"7's line":null,"7's circle":{"cy":115},"7's text":{"y":117.7},"4's circle":{"cy":40},"4's text":{"y":42.7},"4's line 2":{"opacity":1,"fill":"#000000","stroke":"#23225e","x1":56.9,"y1":59.8,"x2":82.3,"y2":89.5,"stroke-width":3,"arrowhead":"#23225e","arrowheadOpacity":1}}}
 ]}
 ]}

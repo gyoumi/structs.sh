@@ -1870,16 +1870,18 @@ The new test notices all five, and four more that weren't run against the browse
 instead of appearing in place, a tree that closes up a phase late, a list's node that fades once where it faded
 twice, and a list pointer that moves slower.
 
-**What is recorded.** `visualiser-motion.spec.ts` opens a case, presses Run, and takes over with the progress slider
-before anything has moved. It reads the page at about four places to a step, forwards and then back, and compares
+**What is recorded.** `visualiser-motion.spec.ts` opens a case, presses Run at the slowest speed, and takes over with the progress slider
+during the first step. It reads the page at about four places to a step, forwards and then back, and compares
 each with `e2e/fixtures/visualiser-motion/<topic>/<case>.json`: the readout, the code line marked, every visible
-shape's place, colours and opacity, and the stage's pan and zoom.
+shape's place, outline, colours and opacity, and the stage's pan and zoom. It compares the narration at the end of
+each operation too, and what an operation that plays nothing leaves on the page.
 
 - **Cases:** the pages' 90 runs in `visualiser-cases.ts`, 8 sessions of 3 to 9 operations on one page, each in both
-  themes, since an operation starts from whatever the last one left behind, and 6 runs on a phone, where a new node
-  needs the stage to zoom out first.
-- **Tolerances:** labels and the stage may be 1 px off, since they are placed by measuring text. Everything else may be
-  off by its rounding, and a colour by 3 in 255.
+  themes, since an operation starts from whatever the last one left behind, and 6 runs on a phone: 5 that add a node,
+  which needs the stage to zoom out first, and a delete on a long list.
+- **Tolerances:** labels and the stage may be 1 px off, since they are placed by measuring text. A label may be 2.5 px
+  off in height: one drawn as the page opens may be measured before its font has loaded, and keeps that place until it
+  moves. Everything else may be off by its rounding, and a colour by 3 in 255.
 - **Not noticed:** a run that is slower by the same factor throughout, since the slider is a share of the run. And
   anything only another program would show, such as pointing `head` away and back: `linked_list.c` never does, so
   `LinkedListStepAnimationProducer`'s own tests on `odd_lists.c` and `two_lists.c` cover those, and stay.

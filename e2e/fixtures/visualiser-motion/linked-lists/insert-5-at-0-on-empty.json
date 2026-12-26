@@ -1,16 +1,16 @@
-{"about":{"client":"The production build of client/ as it is at 4e027976 (last changed in 2a123b6c (\"refactor(debugger): tidy up after the list drawing review (#242)\")), served by vite preview.","recorded":"2026-12-26","method":"e2e/record/visualiser-motion.spec.ts (pnpm run e2e:record-visualiser) opened the case at Speed 0.25x and ran its operations one after another. As soon as each had started, it moved the progress slider from 0 to 100, back to 0 and to the end, and read at each place the readout, the code line marked and every visible shape (e2e/support/motion-view.ts). Two takes were the same; this is the first. A sample holds what changed since the one before."},
+{"about":{"client":"The production build of client/ as it is at a49b6405 (last changed in 2a123b6c (\"refactor(debugger): tidy up after the list drawing review (#242)\")), served by vite preview.","recorded":"2026-12-26","method":"e2e/record/visualiser-motion.spec.ts (pnpm run e2e:record-visualiser) opened the case at Speed 0.25x and ran its operations one after another. As soon as each had started, it moved the progress slider from 0 to 100, back to 0 and to the end, and read at each place the readout, the code line marked and every visible shape (e2e/support/motion-view.ts). Two takes were the same; this is the first. A sample holds what changed since the one before."},
 "case":{"topic":"linked-lists","name":"insert-5-at-0-on-empty","theme":"light","screen":"desktop","data":[],"operations":[{"command":"insert","args":[5,0]}]},
 "runs":[
-{"steps":3,"samples":[
-{"at":0,"readout":"Step 0 of 3","line":null,"changed":{"head's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":26,"y":150,"font-size":16},"camera":{"x":333.5,"y":174.4,"scale":1.25}}},
-{"at":5,"readout":"Step 0 of 3","line":2,"changed":{"5's circle":{"opacity":0.15,"fill":"#ffffff","stroke":"#242c69","cx":128,"cy":150,"r":25},"5's text":{"opacity":0.15,"fill":"#242c69","stroke":"none","x":128,"y":152.5,"font-size":24}}},
+{"steps":3,"narration":"Insert 5 at index 0","samples":[
+{"at":0,"readout":"Step 0 of 3","line":null,"changed":{"head's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":26,"y":150,"font-size":16,"stroke-width":0},"camera":{"x":333.5,"y":174.4,"scale":1.25}}},
+{"at":5,"readout":"Step 0 of 3","line":2,"changed":{"5's circle":{"opacity":0.15,"fill":"#ffffff","stroke":"#242c69","cx":128,"cy":150,"r":25,"stroke-width":2},"5's text":{"opacity":0.15,"fill":"#242c69","stroke":"none","x":128,"y":152.5,"font-size":24,"stroke-width":0}}},
 {"at":10,"readout":"Step 0 of 3","line":2,"changed":{"5's circle":{"opacity":0.39,"stroke":"#263c7a"},"5's text":{"opacity":0.39,"fill":"#263c7a"}}},
 {"at":15,"readout":"Step 0 of 3","line":2,"changed":{"5's circle":{"opacity":0.61,"stroke":"#284b8a"},"5's text":{"opacity":0.61,"fill":"#284b8a"}}},
 {"at":20,"readout":"Step 0 of 3","line":2,"changed":{"5's circle":{"opacity":0.79,"stroke":"#295797"},"5's text":{"opacity":0.79,"fill":"#295797"}}},
 {"at":25,"readout":"Step 0 of 3","line":2,"changed":{"5's circle":{"opacity":0.91,"stroke":"#2a5fa0"},"5's text":{"opacity":0.91,"fill":"#2a5fa0"}}},
 {"at":30,"readout":"Step 0 of 3","line":2,"changed":{"5's circle":{"opacity":0.99,"stroke":"#2b64a5"},"5's text":{"opacity":0.99,"fill":"#2b64a5"}}},
 {"at":35,"readout":"Step 1 of 3","line":2,"changed":{"5's circle":{"opacity":1,"stroke":"#2b65a6"},"5's text":{"opacity":1,"fill":"#2b65a6"}}},
-{"at":40,"readout":"Step 1 of 3","line":8,"changed":{"head's path":{"opacity":0.23,"fill":"none","stroke":"#23225e","d0":52,"d1":150,"d2":73.3,"d3":150,"d4":94.5,"d5":150,"arrowhead":"#23225e","arrowheadOpacity":1}}},
+{"at":40,"readout":"Step 1 of 3","line":8,"changed":{"head's path":{"opacity":0.23,"fill":"none","stroke":"#23225e","stroke-width":2,"d":"M Q","d0":52,"d1":150,"d2":73.3,"d3":150,"d4":94.5,"d5":150,"arrowhead":"#23225e","arrowheadOpacity":1}}},
 {"at":45,"readout":"Step 1 of 3","line":8,"changed":{"head's path":{"opacity":0.47}}},
 {"at":50,"readout":"Step 1 of 3","line":8,"changed":{"head's path":{"opacity":0.67}}},
 {"at":55,"readout":"Step 1 of 3","line":8,"changed":{"head's path":{"opacity":0.83}}},
@@ -23,7 +23,6 @@
 {"at":90,"readout":"Step 2 of 3","line":9,"changed":{"5's circle":{"stroke":"#242a67"},"5's text":{"fill":"#242a67"}}},
 {"at":95,"readout":"Step 2 of 3","line":9,"changed":{"5's circle":{"stroke":"#232460"},"5's text":{"fill":"#232460"}}},
 {"at":100,"readout":"Step 3 of 3","line":9,"changed":{"5's circle":{"stroke":"#23225e"},"5's text":{"fill":"#23225e"},"camera":{"x":265.2}}},
-{"at":100,"readout":"Step 3 of 3","line":9,"changed":{}},
 {"at":90,"readout":"Step 2 of 3","line":9,"changed":{"5's circle":{"stroke":"#242a67"},"5's text":{"fill":"#242a67"}}},
 {"at":80,"readout":"Step 2 of 3","line":9,"changed":{"5's circle":{"stroke":"#27417f"},"5's text":{"fill":"#27417f"}}},
 {"at":70,"readout":"Step 2 of 3","line":9,"changed":{"5's circle":{"stroke":"#2a60a1"},"5's text":{"fill":"#2a60a1"}}},
@@ -34,6 +33,6 @@
 {"at":20,"readout":"Step 0 of 3","line":2,"changed":{"5's circle":{"opacity":0.79,"stroke":"#295797"},"5's text":{"opacity":0.79,"fill":"#295797"}}},
 {"at":10,"readout":"Step 0 of 3","line":2,"changed":{"5's circle":{"opacity":0.39,"stroke":"#263c7a"},"5's text":{"opacity":0.39,"fill":"#263c7a"}}},
 {"at":0,"readout":"Step 0 of 3","line":null,"changed":{"5's circle":null,"5's text":null}},
-{"at":100,"readout":"Step 3 of 3","line":9,"changed":{"head's path":{"opacity":1,"fill":"none","stroke":"#23225e","d0":52,"d1":150,"d2":73.3,"d3":150,"d4":94.5,"d5":150,"arrowhead":"#23225e","arrowheadOpacity":1},"5's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":128,"cy":150,"r":25},"5's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":128,"y":152.5,"font-size":24}}}
+{"at":100,"readout":"Step 3 of 3","line":9,"changed":{"head's path":{"opacity":1,"fill":"none","stroke":"#23225e","stroke-width":2,"d":"M Q","d0":52,"d1":150,"d2":73.3,"d3":150,"d4":94.5,"d5":150,"arrowhead":"#23225e","arrowheadOpacity":1},"5's circle":{"opacity":1,"fill":"#ffffff","stroke":"#23225e","cx":128,"cy":150,"r":25,"stroke-width":2},"5's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":128,"y":152.5,"font-size":24,"stroke-width":0}}}
 ]}
 ]}
