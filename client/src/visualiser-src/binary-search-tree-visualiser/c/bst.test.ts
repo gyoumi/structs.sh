@@ -173,7 +173,7 @@ describe('bst.c', () => {
       operation(session, op.function)
         .code.split('\n')
         .map((line) => line.trim()),
-      `bst.c ${op.function}: its code, each line trimmed, against the page's, its comments and typos included`
+      `bst.c ${op.function}: its code, each line trimmed, against the page's, its comments included`
     ).toEqual(PAGE_CODE[op.command].code);
   });
 });

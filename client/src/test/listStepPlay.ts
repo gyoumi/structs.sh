@@ -9,8 +9,8 @@ import {
   listStepsFor,
 } from '@/Services/compiler/__tests__/listStepsTestKit';
 import { describeRun } from '@/Services/compiler/__tests__/treeStepsTestKit';
-import { COMPILED, freshStages, pausedController, type Seen } from './bstStepParity';
-import { compiledProducer, listDrawingOf, loadedList, playOn } from './listStepParity';
+import { compiledProducer, listDrawingOf, loadedList, playOn } from './listStage';
+import { freshStages, pausedController, type Seen, STAGE } from './stages';
 
 // Plays listSteps' steps for a real run on LinkedListStepAnimationProducer, on
 // fresh stages, and reads what is drawn at the end of each step with
@@ -42,7 +42,7 @@ export type Played = {
   what: string;
   steps: string;
   /** Each step's line, step 1 first. */
-  lines: (number | null)[];
+  lines: number[];
   drawingAt: (step: number) => Seen[];
   finished: () => Seen[];
   list: ReturnType<typeof loadedList>;
@@ -73,7 +73,7 @@ export const playIn =
       : '';
     const what = `${program} ${op.command}(${op.args}) on [${data}]${after}`;
     const describedSteps = `listSteps' steps (line | head | row | below | pointers):\n${describeListSteps(writtenSteps)}\nthe run: ${describeRun(run)}`;
-    const list = loadedList(COMPILED, drawn);
+    const list = loadedList(STAGE, drawn);
     const producer = compiledProducer(list, operation.code);
     try {
       playOn(producer, steps);
@@ -93,11 +93,11 @@ export const playIn =
       lines: steps.map(({ line }) => line),
       drawingAt: (step) => {
         controller.seekTime(controller.stepTimes[step - 1]);
-        return listDrawingOf(COMPILED);
+        return listDrawingOf(STAGE);
       },
       finished: () => {
         controller.finish();
-        return listDrawingOf(COMPILED);
+        return listDrawingOf(STAGE);
       },
       list,
     };

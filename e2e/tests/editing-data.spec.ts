@@ -65,7 +65,7 @@ const onEmpty: Record<string, EmptyRun[]> = {
     ran('prepend', [5], 'Prepend 5', 3, [5]),
     ran('insert', [15, 0], 'Insert 15 at index 0', 3, [15]),
     { command: 'delete', args: [0], narration: '', steps: null, drawn: [], refused: 'The list is empty, so there is nothing to remove.' },
-    ran('search', [20], 'Search 20', null),
+    ran('search', [20], 'Search 20', 1),
   ],
   'binary-search-trees': [
     ran('insert', [25], 'Insert 25', 2, [25]),

@@ -1,76 +1,6 @@
-import {
-  describeListOp,
-  type ListOp,
-  listSessionWith,
-} from '@/Services/compiler/__tests__/listStepsTestKit';
-import linkedList from '@/visualiser-src/linked-list-visualiser/c/linked_list.c?session';
-import { COMPILED, type CompareOptions, compareTimelines, freshStages } from './bstStepParity';
-import {
-  atRest,
-  compareLists,
-  compiledProducer,
-  compiledSteps,
-  describeInput,
-  listDrawingOf,
-  loadedList,
-  loadedPage,
-  onPage,
-  playOn,
-  runBefore,
-} from './listStepParity';
+import type { ListOp } from '@/Services/compiler/__tests__/listStepsTestKit';
 
-// Whole cases for the LinkedListStepAnimationProducer parity tests: today's
-// page and the producer, loaded alike, then one or more operations on both,
-// and seeded random lists and operations for them.
-
-/** What the list parity tests compare: the list's drawing and the focus too. */
-export const LIST_OPTIONS: Omit<CompareOptions, 'every'> = {
-  counted: false,
-  drawing: listDrawingOf,
-  focused: true,
-};
-
-export type CheckedList = {
-  /** How many things the page showed at rest, before the first operation and after each. */
-  visibleAtRest: number[];
-  /** What it should have shown. */
-  expectedAtRest: number[];
-};
-
-/**
- * Loads `data` on both stages and into a linked_list.c session, runs and
- * finishes `before` on all three, then runs `ops` one after another on that
- * one list, a new producer each, as the page does, comparing each operation
- * all through its animation and the list after it.
- */
-export const compareListOperations = async (
-  label: string,
-  data: number[],
-  ops: ListOp[],
-  { before = [], every }: { before?: ListOp[]; every?: number } = {}
-): Promise<CheckedList> => {
-  freshStages();
-  const page = loadedPage(data);
-  const list = loadedList(COMPILED, data);
-  const session = await listSessionWith(label, linkedList, data);
-  before.forEach((op) => runBefore(page, list, session, op));
-  const rest = [atRest(page)];
-  ops.forEach((op, i) => {
-    const earlier = [...before, ...ops.slice(0, i)];
-    const context = `${label}: operation ${i + 1} of ${ops.length}, ${describeListOp(op)} on [${data}]${earlier.length ? ` after ${earlier.map(describeListOp).join(', ')}` : ''}`;
-    const pageProducer = onPage(page, op);
-    const { steps, code, run } = compiledSteps(session, op);
-    const producer = compiledProducer(list, code);
-    playOn(producer, steps);
-    compareTimelines(context, describeInput([{ op, steps, run }]), pageProducer, producer, {
-      ...LIST_OPTIONS,
-      every,
-    });
-    compareLists(context, page, list);
-    rest.push(atRest(page));
-  });
-  return { visibleAtRest: rest.map((r) => r.visible), expectedAtRest: rest.map((r) => r.expected) };
-};
+// Seeded random lists and operations for the linked list page's tests.
 
 const LCG_MODULUS = 2147483647;
 const LCG_MULTIPLIER = 48271;
@@ -97,6 +27,40 @@ export const LIST_CLASSES: Record<string, string[]> = {
   insert: ['at 0 of an empty list', 'at 0', 'in the middle', 'at the end'],
   search: ['an empty list', 'a value there, maybe more than once', 'a value not there'],
   delete: ['the only node', 'index 0', 'in the middle', 'the last node'],
+};
+
+/** Which of LIST_CLASSES `op` is on a list holding `data`, as `command: kind`. Throws for an index the page's form refuses. */
+export const listClassOf = (data: number[], { command, args: [first, index] }: ListOp): string => {
+  const at = (place: number, last: number) => {
+    if (place < 0 || place > last) {
+      throw new Error(
+        `${command}(${first}, ${index}) on [${data}]: index ${place} isn't in the list`
+      );
+    }
+    return place === 0 ? 'at 0' : place === last ? 'at the end' : 'in the middle';
+  };
+  const kind = (() => {
+    const isEmpty = data.length === 0;
+    switch (command) {
+      case 'insert':
+        return isEmpty ? `${at(index, 0)} of an empty list` : at(index, data.length);
+      case 'search':
+        if (isEmpty) return 'an empty list';
+        return data.includes(first) ? 'a value there, maybe more than once' : 'a value not there';
+      case 'delete': {
+        const place = at(first, data.length - 1);
+        if (data.length === 1) return 'the only node';
+        return {
+          'at 0': 'index 0',
+          'at the end': 'the last node',
+          'in the middle': 'in the middle',
+        }[place];
+      }
+      default:
+        return isEmpty ? 'an empty list' : 'a list';
+    }
+  })();
+  return `${command}: ${kind}`;
 };
 
 export type RandomListCase = { seed: number; data: number[]; op: ListOp; wanted: string };

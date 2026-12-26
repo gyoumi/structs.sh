@@ -3,7 +3,8 @@
     "page": "/visualiser/binary-search-trees/201030",
     "client": "The production build of dev at commit 0eccc8d7 (\"style(crumbs): tighten intro text and move keyboard controls below board (#149)\"), served by vite preview.",
     "recorded": "2026-12-13",
-    "method": "Playwright at 1440x900 and Speed 1x opened the page, chose each operation in the Operations menu, filled in args and pressed Run. It read the narration line under Code and every line of the \"Code for this operation\" list (text trimmed; blank lines kept as \"\", since line numbers count them). Once the run ended by itself (Replay offered) it pressed Back to the start, then Next step until the readout showed Step M of M, reading after each step which line was marked aria-current=\"step\" (1-based). The line marked once the run ended by itself was the same as the last step. highlightedAtEachStep is null where the run shows \"No steps yet\". Every code line was checked against the C snippets in client/src/visualiser-src (typos included), and e2e/tests/code-panel.spec.ts replays every operation against the build and matches it."
+    "method": "Playwright at 1440x900 and Speed 1x opened the page, chose each operation in the Operations menu, filled in args and pressed Run. It read the narration line under Code and every line of the \"Code for this operation\" list (text trimmed; blank lines kept as \"\", since line numbers count them). Once the run ended by itself (Replay offered) it pressed Back to the start, then Next step until the readout showed Step M of M, reading after each step which line was marked aria-current=\"step\" (1-based). The line marked once the run ended by itself was the same as the last step. highlightedAtEachStep is null where the run shows \"No steps yet\". Every code line was checked against the C snippets in client/src/visualiser-src (typos included), and e2e/tests/code-panel.spec.ts replays every operation against the build and matches it.",
+    "changedLater": "2026-12-27: the stray comment that was line 4 of delete's code and the typo in rotate right's first line were taken out with the compiled pages (step 6b in docs/structs-compiler.md). They were taken out here by hand, and delete's marked lines after line 4 moved up by one; code-panel.spec.ts replays both against the build."
   },
   "data": [
     20,
@@ -46,7 +47,6 @@
         "struct node *delete(struct node *node, int value) {",
         "if (node == NULL)",
         "return node;",
-        "// DOD{u_xahq_mxsaduftye!!}",
         "struct node *new_root = node;",
         "if (value < node->value) {",
         "node->left = delete(node->left, value);",
@@ -68,10 +68,10 @@
         "}"
       ],
       "highlightedAtEachStep": [
-        10,
-        18,
-        20,
-        22
+        9,
+        17,
+        19,
+        21
       ]
     },
     "rotateLeft": {
@@ -108,7 +108,7 @@
       ],
       "narration": "Rotate right 20",
       "code": [
-        "struct node *rotate_right(struce node *node, int value) {",
+        "struct node *rotate_right(struct node *node, int value) {",
         "if (value == node->value) {",
         "struct node *new_root = node->left;",
         "node->left = new_root->right;",

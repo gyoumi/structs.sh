@@ -8,41 +8,38 @@ import {
   listSessionWith,
 } from '@/Services/compiler/__tests__/listStepsTestKit';
 import {
-  COMPILED,
   drawingDifferences,
   freshStages,
-  PAGE,
   pausedController,
-} from '@/test/bstStepParity';
+  SECOND_STAGE,
+  STAGE,
+} from '@/test/stages';
 import {
   compiledProducer,
   compiledSteps,
   listDrawingOf,
   loadedList,
-  loadedPage,
-  onPage,
   playOn,
-} from '@/test/listStepParity';
+} from '@/test/listStage';
 import { stubSvgLayout } from '@/test/svgLayout';
 import linkedList from '../c/linked_list.c?session';
 
-// What the side-by-side parity tests can't show about
 // LinkedListStepAnimationProducer (step 5c, "Playing the steps" in
-// docs/structs-compiler.md), and checks that those tests' reading of the
-// drawing sees what it should. Needs the instrumenter built first:
+// docs/structs-compiler.md), and checks that listDrawingOf, which the list's
+// tests read a drawing with, sees what it should. Needs the instrumenter built first:
 // `pnpm run instrumenter`.
 
 stubSvgLayout({ groups: true });
 beforeEach(() => setCanvasTheme(canvasThemes.light));
 afterEach(() => setCanvasTheme());
 
-describe('the parity tests’ reading of a list', () => {
+describe('the tests’ reading of a list', () => {
   it('names everything a loaded list shows, and nothing hidden', () => {
     freshStages();
-    loadedList(PAGE, [10, 20]);
+    loadedList(SECOND_STAGE, [10, 20]);
     expect(
-      listDrawingOf(PAGE).map(({ name }) => name),
-      'GraphicalLinkedList loaded with [10, 20], at rest: what the parity tests see'
+      listDrawingOf(SECOND_STAGE).map(({ name }) => name),
+      'GraphicalLinkedList loaded with [10, 20], at rest: what listDrawingOf sees'
     ).toEqual([
       'the word head',
       'head arrow',
@@ -56,15 +53,15 @@ describe('the parity tests’ reading of a list', () => {
     ]);
   });
 
-  const canvas = (target: typeof PAGE) => document.querySelector(target.canvas)!;
+  const canvas = (target: typeof SECOND_STAGE) => document.querySelector(target.canvas)!;
   const nodeParts = (n: number) => {
-    const shapes = [...canvas(COMPILED).children].filter((el) => el.tagName === 'circle');
+    const shapes = [...canvas(STAGE).children].filter((el) => el.tagName === 'circle');
     const circle = shapes[n];
     return { circle, arrow: circle.previousElementSibling!, label: circle.nextElementSibling! };
   };
   const marker = (path: Element) =>
     document.getElementById(/#([^")]+)/.exec(path.getAttribute('marker-end')!)![1])!;
-  const headArrow = () => canvas(COMPILED).querySelector('path')!;
+  const headArrow = () => canvas(STAGE).querySelector('path')!;
 
   it.each([
     {
@@ -98,19 +95,19 @@ describe('the parity tests’ reading of a list', () => {
     { what: 'the head arrow hidden', change: () => headArrow().setAttribute('opacity', '0') },
     {
       what: 'the word head moved',
-      change: () => canvas(COMPILED).querySelector('text')!.setAttribute('x', '0'),
+      change: () => canvas(STAGE).querySelector('text')!.setAttribute('x', '0'),
     },
     {
       what: 'curr shown',
-      change: () => canvas(COMPILED).querySelector('#current')!.setAttribute('opacity', '1'),
+      change: () => canvas(STAGE).querySelector('#current')!.setAttribute('opacity', '1'),
     },
     {
       what: 'prev in another place',
       change: () => {
-        [PAGE, COMPILED].forEach((t) =>
+        [SECOND_STAGE, STAGE].forEach((t) =>
           canvas(t).querySelector('#prev')!.setAttribute('opacity', '1')
         );
-        canvas(COMPILED)
+        canvas(STAGE)
           .querySelector('#prev path')!
           .setAttribute('d', 'M118 27L125 1L132 27L125 23L118 27Z');
       },
@@ -118,55 +115,53 @@ describe('the parity tests’ reading of a list', () => {
     {
       what: 'something else drawn',
       change: () =>
-        canvas(COMPILED).insertAdjacentHTML(
+        canvas(STAGE).insertAdjacentHTML(
           'beforeend',
           '<rect x="1" y="1" width="9" height="9"></rect>'
         ),
     },
   ])('sees $what', ({ what, change }) => {
     freshStages();
-    loadedList(PAGE, [10, 20]);
-    loadedList(COMPILED, [10, 20]);
+    loadedList(SECOND_STAGE, [10, 20]);
+    loadedList(STAGE, [10, 20]);
     expect(
-      drawingDifferences(listDrawingOf(PAGE), listDrawingOf(COMPILED)),
+      drawingDifferences(listDrawingOf(SECOND_STAGE), listDrawingOf(STAGE)),
       '[10, 20] loaded alike on both stages: differences before any change'
     ).toEqual([]);
     change();
     expect(
-      drawingDifferences(listDrawingOf(PAGE), listDrawingOf(COMPILED)).length,
-      `[10, 20] loaded alike, then ${what} on the compiled stage only: differences the parity tests report`
+      drawingDifferences(listDrawingOf(SECOND_STAGE), listDrawingOf(STAGE)).length,
+      `[10, 20] loaded alike, then ${what} on one of them: differences drawingDifferences reports`
     ).toBeGreaterThan(0);
   });
 });
 
+const EXISTING_DURATIONS = [1, 400];
+
 describe('LinkedListStepAnimationProducer uses only existing motions', () => {
-  it('every runner lasts as long as one of the page’s own runners does, in all 27 recordings', async () => {
-    const pageDurations = new Set<number>();
-    const odd: string[] = [];
+  it('every runner lasts 1 or 400 ms, in all 27 recordings', async () => {
     const sessions = await Promise.all(
       LIST_RECORDINGS.map(({ name, case: c }) => listSessionWith(name, linkedList, c.data))
     );
-    LIST_RECORDINGS.forEach(({ name, case: c }, i) => {
+    const odd = LIST_RECORDINGS.flatMap(({ name, case: c }, i) => {
       freshStages();
-      const page = loadedPage(c.data);
-      const list = loadedList(COMPILED, c.data);
-      onPage(page, c.operation).allRunners.forEach((info) =>
-        info.runners.forEach((r) => pageDurations.add(r.duration()))
-      );
+      const list = loadedList(STAGE, c.data);
       const { steps, code } = compiledSteps(sessions[i], c.operation);
       const producer = compiledProducer(list, code);
       playOn(producer, steps);
-      producer.allRunners.forEach((info, phase) =>
-        info.runners.forEach((r) =>
-          odd.push(
-            `${name}, ${describeListOp(c.operation)}, phase ${phase + 1} (line ${info.line}): ${r.duration()} ms`
+      return producer.allRunners.flatMap((info, phase) =>
+        info.runners
+          .map((runner) => runner.duration())
+          .filter((ms) => !EXISTING_DURATIONS.includes(ms))
+          .map(
+            (ms) =>
+              `${name}, ${describeListOp(c.operation)}, phase ${phase + 1} (line ${info.line}): a ${ms} ms runner`
           )
-        )
       );
     });
     expect(
-      odd.filter((line) => !pageDurations.has(Number(/(\d+) ms$/.exec(line)![1]))),
-      `runners of the compiled producer whose length no runner of today's page has (the page's: ${[...pageDurations].sort((a, b) => a - b).join(', ')} ms)`
+      odd,
+      "the list's motions last 1 ms (highlightCode, putting a pointer or arrow in place before it shows) or 400 ms (svg.js's default, everything else). Runners of other lengths"
     ).toEqual([]);
   });
 });
@@ -177,9 +172,9 @@ describe('play([]) adds nothing and leaves the list', () => {
     { name: 'a loaded list', data: [10, 20, 30] },
   ])('on a new producer, for $name', ({ data }) => {
     freshStages();
-    const list = loadedList(COMPILED, data);
+    const list = loadedList(STAGE, data);
     const { head, length } = list;
-    const before = listDrawingOf(COMPILED);
+    const before = listDrawingOf(STAGE);
     const producer = compiledProducer(list, 'void nothing(void) {\n}');
     playOn(producer, []);
     expect(producer.allRunners.length, `new producer on [${data}], play([]): phases added`).toBe(0);
@@ -191,7 +186,7 @@ describe('play([]) adds nothing and leaves the list', () => {
       `play([]) on [${data}]: list.head the same node as before, and list.length`
     ).toEqual({ sameHead: true, length });
     expect(
-      drawingDifferences(before, listDrawingOf(COMPILED)),
+      drawingDifferences(before, listDrawingOf(STAGE)),
       `play([]) on [${data}]: the drawing before (expected) against after (actual)`
     ).toEqual([]);
   });
@@ -199,7 +194,7 @@ describe('play([]) adds nothing and leaves the list', () => {
   it('after a real operation, on the same producer', async () => {
     const data = [10, 20, 30];
     freshStages();
-    const list = loadedList(COMPILED, data);
+    const list = loadedList(STAGE, data);
     const session = await listSessionWith('play([]) after append(40)', linkedList, data);
     const { steps, code } = compiledSteps(session, { command: 'append', args: [40] });
     const producer = compiledProducer(list, code);

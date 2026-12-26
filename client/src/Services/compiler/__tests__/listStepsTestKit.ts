@@ -29,7 +29,7 @@ type RecordedDrawing = {
 export type ListRecording = {
   name: string;
   case: { data: number[]; before: ListOp[]; operation: ListOp };
-  played: { steps: { line: number | null; drawing: RecordedDrawing }[] };
+  played: { steps: { line: number; drawing: RecordedDrawing }[] };
 };
 
 export const LIST_RECORDINGS_DIR = 'visualiser-steps/linked-lists';
@@ -42,7 +42,7 @@ export const LIST_RECORDINGS: ListRecording[] = listRecordings.recordings;
 
 /** A step in the notation of the page's recordings (e2e/support/list-notation.ts), without `stray`. */
 export type WrittenListStep = {
-  line: number | null;
+  line: number;
   head: string;
   row: string;
   below: string;
@@ -69,7 +69,7 @@ const TONE_MARK = { plain: '', lit: '[accent]', red: '[danger]' } as const;
  * them. A value drawn twice is `20#1`, `20#2` from the left in arrows and
  * pointers, and an arrow to a key that isn't drawn is `→?`.
  */
-export const writtenList = (step: Omit<ListStep, 'line'> & { line: number | null }) => {
+export const writtenList = (step: ListStep) => {
   const leftToRight = [...step.nodes].sort(
     (a, b) => a.place - b.place || (a.at === b.at ? 0 : a.at === 'below' ? -1 : 1)
   );
@@ -108,7 +108,9 @@ export const writtenList = (step: Omit<ListStep, 'line'> & { line: number | null
 };
 
 /** Each step as "n. line L | head | row | below | pointers", one per line, for messages. */
-export const describeListSteps = (steps: WrittenListStep[]) =>
+export const describeListSteps = (
+  steps: (Omit<WrittenListStep, 'line'> & { line: number | null })[]
+) =>
   steps.length === 0
     ? '(no steps)'
     : steps
@@ -144,19 +146,12 @@ export const listSessionWith = async (
   return session;
 };
 
-type Stepper = typeof listSteps;
-
-/** Runs `name(...args)` on the session and gives the run and `steps`' steps for it (listSteps unless given). */
-export const listStepsFor = (
-  session: Session,
-  name: string,
-  args: number[],
-  steps: Stepper = listSteps
-) => {
+/** Runs `name(...args)` on the session and gives the run and listSteps' steps for it. */
+export const listStepsFor = (session: Session, name: string, args: number[]) => {
   const operation = operationOf(session, name);
   const run: OperationRun = session.call(name, ...args);
-  const given = steps(run, operation, listOf(session));
-  return { run, operation, steps: given, written: given.map(writtenList) };
+  const steps = listSteps(run, operation, listOf(session));
+  return { run, operation, steps, written: steps.map(writtenList) };
 };
 
 /** Line `n` from 1 of `code` whose text, trimmed, is `text`. */

@@ -1,5 +1,10 @@
-import type { DrawnEdge, DrawnNode, EdgeEnd, NodeTone } from '../../../Services/compiler/treeSteps';
-import type { BstStep } from '../c/bstSteps';
+import type {
+  DrawnEdge,
+  DrawnNode,
+  EdgeEnd,
+  NodeTone,
+  TreeStep,
+} from '../../../Services/compiler/treeSteps';
 import GraphicalBSTNode, { type BSTRoot } from '../data-structure/GraphicalBSTNode';
 import { boundsAround, nodeSpot, type Spot } from '../util/helpers';
 import { type Drawing, type Motion, planSteps, type Side, type StepPlan } from '../util/stepPhases';
@@ -34,7 +39,7 @@ export default class BSTStepAnimationProducer extends BSTInsertAnimationProducer
   }
 
   /** Adds one operation's steps to the timeline. Can be called again for the next one. */
-  public play(steps: BstStep[]): void {
+  public play(steps: TreeStep[]): void {
     const rest = this.matchDrawnNodes(steps);
     planSteps(rest, steps).forEach((plan, index) => this.playStep(steps[index], plan));
     const last = steps.at(-1);
@@ -42,7 +47,7 @@ export default class BSTStepAnimationProducer extends BSTInsertAnimationProducer
   }
 
   /** Keys the drawn nodes by the steps' keys, matching by value, and returns the tree at rest. */
-  private matchDrawnNodes(steps: BstStep[]): Drawing {
+  private matchDrawnNodes(steps: TreeStep[]): Drawing {
     const keyOfValue = new Map<number, string>();
     steps.forEach((step) =>
       step.nodes.forEach(({ key, value }) => {
@@ -71,7 +76,7 @@ export default class BSTStepAnimationProducer extends BSTInsertAnimationProducer
     return { nodes, edges };
   }
 
-  private playStep(step: BstStep, plan: StepPlan): void {
+  private playStep(step: TreeStep, plan: StepPlan): void {
     this.drawStep(step);
     if (plan.bounds.kind === 'fit') {
       this.setTargetBounds(boundsAround(plan.bounds.nodes.map(spotOf)));
@@ -86,15 +91,14 @@ export default class BSTStepAnimationProducer extends BSTInsertAnimationProducer
   }
 
   /** Highlights the step's line if it isn't already, or to keep a step with nothing else to show. */
-  private markLine(line: number | null): void {
-    if (line === null) return;
+  private markLine(line: number): void {
     if (!this.highlightedLines.includes(line) || this.currentSequence.length === 0) {
       this.highlightCode(line);
     }
   }
 
   /** Puts every node of the step at its place, with the links its edges show. */
-  private drawStep(step: BstStep): void {
+  private drawStep(step: TreeStep): void {
     step.nodes.forEach(({ key, value, column, depth }) => {
       const node = this.drawn.get(key) ?? GraphicalBSTNode.from(value);
       this.drawn.set(key, node);
@@ -109,7 +113,7 @@ export default class BSTStepAnimationProducer extends BSTInsertAnimationProducer
     });
   }
 
-  private rootOf(step: BstStep): GraphicalBSTNode | null {
+  private rootOf(step: TreeStep): GraphicalBSTNode | null {
     const root = step.nodes.find((node) => node.depth === 0);
     return root === undefined ? null : this.node(root.key);
   }

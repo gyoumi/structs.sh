@@ -8,19 +8,8 @@ import {
   treeOf,
   written,
 } from '@/Services/compiler/__tests__/treeStepsTestKit';
-import {
-  deleteCodeSnippet,
-  insertCodeSnippet,
-  rotateLeftCodeSnippet,
-  rotateRightCodeSnippet,
-} from '@/test/handWrittenBst/codeSnippets';
 import { NULL_DEREFERENCE_MESSAGE } from '@/Services/debugger/wasm/run';
 import type { Session, SessionSnapshot } from '@/Services/debugger/wasm/session';
-import {
-  inorderTraversalCodeSnippet,
-  postorderTraversalCodeSnippet,
-  preorderTraversalCodeSnippet,
-} from '../util/codeSnippets';
 import { type BstOperation, type BstProgram, openBst } from './bstProgram';
 import { bstSteps } from './bstSteps';
 import bst from './bst.c?session';
@@ -33,18 +22,15 @@ import bst from './bst.c?session';
 // operation, through bstSteps. Needs the instrumenter built first:
 // `pnpm run instrumenter` from the repo root.
 
-/** The page's code before step 3, from the hand-written BST and the traversals' snippets. */
-const PAGE_CODE: Record<BstOperation, string> = {
-  insert: insertCodeSnippet,
-  delete: deleteCodeSnippet,
-  rotate_left: rotateLeftCodeSnippet,
-  rotate_right: rotateRightCodeSnippet,
-  inorder_traversal: inorderTraversalCodeSnippet,
-  preorder_traversal: preorderTraversalCodeSnippet,
-  postorder_traversal: postorderTraversalCodeSnippet,
-};
-
-const OPERATIONS = Object.keys(PAGE_CODE) as BstOperation[];
+const OPERATIONS: BstOperation[] = [
+  'insert',
+  'delete',
+  'rotate_left',
+  'rotate_right',
+  'inorder_traversal',
+  'preorder_traversal',
+  'postorder_traversal',
+];
 
 const describeCall = (operation: string, values: number[], args: number[]) =>
   `run('${operation}', [${values}]${args.map((a) => `, ${a}`).join('')})`;
@@ -102,11 +88,12 @@ describe('opening bst.c', () => {
 });
 
 describe('program.code', () => {
-  it.each(OPERATIONS)('code(%s) is the page’s code for it, exactly', (operation) => {
+  it.each(OPERATIONS)('code(%s) is the C of the function it runs', async (operation) => {
+    const { session } = await builtWith('a session on bst.c opened directly', []);
     expect(
       program.code(operation),
-      `program.code('${operation}'), against the page's snippet before step 3, every character`
-    ).toBe(PAGE_CODE[operation]);
+      `program.code('${operation}'), against the operation's code in bst.c (c/bst.test.ts checks that against what the page was recorded showing)`
+    ).toBe(operationOf(session, operation).code);
   });
 });
 

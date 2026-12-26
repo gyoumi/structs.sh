@@ -14,8 +14,8 @@ import {
   straight,
   straightAt,
 } from '@/test/listStepPlay';
-import { COMPILED, freshStages, type Seen } from '@/test/bstStepParity';
-import { listDrawingOf, loadedList } from '@/test/listStepParity';
+import { freshStages, type Seen, STAGE } from '@/test/stages';
+import { listDrawingOf, loadedList } from '@/test/listStage';
 import { stubSvgLayout } from '@/test/svgLayout';
 import { topOffset } from '../util/constants';
 
@@ -121,8 +121,8 @@ describe('an arrow re-aimed at the next place on the row is straight', () => {
     const headOf = (seen: Seen[]) => seen.filter(({ name }) => name.startsWith('head arrow'));
     const end = headOf(p.finished());
     freshStages();
-    loadedList(COMPILED, [10, 20]);
-    const loaded = headOf(listDrawingOf(COMPILED));
+    loadedList(STAGE, [10, 20]);
+    const loaded = headOf(listDrawingOf(STAGE));
     expect(
       end,
       `${p.what}, finished: head was pointed at 20 and back at 10 during the run, so the last step lays the list out again and head's arrow and arrowhead are drawn exactly as on [10, 20] just loaded (every attribute listDrawingOf reads). Left alone, the arrow pointed straight at 10 stays about 1 px left of where it rests.\n  ${p.steps}\n  drawn at the end: ${JSON.stringify(end)}\n  on [10, 20] just loaded: ${JSON.stringify(loaded)}`

@@ -1,41 +1,15 @@
-import { expect } from 'vitest';
 import type AnimationProducer from '@/visualiser-src/common/AnimationProducer';
 import { type CanvasTarget, withCanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import LinkedListStepAnimationProducer from '@/visualiser-src/linked-list-visualiser/animation-producer/LinkedListStepAnimationProducer';
-import { linkedListSteps } from '@/visualiser-src/linked-list-visualiser/c/linkedListSteps';
 import GraphicalLinkedList from '@/visualiser-src/linked-list-visualiser/data-structure/GraphicalLinkedList';
-import type GraphicalLinkedListNode from '@/visualiser-src/linked-list-visualiser/data-structure/GraphicalLinkedListNode';
-import type { ListStep } from '@/Services/compiler/listSteps';
+import { type ListStep, listSteps } from '@/Services/compiler/listSteps';
 import type { Session } from '@/Services/debugger/wasm/session';
-import {
-  describeListOp,
-  describeListSteps,
-  type ListOp,
-  listOf,
-  writtenList,
-} from '@/Services/compiler/__tests__/listStepsTestKit';
-import { describeRun, operationOf } from '@/Services/compiler/__tests__/treeStepsTestKit';
-import { COMPILED, PAGE, pausedController, type Seen, settleLoad } from './bstStepParity';
-import HandWrittenLinkedList from './handWrittenList/HandWrittenLinkedList';
+import { type ListOp, listOf } from '@/Services/compiler/__tests__/listStepsTestKit';
+import { operationOf } from '@/Services/compiler/__tests__/treeStepsTestKit';
+import { type Seen, settleLoad, STAGE } from './stages';
 
-// Today's linked list page and LinkedListStepAnimationProducer, side by side
-// in one jsdom document (step 5c, "Playing the steps" in
-// docs/structs-compiler.md). The page, the hand-written list in
-// ./handWrittenList as it was before step 5d, draws into PAGE, the compiled
-// producer into COMPILED, on a GraphicalLinkedList, each from the same data.
-// bstStepParity's stages, timeline comparison and drawingDifferences are
-// shared; what is drawn is read here.
-
-/** The hand-written page's list on `target` (PAGE unless given), loaded with `data`, at rest. */
-export const loadedPage = (data: number[], target: CanvasTarget = PAGE) => {
-  const list = withCanvasTarget(target, () => {
-    const made = new HandWrittenLinkedList();
-    made.load([...data]);
-    return made;
-  });
-  settleLoad(target);
-  return list;
-};
+// GraphicalLinkedList and LinkedListStepAnimationProducer on a jsdom stage
+// (./stages), and everything visible in what they draw.
 
 /** A GraphicalLinkedList on `target`, loaded with `data` as the page loads it, at rest. */
 export const loadedList = (target: CanvasTarget, data: number[]) => {
@@ -48,45 +22,32 @@ export const loadedList = (target: CanvasTarget, data: number[]) => {
   return list;
 };
 
-export const PAGE_OPERATIONS: Record<
-  string,
-  (list: HandWrittenLinkedList, args: number[]) => AnimationProducer
-> = {
-  prepend: (list, [value]) => list.prepend(value),
-  append: (list, [value]) => list.append(value),
-  insert: (list, [value, index]) => list.insert(value, index),
-  search: (list, [value]) => list.search(value),
-  delete: (list, [index]) => list.delete(index),
-};
+const OPERATIONS: Record<string, (list: GraphicalLinkedList, args: number[]) => AnimationProducer> =
+  {
+    prepend: (list, [value]) => list.prepend(value),
+    append: (list, [value]) => list.append(value),
+    insert: (list, [value, index]) => list.insert(value, index),
+    search: (list, [value]) => list.search(value),
+    delete: (list, [index]) => list.delete(index),
+  };
 
-/** Runs `op` on today's page: HandWrittenLinkedList's own method, drawing on PAGE. */
-export const onPage = (list: HandWrittenLinkedList, op: ListOp) =>
-  withCanvasTarget(PAGE, () => PAGE_OPERATIONS[op.command](list, op.args));
+/** Runs `op` on GraphicalLinkedList, drawing on `target` (STAGE unless given). */
+export const onList = (list: GraphicalLinkedList, op: ListOp, target: CanvasTarget = STAGE) =>
+  withCanvasTarget(target, () => OPERATIONS[op.command](list, op.args));
 
-/** Runs `op` on linked_list.c in `session`: linkedListSteps' steps for it, and the code to show. */
+/** Runs `op` on linked_list.c in `session`: listSteps' steps for it, and the code to show. */
 export const compiledSteps = (session: Session, op: ListOp) => {
   const operation = operationOf(session, op.command);
   const run = session.call(op.command, ...op.args);
-  const steps = linkedListSteps(run, operation, listOf(session));
+  const steps = listSteps(run, operation, listOf(session));
   return { steps, code: operation.code, run };
 };
 
-export type PlayedList = { op: ListOp; steps: ListStep[]; run: ReturnType<Session['call']> };
-
-/** Describes what a compiled producer was given, for failure messages. */
-export const describeInput = (played: PlayedList[]) =>
-  played
-    .map(
-      ({ op, steps, run }, i) =>
-        `play() call ${i + 1}, linkedListSteps' steps for ${describeListOp(op)} (line | head | row | below | pointers):\n${describeListSteps(steps.map(writtenList))}\n  from the run ${describeRun(run).slice(0, 400)}`
-    )
-    .join('\n');
-
-/** A new producer on `target` (COMPILED unless given) for `list`, showing `code`. */
+/** A new producer on `target` (STAGE unless given) for `list`, showing `code`. */
 export const compiledProducer = (
   list: GraphicalLinkedList,
   code: string,
-  target: CanvasTarget = COMPILED
+  target: CanvasTarget = STAGE
 ) =>
   withCanvasTarget(target, () => {
     const producer = new LinkedListStepAnimationProducer(list);
@@ -94,26 +55,12 @@ export const compiledProducer = (
     return producer;
   });
 
-/** Calls `producer.play(steps)` with `target` (COMPILED unless given) as the stage. */
+/** Calls `producer.play(steps)` with `target` (STAGE unless given) as the stage. */
 export const playOn = (
   producer: LinkedListStepAnimationProducer,
   steps: ListStep[],
-  target: CanvasTarget = COMPILED
+  target: CanvasTarget = STAGE
 ) => withCanvasTarget(target, () => producer.play(steps));
-
-/** Runs and finishes `op` on both stages and the session, as the page does before its next one. */
-export const runBefore = (
-  page: HandWrittenLinkedList,
-  list: GraphicalLinkedList,
-  session: Session,
-  op: ListOp
-) => {
-  pausedController(onPage(page, op)).finish();
-  const { steps, code } = compiledSteps(session, op);
-  const producer = compiledProducer(list, code);
-  playOn(producer, steps);
-  pausedController(producer).finish();
-};
 
 const round = (value: number) => Math.round(value * 1000) / 1000;
 const num = (el: Element, attr: string) => round(Number(el.getAttribute(attr) ?? NaN));
@@ -284,39 +231,3 @@ export const listDrawingOf = (target: CanvasTarget): Seen[] => {
   }
   return seen;
 };
-
-type NodeShape = { value: number; x: number; y: number; next: number | null };
-
-const shapeOf = (head: GraphicalLinkedListNode | null) => {
-  const nodes: NodeShape[] = [];
-  for (let curr = head; curr !== null && nodes.length <= 100; curr = curr.next) {
-    nodes.push({ value: curr.value, x: curr.x, y: curr.y, next: curr.next?.value ?? null });
-  }
-  return nodes;
-};
-
-type HeldList = { head: GraphicalLinkedListNode | null; length: number };
-
-/** The compiled list afterwards: its nodes' values, x, y and links from `head`, and `length`, against the page's. */
-export const compareLists = (
-  label: string,
-  page: HeldList,
-  compiled: HeldList,
-  compiledIs = 'the list once play() returns'
-) => {
-  expect(
-    { nodes: shapeOf(compiled.head), length: compiled.length },
-    `${label}: ${compiledIs}, each node from head as value, x, y and its next node's value, and length, against the hand-written page's`
-  ).toEqual({ nodes: shapeOf(page.head), length: page.length });
-};
-
-/**
- * How many things the page shows at rest, against what a list of its length
- * should: the word head; with nodes, the head arrow and arrowhead, a circle
- * and label per node, and an arrow and arrowhead per link. So a case where
- * nothing was visible, and both sides matched by showing nothing, fails.
- */
-export const atRest = (page: HeldList) => ({
-  visible: listDrawingOf(PAGE).length,
-  expected: page.length === 0 ? 1 : 1 + 2 + 2 * page.length + 2 * (page.length - 1),
-});

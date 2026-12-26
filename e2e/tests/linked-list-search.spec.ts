@@ -1,7 +1,6 @@
 import { test, expect } from '../support/visualiser-test';
 import { WIDE } from '../support/stage-playback';
-import { codeRecording } from '../support/visualiser-code';
-import { describeListRun, compareSteps, ListPage, restingList, step, type ListOperation, type ListShown } from '../support/list-runs';
+import { describeListRun, compareSteps, ListPage, step, type ListOperation, type ListShown } from '../support/list-runs';
 
 /**
  * Search on the linked list visualiser, stepped one Next step at a time from the start, at 5×, comparing the code
@@ -11,8 +10,7 @@ import { describeListRun, compareSteps, ListPage, restingList, step, type ListOp
  *
  * The C shown: 2 `curr = list->head`, 3 the while condition `curr != NULL && curr->value != value`,
  * 4 `curr = curr->next`, 6 `return curr != NULL`. Unlike the other operations, search's last step marks a line of
- * its own (6). Quirk: a search of an empty list shows its code but has no steps ("No steps yet"), while append,
- * prepend and insert on an empty list take 3.
+ * its own (6). A search of an empty list has only that step.
  */
 
 const search = (value: number): ListOperation => ({ command: 'search', args: [value] });
@@ -76,14 +74,10 @@ test.describe('search on the linked list', () => {
     for (const { actual, expected: want, message } of compareSteps(steps, expected, ctx)) expect(actual, message).toEqual(want);
   });
 
-  test('in an empty list it shows the code but has no steps', async ({ page, visualiser }) => {
-    const list = new ListPage(page, visualiser);
-    const operation = search(20);
-    const ctx = describeListRun([], operation);
-    await list.open([]);
-    await list.run(operation, ctx);
-    await list.expectEnded(0, [], `${ctx}: the run should show "No steps yet" and the empty list, with the word head and no head arrow`);
-    expect(await visualiser.codeListing(), `${ctx}: the code panel should still show search's C code, as it does on the list 10 20 30`).toEqual(codeRecording('linked-lists').operations.search.code);
-    expect(await visualiser.codeMarkers(), `${ctx}: with no steps, its code is listed with no line marked, by neither aria-current="step" nor data-current`).toEqual({ listed: true, aria: [], highlight: [] });
+  test('in an empty list its only step is the return, with nothing drawn but the word head', async ({ page, visualiser }) => {
+    const ctx = describeListRun([], search(20));
+    const steps = await new ListPage(page, visualiser).stepThrough([], search(20), 1, [], ctx);
+    const expected: [ListShown, string][] = [[step(6, 'hidden', ''), 'curr is NULL at once, so return: no head arrow, no curr']];
+    for (const { actual, expected: want, message } of compareSteps(steps, expected, ctx)) expect(actual, message).toEqual(want);
   });
 });

@@ -1,7 +1,38 @@
-{"about":{"client":"The production build of client/ as it is at 824e6a57 (last changed in 2a123b6c (\"refactor(debugger): tidy up after the list drawing review (#242)\")), served by vite preview.","recorded":"2026-12-26","method":"e2e/record/visualiser-motion.spec.ts (pnpm run e2e:record-visualiser) opened the case at Speed 0.25x and ran its operations one after another. As soon as each had started, it moved the progress slider from 0 to 100, back to 0 and to the end, and read at each place the readout, the code line marked and every visible shape (e2e/support/motion-view.ts). Two takes were the same; this is the first. A sample holds what changed since the one before."},
+{"about":{"client":"The production build of client/ as it is at 0491db00 (last changed in 0491db00 (\"refactor(visualisers): drop the BST and linked list pages' special cases\")), served by vite preview.","recorded":"2026-12-26","method":"e2e/record/visualiser-motion.spec.ts (pnpm run e2e:record-visualiser) opened the case at Speed 0.25x and ran its operations one after another. As soon as each had started, it moved the progress slider from 0 to 100, back to 0 and to the end, and read at each place the readout, the code line marked and every visible shape (e2e/support/motion-view.ts). Two takes were the same; this is the first. A sample holds what changed since the one before."},
 "case":{"topic":"linked-lists","name":"search-20-on-empty","theme":"light","screen":"desktop","data":[],"operations":[{"command":"search","args":[20]}]},
 "runs":[
-{"steps":0,"narration":"Search 20","samples":[
-{"at":0,"readout":"No steps yet","line":null,"changed":{"head's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":26,"y":150,"stroke-width":0,"font-size":16},"camera":{"x":333.5,"y":174.4,"scale":1.25}}}
+{"steps":1,"narration":"Search 20","samples":[
+{"at":0,"readout":"Step 0 of 1","line":null,"changed":{"head's text":{"opacity":1,"fill":"#23225e","stroke":"none","x":26,"y":150,"stroke-width":0,"font-size":16},"camera":{"x":333.5,"y":174.4,"scale":1.25}}},
+{"at":5,"readout":"Step 0 of 1","line":null,"changed":{}},
+{"at":10,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":15,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":20,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":25,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":30,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":35,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":40,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":45,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":50,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":55,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":60,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":65,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":70,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":75,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":80,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":85,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":90,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":95,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":100,"readout":"Step 1 of 1","line":6,"changed":{}},
+{"at":90,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":80,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":70,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":60,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":50,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":40,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":30,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":20,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":10,"readout":"Step 0 of 1","line":6,"changed":{}},
+{"at":0,"readout":"Step 0 of 1","line":null,"changed":{}},
+{"at":100,"readout":"Step 1 of 1","line":6,"changed":{}}
 ]}
 ]}

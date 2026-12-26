@@ -32,7 +32,7 @@ const isLaidOut = (drawing: Drawing, last: ListStep): boolean => {
   );
 };
 
-/** Plays `linkedListSteps`' steps on the drawn list with the linked list page's own motions. */
+/** Plays `listSteps`' steps on the drawn list with the linked list page's own motions. */
 export default class LinkedListStepAnimationProducer extends LinkedListDeleteAnimationProducer {
   private readonly list: DrawnList;
 

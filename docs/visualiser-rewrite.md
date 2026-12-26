@@ -680,9 +680,9 @@ Found in 0a:
   `1a2b` draws `[1, 2]`, `ab12` draws `[12]`, `abcd` draws random data,
   `-1020` draws `[-1, 2]` (a negative value the boxes refuse), and there is no
   limit on how many values a link holds. Pinned by the sharing tests.
-- **Typos in the C code shown:** `struce node` in BST rotate right,
-  `a[j-1]))` in insertion sort, `null` instead of `NULL` in the AVL code, and
-  a stray `// DOD{...}` comment in BST delete. Pinned by the code panel tests.
+- **Typos in the C code shown:** `a[j-1]))` in insertion sort, and `null`
+  instead of `NULL` in the AVL code. Pinned by the code panel tests. (BST's
+  went when it moved to the Structs compiler.)
 - **An index of 100 gets the index message** ("Index needs to be between 0
   and N."), not the 0 to 99 one. Pinned by "operation input errors".
 - **After Run, the readout says "Step 0 of M" while a line is already

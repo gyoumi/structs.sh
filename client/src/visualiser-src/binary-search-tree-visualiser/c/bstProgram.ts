@@ -1,6 +1,7 @@
+import type { TreeStep } from '../../../Services/compiler/treeSteps';
 import { type PageProgram, pageProgram } from '../../common/pageProgram';
 import bstWasm from './bst.c?session';
-import { type BstStep, bstSteps } from './bstSteps';
+import { bstSteps } from './bstSteps';
 
 export type BstOperation =
   | 'insert'
@@ -12,7 +13,7 @@ export type BstOperation =
   | 'postorder_traversal';
 
 /** Its `run` runs an operation on the tree that inserting the values in order builds. */
-export type BstProgram = PageProgram<BstOperation, BstStep>;
+export type BstProgram = PageProgram<BstOperation, TreeStep>;
 
 /** Opens bst.c the first time it's called. Throws if the browser can't, and the next call tries again. */
 export const openBst: () => BstProgram = pageProgram({
