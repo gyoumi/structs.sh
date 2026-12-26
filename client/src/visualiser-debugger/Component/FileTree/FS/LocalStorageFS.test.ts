@@ -254,6 +254,42 @@ describe('loading a stored tree sets every path and parentPath from where the it
     );
   });
 
+  // Older versions let people make these names, but no path can reach them: `src/a.c` means a.c in src, and an
+  // item with no name means its folder.
+  test('names no path can reach are changed to free ones, and each item stays its own', () => {
+    seedStorage({
+      src: { 'a.c': 'nested', '': 'no name' },
+      'src/a.c': 'slash',
+      'x/y': { 'z.c': 'Z' },
+      x_y: 'taken',
+    });
+    const fs = new LocalStorageFS();
+    const where = 'loaded root{src{a.c, ""}, "src/a.c", "x/y"{z.c}, x_y}';
+    const texts = {
+      'root/src/a.c': 'nested',
+      'root/src/unnamed': 'no name',
+      'root/src_a.c': 'slash',
+      'root/_x_y/z.c': 'Z',
+      'root/x_y': 'taken',
+    };
+    Object.entries(texts).forEach(([path, text]) => {
+      expect(fs.getFileFromPath(path)?.data, `${where}: text of ${path}`).toBe(text);
+    });
+    expect(
+      misplacedPathFields(fs.getRootDirectory()),
+      `${where}: items with fields not matching their place`
+    ).toBe('');
+
+    ['root/src_a.c', 'root/src/unnamed'].forEach((path) => {
+      const file = fs.getFileFromPath(path);
+      if (file) fs.deleteFile(file);
+    });
+    expect(
+      storedItems().sort().join(', '),
+      `${where}, deleted src_a.c and src/unnamed: items stored`
+    ).toBe('root/_x_y/, root/_x_y/z.c, root/src/, root/src/a.c, root/x_y');
+  });
+
   test('a fresh browser: every bundled item has fields matching its place', async () => {
     const root = (await freshBrowserFS()).getRootDirectory();
     expect(

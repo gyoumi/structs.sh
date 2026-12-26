@@ -1,13 +1,20 @@
 import { IFileDirNode, IFileFileNode, IFileSystem, INITIAL_LOCAL_STORAGE_FS } from './IFileSystem';
 
 /**
- * Sets every item's `path` and `parentPath` from where it is in the tree. Older versions stored wrong ones, and
- * an item can only be found by its real path.
+ * Makes every item in the tree reachable by its path. Older versions stored wrong `path` and `parentPath` fields,
+ * and allowed names no path can reach: `src/a.c` means a.c in src, and an item with no name means its folder.
  */
 const repairPaths = (dir: IFileDirNode): void => {
-  Object.values(dir.children).forEach((child) => {
+  Object.entries(dir.children).forEach(([oldName, child]) => {
+    let name = oldName.replaceAll('/', '_') || 'unnamed';
+    if (name !== oldName) {
+      while (Object.hasOwn(dir.children, name)) name = `_${name}`;
+      delete dir.children[oldName];
+      dir.children[name] = child;
+    }
+    child.name = name;
     child.parentPath = dir.path;
-    child.path = `${dir.path}/${child.name}`;
+    child.path = `${dir.path}/${name}`;
     if (child.type === 'dir') repairPaths(child);
   });
 };

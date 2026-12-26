@@ -143,7 +143,7 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
       return;
     }
     // Handle creating multiple files at the same time
-    const files = newFileName.split(/\s+/);
+    const files = newFileName.split(/\s+/).filter(Boolean);
     if (!fileSystem.doesDirExists(currWorkingDir)) {
       files.forEach((file) => appendConsoleChunks(`touch: ${file}: No such file or directory\n`));
       return;

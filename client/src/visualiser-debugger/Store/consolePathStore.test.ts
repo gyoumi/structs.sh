@@ -153,7 +153,13 @@ describe('mkdir and touch in an existing folder', () => {
     { command: 'mkdir d', run: () => shell().createNewDir('d'), items: [...ALL, 'root/d/'] },
     { command: 'touch b.c', run: () => shell().createNewFile('b.c'), items: [...ALL, 'root/b.c'] },
     { command: 'touch a.c (exists)', run: () => shell().createNewFile('a.c'), items: ALL },
-  ])('unchanged: in root, $command', ({ command, run, items }) => {
+    // Console.tsx passes on what follows the first space.
+    {
+      command: 'touch  b.c (two spaces)',
+      run: () => shell().createNewFile(' b.c'),
+      items: [...ALL, 'root/b.c'],
+    },
+  ])('in root, $command', ({ command, run, items }) => {
     startIn('root');
     run();
     expect(printed(), `in root, ${command}: printed`).toBe('');
