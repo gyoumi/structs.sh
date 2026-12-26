@@ -84,11 +84,19 @@ export class MobileDebugger {
     const notice = this.page.getByText('Debug session started.', { exact: true });
     const unlock = this.page.getByRole('button', { name: 'Unlock Visualizer View' });
     await expect(notice, 'compiling hello.c should announce the new session').toBeVisible();
-    // A tap alone can retry until the notification disappears.
-    const receivesTap = await unlock.evaluate(button => {
+    // Sample both in one task. A tap alone can retry until the notification disappears.
+    const { noticeVisible, receivesTap } = await notice.or(unlock).evaluateAll(elements => {
+      const button = elements.find(element => element.matches('button'));
+      const notification = elements.find(element => element !== button);
+      const noticeVisible = notification?.checkVisibility({ visibilityProperty: true }) ?? false;
+      if (!button) return { noticeVisible, receivesTap: false };
       const { x, y, width, height } = button.getBoundingClientRect();
-      return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      return {
+        noticeVisible,
+        receivesTap: button.contains(document.elementFromPoint(x + width / 2, y + height / 2)),
+      };
     });
+    expect(noticeVisible, 'the session notification should still be visible when checking the lock').toBe(true);
     expect(receivesTap, 'the session notification should leave the centre of the Diagram lock tappable').toBe(true);
     await unlock.tap();
     await expect(this.page.getByRole('button', { name: 'Lock Visualizer View', exact: true }),
