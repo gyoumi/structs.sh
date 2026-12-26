@@ -1,4 +1,5 @@
 import { expect, type Locator } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import type { DebuggerPage } from './debugger-page';
 import { boxOf, expectNoHorizontalOverflow } from './page-fit';
 
@@ -34,8 +35,24 @@ export class MobileDebugger {
     await this.page.goto('/debugger');
   }
 
-  async startTour() {
+  async seedInvalidTourProgram() {
+    const name = 'compile_error.c';
+    const data = readFileSync(new URL(`../programs/${name}`, import.meta.url), 'utf8');
+    await this.page.addInitScript(({ name, data }) => {
+      const file = { name, data, type: 'file', path: `root/e2e/${name}`, parentPath: 'root/e2e' };
+      const e2e = { name: 'e2e', type: 'dir', path: 'root/e2e', parentPath: 'root', children: { [name]: file } };
+      localStorage.setItem('fileSystem', JSON.stringify({ name: 'root', type: 'dir', path: 'root', children: { e2e } }));
+    }, { name, data });
+  }
+
+  async openTourProgram(folder: string, file: string) {
     await this.page.goto('/debugger');
+    await this.advanceTour(1, 2, 3, 4, 5, 6, 7);
+    await this.openTourFolder('root');
+    await this.advanceTour(9);
+    await this.openTourFolder(folder);
+    await this.debuggerPage.selectProgram(file);
+    await this.expectTourStep(11);
   }
 
   get tourHeading() {
@@ -55,7 +72,7 @@ export class MobileDebugger {
     }
   }
 
-  async openTourFolder(name: string) {
+  private async openTourFolder(name: string) {
     await this.panels.Files.getByText(name, { exact: true }).click();
   }
 

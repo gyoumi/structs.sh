@@ -16,13 +16,7 @@ test('the debugger starts in Files through 860px and shows all panes above it', 
 
 test('the phone tour follows the example from Files to Code, Variables and Diagram', async ({ debuggerPage }) => {
   const mobile = new MobileDebugger(debuggerPage);
-  await mobile.startTour();
-  await mobile.advanceTour(1, 2, 3, 4, 5, 6, 7);
-  await mobile.openTourFolder('root');
-  await mobile.advanceTour(9);
-  await mobile.openTourFolder('LinkedListWorkspace');
-  await debuggerPage.selectProgram('linked_list_helper_fns.c');
-  await mobile.expectTourStep(11);
+  await mobile.openTourProgram('LinkedListWorkspace', 'linked_list_helper_fns.c');
   await expect(mobile.tourHeading, 'opening the example should introduce the editor').toHaveText('The Code Editor');
   await mobile.expectPane('Code');
   await mobile.advanceTour(11);
@@ -33,6 +27,19 @@ test('the phone tour follows the example from Files to Code, Variables and Diagr
   await mobile.expectTourStep(15);
   await mobile.expectPane('Diagram');
   await mobile.skipTour();
+});
+
+test('the phone tour keeps compile errors visible in Code', async ({ debuggerPage }) => {
+  const mobile = new MobileDebugger(debuggerPage);
+  await mobile.seedInvalidTourProgram();
+  await mobile.openTourProgram('e2e', 'compile_error.c');
+  await mobile.advanceTour(11);
+  await debuggerPage.compileButton.click();
+  await expect(debuggerPage.console, 'the tour should compile the selected invalid file').toContainText(
+    'undeclared_variable',
+  );
+  await expect(debuggerPage.console, 'the tour should leave the compiler diagnostic visible').toBeVisible();
+  await mobile.expectPane('Code');
 });
 
 test('Enter on a file opens its source in Code on a phone', async ({ debuggerPage }) => {

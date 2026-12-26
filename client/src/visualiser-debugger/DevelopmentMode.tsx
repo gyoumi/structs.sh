@@ -49,7 +49,11 @@ const DevelopmentModeContent = () => {
   const run = tour.status === 'running';
   const stepIndex = tour.status === 'running' ? tour.stepIndex : 0;
   const [pane, dispatch] = useReducer(transition, { status: 'files' });
-  const showConsole = useCallback(() => dispatch({ type: 'select', pane: 'code' }), []);
+  const showConsole = useCallback(() => {
+    // Diagnostics take priority over the tour's next panel.
+    dispatchTour({ type: 'end' });
+    dispatch({ type: 'select', pane: 'code' });
+  }, [dispatchTour]);
   const active = (run ? tourPane(steps[stepIndex]?.target) : undefined) ?? pane.status;
   const file = useUserFsStateStore((state) => state.currFocusFilePath.split('/').at(-1));
   const saveStatus = useSaveStatusStore((state) => state.status);

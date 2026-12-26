@@ -1,10 +1,12 @@
 import React, { useEffect } from 'react';
 import Alert from '@mui/material/Alert';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import type { AlertProps } from '@mui/material/Alert';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useToastStateStore } from '../../Store/toastStateStore';
 
 const Toast: React.FC = () => {
+  const offset = useMediaQuery('(max-width: 860px)') ? 0 : -50;
   const currentMessage = useToastStateStore((state) => state.currentToastMessage);
   const clearMessage = useToastStateStore((state) => state.clearToastMessage);
 
@@ -46,9 +48,9 @@ const Toast: React.FC = () => {
             right: '20px',
             zIndex: 1000,
           }}
-          initial={{ opacity: 0, y: -50 }}
+          initial={{ opacity: 0, y: offset }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -50 }}
+          exit={{ opacity: 0, y: offset }}
           transition={{ duration: 0.5 }}
         >
           <Alert
