@@ -29,25 +29,33 @@ export const LIST_CLASSES: Record<string, string[]> = {
   delete: ['the only node', 'index 0', 'in the middle', 'the last node'],
 };
 
-/** Which of LIST_CLASSES `op` is on a list holding `data`, as `command: kind`. */
+/** Which of LIST_CLASSES `op` is on a list holding `data`, as `command: kind`. Throws for an index the page's form refuses. */
 export const listClassOf = (data: number[], { command, args: [first, index] }: ListOp): string => {
-  const at = (place: number, last: number) =>
-    place === 0 ? 'at 0' : place === last ? 'at the end' : 'in the middle';
+  const at = (place: number, last: number) => {
+    if (place < 0 || place > last) {
+      throw new Error(
+        `${command}(${first}, ${index}) on [${data}]: index ${place} isn't in the list`
+      );
+    }
+    return place === 0 ? 'at 0' : place === last ? 'at the end' : 'in the middle';
+  };
   const kind = (() => {
     const isEmpty = data.length === 0;
     switch (command) {
       case 'insert':
-        return isEmpty ? 'at 0 of an empty list' : at(index, data.length);
+        return isEmpty ? `${at(index, 0)} of an empty list` : at(index, data.length);
       case 'search':
         if (isEmpty) return 'an empty list';
         return data.includes(first) ? 'a value there, maybe more than once' : 'a value not there';
-      case 'delete':
+      case 'delete': {
+        const place = at(first, data.length - 1);
         if (data.length === 1) return 'the only node';
         return {
           'at 0': 'index 0',
           'at the end': 'the last node',
           'in the middle': 'in the middle',
-        }[at(first, data.length - 1)];
+        }[place];
+      }
       default:
         return isEmpty ? 'an empty list' : 'a list';
     }

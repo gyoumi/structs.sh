@@ -42,7 +42,7 @@ export type Played = {
   what: string;
   steps: string;
   /** Each step's line, step 1 first. */
-  lines: (number | null)[];
+  lines: number[];
   drawingAt: (step: number) => Seen[];
   finished: () => Seen[];
   list: ReturnType<typeof loadedList>;
