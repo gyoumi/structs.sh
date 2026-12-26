@@ -20,8 +20,9 @@ import { IFileDirNode, IFileFileNode, IFileType } from './FS/IFileSystem';
 type DialogKind = 'closed' | 'create' | 'delete';
 
 const WorkspaceSelector = () => {
-  const { fileSystem, currFocusDirPath, currFocusFilePath } = useUserFsStateStore.getState();
-  let currFocus = currFocusFilePath || currFocusDirPath;
+  const { fileSystem, currFocusDirPath, currFocusFilePath, resetRootPaths } =
+    useUserFsStateStore.getState();
+  const currFocus = currFocusFilePath || currFocusDirPath;
   const [dialog, setDialog] = useState<DialogKind>('closed');
   const [createType, setCreateType] = useState<IFileType>('File');
   const [newItemName, setNewItemName] = useState('');
@@ -52,6 +53,10 @@ const WorkspaceSelector = () => {
   };
 
   const handleCreate = () => {
+    if (newItemName.includes('/')) {
+      alert('Names cannot contain "/".');
+      return;
+    }
     const parentDir = fileSystem.getDirFromPath(currFocusDirPath);
     if (!parentDir) {
       alert('No directory selected or directory does not exist.');
@@ -87,6 +92,8 @@ const WorkspaceSelector = () => {
   };
 
   const handleDelete = () => {
+    // The button can still be clicked while the closed dialog fades out.
+    if (dialog !== 'delete') return;
     const dirToDelete = fileSystem.getDirFromPath(currFocus);
     const fileToDelete = fileSystem.getFileFromPath(currFocus);
     if (!dirToDelete && !fileToDelete) {
@@ -99,8 +106,8 @@ const WorkspaceSelector = () => {
       fileSystem.deleteFile(dirToDelete);
     }
     fileSystem.saveChanges();
+    resetRootPaths();
     forceRerender();
-    currFocus = 'root';
     handleDeleteClose();
   };
 

@@ -24,13 +24,10 @@ const CodeEditor: React.FC = () => {
 
   useEffect(() => {
     // Update currFile based on currFocusFilePath
-    const file = fileSystem.getFileFromPath(currFocusFilePath) as IFileFileNode;
-    if (file === undefined) {
-      return;
-    }
-    setOnboardingCurrFile(file.name);
+    const file = fileSystem.getFileFromPath(currFocusFilePath);
     setCurrFile(file);
     setCode(file?.data || '');
+    if (file) setOnboardingCurrFile(file.name);
   }, [currFocusFilePath, fileSystem, setOnboardingCurrFile]);
 
   const markers: IMarker[] = [
@@ -56,6 +53,7 @@ const CodeEditor: React.FC = () => {
   return (
     <AceEditor
       value={code}
+      readOnly={!currFile}
       onChange={handleSetCode}
       mode="c_cpp"
       theme={darkMode ? 'tomorrow_night' : 'tomorrow'}
