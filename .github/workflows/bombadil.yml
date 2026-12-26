@@ -3,7 +3,7 @@ name: Bombadil
 # Property-based exploration of the production client with Bombadil
 # (see bombadil/run.mjs). One job checks the specs and builds the client; the
 # smoke, cross-topic, phone, debugger (compile, tour, stepping, timeline, console, files, shell and configure), crumbs
-# (loading today's crumb, swapping its numbers, running and scoring it, its end and sharing, playing a run back, the theme and About, the slots, Run and Skip by keyboard, the playback toolbar, the slider and Speed by keyboard, keys on a drawing, the header and Share by keyboard, the mouse on a drawing, and running and scoring it on a phone, against the crumbs fixture API) and per-topic
+# (loading today's crumb, swapping its numbers, running and scoring it, its end and sharing, playing a run back, the theme and About, the slots, Run and Skip by keyboard, the playback toolbar, the slider and Speed by keyboard, keys on a drawing, the header and Share by keyboard, the mouse on a drawing, and swapping, running and scoring it and its end on a phone, against the crumbs fixture API) and per-topic
 # visualiser runs then explore that build in parallel. Pull requests into the bombadil branch run
 # short checks immediately; schedule and workflow_dispatch activate once
 # bombadil merges into the default branch (dev).
@@ -236,6 +236,18 @@ jobs:
             what: running and scoring it on a 390x844 phone
             viewport: phone
             # Reaching every control by scrolling, Run bringing the drawings into view on both kinds of stages, and every mark of the strip need several games in one run.
+            time_limit: 90s
+          - spec: crumbs-swapping
+            name: crumbs-swapping-phone
+            what: swapping its numbers on a 390x844 phone
+            viewport: phone
+            # Slots in one row and in two need several crumbs in one run.
+            time_limit: 90s
+          - spec: crumbs-ending
+            name: crumbs-ending-phone
+            what: its end and sharing on a 390x844 phone
+            viewport: phone
+            # Streaks and games coming back over need several games in one run.
             time_limit: 90s
     env:
       TIME_LIMIT: ${{ inputs.time_limit || matrix.time_limit || '60s' }}

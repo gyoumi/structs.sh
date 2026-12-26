@@ -3,22 +3,23 @@
 // and where Share is. The badge, the reason and the messages are read with
 // the rest of the game (runPage.ts). A part must really be seen (swapPage.ts,
 // seenText): when it is not, its text says so, so it differs. It registers no extractor.
-import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
+import type { ClickTarget } from '../visualiser/clickTarget.ts';
 import { textOf } from './crumbsPage.ts';
 import type { SeenClipboard, SeenEnd } from './endChecks.ts';
 import { STAND_IN_KEY, type StandIn } from './endCustom.ts';
+import { reachTarget } from './reachPage.ts';
 import type { SeenRun } from './runChecks.ts';
 import { CLIPBOARD_MODES } from './shareWatch.ts';
 import type { Box } from './swapChecks.ts';
 import { boxOf, gameButton, scoreOutput, seenText } from './swapPage.ts';
 
-/** Share on screen: its box, where to click it, and whether it is enabled and can be clicked. */
+/** Share: its box, where to click it, and whether it is enabled and can be clicked; off screen, once scrolled to (reachPage.ts). */
 export type ShareSpot = { box: Box; target: ClickTarget | null; enabled: boolean; clickable: boolean };
 
 export function shareSpot(doc: Document, win: Window): ShareSpot | null {
   const button = gameButton(doc, 'Share');
   if (button === undefined) return null;
-  return { box: boxOf(button), target: clickTarget(doc, win, button, true), enabled: !button.disabled, clickable: clickTarget(doc, win, button) !== null };
+  return { box: boxOf(button), target: reachTarget(doc, win, button, true), enabled: !button.disabled, clickable: reachTarget(doc, win, button) !== null };
 }
 
 /** The stand-in placed last on this window, or null. */

@@ -12,10 +12,12 @@
 // check of 3a.3 but the Speed menu's still holds. The playback toolbar is
 // 3a.5's, the theme and About 3a.6's, the keyboard 3a.7a's (crumbs-keys.ts),
 // 3a.7b's (crumbs-toolbar-keys.ts), 3a.7c's (crumbs-drawing-keys.ts) and
-// 3a.7d's (crumbs-header-keys.ts), the phone 3a.8's.
+// 3a.7d's (crumbs-header-keys.ts), the header on a phone 3a.8d's. At
+// 390x844 (--viewport phone, 3a.8b) Run and Share may lie off screen: they are
+// scrolled to first, and the phone's own checks of crumbs-running.ts hold too.
 //
 //   node bombadil/run.mjs --crumbs-api --spec bombadil/specs/crumbs-ending.ts \
-//     --path /crumbs --allow-path /crumbs --allow-path /
+//     --path /crumbs --allow-path /crumbs --allow-path / [--viewport phone]
 export {
   noHttpErrorCodes,
   noUncaughtExceptions,
@@ -38,6 +40,10 @@ export {
   staysOnPage,
   noAlerts,
   gameGoesOn,
+  pageScrolls,
+  runShown,
+  stripMatches,
+  stripAgrees,
   endMatches,
   streakMatches,
   shareWorks,

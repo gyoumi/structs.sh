@@ -80,6 +80,7 @@ function controlOf(action: Action | null, before: Controls): string | null {
   if (hit(action, before.run?.box ?? null)) return 'run';
   if (hit(action, before.skip?.box ?? null)) return 'skip';
   if (hit(action, before.speed) || hit(action, before.fastest)) return 'speed';
+  if (hit(action, before.share)) return 'share';
   return 'leave';
 }
 
@@ -144,7 +145,7 @@ export function createPhoneReader(): (state: State, facts: PhoneFacts, did: stri
     const stripWrong = stripDifference(facts.watch, facts.seen, strip, win.innerWidth, stepCard);
     stripCheck = checkTransition(stripCheck, checkEvent(facts.move, stripWrong !== null, now));
     if (stripWrong === null && strip !== null && facts.move !== null) {
-      if (markWritten !== facts.move) did.push(`strip:${MARKS[strip.mark] ?? 'none'}`);
+      if (markWritten !== facts.move) did.push(`strip:${MARKS[strip.mark] ?? 'none'}`, ...(facts.watch.status === 'over' ? ['strip:over'] : []));
       if (comparisonWritten !== facts.move && strip.comparison !== null) {
         did.push('strip:comparison');
         comparisonWritten = facts.move;
