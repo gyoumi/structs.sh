@@ -42,7 +42,7 @@
   "steps": [
    {
     "readout": "Step 1 of 6",
-    "line": 6,
+    "line": 5,
     "narration": "Delete 45",
     "drawing": {
      "nodes": "20@0,2 30@1,1 40@2,2 50[outline]@3,0 60@4,2 70@5,1 80@6,2",
@@ -52,7 +52,7 @@
    },
    {
     "readout": "Step 2 of 6",
-    "line": 7,
+    "line": 6,
     "narration": "Delete 45",
     "drawing": {
      "nodes": "20@0,2 30@1,1 40@2,2 50[outline]@3,0 60@4,2 70@5,1 80@6,2",
@@ -62,7 +62,7 @@
    },
    {
     "readout": "Step 3 of 6",
-    "line": 8,
+    "line": 7,
     "narration": "Delete 45",
     "drawing": {
      "nodes": "20@0,2 30[outline]@1,1 40@2,2 50[outline]@3,0 60@4,2 70@5,1 80@6,2",
@@ -72,7 +72,7 @@
    },
    {
     "readout": "Step 4 of 6",
-    "line": 9,
+    "line": 8,
     "narration": "Delete 45",
     "drawing": {
      "nodes": "20@0,2 30[outline]@1,1 40@2,2 50[outline]@3,0 60@4,2 70@5,1 80@6,2",
@@ -82,7 +82,7 @@
    },
    {
     "readout": "Step 5 of 6",
-    "line": 8,
+    "line": 7,
     "narration": "Delete 45",
     "drawing": {
      "nodes": "20@0,2 30[outline]@1,1 40[outline]@2,2 50[outline]@3,0 60@4,2 70@5,1 80@6,2",

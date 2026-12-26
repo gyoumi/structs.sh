@@ -25,16 +25,10 @@ export interface DrawingReader {
 /** What one run expects of the code panel, besides one marked line at every step. */
 export interface StepLoopOptions {
   /**
-   * The step numbers (1-based) at which today's build marks no code line: neither aria-current="step" nor the
-   * data-current highlight on any line, recorded as line 0. The list is exact: such a step marking any line is an
-   * error, and so is any other step that doesn't mark exactly one, the same with both. Empty by default.
-   */
-  unmarkedSteps?: number[];
-  /**
-   * How the code panel is checked at each step. `exact` (the default) is as `unmarkedSteps` says. `either` lets
-   * each step mark exactly one line (the same line with both markers) or none (neither marker, recorded as line
-   * 0), for recording a run whose unmarked steps aren't known yet; the marking must still hold while the step
-   * settles. `absent` is for a page with no code panel (/crumbs): nothing is checked, and every line is 0.
+   * How the code panel is checked at each step. `exact` (the default) wants exactly one line marked, the same line
+   * with aria-current="step" and with the data-current highlight. `either` also lets a step mark none (neither
+   * marker, recorded as line 0), for recording a run that may have such steps; the marking must still hold while
+   * the step settles. `absent` is for a page with no code panel (/crumbs): nothing is checked, and every line is 0.
    */
   codePanel?: 'exact' | 'either' | 'absent';
   /** The `<svg>` whose shapes must hold still: the visualiser's `#visualiser-canvas` by default, or a crumbs stage's. */
@@ -68,8 +62,8 @@ export interface SteppedBase {
   step: number;
   /**
    * The 1-based code line marked as the current step, with both aria-current="step" and the data-current
-   * highlight; 0 at a step the run lists in `unmarkedSteps`, which marks no line, at a step that marks none
-   * with `codePanel: 'either'`, and at every step with `codePanel: 'absent'`.
+   * highlight; 0 at a step that marks none with `codePanel: 'either'`, and at every step with
+   * `codePanel: 'absent'`.
    */
   line: number;
   /** What the reader's `offScreen` reported for this step. */
@@ -89,8 +83,7 @@ type BoxIn = typeof drawingBox;
  * every sample must show exactly `Step N of M` with a visible Play button (Replay on the last step); anything
  * else, or a step that doesn't settle within 5 s, is an error naming the step and what was shown. Every sample
  * from then on must also show the code listing and mark exactly one of its lines with aria-current="step", and
- * the same one line with the data-current highlight (none of either at the steps in `unmarkedSteps`), the same
- * in every sample until the step settles; otherwise it is an error naming the step and both lists of lines, so a
+ * the same one line with the data-current highlight, the same in every sample until the step settles; otherwise it is an error naming the step and both lists of lines, so a
  * marker that flickers while the drawing settles fails too (`codePanel` loosens this check or turns it off, and
  * `canvas` names another drawing). Returns what each step left. The loop runs
  * inside the page so a run of a thousand steps doesn't pay a round trip per step. It reads the `Step N of M`
@@ -100,7 +93,7 @@ export async function stepToTheEnd<Kept>(
   page: Page,
   context: string,
   reader: DrawingReader,
-  { unmarkedSteps = [], codePanel = 'exact', canvas = '#visualiser-canvas' }: StepLoopOptions = {},
+  { codePanel = 'exact', canvas = '#visualiser-canvas' }: StepLoopOptions = {},
 ): Promise<(SteppedBase & Kept)[]> {
   const toolbar = page.getByRole('toolbar', { name: 'Playback' });
   const handles = {
@@ -113,7 +106,7 @@ export async function stepToTheEnd<Kept>(
   await page.addScriptTag({ content: `${reader.script}\nwindow.stepLoopDrawingBox = ${drawingBox.toString()};` });
   const { script: _script, ...names } = reader;
   const result = await page.evaluate(
-    async ({ svg, stage, next, readout, toolbar: bar, unmarkedSteps: unmarkedAt, codePanel: codeMode, names: { read, record, offScreen, shapes: selector, roles, options } }) => {
+    async ({ svg, stage, next, readout, toolbar: bar, codePanel: codeMode, names: { read, record, offScreen, shapes: selector, roles, options } }) => {
       const inPage = window as unknown as Window;
       const readView = inPage[read] as unknown as (svg: SVGSVGElement, roles: Record<string, string>) => unknown;
       const keep = inPage[record] as unknown as (view: unknown, options: unknown) => Record<string, unknown>;
@@ -155,15 +148,12 @@ export async function stepToTheEnd<Kept>(
         return { listed: items.length, aria: marked((item) => item.getAttribute('aria-current') === 'step'), highlight: marked((item) => item.hasAttribute('data-current')) };
       };
       type CodeLines = ReturnType<typeof codeLines>;
-      // What is wrong with the markers at a step, or null: one line marked with both, or none of either where unmarked.
-      const markerFault = (lines: CodeLines, unmarked: boolean) => {
+      // What is wrong with the markers at a step, or null: one line marked with both, or none of either where `either` allows it.
+      const markerFault = (lines: CodeLines) => {
         if (codeMode === 'absent') return null;
         const both = `aria-current="step" is on lines [${lines.aria.join(', ')}], data-current on lines [${lines.highlight.join(', ')}]`;
         if (lines.listed === 0) return 'the code panel shows no code listing (no lines in the list "Code for this operation")';
         if (codeMode === 'either' && lines.aria.length === 0 && lines.highlight.length === 0) return null;
-        if (unmarked) {
-          return lines.aria.length || lines.highlight.length ? `the code panel should mark no line at this step, as today's build doesn't, with neither aria-current="step" nor data-current; ${both}` : null;
-        }
         return lines.aria.length === 1 && lines.highlight.length === 1 && lines.aria[0] === lines.highlight[0]
           ? null
           : `the code panel should mark exactly one line as the current step, the same line with aria-current="step" and with the data-current highlight; ${both}`;
@@ -237,7 +227,6 @@ export async function stepToTheEnd<Kept>(
           if (performance.now() - started > 20_000) return { error: `Next step from Step ${at.step} of ${total} didn't stop at Step ${want} within 20 s; the readout shows "${shown}" with ${playButton()}` };
         }
         const stopped = performance.now();
-        const unmarked = unmarkedAt.includes(want);
         let settled = sample();
         const first = settled.code;
         for (let seen = ''; ; ) {
@@ -246,7 +235,7 @@ export async function stepToTheEnd<Kept>(
               error: `step ${want} of ${total}: once the readout reached ${expected.readout}, every sample while the drawing settled should show exactly "${expected.readout}" with a visible ${expected.button} button, but one showed "${settled.readout}" with ${settled.button}`,
             };
           }
-          const fault = markerFault(settled.code, unmarked);
+          const fault = markerFault(settled.code);
           if (fault) return { error: `step ${want} of ${total}: once the readout reached ${expected.readout}, in a sample while the drawing settled, ${fault}` };
           if (JSON.stringify(settled.code) !== JSON.stringify(first)) {
             return {
@@ -272,12 +261,12 @@ export async function stepToTheEnd<Kept>(
         const shapes = Array.from(svg.querySelectorAll(selector));
         const off = outside({ svg: drawing, view: settled.view, roles, shapes, before, after: settled.boxes, visible, controls: stageControls() });
         before = settled.boxes;
-        steps.push({ ...keep(settled.view, options), step: want, line: unmarked || codeMode === 'absent' ? 0 : (settled.code.aria[0] ?? 0), offScreen: off });
+        steps.push({ ...keep(settled.view, options), step: want, line: codeMode === 'absent' ? 0 : (settled.code.aria[0] ?? 0), offScreen: off });
         at = position() ?? at;
       }
       return { steps };
     },
-    { ...handles, unmarkedSteps, codePanel, names },
+    { ...handles, codePanel, names },
   );
   if ('error' in result) throw new Error(`${context}: ${result.error}`);
   return result.steps as (SteppedBase & Kept)[];

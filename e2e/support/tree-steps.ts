@@ -147,8 +147,8 @@ export class TreeDrawing {
   /**
    * From a paused point, presses Next step until the run's last step, one step at a time, with the checks
    * `stepToTheEnd` in step-loop.ts makes at every step (a tap reaches Next step, the step settles in the drawing
-   * and on screen, the readout and play button hold, one code line is marked, or none at the steps listed in
-   * `unmarkedSteps`). Returns what each step left.
+   * and on screen, the readout and play button hold, one code line is marked).
+   * Returns what each step left.
    */
   async stepToTheEnd(context: string, options: StepLoopOptions = {}): Promise<TreeStep[]> {
     return stepToTheEnd<{ view: TreeView }>(this.page, context, {

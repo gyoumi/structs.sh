@@ -22,8 +22,8 @@
  },
  "played": {
   "ended": {
-   "readout": "No steps yet",
-   "line": null,
+   "readout": "Step 1 of 1",
+   "line": 6,
    "narration": "Search 20",
    "drawing": {
     "head": "hidden",
@@ -33,6 +33,19 @@
     "stray": ""
    }
   },
-  "steps": []
+  "steps": [
+   {
+    "readout": "Step 1 of 1",
+    "line": 6,
+    "narration": "Search 20",
+    "drawing": {
+     "head": "hidden",
+     "row": "",
+     "below": "",
+     "pointers": "",
+     "stray": ""
+    }
+   }
+  ]
  }
 }

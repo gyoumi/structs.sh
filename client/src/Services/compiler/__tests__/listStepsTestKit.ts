@@ -144,19 +144,12 @@ export const listSessionWith = async (
   return session;
 };
 
-type Stepper = typeof listSteps;
-
-/** Runs `name(...args)` on the session and gives the run and `steps`' steps for it (listSteps unless given). */
-export const listStepsFor = (
-  session: Session,
-  name: string,
-  args: number[],
-  steps: Stepper = listSteps
-) => {
+/** Runs `name(...args)` on the session and gives the run and listSteps' steps for it. */
+export const listStepsFor = (session: Session, name: string, args: number[]) => {
   const operation = operationOf(session, name);
   const run: OperationRun = session.call(name, ...args);
-  const given = steps(run, operation, listOf(session));
-  return { run, operation, steps: given, written: given.map(writtenList) };
+  const steps = listSteps(run, operation, listOf(session));
+  return { run, operation, steps, written: steps.map(writtenList) };
 };
 
 /** Line `n` from 1 of `code` whose text, trimmed, is `text`. */

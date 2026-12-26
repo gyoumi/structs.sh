@@ -42,7 +42,7 @@
     "narration": "Delete at index 0",
     "drawing": {
      "head": "→10",
-     "row": "10",
+     "row": "10[accent]",
      "below": "",
      "pointers": "curr@10",
      "stray": ""
@@ -54,7 +54,7 @@
     "narration": "Delete at index 0",
     "drawing": {
      "head": "hidden",
-     "row": "10",
+     "row": "10[accent]",
      "below": "",
      "pointers": "curr@10",
      "stray": ""

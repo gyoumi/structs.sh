@@ -1,8 +1,13 @@
-import type { DrawnEdge, DrawnNode, EdgeEnd, NodeTone } from '../../../Services/compiler/treeSteps';
-import type { BstStep } from '../c/bstSteps';
+import type {
+  DrawnEdge,
+  DrawnNode,
+  EdgeEnd,
+  NodeTone,
+  TreeStep,
+} from '../../../Services/compiler/treeSteps';
 
 /** The tree as drawn at one step, or at rest before the first. */
-export type Drawing = Pick<BstStep, 'nodes' | 'edges'>;
+export type Drawing = Pick<TreeStep, 'nodes' | 'edges'>;
 
 export type Side = DrawnEdge['side'];
 
@@ -213,7 +218,7 @@ const stepPhases = (before: Drawing, after: Drawing, closeUp: boolean): Phase[] 
 };
 
 /** For each step that creates a node, the step that sets the stage's bounds for it. */
-const boundsSteps = (drawings: Drawing[], steps: BstStep[]): Map<number, DrawnNode[]> => {
+const boundsSteps = (drawings: Drawing[], steps: TreeStep[]): Map<number, DrawnNode[]> => {
   const fits = new Map<number, DrawnNode[]>();
   steps.forEach((step, index) => {
     const created = createdNodes(drawings[index], step);
@@ -234,7 +239,7 @@ const boundsSteps = (drawings: Drawing[], steps: BstStep[]): Map<number, DrawnNo
 };
 
 /** How to play `steps` from the tree at `rest`: each step compared with the one before it. */
-export const planSteps = (rest: Drawing, steps: BstStep[]): StepPlan[] => {
+export const planSteps = (rest: Drawing, steps: TreeStep[]): StepPlan[] => {
   const drawings: Drawing[] = [rest, ...steps];
   const fits = boundsSteps(drawings, steps);
   return steps.map((step, index) => {

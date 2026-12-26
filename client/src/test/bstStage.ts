@@ -1,10 +1,11 @@
 import BSTStepAnimationProducer from '@/visualiser-src/binary-search-tree-visualiser/animation-producer/BSTStepAnimationProducer';
-import { type BstStep, bstSteps } from '@/visualiser-src/binary-search-tree-visualiser/c/bstSteps';
+import { bstSteps } from '@/visualiser-src/binary-search-tree-visualiser/c/bstSteps';
 import GraphicalBST from '@/visualiser-src/binary-search-tree-visualiser/data-structure/GraphicalBST';
 import type GraphicalBSTNode from '@/visualiser-src/binary-search-tree-visualiser/data-structure/GraphicalBSTNode';
 import type AnimationProducer from '@/visualiser-src/common/AnimationProducer';
 import { type CanvasTarget, withCanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import type { Session } from '@/Services/debugger/wasm/session';
+import type { TreeStep } from '@/Services/compiler/treeSteps';
 import { FUNCTIONS } from '@/Services/compiler/__tests__/pageRecordings';
 import { operationOf, treeOf } from '@/Services/compiler/__tests__/treeStepsTestKit';
 import { type Seen, settleLoad, STAGE } from './stages';
@@ -65,7 +66,7 @@ export const compiledProducer = (
 /** Calls `producer.play(steps)` with `target` (STAGE unless given) as the stage. */
 export const playOn = (
   producer: BSTStepAnimationProducer,
-  steps: BstStep[],
+  steps: TreeStep[],
   target: CanvasTarget = STAGE
 ) => withCanvasTarget(target, () => producer.play(steps));
 

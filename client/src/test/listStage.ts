@@ -1,9 +1,8 @@
 import type AnimationProducer from '@/visualiser-src/common/AnimationProducer';
 import { type CanvasTarget, withCanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import LinkedListStepAnimationProducer from '@/visualiser-src/linked-list-visualiser/animation-producer/LinkedListStepAnimationProducer';
-import { linkedListSteps } from '@/visualiser-src/linked-list-visualiser/c/linkedListSteps';
 import GraphicalLinkedList from '@/visualiser-src/linked-list-visualiser/data-structure/GraphicalLinkedList';
-import type { ListStep } from '@/Services/compiler/listSteps';
+import { type ListStep, listSteps } from '@/Services/compiler/listSteps';
 import type { Session } from '@/Services/debugger/wasm/session';
 import { type ListOp, listOf } from '@/Services/compiler/__tests__/listStepsTestKit';
 import { operationOf } from '@/Services/compiler/__tests__/treeStepsTestKit';
@@ -36,11 +35,11 @@ const OPERATIONS: Record<string, (list: GraphicalLinkedList, args: number[]) => 
 export const onList = (list: GraphicalLinkedList, op: ListOp, target: CanvasTarget = STAGE) =>
   withCanvasTarget(target, () => OPERATIONS[op.command](list, op.args));
 
-/** Runs `op` on linked_list.c in `session`: linkedListSteps' steps for it, and the code to show. */
+/** Runs `op` on linked_list.c in `session`: listSteps' steps for it, and the code to show. */
 export const compiledSteps = (session: Session, op: ListOp) => {
   const operation = operationOf(session, op.command);
   const run = session.call(op.command, ...op.args);
-  const steps = linkedListSteps(run, operation, listOf(session));
+  const steps = listSteps(run, operation, listOf(session));
   return { steps, code: operation.code, run };
 };
 

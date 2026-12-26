@@ -30,7 +30,7 @@
  },
  "played": {
   "ended": {
-   "readout": "Step 7 of 7",
+   "readout": "Step 6 of 6",
    "line": 9,
    "narration": "Insert 20",
    "drawing": {
@@ -41,7 +41,7 @@
   },
   "steps": [
    {
-    "readout": "Step 1 of 7",
+    "readout": "Step 1 of 6",
     "line": 5,
     "narration": "Insert 20",
     "drawing": {
@@ -51,7 +51,7 @@
     }
    },
    {
-    "readout": "Step 2 of 7",
+    "readout": "Step 2 of 6",
     "line": 6,
     "narration": "Insert 20",
     "drawing": {
@@ -61,7 +61,7 @@
     }
    },
    {
-    "readout": "Step 3 of 7",
+    "readout": "Step 3 of 6",
     "line": 5,
     "narration": "Insert 20",
     "drawing": {
@@ -71,7 +71,7 @@
     }
    },
    {
-    "readout": "Step 4 of 7",
+    "readout": "Step 4 of 6",
     "line": 6,
     "narration": "Insert 20",
     "drawing": {
@@ -81,8 +81,8 @@
     }
    },
    {
-    "readout": "Step 5 of 7",
-    "line": 6,
+    "readout": "Step 5 of 6",
+    "line": 7,
     "narration": "Insert 20",
     "drawing": {
      "nodes": "20[red]@0,2 30[outline]@1,1 40@2,2 50[outline]@3,0 60@4,2 70@5,1 80@6,2",
@@ -91,17 +91,7 @@
     }
    },
    {
-    "readout": "Step 6 of 7",
-    "line": 9,
-    "narration": "Insert 20",
-    "drawing": {
-     "nodes": "20@0,2 30@1,1 40@2,2 50@3,0 60@4,2 70@5,1 80@6,2",
-     "edges": "30→20 30→40 50→30 50→70 70→60 70→80",
-     "stray": ""
-    }
-   },
-   {
-    "readout": "Step 7 of 7",
+    "readout": "Step 6 of 6",
     "line": 9,
     "narration": "Insert 20",
     "drawing": {

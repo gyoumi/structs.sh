@@ -28,7 +28,7 @@
  "played": {
   "ended": {
    "readout": "Step 5 of 5",
-   "line": 22,
+   "line": 21,
    "narration": "Delete 70",
    "drawing": {
     "nodes": "30@0,1 50@1,0 80@2,1",
@@ -39,7 +39,7 @@
   "steps": [
    {
     "readout": "Step 1 of 5",
-    "line": 8,
+    "line": 7,
     "narration": "Delete 70",
     "drawing": {
      "nodes": "30@0,1 50[outline]@1,0 70@2,1 80@3,2",
@@ -49,7 +49,7 @@
    },
    {
     "readout": "Step 2 of 5",
-    "line": 9,
+    "line": 8,
     "narration": "Delete 70",
     "drawing": {
      "nodes": "30@0,1 50[outline]@1,0 70@2,1 80@3,2",
@@ -59,7 +59,7 @@
    },
    {
     "readout": "Step 3 of 5",
-    "line": 10,
+    "line": 9,
     "narration": "Delete 70",
     "drawing": {
      "nodes": "30@0,1 50[outline]@1,0 70[lit]@2,1 80@3,2",
@@ -69,7 +69,7 @@
    },
    {
     "readout": "Step 4 of 5",
-    "line": 20,
+    "line": 19,
     "narration": "Delete 70",
     "drawing": {
      "nodes": "30@0,1 50[outline]@1,0 80@3,2",
@@ -79,7 +79,7 @@
    },
    {
     "readout": "Step 5 of 5",
-    "line": 22,
+    "line": 21,
     "narration": "Delete 70",
     "drawing": {
      "nodes": "30@0,1 50@1,0 80@2,1",

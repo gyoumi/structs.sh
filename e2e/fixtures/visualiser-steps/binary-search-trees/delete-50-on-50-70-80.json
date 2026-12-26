@@ -27,7 +27,7 @@
  "played": {
   "ended": {
    "readout": "Step 3 of 3",
-   "line": 22,
+   "line": 21,
    "narration": "Delete 50",
    "drawing": {
     "nodes": "70@0,0 80@1,1",
@@ -38,7 +38,7 @@
   "steps": [
    {
     "readout": "Step 1 of 3",
-    "line": 10,
+    "line": 9,
     "narration": "Delete 50",
     "drawing": {
      "nodes": "50[lit]@0,0 70@1,1 80@2,2",
@@ -48,7 +48,7 @@
    },
    {
     "readout": "Step 2 of 3",
-    "line": 20,
+    "line": 19,
     "narration": "Delete 50",
     "drawing": {
      "nodes": "70@1,1 80@2,2",
@@ -58,7 +58,7 @@
    },
    {
     "readout": "Step 3 of 3",
-    "line": 22,
+    "line": 21,
     "narration": "Delete 50",
     "drawing": {
      "nodes": "70@0,0 80@1,1",

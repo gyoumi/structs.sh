@@ -50,7 +50,6 @@ Leaf *plant(Leaf *here, int wanted) {
 Leaf *uproot(Leaf *here, int wanted) {
     if (here == NULL)
         return here;
-    // Keeps the lines level with bst.c, which has a comment here.
     Leaf *top = here;
     if (wanted < here->key) {
         here->lo = uproot(here->lo, wanted);

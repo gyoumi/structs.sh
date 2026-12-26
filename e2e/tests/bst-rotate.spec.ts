@@ -262,13 +262,13 @@ test.describe('a rotation that can’t be done', () => {
 
   const cases: [string, Bst | undefined, BstOperation, string][] = [
     ['rotate left on a missing value', FULL, left(45), 'struct node *rotate_left(struct node *node, int value) {'],
-    ['rotate right on a missing value', FULL, right(45), 'struct node *rotate_right(struce node *node, int value) {'],
+    ['rotate right on a missing value', FULL, right(45), 'struct node *rotate_right(struct node *node, int value) {'],
     ['rotate left on a leaf', FULL, left(20), 'struct node *rotate_left(struct node *node, int value) {'],
-    ['rotate right on a leaf', FULL, right(80), 'struct node *rotate_right(struce node *node, int value) {'],
+    ['rotate right on a leaf', FULL, right(80), 'struct node *rotate_right(struct node *node, int value) {'],
     ['rotate left on a node with only a left child', bstOf([50, 30, 20]), left(30), 'struct node *rotate_left(struct node *node, int value) {'],
-    ['rotate right on a node with only a right child', bstOf([50, 30, 70, 80]), right(70), 'struct node *rotate_right(struce node *node, int value) {'],
+    ['rotate right on a node with only a right child', bstOf([50, 30, 70, 80]), right(70), 'struct node *rotate_right(struct node *node, int value) {'],
     ['rotate left on an empty tree', undefined, left(50), 'struct node *rotate_left(struct node *node, int value) {'],
-    ['rotate right on an empty tree', undefined, right(50), 'struct node *rotate_right(struce node *node, int value) {'],
+    ['rotate right on an empty tree', undefined, right(50), 'struct node *rotate_right(struct node *node, int value) {'],
   ];
   for (const [name, start, operation, firstLine] of cases) {
     test(`${name} shows its code but has no steps, and changes nothing`, async ({ page, visualiser }) => {
