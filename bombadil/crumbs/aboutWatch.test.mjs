@@ -182,6 +182,7 @@ describe('aboutDifference: scrolled phone page (3a.8d)', () => {
     expectDiff(BY_CLICK, phoneOpen({ box: { ...PHONE_TIP_SCROLLED, left: 75, right: 395 } }), 'past right of phone window while scrolled');
     expectDiff(BY_CLICK, phoneOpen({ box: { ...PHONE_TIP_SCROLLED, top: -190, bottom: -84 } }), 'above its scrolled button');
     expectDiff(BY_CLICK, phoneOpen({ box: { ...PHONE_TIP_SCROLLED, top: -210, bottom: -104 } }), 'past the top of the document while scrolled');
+    expectDiff(BY_CLICK, phoneOpen({ box: { ...PHONE_TIP_SCROLLED, top: -10, bottom: 96 } }), 'detached tooltip stuck near viewport top while scrolled');
     expectDiff(BY_CLICK, phoneOpen({ box: { left: 52, top: 750, right: 372, bottom: 856 } }), 'past the bottom of the phone window');
     expectDiff(BY_CLICK, phoneOpen({ buttonBox: PHONE_BTN_TOP, box: { left: 52, top: -10, right: 372, bottom: 96 }, scrollY: 200 }), 'above window when button is still on screen');
   });

@@ -26,7 +26,7 @@ export function headerPropertiesOf(model: () => HeaderModel) {
     themeOnlyRecolours: always(() => model().recolourDifference === null),
     /** About shows what its watch says within 1s of each change (and so whenever nothing happens): closed, or open below its button with its two paragraphs. */
     aboutMatches: settlesWithin(1, (m) => m.aboutMove, (m) => m.aboutDifference !== null),
-    /** Within 4s, always, the toggle and About can be clicked on /crumbs. */
+    /** Within 4s, always, the toggle (on /crumbs and /) and About (on /crumbs) can be clicked. */
     headerReachable: always(() => !model().blocked || eventually(() => !model().blocked).within(4, 'seconds')),
   };
 }
