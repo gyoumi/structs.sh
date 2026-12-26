@@ -1,8 +1,8 @@
 {
  "about": {
    "program": "e2e/programs/shared_next.c",
-   "client": "The production build of client/ as it is at 0d3b2a88 (last changed in 0ac5d708 (\"chore: merge dev into structs-compiler (#237)\")), served by vite preview.",
-   "recorded": "2026-12-25",
+   "client": "The production build of client/ as it is at cd4ed9d5 (last changed in cd4ed9d5 (\"fix(debugger): keep list markers on their nodes and names off a circle's arrow\")), served by vite preview.",
+   "recorded": "2026-12-26",
    "method": "e2e/record-debugger/debugger-steps.spec.ts (pnpm run e2e:record-debugger) opened the program in /debugger in a fresh light-theme browser, compiled it and pressed step forward until the session ended, typing the input (if any) when its line was first highlighted. After each step it read the line highlighted and the canvas once nothing moved (e2e/support/debugger-pictures.ts), and wrote what is drawn and where (e2e/support/debugger-picture.ts). It took the program twice, at 1440x900 with the page's clocks 40 times faster and at 1280x800 in real time, and the two were the same.",
    "checked": "Checked by hand on 2026-12-24 (test sub-agent, step 5a), step by step against the C: each step's line is the next line the program runs; the nodes are the structs reachable from a variable in scope, with the values set so far (?? before a field is set); each arrow is a non-NULL next/left/right; each name sits on the node its pointer holds; list nodes sit left to right in next order and tree nodes by in-order column and depth. 1 and 2 both point at 9 (two arrows into 9), then 2 -> 1. Names one, two, tail each on their node."
  },

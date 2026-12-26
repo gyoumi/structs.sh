@@ -1756,7 +1756,7 @@ stepping forward from step 0, without storing whole drawings for up to 100,000 s
   - When `setAnnotation(annotation)` triggers `recomputing`, `history.clear()` runs first and the first chunk
     (up to 256 steps / 8 ms) runs synchronously so ordinary programs finish immediately in one turn; remaining
     chunks schedule via `requestAnimationFrame` (or `setTimeout(..., 0)` fallback) and check `requestId`
-    before applying. While `status === 'recomputing'` and `currentIndex >= nextIndex`, `currentFrontendState`
+    before applying. While `status === 'recomputing'` and `currentIndex > nextIndex`, `currentFrontendState`
     updates `trees` immediately and draws provisional `drawLists(states[currentIndex].programState, annotation, undefined)`
     so the step's nodes, arrows, and names always match the displayed step and new annotation (never an earlier
     step or old role), then updates to history-aligned places as soon as a chunk reaches `nextIndex > currentIndex`.
