@@ -1,7 +1,7 @@
 {
  "about": {
    "program": "e2e/programs/read_input.c",
-   "client": "The production build of client/ as it is at cd4ed9d5 (last changed in cd4ed9d5 (\"fix(debugger): keep list markers on their nodes and names off a circle's arrow\")), served by vite preview.",
+   "client": "The production build of client/ as it is at 8d842e54 (last changed in 8d842e54 (\"fix(debugger): don't cut a list's motion short when a recompute changes nothing\")), served by vite preview.",
    "recorded": "2026-12-26",
    "method": "e2e/record-debugger/debugger-steps.spec.ts (pnpm run e2e:record-debugger) opened the program in /debugger in a fresh light-theme browser, compiled it and pressed step forward until the session ended, typing the input (if any) when its line was first highlighted. After each step it read the line highlighted and the canvas once nothing moved (e2e/support/debugger-pictures.ts), and wrote what is drawn and where (e2e/support/debugger-picture.ts). It took the program twice, at 1440x900 with the page's clocks 40 times faster and at 1280x800 in real time, and the two were the same.",
    "input": "typed 4, 2, 6 and Ctrl+D when line 23 was first highlighted",
