@@ -1848,6 +1848,44 @@ stepping forward from step 0, without storing whole drawings for up to 100,000 s
 - Visual comparison: side-by-side screenshots and video of the new SVG.js debugger lists vs the previous
   Framer Motion version (and beside trees in `tree_and_list.c`, in light and dark modes).
 
+### 19. Recordings of the pages' motion (step 6a)
+
+`client/src/test/handWrittenBst/` and `handWrittenList/` are the two pages as they were before they ran C.
+Only tests use them, as the reference for "exactly like today's page". Deleting them leaves the browser
+tests as that reference, so the browser tests have to notice what the side-by-side tests do.
+
+**They didn't.** Measured on 26 December 2026 by breaking the pages on purpose and running the 293 browser tests
+that touch them. The recordings of section 13's kind for these pages (`e2e/fixtures/visualiser-steps/`) read each
+step once it has settled, so a fault that only shows on the way there passes them:
+
+| Fault | Browser tests before | Side-by-side tests |
+|---|---|---|
+| All of a tree step's motions play at once instead of in turn | Not noticed | Noticed |
+| A tree step that changes nothing takes no time | Not noticed | Noticed |
+| The stage zooms out for a new node when it appears, not before | Not noticed | Noticed |
+| The list forgets how long it is after an operation, so deleting a value just added does nothing | Not noticed | Noticed |
+| A tree's nodes move slower than its edges (shared code) | Only by CRUMBS' step counts | Noticed |
+
+The new test notices all five, and four more that weren't run against the browser tests before: an edge that slides in
+instead of appearing in place, a tree that closes up a phase late, a list's node that fades once where it faded
+twice, and a list pointer that moves slower.
+
+**What is recorded.** `visualiser-motion.spec.ts` opens a case, presses Run at the slowest speed, and takes over with the progress slider
+during the first step. It reads the page at about four places to a step, forwards and then back, and compares
+each with `e2e/fixtures/visualiser-motion/<topic>/<case>.json`: the readout, the code line marked, every visible
+shape's place, outline, colours and opacity, and the stage's pan and zoom. It compares the narration at the end of
+each operation too, and what an operation that plays nothing leaves on the page.
+
+- **Cases:** the pages' 90 runs in `visualiser-cases.ts`, 8 sessions of 3 to 9 operations on one page, each in both
+  themes, since an operation starts from whatever the last one left behind, and 6 runs on a phone, where the stage is zoomed
+  to fit what is drawn. A tree zooms out before a new node appears, and a list after.
+- **Tolerances:** labels and the stage may be 1 px off, since they are placed by measuring text. A label may be 2.5 px
+  off in height: one drawn as the page opens may be measured before its font has loaded, and keeps that place until it
+  moves. Everything else may be off by its rounding, and a colour by 3 in 255.
+- **Not noticed:** a run that is slower by the same factor throughout, since the slider is a share of the run. And
+  anything only another program would show, such as pointing `head` away and back: `linked_list.c` never does, so
+  `LinkedListStepAnimationProducer`'s own tests on `odd_lists.c` and `two_lists.c` cover those, and stay.
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST and linked-list visualisers (and the debugger's tree and list
@@ -1920,3 +1958,10 @@ and so does "Edit algorithm" on the visualiser pages.
 | **5d** | The linked list page on `linked_list.c` | The same look and motions as today, with its special cases written down as they were for BST ([details](#16-the-linked-list-page-on-linked_listc-step-5d)) |
 | **5e** | Where the debugger's lists go | `drawLists`: rows, names and arrows that never overlap, from the look picked on 25 December 2026 ([details](#17-where-the-debuggers-lists-go-step-5e)) |
 | **5f** | The debugger's lists on the shared parts | `GraphicalLinkedListNode` and its motions in place of Framer Motion ([details](#18-the-debuggers-lists-on-the-list-pages-parts-step-5f)) |
+
+## After both pages: one version of each
+
+| Step | Scope | Deliverable |
+|---|---|---|
+| **6a** | Record the pages' motion | Browser tests that notice what the side-by-side tests do ([details](#19-recordings-of-the-pages-motion-step-6a)) |
+| **6b** | Delete the hand-written BST and linked list | Only `bst.c` and `linked_list.c` are left. The special cases [on the BST page](#special-cases-on-the-bst-page) and [on the linked list page](#special-cases-on-the-linked-list-page) are kept or dropped one by one first |

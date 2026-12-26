@@ -84,7 +84,7 @@ export const describeCase = (c: VisualiserCase): string =>
   `${c.topic}/${c.name}: /visualiser/${c.topic} [${c.data.join(', ')}]${[...c.before, c.operation].map((op, i) => `${i ? ', then' : ' then'} ${op.command}(${op.args.join(', ')})`).join('')}`;
 
 /** Use the same share link to open the case and to identify it in the recording. */
-export const caseSegment = (c: VisualiserCase): string => {
+export const caseSegment = (c: Pick<VisualiserCase, 'topic' | 'data'>): string => {
   if (c.topic === 'graphs') return c.data.join('-');
   return c.data.length ? c.data.map(v => String(v).padStart(2, '0')).join('') : 'empty';
 };
@@ -95,12 +95,6 @@ export class VisualiserRecording {
 
   constructor(readonly page: Page) {
     this.visualiser = new DetailedVisualiserPage(page);
-  }
-
-  /** The readout's text, read even where a narrow screen hides it. */
-  private async readout(): Promise<string> {
-    const readout = this.visualiser.transport.toolbar.locator('xpath=..').getByText(/^\s*(No steps yet|Step \d+ of \d+)\s*$/);
-    return ((await readout.textContent()) ?? '').trim();
   }
 
   /** The one line the code panel marks with both markers, null when it marks none; anything else is an error. */
@@ -117,7 +111,7 @@ export class VisualiserRecording {
     const view = await this.page.evaluate(`(${source})(document.querySelector('#visualiser-canvas'), ${JSON.stringify(roles)})`);
     return {
       button: (await this.visualiser.transport.playButton())?.name ?? '(no play button)',
-      readout: await this.readout(),
+      readout: await this.visualiser.transport.readout(),
       line: await this.line(context),
       narration: await this.visualiser.narration(),
       drawing: notation(view as never),
@@ -172,7 +166,7 @@ export class VisualiserRecording {
     if (!total) return { ended, steps: [] };
     await this.visualiser.transport.rewindWhereShown(context);
     await expect
-      .poll(async () => `${(await this.visualiser.transport.playButton())?.name} at "${await this.readout()}"`, { message: `${context}: Back to the start should show Step 0, paused` })
+      .poll(async () => `${(await this.visualiser.transport.playButton())?.name} at "${await this.visualiser.transport.readout()}"`, { message: `${context}: Back to the start should show Step 0, paused` })
       .toBe(`Play at "Step 0 of ${total}"`);
     const stepped = await stepToTheEnd<{ view: { drawing: unknown; narration: string } }>(this.page, `${context}, Back to the start, then Next step to the end`, recordingReader(c.topic), { codePanel: 'either' });
     const { notation } = READERS[c.topic];
