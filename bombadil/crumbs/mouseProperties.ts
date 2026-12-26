@@ -22,6 +22,10 @@ export const speedMatches = run.speedMatches;
 export const staysOnPage = run.staysOnPage;
 export const noAlerts = run.noAlerts;
 export const gameGoesOn = run.gameGoesOn;
+export const pageScrolls = run.pageScrolls;
+export const runShown = run.runShown;
+export const stripMatches = run.stripMatches;
+export const stripAgrees = run.stripAgrees;
 
 /** Every drawing shows the view its camera watch says within 1s of each cameraMove. */
 export const cameraMatches = settlesWithin(1, (m) => m.cameraMove, (m) => m.cameraDifference !== null);

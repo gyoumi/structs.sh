@@ -15,13 +15,14 @@ import { startOver } from './crumbsCustom.ts';
 import { dropSelection } from '../shared/textSelection.ts';
 import { backToCrumbs, click } from './crumbsNav.ts';
 import { CRUMBS_PATH } from './crumbsPage.ts';
-import { wheelShows } from './cameraWatch.ts';
 import { twoStages } from './keyPlan.ts';
 import { mouseCell, type MouseModel } from './mouseExtractor.ts';
+import { deadWheelDelta, drawingScrollDocY, PHONE_SIZES } from './mousePhone.ts';
 import { clampPoint, dragEndpoints, limitWheel, segmentActs, wheelOrigin, type Act } from './mousePlan.ts';
 import { timeOf } from './mouseWords.ts';
 import { runLengthOf } from './naturalRuns.ts';
 import { planTransition, sameSegment, segmentOf, type Plan, type PlanEvent } from './playPlan.ts';
+import { reaching, wheelTo } from './reachActions.ts';
 import { FASTEST } from './runGuards.ts';
 import { lockedSlots } from './swapWatch.ts';
 
@@ -89,6 +90,11 @@ function visitAction(view: MouseModel, drawing: number): ActionTemplate | null {
 }
 
 function outsidePoint(view: MouseModel): { x: number; y: number } | null {
+  if (view.phone) {
+    const p = view.wheelFrom;
+    const insideAny = view.stages.some((s) => p.x >= s.x && p.x <= s.x + s.width && p.y >= s.y && p.y <= s.y + s.height);
+    return insideAny ? null : p;
+  }
   const first = view.stages[0];
   if (!first) return null;
   const raw = first.x >= 24 ? { x: first.x - 20, y: first.y + first.height / 2 } : { x: view.viewport.width - 12, y: first.y + first.height / 2 };
@@ -110,10 +116,14 @@ function doAct(view: MouseModel, act: Act): ActionTemplate[] | null {
     return null;
   };
   if (clicks.speed?.open && act.type !== 'speed') return at(clicks.speed.target);
-  const needsSettled = act.type === 'visit' || act.type === 'limit' || act.type === 'clickDrawing' || act.type === 'deadDrag' || act.type === 'deadWheel';
+  const needsSettled = act.type === 'visit' || act.type === 'limit' || act.type === 'clickDrawing' || act.type === 'deadDrag' || act.type === 'deadWheel' || act.type === 'resize';
   if (needsSettled && settling(view)) return ['Wait'];
   if ((act.type === 'visit' || act.type === 'limit' || act.type === 'clickDrawing') && blank(view, act.drawing)) {
     return watch.status === 'running' && heldFor() < UNDRAWN_MS ? ['Wait'] : drop();
+  }
+  if (act.type === 'visit' || act.type === 'limit' || act.type === 'clickDrawing' || act.type === 'deadDrag') {
+    const docY = drawingScrollDocY(view.stages.at(act.drawing), view);
+    if (docY !== null) return [wheelTo(view, docY)];
   }
 
   switch (act.type) {
@@ -153,8 +163,7 @@ function doAct(view: MouseModel, act: Act): ActionTemplate[] | null {
     case 'deadWheel': {
       const origin = outsidePoint(view);
       step({ type: 'done' });
-      // In, or out when each drawing is at its most already: a turn that zoomed one must show.
-      return origin ? [wheelAction(origin, view.views.some((shown) => wheelShows(shown, -60)) ? -60 : 60)] : null;
+      return origin ? [wheelAction(origin, deadWheelDelta(view.views, view.phone, view.scroll))] : null;
     }
     case 'swap': {
       if (watch.status !== 'ready') return drop();
@@ -169,6 +178,8 @@ function doAct(view: MouseModel, act: Act): ActionTemplate[] | null {
     }
     case 'speed': {
       if (clicks.speed === null || clicks.speed.label === FASTEST) return drop();
+      // Temporary (B63): the 373px Speed list overflows a 390px-tall landscape phone; turn back to portrait first.
+      if (view.phone && view.viewport.height < 420 && !clicks.speed.open) return [{ SetViewport: PHONE_SIZES.portrait }];
       if (clicks.speed.open) {
         step({ type: 'done' });
         return at(clicks.speed.fastest?.target);
@@ -191,6 +202,9 @@ function doAct(view: MouseModel, act: Act): ActionTemplate[] | null {
       if (watch.status !== 'running') return drop();
       return Date.now() - view.progressSince >= MAX_STALL_MS ? at(clicks.skip) : ['Wait'];
     }
+    case 'resize':
+      step({ type: 'done' });
+      return [{ SetViewport: PHONE_SIZES[act.size] }];
     case 'next':
       chooseNext();
       return ['Wait'];
@@ -216,17 +230,11 @@ function follow(view: MouseModel): void {
     naturalNext = runLengthOf(reply) !== 'long' && (times(natWord) === 0 || chance(0.25));
   }
   const natural = segment.kind === 'try' ? naturalNext && view.clicks.speed?.label === FASTEST && runLengthOf(reply) !== 'long' : naturalNext;
-  const acts = segmentActs(segment, { drawings, over: watch.status === 'over', reply, natural, times, chance, weigh: pickWeighted });
+  const acts = segmentActs(segment, { drawings, over: watch.status === 'over', reply, natural, times, chance, weigh: pickWeighted, phone: view.phone, viewport: view.viewport });
   step({ type: 'planned', segment, acts });
 }
 
-export const mouseActions: ActionGenerator<ActionTemplate> = actions(() => {
-  const view = mouseCell.current;
-  add(view.did);
-  follow(view);
-  // A drag may leave text selected, which Linux would drag on the next press.
-  if (view.selected) return [dropSelection()];
-  if (view.waitFor !== null) return ['Wait'];
+function nextAction(view: MouseModel): ActionTemplate[] {
   switch (plan.status) {
     case 'asking':
       if (!plan.startedOver) {
@@ -250,4 +258,14 @@ export const mouseActions: ActionGenerator<ActionTemplate> = actions(() => {
     default:
       return plan satisfies never;
   }
+}
+
+export const mouseActions: ActionGenerator<ActionTemplate> = actions(() => {
+  const view = mouseCell.current;
+  add(view.did);
+  follow(view);
+  // A drag may leave text selected, which Linux would drag on the next press.
+  if (view.selected) return [dropSelection()];
+  if (view.waitFor !== null) return ['Wait'];
+  return view.phone ? reaching(view, () => nextAction(view)) : nextAction(view);
 });

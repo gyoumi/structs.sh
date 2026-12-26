@@ -8,6 +8,7 @@
 import type { Rect } from './cameraFit.ts';
 import type { CameraWatch } from './cameraWatch.ts';
 import type { Point } from './mouseEvents.ts';
+import { nextPhoneSize, shouldResize, type PhoneSize, type Viewport } from './mousePhone.ts';
 import type { Time } from './mouseWords.ts';
 import { runLengthOf } from './naturalRuns.ts';
 import type { Segment } from './playPlan.ts';
@@ -15,7 +16,7 @@ import type { Segment } from './playPlan.ts';
 export type Times = (word: string) => number;
 export type Options<T> = [number, T][];
 type Weigh = <T>(options: Options<T>) => T | null;
-export type Viewport = { width: number; height: number };
+export type { Viewport };
 
 const OWED = 8;
 const owed = (times: Times, word: string): number => (times(word) === 0 ? OWED : 0);
@@ -51,6 +52,8 @@ export type Act =
   | { type: 'skip' }
   /** Wait for a 5× run to finish by itself with a drawing moved (never Skip unless stalled). */
   | { type: 'naturalWait' }
+  /** Turn or narrow a phone viewport (3a.8e: 844x390, 320x844, and back to 390x844). */
+  | { type: 'resize'; size: PhoneSize }
   /** Move on to the next crumb. */
   | { type: 'next' };
 
@@ -62,6 +65,8 @@ export type PlanAt = {
   times: Times;
   chance: (p: number) => boolean;
   weigh: Weigh;
+  phone?: boolean;
+  viewport?: Viewport;
 };
 
 /** Clamps `point` into `[margin, width - margin] × [margin, height - margin]`, rounded to integers >= 0. */
@@ -211,6 +216,18 @@ function visits(at: PlanAt, least: number, most: number, time: Time, singleOnly 
   });
 }
 
+function phoneResizeAct(at: PlanAt, owedExtra = false): Act[] {
+  if (at.phone !== true || at.viewport === undefined) return [];
+  const owedAny =
+    owedExtra ||
+    at.times('resize:landscape') === 0 ||
+    at.times('resize:narrow') === 0 ||
+    at.times('resize:portrait') === 0 ||
+    (at.drawings === 2 && at.times('resize:two') === 0);
+  if (!shouldResize({ phone: true, viewport: at.viewport }, owedAny, at.chance(0.35) ? 0.1 : 0.9)) return [];
+  return [{ type: 'resize', size: nextPhoneSize(at.viewport, at.times, at.chance(0.5) ? 0.2 : 0.8) }];
+}
+
 /** Plans the acts of the current game segment. */
 export function segmentActs(segment: Segment, at: PlanAt): Act[] {
   const naturalWord = at.drawings === 2 ? 'held:natural:two' : 'held:natural:one';
@@ -232,7 +249,9 @@ export function segmentActs(segment: Segment, at: PlanAt): Act[] {
       const swap: Act[] = owed(at.times, 'refit:swap') > 0 || at.chance(0.25) ? [{ type: 'swap' }] : [];
       // First of all, while the drawing still follows.
       const click: Act[] = owed(at.times, 'click:standsStill') > 0 || at.chance(0.2) ? [{ type: 'clickDrawing', drawing: 0 }] : [];
-      return [...click, ...visits(at, 2, 4, 'idle'), ...dead, ...swap, ...runTail];
+      const resizeBefore = phoneResizeAct(at);
+      const resizeAfter = resizeBefore.length === 0 ? phoneResizeAct(at, at.times('resize:moved') === 0) : [];
+      return [...click, ...resizeBefore, ...visits(at, 2, 4, 'idle'), ...resizeAfter, ...dead, ...swap, ...runTail];
     }
     case 'try': {
       // On a natural 2-stage run, move only one drawing so the other stays following and fits on completion.
@@ -245,10 +264,11 @@ export function segmentActs(segment: Segment, at: PlanAt): Act[] {
       return [...visit, ...click, { type: 'hold', ms: at.weigh(HOLDS) ?? 1500 }, { type: 'skip' }];
     }
     case 'replay': {
-      if (at.over) return [...visits(at, 2, 4, 'over'), { type: 'next' }];
+      const resize = phoneResizeAct(at);
+      if (at.over) return [...resize, ...visits(at, 2, 4, 'over'), { type: 'next' }];
       const visit = visits(at, 1, 3, 'idle');
       const swap = !secondRefit && (owed(at.times, 'refit:swap') > 0 || at.chance(0.35));
-      return [...visit, ...(swap ? [{ type: 'swap' } as const] : []), ...runTail];
+      return [...resize, ...visit, ...(swap ? [{ type: 'swap' } as const] : []), ...runTail];
     }
     default:
       return segment.kind satisfies never;
