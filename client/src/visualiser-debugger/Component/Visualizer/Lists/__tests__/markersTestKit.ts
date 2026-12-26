@@ -45,11 +45,18 @@ export const describeSeen = (seen: Seen[]) =>
   seen.length === 0 ? 'none' : seen.map((m) => `(${m.x},${m.y}) opacity ${m.opacity}`).join(', ');
 export const isAt = (m: Seen, spot: Spot) => m.x === spot.x && m.y === spot.y;
 
-/** Strictly between `from` and `to` on the line joining them (either axis may be still). */
+/** How far a marker is off the line through `from` and `to`. */
+const distanceOff = (m: Seen, from: Spot, to: Spot) => {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  return Math.abs(dx * (m.y - from.y) - dy * (m.x - from.x)) / Math.hypot(dx, dy);
+};
+
+/** Strictly between `from` and `to` on the line joining them, give or take the rounding to 0.1. */
 export const isStrictlyBetween = (m: Seen, from: Spot, to: Spot) => {
   const inside = (v: number, a: number, b: number) =>
     a === b ? v === a : v > Math.min(a, b) && v < Math.max(a, b);
-  return inside(m.x, from.x, to.x) && inside(m.y, from.y, to.y);
+  return inside(m.x, from.x, to.x) && inside(m.y, from.y, to.y) && distanceOff(m, from, to) <= 0.1;
 };
 export const isOnSegment = (m: Seen, from: Spot, to: Spot) =>
   isAt(m, from) || isAt(m, to) || isStrictlyBetween(m, from, to);

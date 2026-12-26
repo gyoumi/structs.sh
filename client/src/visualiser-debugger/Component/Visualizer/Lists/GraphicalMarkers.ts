@@ -42,13 +42,12 @@ export class GraphicalMarkers {
       const own = before.get(key);
       const cameFrom = new Set(names.flatMap((name) => nodeBefore.get(name) ?? []));
       cameFrom.delete(key);
-      const arriving = [...cameFrom].flatMap((from): GraphicalMarker[] => {
-        const start = before.get(from);
-        if (start === undefined) return [];
+      const arriving = [...cameFrom].map((from): GraphicalMarker => {
+        const { spot: start } = before.get(from)!;
         // The node it came from keeps its own marker while a variable points at it.
-        const group = freed.get(from)?.group ?? markerAt(start.spot).opacity(1);
+        const group = freed.get(from)?.group ?? markerAt(start).opacity(1);
         freed.delete(from);
-        return [{ group, spot: start.spot }];
+        return { group, spot: start };
       });
       if (own === undefined && arriving.length === 0) {
         const group = markerAt(spot);
