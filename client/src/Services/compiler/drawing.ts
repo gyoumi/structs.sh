@@ -1,10 +1,11 @@
-import type { Effect, Link } from './stopEffects';
+import type { Link } from './heapChange';
+import type { Effect } from './stopEffects';
 import { childOf, layOut, type Place, type Side, SIDES, type TreeShape } from './treeShape';
 import type { DrawnEdge, DrawnNode, EdgeEnd, NodeTone, TreeStep } from './treeSteps';
 
 type EdgeId = `${string} ${Side}`;
 
-/** What is drawn so far. Tones and lit edges stay until the last step. */
+/** What is drawn so far. Tones and lit edges stay until a move, leaving a node, or the last step. */
 export type Drawing = {
   nodes: Map<string, DrawnNode>;
   edges: Map<EdgeId, { from: string; side: Side; end: EdgeEnd }>;
@@ -40,7 +41,7 @@ const setTone = (drawing: Drawing, key: string, tone: NodeTone) => {
   if (node !== undefined) drawing.nodes.set(key, { ...node, tone });
 };
 
-const free = (drawing: Drawing, after: TreeShape, key: string) => {
+const free = (drawing: Drawing, nodes: TreeShape['nodes'], key: string) => {
   const freed = drawing.nodes.get(key);
   if (freed === undefined) return;
   drawing.nodes.delete(key);
@@ -51,7 +52,7 @@ const free = (drawing: Drawing, after: TreeShape, key: string) => {
   const gap: Place = { column: freed.column, depth: freed.depth };
   [...drawing.edges].forEach(([id, { from, side, end }]) => {
     if (end.at !== 'node' || end.key !== key) return;
-    if (childOf(after, from, side) === null) drawing.edges.delete(id);
+    if (childOf({ root: null, nodes }, from, side) === null) drawing.edges.delete(id);
     else drawing.edges.set(id, { from, side, end: { at: 'gap', ...gap } });
   });
 };
@@ -66,6 +67,20 @@ const relink = (drawing: Drawing, { from, side, to }: Link) => {
   }
 };
 
+/** Lays the tree out again, with what is at `top` and below it plain. */
+const rearrange = (drawing: Drawing, tree: TreeShape, top: string): Drawing => {
+  const moved = new Set(layOut({ root: top, nodes: tree.nodes }).keys());
+  return drawTree(
+    tree,
+    (key) => (moved.has(key) ? 'plain' : (drawing.nodes.get(key)?.tone ?? 'plain')),
+    new Set(
+      [...drawing.lit].filter(
+        (id) => ![...moved].some((key) => SIDES.some((side) => id === edgeId(key, side)))
+      )
+    )
+  );
+};
+
 /** Draws what one line did on top of what is drawn. */
 export const apply = (drawing: Drawing, effect: Effect, after: TreeShape): Drawing => {
   switch (effect.does) {
@@ -73,7 +88,7 @@ export const apply = (drawing: Drawing, effect: Effect, after: TreeShape): Drawi
       setTone(drawing, effect.key, effect.tone);
       return drawing;
     case 'print':
-    case 'pickToMove':
+    case 'pickOut':
       setTone(drawing, effect.key, 'lit');
       return drawing;
     case 'walk': {
@@ -89,16 +104,27 @@ export const apply = (drawing: Drawing, effect: Effect, after: TreeShape): Drawi
     case 'create': {
       const created = new Set(effect.keys);
       return drawTree(
-        after,
+        effect.tree ?? after,
         (key) => (created.has(key) ? 'lit' : (drawing.nodes.get(key)?.tone ?? 'plain')),
         drawing.lit
       );
     }
     case 'free':
-      effect.keys.forEach((key) => free(drawing, after, key));
+      effect.keys.forEach((key) => free(drawing, effect.nodes, key));
       return drawing;
     case 'relink':
       effect.links.forEach((link) => relink(drawing, link));
+      return drawing;
+    case 'rearrange':
+      return rearrange(drawing, effect.tree, effect.top);
+    case 'setValue': {
+      const node = drawing.nodes.get(effect.key);
+      if (node !== undefined) drawing.nodes.set(effect.key, { ...node, value: effect.value });
+      return drawing;
+    }
+    case 'leave':
+      setTone(drawing, effect.key, 'plain');
+      SIDES.forEach((side) => drawing.lit.delete(edgeId(effect.key, side)));
       return drawing;
     default:
       return effect satisfies never;
@@ -116,3 +142,6 @@ export const picture = (drawing: Drawing, line: number): TreeStep => {
     );
   return { line, nodes, edges };
 };
+
+export const sameDrawing = (a: TreeStep, b: TreeStep) =>
+  JSON.stringify([a.nodes, a.edges]) === JSON.stringify([b.nodes, b.edges]);

@@ -1,8 +1,8 @@
 import type { OperationRun } from '../debugger/wasm/session';
 import type { VisualOperation, VisualTree } from '../debugger/wasm/visualSection';
-import { apply, drawTree, picture } from './drawing';
+import { apply, drawTree, picture, sameDrawing } from './drawing';
 import { type Call, isReturningLine, readCalls, type Stop } from './runCalls';
-import { type OperationContext, type StopOutcome, stopOutcomes } from './stopEffects';
+import { type Effect, type OperationContext, type StopOutcome, stopOutcomes } from './stopEffects';
 import { readTree, sameTree } from './treeShape';
 
 export type NodeTone = 'plain' | 'outline' | 'lit' | 'red';
@@ -42,8 +42,12 @@ export type TreeStep = {
   edges: DrawnEdge[];
 };
 
-/** The step drawn most recently, and the stop and call that drew it. */
-type Latest = { step: TreeStep; stop: Stop; call: Call };
+/** The step drawn most recently, the stop and call that drew it, and what it did. */
+type Latest = { step: TreeStep; stop: Stop; call: Call; effects: Effect[] };
+
+/** Whether the step puts part of the tree to rest, so it can already be the last one. */
+const rests = ({ effects }: Latest) =>
+  effects.some(({ does }) => does === 'leave' || does === 'rearrange');
 
 const movesLatestLine = (stop: Stop) => !isReturningLine(stop) && !stop.afterRecursing;
 
@@ -64,28 +68,28 @@ export const treeSteps = (
 
   const [parameter, argument] = Object.keys(first.variables);
   const { calls, stops } = readCalls(run.steps, operation, parameter);
-  const wanted = operation.arguments.length === 0 ? null : first.variables[argument]?.value;
   const before = readTree(first.heap, tree, calls[0]?.node ?? null);
   const after = readTree(final.heap, tree, run.root);
   const context: OperationContext = {
     tree,
-    wanted: typeof wanted === 'number' ? wanted : null,
+    argument: operation.arguments.length === 0 ? null : argument,
     unchanged: sameTree(before, after),
   };
 
   const outcomes = stopOutcomes(stops, context);
   const steps: TreeStep[] = [];
   let drawing = drawTree(before);
-  let latest: Latest | null = null;
+  let latest = null as Latest | null;
   const draw = (stop: Stop, outcome: StopOutcome) => {
     switch (outcome.gives) {
-      case 'step': {
-        drawing = outcome.effects.reduce((drawn, effect) => apply(drawn, effect, after), drawing);
-        const step = picture(drawing, stop.line);
-        steps.push(step);
-        latest = { step, stop, call: stop.call };
+      case 'steps':
+        outcome.steps.forEach((effects) => {
+          drawing = effects.reduce((drawn, effect) => apply(drawn, effect, after), drawing);
+          const step = picture(drawing, stop.line);
+          steps.push(step);
+          latest = { step, stop, call: stop.call, effects };
+        });
         return;
-      }
       case 'noStep':
         return;
       case 'nothing':
@@ -101,5 +105,8 @@ export const treeSteps = (
 
   const line = lastLine(stops, latest);
   if (line === null) return [];
-  return [...steps, picture(drawTree(after), line)];
+  const last = picture(drawTree(after), line);
+  return latest !== null && rests(latest) && sameDrawing(latest.step, last)
+    ? steps
+    : [...steps, last];
 };

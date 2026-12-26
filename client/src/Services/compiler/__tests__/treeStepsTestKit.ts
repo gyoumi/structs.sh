@@ -16,17 +16,22 @@ const SIDE_STUB = { left: '↙', right: '↘' } as const;
  * Nodes as `value[tone]@column,depth` (no brackets when plain), and edges as
  * `parent→child[lit]`, where the child is a value, `↙`/`↘` for a missing
  * child, or `·column,depth` for a freed node's gap. Each in the order the
- * TreeStep gives them. A key that isn't a drawn node is written `?key`.
+ * TreeStep gives them. A value two nodes hold is told apart as `40#1` and
+ * `40#2`, by column. A key that isn't a drawn node is written `?key`.
  */
 export const written = (step: TreeStep): WrittenStep => {
   const valueOf = (key: string) => {
     const node = step.nodes.find((n) => n.key === key);
-    return node ? `${node.value}` : `?${key}`;
+    if (!node) return `?${key}`;
+    const same = step.nodes.filter((n) => n.value === node.value);
+    return same.length === 1 ? `${node.value}` : `${node.value}#${same.indexOf(node) + 1}`;
   };
   return {
     line: step.line,
     nodes: step.nodes
-      .map((n) => `${n.value}${n.tone === 'plain' ? '' : `[${n.tone}]`}@${n.column},${n.depth}`)
+      .map(
+        (n) => `${valueOf(n.key)}${n.tone === 'plain' ? '' : `[${n.tone}]`}@${n.column},${n.depth}`
+      )
       .join(' '),
     edges: step.edges
       .map((e) => {

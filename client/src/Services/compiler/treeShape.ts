@@ -63,6 +63,14 @@ export const readTree = (
   return { root: root !== null && nodes.has(root) ? root : null, nodes };
 };
 
+/** Every tree node on the heap, by key, whether a root reaches it or not. */
+export const readNodes = (heap: Record<string, HeapEntry>, tree: VisualTree): TreeShape['nodes'] =>
+  new Map(
+    Object.values(heap)
+      .filter((entry) => isTreeNode(entry, tree))
+      .map((entry) => [entry.addr, readNode(entry, tree)])
+  );
+
 export const childOf = (shape: LinkedTree, key: string, side: Side) => {
   const child = shape.nodes.get(key)?.[side] ?? null;
   return child !== null && shape.nodes.has(child) ? child : null;
@@ -90,6 +98,21 @@ export const layOut = (shape: LinkedTree): Map<string, Place> => {
     next = right === null ? null : { key: right, depth: visited.depth + 1 };
   }
   return places;
+};
+
+/** The tree the heap's nodes form, or null if they don't all belong to one. */
+export const wholeTree = (heap: Record<string, HeapEntry>, tree: VisualTree): TreeShape | null => {
+  const nodes = readNodes(heap, tree);
+  const children = [...nodes.values()]
+    .flatMap((node) => SIDES.map((side) => node[side]))
+    .filter((key) => key !== null);
+  const linked = new Set(children);
+  if (linked.size !== children.length || children.some((key) => !nodes.has(key))) return null;
+  const roots = [...nodes.keys()].filter((key) => !linked.has(key));
+  if (roots.length !== 1) return null;
+  const shape = { root: roots[0], nodes };
+  // Nodes in a ring have no root of their own, so the one there is doesn't reach them.
+  return layOut(shape).size === nodes.size ? shape : null;
 };
 
 export const sameTree = (a: TreeShape, b: TreeShape) =>

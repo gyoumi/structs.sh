@@ -418,7 +418,9 @@ out the motions from each step and the one before.
 **Why not show every line C runs?** Inserting 15 into a full tree
 of 7 nodes takes 8 steps on the page, where C stops on 23 lines. The rules below
 give the page's steps. None of them names an operation. They draw the
-same trees as the page in all 63 of its recordings. One line it highlights differently is kept apart, as a
+same trees as the page in all 63 of its recordings. Rules 8 to 10, and the moves in
+rule 7, came with the [AVL tree](#20-avlc-and-its-steps-step-7a), and no BST operation
+uses them. One line it highlights differently is kept apart, as a
 [special case](#the-special-case-on-the-bst-page).
 
 **What it reads:**
@@ -434,14 +436,16 @@ same trees as the page in all 63 of its recordings. One line it highlights diffe
 - The **tree before** is the first step's heap from the first call's node. The
   **tree after** is the last step's heap from `run.root`. Heap entries of other
   structs are ignored.
-- The **wanted value** is the operation's first argument, if it has one: the
-  second variable in the run's first step. The annotation's name for it can differ
-  from the C parameter's.
+- The **wanted value** is each call's first argument, if the operation has one. Its
+  name is the second variable in the run's first step, since the annotation's name for
+  it can differ from the C parameter's. A call can want something else than the one
+  that made it, as when a delete goes on to remove the successor.
 - A run that didn't return gives no steps, because the session undid it. That
   matches the page, which plays nothing for a rotation it can't do.
 
 **What is drawn** starts as the tree before, all plain, and each step adds to it.
-Tones and lit edges stay until the last step. A lit edge belongs to its parent and
+Tones and lit edges stay until the last step, unless a move (rule 7) or leaving a node
+(rule 10) turns them plain sooner. A lit edge belongs to its parent and
 side, so it stays lit when that side points at another node.
 
 **A stop gives a step when its line does one of these:**
@@ -462,16 +466,39 @@ side, so it stays lit when that side points at another node.
      traversal's does. There is no step at all if the call for the missing child has
      a returning line, as `delete`'s does. The latest step's line doesn't move
      either.
-5. **Creates a node.** The whole tree is drawn as it is after the operation, with
-   nodes at their new places and the new node `lit`.
+5. **Creates a node.** The whole tree is drawn with the new node in it, `lit`, and
+   the nodes at their new places. That is the tree once the line is done, or after the
+   operation if the new node isn't linked to the rest yet.
 6. **Frees a node.** The node and its edges go, lit or not. Everything else stays where it is.
-   The edge that led to it goes too if its parent has no child on that side after
-   the operation. Otherwise its end is a `gap` at the freed node's place.
+   The edge that led to it goes too if its parent has no child on that side once the
+   call has returned. Otherwise its end is a `gap` at the freed node's place.
 7. **Changes a link** in any other way. The edges follow the links and the nodes
    stay where they are. A link that a line changes only by storing what its
    recursive call returned doesn't count: that is part of the last step.
+   - If a helper made the change, and the nodes on the heap still form one whole tree
+     once the line is done, it's a **move**, such as a rotation. The tree is laid out
+     again, and the highest node that moved and everything below it turn plain. The
+     nodes above keep their tones, and so does the edge that leads to it. `tree_join`
+     isn't a move, because the node about to be freed still points into the tree.
+8. **Changes a value.** The node shows the new one, and keeps its tone.
+9. **Finds a node through a helper.** The line gives one of the call's variables a
+   node, through a helper that changes nothing, such as `find_min(node->right)`. This
+   gives one step for each node on the way down from the one the helper is given: an
+   `outline` and the edge to the next one `lit`, and the last node `lit`. That can be
+   the node the helper was given.
+10. **Looks back on the way up.** This is for calls that, after recursing, run a line
+    that calls a helper but doesn't recurse, create a node or return. In `avl.c` that is
+    `update_height(node)`. It doesn't apply when the tree after is the same as the tree
+    before.
+    - A test that holds, so that C goes on to the very next line, lights a node. It's
+      the node the next line moves, if it is a move, or else the call's own. An `if`
+      with its body on the same line lights nothing.
+    - Returning without a move leaves the call's node: it and the edges to its children
+      turn plain. The edge that leads to it stays as it is.
 
-A line can do several of these, and still gives one step.
+A line can do several of these, and still gives one step, except for 9.
+
+For 5 and 7, a returning line is done once its caller has stored what it returned.
 
 **Lines that do none of them** move the latest step's line to their own, if this
 same call drew that step. So an insert's step for entering a node is on the
@@ -484,7 +511,8 @@ move nothing:
 **The last step** draws the tree after, all plain. For its line, look at the stops
 that come after the latest step, or at all of them if there are no steps yet. It
 is the first returning line among them, or the latest step's own line if there is
-none. If there is no such line either, the run gives no steps.
+none. If there is no such line either, the run gives no steps. There is no last step
+if the latest one was a move or left a node (rule 10) and already looks the same.
 
 **Limits for now.** Until step 4, this only reads C we write for a page, and
 `bst.c` keeps to all of these. C that doesn't gets missing or wrong steps, not an
@@ -498,6 +526,8 @@ error:
   so two calls that follow each other look like one.
 - A line that recurses does nothing else that the page shows after the call
   returns, such as passing the result to a helper that prints.
+- A test only counts as holding (rule 10) if its body starts on the very next line, so
+  not after a `{` on a line of its own, or a comment.
 - It creates at most one node, and no line frees a node and creates another that
   gets the same address.
 - Its closing `}` is on a line of its own. Every `return` also stops there, so on
@@ -1892,6 +1922,51 @@ each operation too, and what an operation that plays nothing leaves on the page.
   anything only another program would show, such as pointing `head` away and back: `linked_list.c` never does, so
   `LinkedListStepAnimationProducer`'s own tests on `odd_lists.c` and `two_lists.c` cover those, and stay.
 
+### 20. `avl.c`, and its steps (step 7a)
+
+`client/src/visualiser-src/avl-tree-visualiser/c/` gets the same three files as the BST:
+`avl.c`, `avlSteps.ts` and `avlProgram.ts`. Nothing on the page uses them until step 7b,
+so nothing a user sees changes.
+
+**`avl.c`** has the page's five operations. `insert` and `delete` are the page's own code,
+line for line, except where that wasn't C:
+
+| The page's snippet | `avl.c` |
+|---|---|
+| `null` | `NULL` |
+| `node->height = height(node);` | `update_height(node);` |
+| `int balance = height(node->left) - height(node->right);` (insert) | `int balance = get_balance(node);`, as delete already had |
+
+The traversals are `bst.c`'s. The snippets call helpers that the page never showed, and
+those are now real: `create_new_node`, `height`, `update_height`, `get_balance`,
+`rotate_left`, `rotate_right` and `find_min`. A node keeps its height in `int height`, 1 for
+a leaf.
+
+**`avlProgram.ts`** is `openAvl(): AvlProgram`, the AVL's `openBst`, with
+`AvlOperation = 'insert' | 'delete' | 'inorder_traversal' | 'preorder_traversal' | 'postorder_traversal'`.
+A page program first builds the drawn tree by inserting its values. For a BST, inserting
+in preorder gives the same tree, but an AVL tree can rotate on the way: 40, 25, 15, 10, 5,
+... builds a different tree from the one drawn. So `levelOrder(preorder: number[]): number[]`
+gives the values a level at a time, left to right. No insert in that order rotates, because
+an AVL tree cut off at any point in it is still balanced. Everything the page draws is
+balanced: it rebuilds a link's values into a balanced tree if they aren't one.
+
+#### The special cases on the AVL page
+
+`avlSteps(run, operation, tree)` calls `treeSteps`, then makes the page's own differences, so
+it gives every step of the page's 69 recordings exactly: the same line, nodes and edges.
+Traversals need none.
+
+| | When | What the page shows | What C and the general rules give | Handled in |
+|---|---|---|---|---|
+| 1 | `delete` finds a node, the successor included | The step is on `} else {` | The line that picks the case: `struct node *temp = node->right;`, `struct node *temp = node->left;` or `} else if (node->right == NULL) {`. The BST page has [the same case](#the-special-case-on-the-bst-page) | `findOnElse` |
+| 2 | `insert` adds a node to a tree that isn't empty | The new node turns plain in a second step on `return create_new_node(value);` | It stays lit until a rotation moves it, or until the last step | `settleNewNode` |
+| 3 | `insert` goes back up past a balanced node | Before `return node;` turns it plain, it lights in a step on `} else {` | Only the step on `return node;`, as in the page's own delete | `lightBalancedNodes` |
+| 4 | `delete` of a value that isn't in the tree | After everything turns plain, one step for each node passed, on the last `return node;`. They change nothing | The steps end once everything is plain, as in the page's own insert of a duplicate | `endDelete` |
+| 5 | `delete` where nothing has to move at the end | A last step that changes nothing | No such step | `endDelete` |
+| 6 | `delete` of the root when it has one child | The last step stays on `free(node);` | It is on `return temp;` | `endDelete` |
+| 7 | `delete` of the only node | It ends on `free(node);` | A last step on `return temp;`, with nothing drawn | `endDelete` |
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST and linked-list visualisers (and the debugger's tree and list
@@ -1971,3 +2046,15 @@ and so does "Edit algorithm" on the visualiser pages.
 |---|---|---|
 | **6a** | Record the pages' motion | Browser tests that notice what the side-by-side tests do ([details](#19-recordings-of-the-pages-motion-step-6a)) |
 | **6b** | Delete the hand-written BST and linked list | Only `bst.c` and `linked_list.c` are left. Of the special cases, [one on the BST page](#the-special-case-on-the-bst-page) is kept, and the rest there and [on the linked list page](#special-cases-on-the-linked-list-page) are dropped. The pages' recordings are made again where that changes them |
+
+## Then: AVL trees
+
+**Decided on 27 December 2026:** the AVL tree is next, because it already uses the BST's
+drawing and motions. It goes the way the BST did: exactly like today's page first, with the
+special cases written down, and then a choice of which to keep.
+
+| Step | Scope | Deliverable |
+|---|---|---|
+| **7a** | `avl.c` and its steps | The page's five operations in real C, the rules `treeSteps` needs for rotations and the way back up, and `avlSteps` with the page's special cases ([details](#20-avlc-and-its-steps-step-7a)). Checked against the page's 69 recordings |
+| **7b** | The AVL page on `avl.c` | `GraphicalAVL` runs `avl.c` and plays its steps, with the same look and motions as today, and the same counts for Structs CRUMBS. Side by side with the hand-written page, and a video |
+| **7c** | Drop the special cases that aren't kept, and delete the hand-written AVL | Only `avl.c` is left |
