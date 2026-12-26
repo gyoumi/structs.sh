@@ -47,11 +47,11 @@ const CHUNK_MAX_MS = 8;
  */
 const withListsOf = (
   provisional: FrontendState | undefined,
-  recomputed: FrontendState | undefined
+  lists: FrontendState['lists']
 ): FrontendState | undefined =>
-  JSON.stringify(provisional?.lists) === JSON.stringify(recomputed?.lists)
+  JSON.stringify(provisional?.lists) === JSON.stringify(lists)
     ? provisional
-    : { ...provisional, lists: recomputed?.lists };
+    : { ...provisional, lists };
 
 type ScheduledHandle = { cancel: () => void };
 
@@ -88,11 +88,13 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
     return parser.parseState(states[index].programState, annotation, history.placesBefore(index));
   };
 
+  /** Adds the next steps to the history, up to a chunk's worth. `onLists` gets each one's lists. */
   const processChunkSteps = (
     states: readonly StoredStep[],
     annotation: UserAnnotation,
     startIndex: number,
-    total: number
+    total: number,
+    onLists: (index: number, lists: FrontendState['lists']) => void = () => {}
   ): number => {
     const startTime = performance.now();
     let nextIndex = startIndex;
@@ -103,7 +105,7 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
       processed < CHUNK_MAX_STEPS &&
       (processed === 0 || performance.now() - startTime < CHUNK_MAX_MS)
     ) {
-      history.append(states[nextIndex].programState, annotation);
+      onLists(nextIndex, history.append(states[nextIndex].programState, annotation));
       nextIndex += 1;
       processed += 1;
     }
@@ -114,29 +116,24 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
     const state = get();
     if (state.recompute.status !== 'recomputing' || state.recompute.requestId !== requestId) return;
     const { annotation, nextIndex: prevNextIndex, total } = state.recompute;
-    const nextIndex = processChunkSteps(state.states, annotation, prevNextIndex, total);
+    let { currentFrontendState } = state;
+    const nextIndex = processChunkSteps(
+      state.states,
+      annotation,
+      prevNextIndex,
+      total,
+      (index, lists) => {
+        if (index === state.currentIndex) {
+          currentFrontendState = withListsOf(currentFrontendState, lists);
+        }
+      }
+    );
     const nextRecompute = transition(state.recompute, {
       type: 'chunkProcessed',
       requestId,
       nextIndex,
     });
-    const crossedCurrent =
-      state.currentIndex >= 0 &&
-      state.currentIndex < state.states.length &&
-      prevNextIndex <= state.currentIndex &&
-      nextIndex > state.currentIndex;
-
-    if (crossedCurrent) {
-      set({
-        recompute: nextRecompute,
-        currentFrontendState: withListsOf(
-          state.currentFrontendState,
-          buildFrontendState(state.currentIndex, state.states, annotation)
-        ),
-      });
-    } else {
-      set({ recompute: nextRecompute });
-    }
+    set({ recompute: nextRecompute, currentFrontendState });
 
     if (nextRecompute.status === 'recomputing') {
       scheduledHandle = scheduleNext(() => {
