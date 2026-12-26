@@ -42,6 +42,8 @@ export type SeenAbout = {
   box: Box | null;
   buttonBox: Box | null;
   window: { width: number; height: number };
+  /** Vertical scroll of the page, in px (0 at the top). */
+  scrollY?: number;
 };
 
 export const AWAY: AboutWatch = { status: 'away' };
@@ -57,8 +59,9 @@ export const ABOUT_TEXT: readonly string[] = [
   'A new algorithm puzzle every day. Tweak the input and aim for the best score.',
 ];
 export const ABOUT_BOLD = 'CRUMBS';
-/** How far the tooltip may be out of place (px). */
+/** How far the tooltip may be out of place (px), and max vertical gap below a scrolled-off button (sideOffset 10px + tolerance). */
 const SLACK = 1;
+const MAX_SCROLLED_GAP = 24;
 
 /** The watch after a press on the button. */
 function pressedAbout(state: Exclude<AboutWatch, { status: 'away' }>): AboutWatch {
@@ -111,7 +114,14 @@ function openDifference(seen: SeenAbout): string | null {
   if (box === null) return 'the About tooltip is open but has no box';
   if (buttonBox !== null && box.top < buttonBox.bottom - SLACK) return `the About tooltip (${boxWords(box)}) is not below its button (${boxWords(buttonBox)})`;
   const { width, height } = seen.window;
-  if (box.left < -SLACK || box.top < -SLACK || box.right > width + SLACK || box.bottom > height + SLACK) {
+  const scrollY = seen.scrollY ?? 0;
+  // On a scrolled phone page the tooltip stays anchored below its scrolled-off button: check document top then, window elsewhere.
+  const buttonAbove = scrollY > SLACK && buttonBox !== null && buttonBox.top < -SLACK;
+  if (buttonAbove && box.top - buttonBox.bottom > MAX_SCROLLED_GAP) {
+    return `the About tooltip (${boxWords(box)}) detached from its scrolled button (${boxWords(buttonBox)})`;
+  }
+  const topOut = buttonAbove ? box.top + scrollY < -SLACK : box.top < -SLACK;
+  if (box.left < -SLACK || topOut || box.right > width + SLACK || box.bottom > height + SLACK) {
     return `the About tooltip (${boxWords(box)}) is not inside the ${width}x${height} window`;
   }
   return null;

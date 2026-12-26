@@ -28,4 +28,5 @@ export {
   headerLeadsHome,
   consoleErrorsExpected,
   crumbsReachable,
+  pageScrolls,
 } from '../crumbs/loadProperties.ts';

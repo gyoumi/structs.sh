@@ -14,7 +14,8 @@
 // crumbs-keys.ts's (3a.7a), the toolbar, slider and Speed by keyboard
 // crumbs-toolbar-keys.ts's (3a.7b), keys on a drawing
 // crumbs-drawing-keys.ts's (3a.7c), the header and Share by keyboard
-// crumbs-header-keys.ts's (3a.7d); the phone (3a.8) is not covered here.
+// crumbs-header-keys.ts's (3a.7d). Also runs at 390x844 phone size (3a.8d),
+// scrolling between the header and the toolbar and checking the score strip.
 //
 //   node bombadil/run.mjs --crumbs-api --spec bombadil/specs/crumbs-header.ts \
 //     --path /crumbs --allow-path /crumbs --allow-path /
@@ -45,6 +46,10 @@ export {
   playingMovesOn,
   samePlaceSameView,
   speedIsReal,
+  pageScrolls,
+  runShown,
+  stripMatches,
+  stripAgrees,
 } from '../crumbs/playProperties.ts';
 
 export { themeMatches, themeOnlyRecolours, aboutMatches, headerReachable } from '../crumbs/headerProperties.ts';

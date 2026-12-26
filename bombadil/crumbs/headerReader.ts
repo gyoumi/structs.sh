@@ -49,7 +49,7 @@ export type HeaderModel = {
   spots: HeaderSpots;
   /** Some text is selected: the generator drops it before anything else. */
   selected: boolean;
-  /** On /crumbs the toggle or About cannot be clicked: see headerReachable. */
+  /** The toggle cannot be clicked (on /crumbs or /), or About cannot (on /crumbs): see headerReachable. */
   blocked: boolean;
   /** The generator only waits: for the theme or About to match, a switch to be compared, or the header to be clickable. */
   waitFor: 'theme' | 'about' | 'recolour' | 'header' | null;
@@ -96,6 +96,12 @@ export function createHeaderReader(keyOf: () => HeaderKey | null = () => null): 
   let comparedRest = false;
   /** Left /crumbs for / by Go back, while there. */
   let leftByGoBack = false;
+  /** Go back clicked on /crumbs whose navigation has not landed yet. */
+  let pendingGoBack: { scrolled: boolean } | null = null;
+  /** The header scrolled off the top of the window since the last header click/arrival (3a.8d). */
+  let wasHeaderOff = false;
+  /** Recorded `about:scrolled` for the currently open About tooltip. */
+  let aboutScrolledNoted = false;
   let nextSince: number | null = null;
   let switchedAt: number | null = null;
   let blockedAt: number | null = null;
@@ -116,14 +122,29 @@ export function createHeaderReader(keyOf: () => HeaderKey | null = () => null): 
     }
     const arrived = onCrumbs && (newDoc || path !== CRUMBS_PATH);
     const left = path === CRUMBS_PATH && !onCrumbs;
-    if (left) leftByGoBack = clickedBox(action, before.spots.goBack ? [before.spots.goBack.box] : []) !== null;
+    const clickedGoBack = clickedBox(action, before.spots.goBack ? [before.spots.goBack.box] : []) !== null;
+    if (left) {
+      leftByGoBack = clickedGoBack || pendingGoBack !== null;
+      if ((clickedGoBack && wasHeaderOff) || pendingGoBack?.scrolled === true) did.push('scrolled:goBack');
+      pendingGoBack = null;
+      wasHeaderOff = false;
+    } else if (onCrumbs && clickedGoBack) {
+      pendingGoBack = { scrolled: wasHeaderOff };
+    } else if (action !== 'Wait') {
+      pendingGoBack = null;
+    }
     if (arrived) {
       counts = { ...counts, arrivals: counts.arrivals + 1 };
       if (leftByGoBack && path === HOME_PATH) did.push(LEFT_AND_BACK);
       leftByGoBack = false;
+      pendingGoBack = null;
+      wasHeaderOff = false;
+      aboutScrolledNoted = false;
     }
     const samePage = !newDoc && path === here;
     path = here;
+    const isWheel = action !== null && typeof action === 'object' && ('ScrollUp' in action || 'ScrollDown' in action);
+    if (samePage && onCrumbs && before.spots.toggle !== null && before.spots.toggle.box.bottom < 0) wasHeaderOff = true;
 
     // What this state's action was, by the boxes of the state before (on the same page only).
     const point = clickPointOf(action);
@@ -143,6 +164,10 @@ export function createHeaderReader(keyOf: () => HeaderKey | null = () => null): 
       if (before.moment !== null && before.stages !== null) did.push(themeWord(before.moment, before.stages));
       if (toggledBefore) did.push(THEME_TWICE);
       if (comparedRest) did.push(THEME_BACK);
+      if (onCrumbs && wasHeaderOff) {
+        did.push('scrolled:theme');
+        wasHeaderOff = false;
+      }
     }
     toggledBefore = toggled;
     const themed = onCrumbs || here === HOME_PATH;
@@ -171,6 +196,22 @@ export function createHeaderReader(keyOf: () => HeaderKey | null = () => null): 
     if (about !== aboutWas) counts = { ...counts, aboutMoves: counts.aboutMoves + 1 };
     if (onAbout && before.moment !== null) did.push(aboutWord(before.moment));
     if (rested && before.moment !== null) did.push(hoverWord(before.moment));
+    if (onAbout && wasHeaderOff) {
+      did.push('scrolled:about');
+      wasHeaderOff = false;
+    }
+    if (rested && wasHeaderOff) {
+      did.push('scrolled:hover');
+      wasHeaderOff = false;
+    }
+    if (!seenAbout?.open) aboutScrolledNoted = false;
+    else if (!aboutScrolledNoted && seenAbout.buttonBox !== null && seenAbout.buttonBox.bottom < 0) {
+      did.push('about:scrolled');
+      aboutScrolledNoted = true;
+    }
+    if (samePage && action !== null && action !== 'Wait' && !isWheel && !toggled && !onAbout && !rested && (before.spots.toggle?.box.bottom ?? 0) >= 0) {
+      wasHeaderOff = false;
+    }
     const aboutDiff = aboutDifference(about, seenAbout);
     const arrival = onCrumbs ? `${docOrigin}:${counts.arrivals}` : null;
     const aboutMove = arrival && `${arrival}:${counts.aboutMoves}`;
@@ -211,7 +252,7 @@ export function createHeaderReader(keyOf: () => HeaderKey | null = () => null): 
     };
     did.push(...checkWords('theme', was.theme, checks.theme), ...checkWords('about', was.about, checks.about));
     const spots = themed ? headerSpots(doc, win) : NO_HEADER;
-    const blocked = onCrumbs && (spots.toggle?.clickable !== true || spots.about?.clickable !== true);
+    const blocked = (themed && spots.toggle?.clickable !== true) || (onCrumbs && spots.about?.clickable !== true);
     blockedAt = blocked ? blockedAt ?? now : null;
     before = { spots, next, moment, stages };
 

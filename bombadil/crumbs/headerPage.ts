@@ -8,9 +8,10 @@
 // Class names are hashed, so parts are found by role, label and position. It
 // registers no extractor.
 import { isShown, effectiveOpacity } from '../shared/opacity.ts';
-import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
+import type { ClickTarget } from '../visualiser/clickTarget.ts';
 import { CRUMBS_PATH, LABELS, textOf } from './crumbsPage.ts';
 import { readToolbar } from './playPage.ts';
+import { reachTarget } from './reachPage.ts';
 import type { SeenAbout } from './aboutWatch.ts';
 import type { Shape } from './recolour.ts';
 import type { Box } from './swapChecks.ts';
@@ -33,7 +34,7 @@ export const NO_HEADER: HeaderSpots = { toggle: null, about: null, goBack: null 
 
 function spotOf(doc: Document, win: Window, el: Element | null | undefined): HeaderSpot | null {
   if (!el) return null;
-  const target = clickTarget(doc, win, el);
+  const target = reachTarget(doc, win, el);
   return { box: boxOf(el), target, clickable: target !== null && isShown(el, doc.body, win) };
 }
 
@@ -78,6 +79,7 @@ export function readAbout(doc: Document, win: Window): SeenAbout | null {
     box: open && tip ? boxOf(tip) : null,
     buttonBox: button === null ? null : boxOf(button),
     window: { width: win.innerWidth, height: win.innerHeight },
+    scrollY: win.scrollY,
   };
 }
 

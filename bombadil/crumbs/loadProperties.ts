@@ -92,3 +92,10 @@ export const consoleErrorsExpected = always(() => {
  * than going another way, which would end the check unmet.
  */
 export const crumbsReachable = always(() => !model().blocked || eventually(() => !model().blocked).within(4, 'seconds'));
+
+/** On a phone, the page moves within 1s of each wheel turn on the gutter that had room to scroll (3a.8d). */
+export const pageScrolls = always(() => {
+  const { scrollStuck, scrollAsk } = model();
+  if (!scrollStuck) return true;
+  return eventually(() => !model().scrollStuck || model().scrollAsk !== scrollAsk).within(1, 'seconds');
+});
