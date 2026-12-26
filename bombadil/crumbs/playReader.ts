@@ -22,6 +22,7 @@ import { pairWord, useWords, type Phase } from './playMoves.ts';
 import { NO_SPOTS, readChoice, readToolbar, toolbarSpots, type ToolbarSpots } from './playPage.ts';
 import { IDLE, leftInPlace, playbackDifference, playbackTransition, type Landing, type PlaybackEvent, type PlaybackWatch, type SeenPlayback, type Stages } from './playbackWatch.ts';
 import { settleTransition, NOT_SETTLING, type Settling } from './placeSettle.ts';
+import { toolbarUsable } from './playReach.ts';
 import { LOST, movedOf, trailTransition, type Trail } from './playTrail.ts';
 import { createRunReader, type KeyHooks, type RunModel } from './runReader.ts';
 import type { RunEvent } from './runWatch.ts';
@@ -250,12 +251,11 @@ export function createPlayReader(keys: PlayKeyHooks | null = null): (state: Stat
     did.push(...checkWords('toolbar', wasChecks.toolbar, checks.toolbar), ...checkWords('speed', wasChecks.speed, checks.speed));
     menuOpenSince = seenChoice?.open ? menuOpenSince ?? now : null;
 
-    // While a run is loaded, all five buttons, the slider's rail and, with its list closed, the Speed menu can be clicked.
+    // While a run is loaded, the toolbar can be used.
     const spots = onCrumbs ? toolbarSpots(doc, state.window) : NO_SPOTS;
     const covered = menuOpenSince !== null && now - menuOpenSince < MENU_GRACE_MS;
     const loaded = inGame && playback.status !== 'idle' && toolbar !== null && toolbarDifference === null;
-    const toolbarBlocked = loaded && !covered && (Object.values(spots.buttons).some((spot) => !spot.clickable) || spots.rail?.clickable !== true
-      || (seenChoice?.open !== true && (spots.menu?.target ?? null) === null));
+    const toolbarBlocked = loaded && !covered && !toolbarUsable(spots, seenChoice?.open === true);
     blockedAt = toolbarBlocked ? blockedAt ?? now : null;
     before = { spots, slider: toolbar?.slider ?? null, on: toolbar === null ? null : toolbar.on };
 

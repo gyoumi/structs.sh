@@ -7,6 +7,7 @@ import type { Act } from './playPlan.ts';
 import type { PlayModel } from './playReader.ts';
 import type { ButtonName } from './playbackWatch.ts';
 import { onScreen } from './reach.ts';
+import type { ToolbarSpots } from './playPage.ts';
 import type { Box } from './swapChecks.ts';
 
 /** What is known of the page when an act is about to be done. */
@@ -50,6 +51,10 @@ export function scrollFirst(act: Act, view: PartView): number | null {
   const y = view.phone ? partOf(act, view) : null;
   return y === null || onScreen(y, view.scroll) ? null : y + view.scroll.y;
 }
+
+/** Whether all five buttons, the slider's rail and, with its list closed, the Speed menu can be clicked. */
+export const toolbarUsable = ({ buttons, rail, menu }: ToolbarSpots, listOpen: boolean): boolean =>
+  Object.values(buttons).every((spot) => spot.clickable) && rail?.clickable === true && (listOpen || (menu?.target ?? null) !== null);
 
 /** Whether, on a phone, the toolbar's buttons and slider lie below the window when the page is at its top. */
 export function toolbarBelow({ phone, spots, scroll }: PartView): boolean {

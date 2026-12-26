@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { deepFreeze } from './crumbsTestKit.mjs';
 
-const { scrollFirst, toolbarBelow } = await import('./playReach.ts');
+const { scrollFirst, toolbarBelow, toolbarUsable } = await import('./playReach.ts');
 
 const H = 844;
 const box = (top, bottom, y) => ({ left: 28, right: 68, top: top - y, bottom: bottom - y });
@@ -76,5 +76,27 @@ describe('toolbarBelow', () => {
     const desktop = upset(0, { phone: false });
     assert.equal(toolbarBelow(desktop), false);
     for (const act of [BUTTON, { type: 'rail', at: 'any' }, { type: 'menu' }]) assert.equal(scrollFirst(act, desktop), null, act.type);
+  });
+});
+
+describe('toolbarUsable', () => {
+  const TARGET = { fingerprint: {}, point: { x: 40, y: 500 } };
+  const PARTS = { ...spotsAt(483, 523, 547, 0), menu: { box: box(483, 523, 0), target: TARGET } };
+  const usable = (changes, listOpen = false) => toolbarUsable(deepFreeze({ ...PARTS, ...changes }), listOpen);
+  it('holds when every button, the rail and the Speed menu can be clicked', () => {
+    assert.equal(usable({}), true);
+  });
+  it('does not with the Speed menu covered or missing, unless its list is open', () => {
+    for (const menu of [{ ...PARTS.menu, target: null }, null]) {
+      assert.equal(usable({ menu }), false, 'the list is closed');
+      assert.equal(usable({ menu }, true), true, 'the open list covers it');
+    }
+  });
+  it('does not with a button or the rail covered, or no rail', () => {
+    for (const name of Object.keys(PARTS.buttons)) {
+      assert.equal(usable({ buttons: { ...PARTS.buttons, [name]: { ...PARTS.buttons[name], clickable: false } } }), false, name);
+    }
+    assert.equal(usable({ rail: { ...PARTS.rail, clickable: false } }), false);
+    assert.equal(usable({ rail: null }), false);
   });
 });

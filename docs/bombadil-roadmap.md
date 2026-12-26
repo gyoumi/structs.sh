@@ -988,7 +988,8 @@ cookies and `Server-Timing` included.
       from.
     - Properties (`playProperties.ts`): every one of 3a.3 but `runMovesOn` (a
       paused try stands still) and `fastRunEnds`; there `controlsReachable`
-      also needs the five buttons and the slider's rail while a run is loaded,
+      also needs the five buttons, the slider's rail and, with its list closed,
+      the Speed menu while a run is loaded,
       `gameGoesOn` counts toolbar moves, and `speedMatches` checks the Speed
       menu with all eleven speeds. Within 1s of each action the toolbar has
       landed where it must, and no part is off while a run is loaded
@@ -1004,8 +1005,7 @@ cookies and `Server-Timing` included.
       (`speedIsReal`; a speed that plays as the next one in the list may slip
       through). The try ends once, however playback reached the end. The shared
       defaults apply, `noConsoleErrors` included.
-    - Not covered: the theme and About (3a.6), the keyboard (3a.7) and the
-      phone, where this spec runs too (3a.8c); a pause, a slider move or a new speed while Next with one
+    - Not covered: the theme and About (3a.6), the keyboard (3a.7); a pause, a slider move or a new speed while Next with one
       stage is still playing to the next step; how far Next with two stages
       goes on while playing, as it really jumps; whether Previous from the
       middle of a step skips that step's start; what each step must draw and

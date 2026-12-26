@@ -291,7 +291,8 @@ export function playStep(view: PlayModel, aside: AsideOf | null = null): ActionT
   if (turned !== null) return turned;
   if (view.waitFor !== null) return ['Wait'];
   if (view.path !== CRUMBS_PATH && view.path !== HOME_PATH) return backToCrumbs(view);
-  return reaching(view, () => move(view));
+  // Only a phone scrolls to what is off screen (playReach.ts).
+  return view.phone ? reaching(view, () => move(view)) : move(view);
 }
 
 /** The playback spec's action generator. */
