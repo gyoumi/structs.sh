@@ -1,10 +1,8 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { VisualOperation } from '../debugger/wasm/visualSection';
 import bst from '../../visualiser-src/binary-search-tree-visualiser/c/bst.c?session';
 import {
   FILES,
-  fixture,
   FUNCTIONS,
   type Recording,
   RECORDING_COUNT,
@@ -23,14 +21,9 @@ import {
 // treeSteps' general rules against the BST page's own steps
 // (./__tests__/pageRecordings.ts). The tree is built and the operation run by
 // the real bst.c. Every step's line, nodes and edges must match, but for the
-// page's special cases (docs/structs-compiler.md, section 6), each undone below
-// in the expected steps only, and only where it belongs. bstSteps, which adds
-// the special cases, is checked against the same recordings with none undone.
-
-/** The page's code for each command, as it showed it when the recordings were made. */
-const PAGE_CODE: Record<string, { code: string[] }> = JSON.parse(
-  readFileSync(fixture('visualiser-code/binary-search-trees.json'), 'utf8')
-).operations;
+// page's special case (docs/structs-compiler.md, section 6), undone below in the
+// expected steps only, and only where it belongs. bstSteps, which adds the
+// special case, is checked against the same recordings with nothing undone.
 
 /** Line `n` from 1 of `operation`'s code whose text, trimmed, is `text`. */
 const lineOf = (operation: VisualOperation, text: string) => {
@@ -62,63 +55,32 @@ const find = (at: Bst | undefined, value: number): Bst | undefined =>
 type Adjustment = { why: string; apply: (steps: WrittenStep[]) => WrittenStep[] };
 
 /**
- * The page's special cases that apply to this recording, each changing the
- * page's steps into what treeSteps should give instead.
+ * What the page's special case changes in this recording, or null: applied to
+ * the page's steps, it gives what treeSteps should give instead.
  */
-const adjustmentsFor = (recording: Recording, operation: VisualOperation): Adjustment[] => {
+const adjustmentFor = (recording: Recording, operation: VisualOperation): Adjustment | null => {
   const { command, args } = recording.case.operation;
-  const pageCode = PAGE_CODE[command].code;
-  const adjustments: Adjustment[] = [];
-
-  if (command === 'delete') {
-    const found = find(bstOf(recording.case.data), args[0]);
-    // With two children, tree_join's line is a step of its own as it changes
-    // links, so the step is on the check before it.
-    const caseLine =
-      found && !found.left && !found.right
-        ? lineOf(operation, 'new_root = NULL;')
-        : found && !found.left
-          ? lineOf(operation, 'new_root = node->right;')
-          : found && !found.right
-            ? lineOf(operation, 'new_root = node->left;')
-            : lineOf(operation, '} else if (node->right == NULL) {');
-    const findsNode = (step: WrittenStep) =>
-      step.line !== null && pageCode[step.line - 1].trim() === '} else {';
-    if (found)
-      adjustments.push({
-        why:
-          'delete, the step that finds the node: the page marks `} else {`, which C passes without stopping as it enters that branch; ' +
-          `treeSteps marks the line that picks the case, line ${caseLine} for ${args[0]}'s children`,
-        apply: (steps) =>
-          steps.map((step) => (findsNode(step) ? { ...step, line: caseLine } : step)),
-      });
-  }
-
-  if (command === 'insert' && recording.case.data.includes(args[0])) {
-    const failedComparison = lineOf(operation, 'else if (value > node->value)');
-    adjustments.push({
-      why:
-        `inserting ${args[0]}, already there, the red step: on line ${failedComparison}, ` +
-        'the comparison that failed, where C has stopped, not the line that walked to it (or none at the root)',
-      apply: (steps) =>
-        steps.map((step) =>
-          step.nodes.includes('[red]') ? { ...step, line: failedComparison } : step
-        ),
-    });
-    adjustments.push({
-      why: `inserting ${args[0]}, already there, the end: the page shows the plain tree twice; treeSteps once`,
-      apply: (steps) => {
-        const [last, secondLast] = [steps.at(-1), steps.at(-2)];
-        expect(
-          last,
-          `${recording.name}: the page's last two steps, which this adjustment makes one, are the same`
-        ).toEqual(secondLast);
-        return steps.slice(0, -1);
-      },
-    });
-  }
-
-  return adjustments;
+  if (command !== 'delete') return null;
+  const found = find(bstOf(recording.case.data), args[0]);
+  if (!found) return null;
+  const foundLine = lineOf(operation, '} else {');
+  // With two children, tree_join's line is a step of its own as it changes
+  // links, so the step is on the check before it.
+  const caseLine =
+    !found.left && !found.right
+      ? lineOf(operation, 'new_root = NULL;')
+      : !found.left
+        ? lineOf(operation, 'new_root = node->right;')
+        : !found.right
+          ? lineOf(operation, 'new_root = node->left;')
+          : lineOf(operation, '} else if (node->right == NULL) {');
+  return {
+    why:
+      'delete, the step that finds the node: the page marks `} else {`, which C passes without stopping as it enters that branch; ' +
+      `treeSteps marks the line that picks the case, line ${caseLine} for ${args[0]}'s children`,
+    apply: (steps) =>
+      steps.map((step) => (step.line === foundLine ? { ...step, line: caseLine } : step)),
+  };
 };
 
 describe('the page’s recordings', () => {
@@ -147,8 +109,8 @@ describe('treeSteps against the BST page’s recordings', () => {
     const { run, operation, written } = stepsFor(session, fn, ...page.args);
 
     const recorded = writtenRecording(recording);
-    const adjustments = adjustmentsFor(recording, operation);
-    const expected = adjustments.reduce((steps, { apply }) => apply(steps), recorded);
+    const adjustment = adjustmentFor(recording, operation);
+    const expected = adjustment ? adjustment.apply(recorded) : recorded;
 
     expect(
       written,
@@ -156,8 +118,8 @@ describe('treeSteps against the BST page’s recordings', () => {
         `${name}: treeSteps for ${call} on bst.c after inserting [${data}], every step as line | nodes | edges in the page's notation.`,
         recorded.length === 0
           ? 'The page plays no steps for it, so treeSteps should give none.'
-          : `Expected, from the page's recording${adjustments.length ? " with the spec's differences made" : ''}:\n${describeSteps(expected)}`,
-        ...adjustments.map(({ why }) => `Difference made: ${why}.`),
+          : `Expected, from the page's recording${adjustment ? " with the spec's difference made" : ''}:\n${describeSteps(expected)}`,
+        ...(adjustment ? [`Difference made: ${adjustment.why}.`] : []),
         `Actual:\n${describeSteps(written)}`,
         `The run (function:line@depth): ${describeRun(run)}`,
       ].join('\n')

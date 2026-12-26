@@ -6,9 +6,9 @@ import { withCanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import { recordingsIn } from '@/Services/compiler/__tests__/pageRecordings';
 import { describeListSteps } from '@/Services/compiler/__tests__/listStepsTestKit';
-import { COMPILED, freshStages, pausedController } from '@/test/bstStepParity';
+import { freshStages, pausedController, STAGE } from '@/test/stages';
 import { writtenStage } from '@/test/listNotation';
-import { loadedList } from '@/test/listStepParity';
+import { loadedList } from '@/test/listStage';
 import { stubSvgLayout } from '@/test/svgLayout';
 
 // Structs CRUMBS' runOperations on the linked list page (step 5d in
@@ -64,15 +64,15 @@ describe('runOperations plays CRUMBS’ Index drift as it was recorded', () => {
 
   it.each(RECORDINGS)('$name', ({ name, case: { crumb, operations }, played }) => {
     const what = `${name}: GraphicalLinkedList.runOperations([${operations.listed}]) on [${crumb.start}] while linked_list.c can’t compile`;
-    const list = loadedList(COMPILED, crumb.start);
-    const producer = withCanvasTarget(COMPILED, () => list.runOperations([...operations.list]));
+    const list = loadedList(STAGE, crumb.start);
+    const producer = withCanvasTarget(STAGE, () => list.runOperations([...operations.list]));
     const controller = pausedController(producer);
     const shown: Shown[] = controller.stepTimes.map((time) => {
       controller.seekTime(time);
       const { operations: ops, nodesWalked, cost } = controller.countersAt(time);
       return {
         line: null,
-        ...writtenStage(COMPILED),
+        ...writtenStage(STAGE),
         counts: `Cost ${cost}, Operations ${ops}, Nodes walked ${nodesWalked}`,
       };
     });

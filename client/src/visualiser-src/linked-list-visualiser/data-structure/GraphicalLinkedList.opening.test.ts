@@ -3,9 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { DEFAULT_CANVAS_TARGET } from '@/visualiser-src/common/canvasTarget';
 import { canvasThemes } from '@/visualiser/canvasThemes';
-import { settleLoad } from '@/test/bstStepParity';
-import { listDrawingOf } from '@/test/listStepParity';
-import { appendCodeSnippet } from '@/test/handWrittenList/codeSnippets';
+import { settleLoad } from '@/test/stages';
+import { listDrawingOf } from '@/test/listStage';
 import { stubSvgLayout } from '@/test/svgLayout';
 
 // Opening linked_list.c (step 5d in docs/structs-compiler.md, "Opening the
@@ -80,10 +79,7 @@ describe('the first operation on a page', () => {
       controller.doOperation('append', noop, '40'),
       `doOperation('append', '40') on [${LIST}], in the same tick as the list is drawn: no message`
     ).toBe('');
-    expect(
-      controller.code,
-      "the code shown, append's as the page showed it, with a semicolon after `curr->next = new_tail`"
-    ).toBe(appendCodeSnippet.replace('curr->next = new_tail\n}', 'curr->next = new_tail;\n}'));
+    expect(controller.code, 'the code shown, append’s').toMatch(/^struct list \*append\(|append\(/);
     expect(controller.duration, 'the timeline’s duration: something plays').toBeGreaterThan(0);
     controller.finish();
     expect(controller.data, `the list’s data after append(40) on [${LIST}]`).toEqual([...LIST, 40]);

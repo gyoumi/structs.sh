@@ -5,7 +5,6 @@ import type GenericGraphicalTreeNode from '@/visualiser-src/common/GenericGraphi
 import { canvasTheme, setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import VisualiserController from '@/visualiser-src/controller/VisualiserController';
 import { canvasThemes } from '@/visualiser/canvasThemes';
-import HandWrittenDeleteProducer from '@/test/handWrittenBst/HandWrittenDeleteProducer';
 import { resetCanvases } from '@/test/hashTableVisualiser';
 import { setUpParityEnvironment } from '@/test/sortingParity';
 import GraphicalBSTNode from '../data-structure/GraphicalBSTNode';
@@ -55,10 +54,6 @@ const playToEnd = (producer: BSTAnimationProducer) => {
 const PRODUCERS = [
   { name: 'BSTAnimationProducer', make: () => new BSTAnimationProducer() },
   { name: 'BSTInsertAnimationProducer', make: () => new BSTInsertAnimationProducer() },
-  {
-    name: 'the hand-written delete producer (BSTDeleteAnimationProducer before step 3)',
-    make: () => new HandWrittenDeleteProducer(),
-  },
   { name: 'AVLAnimationProducer', make: () => new AVLAnimationProducer() },
 ];
 const HIDDEN = Object.fromEntries(PARTS.map((part) => [part, 0]));

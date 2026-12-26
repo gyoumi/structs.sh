@@ -1,27 +1,20 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   describeListSteps,
+  lineIn,
   LIST_RECORDINGS,
   listOf,
   listSessionWith,
   writtenList,
 } from '@/Services/compiler/__tests__/listStepsTestKit';
 import { describeRun, operationOf } from '@/Services/compiler/__tests__/treeStepsTestKit';
-import type { ListStep } from '@/Services/compiler/listSteps';
+import { type ListStep, listSteps } from '@/Services/compiler/listSteps';
 import type { Session, SessionSnapshot } from '@/Services/debugger/wasm/session';
-import {
-  appendCodeSnippet,
-  deleteCodeSnippet,
-  insertCodeSnippet,
-  prependCodeSnippet,
-  searchCodeSnippet,
-} from '@/test/handWrittenList/codeSnippets';
 import {
   type LinkedListOperation,
   type LinkedListProgram,
   openLinkedList,
 } from './linkedListProgram';
-import { linkedListSteps } from './linkedListSteps';
 import linkedList from './linked_list.c?session';
 
 // c/linkedListProgram.ts, step 5d in docs/structs-compiler.md ("Opening the
@@ -30,22 +23,10 @@ import linkedList from './linked_list.c?session';
 // last to first and records the operation. Every run is checked against a
 // session on the same linked_list.c driven directly: call('prepend') for each
 // value from last to first, so the nodes' addresses (the steps' keys) are the
-// same, then the operation, through linkedListSteps. Needs the instrumenter
+// same, then the operation, through listSteps. Needs the instrumenter
 // built first: `pnpm run instrumenter` from the repo root.
 
 const OPERATIONS: LinkedListOperation[] = ['prepend', 'append', 'insert', 'search', 'delete'];
-
-/** The page's code before step 5d. Append's last line gains its semicolon (special case 3). */
-const PAGE_CODE: Record<LinkedListOperation, string> = {
-  prepend: prependCodeSnippet,
-  append: appendCodeSnippet.replace(
-    '    curr->next = new_tail\n}',
-    '    curr->next = new_tail;\n}'
-  ),
-  insert: insertCodeSnippet,
-  search: searchCodeSnippet,
-  delete: deleteCodeSnippet,
-};
 
 const describeCall = (operation: string, values: number[], args: number[]) =>
   `run('${operation}', [${values}]${args.map((a) => `, ${a}`).join('')})`;
@@ -66,7 +47,7 @@ const builtWith = (what: string, values: number[]) => {
   return built.get(key)!;
 };
 
-/** What a session on linked_list.c gives for the same thing: the list built, the operation, then linkedListSteps. */
+/** What a session on linked_list.c gives for the same thing: the list built, the operation, then listSteps. */
 const direct = async (operation: LinkedListOperation, values: number[], args: number[]) => {
   const what = `a session on linked_list.c driven directly for ${describeCall(operation, values, args)}`;
   const { session, list } = await builtWith(what, values);
@@ -75,7 +56,7 @@ const direct = async (operation: LinkedListOperation, values: number[], args: nu
   expect(run.end, `${what}: ${operation}(${args}) (${describeRun(run)})`).toEqual({
     returned: true,
   });
-  return linkedListSteps(run, operationOf(session, operation), listOf(session));
+  return listSteps(run, operationOf(session, operation), listOf(session));
 };
 
 const describeStepsOf = (steps: ListStep[]) => describeListSteps(steps.map(writtenList));
@@ -92,7 +73,7 @@ const expectLikeDirect = async (
   const want = await direct(operation, values, args);
   expect(
     got,
-    `program.${call}: the steps, node keys included, against a session on linked_list.c holding [${values}] (prepended last to first) driven directly through linkedListSteps.\nExpected (line | head | row | below | pointers):\n${describeStepsOf(want)}\nActual:\n${describeStepsOf(got)}`
+    `program.${call}: the steps, node keys included, against a session on linked_list.c holding [${values}] (prepended last to first) driven directly through listSteps.\nExpected (line | head | row | below | pointers):\n${describeStepsOf(want)}\nActual:\n${describeStepsOf(got)}`
   ).toEqual(want);
   return got;
 };
@@ -131,23 +112,12 @@ describe('program.code', () => {
     program = openLinkedList();
   });
 
-  it.each(OPERATIONS)('code(%s) is the page’s code for it, exactly', (operation) => {
+  it.each(OPERATIONS)('code(%s) is the C of the function it runs', async (operation) => {
+    const { session } = await builtWith('a session on linked_list.c opened directly', []);
     expect(
       program.code(operation),
-      `program.code('${operation}'), against the page's snippet before step 5d${operation === 'append' ? ' with the semicolon after `curr->next = new_tail` added' : ''}, every character`
-    ).toBe(PAGE_CODE[operation]);
-  });
-
-  it('shows append’s last line with its semicolon, and nothing else changed', () => {
-    const lines = program.code('append').split('\n');
-    expect(
-      lines.at(-2),
-      "program.code('append'): the line before the closing brace, as the page will show it from step 5d"
-    ).toBe('    curr->next = new_tail;');
-    expect(
-      lines.length,
-      "program.code('append'): how many lines, against the page's snippet before step 5d"
-    ).toBe(appendCodeSnippet.split('\n').length);
+      `program.code('${operation}'), against the operation's code in linked_list.c (c/linked_list.test.ts checks that against what the page was recorded showing)`
+    ).toBe(operationOf(session, operation).code);
   });
 });
 
@@ -223,9 +193,12 @@ describe('program.run', () => {
     }
   );
 
-  it('plays nothing for a search of the empty list (special case 2)', async () => {
+  it('plays one step, the return, for a search of the empty list', async () => {
     const steps = await expectLikeDirect('search', [], [0]);
-    expect(steps, "program.run('search', [], 0): the steps").toEqual([]);
+    const line = lineIn(program.code('search'), 'return curr != NULL;');
+    expect(steps.map(writtenList), "program.run('search', [], 0): the steps").toEqual([
+      { line, head: 'hidden', row: '', below: '', pointers: '' },
+    ]);
   });
 
   it('runs each call on its own list: earlier calls change nothing', async () => {

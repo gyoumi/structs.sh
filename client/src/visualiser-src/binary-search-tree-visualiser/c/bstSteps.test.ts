@@ -16,10 +16,9 @@ import {
 import bst from './bst.c?session';
 import { bstSteps } from './bstSteps';
 
-// The steps the compiled BST page shows, against today's page: every step of
-// its 63 recordings, with its line, nodes and edges, and no differences
-// allowed. The special cases that make them the same are listed in
-// docs/structs-compiler.md, section 6.
+// The steps the BST page shows, against its 63 recordings: every step, with its
+// line, nodes and edges, and no differences allowed. The one special case that
+// treeSteps' general rules don't cover is in docs/structs-compiler.md, section 6.
 
 const run = async ({ name, case: { data, operation: page } }: Recording) => {
   const session = await sessionWith(name, bst, 'insert', data);
@@ -44,7 +43,7 @@ describe('bstSteps', () => {
     ).toEqual(expected);
   });
 
-  it('changes treeSteps’ steps only for a delete that finds its value and an insert of one already there', async () => {
+  it('changes treeSteps’ steps only for a delete that finds its value', async () => {
     const results = await Promise.all(
       RECORDINGS.map(async (recording) => ({ name: recording.name, ...(await run(recording)) }))
     );
@@ -53,11 +52,11 @@ describe('bstSteps', () => {
       .map(({ name }) => name);
     const finds = RECORDINGS.filter(
       ({ case: { data, operation } }) =>
-        ['insert', 'delete'].includes(operation.command) && data.includes(operation.args[0])
+        operation.command === 'delete' && data.includes(operation.args[0])
     ).map(({ name }) => name);
     expect(
       changed,
-      'the recordings bstSteps changes, against those that insert or delete a value already in the tree'
+      'the recordings bstSteps changes, against those that delete a value in the tree'
     ).toEqual(finds);
   });
 });
