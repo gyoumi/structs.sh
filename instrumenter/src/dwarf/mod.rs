@@ -114,6 +114,9 @@ fn read(dwarf: &Dwarf, code_start: u32) -> gimli::Result<DebugInfo> {
     Ok(info)
 }
 
+/// The address wasm-ld gives code it leaves out, such as a function nothing calls.
+const LEFT_OUT: u64 = u32::MAX as u64;
+
 struct UnitReader<'a, 'u> {
     dwarf: &'u Dwarf<'a>,
     unit: &'u Unit<'a>,
@@ -138,11 +141,14 @@ impl UnitReader<'_, '_> {
             .and_then(|value| value.udata_value()))
     }
 
+    /// Where its code is. Empty if the linker left it out.
     fn ranges(&self, entry: &Entry) -> gimli::Result<Vec<Range<u64>>> {
         let mut found = Vec::new();
         let mut ranges = self.dwarf.die_ranges(self.unit, entry)?;
         while let Some(range) = ranges.next()? {
-            found.push(range.begin..range.end);
+            if range.begin != LEFT_OUT {
+                found.push(range.begin..range.end);
+            }
         }
         Ok(found)
     }
