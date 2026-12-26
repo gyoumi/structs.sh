@@ -17,7 +17,7 @@
 import { actions, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import { pickWeighted, tally } from './crumbsChoice.ts';
-import { dropSelection } from './crumbsCustom.ts';
+import { dropSelection } from '../shared/textSelection.ts';
 import { click } from './crumbsNav.ts';
 import { CRUMBS_PATH, HOME_PATH } from './crumbsPage.ts';
 import { headerCell, type HeaderModel } from './headerExtractor.ts';
