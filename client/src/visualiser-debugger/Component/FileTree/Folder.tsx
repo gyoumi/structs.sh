@@ -3,7 +3,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
-import { handleWorkspaceOpen } from '@/visualiser-debugger/Store/onboardingStore';
+import { advanceRootPrompt } from '@/visualiser-debugger/Store/onboardingStore';
 import { IFileDirNode } from './FS/IFileSystem';
 import LeafFile from './LeafFile';
 import { useUserFsStateStore } from '../../Store/userFsStateStore';
@@ -19,11 +19,10 @@ const Folder = ({ folder, depth, onOpenFile }: FolderParam) => {
   const { setFocusDirPath } = useUserFsStateStore();
   const [isExpanded, setExpanded] = useState<boolean>(false);
   const expandFolder = () => {
-    if (!isExpanded) {
-      setFocusDirPath(folder.path);
-      if (depth === 0) handleWorkspaceOpen();
-    }
-    setExpanded(!isExpanded);
+    const keepOpen = depth === 0 && advanceRootPrompt();
+    const expand = keepOpen || !isExpanded;
+    if (expand) setFocusDirPath(folder.path);
+    setExpanded(expand);
   };
 
   const indentStyle = {

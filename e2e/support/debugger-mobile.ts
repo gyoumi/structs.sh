@@ -59,6 +59,42 @@ export class MobileDebugger {
     return this.page.getByRole('alertdialog').getByRole('heading');
   }
 
+  get rootFolder() {
+    return this.panels.Files.getByRole('button', { name: 'root', exact: true });
+  }
+
+  get startTourButton() {
+    return this.page.getByRole('button', { name: 'Start Onboardings' });
+  }
+
+  get editingHello() {
+    return this.page.getByText('Editing hello.c', { exact: true });
+  }
+
+  async startTourDuringCompile() {
+    // Keep both clicks in the same task so the compiler cannot reply between them.
+    await this.page.evaluate(() => {
+      document.querySelector<HTMLButtonElement>('.Onboarding-compileButton')!.click();
+      document.querySelector<HTMLButtonElement>('button.onboardingButton')!.click();
+    });
+    await this.expectTourStep(1);
+  }
+
+  async unlockDuringSessionNotification() {
+    const notice = this.page.getByText('Debug session started.', { exact: true });
+    const unlock = this.page.getByRole('button', { name: 'Unlock Visualizer View' });
+    await expect(notice, 'compiling hello.c should announce the new session').toBeVisible();
+    // A tap alone can retry until the notification disappears.
+    const receivesTap = await unlock.evaluate(button => {
+      const { x, y, width, height } = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    });
+    expect(receivesTap, 'the session notification should leave the centre of the Diagram lock tappable').toBe(true);
+    await unlock.tap();
+    await expect(this.page.getByRole('button', { name: 'Lock Visualizer View', exact: true }),
+      'tapping the lock should unlock the diagram').toBeVisible();
+  }
+
   async expectTourStep(step: number) {
     const next = this.page.getByRole('button', { name: `Next (${step} of ` });
     await expect(next, `the mobile debugger tour should reach step ${step}`).toBeVisible();

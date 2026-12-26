@@ -57,7 +57,6 @@ const DevelopmentModeContent = () => {
   const active = (run ? tourPane(steps[stepIndex]?.target) : undefined) ?? pane.status;
   const file = useUserFsStateStore((state) => state.currFocusFilePath.split('/').at(-1));
   const saveStatus = useSaveStatusStore((state) => state.status);
-  const { resetRootPaths } = useUserFsStateStore();
   const { darkMode } = useTheme();
   const debuggerTheme = createDebuggerTheme(darkMode);
 
@@ -78,7 +77,6 @@ const DevelopmentModeContent = () => {
 
   const handleClickStart = (event: React.MouseEvent<HTMLElement>) => {
     event.preventDefault();
-    resetRootPaths();
     dispatchTour({ type: 'start' });
   };
 

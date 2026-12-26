@@ -45,7 +45,7 @@ const Toast: React.FC = () => {
           style={{
             position: 'fixed',
             top: 'var(--debugger-toast-top, 20px)',
-            right: '20px',
+            right: 'var(--debugger-toast-right, 20px)',
             zIndex: 1000,
           }}
           initial={{ opacity: 0, y: offset }}

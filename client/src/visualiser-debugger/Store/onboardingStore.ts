@@ -236,5 +236,12 @@ export const handleJoyrideCallback = ({ action, index, status, type }: EventData
   }
 };
 
-export const handleWorkspaceOpen = () => onboardingStore.getState().dispatch({ type: 'openRoot' });
+/** During this task the root click means open, even if the tree is already expanded. */
+export const advanceRootPrompt = () => {
+  const { tour, dispatch } = onboardingStore.getState();
+  if (tour.status !== 'running' || tour.stepIndex !== OPEN_ROOT_DIR_STEP) return false;
+  dispatch({ type: 'openRoot' });
+  return true;
+};
+
 export const handleCompileClicked = () => onboardingStore.getState().dispatch({ type: 'compile' });
