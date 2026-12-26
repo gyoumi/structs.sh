@@ -60,3 +60,12 @@ export const locate = (root: IFileDirNode, node: unknown): string => {
   };
   return search(root, 'root') ?? `something outside the tree (${typeof node})`;
 };
+
+/**
+ * Resolves once the current task and its microtasks are done. Edits may be saved in a microtask, so read
+ * `localStorage` only after awaiting this (inside `act` when React may re-render).
+ */
+export const endOfTask = () =>
+  new Promise<void>((resolve) => {
+    setImmediate(resolve);
+  });

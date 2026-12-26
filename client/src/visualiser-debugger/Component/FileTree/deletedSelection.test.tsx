@@ -9,7 +9,7 @@ import { useUserFsStateStore } from '@/visualiser-debugger/Store/userFsStateStor
 import WorkspaceSelector from './FileManager';
 import type { IFileDirNode, IFileFileNode } from './FS/IFileSystem';
 import { LocalStorageFS } from './FS/LocalStorageFS';
-import { seedStorage, storedItems, storedTree, type TreeSpec } from './FS/testTrees';
+import { endOfTask, seedStorage, storedItems, storedTree, type TreeSpec } from './FS/testTrees';
 
 /** Stored items as one line, so a failure shows the whole list. */
 const stored = () => storedItems().join(', ');
@@ -167,7 +167,7 @@ describe('the file pane after a Delete', () => {
     ).toBe(list(withoutA));
   });
 
-  test('unchanged: create in the selected folder, open, edit and delete a file', () => {
+  test('unchanged: create in the selected folder, open, edit and delete a file', async () => {
     const editor = showPaneAndEditor(tree);
     clickRows('root', 'work');
     create('File', 'c.c');
@@ -178,6 +178,7 @@ describe('the file pane after a Delete', () => {
     clickRows('c.c');
     expect(editor.getValue(), 'opened the new root/work/c.c: editor text').toBe('');
     typeInto(editor, 'int c;');
+    await act(endOfTask);
     expect(
       storedItem('work', 'c.c'),
       'typed "int c;" into root/work/c.c: stored file'
@@ -220,7 +221,7 @@ describe('the editor when its file is gone', () => {
     expect(editor.getValue(), 'opened root/a.c, then deleted it: editor text').toBe('');
   });
 
-  test('recreating the same name and opening it gives an empty file whose edits are saved', () => {
+  test('recreating the same name and opening it gives an empty file whose edits are saved', async () => {
     const editor = showPaneAndEditor(tree);
     clickRows('root', 'a.c');
     deleteAndConfirm();
@@ -229,6 +230,7 @@ describe('the editor when its file is gone', () => {
     const where = 'deleted root/a.c, created a.c again in root, opened it';
     expect(editor.getValue(), `${where}: editor text`).toBe('');
     typeInto(editor, 'new');
+    await act(endOfTask);
     expect(storedTree().children['a.c'], `${where}, typed "new": stored root/a.c`).toMatchObject({
       data: 'new',
     });
@@ -236,7 +238,7 @@ describe('the editor when its file is gone', () => {
 
   test.each(['root/gone.c', 'root/nope/a.c', 'root/a.c/x'])(
     'a selected path that does not exist (%s): empty, read-only, nothing edited',
-    (stale) => {
+    async (stale) => {
       const editor = showPaneAndEditor(tree);
       clickRows('root', 'a.c');
       act(() => {
@@ -247,6 +249,7 @@ describe('the editor when its file is gone', () => {
       expect(editor.getReadOnly(), `${where}: editor read-only?`).toBe(true);
       const before = storedTree();
       typeInto(editor, 'x');
+      await act(endOfTask);
       expect(storedTree(), `${where}, typed "x": stored tree (expected no change)`).toEqual(before);
       expect(
         useUserFsStateStore.getState().fileSystem.getFileFromPath('root/a.c')?.data,
@@ -255,9 +258,10 @@ describe('the editor when its file is gone', () => {
     }
   );
 
-  test('unchanged: with no file open, typing goes into the root folder', () => {
+  test('unchanged: with no file open, typing goes into the root folder', async () => {
     const editor = showPaneAndEditor(tree);
     typeInto(editor, 'x');
+    await act(endOfTask);
     expect(
       (storedTree() as unknown as { data?: string }).data,
       'nothing selected at load, typed "x": stored root folder data'

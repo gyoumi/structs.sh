@@ -1,4 +1,5 @@
 import { IFileDirNode, IFileFileNode, IFileSystem, INITIAL_LOCAL_STORAGE_FS } from './IFileSystem';
+import { useSaveStatusStore } from '../../../Store/saveStatusStore';
 
 /**
  * Makes every item in the tree reachable by its path. Older versions stored wrong `path` and `parentPath` fields,
@@ -90,7 +91,9 @@ export class LocalStorageFS implements IFileSystem {
   saveChanges(): void {
     try {
       localStorage.setItem('fileSystem', JSON.stringify(this.root));
+      useSaveStatusStore.setState({ status: 'saved' });
     } catch (error) {
+      useSaveStatusStore.setState({ status: 'failed' });
       console.warn('Could not save the file tree to localStorage:', error);
     }
   }
