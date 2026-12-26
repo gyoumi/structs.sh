@@ -7,9 +7,10 @@ import { useUserFsStateStore } from '../../Store/userFsStateStore';
 export interface LeafFileParam {
   file: IFileFileNode;
   depth: number;
+  onOpenFile?: () => void;
 }
 
-const LeafFile = ({ file, depth }: LeafFileParam) => {
+const LeafFile = ({ file, depth, onOpenFile }: LeafFileParam) => {
   const { currFocusFilePath, setFocusFilePath, setFocusDirPath } = useUserFsStateStore();
   const isHighlighted = currFocusFilePath === file.path;
 
@@ -18,6 +19,13 @@ const LeafFile = ({ file, depth }: LeafFileParam) => {
     display: 'flex',
     alignItems: 'center',
     width: '100%',
+    '@media (max-width: 860px)': {
+      minHeight: '44px',
+      width: 'auto',
+      gap: '4px',
+      overflowWrap: 'anywhere',
+      cursor: 'pointer',
+    },
     backgroundColor: isHighlighted ? '#AAAAAA80' : 'transparent',
     '&:hover': {
       backgroundColor: '#AAAAAA80',
@@ -27,6 +35,7 @@ const LeafFile = ({ file, depth }: LeafFileParam) => {
   const handleFileClick = () => {
     setFocusFilePath(file.path);
     setFocusDirPath(file.parentPath);
+    onOpenFile?.();
   };
 
   return (

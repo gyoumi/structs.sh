@@ -21,7 +21,7 @@ import { IFileDirNode, IFileFileNode, IFileType } from './FS/IFileSystem';
 
 type DialogKind = 'closed' | 'create' | 'delete';
 
-const WorkspaceSelector = () => {
+const WorkspaceSelector = ({ onOpenFile }: { onOpenFile?: () => void }) => {
   const { fileSystem, currFocusDirPath, currFocusFilePath, resetRootPaths } =
     useUserFsStateStore.getState();
   const currFocus = currFocusFilePath || currFocusDirPath;
@@ -31,10 +31,9 @@ const WorkspaceSelector = () => {
   const [newItemName, setNewItemName] = useState('');
   const [, forceRerender] = useReducer((x) => x + 1, 0);
   const fileButtonStyle = {
-    maxWidth: '30px',
-    maxHeight: '30px',
-    minWidth: '30px',
-    minHeight: '30px',
+    width: 'var(--file-action-size, 30px)',
+    height: 'var(--file-action-size, 30px)',
+    minWidth: 0,
   };
 
   const handleClickOpen = (buttonType: IFileType) => {
@@ -116,7 +115,7 @@ const WorkspaceSelector = () => {
 
   return (
     <Box>
-      <Box className="root-container">
+      <Box className="root-container Onboarding-workspace">
         <Box sx={{ flexGrow: 1, flexShrink: 2 }}>Root</Box>
         <Box style={{ display: 'flex' }}>
           <Tooltip title="Create new file">
@@ -166,7 +165,7 @@ const WorkspaceSelector = () => {
       >
         {fileSystem ? (
           <div className="Onboarding-rootContent">
-            <Folder folder={fileSystem.getRootDirectory()} depth={0} />
+            <Folder folder={fileSystem.getRootDirectory()} depth={0} onOpenFile={onOpenFile} />
           </div>
         ) : (
           <div>Loading...</div>

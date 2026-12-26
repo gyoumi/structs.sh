@@ -1,4 +1,4 @@
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useReducer } from 'react';
 import styles from '@/styles/DevelopmentMode.module.css';
 import globalStyles from '@/styles/global.module.css';
 import classNames from 'classnames';
@@ -10,6 +10,9 @@ import { useDebuggerStore } from '@/Services/debugger/debuggerStore';
 import { ThemeProvider as MuiThemeProvider } from '@mui/material/styles';
 import DevelopmentModeNavbar from '@/components/Navbars/DevelopmentModeNavbar';
 import { createDebuggerTheme } from '@/structsThemes';
+import { useSaveStatusStore } from './Store/saveStatusStore';
+import { MobilePaneNav, tourPane } from './MobilePaneNav';
+import { transition } from './mobilePane';
 import Configuration from './Component/Configuration/Configuration';
 import Controls from './Component/Control/Controls';
 import CodeEditor from './Component/CodeEditor/CodeEditor';
@@ -25,6 +28,10 @@ const DevelopmentModeContent = () => {
   const inputElement = useRef<HTMLInputElement>(null);
   const { uiState, updateCurrFocusedTab } = useGlobalStore();
   const { run, stepIndex, steps, onboardingCurrFile } = onboardingStore();
+  const [pane, dispatch] = useReducer(transition, { status: 'files' });
+  const active = (run ? tourPane(steps[stepIndex]?.target) : undefined) ?? pane.status;
+  const file = useUserFsStateStore((state) => state.currFocusFilePath.split('/').at(-1));
+  const saveStatus = useSaveStatusStore((state) => state.status);
   const { resetRootPaths } = useUserFsStateStore();
   const { darkMode } = useTheme();
   const debuggerTheme = createDebuggerTheme(darkMode);
@@ -82,12 +89,17 @@ const DevelopmentModeContent = () => {
           <div className={classNames(styles.pane, styles.nav)}>
             <DevelopmentModeNavbar onButtonClick={handleClickStart} />
           </div>
+          <MobilePaneNav
+            active={active}
+            onSelect={(id) => dispatch({ type: 'select', pane: id })}
+          />
           <div
             className={classNames('Onboarding-sidebar', styles.pane, styles.files)}
+            data-inactive={active !== 'files'}
             style={{ overflowY: 'scroll' }}
           >
             <div className={styles.icon}>
-              <FileManager />
+              <FileManager onOpenFile={() => dispatch({ type: 'openFile' })} />
             </div>
             <div
               style={{
@@ -97,13 +109,28 @@ const DevelopmentModeContent = () => {
               }}
             />
           </div>
-          <div className={classNames('Onboarding-codeEditor', styles.editor)}>
+          <div
+            className={classNames('Onboarding-codeEditor', styles.editor)}
+            data-inactive={active !== 'code'}
+          >
+            {saveStatus === 'failed' ? (
+              <div className={styles.saveWarning} role="alert">
+                Couldn’t save to this browser. Copy your code before leaving.
+              </div>
+            ) : (
+              <div className={styles.fileName}>
+                {file ? `Editing ${file}` : 'Select a file from Files'}
+              </div>
+            )}
             <DynamicTabs direction="vertical" minHeightRatio={[0.1, 0.2]} initialSize="100%">
               <CodeEditor />
               <Console scrollToBottom={scrollToBottom} />
             </DynamicTabs>
           </div>
-          <div className={classNames('Onboarding-inspectionMenu', styles.pane, styles.inspector)}>
+          <div
+            className={classNames('Onboarding-inspectionMenu', styles.pane, styles.inspector)}
+            data-inactive={active !== 'variables'}
+          >
             <Tabs value={uiState.currFocusedTab} onValueChange={updateCurrFocusedTab}>
               <Tab label="Configure">
                 <div
@@ -118,7 +145,10 @@ const DevelopmentModeContent = () => {
               </Tab>
             </Tabs>
           </div>
-          <div className={classNames('Onboarding-visualiserBox', styles.pane, styles.visualiser)}>
+          <div
+            className={classNames('Onboarding-visualiserBox', styles.pane, styles.visualiser)}
+            data-inactive={active !== 'diagram'}
+          >
             <VisualizerMain />
           </div>
           <div className={classNames(styles.pane, styles.timeline)}>

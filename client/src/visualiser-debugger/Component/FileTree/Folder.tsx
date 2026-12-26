@@ -11,9 +11,10 @@ import { assertUnreachable } from '../Visualizer/Util/util';
 export interface FolderParam {
   folder: IFileDirNode;
   depth: number;
+  onOpenFile?: () => void;
 }
 
-const Folder = ({ folder, depth }: FolderParam) => {
+const Folder = ({ folder, depth, onOpenFile }: FolderParam) => {
   const { setFocusDirPath } = useUserFsStateStore();
   const [isExpanded, setExpanded] = useState<boolean>(false);
   const expandFolder = () => {
@@ -34,6 +35,7 @@ const Folder = ({ folder, depth }: FolderParam) => {
       backgroundColor: '#AAAAAA33',
     },
     height: '20px',
+    '@media (max-width: 860px)': { height: '44px', width: 'auto', cursor: 'pointer' },
   };
 
   const iconStyle = {
@@ -49,10 +51,14 @@ const Folder = ({ folder, depth }: FolderParam) => {
       if (Object.prototype.hasOwnProperty.call(folder.children, key)) {
         switch (child.type) {
           case 'file':
-            children.push(<LeafFile file={child} depth={depth + 1} key={key} />);
+            children.push(
+              <LeafFile file={child} depth={depth + 1} key={key} onOpenFile={onOpenFile} />
+            );
             break;
           case 'dir':
-            children.push(<Folder folder={child as IFileDirNode} depth={depth + 1} key={key} />);
+            children.push(
+              <Folder folder={child} depth={depth + 1} key={key} onOpenFile={onOpenFile} />
+            );
             break;
           default:
             assertUnreachable(child);
