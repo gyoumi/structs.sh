@@ -1,0 +1,97 @@
+import { VISUALISER_CASES, type VisualiserOperation, type VisualiserTopic } from './visualiser-cases';
+
+/**
+ * The runs of the binary search tree and linked list pages that visualiser-motion.spec.ts reads part of the way
+ * through their steps: every one of visualiser-cases.ts' runs of theirs, and longer sessions of several operations
+ * on one page, in both themes, since an operation starts from whatever the last one left drawn.
+ */
+
+export interface MotionCase {
+  topic: VisualiserTopic;
+  /** The recording's file name, under e2e/fixtures/visualiser-motion/<topic>/. */
+  name: string;
+  theme: 'light' | 'dark';
+  /** The values the page opens with; [] opens it empty. */
+  data: number[];
+  /** Run one after another on the same page. Every one of them is read. */
+  operations: VisualiserOperation[];
+}
+
+const op = (command: string, ...args: number[]): VisualiserOperation => ({ command, args });
+
+const TOPICS: VisualiserTopic[] = ['binary-search-trees', 'linked-lists'];
+
+const SINGLE: MotionCase[] = VISUALISER_CASES.filter(({ topic }) => TOPICS.includes(topic)).map(({ topic, name, data, before, operation }) => ({
+  topic,
+  name,
+  theme: 'light',
+  data,
+  operations: [...before, operation],
+}));
+
+type Session = Omit<MotionCase, 'theme'>;
+
+const TREE_SESSIONS: Session[] = [
+  {
+    topic: 'binary-search-trees',
+    name: 'every-operation-in-turn',
+    data: [50, 30, 20, 40, 70, 60, 80],
+    operations: [op('insert', 65), op('delete', 30), op('rotateLeft', 50), op('rotateRight', 70), op('inorderTraversal'), op('insert', 65), op('delete', 99)],
+  },
+  {
+    topic: 'binary-search-trees',
+    name: 'rotate-and-back',
+    data: [50, 30, 70, 80],
+    operations: [op('rotateLeft', 70), op('rotateRight', 80), op('preorderTraversal')],
+  },
+  {
+    topic: 'binary-search-trees',
+    name: 'delete-the-root-then-insert-where-a-node-was',
+    data: [50, 30, 70, 60, 55, 80],
+    operations: [op('delete', 50), op('insert', 58), op('postorderTraversal'), op('delete', 30), op('insert', 30)],
+  },
+  {
+    topic: 'binary-search-trees',
+    name: 'down-to-empty-and-up-again',
+    data: [20, 10, 30],
+    operations: [op('delete', 20), op('delete', 10), op('delete', 30), op('inorderTraversal'), op('rotateLeft', 30), op('insert', 7), op('insert', 4), op('rotateRight', 7)],
+  },
+];
+
+const LIST_SESSIONS: Session[] = [
+  {
+    topic: 'linked-lists',
+    name: 'every-operation-in-turn',
+    data: [10, 20, 30],
+    operations: [op('append', 40), op('prepend', 5), op('insert', 15, 2), op('search', 30), op('delete', 2), op('delete', 0), op('append', 50)],
+  },
+  {
+    topic: 'linked-lists',
+    name: 'emptied-then-built-again',
+    data: [10, 20],
+    operations: [op('delete', 1), op('delete', 0), op('search', 10), op('append', 7), op('delete', 0), op('prepend', 7), op('delete', 0), op('insert', 7, 0), op('insert', 8, 1)],
+  },
+  {
+    topic: 'linked-lists',
+    name: 'repeated-values-at-both-ends',
+    data: [0, 99, 0],
+    operations: [op('prepend', 99), op('append', 0), op('search', 0), op('insert', 0, 2), op('delete', 0), op('search', 7)],
+  },
+  {
+    topic: 'linked-lists',
+    name: 'insert-where-a-node-was-deleted',
+    data: [10, 20, 30, 40],
+    operations: [op('delete', 2), op('insert', 30, 2), op('search', 30), op('delete', 3)],
+  },
+];
+
+const THEMES = ['light', 'dark'] as const;
+
+export const MOTION_CASES: MotionCase[] = [
+  ...SINGLE,
+  ...[...TREE_SESSIONS, ...LIST_SESSIONS].flatMap((session) => THEMES.map((theme) => ({ ...session, name: `session-${session.name}-${theme}`, theme }))),
+];
+
+/** How a case reads in failure messages. */
+export const describeMotionCase = ({ topic, data, theme, operations }: MotionCase): string =>
+  `/visualiser/${topic} [${data.join(', ')}] in the ${theme} theme, then ${operations.map(({ command, args }) => `${command}(${args.join(', ')})`).join(', ')}`;

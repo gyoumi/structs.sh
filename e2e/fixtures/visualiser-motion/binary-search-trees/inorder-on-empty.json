@@ -1,0 +1,5 @@
+{"about":{"client":"The production build of client/ as it is at 2a123b6c (last changed in 2a123b6c (\"refactor(debugger): tidy up after the list drawing review (#242)\")), served by vite preview.","recorded":"2026-12-26","method":"e2e/record/visualiser-motion.spec.ts (pnpm run e2e:record-visualiser) opened the case at Speed 0.25x and ran its operations one after another. As soon as each had started, it moved the progress slider from 0 to 100, back to 0 and to the end, and read at each place the readout, the code line marked and every visible shape (e2e/support/motion-view.ts). Two takes were the same; this is the first. A sample holds what changed since the one before."},
+"case":{"topic":"binary-search-trees","name":"inorder-on-empty","theme":"light","data":[],"operations":[{"command":"inorderTraversal","args":[]}]},
+"runs":[
+{"steps":0,"samples":[]}
+]}

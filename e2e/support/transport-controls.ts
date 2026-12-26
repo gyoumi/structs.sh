@@ -43,6 +43,12 @@ export class TransportControls {
 
   // ---------------------------------------------------------------- reading
 
+  /** The step readout, `Step N of M` or `No steps yet`, read even where a narrow screen hides it. */
+  async readout(): Promise<string> {
+    const readout = this.toolbar.locator('xpath=..').getByText(/^\s*(No steps yet|Step \d+ of \d+)\s*$/);
+    return ((await readout.textContent()) ?? '').trim();
+  }
+
   /** How far through the animation playback is, from 0 to 100 (not rounded). */
   async progress(context?: string): Promise<number> {
     const prefix = context ? `${context}: ` : '';

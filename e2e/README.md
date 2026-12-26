@@ -52,6 +52,15 @@ never writes recordings. It plays each case twice at 1440x900 and once on a
 new recording by hand before trusting it, and never edit one to make another
 engine pass.
 
+Those recordings read each step once it has settled.
+`e2e/fixtures/visualiser-motion/<topic>/<case>.json` records what the binary
+search tree and linked list pages show part of the way through each step: every
+visible shape's place, colours and opacity, with the progress slider moved
+forwards and back through the run. `visualiser-motion.spec.ts` replays them. The
+cases are in `e2e/support/motion-cases.ts`, and some run several operations one
+after another in both themes. The same command records them again. When a motion
+is meant to change, record it again and check in the diff that nothing else moved.
+
 ## Debugger drawing recordings
 
 `e2e/fixtures/debugger-steps/<program>.json` records what the visual debugger
