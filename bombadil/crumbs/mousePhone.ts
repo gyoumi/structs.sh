@@ -5,12 +5,33 @@
 // that scroll the page on a phone. Registers no extractor; unit tested in
 // mousePhone.test.mjs.
 import type { Rect } from './cameraFit.ts';
-import { wheelShows, type View } from './cameraWatch.ts';
+import { wheelShows, type CameraWatch, type View } from './cameraWatch.ts';
 import type { PageScroll } from './reach.ts';
 
 export type Viewport = { width: number; height: number };
 export type PhoneSize = 'portrait' | 'landscape' | 'narrow';
-export type PendingResize = { size: PhoneSize; hadMoved: boolean; two: boolean };
+export type ResizeWatch =
+  | { status: 'idle' }
+  | { status: 'resizing'; size: PhoneSize; expectedCount: number; hadMoved: boolean; two: boolean };
+
+export type ResizeEvent =
+  | { type: 'reset' }
+  | { type: 'started'; size: PhoneSize; cameras: readonly CameraWatch[] }
+  | {
+      type: 'seen';
+      viewport: Viewport;
+      inGame: boolean;
+      count: number;
+      cameras: readonly CameraWatch[];
+      blank: readonly boolean[];
+      cameraOk: boolean;
+      fitOk: boolean;
+      glideOk: boolean;
+    };
+
+export type ResizeStep = { state: ResizeWatch; words: string[] };
+
+export const NO_RESIZE: ResizeWatch = { status: 'idle' };
 
 /** Phone viewport sizes exercised in 3a.8e: portrait, turned landscape, and narrow 320px. */
 export const PHONE_SIZES: Readonly<Record<PhoneSize, Viewport>> = {
@@ -68,17 +89,52 @@ export function drawingScrollDocY(
   if (visible) return null;
   const clippedTop = fits ? stage.y < STAGE_EDGE_PX : stage.y + stage.height / 2 < TALL_STAGE_MARGIN_PX;
   if (clippedTop) {
-    return scroll.y > SCROLL_EPS_PX ? Math.max(0, Math.round(stage.y + scroll.y - STAGE_EDGE_PX)) : null;
+    return scroll.y > SCROLL_EPS_PX ? Math.max(0, Math.floor(stage.y + scroll.y - STAGE_EDGE_PX)) : null;
   }
   return scroll.max - scroll.y > SCROLL_EPS_PX ? Math.round(stage.y + stage.height / 2 + scroll.y) : null;
 }
 
-/** Trace words emitted once all drawings have settled after a phone viewport resize. */
-export const resizeWords = ({ size, hadMoved, two }: PendingResize): string[] => [
-  `resize:${size}`,
-  ...(hadMoved ? ['resize:moved'] : []),
-  ...(two ? ['resize:two'] : []),
-];
+/**
+ * Tracks a requested phone viewport resize until the observed viewport matches,
+ * every pre-resize stage is present, and cameras/fits/glides have settled.
+ * Credits `resize:<size>` and `resize:two` only when at least one nonblank
+ * following drawing refitted there, and `resize:moved` only when a pre-resize
+ * moved camera held its view.
+ */
+export function resizeTransition(state: ResizeWatch, event: ResizeEvent): ResizeStep {
+  switch (event.type) {
+    case 'reset':
+      return { state: NO_RESIZE, words: [] };
+    case 'started': {
+      const expectedCount =
+        state.status === 'resizing' ? Math.max(event.cameras.length, state.expectedCount) : event.cameras.length;
+      if (expectedCount === 0) return { state: NO_RESIZE, words: [] };
+      const hadMoved =
+        (state.status === 'resizing' && state.hadMoved) || event.cameras.some((c) => c.status === 'moved');
+      const two = (state.status === 'resizing' && state.two) || expectedCount === 2;
+      return {
+        state: { status: 'resizing', size: event.size, expectedCount, hadMoved, two },
+        words: [],
+      };
+    }
+    case 'seen': {
+      if (state.status !== 'resizing') return { state, words: [] };
+      if (!event.inGame || event.count < state.expectedCount || event.count === 0) return { state, words: [] };
+      if (phoneSizeOf(event.viewport) !== state.size) return { state, words: [] };
+      if (!event.cameraOk || !event.fitOk || !event.glideOk) return { state, words: [] };
+      const fittedFollowing = event.cameras.some((c, i) => c.status === 'following' && !event.blank[i]);
+      const preservedMoved = state.hadMoved && event.cameras.some((c) => c.status === 'moved');
+      const words: string[] = [
+        ...(fittedFollowing ? [`resize:${state.size}`] : []),
+        ...(preservedMoved ? ['resize:moved'] : []),
+        ...(state.two && fittedFollowing ? ['resize:two'] : []),
+      ];
+      return { state: NO_RESIZE, words };
+    }
+    default:
+      return event satisfies never;
+  }
+}
 
 export type WheelScrollWatch =
   | { status: 'idle' }
@@ -92,6 +148,10 @@ export type WheelScrollEvent =
 export type WheelScrollStep = { state: WheelScrollWatch; leaked: string | null; word: string | null };
 
 export const NO_WHEEL_SCROLL: WheelScrollWatch = { status: 'idle' };
+
+/** Whether the generator must Wait so a phone drawing wheel gets its second scroll observation. */
+export const wheelScrollWaiting = (state: WheelScrollWatch, phone: boolean): boolean =>
+  phone && state.status === 'watching';
 
 /** Watches two states after a wheel turn on a drawing to ensure window.scrollY stays put. */
 export function wheelScrollTransition(state: WheelScrollWatch, event: WheelScrollEvent): WheelScrollStep {
@@ -136,7 +196,7 @@ export function deadWheelDelta(views: readonly (View | null)[], phone: boolean, 
   if (!phone) return showsIn ? -60 : 60;
   const canDown = scroll.max - scroll.y > LEAK_PX;
   const canUp = scroll.y > LEAK_PX;
-  if (canDown && showsOut && !(canUp && showsIn && !showsOut)) return 120;
+  if (canDown && showsOut) return 120;
   if (canUp && showsIn) return -120;
   if (canDown) return 120;
   if (canUp) return -120;

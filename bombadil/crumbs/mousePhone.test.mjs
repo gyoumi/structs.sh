@@ -5,17 +5,22 @@
 // dead-wheel directions that scroll the page on a phone. Inputs are frozen.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { FOLLOWING_W, movedTo, view } from './cameraTestKit.mjs';
 import { deepFreeze, show } from './crumbsTestKit.mjs';
+import { turnTo } from './reach.ts';
 
 const {
+  NO_RESIZE,
   NO_WHEEL_SCROLL,
   PHONE_SIZES,
   deadWheelDelta,
   drawingScrollDocY,
   nextPhoneSize,
   phoneSizeOf,
+  resizeTransition,
   shouldResize,
   wheelScrollTransition,
+  wheelScrollWaiting,
 } = await import('./mousePhone.ts');
 
 const allSeen = () => 1;
@@ -89,6 +94,59 @@ describe('drawingScrollDocY', () => {
     const aboveAtTop = deepFreeze({ x: 19, y: -40, width: 347, height: 200 });
     assert.equal(drawingScrollDocY(aboveAtTop, deepFreeze({ phone: true, scroll: SCROLL_TOP })), null);
   });
+
+  it('floors fractional positions just below the top edge so turnTo still scrolls up', () => {
+    for (const y of [3.75, 3.99]) {
+      const stage = deepFreeze({ x: 19, y, width: 347, height: 200 });
+      const docY = drawingScrollDocY(stage, deepFreeze({ phone: true, scroll: SCROLL_MID }));
+      assert.equal(docY, 199, `stage.y=${y} should floor to 199, got ${docY}`);
+      assert.equal(turnTo(docY, SCROLL_MID).way, 'up');
+    }
+  });
+});
+
+describe('resizeTransition', () => {
+  const MOVED = deepFreeze(movedTo(view(40, -10, 1.5)));
+  const settled = (over) =>
+    deepFreeze({
+      type: 'seen', viewport: PHONE_SIZES.landscape, inGame: true, count: 1,
+      cameras: [FOLLOWING_W], blank: [false], cameraOk: true, fitOk: true, glideOk: true, ...over,
+    });
+
+  it('confirms the observed viewport before settling or crediting', () => {
+    const s0 = resizeTransition(NO_RESIZE, deepFreeze({ type: 'started', size: 'landscape', cameras: [FOLLOWING_W] }));
+    const wrongVp = resizeTransition(s0.state, settled({ viewport: PHONE_SIZES.portrait }));
+    assert.equal(wrongVp.state.status, 'resizing');
+    assert.deepEqual(wrongVp.words, []);
+    const rightVp = resizeTransition(wrongVp.state, settled({ viewport: PHONE_SIZES.landscape }));
+    assert.deepEqual(rightVp, { state: NO_RESIZE, words: ['resize:landscape'] });
+  });
+
+  it('tracks following refits separately from manual preservation and skips blank drawings', () => {
+    const movedStart = resizeTransition(NO_RESIZE, deepFreeze({ type: 'started', size: 'narrow', cameras: [MOVED] }));
+    const movedDone = resizeTransition(movedStart.state, settled({ viewport: PHONE_SIZES.narrow, cameras: [MOVED] }));
+    assert.deepEqual(movedDone.words, ['resize:moved'], 'moved-only camera must not credit resize:narrow');
+
+    const blankStart = resizeTransition(NO_RESIZE, deepFreeze({ type: 'started', size: 'narrow', cameras: [FOLLOWING_W] }));
+    const blankDone = resizeTransition(blankStart.state, settled({ viewport: PHONE_SIZES.narrow, blank: [true] }));
+    assert.deepEqual(blankDone.words, [], 'blank drawing must not credit resize:narrow');
+
+    const twoStart = resizeTransition(NO_RESIZE, deepFreeze({ type: 'started', size: 'landscape', cameras: [FOLLOWING_W, MOVED] }));
+    const twoDone = resizeTransition(twoStart.state, settled({ count: 2, cameras: [FOLLOWING_W, MOVED], blank: [false, false] }));
+    assert.deepEqual(twoDone.words, ['resize:landscape', 'resize:moved', 'resize:two']);
+  });
+
+  it('holds expected stage count across transient disappearance until all original moved views match', () => {
+    const s0 = resizeTransition(NO_RESIZE, deepFreeze({ type: 'started', size: 'landscape', cameras: [MOVED] }));
+    const gone = resizeTransition(s0.state, settled({ count: 0, cameras: [MOVED], cameraOk: false }));
+    assert.equal(gone.state.status, 'resizing');
+    assert.equal(gone.state.expectedCount, 1);
+    const wrongCam = resizeTransition(gone.state, settled({ count: 1, cameras: [MOVED], cameraOk: false }));
+    assert.equal(wrongCam.state.status, 'resizing');
+    assert.deepEqual(wrongCam.words, []);
+    const matched = resizeTransition(wrongCam.state, settled({ count: 1, cameras: [MOVED], cameraOk: true }));
+    assert.deepEqual(matched, { state: NO_RESIZE, words: ['resize:moved'] });
+  });
 });
 
 describe('wheelScrollTransition', () => {
@@ -130,6 +188,17 @@ describe('wheelScrollTransition', () => {
     const b2 = wheelScrollTransition(b1.state, deepFreeze({ type: 'seen', scrollY: 20 }));
     assert.equal(typeof b2.leaked, 'string');
     assert.deepEqual(b2.state, NO_WHEEL_SCROLL);
+  });
+
+  it('waits on a phone after an immediately settled camera so delayed scrolling on the second state is caught', () => {
+    const w0 = wheelScrollTransition(NO_WHEEL_SCROLL, deepFreeze({ type: 'wheeled', drawing: 0, scrollY: 100, deltaY: 160, scroll: deepFreeze({ y: 100, max: 400, height: 844 }) }));
+    const w1 = wheelScrollTransition(w0.state, deepFreeze({ type: 'seen', scrollY: 100 }));
+    assert.equal(w1.leaked, null);
+    assert.equal(wheelScrollWaiting(w1.state, true), true, 'phone must Wait for second observation');
+    assert.equal(wheelScrollWaiting(w1.state, false), false, 'desktop does not Wait');
+    const w2 = wheelScrollTransition(w1.state, deepFreeze({ type: 'seen', scrollY: 160 }));
+    assert.equal(typeof w2.leaked, 'string');
+    assert.equal(wheelScrollWaiting(w2.state, true), false);
   });
 
   it('reset clears any active watch without leaking or emitting a word', () => {

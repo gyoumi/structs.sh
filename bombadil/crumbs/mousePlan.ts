@@ -216,14 +216,15 @@ function visits(at: PlanAt, least: number, most: number, time: Time, singleOnly 
   });
 }
 
+const followResizeOwed = (at: PlanAt): boolean =>
+  at.times('resize:landscape') === 0 ||
+  at.times('resize:narrow') === 0 ||
+  at.times('resize:portrait') === 0 ||
+  (at.drawings === 2 && at.times('resize:two') === 0);
+
 function phoneResizeAct(at: PlanAt, owedExtra = false): Act[] {
   if (at.phone !== true || at.viewport === undefined) return [];
-  const owedAny =
-    owedExtra ||
-    at.times('resize:landscape') === 0 ||
-    at.times('resize:narrow') === 0 ||
-    at.times('resize:portrait') === 0 ||
-    (at.drawings === 2 && at.times('resize:two') === 0);
+  const owedAny = owedExtra || followResizeOwed(at);
   if (!shouldResize({ phone: true, viewport: at.viewport }, owedAny, at.chance(0.35) ? 0.1 : 0.9)) return [];
   return [{ type: 'resize', size: nextPhoneSize(at.viewport, at.times, at.chance(0.5) ? 0.2 : 0.8) }];
 }
@@ -264,11 +265,13 @@ export function segmentActs(segment: Segment, at: PlanAt): Act[] {
       return [...visit, ...click, { type: 'hold', ms: at.weigh(HOLDS) ?? 1500 }, { type: 'skip' }];
     }
     case 'replay': {
-      const resize = phoneResizeAct(at);
+      const resize = phoneResizeAct(at, at.times('resize:moved') === 0);
       if (at.over) return [...resize, ...visits(at, 2, 4, 'over'), { type: 'next' }];
       const visit = visits(at, 1, 3, 'idle');
-      const swap = !secondRefit && (owed(at.times, 'refit:swap') > 0 || at.chance(0.35));
-      return [...resize, ...visit, ...(swap ? [{ type: 'swap' } as const] : []), ...runTail];
+      const swap =
+        !secondRefit &&
+        (owed(at.times, 'refit:swap') > 0 || (resize.length > 0 && followResizeOwed(at)) || at.chance(0.35));
+      return [...visit, ...(swap ? [{ type: 'swap' } as const] : []), ...resize, ...runTail];
     }
     default:
       return segment.kind satisfies never;
