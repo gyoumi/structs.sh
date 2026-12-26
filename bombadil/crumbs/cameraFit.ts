@@ -49,5 +49,5 @@ export function fitDifference(box: Rect | null, stage: Rect, scale: number, loos
 export function outsideDifference(box: Rect | null, stage: Rect): string | null {
   if (box === null) return null;
   const out = Math.max(stage.x - box.x, box.x + box.width - (stage.x + stage.width), stage.y - box.y, box.y + box.height - (stage.y + stage.height));
-  return out <= SLACK_PX ? null : `The drawing reaches ${px(out)} out of its stage, though no key moved it`;
+  return out <= SLACK_PX ? null : `The drawing reaches ${px(out)} out of its stage, though the player did not move it`;
 }

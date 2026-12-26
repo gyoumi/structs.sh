@@ -227,6 +227,10 @@ jobs:
             what: the header and Share by keyboard
             # The theme in every moment on both kinds of stages, every way out and back, and every turn of the share note need several games in one run.
             time_limit: 90s
+          - spec: crumbs-drawing-mouse
+            what: the mouse on a drawing
+            # Dragging, wheeling, limits and 5x runs left to end by themselves with a drawing moved on one and two stages need several games in one run.
+            time_limit: 90s
     env:
       TIME_LIMIT: ${{ inputs.time_limit || matrix.time_limit || '60s' }}
     steps:
