@@ -1,8 +1,9 @@
 // Checkpoint 1e.2 properties for the graph visualiser. The predicates live in
 // graphChecks.ts and graphShareChecks.ts, which are unit tested in Node.
 import { always, eventually, next, type Formula } from '@antithesishq/bombadil';
-import { drawingSelfAnimatingCell } from './drawingHelpers.ts';
+import { isDrawingFading } from './drawingHelpers.ts';
 import { codePanelCell, playbackCell, routeCell } from './extractors.ts';
+import { alwaysOnceFadedIn } from './fadeProperties.ts';
 import {
   isGraphCapacityConsistent,
   isGraphCountBounded,
@@ -54,14 +55,11 @@ export const graphNarrationAligned = always(() =>
 /**
  * Once playback settles, the drawing is a valid undirected graph: uniquely
  * labelled vertices on their circle positions and plain edges joining distinct
- * pairs. A drawing still fading in must finish within 4s first.
+ * pairs. A drawing still fading in must finish within 1s first.
  */
-export const graphSettledValid = always(() => {
-  if (drawingSelfAnimatingCell.current) {
-    return eventually(() => !drawingSelfAnimatingCell.current).within(4, 'seconds');
-  }
-  return isSettledGraphValid(graphCell.current, playbackCell.current);
-});
+export const graphSettledValid = alwaysOnceFadedIn(() =>
+  isSettledGraphValid(graphCell.current, playbackCell.current),
+);
 
 /**
  * When a new Insert vertex, Delete vertex, Add edge or Delete edge starts
@@ -70,7 +68,7 @@ export const graphSettledValid = always(() => {
  */
 export const graphOperationOutcomeValid = always(() => {
   const beforePlayback = playbackCell.current;
-  if (drawingSelfAnimatingCell.current || !isSettledPlayback(beforePlayback)) return true;
+  if (isDrawingFading() || !isSettledPlayback(beforePlayback)) return true;
   const beforeModel = reconstructSettledGraph(graphCell.current);
   if (beforeModel === null) return true;
   const beforeCode = codePanelCell.current;
@@ -97,7 +95,7 @@ export const graphOperationOutcomeValid = always(() => {
       if (pb.kind !== 'present' || pb.status === 'idle') return true;
       if (cp.kind !== 'present' || cp.narrationTitle !== runTitle) return true;
       if (pb.status !== 'complete' || cp.narrationState !== 'done') return null;
-      if (drawingSelfAnimatingCell.current) return null;
+      if (isDrawingFading()) return null;
       const afterModel = reconstructSettledGraph(graphCell.current);
       if (afterModel === null) return false;
       return matchesCompletedGraphOutcome(beforeModel, op, afterModel);
@@ -139,7 +137,7 @@ export const graphShareLinkRoundTrips = always(() => {
         resetAction: graphResetActionCell.current,
         matchesTarget: matchesGraphModel(reconstructSettledGraph(snap), target),
         graphKind: snap.kind,
-        selfAnimating: drawingSelfAnimatingCell.current,
+        selfAnimating: isDrawingFading(),
       });
     };
 

@@ -1,8 +1,9 @@
 // Checkpoint 1e.1 properties for the heap visualiser. The predicates live in
 // heapChecks.ts and heapShareChecks.ts, which are unit tested in Node.
 import { always, eventually, next, type Formula } from '@antithesishq/bombadil';
-import { drawingSelfAnimatingCell } from './drawingHelpers.ts';
+import { isDrawingFading } from './drawingHelpers.ts';
 import { codePanelCell, operationsCell, playbackCell, routeCell } from './extractors.ts';
+import { alwaysOnceFadedIn } from './fadeProperties.ts';
 import {
   isHeapCountBounded,
   isHeapOrderPickerConsistent,
@@ -42,19 +43,16 @@ export const heapCountBounded = always(() => isHeapCountBounded(heapCell.current
 /**
  * Once playback settles, the tree, edges, bars and index labels agree, form a
  * complete heap in the picked order, and a finished operation had its effect.
- * A drawing still fading in must finish within 4s first.
+ * A drawing still fading in must finish within 1s first.
  */
-export const heapSettledValid = always(() => {
-  if (drawingSelfAnimatingCell.current) {
-    return eventually(() => !drawingSelfAnimatingCell.current).within(4, 'seconds');
-  }
-  return isSettledHeapValid(
+export const heapSettledValid = alwaysOnceFadedIn(() =>
+  isSettledHeapValid(
     heapCell.current,
     heapOrderCell.current,
     playbackCell.current,
     codePanelCell.current,
-  );
-});
+  ),
+);
 
 /**
  * When a new Insert, Pop or Min/Max switch starts from a settled heap with
@@ -63,7 +61,7 @@ export const heapSettledValid = always(() => {
  */
 export const heapOperationOutcomeValid = always(() => {
   const beforePlayback = playbackCell.current;
-  if (drawingSelfAnimatingCell.current || !isSettledPlayback(beforePlayback)) return true;
+  if (isDrawingFading() || !isSettledPlayback(beforePlayback)) return true;
   const beforeCode = codePanelCell.current;
   const beforeKeys = readDrawnHeapKeys(heapCell.current);
   const beforeOrder = checkedOrderOf();
@@ -105,7 +103,7 @@ export const heapOperationOutcomeValid = always(() => {
       if (pb.kind !== 'present' || pb.status === 'idle') return true;
       if (cp.kind !== 'present' || cp.narrationTitle !== runTitle) return true;
       if (pb.status !== 'complete' || cp.narrationState !== 'done') return null;
-      if (drawingSelfAnimatingCell.current) return null;
+      if (isDrawingFading()) return null;
       const afterKeys = readDrawnHeapKeys(heapCell.current);
       const finalOrder = checkedOrderOf();
       if (afterKeys === null || finalOrder === null) return false;

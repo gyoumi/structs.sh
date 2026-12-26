@@ -10,7 +10,7 @@ import {
 } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import { popupOpen, visualiserActions } from './actions.ts';
-import { drawingSelfAnimatingCell } from './drawingHelpers.ts';
+import { isDrawingFading } from './drawingHelpers.ts';
 import { labelOf, operationInputs, operationsCell, SELECTORS } from './extractors.ts';
 import { classifyVisualiserInputKind } from './parsers.ts';
 import { treeCell } from './treeExtractor.ts';
@@ -73,6 +73,6 @@ export const treeActions: ActionGenerator<ActionTemplate> = actions(() => {
   // wait out createTree's 400ms element-owned fade-in so operations don't
   // trigger B1 in CI while bstSettledTreeValid and avlSettledTreeValid stay
   // strict. Remove when fixing B1.
-  if (drawingSelfAnimatingCell.current) return ['Wait'];
+  if (isDrawingFading()) return ['Wait'];
   return shellAndTreeActions.generate();
 });

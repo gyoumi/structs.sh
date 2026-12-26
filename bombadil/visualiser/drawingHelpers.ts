@@ -3,6 +3,7 @@
 // removed. Whether a faded part shows is in shared/opacity.ts.
 import { extract } from '@antithesishq/bombadil/browser';
 import { SELECTORS } from './extractors.ts';
+import { isFadeStuck, readFade, watchFade, type AnimatedNode, type FadeWatch } from './fadeChecks.ts';
 
 /** Transform from `shape`'s local SVG units into `svg`'s drawing units (camera removed). */
 export function toDrawingMatrix(svg: SVGSVGElement, shape: SVGGraphicsElement): DOMMatrix {
@@ -64,19 +65,21 @@ export function drawingCenter(
 export const siblingTagged = (el: Element | null | undefined, tag: string): Element | null =>
   el && el.tagName.toLowerCase() === tag ? el : null;
 
-type SvgJsNode = { instance?: { _timeline?: { active?: () => boolean } } };
+let fadeWatch: FadeWatch = { status: 'still' };
 
 /**
- * Whether svg.js is still animating part of the drawing on an element's own
- * timeline. Loading or generating data (`session.loadData`, `generate`)
- * fades the drawing in this way, outside any run, while the readout is idle;
- * a run's animations play on VisualiserController's timeline instead.
+ * The fade svg.js is playing on the drawing's own timelines, and whether it is
+ * stuck. Loading or generating data (`session.loadData`, `generate`) fades the
+ * drawing in this way, outside any run, while the readout is idle; a run's
+ * animations play on VisualiserController's timeline instead.
  */
-export const drawingSelfAnimatingCell = extract((state): boolean => {
-  const svg = state.document.querySelector(SELECTORS.drawing)?.querySelector('svg') ?? null;
-  if (!svg) return false;
-  return Array.from(svg.querySelectorAll('*')).some((el) => {
-    const timeline = (el as unknown as SvgJsNode).instance?._timeline;
-    return typeof timeline?.active === 'function' && timeline.active();
-  });
+export const drawingFadeCell = extract((state): { watch: FadeWatch; stuck: boolean } => {
+  const svg = state.document.querySelector(SELECTORS.drawing)?.querySelector('svg');
+  const nodes = Array.from(svg?.querySelectorAll('*') ?? []) as unknown as AnimatedNode[];
+  const now = Date.now();
+  fadeWatch = watchFade(fadeWatch, readFade(nodes, state.window.performance.timeOrigin), now);
+  return { watch: fadeWatch, stuck: isFadeStuck(fadeWatch, now) };
 });
+
+/** Whether the drawing is still fading in. */
+export const isDrawingFading = (): boolean => drawingFadeCell.current.watch.status === 'fading';
