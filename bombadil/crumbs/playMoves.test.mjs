@@ -9,14 +9,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { deepFreeze } from './crumbsTestKit.mjs';
 
-const { REPLAY_MOVES, TRY_MOVES, leastStages, moveOptions, pairWord, speedOptions, useOf, useWords } = await import('./playMoves.ts');
+const { REPLAY_MOVES, TRY_MOVES, belowFirst, goesAway, leastStages, moveOptions, pairWord, speedOptions, useOf, useWords } = await import('./playMoves.ts');
 const { SPEEDS } = await import('./speedChoice.ts');
 
 const never = () => 0;
 const always = () => 1;
 /** Everything was seen but these words. */
 const allBut = (...words) => (word) => (words.includes(word) ? 0 : 1);
-const AT = { from: 'playing', stages: 'one', phase: 'replay', exact: true, farFromEnd: true, slowNext: false, backAtEnd: true, kept: true };
+const AT = { from: 'playing', stages: 'one', phase: 'replay', exact: true, farFromEnd: true, slowNext: false, backAtEnd: true, kept: true, below: false };
 const at = (changes = {}) => deepFreeze({ ...AT, ...changes });
 const weights = (options) => Object.fromEntries(options.map(([weight, value]) => [value, weight]));
 const offered = (changes, seen = never) => weights(moveOptions(seen, at(changes)));
@@ -124,6 +124,32 @@ describe('leastStages', () => {
   it('else those with the stages played least', () => {
     assert.deepEqual(leastStages(REPLIES, stagesOf, games({ a: 1 })), ['d'], 'one stage was played');
     assert.deepEqual(leastStages(REPLIES, stagesOf, games({ a: 1, d: 2 })), ['a', 'b', 'c'], 'two stages were played more');
+  });
+});
+
+describe('on a phone, a toolbar below the window at the top of the page (3a.8c)', () => {
+  const REACHED = { next: 'reached:toolbar', pause: 'reached:toolbar', drag: 'reached:slider', click: 'reached:slider', speed: 'reached:speed' };
+  it('is gone away from before a move until its control was scrolled to, then now and then', () => {
+    for (const [move, word] of Object.entries(REACHED)) {
+      assert.equal(goesAway(move, true, allBut(word), 0.99), true, `${move}: ${word} is owed`);
+      assert.equal(goesAway(move, true, always, 0.99), false, `${move}: ${word} was seen`);
+      assert.equal(goesAway(move, true, always, 0.1), true, `${move}: again, now and then`);
+    }
+  });
+  it('is never gone away from where it stays on screen', () => {
+    for (const move of Object.keys(REACHED)) assert.equal(goesAway(move, false, never, 0), false, move);
+  });
+  it('makes the moves of a control not scrolled to yet weigh more, and no other', () => {
+    const seen = allBut('reached:slider');
+    const [plain, below] = [offered({ kept: false }, seen), offered({ kept: false, below: true }, seen)];
+    for (const move of Object.keys(plain)) assert.equal(below[move] > plain[move], move === 'click' || move === 'drag', move);
+  });
+  it('comes with upset, chosen alone on a phone while it was not played and may be', () => {
+    const two = deepFreeze(['insertion', 'upset']);
+    assert.deepEqual(belowFirst(two, true, never), ['upset']);
+    assert.deepEqual(belowFirst(two, true, always), two, 'it was played');
+    assert.deepEqual(belowFirst(two, false, never), two, 'on the desktop');
+    assert.deepEqual(belowFirst(['avl', 'bubble'], true, never), ['avl', 'bubble'], 'the turn of one stage');
   });
 });
 

@@ -21,17 +21,20 @@ export function pageScroll(win: Window): PageScroll {
   return { y: win.scrollY, max: Math.max(0, root.scrollHeight - win.innerHeight), height: win.innerHeight };
 }
 
+/** Whether a point off screen, above or below the window, can be scrolled to. Only on a phone: in a wider window the game fits, so what is off screen is a fault. */
+export const scrollsTo = (win: Window, x: number, y: number): boolean =>
+  win.innerWidth <= STRIP_WIDTH && (y < 0 || y >= win.innerHeight) && x >= 0 && x < win.innerWidth && reachable(y, pageScroll(win));
+
 /**
  * Where to click an element: what clickTarget gives when its centre is on
  * screen; when it is only above or below the window, still displayed, wide
  * and high, within the window's width, and reachable by scrolling, its centre
  * off screen (what covers it can only be told once it is on screen); else null.
- * Only on a phone: in a wider window the game fits, so a control off screen is
- * a fault. A disabled one only with `disabledToo`.
+ * Only on a phone (scrollsTo). A disabled one only with `disabledToo`.
  */
 export function reachTarget(doc: Document, win: Window, el: Element, disabledToo = false): ClickTarget | null {
   const target = clickTarget(doc, win, el, disabledToo);
-  if (target !== null || win.innerWidth > STRIP_WIDTH) return target;
+  if (target !== null) return target;
   if (!disabledToo && isDisabledControl(el)) return null;
   const style = win.getComputedStyle(el);
   if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity || '1') <= 0) return null;
@@ -39,9 +42,7 @@ export function reachTarget(doc: Document, win: Window, el: Element, disabledToo
   if (rect.width <= 0 || rect.height <= 0) return null;
   const x = rect.left + rect.width / 2;
   const y = rect.top + rect.height / 2;
-  const offScreen = y < 0 || y >= win.innerHeight;
-  if (!offScreen || x < 0 || x >= win.innerWidth || !reachable(y, pageScroll(win))) return null;
-  return { fingerprint: getFingerprint(el), point: { x, y } };
+  return scrollsTo(win, x, y) ? { fingerprint: getFingerprint(el), point: { x, y } } : null;
 }
 
 /** The box round the drawing(s) and the playback toolbar, in the window, or null when there is none. */

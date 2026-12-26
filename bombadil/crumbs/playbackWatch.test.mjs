@@ -186,6 +186,20 @@ describe('playbackTransition: a slider action that may land where it was taken f
   });
 });
 
+describe('playbackTransition: a slide that can only mean the very start', () => {
+  // Paused just past the start: the slider shows 0 already.
+  const AT0 = paused(0, 0, false);
+  it('lands on step 0 alone, at once', () => {
+    after(AT0, [slide(0, 0), seen('Play', 0, 0)], paused(0, 0, false), 'the start');
+    after(P5, [slide(0, 0), seen('Play', 1, 0), seen('Play', 0, 0)], paused(0, 0, false), 'step 1 is not the start, though the slider shows 0');
+  });
+  it('never lands on a later step that shows 0, nor moves to one afterwards', () => {
+    const acting = run(AT0, slide(0, 0));
+    same(acting, seen('Play', 1, 0), 'a step on at once');
+    same(run(acting, seen('Play', 0, 0)), seen('Play', 1, 0), 'a step on later');
+  });
+});
+
 describe('playbackTransition: Next at the end, and actions while idle', () => {
   it('Next at the end changes nothing', () => {
     for (const stages of ['one', 'two']) same(C, acted('next', stages), 'there is no step past the end');

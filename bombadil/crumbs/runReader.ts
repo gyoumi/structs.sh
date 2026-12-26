@@ -223,7 +223,7 @@ export function createRunReader(finishedOf: (reply: string) => Finished | null =
     if (subject !== progress.subject) progress = { subject, since: now };
 
     const run = watch.status === 'running' && here !== null ? `${here}:${runs}` : null;
-    const phone = readPhone(state, { watch, seen, move, run, before }, did);
+    const phone = readPhone(state, { watch, seen, move, run, before, toolbar: control }, did);
     const spots = runSpots(doc, win);
     if (spots.speed?.open && toolbar === null) speed = speedTransition(speed, { type: 'seenOpen' });
     if (speed !== speedWas) speedMoves += 1;

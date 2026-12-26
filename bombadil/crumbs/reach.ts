@@ -50,6 +50,12 @@ export type ReachStep =
   | { kind: 'scroll'; way: 'up' | 'down'; distance: number }
   | { kind: 'click'; target: ClickTarget };
 
+/** The wheel turn that brings a place in the page (docY) toward the middle of the window. */
+export function turnTo(docY: number, scroll: PageScroll): { way: 'up' | 'down'; distance: number } {
+  const middle = Math.min(scroll.max, Math.max(0, docY - scroll.height / 2));
+  return { way: docY - scroll.y < 0 ? 'up' : 'down', distance: Math.max(1, Math.round(Math.abs(middle - scroll.y))) };
+}
+
 /** What to do next: nothing wanted, scroll toward the wanted place, or click it now that it is on screen. */
 export function reachStep(state: Reach, scroll: PageScroll): ReachStep {
   switch (state.status) {
@@ -58,8 +64,7 @@ export function reachStep(state: Reach, scroll: PageScroll): ReachStep {
     case 'scrolling': {
       const y = state.docY - scroll.y;
       if (onScreen(y, scroll)) return { kind: 'click', target: { fingerprint: state.target.fingerprint, point: { x: state.target.point.x, y } } };
-      const middle = Math.min(scroll.max, Math.max(0, state.docY - scroll.height / 2));
-      return { kind: 'scroll', way: y < 0 ? 'up' : 'down', distance: Math.max(1, Math.round(Math.abs(middle - scroll.y))) };
+      return { kind: 'scroll', ...turnTo(state.docY, scroll) };
     }
     default:
       return state satisfies never;

@@ -838,7 +838,7 @@ cookies and `Server-Timing` included.
     - Not covered: the final score label, message, Share and reload at the
       end (3a.4); the rest of the playback toolbar (but for choosing 5×)
       (3a.5); the theme and About (3a.6), the keyboard (3a.7) and the phone
-      (3a.8); the drawing and the
+      (3a.8a); the drawing and the
       live counts step by step during a run (3b); tries kept over a reload
       (3c).
     - Run it as a third `bombadil-crumbs` matrix entry (`crumbs-running`).
@@ -914,7 +914,7 @@ cookies and `Server-Timing` included.
       an empty note; an undated one starts afresh. The shared defaults apply,
       `noConsoleErrors` included.
     - Not covered: the playback toolbar (3a.5), the theme and About (3a.6),
-      the keyboard (3a.7) and the phone (3a.8); the drawing and the counts
+      the keyboard (3a.7) and the phone (3a.8b); the drawing and the counts
       step by step (3b); tries
       kept over a reload in the middle of a game or a run, spoiled or full
       storage, and other tabs (3c); the browser's own clipboard, which the
@@ -988,7 +988,8 @@ cookies and `Server-Timing` included.
       from.
     - Properties (`playProperties.ts`): every one of 3a.3 but `runMovesOn` (a
       paused try stands still) and `fastRunEnds`; there `controlsReachable`
-      also needs the five buttons and the slider's rail while a run is loaded,
+      also needs the five buttons, the slider's rail and, with its list closed,
+      the Speed menu while a run is loaded,
       `gameGoesOn` counts toolbar moves, and `speedMatches` checks the Speed
       menu with all eleven speeds. Within 1s of each action the toolbar has
       landed where it must, and no part is off while a run is loaded
@@ -1004,8 +1005,7 @@ cookies and `Server-Timing` included.
       (`speedIsReal`; a speed that plays as the next one in the list may slip
       through). The try ends once, however playback reached the end. The shared
       defaults apply, `noConsoleErrors` included.
-    - Not covered: the theme and About (3a.6), the keyboard (3a.7) and the
-      phone (3a.8); a pause, a slider move or a new speed while Next with one
+    - Not covered: the theme and About (3a.6), the keyboard (3a.7); a pause, a slider move or a new speed while Next with one
       stage is still playing to the next step; how far Next with two stages
       goes on while playing, as it really jumps; whether Previous from the
       middle of a step skips that step's start; what each step must draw and
@@ -1209,7 +1209,8 @@ cookies and `Server-Timing` included.
       key that moves nothing is dead. Each brings words for the trace. While
       the slider may lie between two tenths (after Next, Previous or Pause,
       not after a slider key, Back to the start, Previous to the very start
-      or the end: `onTenth`) an arrow may move it a tenth less (B58).
+      or the end: `onTenth`) an arrow may move it a tenth less (B58), and
+      at a shown 0 or 100 a key that way is not dead: it goes to that end.
       Seen where it was taken from, such an action may not have moved yet, so
       `playbackWatch.ts` lets it move once more, within its range (`late`).
     - The page (`toolKeyPage.ts`): which buttons have tabindex 0, which is
@@ -1550,9 +1551,31 @@ cookies and `Server-Timing` included.
       strip while swapping, which the running and ending specs check.
     - Run them as a thirteenth and a fourteenth `bombadil-crumbs` matrix entry
       (`crumbs-swapping-phone`, `crumbs-ending-phone`), for 90s each.
-  - **3a.8c. The playback toolbar on a phone.** The playback spec at 390x844:
-    the buttons, the slider (clicks on its rail and drags) and the Speed menu,
-    each reached by scrolling.
+  - **3a.8c. The playback toolbar on a phone.** The playback spec at 390x844,
+    with all its properties: the buttons, the slider and the Speed menu, each
+    scrolled to when it is off screen.
+    - With the page at its top only upset's toolbar lies below the window (its
+      buttons at 831 to 871px, its slider at 895px); the open Speed list fits
+      in all. Run scrolls the toolbar into view, so the generator scrolls away
+      again: before a move in upset it goes to the top of the page, always
+      until the move's control was scrolled to once, then now and then. On a
+      phone upset is the first crumb played.
+    - The thumb moves while a run plays, so a click on the toolbar is not kept
+      while the page scrolls, as one on a slot is (`reach.ts`): `playReach.ts`
+      (pure) says where the part lies that the next act uses, the page is
+      scrolled there, and the act then chooses its place. `playPage.ts` reads
+      the buttons, the slider and the Speed menu's trigger with `reachTarget`
+      and `scrollsTo` (`reachPage.ts`), so off screen on a phone they count as
+      reachable, and in a wider window as a fault. The Speed menu's trigger must
+      now be reachable while a run is loaded too, on the desktop as well.
+    - Properties: all of 3a.5's plus 3a.8a's `pageScrolls`, `runShown`,
+      `stripMatches` and `stripAgrees`, so the strip is also checked while a
+      run is paused and in the replay after it. Words: 3a.8a's,
+      `reached:toolbar` (its buttons), `reached:slider`, `reached:speed`.
+    - Not covered: the header (3a.8d); drags by touch.
+    - Run it as a fifteenth `bombadil-crumbs` matrix entry
+      (`crumbs-playback-phone`), for 120s: a try takes longer on a phone, as
+      upset is always played and scrolling takes time.
   - **3a.8d. The header on a phone.** The header and loading specs at 390x844:
     the theme, About and the ways out, from a page scrolled down too.
   - **3a.8e. The drawings on a phone, and turning it.** The mouse spec at

@@ -67,12 +67,27 @@ describe('middleWord', () => {
   });
 });
 
-describe('End on a slider that shows 100', () => {
-  it('goes to the end while the run is not over, and is dead once it is', () => {
-    for (const playback of [RUNS.paused, RUNS.playing]) {
-      expectEffect(K.end, atOf(ON_SLIDER, { playback, slider: 100 }), effect(null, null, { type: 'slide', to: { min: 100, max: 100 } }, ['slide:end']), 'it may lie just short of the end');
+describe('a slider that shows 0 or 100 but may lie just short of it (B58)', () => {
+  const PAST = { 0: ['left', 'down', 'pageDown', 'home'], 100: ['right', 'up', 'pageUp', 'end'] };
+  it('a key past that end goes the rest of the way, and is dead when the slider rests on it', () => {
+    for (const slider of [0, 100]) {
+      const playback = paused(slider === 0 ? 0 : 11, slider, false);
+      for (const key of PAST[slider]) {
+        expectEffect(K[key], atOf(ON_SLIDER, { playback, slider, between: true }), effect(null, null, slideTo(slider, slider), [`edge:${key}`]), `${key} at a shown ${slider}, maybe just short of it`);
+        expectEffect(K[key], atOf(ON_SLIDER, { playback, slider, between: false }), deadSlide(), `${key} at ${slider} itself`);
+      }
     }
-    expectEffect(K.end, atOf(ON_SLIDER, { playback: RUNS.complete, slider: 100 }), effect(null, null, null, ['deadSlide']), 'the run is over');
+  });
+  it('any other key goes as from the value shown', () => {
+    for (const key of SLIDE_KEYS) {
+      const at = { playback: RUNS.paused, slider: 50 };
+      const wanted = toolKeyEffectOf(K[key], atOf(ON_SLIDER, at));
+      expectEffect(K[key], atOf(ON_SLIDER, { ...at, between: true }), wanted, `${key} at 50`);
+    }
+  });
+  it('End while playing goes to the end, and is dead once the run is over', () => {
+    expectEffect(K.end, atOf(ON_SLIDER, { playback: RUNS.playing, slider: 100, between: true }), effect(null, null, slideTo(100, 100), ['slide:end']), 'it still plays');
+    expectEffect(K.end, atOf(ON_SLIDER, { playback: RUNS.complete, slider: 100 }), deadSlide(), 'the run is over');
   });
 });
 
@@ -98,8 +113,11 @@ describe('between two tenths (B58)', () => {
       ['pageDown', 40, 40, 40, 40], ['left', 99.9, 100, 99.9, 100], ['right', 30.1, 37.7, 30, 37.7], ['home', 0, 0, 0, 0], ['end', 100, 100, 100, 100],
     ];
     for (const [key, min, max, low, high] of cases) {
-      const got = offGridRange(key, { min, max });
+      const got = offGridRange(key, { min, max }, 50);
       assert.deepEqual(got, { min: low, max: high }, `offGridRange(${key}, ${min} to ${max}) should be ${low} to ${high}; got ${show(got)}`);
+    }
+    for (const [key, end] of [['down', 0], ['left', 0], ['up', 100], ['right', 100]]) {
+      assert.deepEqual(offGridRange(key, { min: end, max: end }, end), { min: end, max: end }, `${key} at a shown ${end} may only go on to ${end}`);
     }
   });
 });

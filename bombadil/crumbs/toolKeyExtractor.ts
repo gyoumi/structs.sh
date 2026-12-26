@@ -12,6 +12,7 @@
 // shows its Tab stop, focus and tooltip, and within 1s of each key on Speed
 // the menu shows its watch. The trace's words: those of 3a.5 (a slider key is
 // control `slide`), the focus reader's, each key's (toolKeys.ts),
+// `edge:<key>` for a key that only goes on to the end the slider shows,
 // `slide:pageUp:paused` or `:playing` (and pageDown's) for a page key from the
 // middle that must be seen to move the slider, `slide:right:playing`, and `toolBack` when a Tab lands on a toolbar whose stop is not `start`.
 import { extract, type State } from '@antithesishq/bombadil/browser';
@@ -55,13 +56,13 @@ function frameAge(state: State): number {
   return Number.isFinite(age) ? Math.max(0, age) : 0;
 }
 
-/** The click a key's playback action stands for: on the button that is the toolbar's stop, or on the slider (`tenth`: resting on a tenth). */
-function clickOf(effect: ToolKeyEffect | null, tools: ToolFocus, code: number | null, tenth: boolean): ToolbarClick | null {
+/** The click a key's playback action stands for: on the button that is the toolbar's stop, or on the slider (`tenth`: resting on a tenth; `shown`: the value it showed). */
+function clickOf(effect: ToolKeyEffect | null, tools: ToolFocus, code: number | null, tenth: boolean, shown: number | null): ToolbarClick | null {
   const action = effect?.playback ?? null;
   if (action === null) return null;
   if (action.type !== 'slide') return { kind: 'button', name: tools.stop, on: true };
   const key = code === null ? null : keyName(code);
-  return { kind: 'slide', how: 'slide', to: isSlideKey(key) && !tenth ? offGridRange(key, action.to) : action.to, on: true };
+  return { kind: 'slide', how: 'slide', to: isSlideKey(key) && !tenth ? offGridRange(key, action.to, shown) : action.to, on: true };
 }
 
 function createToolKeyReader(): (state: State) => ToolKeyModel {
@@ -84,9 +85,9 @@ function createToolKeyReader(): (state: State) => ToolKeyModel {
     const now = Date.now();
     const code = keyCodeOf(state.lastAction);
     const drift = driftOf(before.speed, now - before.at + before.age + KEY_LATE_MS);
-    const effect = code === null ? null : toolKeyEffectOf(code, { focus, tools, speed, playback: before.playback, slider: before.slider, drift });
+    const effect = code === null ? null : toolKeyEffectOf(code, { focus, tools, speed, playback: before.playback, slider: before.slider, drift, between: !tenth });
     const keyEffect = code === null || (effect !== null && code !== TOOL_KEYS.tab) ? null : focusReader.effectOf(code);
-    click = clickOf(effect, tools, code, tenth);
+    click = clickOf(effect, tools, code, tenth, before.slider);
     pending = keyEffect?.run ? [keyEffect.run] : [];
     const play = readPlay(state);
     tenth = onTenth(tenth, effect?.playback ?? null, play.playback);

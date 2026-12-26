@@ -21,6 +21,8 @@ export type ToolKeyAt = {
   focus: FocusWatch; tools: ToolFocus; speed: SpeedKeys; playback: PlaybackWatch;
   /** The slider as the state before showed it, and how much further it can have played by the time of the key. */
   slider: number | null; drift: number;
+  /** The slider may lie between two tenths (onTenth): one that shows 0 or 100 may be just short of it. */
+  between: boolean;
 };
 export type ToolKeyEffect = { tools: ToolFocusEvent | null; speed: SpeedKeyEvent | null; playback: PlaybackAction | null; words: string[] };
 
@@ -101,9 +103,11 @@ export function onTenth(was: boolean, action: PlaybackAction | null, watch: Play
  * Where a slider key may land from between two tenths, `to` being
  * slideRange's: the page shows the value rounded, but steps an arrow from the
  * tenth below it (above, going down), so it may move a tenth less than from
- * the value shown (B58). A page key adds ten and rounds, so it does not.
+ * the value shown (B58). A page key adds ten and rounds, so it does not, and
+ * neither does an arrow that only goes on to the end `shown` already.
  */
-export function offGridRange(key: SlideKey, to: Range): Range {
+export function offGridRange(key: SlideKey, to: Range, shown: number | null): Range {
+  if (to.min === shown && to.max === shown) return to;
   switch (key) {
     case 'right':
     case 'up':
@@ -162,9 +166,10 @@ function onSlider(key: ToolKey | null, at: ToolKeyAt): ToolKeyEffect | null {
   const { playback, slider } = at;
   if (!isSlideKey(key) || slider === null || playback.status === 'idle') return only('deadSlide');
   const moving = playback.status === 'playing' || playback.status === 'landing';
-  // A slider that shows 100 may lie just short of it: End is dead only once the run is over.
-  const to = key === 'end' && playback.status !== 'complete' ? { min: 100, max: 100 } : slideRange(key, slider, moving, at.drift);
-  return to === null ? only('deadSlide') : { ...NONE, playback: { type: 'slide', to }, words: [`slide:${key}`] };
+  const to = slideRange(key, slider, moving, at.drift);
+  if (to !== null) return { ...NONE, playback: { type: 'slide', to }, words: [`slide:${key}`] };
+  // Paused just past the start the slider shows 0, and just before the end 100: a key that way still goes to the end itself.
+  return at.between ? { ...NONE, playback: { type: 'slide', to: { min: slider, max: slider } }, words: [`edge:${key}`] } : only('deadSlide');
 }
 
 const OPEN_AT: Partial<Record<ToolKey, 'chosen' | 'first' | 'last'>> = { enter: 'chosen', space: 'chosen', up: 'chosen', down: 'chosen', home: 'first', end: 'last' };
