@@ -17,24 +17,32 @@
 // stops moving, so runMovesOn fails first. When it finds nothing to do it
 // waits too, and gameGoesOn fails. It never touches the rest of the
 // playback toolbar, About or the theme, and presses no keys: keyActions.ts
-// (3a.7a) plays the same game by keys.
+// (3a.7a) plays the same game by keys. On a phone (3a.8a) a click off screen
+// is reached by scrolling the page first (reachActions.ts); words owed there
+// are aimed for: once a run it opens and closes the Speed menu while it lies
+// off screen (upset, at the top), leaves by Go back or the home link while
+// it lies off screen, clicks a frozen slot during a run of two drawings, and
+// on quicksort waits a few steps more for the strip to show a comparison. The phone is told by its strip words.
 import { actions, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import type { ClickTarget } from '../visualiser/clickTarget.ts';
 import { ARRAY_REPLIES, chooseArrayReply, pickOne, pickWeighted, tally } from './crumbsChoice.ts';
 import { startOver } from './crumbsCustom.ts';
-import { backToCrumbs, click, leaving } from './crumbsNav.ts';
+import { backToCrumbs, click, clicks as clicksOf, leaving } from './crumbsNav.ts';
 import { CRUMBS_PATH, HOME_PATH } from './crumbsPage.ts';
 import { naturalRun, runLengthOf, wantsTelling, type NaturalTimes } from './naturalRuns.ts';
 import { runCell, type RunModel } from './runExtractor.ts';
 import { FASTEST } from './runGuards.ts';
+import { reaching } from './reachActions.ts';
 import { outcomesOf, planTransition, steer, type Asking, type Ending, type Exit, type Plan, type PlanEvent, type Turn } from './runPlan.ts';
-import { lockedSlots } from './swapWatch.ts';
+import { arrayCrumbOf, lockedSlots } from './swapWatch.ts';
 
 /** The longest wait for a run's next step before skipping it; runMovesOn gives up after 10s. */
 const MAX_STALL_MS = 12000;
 /** How many steps before the end a frozen click may still be made at 1×. */
 const FAR_FROM_END = 10;
+/** How many steps a quicksort run is let go when the strip's comparison is owed: the first shows at about the third. */
+const COMPARISON_STEPS = 6;
 
 let plan: Plan = { status: 'asking', reply: ARRAY_REPLIES[0], from: null, startedOver: true, how: 'either' };
 const step = (event: PlanEvent): void => {
@@ -52,6 +60,24 @@ const chance = (p: number): boolean => Math.random() < p;
 const pick = <T>(list: readonly T[]): T | null => pickOne(list);
 
 const TELLING_REPLIES = ARRAY_REPLIES.filter((reply) => runLengthOf(reply) === 'telling');
+
+/** Whether the page shows the phone's score strip: it wrote a word of it. */
+const onPhone = (): boolean => ['strip:none', 'strip:goal', 'strip:missed'].some((word) => seen.times(word) > 0);
+/** Whether a quicksort run should wait for the strip's comparison. */
+const owesComparison = (reply: string): boolean => onPhone() && arrayCrumbOf(reply).template === 'quicksort-most-comparisons' && seen.times('strip:comparison') < 2;
+/** Whether a run of the reply should be scrolled while it plays: with two drawings the slots lie off screen then. */
+const owesRunScroll = (reply: string): boolean => onPhone() && ['insertion-beats-merge', 'upset-bst-beats-avl'].includes(arrayCrumbOf(reply).template) && seen.times('scroll:running') === 0;
+/** While reaching a way out is owed on a phone: Go back or the home link when it lies off screen; else null. */
+const offScreenLeave = (view: RunModel): ActionTemplate | null => {
+  if (seen.times('reached:leave') > 0) return null;
+  const off = [view.targets.goBack, view.targets.home].filter((t) => t !== null && (t.point.y < 0 || t.point.y >= view.scroll.height));
+  return pick(clicksOf(off));
+};
+/** Whether to click the Speed menu that lies off screen, to reach it by scrolling. */
+const owesSpeedReach = (view: RunModel): boolean => {
+  const point = view.clicks.speed?.target?.point;
+  return point !== undefined && seen.times('reached:speed') === 0 && (point.y < 0 || point.y >= view.scroll.height);
+};
 
 /** Chooses the next reply, and asks for it by `how`. */
 function chooseNext(how: Asking): ActionTemplate[] {
@@ -84,7 +110,8 @@ function planTurn(view: RunModel, exit: Exit): Extract<Turn, { status: 'swapping
   const natural = exit.kind !== 'midRun' && naturalNow(reply);
   const ending: Ending = exit.kind === 'midRun' && exit.during === tries ? { kind: 'leave', steps: 1 }
     : natural ? { kind: 'natural' }
-      : chance(0.2) ? { kind: 'skipAtOnce' } : { kind: 'skipAfter', steps: Math.floor(Math.random() * 4) };
+      : owesComparison(reply) ? { kind: 'skipAfter', steps: COMPARISON_STEPS }
+        : chance(0.2) && !owesRunScroll(reply) ? { kind: 'skipAtOnce' } : { kind: 'skipAfter', steps: Math.floor(Math.random() * 4) };
   return {
     status: 'swapping',
     swapsLeft: pickWeighted([[1, 0], [3, 1], [3, 2], [2, 3], [2, 4]]) ?? 1,
@@ -93,7 +120,7 @@ function planTurn(view: RunModel, exit: Exit): Extract<Turn, { status: 'swapping
     lockedClick: lockedSlots(reply).length > 0 && chance(0.15),
     deadSkip: chance(0.15),
     runPicked: chance(0.15),
-    frozen: ending.kind === 'skipAfter' && chance(0.3) ? (chance(0.5) ? 'slot' : 'run') : null,
+    frozen: ending.kind !== 'skipAfter' ? null : owesRunScroll(reply) ? 'slot' : chance(0.3) ? (chance(0.5) ? 'slot' : 'run') : null,
     ending,
   };
 }
@@ -112,6 +139,7 @@ function beforeRun(view: RunModel, turn: Extract<Turn, { status: 'swapping' }>):
   if (watch.status !== 'ready') return ['Wait'];
   const { board } = watch;
   if (clicks.speed?.open) return at(turn.ending.kind === 'natural' ? clicks.speed.fastest?.target : clicks.speed.target);
+  if (owesSpeedReach(view)) return at(clicks.speed?.target);
   if (turn.lockedClick) {
     step({ type: 'clickedOdd', what: 'locked' });
     return at(pick(slotsOf(view, board.reply, true))?.target);
@@ -191,6 +219,8 @@ function move(view: RunModel): ActionTemplate[] {
         step({ type: 'startedOver' });
         return [startOver(plan.reply)];
       }
+      const offLeave = plan.how === 'reload' ? null : offScreenLeave(view);
+      if (offLeave !== null) return [offLeave];
       const out = pickOne(leaving(view));
       if (plan.how === 'reload' || out === null) return ['Reload'];
       return plan.how === 'leave' ? [out] : [pickWeighted<ActionTemplate>([[2, 'Reload'], [3, out]]) ?? 'Reload'];
@@ -225,5 +255,5 @@ export const runActions: ActionGenerator<ActionTemplate> = actions(() => {
   follow(view);
   if (view.waitFor !== null) return ['Wait'];
   if (view.path !== CRUMBS_PATH && view.path !== HOME_PATH) return backToCrumbs(view);
-  return move(view);
+  return reaching(view, () => move(view));
 });

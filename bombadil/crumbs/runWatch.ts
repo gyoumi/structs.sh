@@ -5,7 +5,8 @@
 // or (3a.7a) by keys. A try ends on Skip, or on the last step caption of a
 // run that was seen to begin, and adds what the arrangement comes to
 // (crumbScores.ts). A finished game shown again (3a.4) is over at once.
-// runChecks.ts compares the watch with the page. Unit tested in Node.
+// runChecks.ts compares the watch with the page; copyOf gives it as a
+// model carries it. Unit tested in Node.
 import { triedOf, type Tried } from './crumbScores.ts';
 import { swapTransition, type SwapWatch } from './swapWatch.ts';
 
@@ -104,5 +105,24 @@ export function runTransition(state: RunWatch, event: RunEvent): RunWatch {
       return state.status === 'running' ? stepped(state, event.step, event.of) : state;
     default:
       return event satisfies never;
+  }
+}
+
+/** The watch as the model carries it: a model is JSON, which has no read-only lists. */
+type Copied<T> = T extends readonly (infer E)[] ? Copied<E>[] : T extends object ? { -readonly [K in keyof T]: Copied<T[K]> } : T;
+export type WatchCopy = Copied<RunWatch>;
+const boardCopy = <B extends { values: readonly number[] }>(board: B): B & { values: number[] } => ({ ...board, values: [...board.values] });
+export function copyOf(w: RunWatch): WatchCopy {
+  switch (w.status) {
+    case 'away':
+    case 'loading':
+      return w;
+    case 'ready':
+      return { ...w, board: boardCopy(w.board), tries: [...w.tries] };
+    case 'running':
+    case 'over':
+      return { ...w, board: boardCopy(w.board), tries: [...w.tries] };
+    default:
+      return w satisfies never;
   }
 }

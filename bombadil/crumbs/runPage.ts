@@ -10,6 +10,7 @@
 // extractor.
 import { isShown } from '../shared/opacity.ts';
 import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
+import { reachTarget } from './reachPage.ts';
 import { textOf } from './crumbsPage.ts';
 import type { SeenRun, SeenRunSlot } from './runChecks.ts';
 import { FASTEST } from './runGuards.ts';
@@ -59,14 +60,14 @@ export function readRun(doc: Document, win: Window): SeenRun | null {
 export const alertsOf = (doc: Document, win: Window): string[] =>
   Array.from(doc.querySelectorAll('main [role="alert"]')).filter((alert) => isShown(alert, doc.body, win)).map((alert) => textOf(alert));
 
-/** A control on screen: its box, where to click it (disabled too), and whether it is enabled and can be clicked. */
+/** A control: its box, where to click it (disabled too), and whether it is enabled and can be clicked; off screen, once scrolled to (reachPage.ts). */
 export type Spot = { box: Box; target: ClickTarget | null; enabled: boolean; clickable: boolean };
 
 const spotOf = (doc: Document, win: Window, el: HTMLButtonElement): Spot => ({
   box: boxOf(el),
-  target: clickTarget(doc, win, el, true),
+  target: reachTarget(doc, win, el, true),
   enabled: !el.disabled,
-  clickable: clickTarget(doc, win, el) !== null,
+  clickable: reachTarget(doc, win, el) !== null,
 });
 
 /** The controls of the game on screen; no slots and null buttons when there is no game. */
@@ -97,7 +98,7 @@ export function runSpots(doc: Document, win: Window): RunSpots {
     share: button('Share'),
     speed: trigger
       ? {
-        box: boxOf(trigger), target: clickTarget(doc, win, trigger), label: textOf(trigger), open,
+        box: boxOf(trigger), target: reachTarget(doc, win, trigger), label: textOf(trigger), open,
         fastest: open && fastest ? { box: boxOf(fastest), target: clickTarget(doc, win, fastest) } : null,
       }
       : null,

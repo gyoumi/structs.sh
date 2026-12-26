@@ -8,16 +8,18 @@
 // role, label and position. It registers no extractor.
 import { isShown } from '../shared/opacity.ts';
 import { LABELS, textOf } from './crumbsPage.ts';
+import { DRAWINGS } from './reachPage.ts';
 import { FASTEST } from './runGuards.ts';
 import { drawsRing, type RingKind } from './focusRing.ts';
 import type { SeenFocus, Stop } from './focusWatch.ts';
 import type { Box } from './swapChecks.ts';
 import { boxOf, gameButton, readGame, seenText, slotButtons } from './swapPage.ts';
 
+export { DRAWINGS };
+
 const ABOUT = 'header button[aria-label="About Structs CRUMBS"]';
 const TOGGLE = 'header button[aria-label="Dark mode"]';
 const HOME = `header a[aria-label="${LABELS.home}"]`;
-export const DRAWINGS = 'main [aria-roledescription="drawing"]';
 const TOOLBAR = 'main [role="toolbar"][aria-label="Playback"]';
 const SPEED = 'main [aria-label="Speed"]';
 const HELP_SUMMARY = 'Keyboard controls';

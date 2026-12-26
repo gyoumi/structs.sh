@@ -11,7 +11,9 @@
 // playback toolbar (3a.5, playExtractor.ts) gives it hooks (ToolbarHooks): it
 // then adds the toolbar's events, checks the stages against the toolbar's
 // watch and leaves the Speed menu to that spec. The keys spec (3a.7a) gives
-// it each key's events (KeyHooks) in the same way. It registers no extractor.
+// it each key's events (KeyHooks) in the same way. What only a phone shows
+// (3a.8a: the page's scroll, the runner brought into view on Run, the score
+// strip) is phoneReader.ts's. It registers no extractor.
 import type { Action, State } from '@antithesishq/bombadil/browser';
 import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from '../debugger/configProgress.ts';
 import type { ClickTarget } from '../visualiser/clickTarget.ts';
@@ -23,34 +25,16 @@ import { editorDifference, scoreDifference, stagesDifference, stepOf, type SeenR
 import { eventsOf, exitActionOf, mayLoad, NO_CONTROLS, outcomeWords, speedClickOf, type Controls } from './runEvents.ts';
 import type { PlaybackWatch } from './playbackWatch.ts';
 import { exitTransition, NORMAL, speedDifference, speedTransition, STAYING, thrownOffBy, type ExitWatch, type SpeedWatch } from './runGuards.ts';
+import { createPhoneReader, type PhoneModel } from './phoneReader.ts';
 import { alertsOf, readRun, runSpots, type RunSpots } from './runPage.ts';
-import { AWAY, MOST_TRIES, runTransition, type Finished, type RunEvent, type RunWatch } from './runWatch.ts';
+import { AWAY, copyOf, MOST_TRIES, runTransition, type Finished, type RunEvent, type RunWatch, type WatchCopy } from './runWatch.ts';
 import { runLengthOf } from './naturalRuns.ts';
 import { lockedSlots } from './swapWatch.ts';
-
-/** The watch as the model carries it: a model is JSON, which has no read-only lists. */
-type Copied<T> = T extends readonly (infer E)[] ? Copied<E>[] : T extends object ? { -readonly [K in keyof T]: Copied<T[K]> } : T;
-type WatchCopy = Copied<RunWatch>;
-const boardCopy = <B extends { values: readonly number[] }>(board: B): B & { values: number[] } => ({ ...board, values: [...board.values] });
-function copyOf(w: RunWatch): WatchCopy {
-  switch (w.status) {
-    case 'away':
-    case 'loading':
-      return w;
-    case 'ready':
-      return { ...w, board: boardCopy(w.board), tries: [...w.tries] };
-    case 'running':
-    case 'over':
-      return { ...w, board: boardCopy(w.board), tries: [...w.tries] };
-    default:
-      return w satisfies never;
-  }
-}
 
 /** Where the generator may click: slots (disabled ones too) by index, Run and Skip (disabled too), and the Speed menu. */
 export type Clicks = { slots: (ClickTarget | null)[]; run: ClickTarget | null; skip: ClickTarget | null; speed: RunSpots['speed'] };
 
-export type RunModel = History & {
+export type RunModel = History & PhoneModel & {
   path: string;
   watch: WatchCopy;
   /** The game the page shows; null off /crumbs or with no slots. */
@@ -87,8 +71,8 @@ export type RunModel = History & {
   clicks: Clicks;
   /** A control the player needs cannot be clicked: see controlsReachable. */
   blocked: boolean;
-  /** The generator only waits: for the crumb, the page, the score or the Speed menu to match, or blocked controls. */
-  waitFor: 'crumb' | 'page' | 'score' | 'speed' | 'controls' | null;
+  /** The generator only waits: for the page to stop scrolling and show the runner after Run, for the crumb, the page, the score (and strip) or the Speed menu to match, or blocked controls. */
+  waitFor: 'scroll' | 'crumb' | 'page' | 'score' | 'speed' | 'controls' | null;
   did: string[];
 };
 
@@ -135,6 +119,7 @@ export function createRunReader(finishedOf: (reply: string) => Finished | null =
   let progress: { subject: string | null; since: number } = { subject: null, since: 0 };
   let triesLeftBefore: { arrival: string; left: number } | null = null;
   let before: Controls = NO_CONTROLS;
+  const readPhone = createPhoneReader();
 
   function savedTries(win: Window): boolean {
     try {
@@ -213,7 +198,9 @@ export function createRunReader(finishedOf: (reply: string) => Finished | null =
         arrivals += 1;
         arrivedAt = now;
       }
-      if (event.type === 'ran' && watch !== was) runs += 1;
+      if (event.type === 'ran' && watch !== was) {
+        runs += 1;
+      }
       // Every change is a move but leaving (no subject then) and a run seen to begin.
       const begins = event.type === 'stepped' && watch.status === 'running';
       if (watch !== was && event.type !== 'left' && !begins) moves += 1;
@@ -235,6 +222,8 @@ export function createRunReader(finishedOf: (reply: string) => Finished | null =
     const subject = watch.status === 'running' && here !== null ? `${here}:${runs}:${seen?.caption ?? ''}` : null;
     if (subject !== progress.subject) progress = { subject, since: now };
 
+    const run = watch.status === 'running' && here !== null ? `${here}:${runs}` : null;
+    const phone = readPhone(state, { watch, seen, move, run, before }, did);
     const spots = runSpots(doc, win);
     if (spots.speed?.open && toolbar === null) speed = speedTransition(speed, { type: 'seenOpen' });
     if (speed !== speedWas) speedMoves += 1;
@@ -262,12 +251,13 @@ export function createRunReader(finishedOf: (reply: string) => Finished | null =
     blockedAt = blocked ? blockedAt ?? now : null;
 
     const waiting = (since: number | null) => since !== null && now - since < MAX_WAIT_MS;
-    const waitFor = watch.status === 'loading' && waiting(arrivedAt) ? 'crumb'
-      : pageCheck.status === 'open' && waiting(pageCheck.since) ? 'page'
-        : scoreCheck.status === 'open' && waiting(scoreCheck.since) ? 'score'
-          : speedCheck.status === 'open' && waiting(speedCheck.since) ? 'speed'
-            : waiting(blockedAt) ? 'controls'
-              : null;
+    const waitFor = waiting(phone.scrollSince) ? 'scroll'
+      : watch.status === 'loading' && waiting(arrivedAt) ? 'crumb'
+        : pageCheck.status === 'open' && waiting(pageCheck.since) ? 'page'
+          : (scoreCheck.status === 'open' && waiting(scoreCheck.since)) || waiting(phone.stripSince) ? 'score'
+            : speedCheck.status === 'open' && waiting(speedCheck.since) ? 'speed'
+              : waiting(blockedAt) ? 'controls'
+                : null;
     return {
       path,
       watch: copyOf(watch),
@@ -283,13 +273,14 @@ export function createRunReader(finishedOf: (reply: string) => Finished | null =
       step: seen === null ? null : stepOf(seen.caption),
       progress: progress.subject,
       progressSince: progress.since,
-      fastRun: here !== null && watch.status === 'running' && speed.status === 'fast' && runLengthOf(watch.board.reply) !== 'long' ? `${here}:${runs}` : null,
+      fastRun: run !== null && watch.status === 'running' && speed.status === 'fast' && runLengthOf(watch.board.reply) !== 'long' ? run : null,
       triesWrong: triesWrong(seen, here),
       saved: savedTries(win),
       targets,
       clicks: { slots: spots.slots.map((spot) => spot.target), run: spots.run?.target ?? null, skip: spots.skip?.target ?? null, speed: spots.speed },
       blocked,
       ...historyOf(state),
+      ...phone.model,
       waitFor,
       did,
     };
