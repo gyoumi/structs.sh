@@ -1,33 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import type { HeapOp, HeapOrder } from '@/Services/crumbs/crumbs';
 import { openSession, type OperationEnd } from '@/Services/debugger/wasm/session';
+import { type HeapOp, ins, POP, REBUILD } from '@/test/heapModel';
 import { FIFTEEN } from '@/test/heapScene';
 import { callText, describeHeapSteps } from '@/test/heapSteps';
+import type { HeapOrder } from '../util/heapState';
 import { type HeapStep, openHeap } from './heapProgram';
 import { heapSteps } from './heapSteps';
 import maxHeap from './max_heap.c?session';
 
 // Every step of short runs of max_heap.c and min_heap.c, worked by hand from the C and the table in section 26 of
 // docs/structs-compiler.md. The runs reach every row of that table. They are written for a max-heap; a min-heap's are
-// the same with every key k as 99 - k, which turns each comparison round. heapSteps.rust.test.ts checks many more
-// heaps against the Rust heap.
+// the same with every key k as 99 - k, which turns each comparison round. heapSteps.rustRecordings.test.ts and
+// heapSteps.random.test.ts check many more heaps.
 
 type Case = { name: string; op: HeapOp; start: number[]; steps: HeapStep[] };
-
-const insert = (key: number): HeapOp => ({ kind: 'insert', key });
-const POP: HeapOp = { kind: 'pop' };
-const REBUILD: HeapOp = { kind: 'rebuild' };
 
 const CASES: Case[] = [
   {
     name: 'insert into a full heap returns at once',
-    op: insert(1),
+    op: ins(1),
     start: FIFTEEN,
     steps: [{ line: 3, kind: 'heapFull', keys: FIFTEEN }],
   },
   {
     name: 'insert into an empty heap never enters the loop',
-    op: insert(42),
+    op: ins(42),
     start: [],
     steps: [
       { line: 6, kind: 'append', key: 42, index: 0, keys: [42] },
@@ -36,7 +33,7 @@ const CASES: Case[] = [
   },
   {
     name: 'insert that settles at once',
-    op: insert(40),
+    op: ins(40),
     start: [50, 30],
     steps: [
       { line: 6, kind: 'append', key: 40, index: 2, keys: [50, 30, 40] },
@@ -46,7 +43,7 @@ const CASES: Case[] = [
   },
   {
     name: 'insert of a key equal to its parent, which stays below it',
-    op: insert(50),
+    op: ins(50),
     start: [50],
     steps: [
       { line: 6, kind: 'append', key: 50, index: 1, keys: [50, 50] },
@@ -56,7 +53,7 @@ const CASES: Case[] = [
   },
   {
     name: 'insert that sifts part way',
-    op: insert(35),
+    op: ins(35),
     start: [50, 30, 40],
     steps: [
       { line: 6, kind: 'append', key: 35, index: 3, keys: [50, 30, 40, 35] },
@@ -68,7 +65,7 @@ const CASES: Case[] = [
   },
   {
     name: 'insert that sifts to the root, where the loop ends',
-    op: insert(60),
+    op: ins(60),
     start: [50, 30, 40],
     steps: [
       { line: 6, kind: 'append', key: 60, index: 3, keys: [50, 30, 40, 60] },
@@ -293,7 +290,7 @@ const flip = (key: number) => 99 - key;
 
 const mirrored = ({ name, op, start, steps }: Case): Case => ({
   name,
-  op: op.kind === 'insert' ? insert(flip(op.key)) : op,
+  op: op.kind === 'insert' ? ins(flip(op.key)) : op,
   start: start.map(flip),
   steps: steps.map((step) => ({
     ...step,

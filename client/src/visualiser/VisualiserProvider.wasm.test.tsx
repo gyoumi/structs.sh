@@ -118,26 +118,29 @@ afterEach(() => {
 });
 
 describe('a topic without requiresWasm', () => {
-  test('mounts its children on the first render, with no loading view, and never loads the wasm build', () => {
-    mocks.loadCrumbs.mockReturnValue(new Promise(() => {}));
-    const { flashed } = renderProvider(linkedList);
-    expect(
-      child(),
-      'linked-lists (no requiresWasm): children should be mounted right after the first render'
-    ).not.toBeNull();
-    expect(
-      flashed(),
-      'linked-lists: role=status/alert elements ever added (a loading flash)'
-    ).toEqual([]);
-    expect(
-      mocks.attached,
-      'linked-lists: topics the session was attached to after the first render'
-    ).toEqual(['Linked Lists']);
-    expect(
-      mocks.loadCrumbs,
-      'linked-lists: loadCrumbs() calls (only wasm topics load it)'
-    ).not.toHaveBeenCalled();
-  });
+  test.each(['linked-lists', 'heaps'])(
+    '%s mounts its children on the first render, with no loading view, and never loads the wasm build',
+    (slug) => {
+      const topic = findTopic(slug)!;
+      mocks.loadCrumbs.mockReturnValue(new Promise(() => {}));
+      const { flashed } = renderProvider(topic);
+      expect(
+        child(),
+        `${slug} (no requiresWasm): children should be mounted right after the first render`
+      ).not.toBeNull();
+      expect(flashed(), `${slug}: role=status/alert elements ever added (a loading flash)`).toEqual(
+        []
+      );
+      expect(
+        mocks.attached,
+        `${slug}: topics the session was attached to after the first render`
+      ).toEqual([topic.title]);
+      expect(
+        mocks.loadCrumbs,
+        `${slug}: loadCrumbs() calls (only wasm topics load it)`
+      ).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe('a requiresWasm topic', () => {

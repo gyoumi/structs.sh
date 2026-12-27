@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { HeapOrder } from '@/Services/crumbs/crumbs';
 import { openSession } from '@/Services/debugger/wasm/session';
+import { HEAP_CODE } from '@/test/heapCode';
 import { FIFTEEN } from '@/test/heapScene';
 import { describeHeapSteps } from '@/test/heapSteps';
-import { insertCodeSnippet, popCodeSnippet, rebuildCodeSnippet } from '../util/codeSnippets';
-import { type HeapOperation, openHeap } from './heapProgram';
+import type { HeapOrder } from '../util/heapState';
+import { openHeap } from './heapProgram';
 import maxHeap from './max_heap.c?session';
 import minHeap from './min_heap.c?session';
 
@@ -13,11 +13,7 @@ import minHeap from './min_heap.c?session';
 // opened once, the code each operation shows, and runs that start from exactly the array they are given.
 
 const ORDERS = ['max', 'min'] as const;
-const SHOWN: [HeapOperation, (order: HeapOrder) => string][] = [
-  ['insert', insertCodeSnippet],
-  ['pop', popCodeSnippet],
-  ['rebuild', rebuildCodeSnippet],
-];
+const SHOWN = ['insert', 'pop', 'rebuild'] as const;
 
 const linesOf = (file: string) =>
   readFileSync(new URL(`./${file}`, import.meta.url), 'utf8').split('\n');
@@ -68,11 +64,11 @@ describe('max_heap.c and min_heap.c', () => {
 });
 
 describe.each(ORDERS)("openHeap('%s')", (order) => {
-  it.each(SHOWN)('shows today’s code for %s', (operation, snippet) => {
+  it.each(SHOWN)('shows the page’s code for %s', (operation) => {
     expect(
       openHeap(order).code(operation),
-      `openHeap('${order}').code('${operation}'): the text the page shows today (util/codeSnippets.ts)`
-    ).toBe(snippet(order));
+      `openHeap('${order}').code('${operation}'): the text the page shows, as test/heapCode.ts has it`
+    ).toBe(HEAP_CODE[order][operation]);
   });
 
   it('starts from the array it is given, even one that isn’t a heap', () => {

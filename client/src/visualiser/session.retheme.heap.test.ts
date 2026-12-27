@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import type { HeapOp } from '@/Services/crumbs/crumbs';
 import type { HeapState } from '@/visualiser-src/heap-visualiser/util/heapState';
 import { canvasMarkup, withFrameClock } from '@/test/hashTableVisualiser';
-import { show } from '@/test/heapScene';
-import { POP, REBUILD, ins, setUpHeapWasmEnvironment, stopsFor, wasmHeapRun } from '@/test/heapRun';
+import { type HeapOp, heapAnswer, ins, POP, REBUILD } from '@/test/heapModel';
+import { stopsFor } from '@/test/heapRun';
+import { setUpHeapEnvironment, show } from '@/test/heapScene';
 import { restingShownProblems, shownProblems } from '@/test/heapStops';
 import { settle } from '@/test/heapTimeline';
 import { canvasThemes } from './canvasThemes';
 import { VisualiserSession } from './session';
 
-setUpHeapWasmEnvironment();
+setUpHeapEnvironment();
 
 const attachHeapInLightTheme = (state: HeapState) => {
   const session = new VisualiserSession();
@@ -64,9 +64,9 @@ describe('VisualiserSession.retheme() on a heap, idle', () => {
 });
 
 /**
- * Each run's end state is worked by hand from the engine rules (docs/heap.md, 1a): insert sifts up,
+ * Each run's end state is worked by hand from the rules in docs/heap.md (1a): insert sifts up,
  * pop moves the last key to the root and sifts down (left child on a tie), and a switch re-inserts
- * the keys in array order under the new order. The tests also check them against the engine.
+ * the keys in array order under the new order.
  */
 const RUNS: {
   label: string;
@@ -131,8 +131,8 @@ type Run = (typeof RUNS)[number];
 const describeRun = (run: Run) => `${run.command}(${run.args.join(', ')}) on ${show(run.start)}`;
 
 const middleStop = (run: Run) => {
-  const { steps } = wasmHeapRun(run.end.order, run.start.items, run.op);
-  const stops = stopsFor(run.op.kind, run.start.items, steps);
+  const { events } = heapAnswer(run.end.order, run.start.items, run.op);
+  const stops = stopsFor(run.op.kind, run.start.items, events);
   return stops[Math.floor(stops.length / 2)];
 };
 
