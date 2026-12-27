@@ -138,6 +138,18 @@ export function readDialog(doc: Document): ShownDialog {
 
 export const isNameFocused = (doc: Document): boolean => doc.activeElement?.matches(FILES_SELECTORS.nameField) ?? false;
 
+/** Whether typing appends to the name, as the model expects: the field has the focus and the caret is after its text. */
+export function isNameReady(doc: Document): boolean {
+  const field = doc.activeElement as HTMLInputElement | null;
+  return field !== null && isNameFocused(doc) && field.selectionStart === field.value.length;
+}
+
+/** Where to click the name field so that the caret goes after its text: a click in the middle can land inside a long name. */
+export function nameFieldEnd(field: Element): { x: number; y: number } {
+  const { right, top, bottom } = field.getBoundingClientRect();
+  return { x: right - 6, y: (top + bottom) / 2 };
+}
+
 const SAVE_WARNING_TEXT = 'Couldn’t save your files';
 
 /** Whether the file pane is showing the storage-full warning alert. */

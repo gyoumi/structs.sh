@@ -15,7 +15,7 @@ import { debuggerCell } from './debuggerExtractor.ts';
 import { canClickFileToolbar } from './filesCompile.ts';
 import { doubleConfirm as doubleConfirmAction, fillStorage, freeStorage, seedFiles, typeWithoutFile, writeProgram } from './filesCustom.ts';
 import { filesCell, openValidFile, type FilesModel } from './filesExtractor.ts';
-import { dialogButton, dialogOf, FILES_SELECTORS, isNameFocused, readRows, rowLabels } from './filesPage.ts';
+import { dialogButton, dialogOf, FILES_SELECTORS, isNameReady, nameFieldEnd, readRows, rowLabels } from './filesPage.ts';
 import { isForbiddenName, literal, MAX_NAME_LENGTH, NAME_PIECES } from './filesNames.ts';
 import { PROGRAM_NAMES, VALID_TEXTS } from './filesPrograms.ts';
 import { createFolder, createOutcome, folderSelected, nodeAt, openText, parentOf, visibleRows, type Dialog, type FilesWatch, type Path, type Row } from './filesWatch.ts';
@@ -35,7 +35,7 @@ type FilesTargets = {
   confirm: ClickTarget[];
   nameField: ClickTarget[];
   outside: ClickTarget[];
-  nameFocused: boolean;
+  nameReady: boolean;
 };
 
 /** A point near the top-left corner, on the dialog's backdrop. */
@@ -51,6 +51,7 @@ export const filesTargets = extract((state): FilesTargets => {
   const labels = pane ? rowLabels(pane) : [];
   const rows = readRows(doc, win) ?? [];
   const dialog = dialogOf(doc);
+  const nameField = dialog?.querySelector(FILES_SELECTORS.nameField);
   const outside = dialog ? doc.elementFromPoint(OUTSIDE.x, OUTSIDE.y) : null;
   const isOutside = outside?.closest('.MuiDialog-root') && !outside.closest(FILES_SELECTORS.dialog);
   return {
@@ -60,9 +61,9 @@ export const filesTargets = extract((state): FilesTargets => {
     delete: targetsOf(doc.querySelector(FILES_SELECTORS.delete)),
     cancel: targetsOf(dialog && dialogButton(dialog, 'Cancel')),
     confirm: targetsOf(dialog && (dialogButton(dialog, 'Create') ?? dialogButton(dialog, 'Delete'))),
-    nameField: targetsOf(dialog?.querySelector(FILES_SELECTORS.nameField)),
+    nameField: nameField ? targetsOf(nameField).map((target) => ({ ...target, point: nameFieldEnd(nameField) })) : [],
     outside: outside && isOutside ? [{ fingerprint: getFingerprint(outside), point: OUTSIDE }] : [],
-    nameFocused: isNameFocused(doc),
+    nameReady: isNameReady(doc),
   };
 });
 
@@ -115,7 +116,7 @@ const twinPaths = (watch: Loaded): Path[] =>
 export function createDialogActions(watch: Loaded, dialog: Extract<Dialog, { status: 'create' }>): ActionGenerator<ActionTemplate> {
   const folder = createFolder(watch.selection);
   const { name } = dialog;
-  const focused = filesTargets.current.nameFocused;
+  const ready = filesTargets.current.nameReady;
   const pieces = NAME_PIECES.filter((piece) => (name + piece).length <= MAX_NAME_LENGTH && !isForbiddenName(name + piece));
   const canConfirm = createOutcome(watch) !== 'blank' && !isForbiddenName(name);
   const typing = (names: readonly string[]) => actions((): ActionTemplate[] => names.map((piece) => ({ TypeText: { text: { Regexp: literal(piece) } } })));
@@ -127,13 +128,13 @@ export function createDialogActions(watch: Loaded, dialog: Extract<Dialog, { sta
   // Names of files in other folders, so two files share one.
   const elsewhere = filesElsewhere(watch, folder).map((row) => row.name).filter((n) => !taken.includes(n));
   return weighted([
-    [focused ? (name === '' ? 20 : 6) : 0, typing(pieces)],
-    [focused && name === '' && taken.length > 0 ? 5 : 0, typing(taken)],
-    [focused && name === '' && filled.length > 0 ? 8 : 0, typing(filled)],
-    [focused && name === '' && elsewhere.length > 0 ? 10 : 0, typing(elsewhere)],
-    [focused ? 0 : 10, clicks((t) => t.nameField)],
-    [focused && name !== '' ? 4 : 0, actions(() => [BACKSPACE])],
-    [focused ? 1 : 0, actions(() => [ENTER])],
+    [ready ? (name === '' ? 20 : 6) : 0, typing(pieces)],
+    [ready && name === '' && taken.length > 0 ? 5 : 0, typing(taken)],
+    [ready && name === '' && filled.length > 0 ? 8 : 0, typing(filled)],
+    [ready && name === '' && elsewhere.length > 0 ? 10 : 0, typing(elsewhere)],
+    [ready ? 0 : 10, clicks((t) => t.nameField)],
+    [ready && name !== '' ? 4 : 0, actions(() => [BACKSPACE])],
+    [ready ? 1 : 0, actions(() => [ENTER])],
     [canConfirm ? 16 : 0, confirm],
     [canConfirm ? 3 : 0, doubleConfirm],
     [3, cancel],

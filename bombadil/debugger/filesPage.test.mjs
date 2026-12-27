@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { it } from 'node:test';
-import { readRows } from './filesPage.ts';
+import { isNameReady, nameFieldEnd, readRows } from './filesPage.ts';
 
 const clientRequire = createRequire(new URL('../../client/package.json', import.meta.url));
 const { JSDOM } = clientRequire('jsdom');
@@ -29,4 +29,31 @@ it('reads folder paragraphs and file button labels in order, ignoring icon rippl
     { kind: 'folder', name: 'root', path: 'root' },
     { kind: 'file', name: 'main.c', path: 'root/main.c' },
   ], 'an expanded root with one file button should expose exactly the folder and its named file');
+});
+
+const nameFieldPage = (t) => {
+  const { window } = new JSDOM('<div role="dialog"><input id="name" value="emptpad.c worka/b"><button>Create</button></div>');
+  t.after(() => window.close());
+  const { document } = window;
+  return { document, input: document.querySelector('#name'), button: document.querySelector('button') };
+};
+
+it('is ready to type only with the caret after the name typed so far', (t) => {
+  const { document, input, button } = nameFieldPage(t);
+  input.focus();
+  input.setSelectionRange(17, 17);
+  assert.equal(isNameReady(document), true, 'caret after all 17 characters: typing appends');
+  input.setSelectionRange(14, 14);
+  assert.equal(isNameReady(document), false, 'caret after 14 of 17 characters: typing would insert before "a/b"');
+  input.setSelectionRange(0, 17);
+  assert.equal(isNameReady(document), false, 'the whole name selected: typing would replace it');
+  input.setSelectionRange(17, 17);
+  button.focus();
+  assert.equal(isNameReady(document), false, 'Create has the focus: typing goes nowhere');
+});
+
+it('aims at the right end of the name field, on its middle line', (t) => {
+  const { input } = nameFieldPage(t);
+  input.getBoundingClientRect = () => ({ left: 56, right: 334, top: 420.5, bottom: 467 });
+  assert.deepEqual(nameFieldEnd(input), { x: 328, y: 443.75 }, 'a field from x=56 to 334 and y=420.5 to 467');
 });
