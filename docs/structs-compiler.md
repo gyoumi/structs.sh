@@ -2362,8 +2362,8 @@ a later step changes it. Lines are those of the operation's `code`.
 | 5 | The two values compared in `accent`, and every other bar plain |
 | 6 | The two swap, and keep their colour |
 
-It ends on line 11, `break;`, after a pass with no swaps. If the passes run out first, it ends on the
-line of the last comparison or swap.
+It ends on line 11, `break;`, after a pass with no swaps. If the passes run out first, it ends on line 6,
+as the last pass has one comparison and it swapped.
 
 **Insertion sort.** The part that is sorted is in `accent`, and grows.
 

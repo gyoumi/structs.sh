@@ -4,7 +4,7 @@
     "client": "The production build of dev at commit 0eccc8d7 (\"style(crumbs): tighten intro text and move keyboard controls below board (#149)\"), served by vite preview.",
     "recorded": "2026-12-13",
     "method": "Playwright at 1440x900 and Speed 1x opened the page, chose each operation in the Operations menu, filled in args and pressed Run. It read the narration line under Code and every line of the \"Code for this operation\" list (text trimmed; blank lines kept as \"\", since line numbers count them). Once the run ended by itself (Replay offered) it pressed Back to the start, then Next step until the readout showed Step M of M, reading after each step which line was marked aria-current=\"step\" (1-based). The line marked once the run ended by itself was the same as the last step. highlightedAtEachStep is null where the run shows \"No steps yet\". Every code line was checked against the C snippets in client/src/visualiser-src (typos included), and e2e/tests/code-panel.spec.ts replays every operation against the build and matches it.",
-    "changed": "Step 8c (section 24 of docs/structs-compiler.md): the page now shows the code of sorting.c. Insertion's lines 6 and 8, merge's line 13 and quick's lines 17 and 20 became the C that runs, and insertion's blank line 12 went. The other line numbers and highlightedAtEachStep are unchanged."
+    "changed": "Step 8c (section 24 of docs/structs-compiler.md): the page now shows the code of sorting.c. Insertion's lines 6 and 8, merge's line 13 and quick's lines 17 and 20 became the C that runs, and insertion's blank line 12 went. The other line numbers are unchanged. Step 8d (section 25): highlightedAtEachStep of the five sorts are the steps listed there."
   },
   "data": [
     30,
@@ -49,12 +49,8 @@
       "highlightedAtEachStep": [
         5,
         6,
-        6,
-        5,
         5,
         6,
-        6,
-        5,
         5,
         11
       ]
@@ -78,19 +74,16 @@
       "highlightedAtEachStep": [
         3,
         4,
-        5,
         6,
         8,
         3,
         4,
-        5,
         6,
         8,
-        5,
         6,
         7,
         3,
-        11
+        3
       ]
     },
     "selection": {
@@ -120,8 +113,7 @@
         6,
         8,
         2,
-        10,
-        10
+        2
       ]
     },
     "merge": {
@@ -155,14 +147,14 @@
         "}"
       ],
       "highlightedAtEachStep": [
-        1,
-        15,
+        10,
+        13,
         16,
         19,
-        1,
+        10,
         13,
         14,
-        15,
+        13,
         16,
         19,
         24
@@ -220,11 +212,8 @@
         20,
         21,
         6,
-        4,
         7,
-        4,
         7,
-        4,
         4
       ]
     }

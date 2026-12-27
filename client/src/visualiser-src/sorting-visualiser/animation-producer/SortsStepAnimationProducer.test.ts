@@ -85,6 +85,20 @@ describe.each(PAGE_SORTS)('$sort sort on the page', ({ sort }) => {
     ).toEqual(wanted);
   });
 
+  it.each(INPUTS)('draws the step it jumps to, in any order: $name', ({ data }) => {
+    const { what, steps, readAt } = play(sort, data);
+    const jumps = [0.62, 0.18, 1, 0, 0.47].map((part) => Math.round(part * (steps.length - 1)));
+    const wanted = jumps.map((index) => {
+      const { step } = steps[index];
+      return `${describeStep(step)} | ${ids(step.bars)}`;
+    });
+    const shown = jumps.map((index) => describeMoment(readAt(steps[index].end), steps[index].step));
+    expect(
+      shown,
+      `${what}: jumping to steps ${jumps.map((index) => index + 1).join(', ')} in turn\n${firstDifference(wanted, shown)}`
+    ).toEqual(wanted);
+  });
+
   it.each(INPUTS)('stops after each step that pauses, and at the end: $name', ({ data }) => {
     const { what, steps, controller } = play(sort, data);
     const duration = steps.at(-1)!.end;
