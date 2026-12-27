@@ -1,8 +1,6 @@
 import type { HashRunResult, HashTableRequest } from './hashTableTypes';
-import type { HeapRequest, HeapRunResult } from './heapTypes';
 
 export type { HashOp, HashRunResult, HashSlot, HashStep, HashTableRequest } from './hashTableTypes';
-export type { HeapOp, HeapOrder, HeapRequest, HeapRunResult, HeapStep } from './heapTypes';
 
 const CRUMBS_URL = new URL('./generated/crumbs.wasm', import.meta.url);
 
@@ -97,19 +95,6 @@ export const runHashTableStepLog = (request: HashTableRequest): HashRunResult =>
     slots,
     op,
   }) as HashRunResult;
-};
-
-/** Runs `request.op` on the binary heap in the wasm build and returns the heap and step log. Throws if `loadCrumbs()` has not resolved yet. */
-export const runHeapStepLog = (request: HeapRequest): HeapRunResult => {
-  const crumbs = loadedExports();
-  const { order, capacity, items, op } = request;
-  return callWasm(crumbs, 'step_log', {
-    algorithm: 'binary-heap',
-    order,
-    capacity,
-    items,
-    op,
-  }) as HeapRunResult;
 };
 
 const MULTI_OUTCOME_TEMPLATES = new Set([

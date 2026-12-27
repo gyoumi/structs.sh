@@ -1,5 +1,12 @@
 # Binary heap visualiser (v1)
 
+> **On `structs-compiler`, since step 9b,** the page runs `max_heap.c` and
+> `min_heap.c` in place of the Rust step log
+> ([section 26](structs-compiler.md#26-the-heap-page-in-c-steps-9a-to-9c)).
+> `runHeapStepLog`, `heapTypes.ts`, `codeSnippets.ts`, `stepLines.ts` and
+> `binary-heap` in `step_log_wire.rs`, described below, are gone. The Rust
+> engine, `heap.rs`, stays for the heap puzzles.
+
 This is the plan for the second step-log visualiser in `structs.sh`: a
 **binary heap** that can be switched between a min-heap and a max-heap. It
 shows insert, pop and switching between the two orders, drawing the heap as a
