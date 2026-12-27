@@ -51,4 +51,3 @@ export function interrupted(state: Live, page: StepPage): Live | Broken {
   if (state.status === 'buffering') return stoppedInBuffer(state, page);
   return withStatus(state, 'stopped');
 }
-

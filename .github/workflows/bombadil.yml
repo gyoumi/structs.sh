@@ -12,11 +12,14 @@ on:
   workflow_dispatch:
     inputs:
       time_limit:
-        description: How long each Bombadil run explores, e.g. 60s or 5m; blank for each job's own time
+        description: How long each Bombadil run explores, e.g. 60s, at most 5m; blank for each job's own time
         type: string
         default: ''
   pull_request:
     branches: [bombadil]
+
+permissions:
+  contents: read
 
 # A new push to a PR cancels the run for the push before it.
 concurrency:
