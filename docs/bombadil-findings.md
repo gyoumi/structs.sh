@@ -7,7 +7,7 @@ and remove any temporary action-generator workaround recorded below.
 
 - **B1. In-flight `createTree`/`load` fade-in resurrects hidden edges/nodes.**
   - **Found by:** `bstSettledTreeValid` (`1c.1`, 2/3 live runs on `/visualiser/binary-search-trees` and `/-1-2-3`).
-  - **Repro:** Click `New binary search tree` (or load a tree), then within 400ms run `Rotate right`/`Rotate left`/`Delete` on a node with a child and skip/finish playback before the 400ms fade ends. A permanent `opacity: 1` stub edge (`DEFAULT_STUB_X = 32`, `lineDiffY = 75`) reappears pointing at empty space.
+  - **Repro:** Click `New binary search tree` (or load a tree), then within 400ms run `Rotate right`/`Rotate left`/`Delete` on a node with a child and skip/finish playback before the 400ms fade ends. A permanent `opacity: 1` stub edge (`DEFAULT_STUB_X = 32`, `lineDiffY = 75`) reappears pointing at empty space. The same `load()` 400ms fade-in race also occurs on `/visualiser/linked-lists` (reloading and running `Delete at index 6` → `Skip to end` before `GraphicalLinkedList.load()`'s fade finishes resurrects the deleted node at `opacity: 1` on top of its successor, observed in PR #267 CI).
   - **Root cause:** `VisualiserController.doOperation` calls `this.finish()` on `currentTimeline` only, not element-owned `svg.js` timelines from `BSTCreateAnimationProducer.createTree` / `load` / `addBlock` (unlike `session.retheme`, which calls `finishDrawing(this.target)` first). Also affects linked lists, AVL, and sorting (`Add values` → immediate sort).
   - **Temporary gate:** `bombadil/visualiser/treeActions.ts` waits while `isDrawingFading()` is true (`bstSettledTreeValid` and `avlSettledTreeValid` stay strict). Remove that gate when fixing B1.
 
@@ -398,3 +398,9 @@ and remove any temporary action-generator workaround recorded below.
   - **Repro:** at 390×844, compile `append.c` and click Play. Focus the slider, press Home then End and click the centre of Play while the number crosses it. In Chromium, pausing the thumb's left transition at 56 ms put the label over (191, 778). That click jumped to 18. Clicking (191, 767) in the same position kept index 29 and loaded more steps.
   - **Root cause:** the slider sits below the buttons. Its value label accepts pointer events and extends up to y=774 over the button row. The label can reach the click point after hit testing and move away before the next observation.
   - **Temporary gate:** `timelineButtonTargets` picks a point a quarter of the way down each button only when the slider is below it. Remove the offset when the label no longer takes clicks meant for buttons. Slider actions and buffer assertions stay unchanged.
+
+- **B66. A game another tab finished can show a score of 0.** (Minor.)
+  - **Found by:** the `3c.2` trace, looked at in the inspector: after `syncOtherTabStorage` with three tries, the score card shows `0 / goal 34` beside `Goal reached ⭐` and `Highest 36`.
+  - **Repro:** on `/crumbs`, let a tab learn of the finished game from `localStorage` alone (its `storage` event, with no `BroadcastChannel` message). The big score, and the phone's strip, say 0; after a reload they show the last try's score. Two ordinary tabs did not show it in Chromium: the second followed each run over the channel and kept its score.
+  - **Root cause:** `applySynced` (`client/src/crumbs/useSavedTries.ts`) only draws the last try's values, which drops any run, and the big score is the count of the run on the stages. Coming back to a finished game restores that run (`restored`, `client/src/crumbs/Play.tsx`).
+  - **Temporary gate:** once another tab ended the game from storage, `persistWatch.ts` lets the comparisons be 0 or the last try's score (`live`), and nothing else. Drop the 0 when fixing B66.
