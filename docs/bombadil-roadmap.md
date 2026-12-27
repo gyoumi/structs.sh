@@ -1653,14 +1653,39 @@ cookies and `Server-Timing` included.
     - Run it as an eighteenth `bombadil-crumbs` matrix entry
       (`crumbs-drawing-mouse-phone`, `--viewport phone`), for 120s.
 - **3b. Array and tree templates (six templates, single and dual stages).**
-  - Guided `CrumbArray` click-swap and keyboard-swap actions covering:
+  - Guided `CrumbArray` click-swap and keyboard-swap actions (`templatePlan.ts`,
+    `templateActions.ts`) covering all six templates:
     `quicksort-most-comparisons`, `bubble-exact-passes`,
     `insertion-beats-merge`, `avl-most-rotations`, `bst-forced-order`
-    (including `TargetTree`), and `upset-bst-beats-avl`.
-  - Properties: bar heights follow their numbers; live readouts stay finite
-    and follow template rules (such as settled `margin === avl - bst`); dual
-    stages stay synchronized with `NaN`-free SVGs; `ScoreCard` totals stay
-    consistent across tries.
+    (including `TargetTree`), and `upset-bst-beats-avl`, purposefully driving
+    both solved/goal and missed/tie tries (including high-scoring missed tries
+    so `ScoreCard` `Highest` never counts an unsolved try).
+  - Pure drawing, readout and dual-sync checks (`templateDrawChecks.ts`,
+    `templateReadoutChecks.ts`, `templatePage.ts`, `templateExtractor.ts`,
+    `templateProperties.ts`, reusing `shared/svgGeometry.ts`,
+    `visualiser/sortingChecks.ts`, `treeChecks.ts`, `avlChecks.ts`, and
+    `crumbScores.ts`'s `bstPreorder`/`avlPreorder`):
+    - `drawingsValid`: bar heights follow their numbers (strictly monotonic and
+      `sqrt(|value|)` ratio), valid pointers, baseline/spacing/sortedness at
+      rest, mid-run multiset preservation, and exact settled BST/AVL structure
+      and preorder match.
+    - `targetTreeMatches`: `<figure aria-label="Target tree">` caption and
+      reconstructed pill-and-edge SVG match `crumb.targetTree` on
+      `bst-forced-order`, and is absent on the other five templates.
+    - `readoutsValid` & `readoutsMonotonic`: live readouts stay finite, follow
+      template rules (`Margin === AVL - BST`, bubble `passes <= n - 1` and
+      `swaps > 0 => passes >= 1`), match dual-stage `<section>` header counts
+      within 1s of each move, and never decrease during uninterrupted forward
+      play.
+    - `dualStagesSynced`: both stages of `insertion-beats-merge` and
+      `upset-bst-beats-avl` rewind to 0 together and advance together mid-run.
+    - `endScoreMatches` (plus all playback, running, phone, and shared default
+      properties including `noInvalidSvgGeometry` and `noHorizontalOverflow`):
+      `ScoreCard` `Highest`, badge, miss reason, and chips stay consistent
+      across all three tries.
+  - Run as the nineteenth and twentieth `bombadil-crumbs` matrix entries
+    (`crumbs-templates` on desktop and `crumbs-templates-phone` at `390x844`),
+    for 120s each.
 - **3c. `linked-list-index-drift`, `localStorage` persistence and failures.**
   - Guided `OperationBuilder` actions (add, edit, reorder, remove insert and
     delete ops, boundary indices, clear, run).
