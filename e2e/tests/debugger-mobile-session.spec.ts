@@ -55,8 +55,8 @@ test.describe('phone debugger sessions', () => {
     await expect(mobile.timeline, 'tapping the timeline itself 2/5 of the way along should still jump to step 2 of 5').toHaveValue('2');
 
     const play = await mobile.tapUnderTimelineLabel(mobile.playButton, 'Play', 3);
-    await expect.soft(mobile.timeline,
-      `${play.tap}: Play should load more steps, raising the timeline max above 5; an unchanged max means Play was not pressed`,
-    ).not.toHaveAttribute('max', '5');
+    await expect.poll(async () => Number(await mobile.timeline.getAttribute('max')), {
+      message: `${play.tap}: Play should load more steps, raising the timeline max above 5; an unchanged max means Play was not pressed`,
+    }).toBeGreaterThan(5);
   });
 });
