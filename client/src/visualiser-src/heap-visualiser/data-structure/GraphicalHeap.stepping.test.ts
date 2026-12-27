@@ -42,6 +42,7 @@ const WALKED_EVERY_STEP_KIND = (['max', 'min'] as const).flatMap((order) => {
     caseFor(order, 'pop', 'opening 7 keys'),
     caseFor(order, 'pop', '15 keys'),
     caseFor(order, 'pop', 'tie picks left'),
+    caseFor(order, 'pop', 'stays above two'),
     caseFor(order, 'pop', 'one key'),
     caseFor(order, 'pop', 'empty heap'),
     caseFor(rebuildOrder, 'rebuild', '5 keys'),
@@ -260,18 +261,15 @@ describe('real operations animate mid-step rather than jumping and holding', () 
   });
 });
 
-const DRAWS_NOTHING = [
-  ...(['max', 'min'] as const).flatMap((order) => {
-    const rebuildTo = order === 'max' ? 'min' : 'max';
-    return [
-      { c: caseFor(order, 'insert', 'full heap'), kind: 'heapFull' },
-      { c: caseFor(order, 'pop', 'empty heap'), kind: 'empty' },
-      { c: caseFor(order, 'pop', 'two keys'), kind: 'settled' },
-      { c: caseFor(rebuildTo, 'rebuild', 'empty heap'), kind: 'startRebuild' },
-    ];
-  }),
-  ...CASES.filter((c) => c.op.kind === 'rebuild').map((c) => ({ c, kind: 'rebuilt' })),
-];
+const DRAWS_NOTHING = (['max', 'min'] as const).flatMap((order) => {
+  const rebuildTo = order === 'max' ? 'min' : 'max';
+  return [
+    { c: caseFor(order, 'insert', 'full heap'), kind: 'heapFull' },
+    { c: caseFor(order, 'pop', 'empty heap'), kind: 'empty' },
+    { c: caseFor(order, 'pop', 'two keys'), kind: 'settled' },
+    { c: caseFor(rebuildTo, 'rebuild', 'empty heap'), kind: 'startRebuild' },
+  ];
+});
 
 describe('a step that draws nothing holds for exactly 400 ms', () => {
   it.each(DRAWS_NOTHING)('$c.name ($c.sig): the $kind step', ({ c, kind }) => {

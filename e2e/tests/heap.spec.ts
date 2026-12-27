@@ -38,17 +38,24 @@ const ORDERS: HeapOrder[] = ['max', 'min'];
 const show = (value: unknown) => JSON.stringify(value);
 const better = (order: HeapOrder, cmp: 'i' | 'best') =>
   cmp === 'i' ? `if (h->a[i] ${order === 'max' ? '>' : '<'} h->a[p]) {` : `if (h->a[best] ${order === 'max' ? '>' : '<'} h->a[i]) {`;
+/** Where pop chooses the better of two children. */
+const betterChild = (order: HeapOrder) => `if (right < h->size && h->a[right] ${order === 'max' ? '>' : '<'} h->a[best]) {`;
 const SWAP_UP = 'swap(&h->a[i], &h->a[p]);';
 const SWAP_DOWN = 'swap(&h->a[i], &h->a[best]);';
 const OTHER_TOPICS: TopicSlug[] = ['linked-lists', 'binary-search-trees', 'avl-trees', 'sorting-algorithms'];
 
-/** Per order: a 6-key heap, a key that sifts up part of the way, and the heaps after inserting it and after a pop. */
-const CASES: Record<HeapOrder, { start: number[]; key: number; inserted: number[]; popped: number[]; why: string }> = {
+/**
+ * Per order: a 6-key heap, a key that sifts up part of the way, and the heaps after inserting it and after a pop. A pop
+ * moves `last` down past `children`, the better and the other.
+ */
+const CASES: Record<HeapOrder, { start: number[]; key: number; inserted: number[]; popped: number[]; last: number; children: [number, number]; why: string }> = {
   max: {
     start: MAX6,
     key: 45,
     inserted: [50, 30, 45, 10, 20, 35, 40],
     popped: [40, 30, 35, 10, 20],
+    last: 35,
+    children: [40, 30],
     why: '45 goes to index 6, swaps with its parent 40, then stops under 50; pop takes 50, moves 35 to the root and swaps it with its larger child 40',
   },
   min: {
@@ -56,6 +63,8 @@ const CASES: Record<HeapOrder, { start: number[]; key: number; inserted: number[
     key: 15,
     inserted: [10, 30, 15, 40, 35, 25, 20],
     popped: [20, 30, 25, 40, 35],
+    last: 25,
+    children: [20, 30],
     why: '15 goes to index 6, swaps with its parent 20, then stops under 10; pop takes 10, moves 25 to the root and swaps it with its smaller child 20',
   },
 };
@@ -112,7 +121,8 @@ test.describe('heap', () => {
     });
 
     test(`pop from a ${order}-heap removes the ${order === 'max' ? 'largest' : 'smallest'} key at the root and sifts down`, async ({ visualiser, heap }) => {
-      const { popped } = CASES[order];
+      const { popped, last, children } = CASES[order];
+      const [best, other] = children;
       const root = start[0];
       const ctx = `/visualiser/heaps/${link}, pop`;
       await visualiser.open('heaps', link);
@@ -128,9 +138,15 @@ test.describe('heap', () => {
       const steps = await heap.stepThrough(ctx);
       expect(
         steps.map((step) => step.codeLine),
-        `${ctx}: the C line lit at each Next step: take the root, move the last key to the root, compare it with the ${order === 'max' ? 'larger' : 'smaller'} child, swap, return`,
-      ).toEqual(['int root = h->a[0];', 'h->a[0] = h->a[h->size];', better(order, 'best'), SWAP_DOWN, 'return root;']);
+        `${ctx}: the C line lit at each Next step: take the root, move the last key to the root, choose the ${order === 'max' ? 'larger' : 'smaller'} child, compare it with the key moving down, swap, return`,
+      ).toEqual(['int root = h->a[0];', 'h->a[0] = h->a[h->size];', betterChild(order), better(order, 'best'), SWAP_DOWN, 'return root;']);
       expectLit(steps[0], [root], `${ctx}, step 1 (take the root ${root})`);
+      expectLit(steps[2], [last, best, other], `${ctx}, step 3 (${last}'s children ${best} and ${other} are compared)`);
+      const colours = [last, best, other].map((key) => steps[2].treeLit[String(key)]);
+      expect(new Set(colours).size, `${ctx}, step 3: ${last}, the better child ${best} and the other child ${other} should each have a colour of their own, got ${show(colours)}`).toBe(3);
+      expectLit(steps[3], [last, best], `${ctx}, step 4 (${last} is compared with ${best}, so ${other} is plain again)`);
+      expect([last, best].map((key) => steps[3].treeLit[String(key)]), `${ctx}, step 4: ${last} and ${best} should keep the colours they had in step 3`).toEqual(colours.slice(0, 2));
+      expectNothingLit(steps[5], `${ctx}, step 6 (${last} has settled)`);
       steps.forEach((step, i) => expectNarration(step, 'Pop', `${ctx}, step ${i + 1}`));
     });
   }
@@ -147,13 +163,18 @@ test.describe('heap', () => {
     expectHeap(asMin, MAX6_AS_MIN, `${ctx}, at the end (50, 30, 40, 10, 20, 35 inserted in that order into a min-heap)`);
     expectValidHeap(asMin, 'min', MAX6, `${ctx}, at the end`);
     expect(asMin.narration, `${ctx}, at the end: the code panel`).toEqual({ title: 'Switch to min-heap', body: FINISHED });
-    expect(asMin.codeLineNumber, `${ctx}, at the end: the lit line should be rebuild's closing brace, its last line ("${asMin.codeLine}")`).toBe(asMin.codeLineCount);
+    expect(asMin.codeLine, `${ctx}, at the end: the lit line should be where the last key, 35, stopped under 10`).toBe('break;');
     expect(await heap.pickedOrder(`${ctx}, at the end`), `${ctx}, at the end: the order checked in the picker`).toBe('min');
     const rebuilding = await heap.stepThrough(ctx);
     expect(
       rebuilding.some((step) => step.codeLine === better('min', 'i')),
       `${ctx}: some step should light the rebuild's comparison written for a min-heap, "${better('min', 'i')}" (lines lit: ${show(rebuilding.map((s) => s.codeLine))})`,
     ).toBe(true);
+    expect(rebuilding[0].codeLine, `${ctx}, step 1: the line that empties the heap`).toBe('h->size = 0;');
+    expect(
+      rebuilding.map((step) => step.codeLine),
+      `${ctx}: rebuild's closing brace changes nothing, so no step should light it`,
+    ).not.toContain('}');
 
     const insert = `${ctx}, then insert(5)`;
     await visualiser.runToEnd('insert', 5);
