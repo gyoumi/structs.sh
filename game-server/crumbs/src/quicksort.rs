@@ -3,8 +3,8 @@
 //! # Algorithm
 //!
 //! [`Quicksort::run`](crate::Template::run) executes `quicksort(a, 0, n - 1)`
-//! matching `quickCodeSnippet` in
-//! `client/src/visualiser-src/sorting-visualiser/util/codeSnippets.ts`:
+//! matching `quicksort` and `partition` in
+//! `client/src/visualiser-src/sorting-visualiser/c/sorting.c`:
 //!
 //! - If `hi <= lo`, return immediately. Arrays of length 0 and 1 emit no steps
 //!   and score `0`.

@@ -257,13 +257,24 @@ export const sortDifferences = (pair: SortPair, sort: PageSort, visits: Visits =
   return differencesAtRest(pair, `after ${what}`);
 };
 
-/** What a person does on the page: a sort, or adding or removing values. */
-export type PageAction = PageSort | { add: number[] } | { remove: number[] };
+/** What a person does on the page: a sort, one left part of the way through, or adding or removing values. */
+export type PageAction = PageSort | { leave: PageSort } | { add: number[] } | { remove: number[] };
 
 const doOnBoth = ({ today, hand }: SortPair, act: (list: GraphicalSortList) => unknown) => {
   withCanvasTarget(STAGE, () => act(today));
   withCanvasTarget(SECOND_STAGE, () => act(hand));
   [STAGE, SECOND_STAGE].forEach(settleLoad);
+};
+
+/** Leaves a sort part of the way through on both pages, as pressing Run again does, and compares them. */
+const differencesOnLeaving = (pair: SortPair, sort: PageSort): string[] => {
+  const runs = [startSort(pair.today, sort, STAGE), startSort(pair.hand, sort, SECOND_STAGE)];
+  runs.forEach(({ controller }) => {
+    controller.seekTime(controller.duration * 0.4);
+    controller.finish();
+  });
+  [STAGE, SECOND_STAGE].forEach(settleLoad);
+  return differencesAtRest(pair, `after leaving ${sort} on [${pair.hand.data}]`);
 };
 
 /** Does the same things on both pages in turn, comparing each sort, and the pages after every action. */
@@ -276,6 +287,8 @@ export const sessionDifferences = (
   actions.some((action, index) => {
     if (typeof action === 'string') {
       found = sortDifferences(pair, action, visits);
+    } else if ('leave' in action) {
+      found = differencesOnLeaving(pair, action.leave);
     } else {
       doOnBoth(pair, (list) =>
         'add' in action ? list.append([...action.add]) : list.delete([...action.remove])

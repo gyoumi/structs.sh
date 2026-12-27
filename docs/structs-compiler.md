@@ -2372,6 +2372,11 @@ motion or time is new.
   pages give, and one that is too long to record, with "This array is too long to sort here. Try a
   shorter one." It never refuses adding or removing values.
 
+**One difference while the bars fade in.** Pressing Run on bubble sort within 400 ms of the bars
+appearing used to leave the first bar's number faint when going back to the start, as each comparison
+also faded that number in. The number now fades in with its bar. The hand-written page's own fault, so
+it isn't copied.
+
 #### Long arrays
 
 Steps share the bars that didn't change with the step before. Quick sort on 200 sorted values takes

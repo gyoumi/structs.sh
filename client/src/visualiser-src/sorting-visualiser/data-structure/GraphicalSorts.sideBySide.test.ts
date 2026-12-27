@@ -175,6 +175,11 @@ describe('several things in turn on one page', () => {
       data: [30, 10, 20, 10],
       actions: [sort, sort, { add: [15] }, sort],
     })),
+    ...SORTS.map((sort, index) => ({
+      name: `${sort} sort left part of the way through for another`,
+      data: [40, 10, 60, 30, 50, 20],
+      actions: [{ leave: sort }, { add: [35, 5] }, { leave: sort }, SORTS[(index + 1) % 5]],
+    })),
   ];
 
   it.each(SESSIONS)('$name', ({ data, actions }) => {

@@ -325,3 +325,14 @@ describe.each(PAGE_SORTS)("$fn has the hand-written page's timeline", ({ sort, f
     ).toBe(steps.at(-1));
   });
 });
+
+it('shares the bars that stay the same between steps, so a long array fits in memory', () => {
+  const data = Array.from({ length: 200 }, (_, index) => index);
+  const steps = openSorting().run('run_quicksort', data);
+  const bars = new Set(steps.flatMap((step) => step.bars));
+  const copied = steps.length * data.length;
+  expect(
+    bars.size,
+    `run_quicksort on 200 sorted values: ${steps.length} steps should share all but a few bars each, not hold ${copied} of their own`
+  ).toBeLessThan(steps.length * 3);
+});
