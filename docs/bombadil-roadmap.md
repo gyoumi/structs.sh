@@ -1475,10 +1475,10 @@ cookies and `Server-Timing` included.
       `dragReleases` (`data-dragging` never stays set after release) and
       `wheelStaysPut` (a wheel turn on a drawing is kept from the page).
     - Found on the way: B60 (panning a drawing highlights its labels).
-    - Not covered: touch/pinch gestures and phone layout (3a.8); middle- or
-      right-button drags (Bombadil `MouseDrag` uses the primary button); wheel
-      zooms while actively dragging; `linked-list-index-drift` and saved tries
-      across reloads (3c).
+    - Not covered: touch/pinch gestures (phone layout is covered in 3a.8e);
+      middle- or right-button drags (Bombadil `MouseDrag` uses the primary
+      button); wheel zooms while actively dragging; `linked-list-index-drift`
+      and saved tries across reloads (3c).
     - Run it as an eleventh `bombadil-crumbs` matrix entry
       (`crumbs-drawing-mouse`), for 90s.
   - **3a.8. The phone, in five steps.** At 390x844 the page is one column,
@@ -1610,9 +1610,40 @@ cookies and `Server-Timing` included.
     - Run them as a sixteenth and a seventeenth `bombadil-crumbs` matrix entry
       (`crumbs-loading-phone` for 60s, `crumbs-header-phone` for 120s).
   - **3a.8e. The drawings on a phone, and turning it.** The mouse spec at
-    390x844, where a wheel turn beside a drawing scrolls the page and one on
-    it does not; and a window turned to 844x390 and back, or as narrow as
-    320px, where every drawing is fitted again.
+    390x844, with all its properties, where a wheel turn beside a drawing
+    scrolls the page and one on it does not; and a window turned to 844x390
+    and back, or narrowed to 320x844, where every following drawing is fitted
+    again and every moved drawing holds its place.
+    - `mousePhone.ts` (pure, unit tested in `mousePhone.test.mjs`) holds the
+      three phone sizes (`390x844` portrait, `844x390` landscape, `320x844`
+      narrow), chooses turns (`nextPhoneSize`, `shouldResize`: always returning
+      to portrait after landscape or narrow, never resizing on desktop),
+      scrolls off-screen drawings into view (`drawingScrollDocY`), watches two
+      states after a drawing wheel turn so `window.scrollY` stays put
+      (`wheelScrollTransition`, emitting `wheel:noPageScroll` when the page had
+      room to scroll), and picks dead-wheel directions beside a drawing that
+      both scroll the page and would zoom a drawing (`deadWheelDelta`).
+    - `mouseExtractor.ts` handles `SetViewport` (bumping `cameraMove`, leaving
+      moved cameras untouched, and recording `resize:{landscape,portrait,narrow,
+      moved,two}` once `cameraMatches`, `cameraFits`, and `cameraGlides` all
+      hold at the new size) and combines `wheelNote.ts` with
+      `wheelScrollTransition` under `wheelStaysPut`.
+    - `mouseActions.ts` and `mousePlan.ts` wrap phone clicks with `reaching`,
+      scroll off-screen drawings into view before dragging, wheeling or
+      clicking them, start dead drags/wheels in the safe left gutter
+      (`wheelFrom`), and schedule `SetViewport` turns at rest before and after
+      moves.
+    - Properties: all 18 of `3a.7e` plus 3a.8a's `pageScrolls`, `runShown`,
+      `stripMatches` and `stripAgrees`. At 1280x800 desktop `crumbs-drawing-mouse`
+      behaves as before with zero `SetViewport` actions and zero gutter scrolls.
+    - Found on the way: B63 (on a landscape phone at `844x390`, the 373.5px
+      Speed menu overflows the 390px-tall window with no scroll container,
+      leaving `1.5×`–`5×` off screen; temporary generator gate turns back to
+      portrait before opening the Speed menu).
+    - Not covered: touch/pinch gestures (Bombadil has no touch action);
+      `linked-list-index-drift` and saved tries across reloads (3c).
+    - Run it as an eighteenth `bombadil-crumbs` matrix entry
+      (`crumbs-drawing-mouse-phone`, `--viewport phone`), for 120s.
 - **3b. Array and tree templates (six templates, single and dual stages).**
   - Guided `CrumbArray` click-swap and keyboard-swap actions covering:
     `quicksort-most-comparisons`, `bubble-exact-passes`,
