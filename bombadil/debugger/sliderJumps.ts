@@ -5,6 +5,12 @@
 /** The slider root's horizontal box, in viewport pixels. */
 export type SliderBox = { left: number; width: number };
 
+/** B65: when the rail sits below the controls, its moving value label can
+ * cross their centres. Aim above it, one quarter down the button. */
+export function timelineButtonFraction(button: { bottom: number }, slider: { top: number } | null): number {
+  return slider && slider.top >= button.bottom ? 0.25 : 0.5;
+}
+
 /** Key codes the slider handles while its input has focus. */
 export const SLIDER_KEY_CODES = {
   pageUp: 33,
