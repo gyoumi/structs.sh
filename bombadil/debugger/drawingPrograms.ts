@@ -4,7 +4,7 @@
 // tested in Node.
 import { expectedTrees } from './drawingGraph.ts';
 import { heapAt } from './drawingHeap.ts';
-import { isDrawingSource, type PointerField } from './drawingProgram.ts';
+import { isDrawingSource, MAX_VALUE, MIN_VALUE, type PointerField } from './drawingProgram.ts';
 import { PROGRAM_SOURCES } from './programs.ts';
 
 /** The file the spec writes its programs into. */
@@ -68,12 +68,12 @@ const KNOWN: Readonly<Record<string, Known>> = {
 export const KNOWN_PROGRAMS: readonly string[] = Object.keys(KNOWN);
 
 /**
- * The drawn values a generated program never sets: what malloc left in a node,
- * drawn until the program sets its value. None for any other text.
+ * The drawn texts that only malloc can have left in a node of a generated
+ * program: whole numbers no such program sets. None for any other program.
  */
-export function neverSet(text: string, drawn: readonly string[]): string[] {
+export function leftoversIn(text: string, drawn: readonly string[]): string[] {
   if (!isDrawingSource(text)) return [];
-  return drawn.filter((value) => !text.includes(`->value = ${value};`));
+  return drawn.filter((shown) => /^-?\d+$/.test(shown) && (Number(shown) < MIN_VALUE || Number(shown) > MAX_VALUE));
 }
 
 /** The trees the drawing must show at this line, or null when they are not known. */

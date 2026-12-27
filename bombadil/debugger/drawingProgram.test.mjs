@@ -124,6 +124,19 @@ describe('the rules, at every line of every seed', () => {
       });
     }
   });
+  it('4c. no malloc after a free while two nodes point at one', () => {
+    for (const seed of RULE_SEEDS) {
+      const { read, run } = programOf(seed);
+      read.statements.forEach(({ line, op }, k) => {
+        if (op.alloc !== 'malloc' || !run.states[k].freed) return;
+        for (const field of read.fields) {
+          const targets = arrows(kitHeap(run.states[k]), field).map(([, to]) => to);
+          const doubled = targets.filter((to, i) => targets.indexOf(to) !== i);
+          assert.deepEqual(doubled, [], `${at(seed, line)}rule 4c: a leftover ${field} may point at a live node too, which would break rule 5 (B40); two nodes already point at ${show(doubled)}`);
+        }
+      });
+    }
+  });
   it('5. per field at most two nodes point at one node, and only one node is pointed at by two', () => {
     for (const seed of RULE_SEEDS) {
       const program = programOf(seed);

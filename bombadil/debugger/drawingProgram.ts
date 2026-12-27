@@ -12,13 +12,19 @@ export type PointerField = 'next' | 'left' | 'right';
 /** Seeds are whole numbers from 0 to DRAWING_SEEDS - 1. */
 export const DRAWING_SEEDS = 10000;
 
+/** The values the programs set, but never 0 (B34). Longer ones are cut off (B41). */
+export const MIN_VALUE = -99;
+export const MAX_VALUE = 999;
+
 const NAMES = ['a', 'b', 'c', 'd', 'e', 'f'] as const;
 const MAX_LIVE = 6;
 const MIN_STATEMENTS = 16;
 const MAX_STATEMENTS = 34;
 /** Weights that make a program soon have several linked nodes, as a drawing without edges checks little. */
 const EARLY_VARS = 4;
-const WEIGHTS = { allocateEarly: 14, allocate: 4, link: 8, relink: 2, unlink: 1, mend: 8, mendNull: 2, copy: 0.5, drop: 0.5, reuse: 1, free: 0.6, freePointed: 1.2, firstValue: 6, value: 4 } as const;
+const WEIGHTS = { allocateEarly: 14, allocate: 4, link: 8, relink: 2, unlink: 1, mend: 8, mendNull: 2, copy: 0.5, drop: 0.5, reuse: 1, free: 0.6, freePointed: 1, firstValue: 6, value: 4 } as const;
+/** How likely calloc is after a free, for a malloc of 1. */
+const CALLOC_SHARE = 0.4;
 const MALLOC = 'malloc(sizeof(struct node))';
 const CALLOC = 'calloc(1, sizeof(struct node))';
 
@@ -52,10 +58,10 @@ type Move = { weight: number; apply: () => void };
 
 const pickOf = <T>(b: Build, items: readonly T[]): T => items[Math.floor(b.random() * items.length)];
 
-/** A value from -99 to 999 other than 0 and `not`. */
+/** A value the programs may set, other than `not`. */
 function valueOf(b: Build, not: number | null): number {
   for (;;) {
-    const value = Math.floor(b.random() * 1099) - 99;
+    const value = Math.floor(b.random() * (MAX_VALUE - MIN_VALUE + 1)) + MIN_VALUE;
     if (value !== 0 && value !== not) return value;
   }
 }
@@ -115,8 +121,10 @@ type Add = (weight: number, line: string, effect: () => void) => void;
 
 /**
  * Allocations into `x`, written `target`. The heap is zeroed until the first
- * free; from then on calloc is used, or malloc with the value and every field
- * set at once, as nobody can foretell the leftovers it may hand out.
+ * free. From then on malloc may hand out leftovers nobody can foretell, so its
+ * value and every field are set at once. A leftover field may even point at a
+ * live node: calloc is used while two nodes point at one, as there may be no
+ * third (B40).
  */
 function addAllocations(b: Build, x: string, target: string, weight: number, add: Add): void {
   const point = () => b.vars.set(x, allocate(b));
@@ -124,9 +132,10 @@ function addAllocations(b: Build, x: string, target: string, weight: number, add
     add(weight, `${target} = ${MALLOC};`, point);
     return;
   }
-  add(weight / 2, `${target} = ${CALLOC};`, point);
-  if (b.lines.length + 2 + b.fields.length > MAX_STATEMENTS) return;
-  add(weight / 2, `${target} = ${MALLOC};`, () => {
+  add(weight * CALLOC_SHARE, `${target} = ${CALLOC};`, point);
+  const doubled = b.fields.some((field) => Array.from(b.nodes.keys()).some((id) => pointingAt(b, id, field).length >= 2));
+  if (doubled || b.lines.length + 2 + b.fields.length > MAX_STATEMENTS) return;
+  add(weight, `${target} = ${MALLOC};`, () => {
     point();
     const node = b.nodes.get(b.allocated) as Node;
     node.value = valueOf(b, null);
