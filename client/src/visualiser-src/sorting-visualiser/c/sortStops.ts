@@ -4,19 +4,20 @@ import type { OperationRun } from '../../../Services/debugger/wasm/session';
 import type { VisualOperation } from '../../../Services/debugger/wasm/visualSection';
 
 /** A step on one of the lines the code panel shows, in whichever function and call. */
-export type SortStop = { line: number; step: Step };
+export type SortStop = {
+  line: number;
+  /** That line's text, without comments. */ text: string;
+  step: Step;
+};
 
 export const sortStops = (run: OperationRun, operation: VisualOperation): SortStop[] => {
   const lines = codeLines(operation);
   return run.steps.flatMap((step): SortStop[] => {
     const code = lines.get(step.line);
     if (code === undefined || isOnlyClosingBrace(code.text)) return [];
-    return [{ line: code.line, step }];
+    return [{ ...code, step }];
   });
 };
-
-export const initialValues = (run: OperationRun): readonly number[] =>
-  run.steps.find((step) => step.array !== undefined)?.array?.values ?? run.array ?? [];
 
 /** The value of an int variable the stop has in scope. */
 export const intVar = ({ step }: SortStop, name: string): number => {

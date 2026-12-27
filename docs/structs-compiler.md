@@ -2403,7 +2403,7 @@ line of the last comparison or swap.
 | 5 | The pointers go to `lo` (`pointer`) and `hi` (`danger`) |
 | 11 | The pivot in `compare` |
 | 12 | The `i` pointer goes to `lo + 1` |
-| 14, 15, 19 | A step for each comparison, with the value in that scan's colour (`pointer`, `danger`, `compare`), and one for each move of a pointer |
+| 14, 15, 19 | A step for each comparison, with the value in that scan's colour (`pointer`, `danger`, `compare`), and one for each move of a pointer. On line 19 that is one for `j` being set, even where it stays |
 | 16 | When the pointers have met, the smaller part in `pointer` and the larger in `danger`. No step while they haven't |
 | 17 | The two values swap, and take their colours with them |
 | 20 | The pivot swaps into place. No step if it's already there |
