@@ -1,11 +1,18 @@
-import { runHeapStepLog } from '@/Services/crumbs/crumbs';
-import type { HeapOp, HeapOrder } from '@/Services/crumbs/crumbs';
 import GraphicalDataStructure from '@/visualiser-src/common/GraphicalDataStructure';
 import { injectIds } from '@/visualiser-src/common/helpers';
+import { refusalToOpen } from '@/visualiser-src/common/pageProgram';
 import { Documentation } from '@/visualiser-src/common/typedefs';
 import HeapStepPlayer from '../animation-producer/HeapStepPlayer';
+import { type HeapOperation, type HeapStep, openHeap } from '../c/heapProgram';
 import { generateHeapKeys } from '../util/generateKeys';
-import { HEAP_CAPACITY, type HeapState, isHeap, isHeapKey, readHeapState } from '../util/heapState';
+import {
+  HEAP_CAPACITY,
+  type HeapOrder,
+  type HeapState,
+  isHeap,
+  isHeapKey,
+  readHeapState,
+} from '../util/heapState';
 import { readParsedHeapShare } from '../util/shareEncoding';
 import { type HeapScene, drawHeap } from './heapScene';
 
@@ -19,6 +26,15 @@ const assertKeys = (keys: readonly number[]): void => {
   }
 };
 
+/** The array once `steps` have run on `keys`. */
+const keysAfter = (steps: readonly HeapStep[], keys: readonly number[]): number[] => [
+  ...(steps.at(-1)?.keys ?? keys),
+];
+
+/** The commands that change a heap's order, and the order they leave it in. */
+const SWITCHES: Partial<Record<string, HeapOrder>> = { switchToMin: 'min', switchToMax: 'max' };
+
+/** The heap page, running max_heap.c or min_heap.c for every operation. */
 export default class GraphicalHeap extends GraphicalDataStructure {
   private static documentation: Documentation = injectIds({
     insert: {
@@ -74,19 +90,21 @@ export default class GraphicalHeap extends GraphicalDataStructure {
     this.loadKeys('max', keys);
   }
 
-  /** Inserts `keys` in order into an empty heap of `order` and draws the result. */
+  /**
+   * Inserts `keys` in order into an empty heap of `order` and draws the result. The C does the
+   * inserting, so the heap is left empty in a browser that can't open it.
+   */
   public loadKeys(order: HeapOrder, keys: readonly number[]): void {
     assertKeys(keys);
-    let items: number[] = [];
-    keys.forEach((key) => {
-      items = runHeapStepLog({
-        order,
-        capacity: HEAP_CAPACITY,
-        items,
-        op: { kind: 'insert', key },
-      }).items;
-    });
-    this.show(order, items);
+    if (refusalToOpen(() => openHeap(order)) !== '') {
+      this.show(order, []);
+      return;
+    }
+    const heap = openHeap(order);
+    this.show(
+      order,
+      keys.reduce<number[]>((items, key) => keysAfter(heap.run('insert', items, key), items), [])
+    );
   }
 
   /** Draws exactly `state`, throwing without changing anything when it isn't a valid heap. */
@@ -135,19 +153,24 @@ export default class GraphicalHeap extends GraphicalDataStructure {
     }
   }
 
+  /** Every operation runs the page's C, so none can run in a browser that can't open it. */
+  public validateOperation(command: string): string {
+    return refusalToOpen(() => openHeap(SWITCHES[command] ?? this._order));
+  }
+
   public insert(key: number): HeapStepPlayer {
     if (!isHeapKey(key)) throw keyError(key);
-    return this.run({ kind: 'insert', key }, this._order);
+    return this.run(this._order, 'insert', key);
   }
 
   public pop(): HeapStepPlayer {
-    return this.run({ kind: 'pop' }, this._order);
+    return this.run(this._order, 'pop');
   }
 
   /** Rebuilds the keys as a heap of `order`, or does nothing when the heap is already one. */
   public rebuild(order: HeapOrder): HeapStepPlayer {
-    if (order === this._order) return new HeapStepPlayer(this._scene, order, { kind: 'rebuild' });
-    return this.run({ kind: 'rebuild' }, order);
+    if (order === this._order) return this.playerFor(order, 'rebuild');
+    return this.run(order, 'rebuild');
   }
 
   public switchToMin(): HeapStepPlayer {
@@ -164,14 +187,21 @@ export default class GraphicalHeap extends GraphicalDataStructure {
     this._items = items;
   }
 
-  private run(op: HeapOp, order: HeapOrder): HeapStepPlayer {
+  /** Runs `operation` in the C of a heap of `order`, and plays it on the keys. */
+  private run(order: HeapOrder, operation: HeapOperation, ...args: number[]): HeapStepPlayer {
     const before = this.data;
-    const result = runHeapStepLog({ order, capacity: HEAP_CAPACITY, items: before, op });
-    this._scene = drawHeap(before);
-    this._order = order;
-    this._items = [...result.items];
-    const player = new HeapStepPlayer(this._scene, order, op);
-    player.playSteps(result.steps);
+    const steps = openHeap(order).run(operation, before, ...args);
+    this.show(order, before);
+    const player = this.playerFor(order, operation);
+    player.playSteps(steps);
+    this._items = keysAfter(steps, before);
+    return player;
+  }
+
+  /** A player for the drawn heap, showing the operation's code. */
+  private playerFor(order: HeapOrder, operation: HeapOperation): HeapStepPlayer {
+    const player = new HeapStepPlayer(this._scene);
+    player.renderCode(openHeap(order).code(operation));
     return player;
   }
 }

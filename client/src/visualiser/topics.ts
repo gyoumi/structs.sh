@@ -193,7 +193,6 @@ export const topics: Topic[] = [
     noun: 'heap',
     description:
       'A complete binary tree kept in an array, where each parent beats its children: larger in a max-heap, smaller in a min-heap. Insert sifts a key up from the end, and pop sifts the last key down from the root.',
-    requiresWasm: true,
     share: heapShare,
     variants: heapOrders,
     operations: {

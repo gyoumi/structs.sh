@@ -1,15 +1,9 @@
-import type { HeapOp, HeapOrder, HeapStep } from '@/Services/crumbs/crumbs';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import type GraphicalBSTNode from '@/visualiser-src/binary-search-tree-visualiser/data-structure/GraphicalBSTNode';
 import { holdRunner } from '@/visualiser-src/sorting-visualiser/animation-producer/sortsRunners';
 import { type HeapScene, sceneGroups } from '../data-structure/heapScene';
+import type { HeapStep } from '../c/heapStep';
 import { stepFocus } from '../util/layout';
-import {
-  type LastComparison,
-  lineForStep,
-  nextLastComparison,
-  snippetFor,
-} from '../util/stepLines';
 import HeapAnimationProducer, { type HeapTone } from './HeapAnimationProducer';
 
 type Tones = ReadonlyArray<readonly [index: number, tone: HeapTone]>;
@@ -59,27 +53,20 @@ const compareTones = (step: HeapStep): Tones => {
 };
 
 /**
- * Plays one operation's `HeapStep` log over a drawn heap, one timestamped sequence per step, with
- * only `HeapAnimationProducer`'s drawing methods.
+ * Plays one operation's steps over a drawn heap, one timestamped sequence per step, with only
+ * `HeapAnimationProducer`'s drawing methods.
  */
 export default class HeapStepPlayer extends HeapAnimationProducer {
   private comparisons = 0;
 
   private swaps = 0;
 
-  private lastComparison: LastComparison = 'none';
-
   private lit = new Map<GraphicalBSTNode, HeapTone>();
 
   private focus: DrawingBounds | null = null;
 
-  public constructor(
-    private readonly scene: HeapScene,
-    order: HeapOrder,
-    private readonly op: HeapOp
-  ) {
+  public constructor(private readonly scene: HeapScene) {
     super();
-    this.renderCode(snippetFor(op.kind, order));
   }
 
   protected get counter(): number {
@@ -99,8 +86,7 @@ export default class HeapStepPlayer extends HeapAnimationProducer {
   }
 
   private playStep(step: HeapStep): void {
-    this.lastComparison = nextLastComparison(this.lastComparison, step);
-    this.highlightCode(lineForStep(this.op.kind, step, this.lastComparison));
+    this.highlightCode(step.line);
     const before = this.currentSequence.length;
     this.drawStep(step);
     if (this.currentSequence.length === before) {

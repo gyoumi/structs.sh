@@ -1,6 +1,5 @@
-import type { HeapOrder } from '@/Services/crumbs/crumbs';
 import { type PageProgram, pageProgram } from '../../common/pageProgram';
-import { HEAP_CAPACITY } from '../util/heapState';
+import { HEAP_CAPACITY, type HeapOrder } from '../util/heapState';
 import type { HeapStep } from './heapStep';
 import { type HeapOperation, heapSteps } from './heapSteps';
 import maxHeapWasm from './max_heap.c?session';

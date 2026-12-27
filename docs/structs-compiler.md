@@ -2530,6 +2530,20 @@ empty one, one key, and equal keys.
 
 They are all matched first, and 9c is where to choose which to keep.
 
+**The page on it (9b).** `GraphicalHeap` opens the program of the heap's order and plays `heapSteps`' steps:
+
+- `new HeapStepPlayer(scene)` plays them on a drawn heap. `playSteps(steps)` marks each step's own `line`, and
+  the drawing, the tones, the focus and the counts are as they were. `GraphicalHeap` gives it the code to show.
+- The heap an operation leaves is the last step's `keys`. A switch to the order the heap is already in shows
+  `rebuild`'s code and has no steps.
+- Keys to insert in order, from New or a link, are inserted by the C too, one `insert` each. Keys past the
+  fifteenth are left out, as they were. A saved heap or a link that is already a heap is drawn as it stands.
+- `validateOperation(command)` refuses with the other pages' message, "Couldn't load the C code. Try again.",
+  in a browser that can't open the program the command needs: the heap's own order's, or the one a switch goes
+  to. Keys to insert then leave an empty heap of that order, and one that is drawn as it stands still is.
+- The page no longer waits for the crumbs wasm, so it opens without "Loading heap…", and works without that file.
+- `HeapOrder` moves to `util/heapState.ts`.
+
 **The Rust heap.** Once the page runs C, nothing on it calls `heap.rs`. The engine stays, as the heap
 puzzles in `docs/puzzle-ideas.md` need one that can score answers. Its way into the page goes:
 `runHeapStepLog`, `heapTypes.ts` and `binary-heap` in `step_log_wire.rs`.
