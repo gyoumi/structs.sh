@@ -125,8 +125,8 @@ page is checked against.
   //@structs tree(struct node, value: value, left: left, right: right)
   //@structs op(insert, "Insert", value: int)
   ```
-- `CodePanel` shows only an operation's own function, without `//@structs`
-  lines. Its text, and the source line each displayed line came from, are in the
+- `CodePanel` shows only an operation's own function, or the ones a
+  [`code` annotation](#structs-code) names, without `//@structs` lines. Its text, and the source line each displayed line came from, are in the
   `structs.visual` custom section ([details](#5-instrumenter-extensions-instrumenter)).
 - For arbitrary user C in `/debugger`, `//@structs` annotations are optional.
   Without them, the tree's struct and fields are worked out from
@@ -2113,6 +2113,10 @@ export type ArrayStep = { line: number; bars: DrawnBar[] };
    resting all-`'plain'` step (on the last stop's line if it contains `\breturn\b`, else on the last
    emitted step's line).
 
+An operation that puts a new buffer in place in two statements, `free(array->data);` then
+`array->data = bigger;`, has an empty array between them, and that shows as a step. `sorting.c` uses
+`realloc`, which doesn't.
+
 #### `sorting.c`, `sortSteps`, and `sortingProgram` (`client/src/visualiser-src/sorting-visualiser/c/`)
 
 - **`sorting.c`** declares `struct array`, `create_array`, `static void swap(int *a, int *b)`,
@@ -2157,6 +2161,120 @@ To match all 41 iterative recordings before deciding what to keep in step 8d:
    to `accent` and (if swapped) `min_index` to `plain`.
 7. **Selection — line 10 (`}`) finish**: on an empty array emits 1 step on line 10 (`[]`); on a
    non-empty array emits 2 steps on line 10 (all bars `accent`, then all bars `plain`).
+
+### 23. Merge and Quick in `sorting.c`, and `//@structs code` (step 8b)
+
+`sorting.c` gets the page's two recursive sorts, and `sortSteps` gives every step of their 24
+recordings. The page still doesn't use any of it until step 8c, so nothing a user sees changes.
+
+#### `//@structs code(...)`
+
+Both sorts recurse on a range, `quicksort(a, lo, hi)`, and merge sort needs an array to merge into,
+so neither can be called with only `data` and `size`. C programs start such a sort from a small
+function, and so does this one. The code panel should show the sort and not that function, and for
+quick sort it shows two functions, `quicksort` and `partition`:
+
+```c
+//@structs op(run_quicksort, "Quick sort", arr: data, arr_size: size)
+//@structs code(run_quicksort, quicksort, partition)
+void run_quicksort(int arr[], int arr_size) {
+    quicksort(arr, 0, arr_size - 1);
+}
+```
+
+`code(op, function, ...)` names the functions the panel shows for that operation, in order, instead
+of its own. The operation's `code` in `structs.visual` is their definitions as written, one after
+another with a line break between them and no blank line, and `lines` is still the source line of
+each. Nothing else in the section changes, and no operation without a `code` annotation does.
+
+It can come before or after its `op`, and the functions can be defined in any order. These are
+errors, on the line of the `code` annotation:
+
+- no function after the operation
+- a function the source doesn't define, or the same one twice
+- a second `code` for the same operation
+- an operation the file has no `op` for
+- a file with no `array` annotation, since only the array steps can show a function other than the
+  operation's own
+
+`arraySteps` and `sortSteps` take a run's stops from the lines of the operation's `code`, whichever
+function and call they are in. A stop in the operation's own function, when that isn't shown, isn't
+a step.
+
+#### The two sorts in `sorting.c`
+
+The operations are `run_merge_sort`, "Merge sort", and `run_quicksort`, "Quick sort", both on
+`arr: data, arr_size: size`. `run_merge_sort` allocates `tmp`, sorts, and frees it. The code shown is
+the page's, line for line, except:
+
+| | The page's snippet | `sorting.c` | Why |
+|---|---|---|---|
+| Merge, line 13 | `if (arr[left] < arr[right])` | `if (arr[left] <= arr[right])` | What the page does: of two equal values it takes the left one, and its comparison counts depend on it |
+| Quick, line 17 | `swap(a,i,j);` | `swap(&a[i], &a[j]);` | `swap` takes two addresses, as in the other sorts |
+| Quick, line 20 | `swap(a,lo,j);` | `swap(&a[lo], &a[j]);` | The same |
+
+#### `SortStep`
+
+The page draws more for these two than bars in a row, so `sortSteps` gives `SortStep`s:
+
+```ts
+export type SortBar = DrawnBar & {
+  /** The second row is where merge sort puts the values it merges. */
+  row: 'top' | 'below';
+  /** The colour of the number under the bar. */
+  label: BarTone;
+  /** Faded out, as quick sort does to the bars outside the range it works on. */
+  faded: boolean;
+};
+export type SortPointer = { name: 'i' | 'j'; slot: number; tone: BarTone };
+export type SortStep = {
+  line: number;
+  bars: SortBar[];
+  /** Quick sort's two pointers, `i` first, or none. A slot can be one past either end of the row. */
+  pointers: SortPointer[];
+  /** Quick sort's pivot while it partitions, and the comparison this step makes, for the comparison card. */
+  trace: StepTrace | null;
+};
+```
+
+`StepTrace` is the page's (`common/AnimationProducer.ts`), with the same values at every step as
+today's page. Bubble, insertion and selection give the steps they gave before, with every bar in the
+top row, its label in the bar's tone, nothing faded, no pointers and no trace. `bars` stay in slot
+order, top row first. A bar keeps its `id` wherever it goes.
+
+#### How the recorder's stops become these steps
+
+- A loop on one line, such as `while (a[i] <= v && i < j) i++;`, is **one** stop, however often it
+  repeats, and `step.array.reads` has each element it read, in order. So one stop can give several
+  steps.
+- Each call has its own `low`, `high`, `lo`, `hi`, `i` and so on in `step.variables`, so what a stop
+  means never depends on which call it is in.
+- A variable that a stop should have and doesn't is a bug, so reading one throws and names it. It
+  used to give -1, which is a real value of quick sort's `j`.
+
+#### Special cases on the sorting page (Merge and Quick, for step 8d)
+
+`M` is merge sort and `Q` quick sort. The general rules would show a step for each line that reads or
+changes the array.
+
+| | When | What the page shows |
+|---|---|---|
+| M1 | A merge starts, once both halves are sorted | The range in `compare`, on line 1. In C that is line 10, `int left = low, ...` |
+| M2 | Two values are compared | Both in `pointer`, on line 13 when the left one is taken, and on line 15, `else`, when the right one is, though the comparison is always on line 13 |
+| M3 | A value is copied to `tmp` (lines 14, 16, 19 and 20) | The bar itself moves down to `low + k` in the second row, in `accent`, and leaves its place empty. Lines 19 and 20 give one step per value |
+| M4 | `tmp` is copied back (line 24) | No step: the bars go up, plain, as part of the next merge's first step. Only the last merge has a step of its own for it, on line 24 |
+| M5 | The array has fewer than two values | Nothing at all |
+| M6 | The recursion (lines 2, 5, 7 and 8) | No step |
+| Q1 | `partition` compares two values (lines 14, 15 and 19) | A step for the comparison, with the element in that scan's colour (`pointer`, `danger`, `compare`), and then a step for each move of a pointer |
+| Q2 | `quicksort` is called on fewer than two values | Both pointers turn `compare`, on line 4. With two or more values line 4 has no step |
+| Q3 | `quicksort` calls `partition` (line 5) | The pointers go to `lo` (`pointer`) and `hi` (`danger`) |
+| Q4 | `partition` starts (lines 11 and 12) | The pivot in `compare`, then the `i` pointer goes to `lo + 1` |
+| Q5 | The pointers meet (line 16) | The smaller part in `pointer` and the larger in `danger`. No step while they haven't met |
+| Q6 | A swap (lines 17 and 20) | The bars take their colours with them. Line 20 has a step even when the pivot stays where it is |
+| Q7 | `partition` returns (line 21) | Its range turns plain |
+| Q8 | `quicksort` calls itself (lines 6 and 7) | The bars outside the new range are faded with plain labels, and those inside aren't faded. The pointers go to the ends of the new range, which for an empty one can be -1 or one past the row. On line 7 every bar up to and including the pivot is also `accent`, with a plain label |
+| Q9 | The sort is done | A last step on line 4: everything plain and unfaded, and no pointers |
+| Q10 | The array has fewer than two values | Two steps on line 4, with no pointers, as they've never been shown |
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
@@ -2259,6 +2377,6 @@ written down, then drop the ones not worth keeping and delete the hand-written c
 | Step | Scope | Deliverable |
 |---|---|---|
 | **8a** | `//@structs array` + iterative sorts (`bubble`, `insertion`, `selection`) | Array annotations & `data`/`size` params in `instrumenter/` and `openSession`, `step.array` with per-element reads, general `arraySteps`, and `sorting.c` + `sortSteps` verified against all 41 Bubble, Insertion and Selection recordings ([details](#22-sortingc-for-bubble-insertion-and-selection-and-structs-array-step-8a)) |
-| **8b** | Recursive sorts (`merge` and `quick`) in `sorting.c` and `sortSteps` | Add `merge_sort` (`below` scratch row) and `quicksort` + `partition` (two-function code panel, `i`/`j` pointers, greyed ranges, comparison card) verified against all 26 Merge and Quick recordings |
+| **8b** | Recursive sorts (`merge` and `quick`) in `sorting.c` and `sortSteps` | Add `merge_sort` (`below` scratch row) and `quicksort` + `partition` (two-function code panel, `i`/`j` pointers, greyed ranges, comparison card) verified against all 24 Merge and Quick recordings ([details](#23-merge-and-quick-in-sortingc-and-structs-code-step-8b)) |
 | **8c** | The sorting page on `sorting.c` | `SortsStepAnimationProducer` and `GraphicalSortList` on compiled `sorting.c`, sorting motion recordings, side-by-side comparison video, and exact CRUMBS sorting counts |
 | **8d** | Drop the special cases that aren't kept, and delete hand-written sorting | Only `sorting.c` is left |
