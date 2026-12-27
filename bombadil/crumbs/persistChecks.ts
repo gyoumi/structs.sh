@@ -69,8 +69,8 @@ export type ExpectedPersistView =
       streakDays: number;
       syncedNote: boolean;
       saveFailed: boolean;
-      /** The comparisons the score card counts; null when not known. */
-      live: number | null;
+      /** The comparisons the score card may show; null while a run plays, as they move. */
+      live: readonly number[] | null;
     };
 
 /** Yesterday's completed crumb (2026-10-02) so today starts with a 1-day streak. */
@@ -210,6 +210,7 @@ export function persistStateDifference(
     disabled: frozen || QUICKSORT_FIXED.includes(i),
   }));
 
+  const isLiveRight = expected.live === null ? /^\d+$/.test(seen.liveScore) : expected.live.map(String).includes(seen.liveScore);
   const live = active ? [seen.liveScore] : [];
   const filled = [...expected.tries.map(chipOf), ...live];
   const wantChips = [...filled, ...Array.from({ length: Math.max(0, MAX_TRIES - filled.length) }, () => '–')];
@@ -233,7 +234,7 @@ export function persistStateDifference(
     ['try chips', seen.chips, wantChips],
     ['Tries left', seen.triesLeft, String(over ? 0 : MAX_TRIES - expected.tries.length)],
     ['Score', seen.scoreLabel, wantScore],
-    ['comparisons', seen.liveScore, expected.live === null ? seen.liveScore : String(expected.live)],
+    ['comparisons', seen.liveScore, isLiveRight ? seen.liveScore : expected.live?.join(' or ') ?? 'a number'],
     ['Goal reached badge', seen.badge, goalReached ? GOAL_BADGE : null],
     ['streak', seen.streak, streakLabelOf(expected.streakDays)],
     ['messages', seen.messages, wantMessages],

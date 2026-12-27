@@ -137,7 +137,7 @@ describe('persistStateDifference', () => {
       streakDays: 1,
       syncedNote: false,
       saveFailed: false,
-      live: 34,
+      live: [34],
     });
     assert.equal(persistStateDifference(expMidRun, afterMidRun, 390), null);
 
@@ -158,7 +158,7 @@ describe('persistStateDifference', () => {
     });
     assert.equal(
       persistStateDifference(
-        deepFreeze({ kind: 'crumb', status: 'ready', values: QUICKSORT_START, tries: [t30], streakDays: 0, syncedNote: true, saveFailed: false, live: 0 }),
+        deepFreeze({ kind: 'crumb', status: 'ready', values: QUICKSORT_START, tries: [t30], streakDays: 0, syncedNote: true, saveFailed: false, live: [0] }),
         syncedMid,
         1280,
       ),
@@ -181,7 +181,7 @@ describe('persistStateDifference', () => {
       streakDays: 0,
       syncedNote: false,
       saveFailed: true,
-      live: 30,
+      live: [30],
     });
     assert.equal(persistStateDifference(expQuota, quotaFail, 1280), null);
     assert.ok(persistStateDifference(expQuota, deepFreeze({ ...quotaFail, alerts: [] }), 1280) !== null, 'missing save-failure alert must fail');
@@ -206,11 +206,24 @@ describe('persistStateDifference', () => {
       streakDays: 2,
       syncedNote: false,
       saveFailed: false,
-      live: 36,
+      live: [36],
     });
     assert.equal(persistStateDifference(expEnded, deepFreeze({ ...ended, liveScore: '36' }), 1280), null);
     assert.match(persistStateDifference(expEnded, ended, 1280) ?? '', /comparisons/);
-    assert.equal(persistStateDifference(deepFreeze({ ...expEnded, live: null }), ended, 1280), null, 'not known (B66)');
+    // Another tab ended the game: 0 (B66) or the last try, and nothing else.
+    const synced = deepFreeze({ ...expEnded, live: [0, 36] });
+    for (const [liveScore, right] of [['0', true], ['36', true], ['34', false], ['999', false], ['', false], ['0 (not shown)', false]]) {
+      assert.equal(persistStateDifference(synced, deepFreeze({ ...ended, liveScore }), 1280) === null, right, `it shows ${show(liveScore)}`);
+    }
+
+    // While a run plays the count moves, but it is a number that is shown.
+    const running = deepFreeze({ ...expMidRun, status: 'running', live: null });
+    const playing = (liveScore) => baseCrumb({
+      slots: slotsOf(QUICKSORT_GOAL_ARR, true), chips: ['30', '34 ⭐', liveScore], triesLeft: '1', scoreLabel: 'Score 34',
+      badge: 'Goal reached ⭐', streak: '1 day 🔥', runDisabled: true, skipDisabled: false, liveScore,
+    });
+    assert.equal(persistStateDifference(running, playing('12'), 1280), null);
+    for (const liveScore of ['', '12 (not shown)']) assert.match(persistStateDifference(running, playing(liveScore), 1280) ?? '', /comparisons/);
 
     // Missing board or notice (seen === null) must fail rather than pass silently.
     assert.match(

@@ -27,8 +27,7 @@ function outputText(doc: Document, win: Window, el: Element | null): string | nu
 /** A slot's number as seen; when it is not shown, its text says so. */
 export function slotValue(doc: Document, win: Window, button: HTMLButtonElement): string {
   const number = button.querySelector(':scope > span');
-  const value = textOf(button);
-  return number !== null && isShown(number, doc.body, win) ? value : `${value} (not shown)`;
+  return number === null ? `${textOf(button)} (not shown)` : seenText(doc, win, number);
 }
 
 function seenSlot(doc: Document, win: Window, button: HTMLButtonElement): SeenRunSlot {

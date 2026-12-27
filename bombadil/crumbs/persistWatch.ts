@@ -24,15 +24,15 @@ type Run = Board & {
   storageFailing: boolean;
 };
 
-/** live: the comparisons of the run on the stages, which the score card counts; null when not known. */
+/** live: the comparisons the score card may show, of the run on the stages. */
 export type PersistWatch =
   | { status: 'away' }
   | { status: 'loading'; arrival: string; moves: number }
   | { status: 'notice'; arrival: string; notice: 'unavailable' | 'unreachable'; moves: number }
-  | (Board & { status: 'ready'; syncedNote: boolean; storageFailing: boolean; live: number })
+  | (Board & { status: 'ready'; syncedNote: boolean; storageFailing: boolean; live: readonly number[] })
   | (Run & { status: 'running'; localRun: boolean; skipped: boolean })
   | (Run & { status: 'scoring' })
-  | (Board & { status: 'over'; live: number | null });
+  | (Board & { status: 'over'; live: readonly number[] });
 
 export type PersistWatchEvent =
   | { type: 'left' }
@@ -77,7 +77,7 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
       const savedTries = event.restoredSaved.slice(0, MAX_TRIES);
       const last = capped.at(-1);
       // The last try's run comes back with the page.
-      const live = last?.kind === 'solved' ? last.score : 0;
+      const live = [last?.kind === 'solved' ? last.score : 0];
       if (capped.length >= MAX_TRIES) {
         return {
           status: 'over',
@@ -114,7 +114,7 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
       }
       const next = [...watch.values];
       [next[event.a], next[event.b]] = [next[event.b], next[event.a]];
-      return { ...watch, values: next, live: 0, moves: watch.moves + 1 };
+      return { ...watch, values: next, live: [0], moves: watch.moves + 1 };
     }
     case 'setStorageFailing':
       return watch.status === 'ready' ? { ...watch, storageFailing: event.failing } : watch;
@@ -199,7 +199,7 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
           savedTries: watch.savedTries,
           streakDays: !saveFailed ? watch.streakDays + 1 : watch.streakDays,
           saveFailed,
-          live: watch.pendingTry.score,
+          live: [watch.pendingTry.score],
           moves: watch.moves + 1,
           runs: watch.runs,
         };
@@ -213,7 +213,7 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
         streakDays: watch.streakDays,
         syncedNote: false,
         saveFailed,
-        live: watch.pendingTry.score,
+        live: [watch.pendingTry.score],
         storageFailing: watch.storageFailing,
         moves: watch.moves + 1,
         runs: watch.runs,
@@ -232,8 +232,8 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
           savedTries,
           streakDays: watch.streakDays + 1,
           saveFailed: false,
-          // It shows 0 after another tab's last try, and that try's score after a reload (B66).
-          live: null,
+          // It shows 0, not the last try's score (B66).
+          live: [0, savedTries[MAX_TRIES - 1].score],
           moves: watch.moves + 1,
           runs: watch.runs,
         };
