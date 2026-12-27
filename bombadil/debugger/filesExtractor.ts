@@ -9,7 +9,7 @@ import { extract, type Action, type State } from '@antithesishq/bombadil/browser
 import { readDebugger } from './debuggerExtractor.ts';
 import { parseSessionCommands } from './debuggerChecks.ts';
 import { aceEditorOf, clickLabel, customActionOf, editorTextOf, textHash } from './editorExtractor.ts';
-import { dialogProblem, readTree, saveWarningProblem, storedProblem, type ShownDialog, type StorageWatch } from './filesChecks.ts';
+import { dialogProblem, editorAccessProblem, readTree, saveWarningProblem, storedProblem, type ShownDialog, type StorageWatch } from './filesChecks.ts';
 import {
   clickEvents,
   FILLER_KEY,
@@ -104,11 +104,11 @@ function eventsOf(action: Action | null, doc: Document, before: Areas | null): F
 function wordOf(before: Loaded, after: Loaded, event: FilesEvent): string | null {
   if (event.type === 'edited') return after === before ? null : 'edited';
   if (event.type !== 'confirmed' || after === before) return null;
-  const { dialog, selection } = before;
+  const { dialog } = before;
   if (dialog.status === 'create') return after.tree === before.tree ? (createOutcome(before) === 'exists' ? 'refused' : 'createdNowhere') : `created ${dialog.what}`;
   if (after.tree === before.tree) return 'deleteDidNothing';
-  if (selection.status !== 'folder') return 'deletedFile';
-  const gone = nodeAt(before.tree, selection.folder);
+  if (dialog.status !== 'delete' || dialog.what === 'file') return 'deletedFile';
+  const gone = nodeAt(before.tree, dialog.path);
   return gone?.kind === 'folder' && gone.children.length > 0 ? 'deletedFolderWithItems' : 'deletedFolder';
 }
 
@@ -170,8 +170,11 @@ function follow(state: State, stored: FolderNode | null): string[] {
 
 function editorProblem(doc: Document): string | null {
   if (watch.status !== 'loaded') return null;
-  if (!aceEditorOf(doc)) return readDebugger(doc).kind === 'present' ? 'editor: expected on the page, missing' : null;
+  const editor = aceEditorOf(doc);
+  if (!editor) return readDebugger(doc).kind === 'present' ? 'editor: expected on the page, missing' : null;
   const { selection } = watch;
+  const access = editorAccessProblem(selection, editor.getReadOnly());
+  if (access) return access;
   const expected = openText(watch) ?? EMPTY_TEXT;
   const shown = textHash(editorTextOf(doc));
   const what = selection.status === 'file' ? `open file ${selection.file}` : `no file open (${selection.status})`;

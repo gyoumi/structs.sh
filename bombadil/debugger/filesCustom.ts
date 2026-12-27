@@ -13,6 +13,11 @@ export const seedFiles = registerCustomAction(FILES_ACTIONS.seed, async (_doc: D
   win.location.reload();
 });
 
+/** Use Ace's input path when no file is open. Direct insert bypasses read-only mode. */
+export const typeWithoutFile = registerCustomAction('typeWithoutFile', async (doc: Document) => {
+  aceEditorOf(doc)?.onTextInput('int x;');
+});
+
 /** Replaces the open file's whole text with a program, as a user pasting it over a selection. */
 export const writeProgram = registerCustomAction(FILES_ACTIONS.writeProgram, async (doc: Document, _win: Window, name: string) => {
   const editor = aceEditorOf(doc);

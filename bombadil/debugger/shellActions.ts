@@ -32,7 +32,7 @@ import { filesCell, FOLDER_NAMES } from './filesExtractor.ts';
 import { literal } from './filesNames.ts';
 import { VALID_TEXTS } from './filesPrograms.ts';
 import { isAtOrBelow } from './filesTree.ts';
-import { createFolder, EMPTY_TEXT, nodeAt, openText, visibleRows, type FilesWatch, type Path } from './filesWatch.ts';
+import { createFolder, EMPTY_TEXT, folderSelected, nodeAt, openText, visibleRows, type FilesWatch, type Path } from './filesWatch.ts';
 import { isGated, shellCommands, type CommandKind } from './shellCommands.ts';
 import { isAlive } from './shellRun.ts';
 import type { ShellWatch } from './shellWatch.ts';
@@ -144,8 +144,7 @@ function paneActions(watch: Loaded, shell: Prompt): [number, ActionGenerator<Act
   const here = target === shell.cwd;
   const open = openFile(watch);
   const text = openText(watch);
-  // Delete removes a folder only with no file open since load or delete: open few until then.
-  const folderMode = selection.status === 'folder';
+  const folderMode = folderSelected(selection);
   const name = open?.slice(open.lastIndexOf('/') + 1) ?? '';
   // B21: a file named `.` or `..` never compiles.
   const compiles = text !== null && VALID_TEXTS.includes(text) && !FOLDER_NAMES.includes(name) && !isCompilerLoading();
@@ -159,7 +158,7 @@ function paneActions(watch: Loaded, shell: Prompt): [number, ActionGenerator<Act
     [here ? 8 : 2, clicks((t) => t.createFile)],
     [here ? 3 : 1, clicks((t) => t.createFolder)],
     // Deleting the console's own folder leaves it in a dead one.
-    [selection.status === 'folder' && selection.folder !== 'root' && isAtOrBelow(shell.cwd, selection.folder) ? 40 : 1, clicks((t) => t.delete)],
+    [folderMode && selection.folder !== 'root' && isAtOrBelow(shell.cwd, selection.folder) ? 40 : 1, clicks((t) => t.delete)],
     [open === null ? 0 : text === EMPTY_TEXT ? 10 : shell.cwd === 'root' ? 1 : 4, programs(watch)],
     // A session started away from root shows that folder's prompt in its gcc line.
     [compiles ? (shell.cwd === 'root' ? 3 : 12) : 0, compile],
@@ -175,7 +174,7 @@ function promptActions(watch: Loaded, shell: Prompt): ActionGenerator<ActionTemp
   const commands = commandsOf(watch, shell);
   const { selection } = watch;
   // Into the folder selected in the pane, which Delete then removes under the console.
-  const intoSelected = selection.status === 'folder' ? [...commands.cd, ...commands.cdDeep].filter((line) => `${shell.cwd}/${line.slice('cd '.length)}` === selection.folder) : [];
+  const intoSelected = folderSelected(selection) ? [...commands.cd, ...commands.cdDeep].filter((line) => `${shell.cwd}/${line.slice('cd '.length)}` === selection.folder) : [];
   const inDeadFolder = !isAlive(watch.tree, shell.cwd);
   return weighted([
     [consoleTargets.current.focused ? 60 : 40, commandActions(watch, shell)],

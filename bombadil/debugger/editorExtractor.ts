@@ -44,6 +44,8 @@ const ONBOARDING_LABEL = 'Start Onboardings';
 
 export type AceEditor = {
   getValue(): string;
+  getReadOnly(): boolean;
+  onTextInput(text: string): void;
   undo(): void;
   insert(text: string): void;
   selectAll(): void;

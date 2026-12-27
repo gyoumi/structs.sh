@@ -13,15 +13,15 @@ export type FileNode = { kind: 'file'; name: string; text: string };
 export type FolderNode = { kind: 'folder'; name: string; children: readonly TreeNode[] };
 export type TreeNode = FileNode | FolderNode;
 
-/** `folder`: where Create goes; `folder` alone: no file open. Starts at `root` and resets there on delete. */
+/** Create uses folder. Selecting a folder changes the Delete target but keeps the editor open. */
 export type Selection =
   | { status: 'folder'; folder: Path }
-  | { status: 'file'; file: Path; folder: Path };
+  | { status: 'file'; file: Path; folder: Path; target: 'file' | 'folder' };
 
 export type Dialog =
   | { status: 'closed' }
   | { status: 'create'; what: 'file' | 'folder'; name: string }
-  | { status: 'delete' };
+  | { status: 'delete'; what: 'file' | 'folder'; path: Path };
 
 export type FilesWatch =
   | { status: 'unloaded' }
@@ -67,25 +67,26 @@ export function createFolder(selection: Selection): Path {
   return selection.folder;
 }
 
-export type CreateOutcome = 'creates' | 'exists' | 'blank' | 'nowhere';
+export type CreateOutcome = 'creates' | 'exists' | 'blank' | 'invalid' | 'nowhere';
 
 /** What the create dialog's Create button would do, or null when no create dialog is open. */
 export function createOutcome(state: FilesWatch): CreateOutcome | null {
   if (state.status !== 'loaded' || state.dialog.status !== 'create') return null;
   const { name } = state.dialog;
   if (name.trim() === '') return 'blank';
+  if (name === '__proto__' || name.includes('/')) return 'invalid';
   const folder = nodeAt(state.tree, createFolder(state.selection));
   if (folder?.kind !== 'folder') return 'nowhere';
   return folder.children.some((c) => c.name === name) ? 'exists' : 'creates';
 }
 
-/** Selecting a folder by expanding it: a file stays open. */
+/** Both expanding and collapsing select the folder. */
 function selectFolder(selection: Selection, folder: Path): Selection {
   switch (selection.status) {
     case 'folder':
       return { status: 'folder', folder };
     case 'file':
-      return { ...selection, folder };
+      return { ...selection, folder, target: 'folder' };
     default:
       return assertNever(selection);
   }
@@ -93,23 +94,23 @@ function selectFolder(selection: Selection, folder: Path): Selection {
 
 function onFolderClicked(state: Loaded, path: Path): Loaded {
   if (nodeAt(state.tree, path)?.kind !== 'folder') return state;
-  if (state.expanded.includes(path)) {
-    return { ...state, expanded: state.expanded.filter((p) => !isAtOrBelow(p, path)) };
-  }
-  return { ...state, expanded: [...state.expanded, path], selection: selectFolder(state.selection, path) };
+  const expanded = state.expanded.includes(path)
+    ? state.expanded.filter((p) => !isAtOrBelow(p, path))
+    : [...state.expanded, path];
+  return { ...state, expanded, selection: selectFolder(state.selection, path) };
 }
 
 function onFileClicked(state: Loaded, path: Path): Loaded {
   const folder = parentOf(path);
   if (folder === null || nodeAt(state.tree, path)?.kind !== 'file') return state;
   const { selection } = state;
-  if (selection.status === 'file' && selection.file === path && selection.folder === folder) return state;
-  return { ...state, selection: { status: 'file', file: path, folder } };
+  if (selection.status === 'file' && selection.target === 'file' && selection.file === path) return state;
+  return { ...state, selection: { status: 'file', file: path, folder, target: 'file' } };
 }
 
 function onCreate(state: Loaded, dialog: Extract<Dialog, { status: 'create' }>): Loaded {
   const outcome = createOutcome(state);
-  if (outcome === 'blank') return state;
+  if (outcome === 'blank' || outcome === 'invalid') return state;
   if (outcome !== 'creates') return { ...state, dialog: CLOSED };
   const folderPath = createFolder(state.selection);
   const node: TreeNode =
@@ -118,23 +119,27 @@ function onCreate(state: Loaded, dialog: Extract<Dialog, { status: 'create' }>):
   return { ...state, tree, dialog: CLOSED };
 }
 
-function onDelete(state: Loaded): Loaded {
+export function folderSelected(selection: Selection): boolean {
+  return selection.status === 'folder' || selection.target === 'folder';
+}
+
+function deleteDialog(selection: Selection): Extract<Dialog, { status: 'delete' }> {
+  return selection.status === 'file' && selection.target === 'file'
+    ? { status: 'delete', what: 'file', path: selection.file }
+    : { status: 'delete', what: 'folder', path: selection.folder };
+}
+
+function onDelete(state: Loaded, { path, what }: Extract<Dialog, { status: 'delete' }>): Loaded {
+  if (path === 'root') return { ...state, dialog: CLOSED };
   const { selection } = state;
-  switch (selection.status) {
-    case 'file':
-      return { ...state, tree: withoutNode(state.tree, selection.file), selection: ROOT_SELECTED, dialog: CLOSED };
-    case 'folder':
-      if (parentOf(selection.folder) === null) return { ...state, selection: ROOT_SELECTED, dialog: CLOSED };
-      return {
-        ...state,
-        tree: withoutNode(state.tree, selection.folder),
-        expanded: state.expanded.filter((p) => !isAtOrBelow(p, selection.folder)),
-        selection: ROOT_SELECTED,
-        dialog: CLOSED,
-      };
-    default:
-      return assertNever(selection);
-  }
+  const keepOpen = what === 'folder' && selection.status === 'file' && !isAtOrBelow(selection.file, path);
+  return {
+    ...state,
+    tree: withoutNode(state.tree, path),
+    expanded: what === 'folder' ? state.expanded.filter((p) => !isAtOrBelow(p, path)) : state.expanded,
+    selection: keepOpen ? selectFolder(selection, 'root') : ROOT_SELECTED,
+    dialog: CLOSED,
+  };
 }
 
 function onConfirmed(state: Loaded): Loaded {
@@ -145,7 +150,7 @@ function onConfirmed(state: Loaded): Loaded {
     case 'create':
       return onCreate(state, dialog);
     case 'delete':
-      return onDelete(state);
+      return onDelete(state, dialog);
     default:
       return assertNever(dialog);
   }
@@ -193,7 +198,7 @@ function onLoaded(state: Loaded, event: Exclude<FilesEvent, { type: 'loaded' }>)
     case 'createClicked':
       return { ...state, dialog: { status: 'create', what: event.what, name: '' } };
     case 'deleteClicked':
-      return { ...state, dialog: { status: 'delete' } };
+      return { ...state, dialog: deleteDialog(state.selection) };
     case 'typedName':
       return withName(state, (name) => name + event.text);
     case 'erasedName':

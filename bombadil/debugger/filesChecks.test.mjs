@@ -7,7 +7,8 @@
 // (file) or children (folder).
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { dialogProblem, readTree, rowsDifference, saveWarningProblem, storedProblem, treeDifference } from './filesChecks.ts';
+import { INITIAL_LOCAL_STORAGE_FS } from '../../client/src/visualiser-debugger/Component/FileTree/FS/IFileSystem.ts';
+import { dialogProblem, editorAccessProblem, readTree, rowsDifference, saveWarningProblem, storedProblem, treeDifference } from './filesChecks.ts';
 
 const show = (value) => (value === undefined ? 'undefined' : JSON.stringify(value));
 const deepFreeze = (value) => {
@@ -66,6 +67,12 @@ const withHello = (node, key = 'hello.c') => {
 const HELLO = sFile('root/work', 'hello.c', 'int main(void) {}');
 
 describe('readTree: values that read', () => {
+  it('B19: the bundled examples have consistent paths and parent paths', () => {
+    const stored = JSON.parse(JSON.stringify(INITIAL_LOCAL_STORAGE_FS));
+    const result = readTree(stored, hash);
+    assert.ok('tree' in result, `the initial fileSystem must pass readTree on first load, got ${result.problem}`);
+    assert.ok(result.tree.children.length > 0, 'the bundled tree should include examples under root');
+  });
   it('reads the stored tree in key order, each file\'s text being hash(data)', () => {
     expectResult('readTree', readTree, [STORED, hash], { tree: MODEL }, 'the measured format');
     expectResult('readTree', readTree, [sRoot(), hash], { tree: root() }, 'an empty root');
@@ -199,11 +206,11 @@ describe('rowsDifference', () => {
 describe('dialogProblem', () => {
   const none = { status: 'none' };
   const shownCreate = (what, name, confirmDisabled = name.trim() === '') => ({ status: 'create', what, name, confirmDisabled });
-  const shownDelete = { status: 'delete' };
+  const shownDelete = { status: 'delete', title: 'Are you sure you want to delete file "hello.c"?' };
   const unknown = { status: 'unknown', title: 'Something else' };
   const closed = { status: 'closed' };
   const create = (what, name) => ({ status: 'create', what, name });
-  const deleting = { status: 'delete' };
+  const deleting = { status: 'delete', what: 'file', path: 'root/work/hello.c' };
   const fine = (expected, shown, why) => expectResult('dialogProblem', dialogProblem, [expected, shown], null, why);
   const wrong = (expected, shown, parts, why) => expectProblem('dialogProblem', dialogProblem, [expected, shown], parts, why);
   it('is null when the dialog shown is the one the model has open', () => {
@@ -213,6 +220,19 @@ describe('dialogProblem', () => {
     fine(create('file', ' my file.c '), shownCreate('file', ' my file.c ', false), 'spaces kept, Create enabled');
     fine(create('folder', '<b>x'), shownCreate('folder', '<b>x', false), 'markup typed as text');
     fine(deleting, shownDelete, 'the delete dialog');
+  });
+  it('requires the exact title for the captured delete target', () => {
+    const work = { status: 'delete', what: 'folder', path: 'root/work' };
+    const top = { status: 'delete', what: 'folder', path: 'root' };
+    const shownWork = { status: 'delete', title: 'Are you sure you want to delete folder "work"?' };
+    const shownRoot = { status: 'delete', title: 'Nothing selected to delete' };
+    fine(work, shownWork, 'a folder is named by its last path segment');
+    fine(top, shownRoot, 'root cannot be deleted');
+    fine({ ...work, path: 'root/root' }, { status: 'delete', title: 'Are you sure you want to delete folder "root"?' }, 'a child called root can be deleted');
+    wrong(work, shownDelete, ['work', 'hello.c'], 'the dialog names the open file instead of the selected folder');
+    wrong(top, shownWork, ['Nothing selected to delete', 'work'], 'root has a distinct title');
+    wrong(deleting, { ...shownDelete, title: shownDelete.title.replace('file', 'folder') }, ['file', 'folder'], 'wrong kind, same name');
+    wrong(deleting, { ...shownDelete, title: shownDelete.title.slice(0, -1) }, ['hello.c'], 'missing final punctuation');
   });
   it('names what is wrong otherwise', () => {
     for (const shown of [shownCreate('file', ''), shownDelete, unknown]) wrong(closed, shown, [], `no dialog expected, ${shown.status} shown`);
@@ -228,6 +248,21 @@ describe('dialogProblem', () => {
     wrong(deleting, shownCreate('file', ''), ['delete', 'create'], 'a create dialog instead');
     wrong(deleting, unknown, ['Something else'], 'an unknown dialog');
   });
+});
+
+describe('editorAccessProblem', () => {
+  for (const selection of [
+    { status: 'folder', folder: 'root' },
+    { status: 'folder', folder: 'root/work' },
+    { status: 'file', file: 'root/work/hello.c', folder: 'root/work', target: 'file' },
+    { status: 'file', file: 'root/work/hello.c', folder: 'root/lists', target: 'folder' },
+  ]) {
+    it(`B18: editor is writable exactly when a file is open for ${show(selection)}`, () => {
+      const readOnly = selection.status === 'folder';
+      expectResult('editorAccessProblem', editorAccessProblem, [selection, readOnly], null, 'editor access follows the open file');
+      expectProblem('editorAccessProblem', editorAccessProblem, [selection, !readOnly], ['editable', 'read-only'], 'editor access disagrees with the open file');
+    });
+  }
 });
 
 describe('storedProblem', () => {

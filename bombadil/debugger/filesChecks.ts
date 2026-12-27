@@ -3,7 +3,7 @@
 // model and the stored tree, the rows shown or the dialog shown. Pure, so it
 // is unit tested in Node. Every message names the path, the expected and the
 // actual value.
-import type { Dialog, FileNode, FolderNode, Path, Row, TreeNode } from './filesWatch.ts';
+import type { Dialog, FileNode, FolderNode, Path, Row, Selection, TreeNode } from './filesWatch.ts';
 
 /** Longest value quoted in a message, so a whole file's data does not flood the trace. */
 const MAX_SHOWN = 120;
@@ -43,7 +43,7 @@ function readNode(raw: unknown, key: string, parent: Path | null, hash: (data: s
 }
 
 function readFolder(raw: Record<string, unknown>, name: string, path: Path, hash: (data: string) => string): Read<FolderNode> {
-  // B18: text typed with no file open lands in the root folder's `data`.
+  // B18: typing with no file open must never add data to a folder.
   if (Object.hasOwn(raw, 'data')) return { problem: `${path}: expected a folder without data, got data ${show(raw.data)}` };
   if (!isRecord(raw.children)) return { problem: `${path}: expected a children object, got ${show(raw.children)}` };
   const children: TreeNode[] = [];
@@ -121,10 +121,16 @@ export function rowsDifference(expected: readonly Row[], shown: readonly ShownRo
   return null;
 }
 
+/** Only an open file can be edited, even if a folder is selected for Delete. */
+export function editorAccessProblem(selection: Selection, readOnly: boolean): string | null {
+  if (selection.status === 'file') return readOnly ? `editor: expected ${selection.file} to be editable, got read-only` : null;
+  return readOnly ? null : 'editor: expected read-only with no file open, got editable';
+}
+
 export type ShownDialog =
   | { status: 'none' }
   | { status: 'create'; what: 'file' | 'folder'; name: string; confirmDisabled: boolean }
-  | { status: 'delete' }
+  | { status: 'delete'; title: string }
   | { status: 'unknown'; title: string };
 
 function describeDialog(dialog: ShownDialog): string {
@@ -134,7 +140,7 @@ function describeDialog(dialog: ShownDialog): string {
     case 'create':
       return `the create ${dialog.what} dialog with name ${show(dialog.name)} and Create ${dialog.confirmDisabled ? 'disabled' : 'enabled'}`;
     case 'delete':
-      return 'the delete dialog';
+      return `the delete dialog titled ${show(dialog.title)}`;
     case 'unknown':
       return `a dialog titled ${show(dialog.title)}`;
     default:
@@ -147,8 +153,11 @@ export function dialogProblem(expected: Dialog, shown: ShownDialog): string | nu
   switch (expected.status) {
     case 'closed':
       return shown.status === 'none' ? null : `expected no dialog, got ${describeDialog(shown)}`;
-    case 'delete':
-      return shown.status === 'delete' ? null : `expected the delete dialog, got ${describeDialog(shown)}`;
+    case 'delete': {
+      const name = expected.path.slice(expected.path.lastIndexOf('/') + 1);
+      const title = expected.path === 'root' ? 'Nothing selected to delete' : `Are you sure you want to delete ${expected.what} "${name}"?`;
+      return shown.status === 'delete' && shown.title === title ? null : `expected ${show(title)}, got ${describeDialog(shown)}`;
+    }
     case 'create': {
       const blank = expected.name.trim() === '';
       const right =
