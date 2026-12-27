@@ -2137,32 +2137,8 @@ An operation that puts a new buffer in place in two statements, `free(array->dat
   from `run.steps` (`line`, `variables`, `array.values`, `array.reads`). `append` uses `arraySteps`,
   and an operation `sorting.c` doesn't have is an error.
 
-#### Special cases on the sorting page (iterative sorts, for step 8d)
-
-To match all 41 iterative recordings before deciding what to keep in step 8d:
-
-1. **Bubble — two-part compare on line 5**: highlights `[j, j+1]` in `accent`; when no swap follows
-   or `j` is the last pair of the pass (`j === arr_size - i - 2`), emits a second step on line 5
-   unhighlighting `j` (if no swap) and/or `j+1` (if last pair).
-2. **Bubble — two-part swap on line 6**: swaps `[j, j+1]` keeping each bar's tone, then emits a
-   second step on line 6 turning the left bar (and right bar if last pair) back to `plain`.
-3. **Bubble — trailing line 11 (`break;`) step**: whenever `arr_size > 0` (including 1-element
-   arrays or runs that finish without hitting `break`), ends with one plain step on line 11.
-4. **Insertion — initial sorted prefix on line 3**: whenever `arr_size > 0`, starts on line 3 with
-   slot 0 in `accent` (even for 1-element arrays where the loop doesn't run).
-5. **Insertion — line 5 + duplicate line 6 compare**: marks `a[j-1]` in `compare` on line 5 when
-   entering the inner loop (skipping the exiting `j--` visit to line 5), then emits a second
-   identical-colour step on line 6 (`if (val >= a[j-1])`), turns `a[j-1]` back to `accent` on line 7
-   (`break;`), swaps keeping the moved-left bar `compare` and turning the moved-right bar `accent`
-   on line 8, turns `a[j]` to `accent` on line 3 after each outer pass, and ends all-`plain` on
-   line 11 (`}`).
-6. **Selection — round colours and delayed unhighlight**: line 3 marks `i` in `pointer`; line 5
-   unhighlights any previous non-min `compare` bar and marks `j` in `compare`; line 6 moves
-   `pointer` to `j` (old min becomes `plain`); line 8 clears any lingering `compare` bar and (when
-   `i !== min_index`) marks both `i` and `min_index` in `pointer` and swaps them; line 2 turns `i`
-   to `accent` and (if swapped) `min_index` to `plain`.
-7. **Selection — line 10 (`}`) finish**: on an empty array emits 1 step on line 10 (`[]`); on a
-   non-empty array emits 2 steps on line 10 (all bars `accent`, then all bars `plain`).
+Step 8a gave every special case the hand-written page had. [Section 25](#25-what-each-sort-shows-step-8d)
+has the ones that are left.
 
 ### 23. Merge and Quick in `sorting.c`, and `//@structs code` (step 8b)
 
@@ -2261,29 +2237,8 @@ order, top row first. A bar keeps its `id` wherever it goes.
 - A variable that a stop should have and doesn't is a bug, so reading one throws and names it. It
   used to give -1, which is a real value of quick sort's `j`.
 
-#### Special cases on the sorting page (Merge and Quick, for step 8d)
-
-`M` is merge sort and `Q` quick sort. The general rules would show a step for each line that reads or
-changes the array.
-
-| | When | What the page shows |
-|---|---|---|
-| M1 | A merge starts, once both halves are sorted | The range in `compare`, on line 1. In C that is line 10, `int left = low, ...` |
-| M2 | Two values are compared | Both in `pointer`, on line 13 when the left one is taken, and on line 15, `else`, when the right one is, though the comparison is always on line 13 |
-| M3 | A value is copied to `tmp` (lines 14, 16, 19 and 20) | The bar itself moves down to `low + k` in the second row, in `accent`, and leaves its place empty. Lines 19 and 20 give one step per value |
-| M4 | `tmp` is copied back (line 24) | No step: the bars go up, plain, as part of the next merge's first step. Only the last merge has a step of its own for it, on line 24 |
-| M5 | The array has fewer than two values | Nothing at all |
-| M6 | The recursion (lines 2, 5, 7 and 8) | No step |
-| Q1 | `partition` compares two values (lines 14, 15 and 19) | A step for the comparison, with the element in that scan's colour (`pointer`, `danger`, `compare`), and then a step for each move of a pointer |
-| Q2 | `quicksort` is called on fewer than two values | Both pointers turn `compare`, on line 4. With two or more values line 4 has no step |
-| Q3 | `quicksort` calls `partition` (line 5) | The pointers go to `lo` (`pointer`) and `hi` (`danger`) |
-| Q4 | `partition` starts (lines 11 and 12) | The pivot in `compare`, then the `i` pointer goes to `lo + 1` |
-| Q5 | The pointers meet (line 16) | The smaller part in `pointer` and the larger in `danger`. No step while they haven't met |
-| Q6 | A swap (lines 17 and 20) | The bars take their colours with them. Line 20 has a step even when the pivot stays where it is |
-| Q7 | `partition` returns (line 21) | Its range turns plain |
-| Q8 | `quicksort` calls itself (lines 6 and 7) | The bars outside the new range are faded with plain labels, and those inside aren't faded. The pointers go to the ends of the new range, which for an empty one can be -1 or one past the row. On line 7 every bar up to and including the pivot is also `accent`, with a plain label |
-| Q9 | The sort is done | A last step on line 4: everything plain and unfaded, and no pointers |
-| Q10 | The array has fewer than two values | Two steps on line 4, with no pointers, as they've never been shown |
+Step 8b gave every special case the hand-written page had for these two as well.
+[Section 25](#25-what-each-sort-shows-step-8d) has the ones that are left.
 
 ### 24. The sorting page on `sorting.c` (step 8c)
 
@@ -2302,7 +2257,7 @@ A `SortStep` said what the page shows once a step has settled. Playing it takes 
 
 ```ts
   /** How long the step takes, and how its colours change. */
-  pace: 'beat' | 'easedBeat' | 'pointers' | 'comparison' | 'instant';
+  pace: 'beat' | 'pointers' | 'comparison';
   /** Whether stepping stops after the step. If not, the next one follows on by itself. */
   pauses: boolean;
   /** What the sort has counted by the end of the step. */
@@ -2312,29 +2267,19 @@ A `SortStep` said what the page shows once a step has settled. Playing it takes 
 | `pace` | Colours | The step lasts | Steps |
 |---|---|---|---|
 | `beat` | At once | 400 ms, whether or not anything moves | Every step that isn't in a row below |
-| `easedBeat` | Over 10 ms | 400 ms | The first step of bubble sort's line 5 |
-| `pointers` | No change | 300 ms, whether or not a pointer moves | Quick sort's lines 4 (fewer than two values), 5, 6, 12, its pointer moves on 14, 15 and 19, and the pointers going at the end |
+| `pointers` | No change | 300 ms, whether or not a pointer moves | Quick sort's lines 5, 6 and 12, and its pointer moves on 14, 15 and 19 |
 | `comparison` | Over 150 ms | 150 ms | Quick sort's comparisons on 14, 15 and 19 |
-| `instant` | At once | No time | The second step of bubble sort's lines 5 and 6, and its last step, on line 11 |
 
 A step lasts as long as its pace says whatever changes in it, such as a comparison of a bar that
-already has the colour. With no values, selection sort's one step and quick sort's last are
-`instant`. These are today's times. Bars slide in 400 ms, and pointers move, and bars fade, in 300 ms,
-in whichever step they do.
+already has the colour. Bars slide in 400 ms, and pointers move, and bars fade, in 300 ms, in
+whichever step they do.
 
-**Steps that don't pause.** `sortSteps` used to leave out what the page plays between two stops. It
-now gives those steps too, with `pauses: false`:
+**Steps that don't pause.** When merge sort copies `tmp` back on line 24, each bar goes back up from
+the second row in a step of its own, left to right, with `pauses: false`. The bars are up before the
+next merge's first step. The end of a run is always a stop, whether its last step pauses or not.
 
-| Sort | Steps |
-|---|---|
-| Bubble | Its last step, on line 11 |
-| Merge | Each bar going back up from the second row, one step each, left to right, on line 24. This replaces the old last step, and the bars are up before the next merge's first step |
-| Quick | At the end, on line 4: the pointers go (`pointers`), then every bar turns `accent` with a plain label and none is faded (`beat`). The last step, everything plain, pauses. With no values there is no last step |
-
-The end of a run is always a stop. So the steps that pause, and the last one whether it does or not,
-are the steps in the recordings of sections 22 and 23.
-
-**Counts.** `counts` has what the hand-written sort counted, by the end of the step, that step included:
+**Counts.** `counts` has what the sort has counted by the end of the step, that step included. Structs
+CRUMBS shows them:
 
 | Sort | `counts` |
 |---|---|
@@ -2387,12 +2332,105 @@ order. At 60 sorted values quick sort was ready in 6 s, where it took 19 s.
 
 #### What moves and what's recorded
 
-- The hand-written sorts moved to `client/src/test/handWrittenSorts/`, where only tests use them.
-  `HandWrittenSortList` is the page as it was. Step 8d deletes them.
+- The hand-written sorts moved to `client/src/test/handWrittenSorts/`, where only tests used them, and
+  step 8d deleted them.
 - 72 motion recordings of the hand-written page were made before anything changed, in
   `e2e/fixtures/visualiser-motion/sorting-algorithms/`: every sort in `visualiser-cases.ts`, two
   sessions of several sorts in both themes, and three runs on a phone. Adding and removing values play
   no run, so there is no slider to read them with.
+
+### 25. What each sort shows (step 8d)
+
+`sortSteps` matched the hand-written page first (steps 8a to 8c). This step drops the special cases that
+came from how that page was written, and deletes the hand-written sorts. Only `sorting.c` is left.
+
+These are all the steps there are. A step is on the line that did what it shows, and a colour stays until
+a later step changes it. Lines are those of the operation's `code`.
+
+**Every sort** ends at rest, with every bar plain, in the first row and not faded, and no pointers or trace:
+
+- If the last of the steps below isn't at rest, one more step is. It is on the line where the run stopped
+  if that is a `break;` or a `return`, and otherwise on the same line as the step before it.
+- A run with none of the steps below, which is any sort of fewer than two values, has that one step,
+  on the last line that ran: 2 for bubble and selection sort, 3 for insertion and merge sort, and 4 for
+  quick sort.
+
+**Bubble sort**
+
+| Line | What the page shows |
+|---|---|
+| 5 | The two values compared in `accent`, and every other bar plain |
+| 6 | The two swap, and keep their colour |
+
+It ends on line 11, `break;`, after a pass with no swaps. If the passes run out first, it ends on the
+line of the last comparison or swap.
+
+**Insertion sort.** The part that is sorted is in `accent`, and grows.
+
+| Line | What the page shows |
+|---|---|
+| 3 | First, bar 0 turns `accent`: one value is sorted. After each pass, the value just placed does |
+| 4 | The value to place, in `compare` |
+| 6 | The value it is compared with, `a[j-1]`, in `compare` |
+| 7 | That one goes back to `accent`: the value stays where it is |
+| 8 | The two swap. The value being placed stays `compare`, and the one it passed turns `accent` |
+
+**Selection sort.** The part that is sorted is in `accent`, and grows.
+
+| Line | What the page shows |
+|---|---|
+| 3 | The smallest value so far, at first `a[i]`, in `pointer` |
+| 5 | The value compared with it, in `compare`. The one before it turns plain, unless it became the smallest |
+| 6 | A new smallest value in `pointer`. The old one turns plain |
+| 8 | The two values that swap, both in `pointer`, and no bar in `compare`. No step if the smallest is already in place |
+| 2 | After each round, the value now in place turns `accent`, and every bar after it is plain |
+
+**Merge sort**
+
+| Line | What the page shows |
+|---|---|
+| 10 | The range about to be merged, `low` to `high`, in `compare` |
+| 13 | The two values compared, in `pointer` |
+| 14, 16, 19, 20 | The value copied to `tmp`: its bar moves down to `low + k` in the second row, in `accent`, and leaves its place empty. Lines 19 and 20 give one step per value |
+| 24 | Each bar goes back up, plain, in steps that don't pause |
+
+`merge_sort` calling itself is not a step.
+
+**Quick sort**
+
+| Line | What the page shows |
+|---|---|
+| 5 | The pointers go to `lo` (`pointer`) and `hi` (`danger`) |
+| 11 | The pivot in `compare` |
+| 12 | The `i` pointer goes to `lo + 1` |
+| 14, 15, 19 | A step for each comparison, with the value in that scan's colour (`pointer`, `danger`, `compare`), and one for each move of a pointer |
+| 16 | When the pointers have met, the smaller part in `pointer` and the larger in `danger`. No step while they haven't |
+| 17 | The two values swap, and take their colours with them |
+| 20 | The pivot swaps into place. No step if it's already there |
+| 21 | `partition`'s range turns plain |
+| 6, 7 | The bars outside the range sorted next are faded, with plain labels, and those inside aren't. The pointers go to its ends, which for an empty range can be -1 or one past the row. On line 7 every bar up to and including the pivot is also `accent`, with a plain label |
+
+`quicksort` returning on line 4 is not a step, except as the end of the run.
+
+**Dropped**
+
+| Sort | What the hand-written page showed | What it shows now |
+|---|---|---|
+| Bubble | Each comparison and swap was two steps, the second only turning bars plain | One step. The next comparison turns the old bars plain |
+| Bubble | Ended on `break;` even when that line never ran | Ends there only when it ran |
+| Insertion | The same comparison twice, on lines 5 and 6 | Once, on line 6 |
+| Insertion | Ended on line 11, the closing brace | Ends on line 3 |
+| Selection | A step on line 8 when nothing swapped, which only turned the last value checked plain | That happens on line 2 |
+| Selection | Two steps at the end on line 10, the closing brace: every bar `accent`, then plain | One, on line 2 |
+| Merge | The range about to be merged was shown on line 1 | On line 10, where the merge starts |
+| Merge | The comparison was shown on line 15, `else`, when the right value was taken | Always on line 13, which compares them |
+| Merge, bubble and insertion | Nothing to step through with no values, and in merge sort's case with one | One step, as in every sort |
+| Quick | A step on line 4 for each range of fewer than two values, with the pointers in `compare` | No step |
+| Quick | A step on line 20 when the pivot was already in place | No step |
+| Quick | Three motions at the end on line 4: the pointers went, every bar turned `accent`, then plain | One step |
+
+The counts don't change. The recordings of the pages in `e2e/fixtures/` are made again for every sort, and
+those of adding and removing values stay as they are.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
@@ -2497,4 +2535,4 @@ written down, then drop the ones not worth keeping and delete the hand-written c
 | **8a** | `//@structs array` + iterative sorts (`bubble`, `insertion`, `selection`) | Array annotations & `data`/`size` params in `instrumenter/` and `openSession`, `step.array` with per-element reads, general `arraySteps`, and `sorting.c` + `sortSteps` verified against all 41 Bubble, Insertion and Selection recordings ([details](#22-sortingc-for-bubble-insertion-and-selection-and-structs-array-step-8a)) |
 | **8b** | Recursive sorts (`merge` and `quick`) in `sorting.c` and `sortSteps` | Add `merge_sort` (`below` scratch row) and `quicksort` + `partition` (two-function code panel, `i`/`j` pointers, greyed ranges, comparison card) verified against all 24 Merge and Quick recordings ([details](#23-merge-and-quick-in-sortingc-and-structs-code-step-8b)) |
 | **8c** | The sorting page on `sorting.c` | `SortsStepAnimationProducer` and `GraphicalSortList` on compiled `sorting.c`, sorting motion recordings, side-by-side comparison video, and exact CRUMBS sorting counts ([details](#24-the-sorting-page-on-sortingc-step-8c)) |
-| **8d** | Drop the special cases that aren't kept, and delete hand-written sorting | Only `sorting.c` is left |
+| **8d** | Drop the special cases that aren't kept, and delete hand-written sorting | Only `sorting.c` is left ([details](#25-what-each-sort-shows-step-8d)) |
