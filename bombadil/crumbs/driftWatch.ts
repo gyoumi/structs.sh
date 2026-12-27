@@ -20,6 +20,7 @@ export type DriftWatch =
       lastSim: DriftSim | null;
       /** True right after a try settles until an editor edit calls redraw(start). */
       drawingFinal: boolean;
+      skipUnreachable: string | null;
       moves: number;
       runs: number;
     }
@@ -31,6 +32,9 @@ export type DriftWatch =
       tries: readonly Tried[];
       sim: DriftSim;
       skipped: boolean;
+      runningSamples: number;
+      sawSkipReachable: boolean;
+      skipUnreachable: string | null;
       moves: number;
       runs: number;
     }
@@ -41,6 +45,7 @@ export type DriftWatch =
       ops: readonly ListOp[];
       tries: readonly Tried[];
       sim: DriftSim;
+      skipUnreachable: string | null;
       moves: number;
       runs: number;
     }
@@ -50,6 +55,7 @@ export type DriftWatch =
       ops: readonly ListOp[];
       tries: readonly Tried[];
       lastSim: DriftSim;
+      skipUnreachable: string | null;
       moves: number;
       runs: number;
     };
@@ -62,6 +68,7 @@ export type DriftWatchEvent =
   | { type: 'remove'; index: number }
   | { type: 'clear' }
   | { type: 'run'; sim: DriftSim }
+  | { type: 'observeRunning'; skipReachable: boolean }
   | { type: 'skip' }
   | { type: 'animationDone' }
   | { type: 'scored' };
@@ -84,6 +91,7 @@ export function driftWatchTransition(watch: DriftWatch, event: DriftWatchEvent):
         tries: [],
         lastSim: null,
         drawingFinal: false,
+        skipUnreachable: null,
         moves: 0,
         runs: 0,
       };
@@ -122,15 +130,30 @@ export function driftWatchTransition(watch: DriftWatch, event: DriftWatchEvent):
         tries: watch.tries,
         sim: event.sim,
         skipped: false,
+        runningSamples: 0,
+        sawSkipReachable: false,
+        skipUnreachable: watch.skipUnreachable,
         moves: watch.moves + 1,
         runs,
       };
     }
+    case 'observeRunning':
+      if (watch.status !== 'running') return watch;
+      return {
+        ...watch,
+        runningSamples: watch.runningSamples + 1,
+        sawSkipReachable: watch.sawSkipReachable || event.skipReachable,
+      };
     case 'skip':
       if (watch.status !== 'running' || watch.skipped) return watch;
       return { ...watch, skipped: true, moves: watch.moves + 1 };
-    case 'animationDone':
+    case 'animationDone': {
       if (watch.status !== 'running') return watch;
+      const skipUnreachable =
+        watch.skipUnreachable ??
+        (watch.runningSamples >= 2 && !watch.sawSkipReachable
+          ? `Skip button was never reachable during run ${watch.runId}`
+          : null);
       return {
         status: 'scoring',
         arrival: watch.arrival,
@@ -138,11 +161,18 @@ export function driftWatchTransition(watch: DriftWatch, event: DriftWatchEvent):
         ops: watch.ops,
         tries: watch.tries,
         sim: watch.sim,
+        skipUnreachable,
         moves: watch.moves + 1,
         runs: watch.runs,
       };
+    }
     case 'scored': {
       if (watch.status !== 'scoring' && watch.status !== 'running') return watch;
+      const skipUnreachable =
+        watch.skipUnreachable ??
+        (watch.status === 'running' && watch.runningSamples >= 2 && !watch.sawSkipReachable
+          ? `Skip button was never reachable during run ${watch.runId}`
+          : null);
       const tries = [...watch.tries, watch.sim.tried];
       if (tries.length >= MAX_TRIES) {
         return {
@@ -151,6 +181,7 @@ export function driftWatchTransition(watch: DriftWatch, event: DriftWatchEvent):
           ops: watch.ops,
           tries,
           lastSim: watch.sim,
+          skipUnreachable,
           moves: watch.moves + 1,
           runs: watch.runs,
         };
@@ -162,6 +193,7 @@ export function driftWatchTransition(watch: DriftWatch, event: DriftWatchEvent):
         tries,
         lastSim: watch.sim,
         drawingFinal: true,
+        skipUnreachable,
         moves: watch.moves + 1,
         runs: watch.runs,
       };
@@ -175,6 +207,7 @@ export const driftWatchArrival = (w: DriftWatch): string | null => ('arrival' in
 export const driftWatchMove = (w: DriftWatch): string | null => ('moves' in w ? `${w.arrival}:${w.moves}` : null);
 export const driftWatchOps = (w: DriftWatch): readonly ListOp[] => ('ops' in w ? w.ops : []);
 export const driftWatchTries = (w: DriftWatch): readonly Tried[] => ('tries' in w ? w.tries : []);
+export const driftWatchSkipUnreachable = (w: DriftWatch): string | null => ('skipUnreachable' in w ? w.skipUnreachable : null);
 
 export function driftWatchStatus(w: DriftWatch): DriftGameStatus {
   switch (w.status) {

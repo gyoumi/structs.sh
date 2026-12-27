@@ -51,6 +51,9 @@ export const runCompletes = settlesWithin(30, (m) => m.activeRun, (m) => m.activ
 /** Clicking Skip ends the active animation within 3s. */
 export const skipCompletes = settlesWithin(3, (m) => m.skipPending, (m) => m.skipPending !== null);
 
+/** Every observed run exposes a reachable Skip button (even if the run finishes naturally under 4s). */
+export const skipReachable = always(() => model().skipUnreachable === null);
+
 /** Scoring resolves promptly (within 4s) after animation completes. */
 export const scoringCompletes = settlesWithin(4, (m) => m.scoringRun, (m) => m.scoringRun !== null);
 

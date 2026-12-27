@@ -32,6 +32,7 @@ export {
   runMovesOn,
   runCompletes,
   skipCompletes,
+  skipReachable,
   scoringCompletes,
   pageScrolls,
   runShown,

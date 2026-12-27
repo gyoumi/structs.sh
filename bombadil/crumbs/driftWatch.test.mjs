@@ -12,6 +12,7 @@ const {
   driftWatchOps,
   driftWatchPhase,
   driftWatchSim,
+  driftWatchSkipUnreachable,
   driftWatchTransition,
 } = await import('./driftWatch.ts');
 
@@ -129,5 +130,32 @@ describe('driftWatchTransition: running, skip, scoring, over and redraw reset', 
       status: 'loading',
       arrival: '400:2',
     });
+  });
+
+  it('latches skipUnreachable across natural completion when Skip was never reachable', () => {
+    const base = runEvents(AWAY_WATCH, [
+      { type: 'arrived', arrival: '500:1' },
+      { type: 'shown' },
+      { type: 'add', op: OP_INS },
+      { type: 'run', sim: missSim },
+    ]);
+    // Healthy run observing reachable Skip clears check.
+    const ok = runEvents(base, [
+      { type: 'observeRunning', skipReachable: true },
+      { type: 'observeRunning', skipReachable: true },
+      { type: 'animationDone' },
+      { type: 'scored' },
+    ]);
+    assert.equal(driftWatchSkipUnreachable(ok), null);
+
+    // Run where Skip has pointer-events: none (never reachable) latches across scoring and ready.
+    const bad = runEvents(base, [
+      { type: 'observeRunning', skipReachable: false },
+      { type: 'observeRunning', skipReachable: false },
+      { type: 'animationDone' },
+    ]);
+    assert.match(driftWatchSkipUnreachable(bad) ?? '', /Skip button was never reachable/);
+    const afterScore = driftWatchTransition(deepFreeze(bad), { type: 'scored' });
+    assert.match(driftWatchSkipUnreachable(afterScore) ?? '', /Skip button was never reachable/);
   });
 });

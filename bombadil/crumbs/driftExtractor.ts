@@ -17,7 +17,7 @@ import {
   validateQueue,
   type DriftGameStatus,
 } from './driftChecks.ts';
-import { executedEventOf, focusedOf, triesErrorOf, type DriftFocus } from './driftEvents.ts';
+import { executedEventOf, focusedOf, isControlBlocked, triesErrorOf, type DriftFocus } from './driftEvents.ts';
 import { readDriftPage, type SeenDriftPage } from './driftPage.ts';
 import { DRIFT_GOAL, DRIFT_START, DRIFT_TARGET } from './driftPlan.ts';
 import {
@@ -28,6 +28,7 @@ import {
   driftWatchOps,
   driftWatchPhase,
   driftWatchSim,
+  driftWatchSkipUnreachable,
   driftWatchStatus,
   driftWatchTransition,
   driftWatchTries,
@@ -45,6 +46,7 @@ export type DriftModel = {
   path: string; arrival: string | null; loading: boolean; status: DriftGameStatus; triesCount: number;
   seen: SeenDriftPage | null; focused: DriftFocus; move: string | null; activity: string | null;
   progress: string | null; activeRun: string | null; skipPending: string | null; scoringRun: string | null;
+  skipUnreachable: string | null;
   editorDifference: string | null; readoutDifference: string | null; readoutRegressed: string | null;
   drawingDifference: string | null; scoreDifference: string | null; triesWrong: string | null;
   thrownOff: string | null; alerts: string[]; blocked: boolean; phone: boolean; scroll: PageScroll;
@@ -148,6 +150,9 @@ function createDriftReader(): (state: State) => DriftModel {
         else if (actEvent.type === 'skip') did.push('drift:skipped');
       }
 
+      if (watch.status === 'running' && actEvent?.type !== 'run') {
+        watch = driftWatchTransition(watch, { type: 'observeRunning', skipReachable: seen.spots.skip !== null });
+      }
       if (watch.status === 'running' || watch.status === 'scoring') {
         if (seen.triesLeft === String(MAX_TRIES - (watch.tries.length + 1))) {
           const sim = watch.sim;
@@ -248,14 +253,6 @@ function createDriftReader(): (state: State) => DriftModel {
       || (runScrollState.status === 'begun' && runScrollSince !== null && now - runScrollSince < RUN_SCROLL_WAIT_MS);
     const waitFor = loading && now - arrivedAt < MAX_WAIT_MS ? 'crumb' : scrolling ? 'scroll' : drawSettling || openAny ? 'check' : null;
 
-    const needBlocked = seen !== null && (
-      watch.status === 'ready'
-        ? seen.spots.removeBtns.some((b) => b === null) || (seen.spots.speed?.target ?? null) === null
-        : watch.status === 'running'
-          ? seen.spots.skip === null
-          : false
-    );
-
     return {
       path,
       arrival,
@@ -272,6 +269,7 @@ function createDriftReader(): (state: State) => DriftModel {
       activeRun: watch.status === 'running' || watch.status === 'scoring' ? watch.runId : null,
       skipPending: watch.status === 'running' && watch.skipped ? watch.runId : null,
       scoringRun: watch.status === 'scoring' ? watch.runId : null,
+      skipUnreachable: driftWatchSkipUnreachable(watch),
       editorDifference,
       readoutDifference,
       readoutRegressed,
@@ -280,7 +278,7 @@ function createDriftReader(): (state: State) => DriftModel {
       triesWrong,
       thrownOff: path !== CRUMBS_PATH && path !== HOME_PATH ? `left /crumbs to ${path}` : null,
       alerts: path === CRUMBS_PATH && seen ? seen.alerts : [],
-      blocked: onDrift && seen !== null && ((targets.goBack === null && targets.home === null) || needBlocked),
+      blocked: onDrift && seen !== null && ((targets.goBack === null && targets.home === null) || isControlBlocked(watch, seen)),
       phone,
       scroll,
       wheelFrom: gutterPoint(doc, win),

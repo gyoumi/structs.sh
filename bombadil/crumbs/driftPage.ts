@@ -149,6 +149,9 @@ function labelledScore(doc: Document, win: Window): string | null {
   return parent && val === textOf(el) ? seenText(doc, win, parent) : val;
 }
 
+const interactiveTarget = (doc: Document, win: Window, el: Element | null): ClickTarget | null =>
+  el !== null && win.getComputedStyle(el).pointerEvents !== 'none' ? reachTarget(doc, win, el) : null;
+
 /** Reads the full `linked-list-index-drift` page, or null when off /crumbs or OperationBuilder is absent. */
 export function readDriftPage(doc: Document, win: Window): SeenDriftPage | null {
   if (win.location.pathname !== CRUMBS_PATH) return null;
@@ -174,7 +177,7 @@ export function readDriftPage(doc: Document, win: Window): SeenDriftPage | null 
     invalid: li.getAttribute('data-invalid') === 'true',
     hasRemove: removeEls[i] !== null && !removeEls[i].disabled,
   }));
-  const removeBtns = removeEls.map((btn) => (btn ? reachTarget(doc, win, btn) : null));
+  const removeBtns = removeEls.map((btn) => interactiveTarget(doc, win, btn));
   const removeBoxes = removeEls.map((btn) => (btn ? boxOf(btn) : null));
 
   const trigger = doc.querySelector('main [aria-label="Speed"]');
@@ -235,8 +238,8 @@ export function readDriftPage(doc: Document, win: Window): SeenDriftPage | null 
       addBtn: addBtn ? reachTarget(doc, win, addBtn) : null,
       clearBtn: clearBtn ? reachTarget(doc, win, clearBtn) : null,
       removeBtns,
-      run: runBtn ? reachTarget(doc, win, runBtn) : null,
-      skip: skipBtn ? reachTarget(doc, win, skipBtn) : null,
+      run: interactiveTarget(doc, win, runBtn ?? null),
+      skip: interactiveTarget(doc, win, skipBtn ?? null),
       speed: trigger
         ? {
             target: reachTarget(doc, win, trigger),

@@ -74,3 +74,12 @@ export function triesErrorOf(
   if (prevLeft !== null && left > prevLeft) return { error: `Tries left went up from ${prevLeft} to ${left}`, nextLeft: left };
   return { error: null, nextLeft: left };
 }
+
+/** Whether a required game control is unreachable in the current DriftWatch state. */
+export function isControlBlocked(watch: DriftWatch, seen: SeenDriftPage | null): boolean {
+  if (seen === null) return false;
+  if (watch.status === 'ready') {
+    return seen.spots.removeBtns.some((b) => b === null) || (seen.spots.speed?.target ?? null) === null;
+  }
+  return watch.status === 'running' ? seen.spots.skip === null : false;
+}
