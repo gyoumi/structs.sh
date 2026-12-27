@@ -39,11 +39,13 @@ export function areFilesKept(
   before: StoredFiles,
   after: StoredFiles,
   action: PageAction,
-  openFile: string | null,
+  editor: EditorWatch,
 ): boolean {
   const changed = changedFiles(before, after);
   if (changed.length === 0 || action === 'seed') return true;
-  if (!EDITING_ACTIONS.includes(action) || openFile === null) return false;
+  if (!EDITING_ACTIONS.includes(action) || editor.status === 'noFile') return false;
+  if (action === 'undo' && editor.history === 'fresh') return false;
+  const openFile = editor.name;
   return (
     changed.length === 1 &&
     changed[0] === openFile &&

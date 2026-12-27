@@ -1,6 +1,6 @@
 // Guided Bombadil actions for the debugger's editor and inspector tabs:
-// appending edits (programEdits.ts), restoring a program's source, undoing
-// the spec's own edits, real typing, and tab clicks. debuggerActions.ts mixes
+// appending edits (programEdits.ts), restoring a program's source, trying Undo
+// even after a file switch, real typing, and tab clicks. debuggerActions.ts mixes
 // them into exploring and into running compiles.
 import {
   actions,
@@ -60,13 +60,12 @@ const toClick = ({ fingerprint, point }: ClickTarget): ActionTemplate => ({
   Click: { fingerprint, point },
 });
 
-/** Starts a new undo group, so the edit never merges with a file load (B4), then appends a snippet. */
+/** Append a snippet using Ace's normal undo grouping. */
 const editProgram = registerCustomAction(
   CUSTOM_ACTIONS.edit,
   async (doc: Document, _win: Window, kind: string) => {
     const editor = aceEditorOf(doc);
     if (!editor || !Object.hasOwn(EDIT_SNIPPETS, kind)) return;
-    editor.session.getUndoManager().startNewGroup();
     editor.navigateFileEnd();
     editor.insert(EDIT_SNIPPETS[kind as EditKind]);
   },
@@ -78,7 +77,6 @@ const restoreProgram = registerCustomAction(
   async (doc: Document, _win: Window, name: string) => {
     const editor = aceEditorOf(doc);
     if (!editor || !Object.hasOwn(PROGRAM_SOURCES, name)) return;
-    editor.session.getUndoManager().startNewGroup();
     editor.selectAll();
     editor.insert(PROGRAM_SOURCES[name]);
   },
@@ -129,11 +127,8 @@ const restore = actions((): ActionTemplate[] => {
   return editorTextCell.current === PROGRAM_SOURCES[editor.name] ? [] : [restoreProgram(editor.name)];
 });
 
-/** Undoing only the spec's own edits: one more would undo the file load (B4). */
-const undo = actions((): ActionTemplate[] => {
-  const { editor } = sessionCell.current;
-  return editor.status === 'open' && editor.undoable > 0 ? [undoEdit()] : [];
-});
+/** Try Undo even immediately after opening or switching files (B4). */
+const undo = actions(() => [undoEdit()]);
 
 export const tabClicks = actions(() => editorTargets.current.tabs.map(toClick));
 

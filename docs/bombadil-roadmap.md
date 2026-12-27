@@ -240,12 +240,13 @@ both before fuzzing deeper debugger workflows.
   - **2a.2. Editor edits, the onboarding tour and broken code. (Done in #192.)**
     - `bombadil/specs/debugger.ts` also edits the open file: it appends
       snippets that keep or break compilation (`programEdits.ts`), types short
-      C fragments into Ace, undoes its own edits (gated on B4), restores a
+      C fragments into Ace, tries Undo even just after a file switch, restores a
       program's source, and clicks the theme and the inspector tabs, also
       during a compile. Each compile's expected outcome comes from the text
       compiled (`starts`, `compileError`, or `either` for hand-typed code).
     - A second pure reducer (`bombadil/debugger/editorWatch.ts`) follows the
-      open file and how many edits may be undone.
+      open file and whether it has received an edit since opening. After
+      #257, Undo before the first edit must leave every stored file unchanged.
     - Properties: edited code starts a session or reports its own error, and
       an edit during a compile never changes its outcome; Ace's text is the
       stored file; stored files change only by the open file's edits and

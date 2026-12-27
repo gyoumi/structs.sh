@@ -35,7 +35,7 @@ const with_ = (overrides) => ({ ...FILES, ...overrides });
 const without = (name) => Object.fromEntries(Object.entries(FILES).filter(([key]) => key !== name));
 
 const NO_FILE = { status: 'noFile' };
-const open = (name, undoable = 0) => ({ status: 'open', name, undoable });
+const open = (name, history = 'fresh') => ({ status: 'open', name, history });
 
 describe('changedFiles', () => {
   const name = 'changedFiles';
@@ -54,29 +54,48 @@ describe('changedFiles', () => {
 
 describe('areFilesKept', () => {
   const name = 'areFilesKept';
+  const fresh = open('a.c');
+  const edited = open('a.c', 'edited');
   it('unchanged files are always kept', () => {
     for (const action of ACTIONS) {
-      for (const openFile of [null, 'a.c']) expectResult(name, areFilesKept, [FILES, FILES, action, openFile], true, `nothing changed on ${action}`);
+      for (const editor of [NO_FILE, fresh, edited]) expectResult(name, areFilesKept, [FILES, FILES, action, editor], true, `nothing changed on ${action}`);
     }
   });
   it('seeding may change anything', () => {
-    for (const [after, openFile, why] of [
-      [with_({ 'c.c': B }), null, 'seeding adds files'],
-      [{ 'a.c': B, 'b.c': A }, 'a.c', 'seeding restores every file, open or not'],
-    ]) expectResult(name, areFilesKept, [FILES, after, 'seed', openFile], true, why);
+    for (const [after, editor, why] of [
+      [with_({ 'c.c': B }), NO_FILE, 'seeding adds files'],
+      [{ 'a.c': B, 'b.c': A }, fresh, 'seeding restores every file, open or not'],
+    ]) expectResult(name, areFilesKept, [FILES, after, 'seed', editor], true, why);
   });
-  it('an edit, typing or undo changes only the file open before it', () => {
+  it('undo before the first edit must leave every file untouched, even when the source check passes', () => {
+    const partial = B.trimEnd();
+    expectResult('isOwnCode', isOwnCode, [fresh, partial, FILES], true, 'a fragment of b.c lacks its full source prefix');
+    for (const [after, why] of [
+      [with_({ 'a.c': partial }), 'a.c was overwritten with part of the previous file'],
+      [with_({ 'a.c': `${A}// stale edit\n` }), 'a.c changed despite retaining its source prefix'],
+      [with_({ 'b.c': A }), 'undo changed the previous file'],
+      [without('a.c'), 'undo removed the open file'],
+      [with_({ 'c.c': '' }), 'undo created a file'],
+    ]) expectResult(name, areFilesKept, [FILES, after, 'undo', fresh], false, why);
+  });
+  it('edits and typing can change a freshly opened file', () => {
+    for (const action of ['edit', 'type']) {
+      expectResult(name, areFilesKept, [FILES, with_({ 'a.c': `${A}x` }), action, fresh], true, `first ${action} in a.c`);
+    }
+  });
+  it('an edit, typing or undo after editing may change only the open file', () => {
     for (const action of EDITING) {
-      for (const [after, openFile, expected, why] of [
-        [with_({ 'a.c': `${A}x` }), 'a.c', true, 'the open a.c changed'],
-        [with_({ 'a.c': '' }), 'a.c', true, 'the open a.c was emptied (isOwnCode judges that)'],
-        [with_({ 'b.c': A }), 'a.c', false, 'b.c changed while a.c was open (B4: undo saves a.c\'s code into b.c)'],
-        [with_({ 'a.c': `${A}x`, 'b.c': '' }), 'a.c', false, 'b.c changed as well as the open a.c'],
-        [without('b.c'), 'a.c', false, 'b.c was removed from storage'],
-        [with_({ 'c.c': A }), 'a.c', false, 'a file was added'],
-        [with_({ 'a.c': `${A}x` }), null, false, 'no file was open'],
-        [with_({ 'a.c': `${A}x` }), 'b.c', false, 'a.c changed though b.c was open'],
-      ]) expectResult(name, areFilesKept, [FILES, after, action, openFile], expected, `${action}: ${why}`);
+      for (const [after, editor, expected, why] of [
+        [with_({ 'a.c': `${A}x` }), edited, true, 'the open a.c changed'],
+        [with_({ 'a.c': '' }), edited, true, 'the open a.c was emptied (isOwnCode judges that)'],
+        [with_({ 'b.c': A }), edited, false, 'b.c changed while a.c was open'],
+        [with_({ 'a.c': `${A}x`, 'b.c': '' }), edited, false, 'b.c changed as well as the open a.c'],
+        [without('a.c'), edited, false, 'the open file was removed from storage'],
+        [without('b.c'), edited, false, 'b.c was removed from storage'],
+        [with_({ 'c.c': A }), edited, false, 'a file was added'],
+        [with_({ 'a.c': `${A}x` }), NO_FILE, false, 'no file was open'],
+        [with_({ 'a.c': `${A}x` }), open('b.c', 'edited'), false, 'a.c changed though b.c was open'],
+      ]) expectResult(name, areFilesKept, [FILES, after, action, editor], expected, `${action}: ${why}`);
     }
   });
   it('nothing else changes files', () => {
@@ -86,7 +105,7 @@ describe('areFilesKept', () => {
         [without('a.c'), 'the open a.c was removed from storage'],
         [without('b.c'), 'b.c was removed from storage'],
         [with_({ 'c.c': '' }), 'a file was added'],
-      ]) expectResult(name, areFilesKept, [FILES, after, action, 'a.c'], false, `${action}: ${why}`);
+      ]) expectResult(name, areFilesKept, [FILES, after, action, edited], false, `${action}: ${why}`);
     }
   });
 });
@@ -97,7 +116,7 @@ describe('isEditorSaved', () => {
     for (const [watch, text, stored, expected, why] of [
       [NO_FILE, 'anything', FILES, true, 'no file open: Ace text is not saved anywhere'],
       [NO_FILE, '', {}, true, 'no file open, nothing stored'],
-      [open('a.c', 2), A, FILES, true, 'a.c stored as shown'],
+      [open('a.c', 'edited'), A, FILES, true, 'a.c stored as shown'],
       [open('a.c'), '', with_({ 'a.c': '' }), true, 'an empty file stored empty'],
       [open('a.c'), `${A}// x\n`, FILES, false, 'the edit was not saved'],
       [open('a.c'), A.trimEnd(), FILES, false, 'a trailing newline differs'],
@@ -124,7 +143,7 @@ describe('isOwnCode', () => {
     for (const [watch, text, why] of [
       [open('a.c'), B, 'b.c\'s source in a.c'],
       [open('a.c'), `${B}// comment\n`, 'b.c\'s source plus an edit in a.c'],
-      [open('a.c', 3), '', 'a.c became empty (undo past the file load)'],
+      [open('a.c', 'edited'), '', 'a.c became empty (undo past the file load)'],
     ]) expectResult(name, isOwnCode, [watch, text, FILES], false, why);
   });
   it('a source that is a prefix of another does not confuse them', () => {
