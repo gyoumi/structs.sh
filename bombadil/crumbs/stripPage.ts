@@ -8,7 +8,7 @@ import { textOf } from './crumbsPage.ts';
 import type { SeenStrip } from './stripChecks.ts';
 import { seenText } from './swapPage.ts';
 
-const SLOTS = '[role="group"][aria-label="Crumb array"]';
+const EDITOR_GROUP = '[role="group"][aria-label="Crumb array"], [role="group"][aria-label="Operation builder"]';
 
 /** The texts of a comparison's parts (`3 < 5`, `✓`), joined by a space; a part not really seen says so. */
 function comparisonText(doc: Document, win: Window, holder: Element): string {
@@ -18,10 +18,10 @@ function comparisonText(doc: Document, win: Window, holder: Element): string {
     .join(' ');
 }
 
-/** The strip above the slots as the page shows it, or null when it is not displayed. */
+/** The strip above the editor as the page shows it, or null when it is not displayed. */
 export function readStrip(doc: Document, win: Window): SeenStrip | null {
   const strip = Array.from(doc.querySelectorAll('main div[aria-hidden="true"]'))
-    .find((div) => div.nextElementSibling?.querySelector(SLOTS) != null);
+    .find((div) => div.nextElementSibling?.querySelector(EDITOR_GROUP) != null);
   if (strip === undefined || !isShown(strip, doc.body, win)) return null;
   const [score, right] = Array.from(strip.children);
   const [value, goal, mark] = Array.from(score?.children ?? []);
