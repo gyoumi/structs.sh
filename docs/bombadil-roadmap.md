@@ -31,11 +31,9 @@ adds the engine switch.
 
 ## Branches
 
-- `bombadil` is the parent branch, created from `dev`. Every Bombadil PR
-  targets `bombadil`.
-- Merge `dev` into `bombadil` regularly so conflicts stay small as visualiser
-  rewrite and other work land.
-- `bombadil` merges into `dev` at the goal.
+- `bombadil` was the parent branch while coverage was built. Every coverage PR
+  targeted it, and `dev` was merged into it regularly.
+- All checkpoints below are done, so `bombadil` merged into `dev`.
 - Starting from checkpoint `1a`, each sub-checkpoint splits into smaller
   sub-sub-checkpoints (e.g. `1a.1`, `1a.2`) before implementation begins.
 

@@ -4,9 +4,8 @@ name: Bombadil
 # (see bombadil/run.mjs). One job checks the specs and builds the client; the
 # smoke, cross-topic, phone, debugger (compile, tour, stepping, timeline, console, files, shell and configure), crumbs
 # (loading today's crumb, swapping its numbers, running and scoring it, its end and sharing, playing a run back, the theme and About, the slots, Run and Skip by keyboard, the playback toolbar, the slider and Speed by keyboard, keys on a drawing, the header and Share by keyboard, the mouse on a drawing, and swapping, running and scoring it, its end and playing a run back on a phone, against the crumbs fixture API) and per-topic
-# visualiser runs then explore that build in parallel. Pull requests into the bombadil branch run
-# short checks immediately; schedule and workflow_dispatch activate once
-# bombadil merges into the default branch (dev).
+# visualiser runs then explore that build in parallel, every night on dev, on
+# demand, and on pull requests into the bombadil branch.
 on:
   schedule:
     - cron: '0 17 * * *'
