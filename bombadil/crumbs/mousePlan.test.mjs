@@ -16,6 +16,7 @@ import { deepFreeze, seededRandom, show } from './crumbsTestKit.mjs';
 import { FOLLOWING_W, guessedAt, movedTo, view } from './cameraTestKit.mjs';
 
 const { clampPoint, dragEndpoints, limitWheel, segmentActs, wheelOrigin } = await import('./mousePlan.ts');
+const { PHONE_SIZES } = await import('./mousePhone.ts');
 
 const rect = (x, y, width, height) => ({ x, y, width, height });
 const pt = (x, y) => ({ x, y });
@@ -241,5 +242,51 @@ describe('segmentActs: a click during a try', () => {
     for (const [segment, over] of [[{ kind: 'replay', k: 0 }, false], [{ kind: 'replay', k: 2 }, true]]) {
       everyWay(segment, { drawings: 1, over, reply: 'avl' }, (acts, said) => assert.deepEqual(clicksOf(acts), [], `${said} should click no drawing; got ${show(acts)}`));
     }
+  });
+});
+
+describe('segmentActs: phone viewport resizes (3a.8e)', () => {
+  const plan = (segment, over) => segmentActs(deepFreeze(segment), {
+    drawings: 1, over: false, reply: 'quicksort', natural: false,
+    times: () => 1, chance: () => false, weigh: WEIGHS.first(), phone: true, viewport: PHONE_SIZES.portrait, ...over,
+  });
+  const resizes = (acts) => acts.filter((a) => a.type === 'resize');
+  const before = (acts, first, second) => {
+    const [a, b] = [acts.findIndex((x) => x.type === first), acts.findIndex((x) => x.type === second)];
+    assert.ok(a >= 0 && b >= 0 && a < b, `expected ${first} (${a}) before ${second} (${b}) in ${show(types(acts))}`);
+  };
+
+  it('never schedules resizes on desktop or during a try', () => {
+    for (const seg of [{ kind: 'before', k: 0 }, { kind: 'replay', k: 0 }, { kind: 'replay', k: 2 }]) {
+      assert.deepEqual(resizes(plan(seg, { phone: false, viewport: PAGE, times: () => 0, chance: () => true })), []);
+    }
+    for (const viewport of Object.values(PHONE_SIZES)) {
+      assert.deepEqual(resizes(plan({ kind: 'try', k: 0 }, { viewport, times: () => 0, chance: () => true })), []);
+    }
+  });
+
+  it('selects owed destinations before visits in before, and schedules resize:moved after visits', () => {
+    const land = plan({ kind: 'before', k: 0 }, { times: (w) => (w === 'resize:landscape' ? 0 : 1) });
+    assert.deepEqual(resizes(land), [{ type: 'resize', size: 'landscape' }]);
+    before(land, 'resize', 'visit');
+
+    const narrow = plan({ kind: 'before', k: 0 }, { times: (w) => (w === 'resize:narrow' ? 0 : 1) });
+    assert.deepEqual(resizes(narrow), [{ type: 'resize', size: 'narrow' }]);
+
+    const moved = plan({ kind: 'before', k: 0 }, { times: (w) => (w === 'resize:moved' ? 0 : 1) });
+    assert.equal(resizes(moved).length, 1);
+    before(moved, 'visit', 'resize');
+  });
+
+  it('always returns to portrait from landscape or narrow, and resizes in replay including game over', () => {
+    for (const viewport of [PHONE_SIZES.landscape, PHONE_SIZES.narrow]) {
+      assert.deepEqual(resizes(plan({ kind: 'before', k: 0 }, { viewport })), [{ type: 'resize', size: 'portrait' }]);
+      assert.deepEqual(resizes(plan({ kind: 'replay', k: 2 }, { over: true, viewport })), [{ type: 'resize', size: 'portrait' }]);
+      const mid = plan({ kind: 'replay', k: 0 }, { viewport, times: (w) => (w === 'resize:portrait' ? 0 : 1) });
+      assert.deepEqual(resizes(mid), [{ type: 'resize', size: 'portrait' }]);
+      before(mid, 'swap', 'resize');
+    }
+    const overOwed = plan({ kind: 'replay', k: 2 }, { over: true, times: (w) => (w === 'resize:narrow' ? 0 : 1) });
+    assert.deepEqual(resizes(overOwed), [{ type: 'resize', size: 'narrow' }]);
   });
 });

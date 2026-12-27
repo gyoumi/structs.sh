@@ -16,7 +16,9 @@ import { CRUMBS_PATH } from './crumbsPage.ts';
 import { textSelected } from '../shared/textSelection.ts';
 import { DRAWINGS } from './keyPage.ts';
 import { mouseActionOf } from './mouseEvents.ts';
+import { NO_RESIZE, NO_WHEEL_SCROLL, cameraMetStep, phoneSizeOf, resizeTransition, wheelScrollTransition, wheelScrollWaiting, type ResizeWatch, type WheelScrollWatch } from './mousePhone.ts';
 import { moveWords } from './mouseWords.ts';
+import type { PageScroll } from './reach.ts';
 import { createRunReader, type RunModel } from './runReader.ts';
 import { drawingsBefore } from './swapChecks.ts';
 import { createWheelNote } from './wheelNote.ts';
@@ -49,39 +51,24 @@ const LOOSE_AFTER = 0.01;
 const STEP_STATES = 2;
 
 type Before = {
-  views: (View | null)[];
-  stages: Rect[];
-  covered: Rect[];
-  caption: string | null;
-  status: string;
-  values: string;
-  tries: number;
-  resting: boolean;
+  views: (View | null)[]; stages: Rect[]; covered: Rect[]; caption: string | null;
+  status: string; values: string; tries: number; resting: boolean; scroll: PageScroll;
 };
 
-const NO_BEFORE: Before = { views: [], stages: [], covered: [], caption: null, status: 'away', values: '', tries: 0, resting: false };
-
+const NO_BEFORE: Before = { views: [], stages: [], covered: [], caption: null, status: 'away', values: '', tries: 0, resting: false, scroll: { y: 0, max: 0, height: 800 } };
 const isMoved = (watch: CameraWatch | undefined): boolean => watch?.status === 'moved';
 
-const rectOf = (el: Element): Rect => {
-  const { left, top, width, height } = el.getBoundingClientRect();
-  return { x: left, y: top, width, height };
+const coveredRects = (doc: Document, speedOpen: boolean): Rect[] => {
+  const b = speedOpen ? doc.querySelector('[role="listbox"]')?.getBoundingClientRect() : null;
+  return b ? [{ x: b.left, y: b.top, width: b.width, height: b.height }] : [];
 };
 
-function coveredRects(doc: Document, speedOpen: boolean): Rect[] {
-  if (!speedOpen) return [];
-  const box = doc.querySelector('[role="listbox"]');
-  return box ? [rectOf(box)] : [];
-}
-
 function createMouseReader(): (state: State) => MouseModel {
-  const readRun = createRunReader();
-  const readWheel = createWheelNote();
+  const [readRun, readWheel] = [createRunReader(), createWheelNote()];
   let cameras: CameraWatch[] = [];
   let arrival: string | null = null;
   let before: Before = NO_BEFORE;
-  let moves = 0;
-  let mouseActs = 0;
+  let [moves, mouseActs] = [0, 0];
   let refittedAt: number | null = null;
   let skippedThisRun = false;
   let lastMove: { caption: string | null; states: number } | null = null;
@@ -94,11 +81,12 @@ function createMouseReader(): (state: State) => MouseModel {
   let clicked: (View | null)[] = [];
   /** Whether the last action but Wait was one with the mouse on or off a drawing: none of them may leave the page. */
   let mouseLast = false;
+  let wheelScroll: WheelScrollWatch = NO_WHEEL_SCROLL;
+  let pendingResize: ResizeWatch = NO_RESIZE;
 
   return (state: State): MouseModel => {
     const now = Date.now();
-    const doc = state.document;
-    const win = state.window;
+    const { document: doc, window: win } = state;
     const action = mouseActionOf(state.lastAction, before.stages, before.covered);
     const model = readRun(state);
     const { watch } = model;
@@ -126,17 +114,27 @@ function createMouseReader(): (state: State) => MouseModel {
       refittedAt = now;
     };
 
+    const resized = state.lastAction !== null && typeof state.lastAction === 'object' && 'SetViewport' in state.lastAction ? state.lastAction.SetViewport : null;
     let movedByMouse: { drawing: number } | null = null;
     if (state.lastAction !== 'Wait') mouseLast = action !== null;
     const thrownOff = model.thrownOff ?? (mouseLast && !onCrumbs ? 'the mouse on a drawing, or beside it, left /crumbs' : null);
-    const wheelLeaked = wheelKept === false ? 'a wheel turn on a drawing was not kept from the page, which would scroll where it has room' : null;
     if (wheelKept === true) did.push('wheel:kept');
+    if (model.arrival !== arrival || resized !== null || (state.lastAction !== 'Wait' && action?.kind !== 'wheel')) {
+      wheelScroll = wheelScrollTransition(wheelScroll, { type: 'reset' }).state;
+    }
 
     if (model.arrival !== arrival) {
       cameras = [];
       placed = [];
       skippedThisRun = false;
+      pendingResize = resizeTransition(pendingResize, { type: 'reset' }).state;
       if (model.arrival !== null) refit();
+    } else if (resized !== null) {
+      moves += 1;
+      mouseActs += 1;
+      refittedAt = now;
+      const size = phoneSizeOf({ width: resized.width, height: resized.height });
+      if (size !== null) pendingResize = resizeTransition(pendingResize, { type: 'started', size, cameras }).state;
     } else if (action !== null) {
       moves += 1;
       mouseActs += 1;
@@ -155,7 +153,10 @@ function createMouseReader(): (state: State) => MouseModel {
           cameras = cameras.map((c, i) => (i === drawing ? after : c));
           movedByMouse = { drawing };
           clicked[drawing] = null;
-          if (action.kind === 'wheel' && was.status === 'moved' && after === was) did.push(action.deltaY < 0 ? 'limit:in' : 'limit:out');
+          if (action.kind === 'wheel') {
+            wheelScroll = wheelScrollTransition(wheelScroll, { type: 'wheeled', drawing, scrollY: before.scroll.y, deltaY: action.deltaY, scroll: before.scroll }).state;
+            if (was.status === 'moved' && after === was) did.push(action.deltaY < 0 ? 'limit:in' : 'limit:out');
+          }
           break;
         }
         case 'clickDrawing': {
@@ -183,13 +184,15 @@ function createMouseReader(): (state: State) => MouseModel {
       if (ran) skippedThisRun = false;
       if (someAway()) did.push(ran ? 'refit:run' : 'refit:swap');
       if (ran && leaves(1) !== null) did.push('refit:second');
+      pendingResize = resizeTransition(pendingResize, { type: 'reset' }).state;
       refit();
     }
 
     lastMove = lastMove && { ...lastMove, states: lastMove.states + 1 };
     const stepped = lastMove !== null && lastMove.states <= STEP_STATES && (caption !== lastMove.caption || watch.status !== 'running');
     const guesses = cameras;
-    cameras = Array.from({ length: count }, (_, i) =>
+    const effectiveCount = pendingResize.status === 'resizing' ? Math.max(count, pendingResize.expectedCount) : count;
+    cameras = Array.from({ length: effectiveCount }, (_, i) =>
       cameraTransition(cameras.at(i) ?? FOLLOWING, { type: 'seen', view: seen.at(i)?.view ?? null, stepped }),
     );
     const viewAt = (i: number): View | null => seen.at(i)?.view ?? null;
@@ -205,9 +208,10 @@ function createMouseReader(): (state: State) => MouseModel {
 
     const cameraMove = arrival && `${arrival}:${moves}`;
     const blank = cameras.map((_, i) => watch.status === 'ready' && watch.stages === 'before' && drawingsBefore(watch.board.reply, watch.board.values).at(i)?.labels.length === 0);
+    const observed = inGame && model.seen !== null;
     const differences = cameras.map((camera, i) => {
       const view = viewAt(i);
-      if (!inGame || model.seen === null || (blank[i] && camera.status === 'following' && view === null)) return null;
+      if (!observed || (blank[i] && camera.status === 'following' && view === null)) return null;
       if (toLeave[i] !== null && view !== null) return `The drawing should be placed by the client again, but it still shows ${viewText(view)}, where the mouse left it`;
       return cameraDifference(camera, view);
     });
@@ -220,17 +224,18 @@ function createMouseReader(): (state: State) => MouseModel {
       }
     }
 
-    const heldNow = cameras.map((camera, i) => wasMoved[i] && isMoved(camera) && differences[i] === null);
+    const heldNow = cameras.map((camera, i) => observed && wasMoved[i] && isMoved(camera) && differences[i] === null);
     if (heldNow.some(Boolean) && watch.status === 'running' && caption !== before.caption && caption !== null) did.push('held:step');
     if (heldNow.some(Boolean) && ended) {
       did.push(skippedThisRun ? 'held:skip' : count === 2 ? 'held:natural:two' : 'held:natural:one');
     }
     if (ended) skippedThisRun = false;
 
-    if (cameraMove !== metFor || met.length !== count) met = cameras.map(() => false);
+    if (cameraMove !== metFor || met.length !== effectiveCount) met = cameras.map(() => false);
     metFor = cameraMove;
-    const held = differences.findIndex((difference, i) => difference !== null && met[i]);
-    met = met.map((was, i) => was || differences[i] === null);
+    const metNext = cameraMetStep(met, differences, observed);
+    const held = metNext.held;
+    met = metNext.met;
 
     const glideAt = seen.findIndex((camera, i) => !camera.glided && (cameras.at(i)?.status !== 'following' || atRest));
     const fits = cameras.map((camera, i) => {
@@ -245,10 +250,18 @@ function createMouseReader(): (state: State) => MouseModel {
       did.push('click:stillFollows');
       return null;
     });
+    const ws = wheelScrollTransition(wheelScroll, { type: 'seen', scrollY: model.scroll.y });
+    wheelScroll = ws.state;
+    if (ws.word !== null) did.push(ws.word);
+    const wheelLeaked = (wheelKept === false ? 'a wheel turn on a drawing was not kept from the page, which would scroll where it has room' : null) ?? ws.leaked;
     const stuckAt = drawingEls.findIndex((el) => el.hasAttribute('data-dragging'));
     const resting = atRest && cameras.some((camera, i) => camera.status === 'following' && viewAt(i) !== null);
+    const viewport = { width: win.innerWidth, height: win.innerHeight };
     const firstAt = differences.findIndex((d) => d !== null);
     const fitAt = fits.findIndex((d) => d !== null);
+    const rs = resizeTransition(pendingResize, { type: 'seen', viewport, inGame, observed, count, cameras, blank, cameraOk: firstAt < 0, fitOk: fitAt < 0, glideOk: glideAt < 0 });
+    pendingResize = rs.state;
+    did.push(...rs.words);
     const result = {
       cameraDifference: firstAt < 0 ? null : `drawing:${firstAt}: ${differences[firstAt]}`,
       glideDifference: glideAt < 0 ? null : `drawing:${glideAt}: the picture is not yet where its style says (${seen[glideAt].view === null ? 'none' : viewText(seen[glideAt].view)})`,
@@ -264,28 +277,21 @@ function createMouseReader(): (state: State) => MouseModel {
       fit: checkTransition(checks.fit, checkEvent(cameraMove && `${cameraMove}:${model.move}`, result.fitDifference !== null, now)),
     };
     did.push(...checkWords('camera', was.match, checks.match), ...checkWords('glide', was.glide, checks.glide), ...checkWords('fit', was.fit, checks.fit));
-    const waiting = Object.values(checks).some((check) => check.status === 'open' && now - check.since < MATCH_WAIT_MS);
+    const waiting =
+      Object.values(checks).some((check) => check.status === 'open' && now - check.since < MATCH_WAIT_MS) ||
+      wheelScrollWaiting(wheelScroll, model.phone) ||
+      (pendingResize.status === 'resizing' && refittedAt !== null && now - refittedAt < MATCH_WAIT_MS);
     const stages = seen.map((c) => c.stage);
     const covered = coveredRects(doc, model.clicks.speed?.open === true);
-    before = { views: seen.map((c) => c.view), stages, covered, caption, status: watch.status, values, tries, resting };
+    before = { views: seen.map((c) => c.view), stages, covered, caption, status: watch.status, values, tries, resting, scroll: model.scroll };
     return {
-      ...model,
-      thrownOff,
-      selected: textSelected(win),
+      ...model, thrownOff, selected: textSelected(win),
       activity: model.activity === null ? null : `${model.activity}:${mouseActs}`,
-      cameras,
-      views: seen.map((c) => c.view),
-      stages,
-      covered,
-      viewport: { width: win.innerWidth, height: win.innerHeight },
+      cameras, views: seen.map((c) => c.view), stages, covered, viewport,
       drawingTargets: drawingEls.map((el) => clickTarget(doc, win, el)),
-      cameraMove,
-      ...result,
-      away: cameras.map((_, i) => leaves(i) !== null),
-      resting,
-      refittedAt: arrival === null ? null : refittedAt,
-      waitFor: model.waitFor ?? (waiting ? 'camera' : null),
-      did,
+      cameraMove, ...result, away: cameras.map((_, i) => leaves(i) !== null),
+      resting, refittedAt: arrival === null ? null : refittedAt,
+      waitFor: model.waitFor ?? (waiting ? 'camera' : null), did,
     };
   };
 }

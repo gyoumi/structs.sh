@@ -269,6 +269,12 @@ jobs:
             viewport: phone
             # As on the desktop, and scrolling between the header and the toolbar takes time too.
             time_limit: 120s
+          - spec: crumbs-drawing-mouse
+            name: crumbs-drawing-mouse-phone
+            what: the mouse on a drawing on a 390x844 phone
+            viewport: phone
+            # Dragging, wheeling, scrolling, turning to 844x390 and 320px and 5x runs need several games in one run.
+            time_limit: 120s
     env:
       TIME_LIMIT: ${{ inputs.time_limit || matrix.time_limit || '60s' }}
     steps:
