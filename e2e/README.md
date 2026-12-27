@@ -31,7 +31,7 @@ docker stop structs-release
 
 The release suite checks the landing page on desktop and mobile, the
 missing page at `/crumbs`, graph sharing, debugger navigation and the
-shared wasm engine in hash tables and heaps. Use
+crumbs wasm engine in hash tables. Use
 `docker-compose.crumbs.yml` for the full game stack.
 
 ## Visualiser recordings

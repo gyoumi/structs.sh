@@ -1,5 +1,11 @@
-import type { HeapOrder } from '@/Services/crumbs/crumbs';
-import { HEAP_CAPACITY, type HeapState, isHeap, isHeapKey, readHeapState } from './heapState';
+import {
+  HEAP_CAPACITY,
+  type HeapOrder,
+  type HeapState,
+  isHeap,
+  isHeapKey,
+  readHeapState,
+} from './heapState';
 
 export type ParsedHeapShare =
   | { kind: 'heap'; state: HeapState }

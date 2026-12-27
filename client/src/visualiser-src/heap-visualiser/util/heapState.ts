@@ -1,6 +1,7 @@
-import type { HeapOrder } from '@/Services/crumbs/crumbs';
-
 export const HEAP_CAPACITY = 15;
+
+/** Which key sits at the root: the largest or the smallest. */
+export type HeapOrder = 'min' | 'max';
 
 export type HeapState = { order: HeapOrder; items: number[] };
 

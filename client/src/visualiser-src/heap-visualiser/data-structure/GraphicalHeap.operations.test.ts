@@ -1,52 +1,53 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { withFrameClock } from '@/test/hashTableVisualiser';
-import { show } from '@/test/heapScene';
-import { CASES, type NamedCase, caseFor, setUpHeapWasmEnvironment, sigOf } from '@/test/heapRun';
+import { HEAP_CODE } from '@/test/heapCode';
+import { CASES, type NamedCase, caseFor, sigOf } from '@/test/heapRun';
+import { setUpHeapEnvironment, show } from '@/test/heapScene';
 import { restingShownProblems, runCase, stateOf, stopProblems } from '@/test/heapStops';
 import { playPaused, seekTo, settle } from '@/test/heapTimeline';
-import { insertCodeSnippet, popCodeSnippet, rebuildCodeSnippet } from '../util/codeSnippets';
 
-setUpHeapWasmEnvironment();
+setUpHeapEnvironment();
 
 afterEach(() => vi.restoreAllMocks());
-
-const SNIPPET = { insert: insertCodeSnippet, pop: popCodeSnippet, rebuild: rebuildCodeSnippet };
 
 const runCheckingSig = (c: NamedCase) => {
   const run = runCase(c);
   expect(
-    sigOf(run.wasm.steps),
-    `test fixture check: the engine's steps for ${c.name} (see test/heapRun.ts for the letters)`
+    sigOf(run.want.events),
+    `test fixture check: test/heapModel.ts's steps for ${c.name} (see test/heapRun.ts for the letters)`
   ).toBe(c.sig);
   return run;
 };
 
 describe.each(CASES)('$name', (c) => {
-  it('updates order and data to the engine result, shows the C function and plays one stop per engine step', () => {
-    const { heap, wasm, producer } = runCheckingSig(c);
-    expect(
-      stateOf(heap),
-      `${c.name}: heap.order and heap.data straight after the call should be the engine's result`
-    ).toEqual({ order: c.order, items: wasm.items });
+  it('updates order and data to the right heap, shows the C function and plays one stop per step', () => {
+    const { heap, want, producer } = runCheckingSig(c);
+    expect(stateOf(heap), `${c.name}: heap.order and heap.data straight after the call`).toEqual({
+      order: c.order,
+      items: want.items,
+    });
     const controller = playPaused(producer);
     expect(
       controller.stepTimes.length,
-      `${c.name}: want one stop (stepTimes entry) per engine step ${c.sig} (${wasm.steps.length}); stepTimes ${show(controller.stepTimes)}`
-    ).toBe(wasm.steps.length);
+      `${c.name}: want one stop (stepTimes entry) per step ${c.sig} (${want.events.length}); stepTimes ${show(controller.stepTimes)}`
+    ).toBe(want.events.length);
     expect(
       controller.code,
       `${c.name}: the controller's code panel should show the ${c.op.kind} C function for a ${c.order}-heap`
-    ).toBe(SNIPPET[c.op.kind](c.order));
+    ).toBe(HEAP_CODE[c.order][c.op.kind]);
     const end = controller.countersAt(controller.duration);
-    expect(end, `${c.name}: countersAt(duration) should be the engine's totals exactly`).toEqual({
-      comparisons: wasm.comparisons,
-      swaps: wasm.swaps,
+    expect(
+      end,
+      `${c.name}: countersAt(duration) should be exactly the comparisons and swaps made`
+    ).toEqual({
+      comparisons: want.comparisons,
+      swaps: want.swaps,
     });
     expect(
       controller.counterAt(controller.duration),
-      `${c.name}: counterAt(duration) should be the engine's ${wasm.comparisons} comparisons`
-    ).toBe(wasm.comparisons);
+      `${c.name}: counterAt(duration) should be the ${want.comparisons} comparisons`
+    ).toBe(want.comparisons);
   });
 
   it('at each stop: its C line, the running counts, the tree and bars, and the lit keys and tones', () => {
@@ -55,20 +56,20 @@ describe.each(CASES)('$name', (c) => {
       const controller = playPaused(producer);
       expect(
         stopProblems(controller, stops),
-        `${c.name} (${c.sig}): seeking to each controller.stepTimes[i], what is shown for engine step i`
+        `${c.name} (${c.sig}): seeking to each controller.stepTimes[i], what is shown for step i`
       ).toEqual([]);
     });
   });
 
-  it('finish() shows the engine result at rest, and seekTime(0) shows the start at rest again', () => {
+  it('finish() shows the result at rest, and seekTime(0) shows the start at rest again', () => {
     withFrameClock(() => {
-      const { wasm, producer } = runCheckingSig(c);
+      const { want, producer } = runCheckingSig(c);
       const controller = playPaused(producer);
       controller.finish();
       settle();
       expect(
-        restingShownProblems(wasm.items),
-        `${c.name}: after finish() the tree and bars should show the engine's ${show(wasm.items)}, all at rest`
+        restingShownProblems(want.items),
+        `${c.name}: after finish() the tree and bars should show ${show(want.items)}, all at rest`
       ).toEqual([]);
       seekTo(controller, 0);
       expect(
@@ -91,13 +92,13 @@ const SIFT_UP_ENDS = (['max', 'min'] as const).flatMap((order) => [
 describe('the step that ends a sift-up highlights the line that ends the loop', () => {
   it.each(SIFT_UP_ENDS)('$c.name ($c.sig): lines $want', ({ c, want }) => {
     withFrameClock(() => {
-      const { wasm, producer } = runCheckingSig(c);
+      const { want: answer, producer } = runCheckingSig(c);
       const controller = playPaused(producer);
       const code = controller.code.split('\n');
       const withText = (line: number | null | undefined) =>
         `${line} "${line == null ? '' : code[line - 1]?.trim()}"`;
       const endKind = c.op.kind === 'insert' ? 'settled' : 'reinserted';
-      const got = wasm.steps.flatMap((step, i) => {
+      const got = answer.events.flatMap((step, i) => {
         if (step.kind !== endKind) return [];
         seekTo(controller, controller.stepTimes[i]);
         return [withText(controller.currentLine)];

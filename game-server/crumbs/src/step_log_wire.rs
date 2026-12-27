@@ -1,7 +1,6 @@
 //! Running a step log request for [`crate::wire`].
 
 use crate::hash_table::{self, HashOp, HashSlot};
-use crate::heap::{self, HeapOp, HeapOrder};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -15,13 +14,6 @@ enum StepLogRequest {
     HashTableLinear {
         capacity: Value,
         slots: Value,
-        op: Value,
-    },
-    #[serde(rename = "binary-heap")]
-    BinaryHeap {
-        order: Value,
-        capacity: Value,
-        items: Value,
         op: Value,
     },
 }
@@ -45,18 +37,6 @@ pub fn step_log_request(request: &[u8]) -> Result<String, String> {
             let slots: Vec<HashSlot> = field("slots", slots)?;
             let op: HashOp = field("op", op)?;
             serde_json::to_string(&hash_table::run(capacity, &slots, op)?)
-        }
-        StepLogRequest::BinaryHeap {
-            order,
-            capacity,
-            items,
-            op,
-        } => {
-            let order: HeapOrder = field("order", order)?;
-            let capacity: usize = field("capacity", capacity)?;
-            let items: Vec<i32> = field("items", items)?;
-            let op: HeapOp = field("op", op)?;
-            serde_json::to_string(&heap::run(order, capacity, &items, op)?)
         }
     };
     reply.map_err(|error| format!("The step log reply could not be written: {error}."))

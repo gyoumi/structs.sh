@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
-import type { HeapOrder } from '@/Services/crumbs/crumbs';
+import { describe, expect, it, vi } from 'vitest';
 import { canvasMarkup, resetCanvases } from '@/test/hashTableVisualiser';
-import { FIFTEEN, show } from '@/test/heapScene';
-import { keyProblems, setUpHeapWasmEnvironment, wasmHeapLoad } from '@/test/heapRun';
+import { HEAP_CODE } from '@/test/heapCode';
+import { heapFrom } from '@/test/heapModel';
+import { keyProblems } from '@/test/heapRun';
+import { FIFTEEN, setUpHeapEnvironment, show } from '@/test/heapScene';
 import { restingShownProblems, stateOf } from '@/test/heapStops';
-import { isHeap, readHeapState, type HeapState } from '../util/heapState';
+import HeapStepPlayer from '../animation-producer/HeapStepPlayer';
+import { isHeap, readHeapState, type HeapOrder, type HeapState } from '../util/heapState';
 import type { ParsedHeapShare } from '../util/shareEncoding';
 import GraphicalHeap from './GraphicalHeap';
 
-setUpHeapWasmEnvironment();
+setUpHeapEnvironment();
 
 const MAX_HEAP: HeapState = { order: 'max', items: [9, 4, 7, 1, 3] };
 const MIN_HEAP: HeapState = { order: 'min', items: [1, 3, 7, 4, 9] };
@@ -70,10 +72,10 @@ describe('GraphicalHeap state API', () => {
       const heap = new GraphicalHeap();
       heap.loadState(MIN_HEAP);
       heap.load(keys);
-      const want = wasmHeapLoad('max', keys);
+      const want = heapFrom('max', keys);
       expect(
         stateOf(heap),
-        `loadState(${show(MIN_HEAP)}) then load(${show(keys)}): want the engine's max-heap from inserting them in order`
+        `loadState(${show(MIN_HEAP)}) then load(${show(keys)}): want the max-heap from inserting them in order`
       ).toEqual({ order: 'max', items: want });
       expectDrawn(want, `load(${show(keys)})`);
     }
@@ -85,10 +87,10 @@ describe('GraphicalHeap state API', () => {
       const keys = [30, 10, 50, 20, 40, 10];
       const heap = new GraphicalHeap();
       heap.loadKeys(order, keys);
-      const want = wasmHeapLoad(order, keys);
+      const want = heapFrom(order, keys);
       expect(
         stateOf(heap),
-        `loadKeys('${order}', ${show(keys)}): want the engine's ${order}-heap from inserting them in order`
+        `loadKeys('${order}', ${show(keys)}): want the ${order}-heap from inserting them in order`
       ).toEqual({ order, items: want });
       expectDrawn(want, `loadKeys('${order}', ${show(keys)})`);
     }
@@ -202,7 +204,7 @@ describe('GraphicalHeap state API', () => {
     const heap = new GraphicalHeap();
     heap.loadState(MIN_HEAP);
     heap.restoreState([1, 12, 5]);
-    const want = wasmHeapLoad('max', [1, 12, 5]);
+    const want = heapFrom('max', [1, 12, 5]);
     expect(
       stateOf(heap),
       `loadState(${show(MIN_HEAP)}) then restoreState([1, 12, 5]): want the max-heap load([1, 12, 5]) gives`
@@ -299,6 +301,31 @@ const BAD_CALLS = BAD_KEYS.flatMap(({ name, keys }) => [
   },
 ]);
 
+/** 17 keys that are already a max-heap, so only their number stops them from being drawn as they stand. */
+const DESCENDING = Array.from({ length: 17 }, (_, i) => 90 - i);
+/** The 16th and 17th would go to the root of a max-heap and of a min-heap. */
+const MIXED = [50, 20, 70, 40, 60, 30, 80, 10, 55, 25, 75, 45, 65, 35, 85, 99, 0];
+
+describe('GraphicalHeap keeps the first fifteen keys and leaves out the rest', () => {
+  it.each([
+    { how: 'load', order: 'max' as const, keys: DESCENDING },
+    { how: 'load', order: 'max' as const, keys: MIXED },
+    { how: "loadKeys('max')", order: 'max' as const, keys: MIXED },
+    { how: "loadKeys('min')", order: 'min' as const, keys: MIXED },
+  ])('$how of $keys', ({ how, order, keys }) => {
+    const heap = new GraphicalHeap();
+    if (how === 'load') heap.load(keys);
+    else heap.loadKeys(order, keys);
+    const want = heapFrom(order, keys.slice(0, 15));
+    const label = `${how} of the 17 keys ${show(keys)}`;
+    expect(stateOf(heap), `${label}: the ${order}-heap of its first 15`).toEqual({
+      order,
+      items: want,
+    });
+    expectDrawn(want, label);
+  });
+});
+
 describe('GraphicalHeap rejects bad keys', () => {
   it.each(BAD_CALLS)(
     '$what on the $start.order-heap $start.items throws RangeError and changes nothing',
@@ -328,7 +355,7 @@ describe('GraphicalHeap rebuild into the order it already has', () => {
     { state: MAX_HEAP, call: 'switchToMax' as const },
     { state: MIN_HEAP, call: 'switchToMin' as const },
   ])(
-    "rebuild('$state.order') and $call() on a $state.order-heap give a producer with no steps and change nothing",
+    "rebuild('$state.order') and $call() on a $state.order-heap show rebuild's code with no steps and change nothing",
     ({ state, call }) => {
       const heap = new GraphicalHeap();
       heap.loadState(state);
@@ -342,9 +369,28 @@ describe('GraphicalHeap rebuild into the order it already has', () => {
           producer.allRunners.length,
           `${label}: want no steps, got ${producer.allRunners.length}`
         ).toBe(0);
+        expect(producer.code, `${label}: the code shown, that heap's rebuild`).toBe(
+          HEAP_CODE[state.order].rebuild
+        );
         expect(stateOf(heap), `${label}: the heap should be unchanged`).toEqual(state);
         expectDrawn(state.items, label);
       });
     }
   );
+});
+
+it('a switch that throws while its steps are built still leaves a heap of the new order', () => {
+  const heap = new GraphicalHeap();
+  heap.loadState({ order: 'max', items: [9, 4, 7] });
+  const broken = vi.spyOn(HeapStepPlayer.prototype, 'playSteps').mockImplementation(() => {
+    throw new Error('the test broke the player');
+  });
+  expect(() => heap.switchToMin(), 'switchToMin() on [9, 4, 7] with a broken player').toThrow(
+    'the test broke the player'
+  );
+  broken.mockRestore();
+  expect(stateOf(heap), 'after it: the keys inserted in order into a min-heap').toEqual({
+    order: 'min',
+    items: heapFrom('min', [9, 4, 7]),
+  });
 });

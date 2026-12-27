@@ -1,8 +1,9 @@
-import type { HeapOrder } from '@/Services/crumbs/crumbs';
+import type { HeapOrder } from '@/visualiser-src/heap-visualiser/util/heapState';
 
-const better = (order: HeapOrder): string => (order === 'max' ? '>' : '<');
+// The code the heap page shows for each operation, written out here so that a change to
+// max_heap.c or min_heap.c that a user would see has to be made here too.
 
-export const insertCodeSnippet = (order: HeapOrder): string => `void insert(Heap *h, int key) {
+const insert = (sign: '>' | '<') => `void insert(Heap *h, int key) {
     if (h->size == CAPACITY) {
         return;
     }
@@ -10,7 +11,7 @@ export const insertCodeSnippet = (order: HeapOrder): string => `void insert(Heap
     h->a[i] = key;
     while (i > 0) {
         int p = (i - 1) / 2;
-        if (h->a[i] ${better(order)} h->a[p]) {
+        if (h->a[i] ${sign} h->a[p]) {
             swap(&h->a[i], &h->a[p]);
             i = p;
         } else {
@@ -19,7 +20,7 @@ export const insertCodeSnippet = (order: HeapOrder): string => `void insert(Heap
     }
 }`;
 
-export const popCodeSnippet = (order: HeapOrder): string => `int pop(Heap *h) {
+const pop = (sign: '>' | '<') => `int pop(Heap *h) {
     if (h->size == 0) {
         return -1;
     }
@@ -33,10 +34,10 @@ export const popCodeSnippet = (order: HeapOrder): string => `int pop(Heap *h) {
     while (2 * i + 1 < h->size) {
         int best = 2 * i + 1;
         int right = best + 1;
-        if (right < h->size && h->a[right] ${better(order)} h->a[best]) {
+        if (right < h->size && h->a[right] ${sign} h->a[best]) {
             best = right;
         }
-        if (h->a[best] ${better(order)} h->a[i]) {
+        if (h->a[best] ${sign} h->a[i]) {
             swap(&h->a[i], &h->a[best]);
             i = best;
         } else {
@@ -46,7 +47,7 @@ export const popCodeSnippet = (order: HeapOrder): string => `int pop(Heap *h) {
     return root;
 }`;
 
-export const rebuildCodeSnippet = (order: HeapOrder): string => `void rebuild(Heap *h) {
+const rebuild = (sign: '>' | '<') => `void rebuild(Heap *h) {
     int n = h->size;
     int old[CAPACITY];
     for (int k = 0; k < n; k++) {
@@ -58,7 +59,7 @@ export const rebuildCodeSnippet = (order: HeapOrder): string => `void rebuild(He
         h->a[i] = old[k];
         while (i > 0) {
             int p = (i - 1) / 2;
-            if (h->a[i] ${better(order)} h->a[p]) {
+            if (h->a[i] ${sign} h->a[p]) {
                 swap(&h->a[i], &h->a[p]);
                 i = p;
             } else {
@@ -67,3 +68,8 @@ export const rebuildCodeSnippet = (order: HeapOrder): string => `void rebuild(He
         }
     }
 }`;
+
+export const HEAP_CODE: Record<HeapOrder, Record<'insert' | 'pop' | 'rebuild', string>> = {
+  max: { insert: insert('>'), pop: pop('>'), rebuild: rebuild('>') },
+  min: { insert: insert('<'), pop: pop('<'), rebuild: rebuild('<') },
+};
