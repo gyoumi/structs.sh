@@ -1688,14 +1688,35 @@ cookies and `Server-Timing` included.
     (`crumbs-templates` on desktop and `crumbs-templates-phone` at `390x844`),
     for 120s each.
 - **3c. `linked-list-index-drift`, `localStorage` persistence and failures.**
-  - Guided `OperationBuilder` actions (add, edit, reorder, remove insert and
-    delete ops, boundary indices, clear, run).
-  - Properties: cost, operations, and nodes-walked readouts remain consistent;
-    reloading in the middle of a game or a run restores exact saved tries and
-    streak from `localStorage` without granting extra tries (coming back to a
-    finished game is 3a.4's), and other tabs stay in step; corrupted/full
-    `localStorage` and `/api/crumbs` `404`/`503` responses show the recovery UI
-    (`unavailable`/`unreachable` and Retry) with zero uncaught errors.
+  - **3c.1. `linked-list-index-drift` and `OperationBuilder`.**
+    - Guided `OperationBuilder` actions (`driftPlan.ts`, `driftActions.ts`,
+      `driftCustom.ts`) exercising insert & delete operations, boundary indices,
+      invalid draft hints (`Delete takes an index from 0 to 3.`), mid-queue
+      out-of-range delete invalidation after removal (`data-invalid="true"` and
+      disabled `Run`/`Add operation`), empty-list delete hints, single-op
+      removal, `Clear operations`, Enter-to-add, and all three try outcomes
+      (`unsolved` cost 1 miss, `costly` cost 14 solved above goal, `cheap` cost
+      5 solved `<=` goal 6 ⭐) in alternating orders to verify lower-wins
+      `Lowest` scoring.
+    - Pure checks (`driftChecks.ts` + `.test.mjs`, `driftPage.ts`,
+      `driftExtractor.ts`, `driftProperties.ts`, `crumbs-index-drift.ts`):
+      `editorMatches`, `readoutsValid` (`Cost === Operations + Nodes walked`,
+      finite bounds), `readoutsMonotonic` (forward play), `drawingValid`
+      (reusing `linkedListChecks.ts` markers, settled chain geometry, exact
+      start/final values, and bounded fade deadline), `scoreMatches` (lower-wins
+      `Lowest`, chips, goal nudge, end message, `Share`, phone strip), plus
+      `triesNeverPast3`, `controlsReachable`, `staysOnPage`, `noAlerts`,
+      `gameGoesOn`, `pageScrolls`, `runShown`, and all shared defaults.
+    - Run as the twenty-first and twenty-second `bombadil-crumbs` matrix entries
+      (`crumbs-index-drift` on desktop and `crumbs-index-drift-phone` at
+      `390x844`), for 90s each.
+  - **3c.2. `localStorage` persistence, cross-tab sync, and storage failures.**
+    - Reloading in the middle of a game or a run restores exact saved tries and
+      streak from `localStorage` without granting extra tries (coming back to a
+      finished game is 3a.4's), and other tabs stay in step; corrupted/full
+      `localStorage` and `/api/crumbs` `404`/`503` responses show the recovery
+      UI (`unavailable`/`unreachable` and Retry, and save-failure alert) with
+      zero uncaught errors.
 
 **Done when** all seven Crumbs templates plus reload and error states pass
 Bombadil runs on desktop and phone, and `.github/workflows/bombadil.yml` covers

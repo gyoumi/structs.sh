@@ -285,6 +285,16 @@ jobs:
             viewport: phone
             # All six templates with scrolling on a phone need 120s.
             time_limit: 120s
+          - spec: crumbs-index-drift
+            what: linked-list-index-drift and OperationBuilder
+            # Both curated 3-try games (invalid boundary/mid-queue/empty deletes, remove, clear, lower-wins scoring) fit comfortably in 90s.
+            time_limit: 90s
+          - spec: crumbs-index-drift
+            name: crumbs-index-drift-phone
+            what: linked-list-index-drift and OperationBuilder on a 390x844 phone
+            viewport: phone
+            # Same OperationBuilder coverage with phone scrolling and strip checks.
+            time_limit: 90s
     env:
       TIME_LIMIT: ${{ inputs.time_limit || matrix.time_limit || '60s' }}
     steps:
