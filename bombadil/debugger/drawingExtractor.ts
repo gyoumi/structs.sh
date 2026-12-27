@@ -13,7 +13,7 @@ import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check, type Che
 import { cutValues, overlaps, readTrees, treesDifference } from './drawingGraph.ts';
 import { readDrawnGraph, readNextField } from './drawingPage.ts';
 import { isDrawingSource, type PointerField } from './drawingProgram.ts';
-import { KNOWN_PROGRAMS, treesAt } from './drawingPrograms.ts';
+import { KNOWN_PROGRAMS, neverSet, treesAt } from './drawingPrograms.ts';
 import { drawingSessionTransition, NO_DRAWING_SESSION, type DrawingSession } from './drawingSession.ts';
 import { compiledSession, readDebugger } from './debuggerExtractor.ts';
 import { clickLabel, CUSTOM_ACTIONS, customActionOf } from './editorExtractor.ts';
@@ -57,6 +57,7 @@ export type DrawingModel = {
   /** Why the drawing is not in the client's layout, for any program. */
   unsettled: string | null;
   overlaps: string[];
+  /** Without those malloc left there: they are addresses, longer than any value the programs set. */
   cutValues: string[];
   session: DrawingSession;
   /** A check still open: the generator only waits until it is met or too old. */
@@ -72,6 +73,8 @@ const checks: Record<Obligation, Check> = { drawing: NO_CHECK, together: NO_CHEC
 /** The way of the last stepping action, until a step is reached by it. */
 let way: Way | null = null;
 let shown = { index: -1, latest: -1, field: null as PointerField | null, requestId: -1 };
+/** Values malloc left in a generated program's nodes, kept as a node can still be leaving when the next program starts. */
+const leftoverValues = new Set<string>();
 /** The subject of this state's drawing, once drawingCell has run. */
 let subjectShown: string | null = null;
 
@@ -158,6 +161,8 @@ function nextModel(state: State): DrawingModel {
   const difference = expected && treesDifference(expected, graph);
   const unsettled = drawn.status === 'unsettled' ? drawn.why : null;
   const apart = overlaps(graph);
+  const cut = cutValues(graph);
+  if (started) neverSet(text, cut).forEach((value) => leftoverValues.add(value));
   const now = Date.now();
   const read = (kind: Obligation, checked: string | null, differs: boolean) => followCheck(kind, checkEvent(checked, differs, now));
   did.push(...read('drawing', expected && subject, difference !== null));
@@ -184,7 +189,7 @@ function nextModel(state: State): DrawingModel {
     difference,
     unsettled,
     overlaps: apart,
-    cutValues: cutValues(graph),
+    cutValues: cut.filter((value) => !leftoverValues.has(value)),
     session,
     waitFor: open ?? null,
     did,

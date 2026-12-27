@@ -5,9 +5,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { around, expectCall, kitHeap, kitTrees, load, readProgram, runProgram, show } from './drawingTestKit.mjs';
+import { around, expectCall, isKnown, kitHeap, kitTrees, load, readProgram, runProgram, show } from './drawingTestKit.mjs';
 
-const { DRAWING_FILE, KNOWN_PROGRAMS, treesAt } = await load('./drawingPrograms.ts');
+const { DRAWING_FILE, KNOWN_PROGRAMS, neverSet, treesAt } = await load('./drawingPrograms.ts');
 const { drawingSource } = await load('./drawingProgram.ts');
 
 const sourceOf = (name) => readFileSync(new URL(`../../e2e/programs/${name}`, import.meta.url), 'utf8');
@@ -90,7 +90,7 @@ describe('treesAt: generated programs', () => {
       [...read.statements.map((s) => s.line), read.returnLine].forEach((line, k) => {
         const heap = kitHeap(states[k]);
         for (const field of read.fields) {
-          trees(DRAWING_FILE, text, line, field, kitTrees(heap, field), `drawingSource(${seed}) at line ${line} along ${field}: the trees of the heap the kit reads, ${show(heap)}`);
+          trees(DRAWING_FILE, text, line, field, isKnown(states[k]) ? kitTrees(heap, field) : null, `drawingSource(${seed}) at line ${line} along ${field}: the trees of the heap the kit reads (null while a node holds leftovers), ${show(heap)}`);
         }
         trees(DRAWING_FILE, text, line, null, null, `drawingSource(${seed}) with no field known`);
       });
@@ -105,5 +105,22 @@ describe('treesAt: generated programs', () => {
     const line = read.statements[3].line;
     trees(DRAWING_FILE, text.replace('    return 0;', '    return 0; '), line, 'next', null, 'drawingSource(2) with a space added is not generated');
     trees(DRAWING_FILE, `// drawing 4\n${text.split('\n').slice(1).join('\n')}`, line, 'next', null, 'the body of seed 2 under the line of seed 4');
+  });
+});
+
+describe('neverSet: the drawn values a generated program never sets, so what malloc left in a node', () => {
+  const never = (text, drawn, expected, why) => expectCall('neverSet', neverSet, [text, drawn], expected, why);
+  const text = drawingSource(2);
+  const values = readProgram(text).statements.filter((s) => s.op.kind === 'value').map((s) => String(s.op.value));
+  it('a value no statement sets, whole and with its sign', () => {
+    never(text, ['65716', values[0], '-70000'], ['65716', '-70000'], `drawingSource(2) sets ${show(values)}`);
+    never(text, values, [], 'every one of these is set by drawingSource(2)');
+    never(text, [`${values[0]}1`], [`${values[0]}1`], `${values[0]} is only the start of it`);
+    never(text, [], [], 'nothing drawn');
+  });
+  it('none for any other program, whose values the spec does not know', () => {
+    never(sourceOf('append.c'), ['65716'], [], 'append.c is not generated');
+    never(`${text}\n`, ['65716'], [], 'an edited program is not generated');
+    never('', ['65716'], [], 'no program');
   });
 });

@@ -7,7 +7,7 @@
 // step shown and the field): a new one restarts it. drawingActions.ts waits
 // while one is open, so no move of the spec's cancels it
 // (drawingExtractor.ts counts how often each was met or cancelled, for the
-// trace). Gates for client bugs: B39 and B41 in the generated programs
+// trace). Gates for client bugs: B41 in the generated programs
 // (drawingProgram.ts), B40 in drawingGraph.ts's overlaps, B42 in
 // configPage.ts's seenGroups.
 import { always, eventually } from '@antithesishq/bombadil';

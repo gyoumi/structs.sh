@@ -67,6 +67,15 @@ const KNOWN: Readonly<Record<string, Known>> = {
 
 export const KNOWN_PROGRAMS: readonly string[] = Object.keys(KNOWN);
 
+/**
+ * The drawn values a generated program never sets: what malloc left in a node,
+ * drawn until the program sets its value. None for any other text.
+ */
+export function neverSet(text: string, drawn: readonly string[]): string[] {
+  if (!isDrawingSource(text)) return [];
+  return drawn.filter((value) => !text.includes(`->value = ${value};`));
+}
+
 /** The trees the drawing must show at this line, or null when they are not known. */
 export function treesAt(name: string, text: string, line: number, field: PointerField | null): readonly string[] | null {
   if (field === null) return null;
