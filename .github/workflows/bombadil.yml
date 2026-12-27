@@ -295,6 +295,16 @@ jobs:
             viewport: phone
             # Same OperationBuilder coverage with phone scrolling and strip checks.
             time_limit: 90s
+          - spec: crumbs-persistence
+            what: localStorage persistence, cross-tab sync, storage failures and API recovery
+            # All 5 scenarios (mid-game/mid-run reload, StorageEvent, BroadcastChannel, corrupt/quota, 404/503 recovery) cycle in 120s.
+            time_limit: 120s
+          - spec: crumbs-persistence
+            name: crumbs-persistence-phone
+            what: localStorage persistence, cross-tab sync, storage failures and API recovery on a 390x844 phone
+            viewport: phone
+            # Same 5 persistence and recovery scenarios with phone scrolling and strip checks.
+            time_limit: 120s
     env:
       TIME_LIMIT: ${{ inputs.time_limit || matrix.time_limit || '60s' }}
     steps:
