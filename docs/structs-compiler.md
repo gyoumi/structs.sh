@@ -2432,6 +2432,49 @@ as the last pass has one comparison and it swapped.
 The counts don't change. The recordings of the pages in `e2e/fixtures/` are made again for every sort, and
 those of adding and removing values stay as they are.
 
+### 26. The heap page in C (steps 9a to 9c, proposed)
+
+The heap page already plays from a log of steps, but the log comes from Rust
+(`game-server/crumbs/src/heap.rs`), and the C in its code panel is text that nothing runs.
+`stepLines.ts` finds the line to mark by searching that text. These steps make the page run the C it shows.
+
+**The C.** The page's three functions, `insert`, `pop` and `rebuild`, as they are now, with a struct,
+`create_heap`, `swap` and an `append` that only builds the starting array:
+
+```c
+typedef struct heap {
+    int *a;
+    int size;
+} Heap;
+//@structs array(Heap, data: a, size: size)
+```
+
+Checked on 28 December 2026 with a throwaway file: the three functions compile word for word, and the
+compiler and the recorder need no changes. An insert into 4 keys records 23 stops, a pop from 5 keys 25, and
+a rebuild of 15 keys 335.
+
+**Min and max.** The two orders show different code, `<` or `>`. Each gets a file, `max_heap.c` and
+`min_heap.c`, and a test checks that nothing but those signs differs.
+
+**The steps.** `heapSteps` turns a run into the steps the player already takes, each now with its line.
+The drawing, `HeapAnimationProducer` and `heapScene`, stays as it is, so the look and motions do too. No new
+annotation is needed for the tree: the page draws it from the array.
+
+**Special cases.** What the page shows that a step for each line that reads or changes the array wouldn't:
+
+| | What the page shows |
+|---|---|
+| H1 | In `pop`, choosing the better child (line 15) and comparing it with the key moving down (line 18) are one step on line 18, counted as one comparison |
+| H2 | `rebuild` starts on `h->size = 0;`. Copying the keys to `old` isn't shown |
+| H3 | A key that is in place has a step of its own, which turns it plain, on the `break;` or `while` that stopped it |
+| H4 | `rebuild` ends on its closing brace |
+
+They are all matched first, and 9c is where to choose which to keep.
+
+**The Rust heap.** Once the page runs C, nothing on it calls `heap.rs`. The engine stays, as the heap
+puzzles in `docs/puzzle-ideas.md` need one that can score answers. Its way into the page goes:
+`runHeapStepLog`, `heapTypes.ts` and `binary-heap` in `step_log_wire.rs`.
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST and linked-list visualisers (and the debugger's tree and list
@@ -2536,3 +2579,14 @@ written down, then drop the ones not worth keeping and delete the hand-written c
 | **8b** | Recursive sorts (`merge` and `quick`) in `sorting.c` and `sortSteps` | Add `merge_sort` (`below` scratch row) and `quicksort` + `partition` (two-function code panel, `i`/`j` pointers, greyed ranges, comparison card) verified against all 24 Merge and Quick recordings ([details](#23-merge-and-quick-in-sortingc-and-structs-code-step-8b)) |
 | **8c** | The sorting page on `sorting.c` | `SortsStepAnimationProducer` and `GraphicalSortList` on compiled `sorting.c`, sorting motion recordings, side-by-side comparison video, and exact CRUMBS sorting counts ([details](#24-the-sorting-page-on-sortingc-step-8c)) |
 | **8d** | Drop the special cases that aren't kept, and delete hand-written sorting | Only `sorting.c` is left ([details](#25-what-each-sort-shows-step-8d)) |
+
+## Then: heaps
+
+**Decided on 28 December 2026:** heaps are next, as a heap is an array and its page already draws
+the sorting page's bars. The steps below are a proposal ([details](#26-the-heap-page-in-c-steps-9a-to-9c-proposed)).
+
+| Step | Scope | Deliverable |
+|---|---|---|
+| **9a** | `max_heap.c`, `min_heap.c` and `heapSteps`, and recordings of today's page | The same steps and lines as the Rust heap gives, for every operation on every small heap and on random ones of up to 15 keys. Step and motion recordings of the page, made before it changes. Nothing a user sees changes |
+| **9b** | The heap page on that C | The same look, motions and counts, checked against the recordings, and a side-by-side video. The text snippets, `stepLines.ts` and the page's way into the Rust heap go |
+| **9c** | Choose the special cases to keep | H1 to H4, dropped or kept, with the recordings made again where that changes them |
