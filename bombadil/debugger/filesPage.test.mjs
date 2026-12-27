@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { it } from 'node:test';
-import { readRows } from './filesPage.ts';
+import { readDialog, readRows } from './filesPage.ts';
 
 const clientRequire = createRequire(new URL('../../client/package.json', import.meta.url));
 const { JSDOM } = clientRequire('jsdom');
@@ -29,4 +29,18 @@ it('reads folder paragraphs and file button labels in order, ignoring icon rippl
     { kind: 'folder', name: 'root', path: 'root' },
     { kind: 'file', name: 'main.c', path: 'root/main.c' },
   ], 'an expanded root with one file button should expose exactly the folder and its named file');
+});
+
+it('reads delete dialog titles for nothing selected, files (preserving spaces) and folders', (t) => {
+  const cases = [
+    ['Nothing selected to delete', { status: 'delete', target: { kind: 'nothing' } }],
+    ['Are you sure you want to delete file " pad.c"?', { status: 'delete', target: { kind: 'file', name: ' pad.c' } }],
+    ['Are you sure you want to delete folder "work"?', { status: 'delete', target: { kind: 'folder', name: 'work' } }],
+    ['Unexpected title', { status: 'unknown', title: 'Unexpected title' }],
+  ];
+  for (const [title, expected] of cases) {
+    const { window } = new JSDOM(`<div role="dialog"><h2>${title}</h2></div>`);
+    t.after(() => window.close());
+    assert.deepEqual(readDialog(window.document), expected, `readDialog for title ${JSON.stringify(title)}`);
+  }
 });

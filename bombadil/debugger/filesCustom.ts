@@ -13,13 +13,17 @@ export const seedFiles = registerCustomAction(FILES_ACTIONS.seed, async (_doc: D
   win.location.reload();
 });
 
-/** Replaces the open file's whole text with a program, as a user pasting it over a selection. */
+/**
+ * Replaces the open file's whole text with a program, as a user pasting it over
+ * a selection. Goes through Ace's `insertstring` command so `readOnly` (when no
+ * file is open, B18) is honoured.
+ */
 export const writeProgram = registerCustomAction(FILES_ACTIONS.writeProgram, async (doc: Document, _win: Window, name: string) => {
   const editor = aceEditorOf(doc);
   const text = programText(name);
   if (!editor || text === '') return;
   editor.selectAll();
-  editor.insert(text);
+  editor.execCommand('insertstring', text);
 });
 
 /** Between the two clicks of a double-click: React renders in between, as with a person's. */

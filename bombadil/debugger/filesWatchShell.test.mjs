@@ -4,8 +4,8 @@
 // changes, also with a dialog open.
 import { describe, it } from 'node:test';
 import {
-  CLOSED, creating, DELETING, expectNext, expectSame, file, inFolder, loaded, onFile, ROOT_SELECTED, TREE,
-  UNLOADED, withChild, without,
+  CLOSED, creating, deletingFile, deletingFolder, expectNext, expectSame, file, inFolder, loaded, onFile,
+  onFileWithFolder, ROOT_SELECTED, TREE, UNLOADED, withChild, without,
 } from './filesWatchTestKit.mjs';
 
 const HELLO = 'root/work/hello.c';
@@ -25,7 +25,7 @@ describe('shellRan from unloaded', () => {
 
 describe('shellRan from loaded', () => {
   it('replaces the tree; expanded folders, selection and dialog stay', () => {
-    for (const selection of [ROOT_SELECTED, inFolder('root/lists'), onFile(HELLO), onFile(HELLO, 'root/lists')]) {
+    for (const selection of [ROOT_SELECTED, inFolder('root/lists'), onFile(HELLO), onFileWithFolder(HELLO, 'root/lists')]) {
       expectNext(loaded({ expanded: EXPANDED, selection }), shellRan(TOUCHED), loaded({ tree: TOUCHED, expanded: EXPANDED, selection }),
         `touch a.c in the console: the tree has a.c; selection ${selection.status} is untouched`);
     }
@@ -33,21 +33,23 @@ describe('shellRan from loaded', () => {
   it('rm of the open file: selection resets to root, as after Delete', () => {
     expectNext(loaded({ expanded: EXPANDED, selection: onFile(HELLO) }), shellRan(NO_HELLO, HELLO), loaded({ tree: NO_HELLO, expanded: EXPANDED, selection: ROOT_SELECTED }),
       'rm of the open file resets selection to root as Delete does');
-    expectNext(loaded({ expanded: EXPANDED, selection: onFile(HELLO, 'root/lists') }), shellRan(NO_HELLO, HELLO), loaded({ tree: NO_HELLO, expanded: EXPANDED, selection: ROOT_SELECTED }),
+    expectNext(loaded({ expanded: EXPANDED, selection: onFileWithFolder(HELLO, 'root/lists') }), shellRan(NO_HELLO, HELLO), loaded({ tree: NO_HELLO, expanded: EXPANDED, selection: ROOT_SELECTED }),
       'folder resets to root along with clearing the open file');
   });
   it('rm of another file: the open file stays open', () => {
     expectNext(loaded({ expanded: EXPANDED, selection: onFile(HELLO) }), shellRan(NO_COUNTER, COUNTER), loaded({ tree: NO_COUNTER, expanded: EXPANDED, selection: onFile(HELLO) }),
       'counter.c is not the open file');
+    expectNext(loaded({ expanded: EXPANDED, selection: onFileWithFolder(HELLO, 'root/lists') }), shellRan(NO_COUNTER, COUNTER), loaded({ tree: NO_COUNTER, expanded: EXPANDED, selection: onFileWithFolder(HELLO, 'root/lists') }),
+      'counter.c is not the open file while another folder is selected');
     expectNext(loaded({ expanded: EXPANDED, selection: inFolder('root/work') }), shellRan(NO_HELLO, HELLO), loaded({ tree: NO_HELLO, expanded: EXPANDED, selection: inFolder('root/work') }),
       'no file is open');
   });
   it('a dialog open: the tree is still replaced and the dialog stays', () => {
-    for (const dialog of [creating('file', 'n.c'), creating('folder', ''), DELETING]) {
+    for (const dialog of [creating('file', 'n.c'), creating('folder', ''), deletingFolder('root/work')]) {
       expectNext(loaded({ expanded: EXPANDED, selection: inFolder('root/work'), dialog }), shellRan(TOUCHED), loaded({ tree: TOUCHED, expanded: EXPANDED, selection: inFolder('root/work'), dialog }),
         `the ${dialog.status} dialog does not stop what the console already did`);
     }
-    expectNext(loaded({ expanded: EXPANDED, selection: onFile(HELLO), dialog: DELETING }), shellRan(NO_HELLO, HELLO), loaded({ tree: NO_HELLO, expanded: EXPANDED, selection: ROOT_SELECTED, dialog: DELETING }),
+    expectNext(loaded({ expanded: EXPANDED, selection: onFile(HELLO), dialog: deletingFile(HELLO) }), shellRan(NO_HELLO, HELLO), loaded({ tree: NO_HELLO, expanded: EXPANDED, selection: ROOT_SELECTED, dialog: deletingFile(HELLO) }),
       'the event applies in full under a dialog: the open file was removed');
   });
   it('the same tree object: the same state, whatever removed says', () => {

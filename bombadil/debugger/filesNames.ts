@@ -1,11 +1,11 @@
 // Names the file manager spec (2c.1) types into the create dialog, and the
-// names it never creates (B17). Pure.
-import type { Path } from './filesWatch.ts';
+// names it never creates. Pure.
 
 /**
  * Typed one or two at a time: plain names, names the seeded tree uses in
- * other folders, spaces inside and around, unicode, dots, upper case, markup,
- * blanks (Create must stay disabled) and pieces that extend another name.
+ * other folders, prototype names and `root` (B17 fixed in #262), spaces inside
+ * and around, unicode, dots, upper case, markup, blanks (Create must stay
+ * disabled) and pieces that extend another name.
  */
 export const NAME_PIECES: readonly string[] = [
   'notes.c',
@@ -17,6 +17,9 @@ export const NAME_PIECES: readonly string[] = [
   'work',
   'lists',
   'empty',
+  'root',
+  'constructor',
+  'toString',
   'my file.c',
   ' pad.c',
   'pad.c ',
@@ -40,12 +43,12 @@ export const NAME_PIECES: readonly string[] = [
 export const MAX_NAME_LENGTH = 24;
 
 /**
- * B17: a name with '/', `root` in the root folder and names every object has
- * (`constructor`, `__proto__`...) break the tree. Names of digits only are
- * stored before the others (JS orders such keys first), so none is created.
+ * Names refused with an alert that leaves the create dialog open ('/' and
+ * '__proto__') or reordered first by JavaScript object keys (digits only,
+ * which the model does not follow).
  */
-export function isForbiddenName(name: string, folder: Path): boolean {
-  return name.includes('/') || (name === 'root' && folder === 'root') || name in Object.prototype || /^\d+$/.test(name);
+export function isForbiddenName(name: string): boolean {
+  return name.includes('/') || name === '__proto__' || /^\d+$/.test(name);
 }
 
 /** Regexp source matching exactly this text, for TypeText. */

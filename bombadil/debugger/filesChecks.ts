@@ -3,7 +3,7 @@
 // model and the stored tree, the rows shown or the dialog shown. Pure, so it
 // is unit tested in Node. Every message names the path, the expected and the
 // actual value.
-import type { Dialog, FileNode, FolderNode, Path, Row, TreeNode } from './filesWatch.ts';
+import type { DeleteTarget, Dialog, FileNode, FolderNode, Path, Row, TreeNode } from './filesWatch.ts';
 
 /** Longest value quoted in a message, so a whole file's data does not flood the trace. */
 const MAX_SHOWN = 120;
@@ -121,11 +121,19 @@ export function rowsDifference(expected: readonly Row[], shown: readonly ShownRo
   return null;
 }
 
+export type ShownDeleteTarget =
+  | { kind: 'nothing' }
+  | { kind: 'file' | 'folder'; name: string };
+
 export type ShownDialog =
   | { status: 'none' }
   | { status: 'create'; what: 'file' | 'folder'; name: string; confirmDisabled: boolean }
-  | { status: 'delete' }
+  | { status: 'delete'; target: ShownDeleteTarget }
   | { status: 'unknown'; title: string };
+
+function describeDeleteTarget(target: ShownDeleteTarget): string {
+  return target.kind === 'nothing' ? 'nothing selected' : `${target.kind} ${show(target.name)}`;
+}
 
 function describeDialog(dialog: ShownDialog): string {
   switch (dialog.status) {
@@ -134,7 +142,7 @@ function describeDialog(dialog: ShownDialog): string {
     case 'create':
       return `the create ${dialog.what} dialog with name ${show(dialog.name)} and Create ${dialog.confirmDisabled ? 'disabled' : 'enabled'}`;
     case 'delete':
-      return 'the delete dialog';
+      return `the delete dialog for ${describeDeleteTarget(dialog.target)}`;
     case 'unknown':
       return `a dialog titled ${show(dialog.title)}`;
     default:
@@ -142,13 +150,34 @@ function describeDialog(dialog: ShownDialog): string {
   }
 }
 
-/** Whether the dialog shown is the one the model has open: right kind, the name typed, Create disabled exactly while the name is blank. Null when right. */
+function expectedDeleteTarget(target: DeleteTarget): ShownDeleteTarget {
+  switch (target.kind) {
+    case 'root':
+    case 'missing':
+      return { kind: 'nothing' };
+    case 'file':
+    case 'folder':
+      return { kind: target.kind, name: target.name };
+    default:
+      return target satisfies never;
+  }
+}
+
+function sameDeleteTarget(expected: ShownDeleteTarget, shown: ShownDeleteTarget): boolean {
+  if (expected.kind === 'nothing') return shown.kind === 'nothing';
+  return shown.kind === expected.kind && shown.name === expected.name;
+}
+
+/** Whether the dialog shown is the one the model has open: right kind, target or name, Create disabled exactly while blank. Null when right. */
 export function dialogProblem(expected: Dialog, shown: ShownDialog): string | null {
   switch (expected.status) {
     case 'closed':
       return shown.status === 'none' ? null : `expected no dialog, got ${describeDialog(shown)}`;
-    case 'delete':
-      return shown.status === 'delete' ? null : `expected the delete dialog, got ${describeDialog(shown)}`;
+    case 'delete': {
+      const target = expectedDeleteTarget(expected.target);
+      if (shown.status === 'delete' && sameDeleteTarget(target, shown.target)) return null;
+      return `expected the delete dialog for ${describeDeleteTarget(target)}, got ${describeDialog(shown)}`;
+    }
     case 'create': {
       const blank = expected.name.trim() === '';
       const right =

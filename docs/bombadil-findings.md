@@ -95,37 +95,33 @@ and remove any temporary action-generator workaround recorded below.
   - **Found by:** `2c.1` probes on `/debugger`; with the gate removed, `treeShown` and `treeStored` fail within seconds of a live `debugger-files` run (a second Delete after deleting `root/lists/linked_list.c` removed `lists`; a double-click on Delete with `root/empty/hello.c` open removed `empty`), and `noEngineFailure` fails for Compile.
   - **Fix:** #245 made `LocalStorageFS.findNodeByPath` match exact paths only, reset selection to `root` on Delete and `rm` of the open file, guarded double-clicks on Delete, and returned errors in a deleted console working folder. Temporary gates and `fileDeleted`/`folderDeleted` model states were removed in `filesWatch.ts`, `filesActions.ts`, `filesExtractor.ts`, `shellCommands.ts`, `shellActions.ts`, and `shellRun.ts`.
 
-- **B15. A folder cannot be deleted while a file is open.**
+- **B15. [Fixed in #262] A folder cannot be deleted while a file is open.**
   - **Found by:** `2c.1` probes on `/debugger`.
   - **Repro:** open a file, click another folder, click Delete and confirm. The open file is deleted, although the folder was picked last and the dialog (`Are you sure you want to delete this file?`) does not say what it deletes. Nothing shows which folder is selected.
-  - **Root cause:** `FileManager.tsx` deletes `currFocusFilePath || currFocusDirPath`, so an open file always wins.
-  - **Temporary gate:** none. The model expects it: `filesWatch.ts` deletes the open file whatever folder was selected since. When fixing B15, make `confirmed` in a delete dialog delete what the page then deletes (the last thing clicked, or what the dialog names).
+  - **Fix:** #262 tracks the last-clicked tree item (`selectedItem` in `userFsStateStore.ts`, updated on both folder expand and collapse in `Folder.tsx`), captures the delete target in `fileManagerDialog.ts`, names the exact file/folder (or nothing selected) in the Delete dialog, and preserves unrelated open files when deleting a folder. `filesWatch.ts`, `filesPage.ts`, `filesChecks.ts`, `filesExtractor.ts`, `filesActions.ts`, and `shellActions.ts` now model and verify deleting folders while a file is open and checking the Delete dialog title.
 
 - **B16. [Fixed in #245] Create before anything is selected stores the item with a broken path.**
   - **Found by:** `2c.1` probes on `/debugger`; with the gate removed, `treeStored` fails in a live `debugger-files` run (`root/Data: expected path "root/Data", got "/Data"`).
   - **Fix:** #245 initialised `currFocusDirPath` to `'root'`. Temporary gate removed in `filesWatch.ts`, `filesActions.ts`, and `shellActions.ts`.
 
-- **B17. Some names break the tree.**
+- **B17. [Fixed in #262] Some names break the tree.**
   - **Found by:** `2c.1` probes on `/debugger`; with `a/b` allowed, `treeStored` fails in a live `debugger-files` run (`root/work/a/b: expected a name, not empty and without "/", got "a/b"`).
   - **Repro:**
     - A name with `/` (`a/b`) means its folder everywhere but in the list. Inside a folder, work is lost as in B14: with `work` holding `hello.c` and `keep.c`, create `a/b` in it, open it, type (the text goes into `work`'s own `data`) and click Delete: all of `work` is removed. Directly in `root` the text goes into the root folder's `data` and Delete does nothing.
     - A file called `root` in `root`: every later Create there throws `Cannot read properties of undefined` and the dialog stays open. A folder called `root` in `root` breaks it too.
     - Names every object has (`constructor`, `toString`, `__proto__`): `File already exists.`
     - *Console (2c.2):* `touch root` at the prompt in `root` stores a file called `root`; `ls` there then lists nothing, and the next `touch`, `mkdir` or `rm` blanks the whole page (uncaught TypeError, empty body), again after every reload, as the file stays stored and the pane cannot delete it either. `mkdir root` in `root` sends everything made at the prompt in `root` into it.
-  - **Root cause:** names are used as keys of plain objects and as path segments without checks; `findNodeByPath` splits on `/` and skips a segment called `root`.
-  - **Temporary gate:** `bombadil/debugger/filesNames.ts` (`isForbiddenName`): the spec never types or confirms such a name, in the dialog or after `touch` and `mkdir` (`bombadil/debugger/shellCommands.ts`); with it removed for `touch`, `consoleShown` fails in a live `debugger-shell` run (`touch root`, then `ls` in `root`: expected `work lists empty root`, shown nothing). Remove those cases when fixing B17, but keep the one for digits-only names: JavaScript orders such keys first, which the model does not follow.
+  - **Fix:** #262 uses `Object.hasOwn` across `LocalStorageFS`, allows `root` inside `root` (and `constructor`/`toString`/`hasOwnProperty`), and rejects `/` and `__proto__` cleanly in `LocalStorageFS`, `FileManager.tsx`, and `consolePathStore.ts`. `filesNames.ts` and `shellCommands.ts` now exercise `root`, `constructor`, and `toString` (only `/`, `__proto__`, and JS-reordered digits-only names remain skipped).
 
-- **B18. Text typed with no file open is saved as the root folder's `data`.**
+- **B18. [Fixed in #262] Text typed with no file open is saved as the root folder's `data`.**
   - **Found by:** `2c.1` probes on `/debugger`; with the gate removed, `treeStored` (`root: expected a folder without data`) and `openFileShown` fail at once in a live `debugger-files` run.
   - **Repro:** load `/debugger`, type into the empty editor, and reload: the text comes back in the empty editor. Compile only says `No file being selected`.
-  - **Root cause:** `CodeEditor.tsx` looks up `currFocusFilePath` `''`, which `getFileFromPath` resolves to the root folder, and saves edits into it.
-  - **Temporary gate:** `bombadil/debugger/filesActions.ts` only writes into the editor while a file is open (`file`). Remove that gate when fixing B18.
+  - **Fix:** #262 enforces node types in `LocalStorageFS.getFileFromPath` (`'file'` only) so `currFocusFilePath === ''` resolves to `undefined`, making `CodeEditor` read-only and empty, and strips stray folder `data` in `repairPaths`. Removed the B18 gate in `filesActions.ts` and `shellActions.ts`, and updated `writeProgram` (`filesCustom.ts`) to use Ace's `insertstring` command so `readOnly` is honoured.
 
-- **B19. The bundled `linked_list_delete.c` has a wrong `parentPath`.** (Minor.)
+- **B19. [Fixed in #262] The bundled `linked_list_delete.c` has a wrong `parentPath`.** (Minor.)
   - **Found by:** `2c.1` probes on `/debugger`.
   - **Repro:** on a fresh profile, open `2521_Tut02/linked_list_delete.c` and create a file: its path lacks `root/` (`2521_Tut02/new.c`). `readTree` (`filesChecks.ts`) rejects the bundled tree for the same reason.
-  - **Root cause:** `INITIAL_LOCAL_STORAGE_FS` in `IFileSystem.ts` gives it parentPath `2521_Tut02` instead of `root/2521_Tut02`.
-  - **Temporary gate:** none. `bombadil/specs/debugger-files.ts` writes its own small tree first (`filesPrograms.ts`) and checks nothing before.
+  - **Fix:** #262 corrected `linked_list_delete.c`'s `parentPath` to `'root/2521_Tut02'` in `IFileSystem.ts`.
 
 - **B20. [Fixed in #246] When storage is full, work is lost without a word.**
   - **Found by:** `2c.1` probes on `/debugger`.

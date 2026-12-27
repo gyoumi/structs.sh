@@ -28,12 +28,13 @@ function assertNever(value: never): never {
 }
 
 /**
- * The trees the page saves for one event, in order. A refused create and a
- * delete that does nothing save the same tree; a console command saves its
- * tree; editor edits save once in a microtask after remove + insert.
+ * The trees the page saves for one event, in order. A refused create saves the
+ * same tree; a delete on root (no change) saves nothing; a console command
+ * saves its tree; editor edits save once in a microtask after remove + insert.
  */
 export function savedTrees(event: FilesEvent, before: Loaded, after: Loaded): FolderNode[] {
   if (after === before) return [];
+  if (event.type === 'confirmed' && before.dialog.status === 'delete' && after.tree === before.tree) return [];
   if (event.type === 'confirmed' || event.type === 'shellRan' || event.type === 'edited') return [after.tree];
   return [];
 }

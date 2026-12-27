@@ -31,6 +31,7 @@ import {
   EMPTY_TEXT,
   NO_FILES,
   nodeAt,
+  openFile,
   openText,
   transition,
   type FilesEvent,
@@ -102,13 +103,14 @@ function eventsOf(action: Action | null, doc: Document, before: Areas | null): F
 
 /** A word for what one event did, for the trace. */
 function wordOf(before: Loaded, after: Loaded, event: FilesEvent): string | null {
-  if (event.type === 'edited') return after === before ? null : 'edited';
+  if (event.type === 'edited') return after === before ? (openFile(before.selection) === null ? 'editedNoFile' : null) : 'edited';
   if (event.type !== 'confirmed' || after === before) return null;
-  const { dialog, selection } = before;
+  const { dialog } = before;
   if (dialog.status === 'create') return after.tree === before.tree ? (createOutcome(before) === 'exists' ? 'refused' : 'createdNowhere') : `created ${dialog.what}`;
-  if (after.tree === before.tree) return 'deleteDidNothing';
-  if (selection.status !== 'folder') return 'deletedFile';
-  const gone = nodeAt(before.tree, selection.folder);
+  if (dialog.status !== 'delete' || after.tree === before.tree) return 'deleteDidNothing';
+  if (dialog.target.kind === 'file') return 'deletedFile';
+  if (dialog.target.kind !== 'folder') return 'deleteDidNothing';
+  const gone = nodeAt(before.tree, dialog.target.path);
   return gone?.kind === 'folder' && gone.children.length > 0 ? 'deletedFolderWithItems' : 'deletedFolder';
 }
 
@@ -120,8 +122,10 @@ export const FOLDER_NAMES: readonly string[] = ['.', '..'];
 /** The open file's name when it holds a valid program and can compile, else null. */
 export function openValidFile(watch: FilesWatch): string | null {
   const text = openText(watch);
-  if (watch.status !== 'loaded' || watch.selection.status !== 'file' || text === null) return null;
-  const name = baseName(watch.selection.file);
+  if (watch.status !== 'loaded' || text === null) return null;
+  const open = openFile(watch.selection);
+  if (open === null) return null;
+  const name = baseName(open);
   return VALID_TEXTS.includes(text) && !FOLDER_NAMES.includes(name) ? name : null;
 }
 
@@ -171,10 +175,10 @@ function follow(state: State, stored: FolderNode | null): string[] {
 function editorProblem(doc: Document): string | null {
   if (watch.status !== 'loaded') return null;
   if (!aceEditorOf(doc)) return readDebugger(doc).kind === 'present' ? 'editor: expected on the page, missing' : null;
-  const { selection } = watch;
+  const open = openFile(watch.selection);
   const expected = openText(watch) ?? EMPTY_TEXT;
   const shown = textHash(editorTextOf(doc));
-  const what = selection.status === 'file' ? `open file ${selection.file}` : `no file open (${selection.status})`;
+  const what = open !== null ? `open file ${open}` : `no file open (${watch.selection.status})`;
   return shown === expected ? null : `editor, ${what}: expected text ${expected}, shown ${shown}`;
 }
 

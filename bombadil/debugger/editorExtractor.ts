@@ -46,6 +46,7 @@ export type AceEditor = {
   getValue(): string;
   undo(): void;
   insert(text: string): void;
+  execCommand(command: string, args?: unknown): boolean;
   selectAll(): void;
   navigateFileEnd(): void;
   clearSelection(): void;

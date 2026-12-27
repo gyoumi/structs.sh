@@ -30,10 +30,10 @@ export function isGated(tree: FolderNode, cwd: Path, line: string): boolean {
   if (!trimmed.startsWith(`${verb} `) || arg === '' || arg.trimStart() !== arg) return true;
   switch (verb) {
     case 'mkdir':
-      // B17: names that break the tree; '/' is refused without a trailing newline (B24).
-      return arg.includes('/') || isForbiddenName(arg, cwd);
+      // '/' is refused without a trailing newline (B24); '__proto__' and digits-only names are skipped.
+      return isForbiddenName(arg);
     case 'touch':
-      return !arg.includes('/') && arg.split(/\s+/).some((name) => isForbiddenName(name, cwd));
+      return !arg.includes('/') && arg.split(/\s+/).some((name) => isForbiddenName(name));
     case 'rm':
     case 'cd':
       // B26: findNodeByPath drops empty path segments; cd keeps slashes as typed.
@@ -126,11 +126,11 @@ export function shellCommands(tree: FolderNode, cwd: Path, openFile: Path | null
     rmOpenFile: ok(open !== null && files.includes(open) ? [`rm ${open}`] : []),
     rmFolder: ok(folders.map((path) => `rm ${path}`)),
     rmMissing: ok([...MISSING, ...folders.map((path) => `${path}/${MISSING[0]}`), ...extraRmMissing].map((path) => `rm ${path}`)),
-    cd: ok(folders.filter((path) => !isDeep(path)).map((path) => `cd ${path}`)),
-    cdDeep: ok(folders.filter(isDeep).map((path) => `cd ${path}`)),
+    cd: ok(folders.filter((path) => path !== 'root' && path !== '..' && !isDeep(path)).map((path) => `cd ${path}`)),
+    cdDeep: ok(folders.filter((path) => path !== 'root' && path !== '..' && isDeep(path)).map((path) => `cd ${path}`)),
     cdUp: ok(['cd ..']),
     cdRoot: ok(['cd root']),
-    cdFile: ok(files.map((path) => `cd ${path}`)),
+    cdFile: ok(files.filter((path) => path !== 'root' && path !== '..').map((path) => `cd ${path}`)),
     cdMissing: ok([...MISSING, ...folders.flatMap((path) => [`${path}/${MISSING[1]}`, `../${path}`]), ...extraCdMissing].map((path) => `cd ${path}`)),
     ls: ok(['ls']),
     pwd: ok(['pwd']),

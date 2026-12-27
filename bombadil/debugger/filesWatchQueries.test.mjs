@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createOutcome, EMPTY_TEXT, NO_FILES, nodeAt, openText, parentOf, visibleRows } from './filesWatch.ts';
 import {
-  CANCELLED, clickCreate, clickFile, clickFolder, CONFIRMED, creating, DELETE_CLICKED, DELETING, deepFreeze, edited,
-  ERASED, file, folder, inFolder, load, loaded, onFile, play, root, ROOT_SELECTED, SAME, show,
-  TREE, typed, UNLOADED, withChild, without, withText,
+  CANCELLED, clickCreate, clickFile, clickFolder, CONFIRMED, creating, DELETE_CLICKED, DELETING_ROOT, deletingFile,
+  deletingFolder, deepFreeze, edited, ERASED, file, folder, inFolder, load, loaded, onFile, onFileWithFolder, play,
+  root, ROOT_SELECTED, SAME, show, TREE, typed, UNLOADED, withChild, without, withText,
 } from './filesWatchTestKit.mjs';
 
 const HELLO = 'root/work/hello.c';
@@ -64,9 +64,9 @@ describe('parentOf', () => {
 });
 
 describe('openText', () => {
-  it('is the open file\'s text only when the selection is file', () => {
+  it('is the open file\'s text whenever a file is open', () => {
     expectResult('openText', openText, [loaded({ selection: onFile(HELLO) })], 'H', 'hello.c is open');
-    expectResult('openText', openText, [loaded({ selection: onFile(COUNTER, 'root/lists'), dialog: creating('file', 'x') })], 'C', 'a folder picked since and an open dialog do not close the file');
+    expectResult('openText', openText, [loaded({ selection: onFileWithFolder(COUNTER, 'root/lists'), dialog: creating('file', 'x') })], 'C', 'a folder picked since and an open dialog do not close the file');
     expectResult('openText', openText, [loaded({ tree: TWINS, selection: onFile('root/lists/hello.c') })], 'L', 'the text of the hello.c that is open');
     for (const [state, why] of [
       [UNLOADED, 'no page'],
@@ -93,7 +93,7 @@ describe('visibleRows', () => {
     const base = { expanded: ['root', 'root/work'] };
     const rows = (open) => [row('root', 'folder', 0), row('root/work', 'folder', 1), row(HELLO, 'file', 2, open === HELLO), row(COUNTER, 'file', 2, open === COUNTER), row('root/lists', 'folder', 1), row('root/empty', 'folder', 1)];
     expectResult('visibleRows', visibleRows, [loaded({ ...base, selection: onFile(COUNTER) })], rows(COUNTER), 'measured: the open file\'s row is highlighted');
-    expectResult('visibleRows', visibleRows, [loaded({ ...base, selection: onFile(COUNTER, 'root/lists') })], rows(COUNTER), 'it stays highlighted when another folder is selected');
+    expectResult('visibleRows', visibleRows, [loaded({ ...base, selection: onFileWithFolder(COUNTER, 'root/lists') })], rows(COUNTER), 'it stays highlighted when another folder is selected');
     expectResult('visibleRows', visibleRows, [loaded({ ...base, selection: inFolder('root/work') })], rows(null), 'a folder selected: no row highlighted');
     expectResult('visibleRows', visibleRows, [loaded({ expanded: ['root'], selection: onFile(HELLO) })],
       [row('root', 'folder', 0), row('root/work', 'folder', 1), row('root/lists', 'folder', 1), row('root/empty', 'folder', 1)], 'the open file is hidden in a collapsed folder');
@@ -114,7 +114,7 @@ describe('visibleRows', () => {
 describe('createOutcome', () => {
   const outcome = (selection, name, tree = TREE, what = 'file') => loaded({ tree, selection, dialog: creating(what, name) });
   it('is null when no create dialog is open', () => {
-    for (const [state, why] of [[UNLOADED, 'no page'], [loaded({ selection: inFolder('root') }), 'no dialog'], [loaded({ selection: inFolder('root'), dialog: DELETING }), 'the delete dialog']]) {
+    for (const [state, why] of [[UNLOADED, 'no page'], [loaded({ selection: inFolder('root') }), 'no dialog'], [loaded({ selection: inFolder('root'), dialog: DELETING_ROOT }), 'the delete dialog']]) {
       expectResult('createOutcome', createOutcome, [state], null, why);
     }
   });
@@ -122,7 +122,7 @@ describe('createOutcome', () => {
     for (const [state, expected, why] of [
       [outcome(inFolder('root/work'), 'new.c'), 'creates', 'a new name in a selected folder'],
       [outcome(ROOT_SELECTED, 'a.c'), 'creates', 'on load root is selected (B16 fixed)'],
-      [outcome(onFile(HELLO, 'root/lists'), 'hello.c'), 'creates', 'the file\'s folder is not the one for Create: lists has no hello.c'],
+      [outcome(onFileWithFolder(HELLO, 'root/lists'), 'hello.c'), 'creates', 'the file\'s folder is not the one for Create: lists has no hello.c'],
       [outcome(inFolder('root/work'), ' hello.c'), 'creates', 'a leading space makes another name'],
       [outcome(inFolder('root/work'), 'Hello.c'), 'creates', 'names are case sensitive'],
       [outcome(inFolder('root/work'), 'hello.c'), 'exists', 'hello.c is in work'],
@@ -158,10 +158,10 @@ describe('longer sequences', () => {
       [clickCreate('file'), loaded({ tree, ...work, selection: onFile(notes), dialog: creating('file') }), 'Create file again'],
       [typed('hello.c'), loaded({ tree, ...work, selection: onFile(notes), dialog: creating('file', 'hello.c') }), 'a name already in work'],
       [CONFIRMED, loaded({ tree, ...work, selection: onFile(notes) }), 'File already exists: nothing changes'],
-      [clickFolder('root/lists'), loaded({ tree, expanded: [...work.expanded, 'root/lists'], selection: onFile(notes, 'root/lists') }), 'lists picked, my notes.c stays open'],
-      [clickCreate('file'), loaded({ tree, expanded: [...work.expanded, 'root/lists'], selection: onFile(notes, 'root/lists'), dialog: creating('file') }), 'Create file'],
-      [typed('hello.c'), loaded({ tree, expanded: [...work.expanded, 'root/lists'], selection: onFile(notes, 'root/lists'), dialog: creating('file', 'hello.c') }), 'the same name, another folder'],
-      [CONFIRMED, loaded({ tree: (tree = withChild(tree, 'root/lists', file('hello.c'))), expanded: [...work.expanded, 'root/lists'], selection: onFile(notes, 'root/lists') }), 'created in lists'],
+      [clickFolder('root/lists'), loaded({ tree, expanded: [...work.expanded, 'root/lists'], selection: onFileWithFolder(notes, 'root/lists') }), 'lists picked, my notes.c stays open'],
+      [clickCreate('file'), loaded({ tree, expanded: [...work.expanded, 'root/lists'], selection: onFileWithFolder(notes, 'root/lists'), dialog: creating('file') }), 'Create file'],
+      [typed('hello.c'), loaded({ tree, expanded: [...work.expanded, 'root/lists'], selection: onFileWithFolder(notes, 'root/lists'), dialog: creating('file', 'hello.c') }), 'the same name, another folder'],
+      [CONFIRMED, loaded({ tree: (tree = withChild(tree, 'root/lists', file('hello.c'))), expanded: [...work.expanded, 'root/lists'], selection: onFileWithFolder(notes, 'root/lists') }), 'created in lists'],
     ]);
     expectResult('visibleRows', visibleRows, [s], [
       row('root', 'folder', 0), row('root/work', 'folder', 1), row(HELLO, 'file', 2), row(COUNTER, 'file', 2), row(notes, 'file', 2, true),
@@ -175,9 +175,9 @@ describe('longer sequences', () => {
     const gone = without(TREE, COUNTER);
     const back = withChild(gone, 'root', file('counter.c'));
     const s = play(loaded({ expanded, selection: onFile(COUNTER) }), [
-      [DELETE_CLICKED, loaded({ expanded, selection: onFile(COUNTER), dialog: DELETING }), 'Delete'],
+      [DELETE_CLICKED, loaded({ expanded, selection: onFile(COUNTER), dialog: deletingFile(COUNTER) }), 'Delete'],
       [CANCELLED, loaded({ expanded, selection: onFile(COUNTER) }), 'changed their mind'],
-      [DELETE_CLICKED, loaded({ expanded, selection: onFile(COUNTER), dialog: DELETING }), 'Delete again'],
+      [DELETE_CLICKED, loaded({ expanded, selection: onFile(COUNTER), dialog: deletingFile(COUNTER) }), 'Delete again'],
       [CONFIRMED, loaded({ tree: gone, expanded, selection: ROOT_SELECTED }), 'counter.c deleted, selection resets to root'],
       [edited('ignored'), SAME, 'no file is open after delete'],
       [clickCreate('file'), loaded({ tree: gone, expanded, selection: ROOT_SELECTED, dialog: creating('file') }), 'Create file'],
@@ -198,9 +198,9 @@ describe('longer sequences', () => {
       [clickFolder('root'), loaded({ tree, expanded: ['root'], selection: inFolder('root') }), 'root'],
       [clickFolder('root/lists'), loaded({ tree, expanded: ['root', 'root/lists'], selection: inFolder('root/lists') }), 'lists'],
       [clickFolder('root/lists/old'), loaded({ tree, expanded: ['root', 'root/lists', 'root/lists/old'], selection: inFolder('root/lists/old') }), 'old, inside lists'],
-      [clickFolder('root/lists'), loaded({ tree, expanded: ['root'], selection: inFolder('root/lists/old') }), 'lists collapsed: old is forgotten, still selected'],
+      [clickFolder('root/lists'), loaded({ tree, expanded: ['root'], selection: inFolder('root/lists') }), 'lists collapsed: old is forgotten, lists is selected'],
       [clickFolder('root/lists'), loaded({ tree, expanded: ['root', 'root/lists'], selection: inFolder('root/lists') }), 'lists again: old comes back collapsed'],
-      [DELETE_CLICKED, loaded({ tree, expanded: ['root', 'root/lists'], selection: inFolder('root/lists'), dialog: DELETING }), 'Delete'],
+      [DELETE_CLICKED, loaded({ tree, expanded: ['root', 'root/lists'], selection: inFolder('root/lists'), dialog: deletingFolder('root/lists') }), 'Delete'],
       [CONFIRMED, loaded({ tree: noLists, expanded: ['root'], selection: ROOT_SELECTED }), 'lists goes with old and a.c; selection resets to root'],
       [clickCreate('folder'), loaded({ tree: noLists, expanded: ['root'], selection: ROOT_SELECTED, dialog: creating('folder') }), 'Create folder'],
       [typed('lists'), loaded({ tree: noLists, expanded: ['root'], selection: ROOT_SELECTED, dialog: creating('folder', 'lists') }), 'a name'],
@@ -212,13 +212,18 @@ describe('longer sequences', () => {
       [load(moved), loaded({ tree: moved }), 'reload: collapsed, root selected'],
     ]);
   });
-  it('B15: with a file open, picking a folder and Delete removes the file, not the folder', () => {
+  it('B15 fixed: with a file open, clicking a folder (expand or collapse) lets Delete remove that folder', () => {
     const expanded = ['root', 'root/work', 'root/empty'];
+    const noEmpty = without(TREE, 'root/empty');
     play(loaded({ expanded: ['root', 'root/work'], selection: onFile(HELLO) }), [
-      [clickFolder('root/empty'), loaded({ expanded, selection: onFile(HELLO, 'root/empty') }), 'empty picked last'],
-      [DELETE_CLICKED, loaded({ expanded, selection: onFile(HELLO, 'root/empty'), dialog: DELETING }), 'Delete'],
-      [CONFIRMED, loaded({ tree: without(TREE, HELLO), expanded, selection: ROOT_SELECTED }), 'hello.c goes, empty stays, selection resets to root'],
-      [clickFolder('root/empty'), loaded({ tree: without(TREE, HELLO), expanded: ['root', 'root/work'], selection: ROOT_SELECTED }), 'collapsing empty keeps root selected'],
+      [clickFolder('root/empty'), loaded({ expanded, selection: onFileWithFolder(HELLO, 'root/empty') }), 'empty picked last'],
+      [DELETE_CLICKED, loaded({ expanded, selection: onFileWithFolder(HELLO, 'root/empty'), dialog: deletingFolder('root/empty') }), 'Delete targets empty'],
+      [CONFIRMED, loaded({ tree: noEmpty, expanded: ['root', 'root/work'], selection: onFileWithFolder(HELLO, 'root') }), 'empty goes, hello.c stays open, folder resets to root'],
+      [DELETE_CLICKED, loaded({ tree: noEmpty, expanded: ['root', 'root/work'], selection: onFileWithFolder(HELLO, 'root'), dialog: DELETING_ROOT }), 'Delete now targets root'],
+      [CONFIRMED, loaded({ tree: noEmpty, expanded: ['root', 'root/work'], selection: onFileWithFolder(HELLO, 'root') }), 'root does nothing and hello.c stays open'],
+      [clickFolder('root/work'), loaded({ tree: noEmpty, expanded: ['root'], selection: onFileWithFolder(HELLO, 'root/work') }), 'collapsing work selects work'],
+      [DELETE_CLICKED, loaded({ tree: noEmpty, expanded: ['root'], selection: onFileWithFolder(HELLO, 'root/work'), dialog: deletingFolder('root/work') }), 'Delete targets work'],
+      [CONFIRMED, loaded({ tree: without(noEmpty, 'root/work'), expanded: ['root'], selection: ROOT_SELECTED }), 'deleting work removes hello.c\'s ancestor and clears the open file'],
     ]);
   });
 });

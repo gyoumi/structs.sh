@@ -199,11 +199,15 @@ describe('rowsDifference', () => {
 describe('dialogProblem', () => {
   const none = { status: 'none' };
   const shownCreate = (what, name, confirmDisabled = name.trim() === '') => ({ status: 'create', what, name, confirmDisabled });
-  const shownDelete = { status: 'delete' };
+  const shownDelete = (target = { kind: 'nothing' }) => ({ status: 'delete', target });
   const unknown = { status: 'unknown', title: 'Something else' };
   const closed = { status: 'closed' };
   const create = (what, name) => ({ status: 'create', what, name });
-  const deleting = { status: 'delete' };
+  const deleting = (target) => ({ status: 'delete', target });
+  const deleteFile = deleting({ kind: 'file', path: 'root/work/hello.c', name: 'hello.c' });
+  const deleteFolder = deleting({ kind: 'folder', path: 'root/work', name: 'work' });
+  const deleteRoot = deleting({ kind: 'root' });
+  const deleteMissing = deleting({ kind: 'missing' });
   const fine = (expected, shown, why) => expectResult('dialogProblem', dialogProblem, [expected, shown], null, why);
   const wrong = (expected, shown, parts, why) => expectProblem('dialogProblem', dialogProblem, [expected, shown], parts, why);
   it('is null when the dialog shown is the one the model has open', () => {
@@ -212,21 +216,28 @@ describe('dialogProblem', () => {
     fine(create('folder', '   '), shownCreate('folder', '   ', true), 'measured: only spaces is blank, Create disabled');
     fine(create('file', ' my file.c '), shownCreate('file', ' my file.c ', false), 'spaces kept, Create enabled');
     fine(create('folder', '<b>x'), shownCreate('folder', '<b>x', false), 'markup typed as text');
-    fine(deleting, shownDelete, 'the delete dialog');
+    fine(deleteRoot, shownDelete({ kind: 'nothing' }), 'root shows Nothing selected to delete');
+    fine(deleteMissing, shownDelete({ kind: 'nothing' }), 'missing shows Nothing selected to delete');
+    fine(deleteFile, shownDelete({ kind: 'file', name: 'hello.c' }), 'delete dialog naming hello.c');
+    fine(deleteFolder, shownDelete({ kind: 'folder', name: 'work' }), 'delete dialog naming folder work');
   });
   it('names what is wrong otherwise', () => {
-    for (const shown of [shownCreate('file', ''), shownDelete, unknown]) wrong(closed, shown, [], `no dialog expected, ${shown.status} shown`);
+    for (const shown of [shownCreate('file', ''), shownDelete(), unknown]) wrong(closed, shown, [], `no dialog expected, ${shown.status} shown`);
     wrong(closed, unknown, ['Something else'], 'an unknown dialog is named by its title');
     wrong(create('file', 'a.c'), none, ['a.c'], 'the create dialog is gone');
     wrong(create('file', 'a.c'), shownCreate('folder', 'a.c'), ['file', 'folder'], 'Create New Folder instead of Create New File');
     wrong(create('file', 'a.c'), shownCreate('file', 'a.'), ['a.c', 'a.'], 'another name in the field');
     wrong(create('file', 'a.c'), shownCreate('file', 'a.c', true), ['a.c'], 'Create disabled with a name');
     wrong(create('file', ' '), shownCreate('file', ' ', false), [], 'Create enabled with a blank name');
-    wrong(create('file', 'a.c'), shownDelete, ['delete'], 'the delete dialog instead');
+    wrong(create('file', 'a.c'), shownDelete(), ['delete'], 'the delete dialog instead');
     wrong(create('folder', 'x'), unknown, ['Something else'], 'an unknown dialog');
-    wrong(deleting, none, ['delete'], 'the delete dialog is gone');
-    wrong(deleting, shownCreate('file', ''), ['delete', 'create'], 'a create dialog instead');
-    wrong(deleting, unknown, ['Something else'], 'an unknown dialog');
+    wrong(deleteFile, none, ['delete', 'hello.c'], 'the delete dialog is gone');
+    wrong(deleteFile, shownCreate('file', ''), ['delete', 'create'], 'a create dialog instead');
+    wrong(deleteFile, unknown, ['Something else'], 'an unknown dialog');
+    wrong(deleteFile, shownDelete({ kind: 'folder', name: 'hello.c' }), ['file', 'folder', 'hello.c'], 'wrong delete target kind');
+    wrong(deleteFolder, shownDelete({ kind: 'file', name: 'hello.c' }), ['folder', 'work', 'hello.c'], 'file named instead of selected folder (B15)');
+    wrong(deleteFolder, shownDelete({ kind: 'nothing' }), ['folder', 'work', 'nothing'], 'nothing selected instead of folder');
+    wrong(deleteRoot, shownDelete({ kind: 'file', name: 'hello.c' }), ['nothing', 'hello.c'], 'file named instead of nothing selected');
   });
 });
 

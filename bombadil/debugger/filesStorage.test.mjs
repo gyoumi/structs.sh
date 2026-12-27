@@ -42,6 +42,8 @@ test('the trees saved for one event', () => {
   assert.deepEqual(saved(creating('n.c'), CONFIRMED), [newFile], 'a created file is saved');
   assert.deepEqual(saved(creating('hello.c'), CONFIRMED), [TREE], 'a refused duplicate saves the same tree');
   assert.deepEqual(saved(creating('  '), CONFIRMED), [], 'Create is disabled for a blank name: no save');
+  const deletingRoot = after({ status: 'unloaded' }, { type: 'loaded', tree: TREE }, { type: 'deleteClicked' });
+  assert.deepEqual(saved(deletingRoot, CONFIRMED), [], 'confirming Delete on root closes the dialog without saving');
   assert.deepEqual(saved(helloOpen, edited('NEW')), [rewritten], 'a program written over text is saved once in a microtask (never emptied first, B20 fixed)');
   const emptyOpen = after({ status: 'unloaded' }, { type: 'loaded', tree: emptied }, { type: 'fileClicked', path: 'root/work/hello.c' });
   assert.deepEqual(saved(emptyOpen, edited('NEW')), [rewritten], 'a program written into an empty file is saved once');

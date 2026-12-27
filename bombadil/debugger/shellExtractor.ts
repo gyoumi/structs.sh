@@ -10,7 +10,7 @@ import { readDebugger } from './debuggerExtractor.ts';
 import { clickLabel, CUSTOM_ACTIONS, customActionOf } from './editorExtractor.ts';
 import { rowsDifference, type ShownRow } from './filesChecks.ts';
 import { childPath } from './filesTree.ts';
-import { createFolder, nodeAt, parentOf, visibleRows, type FilesEvent, type FilesWatch, type FolderNode, type Path } from './filesWatch.ts';
+import { createFolder, nodeAt, openFile, parentOf, visibleRows, type FilesEvent, type FilesWatch, type FolderNode, type Path } from './filesWatch.ts';
 import { consoleDifference, gccLineOf, sessionLineProblem } from './shellChecks.ts';
 import type { ShellResult } from './shellRun.ts';
 import { FRESH_SHELL, submitResult, transition, type ShellEvent, type ShellWatch } from './shellWatch.ts';
@@ -54,8 +54,7 @@ const itemsIn = (tree: FolderNode, path: Path): number => {
   return folder?.kind === 'folder' ? folder.children.length : 0;
 };
 
-const openPath = (watch: Loaded): Path | null =>
-  watch.selection.status === 'file' ? watch.selection.file : null;
+const openPath = (watch: Loaded): Path | null => openFile(watch.selection);
 
 /** Words for the trace, so a run's coverage can be counted. */
 function commandWords(line: string, result: ShellResult, before: Loaded, cwd: Path): string[] {

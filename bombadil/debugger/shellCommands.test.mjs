@@ -25,9 +25,10 @@ describe('isGated', () => {
     expectGated('root', [' ls', '  pwd', ' mkdir sp', ' clear'], true, 'the model trims the line, the page does not');
     expectGated('root', [' foo', '   '], false, 'nothing happens either way');
   });
-  it('B24 and B17: names that break the tree', () => {
-    expectGated('root', ['mkdir a/b', 'mkdir root', 'touch root', 'touch a.c root', 'mkdir constructor', 'touch 12'], true, 'such names break the tree');
-    expectGated('root/work', ['mkdir root', 'touch root'], false, '`root` breaks the tree only in root');
+  it('B17 fixed: prototype names and `root` in root are allowed; `/`, `__proto__` and digits-only remain gated', () => {
+    expectGated('root', ['mkdir a/b', 'mkdir __proto__', 'touch __proto__', 'touch a.c __proto__', 'touch 12', 'mkdir 12'], true, 'refused or reordered names stay gated');
+    expectGated('root', ['mkdir root', 'touch root', 'touch a.c root', 'mkdir constructor', 'touch toString'], false, 'B17 fixed: prototype names and root inside root work');
+    expectGated('root/work', ['mkdir root', 'touch root', 'mkdir constructor', 'touch toString'], false, 'prototype names and root work in subfolders too');
     expectGated('root', ['touch a/b'], false, 'touch refuses a `/` with its own message');
   });
   it('B22 fixed: rm with missing segments, `.` or `..` is allowed; only empty segments are gated', () => {
@@ -94,5 +95,15 @@ describe('shellCommands', () => {
     assert.deepEqual(commands.pwd, ['pwd']);
     assert.ok(commands.rmMissing.includes('rm top.c'), `expected root file in rmMissing; got ${show(commands.rmMissing)}`);
     assert.ok(commands.mkdir.length > 0 && commands.touch.length > 0, 'mkdir and touch run in dead folder too');
+  });
+  it('items named `root` or `..` are excluded from cd, cdDeep and cdFile because cd root and cd .. navigate', () => {
+    const withSpecialFolders = { ...T, children: [...T.children, { kind: 'folder', name: 'root', children: [] }, { kind: 'folder', name: '..', children: [] }] };
+    const folderCmds = shellCommands(withSpecialFolders, 'root', null);
+    assert.equal(folderCmds.cd.includes('cd root'), false, 'cd root belongs to cdRoot, not cd');
+    assert.equal(folderCmds.cd.includes('cd ..'), false, 'cd .. belongs to cdUp, not cd');
+    const withSpecialFiles = { ...T, children: [...T.children, { kind: 'file', name: 'root', text: '' }, { kind: 'file', name: '..', text: '' }] };
+    const fileCmds = shellCommands(withSpecialFiles, 'root', null);
+    assert.equal(fileCmds.cdFile.includes('cd root'), false, 'cd root navigates instead of reporting Not a directory');
+    assert.equal(fileCmds.cdFile.includes('cd ..'), false, 'cd .. navigates instead of reporting Not a directory');
   });
 });
