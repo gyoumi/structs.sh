@@ -400,14 +400,15 @@ both before fuzzing deeper debugger workflows.
       `counter.c`, `lists` with `linked_list.c`, `empty`, and a second
       `hello.c` holding another program) and opens the root folder. Files
       sharing a name are opened one after the other often, as each must show
-      its own text. It then clicks folder rows (expanding selects the folder
-      Create uses, collapsing forgets the folders inside) and file rows,
-      creates files and folders and deletes the open file or, with no file
-      open since load, the selected folder (`bombadil/debugger/filesActions.ts`).
+      its own text. Clicking a folder to expand or collapse it selects that
+      folder for Create and Delete without closing the editor. Clicking a file
+      selects it for Delete and its parent for Create (`bombadil/debugger/filesActions.ts`).
       Names are typed one or two pieces at a time: plain names, names used in
       other folders, duplicates (refused with an alert, which Bombadil
       closes), spaces inside and around, unicode, dots, upper case, `<b>x`,
-      blanks (Create stays disabled) and Backspace (`filesNames.ts`). Dialogs
+      blanks (Create stays disabled) and Backspace (`filesNames.ts`). It tries
+      `root` and object property names, including `constructor`. Names containing
+      a slash and the exact name `__proto__` must leave Create open. Dialogs
       are closed by Cancel, Escape or a click outside, and Create is also
       double-clicked. It writes known programs into the open file and
       compiles them, reloads, toggles the theme, and fills `localStorage` to
@@ -415,8 +416,8 @@ both before fuzzing deeper debugger workflows.
       while full (`filesCustom.ts`). At most about 9 rows stay visible, so
       every row can be clicked.
     - A pure model (`bombadil/debugger/filesWatch.ts`) holds the tree, the
-      expanded folders, the selection (`nothing`, `folder`, `file`, and
-      `fileDeleted` and `folderDeleted` for B14) and the dialog; checks
+      expanded folders, the open file, the selected item and the dialog.
+      Delete captures the selected item when the dialog opens. Checks
       (`filesChecks.ts`) read the stored `fileSystem` into a tree (every
       `name`, `path`, `parentPath`, `data` and `children` must agree) and
       name the first difference between the model and the stored tree, the
@@ -424,23 +425,26 @@ both before fuzzing deeper debugger workflows.
       into events by where it clicked in the state before (two folders can
       hold the same name). Two more reducers follow what storage holds while
       full (`filesStorage.ts`) and the last Compile (`filesCompile.ts`): a save
-      fits only when it is no longer than what is stored, and writing a
-      program over a file saves it emptied first (Ace sends a removal, then
-      the insertion).
+      fits only when it is no longer than what is stored. Replacing a
+      program saves once after both removal and insertion.
     - Properties (`bombadil/debugger/filesProperties.ts`): the rows shown are
       the model's, in order, with their depth, kind and highlighted open file
       (`treeShown`; the row under Bombadil's mouse is judged by its class's own
       background, as hovering colours rows the same way); the stored tree
       reads cleanly and is the model's, or while full exactly the last one
-      stored (`treeStored`); Ace shows the open file's text, and nothing with
-      no file open (`openFileShown`); the dialog open is shown with the name
+      stored (`treeStored`); Ace shows the open file's editable text or stays
+      empty and read-only when typing with no file open (`openFileShown`).
+      Delete names the target or reports nothing selected at root. Deleting
+      an unrelated folder keeps the file open. Create shows the name
       typed and Create disabled exactly while it is blank, and a closed one
       is gone within 2s (`dialogShown`); a reload brings back the tree stored
       before it (`filesSurviveReload`); Compile on a file holding a valid
       program prints its `gcc` line, naming that file, within 30s unless another Compile, file
-      click, delete or reload came first (`fileCompiles`). The compile and
+      click, deletion of that file or reload came first (`fileCompiles`).
+      Deleting an unrelated folder keeps the compile check active. The compile and
       engine defaults still apply.
-    - Gates in the generator only: B14, B16, B17 and B18. `fileCompiles` expects
+    - On phones the generator defers toolbar taps during session startup (B64).
+      It skips digits-only names because of key ordering. `fileCompiles` expects
       nothing of a file named `.` or `..` (B21).
     - Run it as a sixth entry in the `bombadil-debugger` matrix.
   - **2c.2. Console shell commands. (Done in #200.)**
@@ -484,7 +488,8 @@ both before fuzzing deeper debugger workflows.
       Every file manager property applies; `treeShown` accepts the pane one
       command behind until it redraws, so it also covers the pane catching
       up.
-    - Gates in the generator only (`shellCommands.ts`): B14, B17, B22, B23,
+    - `touch` and `mkdir` exercise object property names and reject `__proto__`.
+      Gates in the generator only (`shellCommands.ts`): B23,
       B24, B26 and B28; it never clicks a row the pane still shows after `rm`
       (B25). B27 and the missing newlines of B24 are expected by the model.
     - Run it as a seventh entry in the `bombadil-debugger` matrix.

@@ -49,6 +49,16 @@ test('the trees saved for one event', () => {
   assert.deepEqual(saved(helloOpen, { type: 'shellRan', tree: newFile, removed: null }), [newFile], 'a console command that changes the tree saves it');
 });
 
+const rootDelete = after(helloOpen, { type: 'folderClicked', path: 'root' }, { type: 'deleteClicked' });
+for (const [action, before] of [['root Delete', rootDelete], ['Create __proto__', creating('__proto__')], ['Create a/b', creating('a/b')]]) {
+  test(`${action} makes no save and leaves an existing storage warning alone`, () => {
+    assert.deepEqual(savedTrees(CONFIRMED, before, filesTransition(before, CONFIRMED)), [], `${action} cannot write to storage`);
+    for (const state of [full(TREE, true), freed(TREE, true)]) {
+      assert.equal(work(state, before, CONFIRMED, TREE), state, `${action} keeps the warning while storage is ${state.status}`);
+    }
+  });
+}
+
 test('while full, a delete with nothing unsaved must be stored, whatever the page holds', () => {
   assert.deepEqual(work(full(TREE, true), deleting, CONFIRMED, TREE), full(noHello, false), 'delete, nothing unsaved: the shorter tree is expected and clears saveFailed');
   assert.deepEqual(work(full(TREE, true), deleting, CONFIRMED, null), full(noHello, false), 'delete, nothing unsaved, storage unreadable: the shorter tree is expected');

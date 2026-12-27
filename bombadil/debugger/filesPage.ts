@@ -25,7 +25,6 @@ export const FILLER_KEY = 'bombadilFiller';
 export const DIALOG_TITLES = {
   file: 'Create New File',
   folder: 'Create New Folder',
-  delete: 'Are you sure you want to delete this file?',
 } as const;
 
 export type Rect = { left: number; top: number; right: number; bottom: number };
@@ -130,7 +129,7 @@ export function readDialog(doc: Document): ShownDialog {
   const dialog = dialogOf(doc);
   if (!dialog) return { status: 'none' };
   const title = dialog.querySelector('h2')?.textContent?.trim() ?? '';
-  if (title === DIALOG_TITLES.delete) return { status: 'delete' };
+  if (dialogButton(dialog, 'Delete')) return { status: 'delete', title };
   if (title !== DIALOG_TITLES.file && title !== DIALOG_TITLES.folder) return { status: 'unknown', title };
   const name = dialog.querySelector<HTMLInputElement>(FILES_SELECTORS.nameField)?.value ?? '';
   const confirmDisabled = dialogButton(dialog, 'Create')?.disabled ?? true;

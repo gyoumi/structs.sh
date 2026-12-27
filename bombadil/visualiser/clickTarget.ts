@@ -19,11 +19,12 @@ export function isDisabledControl(element: Element): boolean {
 }
 
 /**
- * Where to click an element: its centre, if that is on screen and not
+ * Where to click an element: horizontally centred, `yFraction` down its
+ * height (halfway by default), if that point is on screen and not
  * covered. A disabled control has none, unless `disabledToo` (to check that a
  * click on it does nothing).
  */
-export function clickTarget(doc: Document, win: Window, element: Element, disabledToo = false): ClickTarget | null {
+export function clickTarget(doc: Document, win: Window, element: Element, disabledToo = false, yFraction = 0.5): ClickTarget | null {
   if (!disabledToo && isDisabledControl(element)) return null;
   const style = win.getComputedStyle(element);
   if (style.display === 'none' || style.visibility === 'hidden') return null;
@@ -31,7 +32,7 @@ export function clickTarget(doc: Document, win: Window, element: Element, disabl
   const rect = element.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return null;
   const x = rect.left + rect.width / 2;
-  const y = rect.top + rect.height / 2;
+  const y = rect.top + rect.height * yFraction;
   if (x < 0 || y < 0 || x >= win.innerWidth || y >= win.innerHeight) return null;
   const hit = doc.elementFromPoint(x, y);
   if (!hit || (hit !== element && !element.contains(hit))) return null;

@@ -35,6 +35,29 @@ const NOT_A_DIR = (path) => `cd: ${path}: Not a directory\n`;
 const EXISTS = 'failed to create a new directory, directory exists';
 const SLASH_IN_FILE = 'Unable to create file: \'/\' cannot exists in a file name.\n';
 
+describe('names shared with Object.prototype and root', () => {
+  const protoDir = 'mkdir: cannot create directory __proto__\n';
+  const protoFile = "Unable to create file: '__proto__' is not allowed.\n";
+  it('accepts ordinary names at root for folders and files', () => {
+    for (const name of ['root', 'constructor', 'toString', 'hasOwnProperty', '__proto__.c']) {
+      expectRun(T, 'root', `mkdir ${name}`, result(withChild(T, 'root', folder(name)), 'root'), 'the folder is a new child of root');
+      expectRun(T, 'root', `touch ${name}`, result(withChild(T, 'root', newFile(name)), 'root'), 'the file is a new child of root');
+    }
+  });
+  it('mkdir rejects exactly __proto__ before checking the working folder', () => {
+    for (const cwd of ['root', 'root/gone']) {
+      expectRun(T, cwd, 'mkdir __proto__', result(T, cwd, { output: protoDir }), 'the reserved folder name prints a newline and creates nothing');
+    }
+  });
+  it('touch rejects each __proto__ and still creates adjacent valid files', () => {
+    expectRun(T, 'root', 'touch __proto__', result(T, 'root', { output: protoFile }), 'a single refused name keeps the tree');
+    const tree = withChild(withChild(T, 'root', newFile('a.c')), 'root', newFile('b.c'));
+    expectRun(T, 'root', 'touch a.c __proto__ b.c __proto__', result(tree, 'root', { output: protoFile.repeat(2) }), 'one error per rejected name');
+    expectRun(T, 'root', 'touch __proto__ a/b', result(T, 'root', { output: SLASH_IN_FILE }), 'slash invalidates the entire command first');
+    expectRun(T, 'root/gone', 'touch __proto__', result(T, 'root/gone', { output: 'touch: __proto__: No such file or directory\n' }), 'missing cwd takes precedence for touch');
+  });
+});
+
 describe('promptOf', () => {
   it('is "structs.sh/<cwd> % " for any working folder', () => {
     for (const [cwd, prompt] of [['root', 'structs.sh/root % '], ['root/work/sub', 'structs.sh/root/work/sub % '], ['root/my dir', 'structs.sh/root/my dir % ']]) {

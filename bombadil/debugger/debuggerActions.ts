@@ -24,6 +24,7 @@ import { FILE_LABEL } from './filesPage.ts';
 import type { CompileWatch, ExpectedOutcome } from './compileWatch.ts';
 import { editorActions, isTypingInFile, outcomeChangingEdits, tabClicks, typeKeys } from './editorActions.ts';
 import { CUSTOM_ACTIONS, readStoredFiles } from './editorExtractor.ts';
+import { timelineButtonTargets } from './timelineButtonTargets.ts';
 import { programOfFile, SEEDED_FILE_SYSTEM } from './programs.ts';
 
 type Compiling = Extract<CompileWatch, { status: 'compiling' }>;
@@ -92,7 +93,7 @@ export const clickableTargets = extract((state): ClickTargets => {
     validFiles: targetsOf(named('starts')),
     brokenFileNames: namesOf(named('compileError')),
     validFileNames: namesOf(named('starts')),
-    compile: targetsOf(all(DEBUGGER_SELECTORS.compile)),
+    compile: timelineButtonTargets(doc, state.window, doc.querySelector(DEBUGGER_SELECTORS.compile)),
     theme: targetsOf(all(DEBUGGER_SELECTORS.theme)),
   };
 });

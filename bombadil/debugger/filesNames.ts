@@ -1,6 +1,4 @@
-// Names the file manager spec (2c.1) types into the create dialog, and the
-// names it never creates (B17). Pure.
-import type { Path } from './filesWatch.ts';
+// Names the file manager spec (2c.1) types into the create dialog and shell.
 
 /**
  * Typed one or two at a time: plain names, names the seeded tree uses in
@@ -17,6 +15,12 @@ export const NAME_PIECES: readonly string[] = [
   'work',
   'lists',
   'empty',
+  'root',
+  'constructor',
+  'toString',
+  'hasOwnProperty',
+  '__proto__',
+  'a/b',
   'my file.c',
   ' pad.c',
   'pad.c ',
@@ -39,13 +43,9 @@ export const NAME_PIECES: readonly string[] = [
 /** Longest name typed. */
 export const MAX_NAME_LENGTH = 24;
 
-/**
- * B17: a name with '/', `root` in the root folder and names every object has
- * (`constructor`, `__proto__`...) break the tree. Names of digits only are
- * stored before the others (JS orders such keys first), so none is created.
- */
-export function isForbiddenName(name: string, folder: Path): boolean {
-  return name.includes('/') || (name === 'root' && folder === 'root') || name in Object.prototype || /^\d+$/.test(name);
+/** JS orders integer keys before the rest, while the model appends new entries. */
+export function isForbiddenName(name: string): boolean {
+  return /^\d+$/.test(name);
 }
 
 /** Regexp source matching exactly this text, for TypeText. */

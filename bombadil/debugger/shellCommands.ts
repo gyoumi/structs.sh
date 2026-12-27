@@ -30,10 +30,10 @@ export function isGated(tree: FolderNode, cwd: Path, line: string): boolean {
   if (!trimmed.startsWith(`${verb} `) || arg === '' || arg.trimStart() !== arg) return true;
   switch (verb) {
     case 'mkdir':
-      // B17: names that break the tree; '/' is refused without a trailing newline (B24).
-      return arg.includes('/') || isForbiddenName(arg, cwd);
+      // '/' is refused without a trailing newline (B24).
+      return arg.includes('/') || isForbiddenName(arg);
     case 'touch':
-      return !arg.includes('/') && arg.split(/\s+/).some((name) => isForbiddenName(name, cwd));
+      return !arg.includes('/') && arg.split(/\s+/).some(isForbiddenName);
     case 'rm':
     case 'cd':
       // B26: findNodeByPath drops empty path segments; cd keeps slashes as typed.
@@ -99,7 +99,7 @@ export function shellCommands(tree: FolderNode, cwd: Path, openFile: Path | null
   const here = items.filter((item) => !item.relative.includes('/'));
   const taken = here.map((item) => item.node.name).filter(isPlain);
   const filled = here.filter(({ node }) => node.kind === 'file' && node.text !== EMPTY_TEXT).map(({ node }) => node.name);
-  const fresh = NAME_PIECES.filter((name) => isPlain(name) && !taken.includes(name));
+  const fresh = NAME_PIECES.filter((name) => isPlain(name) && !name.includes('/') && !taken.includes(name));
   const single = fresh.filter((name) => !/\s/.test(name));
   const files = items.filter((item) => item.node.kind === 'file' && item.relative.split('/').every(isPlain)).map((item) => item.relative);
   const folders = items.filter((item) => item.node.kind === 'folder' && item.relative.split('/').every(isPlain)).map((item) => item.relative);
@@ -107,6 +107,8 @@ export function shellCommands(tree: FolderNode, cwd: Path, openFile: Path | null
   const sampleFile = files[0] ?? rootFiles[0] ?? null;
   const open = openFile?.startsWith(`${cwd}/`) ? openFile.slice(cwd.length + 1) : null;
   const isDeep = (path: string): boolean => cwd !== 'root' || path.includes('/');
+  // These two operands navigate even if a child has the same name.
+  const isChild = (path: string): boolean => path !== 'root' && path !== '..';
   const ok = (lines: string[]): string[] => lines.filter((line) => !isGated(tree, cwd, line));
   const extraRmMissing = [
     ...(sampleFile ? [`${MISSING[1]}/${sampleFile}`, `${sampleFile}/x`, ...(cwd !== 'root' ? [`../${sampleFile}`] : [])] : []),
@@ -126,11 +128,11 @@ export function shellCommands(tree: FolderNode, cwd: Path, openFile: Path | null
     rmOpenFile: ok(open !== null && files.includes(open) ? [`rm ${open}`] : []),
     rmFolder: ok(folders.map((path) => `rm ${path}`)),
     rmMissing: ok([...MISSING, ...folders.map((path) => `${path}/${MISSING[0]}`), ...extraRmMissing].map((path) => `rm ${path}`)),
-    cd: ok(folders.filter((path) => !isDeep(path)).map((path) => `cd ${path}`)),
-    cdDeep: ok(folders.filter(isDeep).map((path) => `cd ${path}`)),
+    cd: ok(folders.filter((path) => isChild(path) && !isDeep(path)).map((path) => `cd ${path}`)),
+    cdDeep: ok(folders.filter((path) => isChild(path) && isDeep(path)).map((path) => `cd ${path}`)),
     cdUp: ok(['cd ..']),
     cdRoot: ok(['cd root']),
-    cdFile: ok(files.map((path) => `cd ${path}`)),
+    cdFile: ok(files.filter(isChild).map((path) => `cd ${path}`)),
     cdMissing: ok([...MISSING, ...folders.flatMap((path) => [`${path}/${MISSING[1]}`, `../${path}`]), ...extraCdMissing].map((path) => `cd ${path}`)),
     ls: ok(['ls']),
     pwd: ok(['pwd']),

@@ -25,7 +25,7 @@ export const treeStored = always(() => {
   return model.status === 'unseeded' ? !model.seedLost : model.treeStored === null;
 });
 
-/** Ace shows exactly the open file's text, and nothing with no file open. */
+/** Ace shows the open file's editable text or an empty, read-only editor. */
 export const openFileShown = always(() => loaded()?.openFileShown == null);
 
 /** The save-failure warning is shown while the last save failed, and hidden once a save succeeds. */
@@ -36,7 +36,7 @@ const isDialogGone = (): boolean => {
   return now === null || now.watch.dialog.status !== 'closed' || now.dialog.status === 'none';
 };
 
-/** The dialog open is shown at once, with the name typed and Create disabled exactly while it is blank; a closed one is gone within 2s. */
+/** The dialog names the delete target or reflects the Create input. A closed dialog disappears within 2s. */
 export const dialogShown = always(() => {
   const model = loaded();
   if (model === null) return true;
@@ -57,7 +57,7 @@ export const filesSurviveReload = always(() => {
   });
 });
 
-/** Compile on an open file holding a valid program prints its gcc line, naming that file, within 30s, unless another Compile, file click, delete or reload came first (B3, B14). */
+/** Expect the file's gcc line within 30s unless another Compile, file click, removal of the open file or reload came first. */
 export const fileCompiles = always(() => {
   const compile = loaded()?.compile;
   if (compile?.status === 'misnamed') return false;
