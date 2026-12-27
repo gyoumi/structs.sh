@@ -176,8 +176,8 @@ describe('sortingStageDifference', () => {
       snapshot: { kind: 'drawn', bars: VALS.map((v, i) => makeBar(v, i, { opacity: 0.4 })), shownPointers: [] },
     });
     assert.equal(sortingStageDifference(fading, 'before', VALS), null);
-    const stuck = deepFreeze({ ...fading, fade: 'stuck' });
-    assert.ok(sortingStageDifference(stuck, 'before', VALS) !== null, 'stuck sorting fade must fail');
+    const stuckDiff = sortingStageDifference(sortStage(VALS, { stage: { fade: 'stuck' } }), 'before', VALS);
+    assert.match(stuckDiff ?? '', /fade/i, 'stuck sorting fade must fail even on otherwise valid bars');
   });
 });
 
