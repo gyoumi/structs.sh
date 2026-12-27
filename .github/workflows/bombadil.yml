@@ -273,6 +273,16 @@ jobs:
             viewport: phone
             # Dragging, wheeling, scrolling, turning to 844x390 and 320px and 5x runs need several games in one run.
             time_limit: 120s
+          - spec: crumbs-templates
+            what: the six array and tree templates
+            # All six templates (3 tries each with click/keyboard swaps, dual-stage sync and settled trees) need 120s.
+            time_limit: 120s
+          - spec: crumbs-templates
+            name: crumbs-templates-phone
+            what: the six array and tree templates on a 390x844 phone
+            viewport: phone
+            # All six templates with scrolling on a phone need 120s.
+            time_limit: 120s
     env:
       TIME_LIMIT: ${{ inputs.time_limit || matrix.time_limit || '60s' }}
     steps:

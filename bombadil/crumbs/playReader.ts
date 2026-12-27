@@ -83,8 +83,8 @@ function endingWay(runWords: readonly string[], words: readonly string[], click:
   return words.includes('playedToEnd') || words.includes('landed:Play>complete') ? 'play' : 'other';
 }
 
-/** What the toolbar keys spec adds: this state's key on the toolbar or the slider, as the click it stands for, and the keys' run events. */
-export type PlayKeyHooks = KeyHooks & { toolbar: () => ToolbarClick | null };
+/** What the toolbar keys spec adds: optional toolbar key reader plus the keys' run events. */
+export type PlayKeyHooks = KeyHooks & { toolbar?: () => ToolbarClick | null };
 
 /** A reader of the play model; with `keys`, by keys instead of the mouse. */
 export function createPlayReader(keys: PlayKeyHooks | null = null): (state: State) => PlayModel {
@@ -139,7 +139,7 @@ export function createPlayReader(keys: PlayKeyHooks | null = null): (state: Stat
 
     // The click of this state on the toolbar or the Speed menu of the state before.
     pending = [];
-    const click = keys === null ? toolbarClickOf(state.lastAction, before) : keys.toolbar();
+    const click = keys?.toolbar ? keys.toolbar() : toolbarClickOf(state.lastAction, before);
     const choiceWas = choice;
     const choose = (event: ChoiceEvent): void => {
       choice = choiceTransition(choice, event);
@@ -246,7 +246,7 @@ export function createPlayReader(keys: PlayKeyHooks | null = null): (state: Stat
     if (seenChoice?.open) choose({ type: 'seenOpen' });
     if (choice !== choiceWas) counts = { ...counts, speed: counts.speed + 1 };
     const speedMove = run.arrival && `${run.arrival}:${counts.speed}`;
-    const speedDifference = inGame && keys === null ? choiceDifference(choice, seenChoice) : null;
+    const speedDifference = inGame && keys?.toolbar === undefined ? choiceDifference(choice, seenChoice) : null;
     checks = { ...checks, speed: checkTransition(checks.speed, checkEvent(speedMove, speedDifference !== null, now)) };
     did.push(...checkWords('toolbar', wasChecks.toolbar, checks.toolbar), ...checkWords('speed', wasChecks.speed, checks.speed));
     menuOpenSince = seenChoice?.open ? menuOpenSince ?? now : null;

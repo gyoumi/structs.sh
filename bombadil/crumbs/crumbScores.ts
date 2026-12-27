@@ -135,8 +135,8 @@ function plainTree(keys: readonly number[]): { preorder: number[]; passed: numbe
   return { preorder, passed };
 }
 
-/** An AVL tree built by inserting `keys` in order: its rotations (LL and RR 1, LR and RL 2) and how many nodes the inserts passed. */
-function avlTree(keys: readonly number[]): { rotations: number; passed: number } {
+/** An AVL tree built by inserting `keys` in order: its preorder, rotations (LL and RR 1, LR and RL 2) and how many nodes the inserts passed. */
+function avlTree(keys: readonly number[]): { preorder: number[]; rotations: number; passed: number } {
   let rotations = 0;
   let passed = 0;
   const heightOf = (node: Node | null): number => node?.height ?? 0;
@@ -177,8 +177,22 @@ function avlTree(keys: readonly number[]): { rotations: number; passed: number }
   };
   let root: Node | null = null;
   for (const key of keys) root = insert(root, key);
-  return { rotations, passed };
+  const preorder: number[] = [];
+  const visit = (node: Node | null): void => {
+    if (node === null) return;
+    preorder.push(node.key);
+    visit(node.left);
+    visit(node.right);
+  };
+  visit(root);
+  return { preorder, rotations, passed };
 }
+
+/** Preorder traversal of a plain BST built by inserting `keys` in order. */
+export const bstPreorder = (keys: readonly number[]): number[] => plainTree(keys).preorder;
+
+/** Preorder traversal of an AVL tree built by inserting `keys` in order. */
+export const avlPreorder = (keys: readonly number[]): number[] => avlTree(keys).preorder;
 
 /** `n` and its word, one or many. */
 const counted = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
