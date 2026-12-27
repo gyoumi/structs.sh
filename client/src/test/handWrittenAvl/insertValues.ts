@@ -1,24 +1,24 @@
-import AVLAnimationProducer from '@/visualiser-src/avl-tree-visualiser/animation-producer/AVLAnimationProducer';
 import updateNodePositions, {
   treeBounds,
 } from '@/visualiser-src/binary-search-tree-visualiser/util/helpers';
-import GraphicalAVLNode from './GraphicalAVLNode';
-import { AVLRoot, rotateLeft, rotateRight } from './avlRotate';
+import HandWrittenAVLProducer from './HandWrittenAVLProducer';
+import HandWrittenAVLNode from './HandWrittenAVLNode';
+import { AVLRoot, rotateLeft, rotateRight } from './rotate';
 
 /** Returns whether to keep rebalancing on the way up: false after a duplicate. */
 const insertBelow = (
   tree: AVLRoot,
-  parent: GraphicalAVLNode | null,
-  root: GraphicalAVLNode,
+  parent: HandWrittenAVLNode | null,
+  root: HandWrittenAVLNode,
   isInsertLeft: boolean,
   input: number,
-  animationProducer: AVLAnimationProducer
+  animationProducer: HandWrittenAVLProducer
 ): boolean => {
   if (root.value > input) {
     animationProducer.countNodePassed();
     const isLeafParent = root.left == null;
     if (isLeafParent) {
-      root.left = GraphicalAVLNode.from(input);
+      root.left = HandWrittenAVLNode.from(input);
       updateNodePositions(tree.root);
       animationProducer.setTargetBounds(treeBounds(tree.root));
     }
@@ -46,7 +46,7 @@ const insertBelow = (
     animationProducer.countNodePassed();
     const isLeafParent = root.right == null;
     if (isLeafParent) {
-      root.right = GraphicalAVLNode.from(input);
+      root.right = HandWrittenAVLNode.from(input);
       updateNodePositions(tree.root);
       animationProducer.setTargetBounds(treeBounds(tree.root));
     }
@@ -108,9 +108,13 @@ const insertBelow = (
   return true;
 };
 
-const insertOne = (tree: AVLRoot, input: number, animationProducer: AVLAnimationProducer): void => {
+const insertOne = (
+  tree: AVLRoot,
+  input: number,
+  animationProducer: HandWrittenAVLProducer
+): void => {
   if (tree.root === null) {
-    tree.root = GraphicalAVLNode.from(input);
+    tree.root = HandWrittenAVLNode.from(input);
     updateNodePositions(tree.root);
     animationProducer.setTargetBounds(treeBounds(tree.root));
     animationProducer.doAnimationAndHighlight(3, animationProducer.createNode, tree.root, true);
@@ -121,8 +125,8 @@ const insertOne = (tree: AVLRoot, input: number, animationProducer: AVLAnimation
 };
 
 /** Inserts `values` into `tree` in order with AVL rebalancing, animating every insert on one timeline. */
-export const insertValues = (tree: AVLRoot, values: number[]): AVLAnimationProducer => {
-  const animationProducer = new AVLAnimationProducer();
+export const insertValues = (tree: AVLRoot, values: number[]): HandWrittenAVLProducer => {
+  const animationProducer = new HandWrittenAVLProducer();
   animationProducer.renderInsertCode();
   values.forEach((input) => insertOne(tree, input, animationProducer));
   return animationProducer;

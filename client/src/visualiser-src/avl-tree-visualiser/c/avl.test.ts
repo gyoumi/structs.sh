@@ -100,36 +100,13 @@ describe('avl.c', () => {
     });
   });
 
-  // The three differences in section 20's table, and how many lines of each snippet have them.
-  it.each([
-    { command: 'insert', nulls: 1, heights: 1, balances: 1 },
-    { command: 'delete', nulls: 3, heights: 1, balances: 0 },
-    { command: 'inorderTraversal', nulls: 0, heights: 0, balances: 0 },
-    { command: 'preorderTraversal', nulls: 0, heights: 0, balances: 0 },
-    { command: 'postorderTraversal', nulls: 0, heights: 0, balances: 0 },
-  ])('shows the page’s code for $command, but for the three differences', (c) => {
-    const page = PAGE_CODE[c.command].code;
-    const height = 'node->height = height(node);';
-    const balance = 'int balance = height(node->left) - height(node->right);';
+  it.each(OPERATIONS)('shows the page’s code for $command', ({ command }) => {
     expect(
-      {
-        nulls: page.filter((line) => /\bnull\b/.test(line)).length,
-        heights: page.filter((line) => line === height).length,
-        balances: page.filter((line) => line === balance).length,
-      },
-      `the page's recorded ${c.command} snippet: how many lines have each of the three differences`
-    ).toEqual({ nulls: c.nulls, heights: c.heights, balances: c.balances });
-    const expected = page.map((line) => {
-      if (line === height) return 'update_height(node);';
-      if (line === balance) return 'int balance = get_balance(node);';
-      return line.replace(/\bnull\b/, 'NULL');
-    });
-    expect(
-      operationOf(session, FUNCTIONS[c.command])
+      operationOf(session, FUNCTIONS[command])
         .code.split('\n')
         .map((line) => line.trim()),
-      `avl.c ${FUNCTIONS[c.command]}: its code, each line trimmed, against the page's with null → NULL, "${height}" → "update_height(node);" and "${balance}" → "int balance = get_balance(node);"`
-    ).toEqual(expected);
+      `avl.c ${FUNCTIONS[command]}: its code, each line trimmed, against the page's in e2e/fixtures/visualiser-code/avl-trees.json`
+    ).toEqual(PAGE_CODE[command].code);
   });
 });
 

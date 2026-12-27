@@ -1,21 +1,21 @@
-import AVLAnimationProducer from '@/visualiser-src/avl-tree-visualiser/animation-producer/AVLAnimationProducer';
 import updateNodePositions, {
   treeBounds,
 } from '@/visualiser-src/binary-search-tree-visualiser/util/helpers';
-import GraphicalAVLNode from './GraphicalAVLNode';
+import HandWrittenAVLProducer from './HandWrittenAVLProducer';
+import HandWrittenAVLNode from './HandWrittenAVLNode';
 
 /** The tree a rotation or insert changes. */
 export interface AVLRoot {
-  root: GraphicalAVLNode | null;
+  root: HandWrittenAVLNode | null;
 }
 
 export const rotateLeft = (
   tree: AVLRoot,
-  parent: GraphicalAVLNode | null,
-  node: GraphicalAVLNode | null,
+  parent: HandWrittenAVLNode | null,
+  node: HandWrittenAVLNode | null,
   isLeftChild: boolean,
-  animationProducer: AVLAnimationProducer
-): GraphicalAVLNode | null => {
+  animationProducer: HandWrittenAVLProducer
+): HandWrittenAVLNode | null => {
   if (node === null || node.right === null) {
     return node;
   }
@@ -68,11 +68,11 @@ export const rotateLeft = (
 
 export const rotateRight = (
   tree: AVLRoot,
-  parent: GraphicalAVLNode | null,
-  node: GraphicalAVLNode | null,
+  parent: HandWrittenAVLNode | null,
+  node: HandWrittenAVLNode | null,
   isLeftChild: boolean,
-  animationProducer: AVLAnimationProducer
-): GraphicalAVLNode | null => {
+  animationProducer: HandWrittenAVLProducer
+): HandWrittenAVLNode | null => {
   if (node === null || node.left === null) {
     return node;
   }

@@ -1,10 +1,10 @@
 import { VISUALISER_CASES, type VisualiserOperation, type VisualiserTopic } from './visualiser-cases';
 
 /**
- * The runs of the binary search tree and linked list pages that visualiser-motion.spec.ts reads part of the way
- * through their steps: every one of visualiser-cases.ts' runs of theirs, longer sessions of several operations on one
- * page, in both themes, since an operation starts from whatever the last one left behind, and runs on a phone, where
- * the stage has to zoom to fit what is drawn.
+ * The runs of the binary search tree, AVL tree and linked list pages that visualiser-motion.spec.ts reads part of the
+ * way through their steps: every one of visualiser-cases.ts' runs of theirs, longer sessions of several operations on
+ * one page, in both themes, since an operation starts from whatever the last one left behind, and runs on a phone,
+ * where the stage has to zoom to fit what is drawn.
  */
 
 export interface MotionCase {
@@ -22,7 +22,7 @@ export interface MotionCase {
 
 const op = (command: string, ...args: number[]): VisualiserOperation => ({ command, args });
 
-const TOPICS: VisualiserTopic[] = ['binary-search-trees', 'linked-lists'];
+const TOPICS: VisualiserTopic[] = ['binary-search-trees', 'avl-trees', 'linked-lists'];
 
 const SINGLE: MotionCase[] = VISUALISER_CASES.filter(({ topic }) => TOPICS.includes(topic)).map(({ topic, name, data, before, operation }) => ({
   topic,
@@ -62,6 +62,33 @@ const TREE_SESSIONS: Session[] = [
   },
 ];
 
+const AVL_SESSIONS: Session[] = [
+  {
+    topic: 'avl-trees',
+    name: 'rotate-every-way-in-turn',
+    data: [30, 20],
+    operations: [op('insert', 10), op('insert', 40), op('insert', 50), op('insert', 45), op('insert', 15), op('insert', 12), op('inorderTraversal')],
+  },
+  {
+    topic: 'avl-trees',
+    name: 'delete-the-root-then-insert-it-again',
+    data: [50, 30, 20, 40, 70, 60, 80],
+    operations: [op('delete', 50), op('insert', 50), op('delete', 60), op('insert', 60), op('preorderTraversal')],
+  },
+  {
+    topic: 'avl-trees',
+    name: 'delete-until-both-sides-rotate',
+    data: [50, 20, 10, 30, 40, 70, 60, 80, 90],
+    operations: [op('delete', 10), op('delete', 99), op('delete', 60), op('delete', 50), op('insert', 80), op('delete', 20)],
+  },
+  {
+    topic: 'avl-trees',
+    name: 'down-to-empty-and-up-again',
+    data: [20, 10, 30],
+    operations: [op('delete', 20), op('delete', 10), op('delete', 30), op('postorderTraversal'), op('delete', 30), op('insert', 7), op('insert', 4), op('insert', 5)],
+  },
+];
+
 const LIST_SESSIONS: Session[] = [
   {
     topic: 'linked-lists',
@@ -90,14 +117,14 @@ const LIST_SESSIONS: Session[] = [
 ];
 
 /** Runs that make a tree or a list wider or taller than it was, and one on a list too long for a phone. */
-const PHONE_RUNS = ['insert-15-on-full-7', 'insert-85-on-full-7', 'insert-99-on-chain', 'append-40-on-10-20-30', 'prepend-5-on-10-20-30', 'delete-10-on-long-list'];
+const PHONE_RUNS = ['insert-15-on-full-7', 'insert-85-on-full-7', 'insert-99-on-chain', 'insert-60-on-20-10-40-30-50', 'delete-48-on-wide', 'append-40-on-10-20-30', 'prepend-5-on-10-20-30', 'delete-10-on-long-list'];
 
 const THEMES = ['light', 'dark'] as const;
 
 export const MOTION_CASES: MotionCase[] = [
   ...SINGLE,
   ...SINGLE.filter(({ name }) => PHONE_RUNS.includes(name)).map((c): MotionCase => ({ ...c, name: `phone-${c.name}`, screen: 'phone' })),
-  ...[...TREE_SESSIONS, ...LIST_SESSIONS].flatMap((session) => THEMES.map((theme) => ({ ...session, name: `session-${session.name}-${theme}`, theme, screen: 'desktop' as const }))),
+  ...[...TREE_SESSIONS, ...AVL_SESSIONS, ...LIST_SESSIONS].flatMap((session) => THEMES.map((theme) => ({ ...session, name: `session-${session.name}-${theme}`, theme, screen: 'desktop' as const }))),
 ];
 
 /** How a case reads in failure messages. */

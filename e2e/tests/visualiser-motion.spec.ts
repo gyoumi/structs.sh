@@ -4,7 +4,7 @@ import { motionOf, motionProblems, recordedMotions } from '../support/motion-fil
 import { playMotion } from '../support/motion-recording';
 
 /**
- * What the binary search tree and linked list pages show part of the way through a step. The other specs and
+ * What the binary search tree, AVL tree and linked list pages show part of the way through a step. The other specs and
  * visualiser-parity.spec.ts read each step once it has settled, so they can't see a node that moves too late, an
  * edge that slides in where it should fade, or a step that takes longer than it did. Here each case is moved through
  * with the progress slider, forwards and back, about four places to a step, and everything visible is compared with

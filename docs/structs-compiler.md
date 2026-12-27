@@ -1967,6 +1967,38 @@ Traversals need none.
 | 6 | `delete` of the root when it has one child | The last step stays on `free(node);` | It is on `return temp;` | `endDelete` |
 | 7 | `delete` of the only node | It ends on `free(node);` | A last step on `return temp;`, with nothing drawn | `endDelete` |
 
+### 21. The AVL page on `avl.c` (step 7b)
+
+`GraphicalAVL` runs `avl.c` for every operation, and plays its steps with `AVLStepAnimationProducer`.
+What a user sees stays the same, apart from the three non-C lines in `insert` and `delete` that section 20
+made into real C (`e2e/fixtures/visualiser-code/avl-trees.json` is updated for those three lines; line numbers
+and highlighted steps are unchanged).
+
+**Shared search-tree base.** `GraphicalSearchTree` (`binary-search-tree-visualiser/data-structure/GraphicalSearchTree.ts`)
+holds the common `insert`, `insertAll`, `delete`, traversal, `data`, `validateOperation`, and `runAll` code for
+both `GraphicalBST` and `GraphicalAVL`. `GraphicalAVL` overrides `open()` (`openAvl()`), `createProducer()`
+(`AVLStepAnimationProducer`), `generate()`, and `load()` (rebalancing on load).
+
+**Playing rotations, value swaps, and CRUMBS counts.** `BSTStepAnimationProducer` and `stepPhases.ts` gain three
+general capabilities (no topic branches or new durations):
+
+- **Rotations (`turnedEdges.ts`):** when a step moves nodes and reverses an edge between a parent and its child,
+  `turningStages` inserts intermediate link-only stages (updating the old parent's link first, then the new
+  parent's link, while nodes stay in place) before laying out the rotated tree and fitting stage bounds to it.
+  Each reversed edge increments `rotations`.
+- **Value swaps (`BSTAnimationProducer.updateNodeValue`):** when a node keeps its key across a step and its
+  value changes (successor copy during two-child delete), its label fades out and back in over 400 ms with the
+  new value and `treeNodeFontSize`.
+- **Structs CRUMBS counts:** `justPassed` counts only nodes transitioning from `plain` to `outline` or `red`
+  (the walk down, without double-counting nodes lit on the way back up). `AVLStepAnimationProducer` exposes
+  `{ rotations, nodesPassed }` in `stepCounters`.
+
+**What moves and what's recorded.** The hand-written AVL implementation (`HandWrittenAVL`, its producers,
+helpers, and snippets) moves to `client/src/test/handWrittenAvl/` as the test reference until step 7c deletes
+it. `e2e/fixtures/visualiser-motion/avl-trees/` holds 81 motion recordings captured from the hand-written page
+(all 69 AVL cases in `visualiser-cases.ts`, 4 phone runs, and 4 multi-operation sessions in both light and dark
+themes), replayed against `avl.c` by `e2e/tests/visualiser-motion.spec.ts`.
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST and linked-list visualisers (and the debugger's tree and list
@@ -2056,5 +2088,5 @@ special cases written down, and then a choice of which to keep.
 | Step | Scope | Deliverable |
 |---|---|---|
 | **7a** | `avl.c` and its steps | The page's five operations in real C, the rules `treeSteps` needs for rotations and the way back up, and `avlSteps` with the page's special cases ([details](#20-avlc-and-its-steps-step-7a)). Checked against the page's 69 recordings |
-| **7b** | The AVL page on `avl.c` | `GraphicalAVL` runs `avl.c` and plays its steps, with the same look and motions as today, and the same counts for Structs CRUMBS. Side by side with the hand-written page, and a video |
+| **7b** | The AVL page on `avl.c` | `GraphicalAVL` runs `avl.c` and plays its steps, with the same look and motions as today, and the same counts for Structs CRUMBS ([details](#21-the-avl-page-on-avlc-step-7b)). Side by side with the hand-written page, and a video |
 | **7c** | Drop the special cases that aren't kept, and delete the hand-written AVL | Only `avl.c` is left |

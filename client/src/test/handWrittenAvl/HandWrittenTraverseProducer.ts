@@ -1,11 +1,11 @@
-import BSTAnimationProducer from './BSTAnimationProducer';
+import BSTAnimationProducer from '@/visualiser-src/binary-search-tree-visualiser/animation-producer/BSTAnimationProducer';
 import {
   inorderTraversalCodeSnippet,
   preorderTraversalCodeSnippet,
   postorderTraversalCodeSnippet,
-} from '../util/codeSnippets';
+} from './traversalSnippets';
 
-export default class BSTTraverseAnimationProducer extends BSTAnimationProducer {
+export default class HandWrittenTraverseProducer extends BSTAnimationProducer {
   public renderInorderTraversalCode(): void {
     this.renderCode(inorderTraversalCodeSnippet);
   }

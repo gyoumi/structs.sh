@@ -26,16 +26,23 @@ const columnsOf = (root: GraphicalBSTNode | null) => {
 const spotOf = ({ column, depth }: Pick<DrawnNode, 'column' | 'depth'>): Spot =>
   nodeSpot(column, depth);
 
-/** Plays `bstSteps`' steps on the drawn tree with the BST page's own motions. */
+/** Plays a search tree's steps on the drawn tree with the tree pages' own motions. */
 export default class BSTStepAnimationProducer extends BSTInsertAnimationProducer {
   private readonly tree: BSTRoot;
 
   private drawn = new Map<string, GraphicalBSTNode>();
 
+  private rotationCount = 0;
+
   /** `tree.root` is the tree as drawn. It holds the new tree once `play` returns. */
   constructor(tree: BSTRoot) {
     super();
     this.tree = tree;
+  }
+
+  /** Single rotations so far that the program made in one step; a double rotation counts twice. */
+  public get rotations(): number {
+    return this.rotationCount;
   }
 
   /** Adds one operation's steps to the timeline. Can be called again for the next one. */
@@ -76,17 +83,20 @@ export default class BSTStepAnimationProducer extends BSTInsertAnimationProducer
     return { nodes, edges };
   }
 
-  private playStep(step: TreeStep, plan: StepPlan): void {
-    this.drawStep(step);
-    if (plan.bounds.kind === 'fit') {
-      this.setTargetBounds(boundsAround(plan.bounds.nodes.map(spotOf)));
-    }
-    for (let passed = 0; passed < plan.passed; passed += 1) this.countNodePassed();
-    const root = this.rootOf(step);
-    plan.phases.forEach((phase, index) => {
-      phase.forEach((motion) => this.playMotion(motion, root));
-      if (index === 0) this.markLine(step.line);
-      this.finishSequence(index === plan.phases.length - 1);
+  private playStep({ line }: TreeStep, plan: StepPlan): void {
+    plan.forEach((stage, index) => {
+      this.drawTree(stage.drawing);
+      if (stage.bounds.kind === 'fit') {
+        this.setTargetBounds(boundsAround(stage.bounds.nodes.map(spotOf)));
+      }
+      for (let passed = 0; passed < stage.passed; passed += 1) this.countNodePassed();
+      this.rotationCount += stage.rotated;
+      const root = this.rootOf(stage.drawing);
+      stage.phases.forEach((phase, at) => {
+        phase.forEach((motion) => this.playMotion(motion, root));
+        if (index === 0 && at === 0) this.markLine(line);
+        this.finishSequence(index === plan.length - 1 && at === stage.phases.length - 1);
+      });
     });
   }
 
@@ -97,24 +107,25 @@ export default class BSTStepAnimationProducer extends BSTInsertAnimationProducer
     }
   }
 
-  /** Puts every node of the step at its place, with the links its edges show. */
-  private drawStep(step: TreeStep): void {
-    step.nodes.forEach(({ key, value, column, depth }) => {
+  /** Puts every node at its place in `drawing`, with the links its edges show. */
+  private drawTree(drawing: Drawing): void {
+    drawing.nodes.forEach(({ key, value, column, depth }) => {
       const node = this.drawn.get(key) ?? GraphicalBSTNode.from(value);
       this.drawn.set(key, node);
+      node.value = value;
       const { x, y } = nodeSpot(column, depth);
       node.x = x;
       node.y = y;
       node.left = null;
       node.right = null;
     });
-    step.edges.forEach(({ from, side, end }) => {
+    drawing.edges.forEach(({ from, side, end }) => {
       if (end.at === 'node') this.node(from)[side] = this.node(end.key);
     });
   }
 
-  private rootOf(step: TreeStep): GraphicalBSTNode | null {
-    const root = step.nodes.find((node) => node.depth === 0);
+  private rootOf(drawing: Drawing): GraphicalBSTNode | null {
+    const root = drawing.nodes.find((node) => node.depth === 0);
     return root === undefined ? null : this.node(root.key);
   }
 
@@ -167,6 +178,9 @@ export default class BSTStepAnimationProducer extends BSTInsertAnimationProducer
     switch (motion.kind) {
       case 'tone':
         this.toneNode(this.node(motion.key), motion.tone);
+        return;
+      case 'value':
+        this.updateNodeValue(this.node(motion.key), motion.from, motion.to);
         return;
       case 'create': {
         const node = this.node(motion.key);

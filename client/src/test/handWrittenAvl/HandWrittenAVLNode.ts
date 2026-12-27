@@ -2,7 +2,7 @@ import GenericGraphicalTreeNode, {
   GenericGraphicalTreeNodeData,
 } from '@/visualiser-src/common/GenericGraphicalTreeNode';
 
-export default class GraphicalAVLNode extends GenericGraphicalTreeNode {
+export default class HandWrittenAVLNode extends GenericGraphicalTreeNode {
   private _height: number;
 
   private constructor(data: GenericGraphicalTreeNodeData) {
@@ -10,8 +10,8 @@ export default class GraphicalAVLNode extends GenericGraphicalTreeNode {
     this._height = 1;
   }
 
-  public static from(input: number): GraphicalAVLNode {
-    return new GraphicalAVLNode(GenericGraphicalTreeNode.createData(input));
+  public static from(input: number): HandWrittenAVLNode {
+    return new HandWrittenAVLNode(GenericGraphicalTreeNode.createData(input));
   }
 
   public updateHeight() {
@@ -26,19 +26,19 @@ export default class GraphicalAVLNode extends GenericGraphicalTreeNode {
     }
   }
 
-  public get left(): GraphicalAVLNode | null {
-    return this._left as GraphicalAVLNode | null;
+  public get left(): HandWrittenAVLNode | null {
+    return this._left as HandWrittenAVLNode | null;
   }
 
-  public set left(left: GraphicalAVLNode | null) {
+  public set left(left: HandWrittenAVLNode | null) {
     this._left = left;
   }
 
-  public get right(): GraphicalAVLNode | null {
-    return this._right as GraphicalAVLNode | null;
+  public get right(): HandWrittenAVLNode | null {
+    return this._right as HandWrittenAVLNode | null;
   }
 
-  public set right(right: GraphicalAVLNode | null) {
+  public set right(right: HandWrittenAVLNode | null) {
     this._right = right;
   }
 

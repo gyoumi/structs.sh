@@ -1,14 +1,13 @@
-import GraphicalDataStructure from '@/visualiser-src/common/GraphicalDataStructure';
 import { Documentation } from '@/visualiser-src/common/typedefs';
 import { injectIds } from '@/visualiser-src/common/helpers';
-import { refusalToOpen } from '@/visualiser-src/common/pageProgram';
-import BSTStepAnimationProducer from '../animation-producer/BSTStepAnimationProducer';
-import { type BstOperation, openBst } from '../c/bstProgram';
+import type BSTStepAnimationProducer from '../animation-producer/BSTStepAnimationProducer';
+import { openBst } from '../c/bstProgram';
 import GraphicalBSTNode from './GraphicalBSTNode';
+import GraphicalSearchTree from './GraphicalSearchTree';
 import GraphicalTreeGenerate from './GraphicalTreeGenerate';
 
 /** The BST page, running bst.c for every operation. */
-class GraphicalBST extends GraphicalDataStructure {
+class GraphicalBST extends GraphicalSearchTree<'rotate_left' | 'rotate_right'> {
   private static documentation: Documentation = injectIds({
     insert: {
       args: ['value'],
@@ -46,26 +45,8 @@ class GraphicalBST extends GraphicalDataStructure {
     },
   });
 
-  public root: GraphicalBSTNode | null = null;
-
-  /** Every operation runs bst.c, so none can run in a browser that can't open it. */
-  public validateOperation(_command: string, _args: string[]): string {
-    return refusalToOpen(openBst);
-  }
-
-  public insert(input: number): BSTStepAnimationProducer {
-    return this.runAll('insert', [[input]]);
-  }
-
-  public insertAll(values: number[]): BSTStepAnimationProducer {
-    return this.runAll(
-      'insert',
-      values.map((value) => [value])
-    );
-  }
-
-  public delete(input: number): BSTStepAnimationProducer {
-    return this.runAll('delete', [[input]]);
+  protected open() {
+    return openBst();
   }
 
   /** C would read through NULL for a rotation it can't do, so the page plays nothing for one. */
@@ -75,27 +56,6 @@ class GraphicalBST extends GraphicalDataStructure {
 
   public rotateRight(input: number): BSTStepAnimationProducer {
     return this.runAll('rotate_right', this.getNode(input)?.left ? [[input]] : []);
-  }
-
-  public inorderTraversal(): BSTStepAnimationProducer {
-    return this.runAll('inorder_traversal', [[]]);
-  }
-
-  public preorderTraversal(): BSTStepAnimationProducer {
-    return this.runAll('preorder_traversal', [[]]);
-  }
-
-  public postorderTraversal(): BSTStepAnimationProducer {
-    return this.runAll('postorder_traversal', [[]]);
-  }
-
-  /** Shows the operation's code, then plays one run of it per list of arguments, in turn. */
-  private runAll(operation: BstOperation, runs: number[][]): BSTStepAnimationProducer {
-    const program = openBst();
-    const producer = new BSTStepAnimationProducer(this);
-    producer.renderCode(program.code(operation));
-    runs.forEach((args) => producer.play(program.run(operation, this.data, ...args)));
-    return producer;
   }
 
   public generate(): void {
@@ -112,24 +72,6 @@ class GraphicalBST extends GraphicalDataStructure {
 
   public get documentation() {
     return GraphicalBST.documentation;
-  }
-
-  public get data(): number[] {
-    const data: number[] = [];
-
-    this.saveInPreOrder(this.root, data);
-
-    return data;
-  }
-
-  private saveInPreOrder(node: GraphicalBSTNode | null, data: number[]) {
-    if (node == null) return;
-
-    data.push(node.value);
-
-    this.saveInPreOrder(node.left, data);
-
-    this.saveInPreOrder(node.right, data);
   }
 
   public load(data: number[]): void {
