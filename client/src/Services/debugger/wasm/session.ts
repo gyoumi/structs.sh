@@ -11,8 +11,9 @@ import {
   TIME_LIMIT_MS,
 } from './recorder';
 import { createWasiHost, ProcExit, type RunOptions } from './run';
+import { readArrayFromRoot, resolveArrayLayout } from './sessionArray';
 import { formatAddress } from './values';
-import { readVisualSection, type VisualSection } from './visualSection';
+import { readVisualSection, type VisualParam, type VisualSection } from './visualSection';
 
 const PAGE_BYTES = 65_536;
 
@@ -30,6 +31,8 @@ export type OperationRun = {
   end: OperationEnd;
   /** The root after the call, as `Session.root` gives it. */
   root: string | null;
+  /** Present on sessions with an `array` annotation: the array's elements after the call. */
+  array?: number[];
 };
 
 /** The structure as it was: restoring it gives the same recordings, addresses included. */
@@ -46,6 +49,8 @@ export type Session = {
    * empty; the root a `start` function made is never null.
    */
   root(): string | null;
+  /** The live array's current elements, or null when the program has no `array` annotation. */
+  array(): number[] | null;
   /**
    * Runs one operation on the structure and records it. A call that doesn't return
    * changes nothing. Throws, without running anything, for a function that
@@ -99,6 +104,7 @@ export const openSession = (
   const visual = readVisualSection(module);
   if (!visual) throw new Error('The program has no structs.visual section to open a session on.');
   const debug = readDebugSection(module);
+  const arrayLayout = visual.array ? resolveArrayLayout(debug, visual.array) : null;
   const host = createWasiHost(module);
   const ignoreOutput = { onOutput: () => {} };
 
@@ -120,15 +126,15 @@ export const openSession = (
 
   let live: Live = { ...instantiate(null), allocations: createAllocations(), root: 0 };
 
-  visual.operations.forEach(({ function: name, arguments: args }) => {
+  visual.operations.forEach(({ function: name, params }) => {
     const exported = live.exports[name];
     if (typeof exported !== 'function') {
       throw new Error(`The operation's function ${name} isn't exported by the program.`);
     }
-    if (exported.length !== 1 + args.length) {
+    if (exported.length !== params.length) {
       throw new Error(
         `The operation's function ${name} takes ${exported.length} parameters, ` +
-          `but is given the root and ${args.length} argument(s).`
+          `but its annotation describes ${params.length}.`
       );
     }
   });
@@ -149,7 +155,18 @@ export const openSession = (
 
   const rootKey = () => (live.root === 0 ? null : formatAddress(live.root));
 
-  type Operation = { run: (...params: number[]) => unknown; rootAt: number };
+  const readLiveArray = (view: DataView = new DataView(live.memory.buffer)) => {
+    if (!arrayLayout) return null;
+    return readArrayFromRoot(
+      arrayLayout,
+      debug.types,
+      view,
+      live.allocations.allocationOf,
+      live.root
+    );
+  };
+
+  type Operation = { run: (...params: number[]) => unknown; params: VisualParam[] };
 
   const operationNamed = (operation: string, args: number[]): Operation => {
     const op = visual.operations.find(({ function: name }) => name === operation);
@@ -159,7 +176,7 @@ export const openSession = (
         `${operation} takes ${op.arguments.length} argument(s), but was given ${args.length}.`
       );
     }
-    return { run: live.exports[operation] as Operation['run'], rootAt: op.rootAt };
+    return { run: live.exports[operation] as Operation['run'], params: op.params };
   };
 
   const runTraced = (run: () => void, tracer: Tracer): OperationEnd => {
@@ -184,9 +201,35 @@ export const openSession = (
     ...ignoreOutput,
   });
 
-  const runOperation = ({ run, rootAt }: Operation, args: number[], tracer: Tracer) =>
+  const callParams = (params: VisualParam[], args: number[]): number[] => {
+    const current = params.some((param) => param === 'data' || param === 'size')
+      ? readLiveArray()
+      : null;
+    let argIndex = 0;
+    return params.map((param) => {
+      switch (param) {
+        case 'root':
+          return live.root;
+        case 'data':
+          return current?.dataAddr ?? 0;
+        case 'size':
+          return current?.size ?? 0;
+        case 'int': {
+          const value = args[argIndex];
+          argIndex += 1;
+          return value;
+        }
+        default: {
+          const exhaustive: never = param;
+          throw new Error(`Unsupported parameter kind: ${String(exhaustive)}`);
+        }
+      }
+    });
+  };
+
+  const runOperation = ({ run, params }: Operation, args: number[], tracer: Tracer) =>
     runTraced(() => {
-      const returned = run(...args.slice(0, rootAt), live.root, ...args.slice(rootAt));
+      const returned = run(...callParams(params, args));
       if (visual.start === null && typeof returned === 'number') live.root = unsigned(returned);
     }, tracer);
 
@@ -221,16 +264,31 @@ export const openSession = (
   return {
     visual,
     root: rootKey,
+    array: () => readLiveArray()?.values ?? null,
     call(operation, ...args) {
       const named = operationNamed(operation, args);
-      const recorder = createRecorder(debug, live.allocations, limits);
+      const arraySource = arrayLayout
+        ? {
+            read: (view: DataView) =>
+              readArrayFromRoot(
+                arrayLayout,
+                debug.types,
+                view,
+                live.allocations.allocationOf,
+                live.root
+              ),
+          }
+        : undefined;
+      const recorder = createRecorder(debug, live.allocations, limits, { arraySource });
       const end = runOperation(named, args, recorder);
+      const afterArray = readLiveArray();
       return {
         arguments: [...Int32Array.from(args)],
         steps: recorder.steps,
         outputBeforeFirstStep: recorder.outputBeforeFirstStep(),
         end,
         root: rootKey(),
+        ...(afterArray ? { array: afterArray.values } : {}),
       };
     },
     apply(operation, ...args) {

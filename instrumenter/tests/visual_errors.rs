@@ -86,6 +86,13 @@ fn bad_syntax_is_an_error() {
         2,
         None,
     );
+    let unknown = instrument(BST, &third_line("//@structs graph(struct node)")).unwrap_err();
+    for kind in ["tree", "list", "array", "root", "start", "op"] {
+        assert!(
+            unknown.contains(kind),
+            "an unknown annotation `//@structs graph(struct node)` on line 3: error should list supported kind {kind:?}; got {unknown:?}"
+        );
+    }
 }
 
 #[test]

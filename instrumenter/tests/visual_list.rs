@@ -55,6 +55,8 @@ fn op_json(
     root_at: usize,
 ) -> Value {
     let (code, lines) = definition(source, first);
+    let mut params: Vec<&str> = arguments.iter().map(|_| "int").collect();
+    params.insert(root_at, "root");
     let arguments: Vec<Value> = arguments
         .iter()
         .map(|name| json!({ "name": name, "type": "int" }))
@@ -63,6 +65,7 @@ fn op_json(
         "function": function,
         "label": label,
         "arguments": arguments,
+        "params": params,
         "rootAt": root_at,
         "code": code,
         "lines": lines,
@@ -88,6 +91,7 @@ fn a_list_with_start_and_root_arguments_gets_the_section_the_spec_shows() {
             "tree": null,
             "root": null,
             "list": { "struct": NODE_LIST, "value": "value", "next": "next" },
+            "array": null,
             "start": "create_new_list",
             "operations": [
                 op_json(&source, "void prepend(", "prepend", "Prepend", &["value"], 1),
@@ -210,7 +214,7 @@ fn list_parts_can_be_in_any_order_and_name_a_typedef() {
         let what = format!("{what}: {}", source.lines().next().unwrap_or(""));
         assert_eq!(
             section_of(wasm, &source, &what),
-            json!({ "tree": null, "root": null, "list": expected, "start": null, "operations": [] }),
+            json!({ "tree": null, "root": null, "list": expected, "array": null, "start": null, "operations": [] }),
             "{what}: structs.visual, list.struct being the struct's own name"
         );
     }
@@ -222,7 +226,7 @@ fn start_alone_gives_its_function() {
     let what = "LIST_C with only `//@structs   start(  create_new_list )` on line 1";
     assert_eq!(
         section_of(LINKED_LIST, &source, what),
-        json!({ "tree": null, "root": null, "list": null, "start": "create_new_list", "operations": [] }),
+        json!({ "tree": null, "root": null, "list": null, "array": null, "start": "create_new_list", "operations": [] }),
         "{what}: structs.visual"
     );
 }
@@ -243,6 +247,7 @@ fn a_program_can_have_a_tree_and_a_list() {
             "tree": { "struct": "struct tnode", "value": "key", "left": "left", "right": "right" },
             "root": "root",
             "list": { "struct": "struct lnode", "value": "value", "next": "next" },
+            "array": null,
             "start": null,
             "operations": [op_json(&source, "struct lnode *push(", "push", "Push", &["value"], 0)],
         }),
@@ -271,13 +276,13 @@ fn todays_annotations_give_the_same_section_plus_the_new_keys() {
     let keys: Vec<&String> = section.as_object().unwrap().keys().collect();
     assert_eq!(
         keys,
-        ["list", "operations", "root", "start", "tree"],
+        ["array", "list", "operations", "root", "start", "tree"],
         "{what}: the section's keys (sorted)"
     );
     assert_eq!(
-        (&section["list"], &section["start"]),
-        (&Value::Null, &Value::Null),
-        "{what}: list and start are null when not annotated"
+        (&section["list"], &section["array"], &section["start"]),
+        (&Value::Null, &Value::Null, &Value::Null),
+        "{what}: list, array and start are null when not annotated"
     );
     let operation_keys: Vec<&String> = section["operations"][0]
         .as_object()
@@ -286,8 +291,21 @@ fn todays_annotations_give_the_same_section_plus_the_new_keys() {
         .collect();
     assert_eq!(
         operation_keys,
-        ["arguments", "code", "function", "label", "lines", "rootAt"],
+        [
+            "arguments",
+            "code",
+            "function",
+            "label",
+            "lines",
+            "params",
+            "rootAt"
+        ],
         "{what}: op(insert)'s keys (sorted)"
+    );
+    assert_eq!(
+        section["operations"][0]["params"],
+        json!(["root", "int"]),
+        "{what}: op(insert) has no root/data/size argument, so params gets an implicit leading root"
     );
     assert_eq!(
         section["operations"][0]["rootAt"],

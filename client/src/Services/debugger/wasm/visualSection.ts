@@ -18,13 +18,25 @@ export type VisualList = {
   pointers: string[];
 };
 
+/** What `//@structs array(...)` names: the wrapper struct and its `data` and `size` fields. */
+export type VisualArray = {
+  struct: string;
+  data: string;
+  size: string;
+};
+
+/** How each Wasm parameter of an operation is supplied when `openSession` calls it. */
+export type VisualParam = 'root' | 'data' | 'size' | 'int';
+
 export type VisualOperation = {
   function: string;
   label: string;
   /** The arguments the user gives, in order. */
   arguments: { name: string; type: 'int' }[];
-  /** The root's place among the function's parameters, from 0. */
-  rootAt: number;
+  /** The root's place among the function's parameters, from 0, or null if it takes no root. */
+  rootAt: number | null;
+  /** The function's Wasm parameters, in order. */
+  params: VisualParam[];
   /** The function's definition as written, without `//@structs` lines. */
   code: string;
   /** `lines[i]` is the source line that line `i + 1` of `code` came from. */
@@ -35,6 +47,7 @@ export type VisualOperation = {
 export type VisualSection = {
   tree: VisualTree | null;
   list: VisualList | null;
+  array: VisualArray | null;
   root: string | null;
   /** The function that makes an empty structure and returns its root. */
   start: string | null;
