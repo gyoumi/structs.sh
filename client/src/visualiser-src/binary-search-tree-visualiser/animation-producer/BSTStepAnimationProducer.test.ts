@@ -133,3 +133,29 @@ describe('play([]) adds nothing and leaves the tree', () => {
     expect(tree.root === root, 'play([]) after insert(35): tree.root is the same node').toBe(true);
   });
 });
+
+describe('a resting step that changes a node’s value', () => {
+  it('updates the drawn SVG label text even when every node is plain', () => {
+    freshStages();
+    const tree = { root: loadedBst([50]).root };
+    const producer = compiledProducer(tree, 'void swap(void) {\n  node->value = 60;\n}');
+    playOn(producer, [
+      {
+        line: 2,
+        nodes: [{ key: 'root', value: 50, column: 0, depth: 0, tone: 'plain' }],
+        edges: [],
+      },
+      {
+        line: 2,
+        nodes: [{ key: 'root', value: 60, column: 0, depth: 0, tone: 'plain' }],
+        edges: [],
+      },
+    ]);
+    pausedController(producer).finish();
+    const label = document.querySelector(`${STAGE.canvas} > text`);
+    expect(
+      label?.textContent,
+      'a resting step changing root value 50 -> 60: drawn SVG label text after finish()'
+    ).toBe('60');
+  });
+});

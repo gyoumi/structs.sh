@@ -100,7 +100,7 @@ export const AVL_LONG_RUNS: LongAvlRun[] = [
     operation: { command: 'insert', args: [4] },
     after: [63, 39, 24, 15, 9, 4, 3, 6, 12, 21, 18, 33, 30, 27, 36, 54, 48, 45, 42, 51, 60, 57, 87, 78, 72, 69, 66, 75, 84, 81, 96, 93, 90, 99],
     outlined: [63, 39, 24, 15, 9, 6, 3],
-    lit: [4, 3, 6, 9, 15, 24, 39, 63],
+    lit: [4, 6, 3],
   },
   {
     name: 'tall: delete 99',
@@ -119,7 +119,7 @@ export const AVL_LONG_RUNS: LongAvlRun[] = [
     lit: [63, 66, '66#1', '66#2'],
   },
   { name: 'tall: inorder', values: TALL_VALUES, operation: { command: 'inorderTraversal', args: [] }, after: TALL_VALUES, outlined: TALL_VALUES, lit: [...TALL_VALUES].sort((p, q) => p - q) },
-  { name: 'wide: insert 94', values: WIDE_VALUES, operation: { command: 'insert', args: [94] }, after: [...WIDE_VALUES, 94], outlined: [48, 72, 84, 90, 93], lit: [94, 93, 90, 84, 72, 48] },
+  { name: 'wide: insert 94', values: WIDE_VALUES, operation: { command: 'insert', args: [94] }, after: [...WIDE_VALUES, 94], outlined: [48, 72, 84, 90, 93], lit: [94] },
   {
     name: 'wide: delete 48',
     values: WIDE_VALUES,

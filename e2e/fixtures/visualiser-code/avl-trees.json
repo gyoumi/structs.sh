@@ -4,7 +4,7 @@
     "client": "The production build of dev at commit 0eccc8d7 (\"style(crumbs): tighten intro text and move keyboard controls below board (#149)\"), served by vite preview.",
     "recorded": "2026-12-13",
     "method": "Playwright at 1440x900 and Speed 1x opened the page, chose each operation in the Operations menu, filled in args and pressed Run. It read the narration line under Code and every line of the \"Code for this operation\" list (text trimmed; blank lines kept as \"\", since line numbers count them). Once the run ended by itself (Replay offered) it pressed Back to the start, then Next step until the readout showed Step M of M, reading after each step which line was marked aria-current=\"step\" (1-based). The line marked once the run ended by itself was the same as the last step. highlightedAtEachStep is null where the run shows \"No steps yet\". Every code line was checked against the C snippets in client/src/visualiser-src (typos included), and e2e/tests/code-panel.spec.ts replays every operation against the build and matches it.",
-    "changed": "Step 7b (section 20–21 of docs/structs-compiler.md): the page now shows the code of avl.c, where non-C lines in insert and delete became real C (null -> NULL, node->height = height(node); -> update_height(node);, and int balance = height(node->left) - height(node->right); -> int balance = get_balance(node);). Line numbers and highlightedAtEachStep are unchanged."
+    "changed": "Steps 7b–7c (sections 20–21 of docs/structs-compiler.md): the page now shows the code of avl.c (null -> NULL, node->height = height(node); -> update_height(node);, and int balance = height(node->left) - height(node->right); -> int balance = get_balance(node);), and step 7c dropped AVL special cases #2–#7 (extra settle/else-light steps on insert and trailing no-op step on delete)."
   },
   "data": [
     20,
@@ -49,10 +49,8 @@
         4,
         5,
         3,
-        3,
-        21,
         22,
-        21,
+        22,
         22
       ]
     },
@@ -108,7 +106,6 @@
         20,
         8,
         11,
-        37,
         37
       ]
     },

@@ -180,6 +180,16 @@ const linksWithLayout = (changes: LinkChange[]): Motion[] =>
     }
   });
 
+const valueMotions = (before: Drawing, after: Drawing): Motion[] => {
+  const nodesBefore = byKey(before.nodes);
+  return after.nodes.flatMap(({ key, value }): Motion[] => {
+    const old = nodesBefore.get(key);
+    return old === undefined || old.value === value
+      ? []
+      : [{ kind: 'value', key, from: old.value, to: value }];
+  });
+};
+
 const lookMotions = (before: Drawing, after: Drawing): Motion[] => {
   const nodesBefore = byKey(before.nodes);
   const edgesBefore = byEdge(before.edges);
@@ -189,12 +199,6 @@ const lookMotions = (before: Drawing, after: Drawing): Motion[] => {
       return old !== undefined && old.tone !== node.tone;
     })
     .map(({ key, tone }) => ({ kind: 'tone', key, tone }));
-  const values = after.nodes.flatMap(({ key, value }): Motion[] => {
-    const old = nodesBefore.get(key);
-    return old === undefined || old.value === value
-      ? []
-      : [{ kind: 'value', key, from: old.value, to: value }];
-  });
   const edges = after.edges.flatMap((edge): Motion[] => {
     const old = edgesBefore.get(edgeId(edge));
     if (edge.lit === (old?.lit ?? false)) return [];
@@ -204,7 +208,7 @@ const lookMotions = (before: Drawing, after: Drawing): Motion[] => {
         : { kind: 'unlightEdge', ...ref(edge) },
     ];
   });
-  return [...tones, ...values, ...edges];
+  return [...tones, ...edges];
 };
 
 /** The tones and lit edges a step already has, set again so the step keeps its time. */
@@ -225,6 +229,7 @@ const stepPhases = (before: Drawing, after: Drawing, closeUp: boolean): Phase[] 
     ...created.map(({ key, tone }): Motion => ({ kind: 'create', key, tone })),
     ...freedKeys(before, after).map((key): Motion => ({ kind: 'free', key })),
     ...(relaidOut && !closeUp && created.length === 0 ? [{ kind: 'layout' } as const] : []),
+    ...valueMotions(before, after),
     ...(isResting(after) ? [{ kind: 'plain' } as const] : lookMotions(before, after)),
     ...(relaidOut ? linksWithLayout(changes) : []),
   ];

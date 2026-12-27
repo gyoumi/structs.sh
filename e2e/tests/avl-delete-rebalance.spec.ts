@@ -18,8 +18,7 @@ import { bstOf, preorderOf, restingTree, type Bst } from '../support/tree-notati
  * child (27 or 32) and rotate it (28 or 33). Each rotation is one step, marking the line of its call: the whole tree
  * re-lays out, and the rotated subtree turns plain while the nodes above it keep their colours. The walk then carries
  * on up, each ancestor still in balance turning plain on line 37, and a rotation higher up is a step of its own
- * again. The run ends with the step every delete ends with, which re-lays out the tree again and marks no new line:
- * after a rotation it changes nothing drawn.
+ * again, ending once the tree is plain and in place.
  */
 
 const remove = (value: number): BstOperation => ({ command: 'delete', args: [value] });
@@ -34,7 +33,7 @@ const checkDelete = async (avl: AvlPage, start: Bst | undefined, operation: BstO
 test.describe('delete on the AVL tree, with a rebalance', () => {
   test.use({ viewport: WIDE });
 
-  test('left-left at the root: 30 fills on line 26, rotates right on line 30, and a last step on line 30 changes nothing', async ({ page, visualiser }) => {
+  test('left-left at the root: 30 fills on line 26 and rotates right on line 30', async ({ page, visualiser }) => {
     const start = bstOf([30, 20, 10, 40]);
     const after = bstOf([20, 10, 30]);
     const checks = await checkDelete(new AvlPage(page, visualiser), start, remove(40), after, [
@@ -45,7 +44,6 @@ test.describe('delete on the AVL tree, with a rebalance', () => {
         [11, relayout(tree('10@0,2 20@1,1 30@2,0', '20→10 30→20'), { 30: 'outline' }), 'free(node): 40 and 30’s edge to it disappear'],
         [26, { 30: 'lit' }, 'back up at 30, balance > 1 (its left child leans left, balance 1): 30 fills'],
         [30, restingTree(after), 'return rotate_right(node): 20 becomes the root and everything turns plain, in one step'],
-        [30, {}, 'the last step re-lays out the tree again: nothing drawn changes'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
@@ -62,7 +60,6 @@ test.describe('delete on the AVL tree, with a rebalance', () => {
         [11, relayout(tree('10@0,2 20@1,1 25@2,2 30@3,0', '20→10 20→25 30→20'), { 30: 'outline' }), 'free(node): 40 and 30’s edge to it disappear'],
         [26, { 30: 'lit' }, 'balance > 1 at 30, and get_balance(node->left) is 0, not below 0: 30 fills, and 20 doesn’t'],
         [30, restingTree(after), 'return rotate_right(node): 20 becomes the root and 25 moves across to be 30’s left child, all plain'],
-        [30, {}, 'the last step changes nothing drawn'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
@@ -81,13 +78,12 @@ test.describe('delete on the AVL tree, with a rebalance', () => {
         [27, { 10: 'lit' }, 'get_balance(node->left) < 0: the child 10 fills'],
         [28, relayout(tree('10@0,2 20@1,1 30@2,0', '20→10 30→20'), { 30: 'lit' }), 'node->left = rotate_left(node->left): 20 takes 10’s place with 10 below it, both plain; 30 stays filled'],
         [30, restingTree(after), 'return rotate_right(node): 20 becomes the root and everything turns plain'],
-        [30, {}, 'the last step changes nothing drawn'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
   });
 
-  test('right-right at the root: 20 fills on line 31, rotates left on line 35, and a last step on line 35 changes nothing', async ({ page, visualiser }) => {
+  test('right-right at the root: 20 fills on line 31 and rotates left on line 35', async ({ page, visualiser }) => {
     const start = bstOf([20, 10, 30, 40]);
     const after = bstOf([30, 20, 40]);
     const checks = await checkDelete(new AvlPage(page, visualiser), start, remove(10), after, [
@@ -98,7 +94,6 @@ test.describe('delete on the AVL tree, with a rebalance', () => {
         [11, relayout(tree('20@1,0 30@2,1 40@3,2', '20→30 30→40'), { 20: 'outline' }), 'free(node): 10 and 20’s edge to it disappear'],
         [31, { 20: 'lit' }, 'back up at 20, balance < -1: 20 fills'],
         [35, restingTree(after), 'return rotate_left(node): 30 becomes the root and everything turns plain, in one step'],
-        [35, {}, 'the last step changes nothing drawn'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
@@ -115,7 +110,6 @@ test.describe('delete on the AVL tree, with a rebalance', () => {
         [11, relayout(tree('20@1,0 25@2,2 30@3,1 40@4,2', '20→30 30→25 30→40'), { 20: 'outline' }), 'free(node): 10 and 20’s edge to it disappear'],
         [31, { 20: 'lit' }, 'balance < -1 at 20, and get_balance(node->right) is 0, not above 0: 20 fills, and 30 doesn’t'],
         [35, restingTree(after), 'return rotate_left(node): 30 becomes the root and 25 moves across to be 20’s right child, all plain'],
-        [35, {}, 'the last step changes nothing drawn'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
@@ -134,7 +128,6 @@ test.describe('delete on the AVL tree, with a rebalance', () => {
         [32, { 40: 'lit' }, 'get_balance(node->right) > 0: the child 40 fills'],
         [33, relayout(tree('20@0,0 30@1,1 40@2,2', '20→30 30→40'), { 20: 'lit' }), 'node->right = rotate_right(node->right): 30 takes 40’s place with 40 below it, both plain, and the tree re-lays out; 20 stays filled'],
         [35, restingTree(after), 'return rotate_left(node): 30 becomes the root and everything turns plain'],
-        [35, {}, 'the last step changes nothing drawn'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
@@ -158,7 +151,6 @@ test.describe('delete on the AVL tree, with a rebalance', () => {
         [31, { 20: 'lit' }, 'back up at 20, balance < -1: 20 fills'],
         [35, relayout(restingTree(after), { 50: 'outline', '50→30': 'lit' }), 'rotate_left at 20: the whole tree re-lays out with 30 in 20’s place, the subtree plain; 50 stays outlined, its lit edge now reaching 30'],
         [37, { 50: 'plain', '50→30': 'plain' }, 'back up at 50, in balance: 50 and its edges turn plain'],
-        [37, {}, 'the last step re-lays out the tree again: nothing drawn changes'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
@@ -194,7 +186,6 @@ test.describe('delete on the AVL tree, with a rebalance', () => {
         ],
         [26, { 40: 'lit' }, 'back up at the root 40, now leaning left by 2: 40 fills'],
         [30, restingTree(after), 'rotate_right at 40: 25 becomes the root, 35 moves across to be 40’s left child, and everything turns plain'],
-        [30, {}, 'the last step changes nothing drawn'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);

@@ -9,9 +9,7 @@ import { canvasThemes } from '@/visualiser/canvasThemes';
 import { heightOf } from '@/test/avlCases';
 import { describeOp, drawingOf, type Op } from '@/test/bstStage';
 import { randomInserts, type Shape, shapeOf } from '@/test/bstStepCases';
-import HandWrittenAVL from '@/test/handWrittenAvl/HandWrittenAVL';
 import {
-  drawingDifferences,
   freshStages,
   pausedController,
   SECOND_STAGE,
@@ -22,9 +20,9 @@ import {
 import { stubSvgLayout } from '@/test/svgLayout';
 import GraphicalAVL from './GraphicalAVL';
 
-// The AVL page on avl.c (step 7b in docs/structs-compiler.md): every way it
-// changes its tree, page lifecycle, counters, and side-by-side motion parity
-// against HandWrittenAVL in jsdom. Needs `pnpm run instrumenter`.
+// The AVL page on avl.c (steps 7b–7c in docs/structs-compiler.md): every way it
+// changes its tree, page lifecycle, CRUMBS counters, and successor value fade
+// in jsdom. Needs `pnpm run instrumenter`.
 
 stubSvgLayout();
 beforeEach(() => {
@@ -346,82 +344,10 @@ it('two trees run in turn, as beside Structs CRUMBS, without touching each other
   ).toEqual([]);
 });
 
-const loadedHandWritten = (data: number[], target: CanvasTarget = SECOND_STAGE) => {
-  const avl = withCanvasTarget(target, () => {
-    const tree = new HandWrittenAVL();
-    tree.load([...data]);
-    return tree;
-  });
-  settleLoad(target);
-  return avl;
-};
-
-describe('side-by-side motion parity with HandWrittenAVL', () => {
-  it.each([
-    { name: 'LL insert with inner subtree', data: [40, 20, 10, 30, 50], next: op('insert', 5) },
-    { name: 'RR insert with inner subtree', data: [20, 10, 40, 30, 50], next: op('insert', 60) },
-    { name: 'LR double-rotation insert', data: [50, 20, 10, 40, 60], next: op('insert', 30) },
-    { name: 'RL double-rotation insert', data: [20, 10, 50, 30, 60], next: op('insert', 40) },
-    { name: '2-child delete with value fade', data: FULL, next: op('delete', 50) },
-    { name: 'delete with single rebalance', data: [30, 20, 10, 40], next: op('delete', 40) },
-    { name: 'delete with double rebalance', data: [30, 10, 20, 40], next: op('delete', 40) },
-    { name: 'inorder traversal', data: FULL, next: op('inorderTraversal') },
-    { name: 'preorder traversal', data: FULL, next: op('preorderTraversal') },
-    { name: 'postorder traversal', data: FULL, next: op('postorderTraversal') },
-  ])(
-    '$name matches stepTimes, duration, line, bounds, counters and drawings',
-    ({ name, data, next }) => {
-      const compiled = loadedAvl(data, STAGE);
-      const hand = loadedHandWritten(data, SECOND_STAGE);
-      const compiledCtrl = pausedController(onAvl(compiled, next, STAGE));
-      const handCtrl = pausedController(onAvl(hand, next, SECOND_STAGE));
-      const what = `${name} (${describeOp(next)} on [${data}])`;
-
-      expect(compiledCtrl.duration, `${what}: timeline duration`).toBe(handCtrl.duration);
-      expect(compiledCtrl.stepTimes, `${what}: stepTimes`).toEqual(handCtrl.stepTimes);
-
-      let prev = 0;
-      const samples = compiledCtrl.stepTimes.flatMap((t) => {
-        const mid = Math.round((prev + t) / 2);
-        prev = t;
-        return [
-          { label: `mid ${mid}ms`, time: mid },
-          { label: `settled ${t}ms`, time: t },
-        ];
-      });
-
-      samples.forEach(({ label, time }) => {
-        compiledCtrl.seekTime(time);
-        handCtrl.seekTime(time);
-        expect(compiledCtrl.currentLine, `${what} @ ${label}: currentLine`).toBe(
-          handCtrl.currentLine
-        );
-        expect(compiledCtrl.boundsAt(time), `${what} @ ${label}: boundsAt`).toEqual(
-          handCtrl.boundsAt(time)
-        );
-        if (next.command === 'insert') {
-          expect(compiledCtrl.countersAt(time), `${what} @ ${label}: countersAt`).toEqual(
-            handCtrl.countersAt(time)
-          );
-        } else if (next.command === 'delete') {
-          expect(
-            compiledCtrl.countersAt(time).rotations,
-            `${what} @ ${label}: rotations counter`
-          ).toBe(handCtrl.countersAt(time).rotations);
-        }
-        expect(
-          drawingDifferences(drawingOf(SECOND_STAGE), drawingOf(STAGE)),
-          `${what} @ ${label}: drawing differences (expected HandWrittenAVL vs actual GraphicalAVL)`
-        ).toEqual([]);
-      });
-    }
-  );
-
-  it('fades the replaced node label out and back in mid-step on 2-child delete', () => {
+describe('2-child delete value fade', () => {
+  it('fades the replaced node label out and back in mid-step on line 19', () => {
     const compiled = loadedAvl(FULL, STAGE);
-    const hand = loadedHandWritten(FULL, SECOND_STAGE);
     const compiledCtrl = pausedController(onAvl(compiled, op('delete', 50), STAGE));
-    const handCtrl = pausedController(onAvl(hand, op('delete', 50), SECOND_STAGE));
 
     const valueStepIndex = compiledCtrl.stepTimes.findIndex((t) => {
       compiledCtrl.seekTime(t);
@@ -434,35 +360,26 @@ describe('side-by-side motion parity with HandWrittenAVL', () => {
     const start = compiledCtrl.stepTimes[valueStepIndex - 1] + 25;
     const end = compiledCtrl.stepTimes[valueStepIndex];
     const quarter = Math.round(start + (end - start) * 0.25);
-    const midpoint = Math.round(start + (end - start) * 0.5);
     const threeQuarters = Math.round(start + (end - start) * 0.75);
 
-    const rootLabel = (target: CanvasTarget) => {
-      const label = document.querySelectorAll(`${target.canvas} > text`)[0];
+    const rootLabel = () => {
+      const label = document.querySelectorAll(`${STAGE.canvas} > text`)[0];
       return {
         text: label.textContent,
         opacity: Math.round(Number(label.getAttribute('opacity')) * 100) / 100,
       };
     };
 
-    [quarter, midpoint, threeQuarters].forEach((time) => {
-      compiledCtrl.seekTime(time);
-      handCtrl.seekTime(time);
-      expect(
-        rootLabel(STAGE),
-        `delete(50) updateNodeValue @ ${time}ms: compiled vs HandWrittenAVL root label`
-      ).toEqual(rootLabel(SECOND_STAGE));
-    });
-
     compiledCtrl.seekTime(quarter);
-    expect(rootLabel(STAGE).text, 'quarter-way through fade: still old value 50').toBe('50');
-    expect(rootLabel(STAGE).opacity, 'quarter-way through fade: partially faded').toBeLessThan(1);
+    expect(rootLabel().text, 'quarter-way through fade: still old value 50').toBe('50');
+    expect(rootLabel().opacity, 'quarter-way through fade: partially faded').toBeLessThan(1);
     compiledCtrl.seekTime(threeQuarters);
-    expect(rootLabel(STAGE).text, 'three-quarters through fade: switched to successor 60').toBe(
-      '60'
-    );
-    expect(rootLabel(STAGE).opacity, 'three-quarters through fade: fading back in').toBeGreaterThan(
-      0
-    );
+    expect(rootLabel().text, 'three-quarters through fade: switched to successor 60').toBe('60');
+    expect(rootLabel().opacity, 'three-quarters through fade: fading back in').toBeGreaterThan(0);
+    compiledCtrl.seekTime(end);
+    expect(rootLabel(), 'settled at end of line 19: successor 60 at full opacity').toEqual({
+      text: '60',
+      opacity: 1,
+    });
   });
 });

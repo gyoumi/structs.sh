@@ -1951,21 +1951,25 @@ gives the values a level at a time, left to right. No insert in that order rotat
 an AVL tree cut off at any point in it is still balanced. Everything the page draws is
 balanced: it rebuilds a link's values into a balanced tree if they aren't one.
 
-#### The special cases on the AVL page
+#### The special case on the AVL page
 
-`avlSteps(run, operation, tree)` calls `treeSteps`, then makes the page's own differences, so
-it gives every step of the page's 69 recordings exactly: the same line, nodes and edges.
-Traversals need none.
+`avlSteps(run, operation, tree)` calls `treeSteps`, then applies one special case on `delete`,
+matching [the BST page](#the-special-case-on-the-bst-page):
 
-| | When | What the page shows | What C and the general rules give | Handled in |
-|---|---|---|---|---|
-| 1 | `delete` finds a node, the successor included | The step is on `} else {` | The line that picks the case: `struct node *temp = node->right;`, `struct node *temp = node->left;` or `} else if (node->right == NULL) {`. The BST page has [the same case](#the-special-case-on-the-bst-page) | `findOnElse` |
-| 2 | `insert` adds a node to a tree that isn't empty | The new node turns plain in a second step on `return create_new_node(value);` | It stays lit until a rotation moves it, or until the last step | `settleNewNode` |
-| 3 | `insert` goes back up past a balanced node | Before `return node;` turns it plain, it lights in a step on `} else {` | Only the step on `return node;`, as in the page's own delete | `lightBalancedNodes` |
-| 4 | `delete` of a value that isn't in the tree | After everything turns plain, one step for each node passed, on the last `return node;`. They change nothing | The steps end once everything is plain, as in the page's own insert of a duplicate | `endDelete` |
-| 5 | `delete` where nothing has to move at the end | A last step that changes nothing | No such step | `endDelete` |
-| 6 | `delete` of the root when it has one child | The last step stays on `free(node);` | It is on `return temp;` | `endDelete` |
-| 7 | `delete` of the only node | It ends on `free(node);` | A last step on `return temp;`, with nothing drawn | `endDelete` |
+| When | What the page shows | What C gives | Handled in |
+|---|---|---|---|
+| `delete` finds a node, the successor included | The step is on `} else {` | The line that picks the case: `struct node *temp = node->right;`, `struct node *temp = node->left;` or `} else if (node->right == NULL) {` | `findOnElse` in `avlSteps.ts` |
+
+**Dropped in step 7c.** To match the hand-written page first (step 7b), `avlSteps` carried six more special cases, now removed:
+
+| What the hand-written page showed | What it shows now |
+|---|---|
+| `insert` into a non-empty tree: the new node turned plain in a second step on `return create_new_node(value);` | Stays lit until a rotation moves it or the last step |
+| `insert` walking back up past a balanced node: lit on `} else {` before `return node;` turned it plain | Only `return node;` turns it plain, matching `delete` |
+| `delete` of a value not in the tree: one no-op step per ancestor on the last `return node;` | Ends once everything turns plain, matching duplicate `insert` and BST `delete` |
+| `delete` where nothing moves at the end: a final no-op step | Ends on the last real step |
+| `delete` of the root with one child: last step stayed on `free(node);` | Last step is on `return temp;` |
+| `delete` of the only node: ended on `free(node);` | Last step is on `return temp;` with nothing drawn |
 
 ### 21. The AVL page on `avl.c` (step 7b)
 
@@ -1993,11 +1997,12 @@ general capabilities (no topic branches or new durations):
   (the walk down, without double-counting nodes lit on the way back up). `AVLStepAnimationProducer` exposes
   `{ rotations, nodesPassed }` in `stepCounters`.
 
-**What moves and what's recorded.** The hand-written AVL implementation (`HandWrittenAVL`, its producers,
-helpers, and snippets) moves to `client/src/test/handWrittenAvl/` as the test reference until step 7c deletes
-it. `e2e/fixtures/visualiser-motion/avl-trees/` holds 81 motion recordings captured from the hand-written page
-(all 69 AVL cases in `visualiser-cases.ts`, 4 phone runs, and 4 multi-operation sessions in both light and dark
-themes), replayed against `avl.c` by `e2e/tests/visualiser-motion.spec.ts`.
+**What moves and what's recorded.** In step 7b, the hand-written AVL implementation moved to
+`client/src/test/handWrittenAvl/` as the test reference, and 81 baseline motion recordings were added in
+`e2e/fixtures/visualiser-motion/avl-trees/`. In **step 7c**, `client/src/test/handWrittenAvl/` and
+`client/src/test/avlPage.ts` are deleted, special cases #2–#7 are dropped (keeping only `findOnElse`),
+`stepPhases.ts` emits `{ kind: 'value' }` motions even on resting steps, and the affected AVL and CRUMBS
+recordings and browser specs are updated.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
