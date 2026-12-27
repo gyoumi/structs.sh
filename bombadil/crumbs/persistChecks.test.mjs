@@ -11,6 +11,7 @@ const {
   QUICKSORT_GOAL_ARR,
   QUICKSORT_HIGH_ARR,
   QUICKSORT_START,
+  controlsBlocked,
   corruptStorageValue,
   persistStateDifference,
   savedHistoryDifference,
@@ -136,8 +137,13 @@ describe('persistStateDifference', () => {
       streakDays: 1,
       syncedNote: false,
       saveFailed: false,
+      live: 34,
     });
     assert.equal(persistStateDifference(expMidRun, afterMidRun, 390), null);
+
+    // A comparisons count that was not restored is caught, though the strip agrees with it.
+    const stale = deepFreeze({ ...afterMidRun, liveScore: '0', strip: { ...afterMidRun.strip, value: '0' } });
+    assert.match(persistStateDifference(expMidRun, stale, 390) ?? '', /comparisons/);
 
     // Extra try granted after reload (triesLeft: '2' instead of '1') is caught!
     const extraTry = deepFreeze({ ...afterMidRun, triesLeft: '2' });
@@ -152,7 +158,7 @@ describe('persistStateDifference', () => {
     });
     assert.equal(
       persistStateDifference(
-        deepFreeze({ kind: 'crumb', status: 'ready', values: QUICKSORT_START, tries: [t30], streakDays: 0, syncedNote: true, saveFailed: false }),
+        deepFreeze({ kind: 'crumb', status: 'ready', values: QUICKSORT_START, tries: [t30], streakDays: 0, syncedNote: true, saveFailed: false, live: 0 }),
         syncedMid,
         1280,
       ),
@@ -165,6 +171,7 @@ describe('persistStateDifference', () => {
       triesLeft: '2',
       scoreLabel: 'Score 30',
       alerts: ['Couldn’t save progress to this browser.'],
+      liveScore: '30',
     });
     const expQuota = deepFreeze({
       kind: 'crumb',
@@ -174,6 +181,7 @@ describe('persistStateDifference', () => {
       streakDays: 0,
       syncedNote: false,
       saveFailed: true,
+      live: 30,
     });
     assert.equal(persistStateDifference(expQuota, quotaFail, 1280), null);
     assert.ok(persistStateDifference(expQuota, deepFreeze({ ...quotaFail, alerts: [] }), 1280) !== null, 'missing save-failure alert must fail');
@@ -198,8 +206,11 @@ describe('persistStateDifference', () => {
       streakDays: 2,
       syncedNote: false,
       saveFailed: false,
+      live: 36,
     });
-    assert.equal(persistStateDifference(expEnded, ended, 1280), null);
+    assert.equal(persistStateDifference(expEnded, deepFreeze({ ...ended, liveScore: '36' }), 1280), null);
+    assert.match(persistStateDifference(expEnded, ended, 1280) ?? '', /comparisons/);
+    assert.equal(persistStateDifference(deepFreeze({ ...expEnded, live: null }), ended, 1280), null, 'not known (B66)');
 
     // Missing board or notice (seen === null) must fail rather than pass silently.
     assert.match(
@@ -210,5 +221,23 @@ describe('persistStateDifference', () => {
       persistStateDifference({ kind: 'notice', notice: 'unavailable' }, null, 390) ?? '',
       /expected unavailable notice, saw neither crumb nor notice/,
     );
+  });
+});
+
+describe('controlsBlocked', () => {
+  const ALL = deepFreeze({ leave: true, tryAgain: true, run: true, skip: true });
+  it('needs a way out always, and Try again, Run or Skip where the game must go on', () => {
+    const needs = { notice: 'tryAgain', ready: 'run', running: 'skip', scoring: null, over: null };
+    for (const [status, needed] of Object.entries(needs)) {
+      assert.equal(controlsBlocked(status, ALL), false, status);
+      assert.equal(controlsBlocked(status, deepFreeze({ ...ALL, leave: false })), true, `${status}, no way out`);
+      for (const part of ['tryAgain', 'run', 'skip']) {
+        assert.equal(controlsBlocked(status, deepFreeze({ ...ALL, [part]: false })), part === needed, `${status} without ${part}`);
+      }
+    }
+  });
+  it('asks for nothing while loading or away', () => {
+    const none = deepFreeze({ leave: false, tryAgain: false, run: false, skip: false });
+    for (const status of ['loading', 'away']) assert.equal(controlsBlocked(status, none), false, status);
   });
 });

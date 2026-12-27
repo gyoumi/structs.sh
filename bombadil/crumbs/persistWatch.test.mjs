@@ -155,3 +155,36 @@ describe('persistWatchTransition: cross-tab sync, quota alert, and 404/503 recov
     assert.equal(expectedPersistView(recovered)?.kind, 'crumb');
   });
 });
+
+describe('expectedPersistView: the comparisons count of the run on the stages', () => {
+  const T30 = { kind: 'solved', score: 30, goal: false };
+  const T34 = { kind: 'solved', score: 34, goal: true };
+  const T36 = { kind: 'solved', score: 36, goal: true };
+  const loaded = (tries, saved, values) => run(AWAY_PERSIST, [
+    { type: 'arrived', arrival: '1:1' },
+    { type: 'shownCrumb', restoredTries: tries, restoredSaved: saved, streakDays: 0, values },
+  ]);
+  const live = (watch) => expectedPersistView(deepFreeze(watch)).live;
+  const SWAP = { type: 'swap', a: 2, b: 7 };
+  const RUN = { type: 'run', score: 34, goal: true, expectSaved: true };
+
+  it('is the last try restored, or 0 with none', () => {
+    assert.equal(live(loaded([], [], QUICKSORT_START)), 0);
+    assert.equal(live(loaded([T30], [S30], QUICKSORT_START)), 30);
+    assert.equal(live(loaded([T30, T36, T34], [S30, S36, S34], QUICKSORT_GOAL_ARR)), 34, 'the last, not the highest');
+  });
+  it('is 0 after a swap, not fixed while running, and the try once scored', () => {
+    const swapped = run(loaded([T30], [S30], QUICKSORT_START), [SWAP]);
+    assert.equal(live(swapped), 0);
+    const running = run(swapped, [RUN]);
+    assert.equal(live(running), null);
+    assert.equal(live(run(running, [{ type: 'animationDone' }])), null);
+    assert.equal(live(run(running, [{ type: 'scored' }])), 34);
+    assert.equal(live(run(loaded([T30, T30], [S30, S30], QUICKSORT_GOAL_ARR), [RUN, { type: 'scored' }])), 34, 'the last try');
+  });
+  it('another tab leaves it alone in the middle of a game, and it is not checked once that tab ends the game (B66)', () => {
+    const sync = (tries, savedTries) => ({ type: 'externalSync', tries, savedTries, values: QUICKSORT_HIGH_ARR });
+    assert.equal(live(run(loaded([T30], [S30], QUICKSORT_START), [sync([T30, T34], [S30, S34])])), 30);
+    assert.equal(live(run(loaded([], [], QUICKSORT_START), [sync([T30, T34, T36], [S30, S34, S36])])), null);
+  });
+});

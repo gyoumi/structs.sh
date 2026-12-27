@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { deepFreeze } from './crumbsTestKit.mjs';
 
-const { driverStep, initialDriverState } = await import('./persistDriver.ts');
+const { beforeArrival, driverStep, initialDriverState } = await import('./persistDriver.ts');
 
 const baseView = (over = {}) =>
   deepFreeze({
@@ -73,5 +73,14 @@ describe('driverStep completion and persistence gates', () => {
     // Once loaded -> advances to Run.
     const s4 = driverStep(deepFreeze(s3.state), baseView({ arrival: '2:2', loading: false }), 200);
     assert.equal(s4.command.type, 'clickRun');
+  });
+
+  it('only a reload still under way may skip the waits: the page it brings is checked first', () => {
+    const reloading = (over = {}) => deepFreeze({ stage: 'reloading', cycle: 0, steps: [{ type: 'seedFresh' }], fromArrival: '1:1', setupDone: true, ...over });
+    assert.equal(beforeArrival(reloading({ setupDone: false }), '1:1'), true, 'seeded, not reloaded yet');
+    assert.equal(beforeArrival(reloading(), '1:1'), true, 'the old page');
+    assert.equal(beforeArrival(reloading(), null), true, 'no page yet');
+    assert.equal(beforeArrival(reloading(), '2:2'), false, 'the new page');
+    assert.equal(beforeArrival(deepFreeze({ stage: 'idle', cycle: 0, steps: [] }), '1:1'), false, 'not reloading');
   });
 });

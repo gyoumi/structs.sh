@@ -22,7 +22,7 @@ import {
   seedPersistStorage,
   syncOtherTabStorage,
 } from './persistCustom.ts';
-import { driverStep, initialDriverState, type DriverCommand, type DriverState } from './persistDriver.ts';
+import { beforeArrival, driverStep, initialDriverState, type DriverCommand, type DriverState } from './persistDriver.ts';
 import { persistCell, type PersistModel } from './persistExtractor.ts';
 import { reaching } from './reachActions.ts';
 
@@ -114,6 +114,6 @@ function nextAction(view: PersistModel): ActionTemplate[] {
 
 export const persistActions: ActionGenerator<ActionTemplate> = actions(() => {
   const view = persistCell.current;
-  if (view.waitFor !== null && driver.stage !== 'reloading') return ['Wait'];
+  if (view.waitFor !== null && !beforeArrival(driver, view.arrival)) return ['Wait'];
   return view.phone ? reaching(view, () => nextAction(view)) : nextAction(view);
 });

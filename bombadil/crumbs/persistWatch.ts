@@ -7,66 +7,32 @@ import type { ExpectedPersistView, SavedPersistTry } from './persistChecks.ts';
 
 const MAX_TRIES = 3;
 
+type Board = {
+  arrival: string;
+  values: readonly number[];
+  tries: readonly Tried[];
+  savedTries: readonly SavedPersistTry[];
+  streakDays: number;
+  saveFailed: boolean;
+  moves: number;
+  runs: number;
+};
+type Run = Board & {
+  runId: string;
+  pendingTry: Extract<Tried, { kind: 'solved' }>;
+  channelResultSent: boolean;
+  storageFailing: boolean;
+};
+
+/** live: the comparisons of the run on the stages, which the score card counts; null when not known. */
 export type PersistWatch =
   | { status: 'away' }
   | { status: 'loading'; arrival: string; moves: number }
   | { status: 'notice'; arrival: string; notice: 'unavailable' | 'unreachable'; moves: number }
-  | {
-      status: 'ready';
-      arrival: string;
-      values: readonly number[];
-      tries: readonly Tried[];
-      savedTries: readonly SavedPersistTry[];
-      streakDays: number;
-      syncedNote: boolean;
-      saveFailed: boolean;
-      storageFailing: boolean;
-      moves: number;
-      runs: number;
-    }
-  | {
-      status: 'running';
-      arrival: string;
-      runId: string;
-      localRun: boolean;
-      values: readonly number[];
-      tries: readonly Tried[];
-      savedTries: readonly SavedPersistTry[];
-      streakDays: number;
-      pendingTry: Extract<Tried, { kind: 'solved' }>;
-      skipped: boolean;
-      channelResultSent: boolean;
-      storageFailing: boolean;
-      saveFailed: boolean;
-      moves: number;
-      runs: number;
-    }
-  | {
-      status: 'scoring';
-      arrival: string;
-      runId: string;
-      values: readonly number[];
-      tries: readonly Tried[];
-      savedTries: readonly SavedPersistTry[];
-      streakDays: number;
-      pendingTry: Extract<Tried, { kind: 'solved' }>;
-      channelResultSent: boolean;
-      storageFailing: boolean;
-      saveFailed: boolean;
-      moves: number;
-      runs: number;
-    }
-  | {
-      status: 'over';
-      arrival: string;
-      values: readonly number[];
-      tries: readonly Tried[];
-      savedTries: readonly SavedPersistTry[];
-      streakDays: number;
-      saveFailed: boolean;
-      moves: number;
-      runs: number;
-    };
+  | (Board & { status: 'ready'; syncedNote: boolean; storageFailing: boolean; live: number })
+  | (Run & { status: 'running'; localRun: boolean; skipped: boolean })
+  | (Run & { status: 'scoring' })
+  | (Board & { status: 'over'; live: number | null });
 
 export type PersistWatchEvent =
   | { type: 'left' }
@@ -109,6 +75,9 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
       if (watch.status !== 'loading') return watch;
       const capped = event.restoredTries.slice(0, MAX_TRIES);
       const savedTries = event.restoredSaved.slice(0, MAX_TRIES);
+      const last = capped.at(-1);
+      // The last try's run comes back with the page.
+      const live = last?.kind === 'solved' ? last.score : 0;
       if (capped.length >= MAX_TRIES) {
         return {
           status: 'over',
@@ -118,6 +87,7 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
           savedTries,
           streakDays: event.streakDays,
           saveFailed: false,
+          live,
           moves: watch.moves + 1,
           runs: 0,
         };
@@ -132,6 +102,7 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
         syncedNote: false,
         saveFailed: false,
         storageFailing: false,
+        live,
         moves: watch.moves + 1,
         runs: 0,
       };
@@ -143,7 +114,7 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
       }
       const next = [...watch.values];
       [next[event.a], next[event.b]] = [next[event.b], next[event.a]];
-      return { ...watch, values: next, moves: watch.moves + 1 };
+      return { ...watch, values: next, live: 0, moves: watch.moves + 1 };
     }
     case 'setStorageFailing':
       return watch.status === 'ready' ? { ...watch, storageFailing: event.failing } : watch;
@@ -228,6 +199,7 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
           savedTries: watch.savedTries,
           streakDays: !saveFailed ? watch.streakDays + 1 : watch.streakDays,
           saveFailed,
+          live: watch.pendingTry.score,
           moves: watch.moves + 1,
           runs: watch.runs,
         };
@@ -241,6 +213,7 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
         streakDays: watch.streakDays,
         syncedNote: false,
         saveFailed,
+        live: watch.pendingTry.score,
         storageFailing: watch.storageFailing,
         moves: watch.moves + 1,
         runs: watch.runs,
@@ -259,6 +232,8 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
           savedTries,
           streakDays: watch.streakDays + 1,
           saveFailed: false,
+          // It shows 0 after another tab's last try, and that try's score after a reload (B66).
+          live: null,
           moves: watch.moves + 1,
           runs: watch.runs,
         };
@@ -283,11 +258,15 @@ export function expectedPersistView(w: PersistWatch): ExpectedPersistView | null
     case 'notice':
       return { kind: 'notice', notice: w.notice };
     case 'ready':
-      return { kind: 'crumb', status: 'ready', values: w.values, tries: w.tries, streakDays: w.streakDays, syncedNote: w.syncedNote, saveFailed: w.saveFailed };
+      return { kind: 'crumb', status: 'ready', values: w.values, tries: w.tries, streakDays: w.streakDays, syncedNote: w.syncedNote, saveFailed: w.saveFailed, live: w.live };
     case 'running':
     case 'scoring':
     case 'over':
-      return { kind: 'crumb', status: w.status, values: w.values, tries: w.tries, streakDays: w.streakDays, syncedNote: false, saveFailed: w.saveFailed };
+      return {
+        kind: 'crumb', status: w.status, values: w.values, tries: w.tries, streakDays: w.streakDays, syncedNote: false, saveFailed: w.saveFailed,
+        // While a run plays its count moves.
+        live: w.status === 'over' ? w.live : null,
+      };
     default:
       return w satisfies never;
   }

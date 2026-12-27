@@ -7,6 +7,7 @@ import { type SeenPersistPage, type SeenPersistSlot } from './persistChecks.ts';
 import { readToolbar } from './playPage.ts';
 import type { SeenPlayback } from './playbackWatch.ts';
 import { reachTarget, runnerBox } from './reachPage.ts';
+import { slotValue } from './runPage.ts';
 import { readStrip } from './stripPage.ts';
 import type { Box } from './swapChecks.ts';
 import { boxOf, chipItems, gameButton, scoreOutput, seenText, slotButtons } from './swapPage.ts';
@@ -119,7 +120,7 @@ export function readPersistPage(doc: Document, win: Window): ReadPersistSnapshot
   const messages = Array.from(doc.querySelectorAll('main span[aria-live="polite"]')).map((el) => seenText(doc, win, el));
   const alerts = Array.from(doc.querySelectorAll('main [role="alert"]')).map((el) => seenText(doc, win, el));
 
-  const slots: SeenPersistSlot[] = slotEls.map((btn) => ({ value: textOf(btn), disabled: btn.disabled }));
+  const slots: SeenPersistSlot[] = slotEls.map((btn) => ({ value: slotValue(doc, win, btn), disabled: btn.disabled }));
   return {
     page: {
       kind: 'crumb',

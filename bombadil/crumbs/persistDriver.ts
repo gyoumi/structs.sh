@@ -48,6 +48,10 @@ export const initialDriverState = (): DriverState => ({
   steps: scenarioSteps(scenarioAt(0), 0),
 });
 
+/** Whether a reload is still under way, so the driver goes on whatever the old page waits for. */
+export const beforeArrival = (state: DriverState, arrival: string | null): boolean =>
+  state.stage === 'reloading' && (!state.setupDone || arrival === null || arrival === state.fromArrival);
+
 const pop = (s: DriverState): DriverState => ({ stage: 'idle', cycle: s.cycle, steps: s.steps.slice(1) });
 const wait = (state: DriverState): { state: DriverState; command: DriverCommand } => ({ state, command: { type: 'wait' } });
 

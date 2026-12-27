@@ -392,3 +392,9 @@ and remove any temporary action-generator workaround recorded below.
   - **Repro:** at 390×844 on `/debugger`, compile a valid program, immediately switch to Files and tap Create folder as “Debug session started.” appears. In Chromium the tap at (304, 145) hits the alert. The same tap after it clears opens Create New Folder.
   - **Root cause:** the alert spans y=116–164 over the toolbar. It can appear after a button passes the hit test and before the tap lands.
   - **Temporary gate:** `filesActions.ts` defers phone Create file, Create folder and Delete while the file or shell model awaits startup. Once started, the usual hit test skips covered targets. Remove `canClickFileToolbar` when the notification no longer intercepts taps. All dialog checks stay active.
+
+- **B66. A game another tab finished can show a score of 0.** (Minor.)
+  - **Found by:** the `3c.2` trace, looked at in the inspector: after `syncOtherTabStorage` with three tries, the score card shows `0 / goal 34` beside `Goal reached ⭐` and `Highest 36`.
+  - **Repro:** on `/crumbs`, let a tab learn of the finished game from `localStorage` alone (its `storage` event, with no `BroadcastChannel` message). The big score, and the phone's strip, say 0; after a reload they show the last try's score. Two ordinary tabs did not show it in Chromium: the second followed each run over the channel and kept its score.
+  - **Root cause:** `applySynced` (`client/src/crumbs/useSavedTries.ts`) only draws the last try's values, which drops any run, and the big score is the count of the run on the stages. Coming back to a finished game restores that run (`restored`, `client/src/crumbs/Play.tsx`).
+  - **Temporary gate:** `persistWatch.ts` leaves the comparisons unchecked (`live: null`) once another tab ended the game from storage; everywhere else the spec checks them. Expect the last try's score there when fixing B66.

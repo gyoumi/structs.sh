@@ -6,14 +6,8 @@ import { NO_CHECK, checkEvent, checkTransition, checkWords } from '../debugger/c
 import { answerNoteOf } from './crumbReplies.ts';
 import { triedOf } from './crumbScores.ts';
 import { clickedBox } from './crumbsClicks.ts';
-import { crumbsTargets, CRUMBS_PATH, HOME_PATH, type CrumbsTargets } from './crumbsPage.ts';
-import {
-  persistStateDifference,
-  QUICKSORT_DATE,
-  QUICKSORT_GOAL,
-  savedHistoryDifference,
-  type SeenPersistPage,
-} from './persistChecks.ts';
+import { crumbsTargets, CRUMBS_PATH, type CrumbsTargets } from './crumbsPage.ts';
+import { controlsBlocked, persistStateDifference, QUICKSORT_DATE, QUICKSORT_GOAL, savedHistoryDifference, type SeenPersistPage } from './persistChecks.ts';
 import { readFollowerWrites, readLedger, readSignal, updateLedger } from './persistCustom.ts';
 import { persistTriesError, pickedIndexOf, readPersistPage, type PersistBoxes, type PersistSpots } from './persistPage.ts';
 import {
@@ -44,11 +38,13 @@ export type PersistModel = {
   scroll: PageScroll; wheelFrom: { x: number; y: number };
   scrollAsk: string | null; scrollStuck: boolean;
   runScroll: string | null; runnerDifference: string | null;
-  targets: CrumbsTargets; waitFor: 'crumb' | 'check' | 'scroll' | null; did: string[];
+  targets: CrumbsTargets; waitFor: 'crumb' | 'check' | 'scroll' | 'controls' | null; did: string[];
 };
 
 const MAX_TRIES = 3;
 const MAX_WAIT_MS = 4000;
+// Over controlsReachable's 4s, so a blocked control fails.
+const BLOCKED_WAIT_MS = 5000;
 const RUN_SCROLL_WAIT_MS = 2000;
 const hit = (action: Action | null, box: Box | null | undefined): boolean => box != null && clickedBox(action, [box]) !== null;
 
@@ -66,6 +62,7 @@ function createPersistReader(): (state: State) => PersistModel {
   let runScrollState: RunScroll = NO_RUN;
   let runScrollSince: number | null = null;
   let stateCheck = NO_CHECK;
+  let blockedAt: number | null = null;
   let prevBoxes: PersistBoxes | null = null;
   let prevPicked: number | null = null;
   let prevReplySeq = -1;
@@ -248,14 +245,12 @@ function createPersistReader(): (state: State) => PersistModel {
     const checkOpen = stateCheck.status === 'open' && now - stateCheck.since < MAX_WAIT_MS;
     const scrolling = (scrollWatch.status !== 'still' && now - scrollAskSince < RUN_SCROLL_WAIT_MS)
       || (runScrollState.status === 'begun' && runScrollSince !== null && now - runScrollSince < RUN_SCROLL_WAIT_MS);
-    const waitFor = loading && now - arrivedAt < MAX_WAIT_MS ? 'crumb' : scrolling ? 'scroll' : checkOpen ? 'check' : null;
-    const blocked =
-      path === CRUMBS_PATH &&
-      watch.status !== 'loading' &&
-      ((targets.goBack === null && targets.home === null)
-        || (watch.status === 'notice' && snap.spots.tryAgain === null)
-        || (watch.status === 'ready' && snap.spots.run === null)
-        || (watch.status === 'running' && snap.spots.skip === null));
+    const { tryAgain, run, skip } = snap.spots;
+    const leave = targets.goBack !== null || targets.home !== null;
+    const blocked = controlsBlocked(watch.status, { leave, tryAgain: tryAgain !== null, run: run !== null, skip: skip !== null });
+    blockedAt = blocked ? blockedAt ?? now : null;
+    const waitFor = loading && now - arrivedAt < MAX_WAIT_MS ? 'crumb' : scrolling ? 'scroll' : checkOpen ? 'check'
+      : blockedAt !== null && now - blockedAt < BLOCKED_WAIT_MS ? 'controls' : null;
 
     return {
       path,
@@ -280,7 +275,8 @@ function createPersistReader(): (state: State) => PersistModel {
       followerWriteCount: readFollowerWrites(win),
       stateDifference,
       triesWrong,
-      thrownOff: path !== CRUMBS_PATH && path !== HOME_PATH ? `left /crumbs to ${path}` : null,
+      // No scenario leaves the page, not even for the landing page.
+      thrownOff: path === CRUMBS_PATH ? null : `left /crumbs to ${path}`,
       blocked,
       phone,
       scroll,

@@ -3,6 +3,7 @@
 // cross-tab sync, QuotaExceededError save-failure alert, and 404/503 recovery).
 // No Bombadil imports; unit tested in Node.
 import type { Tried } from './crumbScores.ts';
+import type { PersistWatch } from './persistWatch.ts';
 import { chipOf } from './runChecks.ts';
 import { STRIP_WIDTH, type SeenStrip } from './stripChecks.ts';
 import { firstDifference } from './swapChecks.ts';
@@ -68,6 +69,8 @@ export type ExpectedPersistView =
       streakDays: number;
       syncedNote: boolean;
       saveFailed: boolean;
+      /** The comparisons the score card counts; null when not known. */
+      live: number | null;
     };
 
 /** Yesterday's completed crumb (2026-10-02) so today starts with a 1-day streak. */
@@ -230,6 +233,7 @@ export function persistStateDifference(
     ['try chips', seen.chips, wantChips],
     ['Tries left', seen.triesLeft, String(over ? 0 : MAX_TRIES - expected.tries.length)],
     ['Score', seen.scoreLabel, wantScore],
+    ['comparisons', seen.liveScore, expected.live === null ? seen.liveScore : String(expected.live)],
     ['Goal reached badge', seen.badge, goalReached ? GOAL_BADGE : null],
     ['streak', seen.streak, streakLabelOf(expected.streakDays)],
     ['messages', seen.messages, wantMessages],
@@ -250,4 +254,27 @@ export function persistStateDifference(
     ['strip mark', seen.strip.mark, goalReached ? '⭐' : ''],
     ['strip left', seen.strip.left, `${over ? 0 : MAX_TRIES - expected.tries.length} left`],
   ]);
+}
+
+/** What the page lets a player click: a way out of the page, Try again, Run and Skip. */
+export type PersistControls = { leave: boolean; tryAgain: boolean; run: boolean; skip: boolean };
+
+/** Whether something needed to go on, or to leave, cannot be clicked. */
+export function controlsBlocked(status: PersistWatch['status'], can: PersistControls): boolean {
+  switch (status) {
+    case 'away':
+    case 'loading':
+      return false;
+    case 'notice':
+      return !can.leave || !can.tryAgain;
+    case 'ready':
+      return !can.leave || !can.run;
+    case 'running':
+      return !can.leave || !can.skip;
+    case 'scoring':
+    case 'over':
+      return !can.leave;
+    default:
+      return status satisfies never;
+  }
 }
