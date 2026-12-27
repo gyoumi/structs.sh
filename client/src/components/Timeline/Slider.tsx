@@ -25,10 +25,6 @@ const StyledSlider = styled(Slider)({
       backgroundColor: 'var(--primary-active)',
     },
   },
-  // On a phone the label is drawn over the buttons above the slider.
-  '& .MuiSlider-valueLabel': {
-    pointerEvents: 'none',
-  },
   '& .MuiSlider-rail': {
     backgroundColor: 'var(--slate-7)',
     borderRadius: '9999px',
@@ -41,6 +37,10 @@ const StyledSlider = styled(Slider)({
   '& .MuiSlider-markLabel': {
     color: 'var(--slate-11)',
     transform: 'translate(-5px, -9px)',
+  },
+  // The label overlaps the buttons above the slider on phones, so let taps through.
+  '& .MuiSlider-valueLabel': {
+    pointerEvents: 'none',
   },
   '&.loading': {
     '& .MuiSlider-track, & .MuiSlider-thumb': {
