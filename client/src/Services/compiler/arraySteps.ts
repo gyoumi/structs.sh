@@ -29,7 +29,7 @@ type ArrayStop = {
 
 const readStops = (run: OperationRun, operation: VisualOperation): ArrayStop[] => {
   const lines = codeLines(operation);
-  const own = run.steps.filter((step) => step.function === operation.function);
+  const own = run.steps.filter((step) => lines.has(step.line));
   const finalValues = run.array ?? run.steps.at(-1)?.array?.values;
   return own.flatMap((step, index): ArrayStop[] => {
     const code = lines.get(step.line);

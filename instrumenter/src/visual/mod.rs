@@ -22,6 +22,15 @@ struct VisualSection {
     root: Option<String>,
     start: Option<String>,
     operations: Vec<Operation>,
+    shown: Vec<Shown>,
+}
+
+/// A `code` annotation: what its operation shows, and the line it's on.
+struct Shown {
+    operation: String,
+    code: String,
+    lines: Vec<usize>,
+    line: usize,
 }
 
 struct Operation {
@@ -56,31 +65,63 @@ pub(crate) fn section_json(source: &str, info: &DebugInfo) -> Result<Option<Stri
         root: None,
         start: None,
         operations: Vec::new(),
+        shown: Vec::new(),
     };
     for found in &source.scanned.annotations {
         section
             .add(found, &source, info)
             .map_err(|message| format!("line {}: {message}", found.line))?;
     }
-    if section.array.is_none() {
-        for op in &section.operations {
-            if op
-                .op
-                .params
-                .iter()
-                .any(|param| matches!(param, ParamKind::Data | ParamKind::Size))
-            {
-                return Err(format!(
-                    "line {}: `{}` uses `data` or `size`, which needs an `array` annotation",
-                    op.line, op.op.function
-                ));
-            }
-        }
-    }
+    section.check_array()?;
+    section.show_code()?;
     Ok(Some(json::write(&section)))
 }
 
 impl VisualSection {
+    /// `data`, `size` and `code` only mean something for an array.
+    fn check_array(&self) -> Result<(), String> {
+        if self.array.is_some() {
+            return Ok(());
+        }
+        let needs_array = |line: usize, what: String| {
+            Err(format!(
+                "line {line}: {what}, which needs an `array` annotation"
+            ))
+        };
+        for Operation { op, line, .. } in &self.operations {
+            if op
+                .params
+                .iter()
+                .any(|param| matches!(param, ParamKind::Data | ParamKind::Size))
+            {
+                return needs_array(*line, format!("`{}` uses `data` or `size`", op.function));
+            }
+        }
+        match self.shown.first() {
+            Some(shown) => needs_array(shown.line, format!("`{}` has a `code`", shown.operation)),
+            None => Ok(()),
+        }
+    }
+
+    /// Gives each operation with a `code` annotation the code that names.
+    fn show_code(&mut self) -> Result<(), String> {
+        for shown in std::mem::take(&mut self.shown) {
+            let operation = self
+                .operations
+                .iter_mut()
+                .find(|o| o.op.function == shown.operation)
+                .ok_or_else(|| {
+                    format!(
+                        "line {}: `code` is for `{}`, which has no `op` annotation",
+                        shown.line, shown.operation
+                    )
+                })?;
+            operation.code = shown.code;
+            operation.lines = shown.lines;
+        }
+        Ok(())
+    }
+
     fn add(
         &mut self,
         found: &scan::Annotation,
@@ -144,6 +185,22 @@ impl VisualSection {
                     op,
                     code,
                     lines,
+                    line: found.line,
+                });
+            }
+            Annotation::Code(operation, functions) => {
+                if self.shown.iter().any(|s| s.operation == operation) {
+                    return Err(format!("a second `code` for `{operation}`"));
+                }
+                let excerpts = functions
+                    .iter()
+                    .map(|function| Ok(source.excerpt(source.definition(function)?)))
+                    .collect::<Result<Vec<_>, String>>()?;
+                let (code, lines): (Vec<_>, Vec<_>) = excerpts.into_iter().unzip();
+                self.shown.push(Shown {
+                    operation,
+                    code: code.join("\n"),
+                    lines: lines.concat(),
                     line: found.line,
                 });
             }

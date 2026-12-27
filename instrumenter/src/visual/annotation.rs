@@ -7,6 +7,8 @@ pub(super) enum Annotation {
     Root(String),
     Start(String),
     Op(Op),
+    /// An operation, and the functions the code panel shows for it instead of its own.
+    Code(String, Vec<String>),
 }
 
 pub(super) struct Tree {
@@ -19,16 +21,14 @@ pub(super) struct Tree {
 }
 
 pub(super) struct List {
-    /// As written, such as `struct node` or `Node`, until it's checked. Then
-    /// the struct's own name, seen through typedefs.
+    /// As `Tree`'s.
     pub type_name: String,
     pub value: String,
     pub next: String,
 }
 
 pub(super) struct Array {
-    /// As written, such as `struct array` or `Array`, until it's checked. Then
-    /// the struct's own name, seen through typedefs.
+    /// As `Tree`'s.
     pub type_name: String,
     pub data: String,
     pub size: String,
@@ -64,7 +64,7 @@ pub(super) struct Op {
     pub params: Vec<ParamKind>,
 }
 
-const KINDS: &str = "tree, list, array, root, start or op";
+const KINDS: &str = "tree, list, array, root, start, op or code";
 
 pub(super) fn parse(text: &str) -> Result<Annotation, String> {
     let mut parser = Parser {
@@ -79,6 +79,10 @@ pub(super) fn parse(text: &str) -> Result<Annotation, String> {
         "root" => Annotation::Root(parser.word("the root variable's name")?),
         "start" => Annotation::Start(parser.word("the start function's name")?),
         "op" => Annotation::Op(parser.op()?),
+        "code" => {
+            let (operation, functions) = parser.code()?;
+            Annotation::Code(operation, functions)
+        }
         _ => {
             return Err(format!("unknown annotation `{kind}`, expected {KINDS}"));
         }
@@ -92,6 +96,8 @@ pub(super) fn parse(text: &str) -> Result<Annotation, String> {
         )),
     }
 }
+
+const NODE_STRUCT: &str = "the node's struct, such as `struct node`";
 
 struct Parser {
     tokens: std::iter::Peekable<std::vec::IntoIter<Token>>,
@@ -146,7 +152,7 @@ impl Parser {
     }
 
     fn tree(&mut self) -> Result<Tree, String> {
-        let type_name = self.struct_name()?;
+        let type_name = self.struct_name(NODE_STRUCT)?;
         let [value, left, right] =
             self.parts("tree", ["value", "left", "right"], "value, left or right")?;
         Ok(Tree {
@@ -158,7 +164,7 @@ impl Parser {
     }
 
     fn list(&mut self) -> Result<List, String> {
-        let type_name = self.struct_name()?;
+        let type_name = self.struct_name(NODE_STRUCT)?;
         let [value, next] = self.parts("list", ["value", "next"], "value or next")?;
         Ok(List {
             type_name,
@@ -168,7 +174,7 @@ impl Parser {
     }
 
     fn array(&mut self) -> Result<Array, String> {
-        let type_name = self.struct_name()?;
+        let type_name = self.struct_name("the array's struct, such as `struct array`")?;
         let [data, size] = self.parts("array", ["data", "size"], "data or size")?;
         Ok(Array {
             type_name,
@@ -177,8 +183,8 @@ impl Parser {
         })
     }
 
-    fn struct_name(&mut self) -> Result<String, String> {
-        let mut type_words = vec![self.word("the node's struct, such as `struct node`")?];
+    fn struct_name(&mut self, expected: &str) -> Result<String, String> {
+        let mut type_words = vec![self.word(expected)?];
         while let Some(Token::Word(word)) = self.tokens.peek() {
             type_words.push(word.clone());
             self.tokens.next();
@@ -273,5 +279,21 @@ impl Parser {
             root_at,
             params,
         })
+    }
+
+    fn code(&mut self) -> Result<(String, Vec<String>), String> {
+        let operation = self.word("the operation's function name")?;
+        let mut functions = Vec::new();
+        while self.comma_follows() {
+            let function = self.word("the name of a function to show")?;
+            if functions.contains(&function) {
+                return Err(format!("`{function}` is given twice"));
+            }
+            functions.push(function);
+        }
+        if functions.is_empty() {
+            return Err(format!("no function to show for `{operation}`"));
+        }
+        Ok((operation, functions))
     }
 }

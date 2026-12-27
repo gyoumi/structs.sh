@@ -1,12 +1,12 @@
-import type { ArrayStep } from '../../../Services/compiler/arraySteps';
 import { type PageProgram, pageProgram } from '../../common/pageProgram';
 import sortingWasm from './sorting.c?session';
+import type { SortStep } from './sortStep';
 import { type SortingOperation, sortSteps } from './sortSteps';
 
 export type { SortingOperation };
 
 /** Its `run` runs a sorting operation on the array whose values are given. */
-export type SortingProgram = PageProgram<SortingOperation, ArrayStep>;
+export type SortingProgram = PageProgram<SortingOperation, SortStep>;
 
 /** Opens sorting.c the first time it's called. Throws if the browser can't, and the next call tries again. */
 export const openSorting: () => SortingProgram = pageProgram({

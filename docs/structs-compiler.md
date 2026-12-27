@@ -2187,8 +2187,9 @@ of its own. The operation's `code` in `structs.visual` is their definitions as w
 another with a line break between them and no blank line, and `lines` is still the source line of
 each. Nothing else in the section changes, and no operation without a `code` annotation does.
 
-It can come before or after its `op`, and the functions can be defined in any order. These are
-errors, on the line of the `code` annotation:
+It can come before or after its `op`, and the functions can be defined in any order. The operation's
+own function can be one of them. These are errors, on the line of the `code` annotation (the second
+one, when there are two):
 
 - no function after the operation
 - a function the source doesn't define, or the same one twice
@@ -2199,7 +2200,9 @@ errors, on the line of the `code` annotation:
 
 `arraySteps` and `sortSteps` take a run's stops from the lines of the operation's `code`, whichever
 function and call they are in. A stop in the operation's own function, when that isn't shown, isn't
-a step.
+a step. If such a function changes the array, `arraySteps` draws the change on the shown stop before
+it, as it does for any call into a function that isn't shown, or on the first shown stop when there
+is none before.
 
 #### The two sorts in `sorting.c`
 

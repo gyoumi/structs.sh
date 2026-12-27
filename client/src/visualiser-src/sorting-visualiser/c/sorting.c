@@ -71,3 +71,67 @@ void selection_sort(int arr[], int arr_size) {
         swap(&arr[min_index], &arr[i]);
     }
 }
+
+void merge_sort(int arr[], int low, int high, int tmp[]) {
+    if (high <= low) {
+        return;
+    }
+    int mid = (low + high) / 2;
+    
+    merge_sort(arr, low, mid, tmp);
+    merge_sort(arr, mid + 1, high, tmp);
+
+    int left = low, right = mid+1, k = 0;
+    // scan both segments, copying to tmp
+    while (left <= mid && right <= high) {
+        if (arr[left] <= arr[right])
+            tmp[k++] = arr[left++];
+        else
+            tmp[k++] = arr[right++];
+    }
+    // copy items from unfinished segment
+    while (left <= mid) tmp[k++] = arr[left++];
+    while (right <= high) tmp[k++] = arr[right++];
+
+    //copy tmp back to main array
+    for (left = low, k = 0; left <= high; left++, k++)
+        arr[left] = tmp[k];
+}
+
+//@structs op(run_merge_sort, "Merge sort", arr: data, arr_size: size)
+//@structs code(run_merge_sort, merge_sort)
+void run_merge_sort(int arr[], int arr_size) {
+    int *tmp = malloc((size_t)arr_size * sizeof(int));
+    merge_sort(arr, 0, arr_size - 1, tmp);
+    free(tmp);
+}
+
+int partition(int a[], int lo, int hi)
+{
+   int v = a[lo];  // pivot
+   int  i = lo+1, j = hi;
+   for (;;) {
+      while (a[i] <= v && i < j) i++;
+      while (v < a[j] && j > i) j--;
+      if (i == j) break;
+      swap(&a[i], &a[j]);
+   }
+   j = a[i] < v ? i : i-1;
+   swap(&a[lo], &a[j]);
+   return j;
+}
+
+void quicksort(int a[], int lo, int hi)
+{
+   int i; // index of pivot
+   if (hi <= lo) return;
+   i = partition(a, lo, hi);
+   quicksort(a, lo, i-1);
+   quicksort(a, i+1, hi);
+}
+
+//@structs op(run_quicksort, "Quick sort", arr: data, arr_size: size)
+//@structs code(run_quicksort, quicksort, partition)
+void run_quicksort(int arr[], int arr_size) {
+    quicksort(arr, 0, arr_size - 1);
+}
