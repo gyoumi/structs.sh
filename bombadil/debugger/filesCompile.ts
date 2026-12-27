@@ -1,6 +1,7 @@
 // The last Compile clicked on a valid program in the file manager spec
 // (2c.1), as a pure reducer: it waits for the console's gcc line, until
 // another Compile, file click, delete or reload overtakes it.
+import type { ShellWatch } from './shellWatch.ts';
 
 export type FileCompile =
   | { status: 'none' }
@@ -18,6 +19,12 @@ export type FileCompileEvent =
   | { type: 'consoleShown'; names: readonly string[] };
 
 export const NO_COMPILE: FileCompile = { status: 'none' };
+
+/** B64: the session alert can cover the phone toolbar between picking a target
+ * and tapping it. Opening another file retires the file check before the shell starts. */
+export function canClickFileToolbar(mobile: boolean, compile: FileCompile['status'], shell: ShellWatch['status']): boolean {
+  return !mobile || (compile !== 'pending' && shell !== 'compiling');
+}
 
 function assertNever(value: never): never {
   throw new Error(`Unexpected value: ${JSON.stringify(value)}`);
