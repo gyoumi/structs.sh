@@ -71,12 +71,14 @@ describe('readVisualSection', () => {
         tree: { struct: 'struct node', value: 'value', left: 'left', right: 'right' },
         root: 'tree',
         list: null,
+        array: null,
         start: null,
         operations: [
           {
             function: 'insert',
             label: 'Insert',
             arguments: [{ name: 'value', type: 'int' }],
+            params: ['root', 'int'],
             rootAt: 0,
             code: insertLines.map((line) => annotatedLines[line - 1]).join('\n'),
             lines: insertLines,

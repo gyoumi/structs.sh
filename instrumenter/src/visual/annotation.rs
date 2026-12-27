@@ -1,6 +1,9 @@
+use super::tokens::{Token, tokenize};
+
 pub(super) enum Annotation {
     Tree(Tree),
     List(List),
+    Array(Array),
     Root(String),
     Start(String),
     Op(Op),
@@ -23,33 +26,45 @@ pub(super) struct List {
     pub next: String,
 }
 
-pub(super) struct Op {
-    pub function: String,
-    pub label: String,
-    /// The arguments the user gives, without the root.
-    pub arguments: Vec<String>,
-    /// The root's place among the function's parameters.
-    pub root_at: usize,
+pub(super) struct Array {
+    /// As written, such as `struct array` or `Array`, until it's checked. Then
+    /// the struct's own name, seen through typedefs.
+    pub type_name: String,
+    pub data: String,
+    pub size: String,
 }
 
-const KINDS: &str = "tree, list, root, start or op";
-
-#[derive(PartialEq)]
-enum Token {
-    Word(String),
-    Label(String),
-    Punct(char),
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ParamKind {
+    Root,
+    Data,
+    Size,
+    Int,
 }
 
-impl Token {
-    fn describe(&self) -> String {
+impl ParamKind {
+    pub(super) fn as_str(self) -> &'static str {
         match self {
-            Token::Word(word) => format!("`{word}`"),
-            Token::Label(label) => format!("\"{label}\""),
-            Token::Punct(punct) => format!("`{punct}`"),
+            Self::Root => "root",
+            Self::Data => "data",
+            Self::Size => "size",
+            Self::Int => "int",
         }
     }
 }
+
+pub(super) struct Op {
+    pub function: String,
+    pub label: String,
+    /// The arguments the user gives, without `root`, `data` or `size`.
+    pub arguments: Vec<String>,
+    /// The root's place among the function's parameters, or None when it takes no root.
+    pub root_at: Option<usize>,
+    /// Every parameter's kind in order.
+    pub params: Vec<ParamKind>,
+}
+
+const KINDS: &str = "tree, list, array, root, start or op";
 
 pub(super) fn parse(text: &str) -> Result<Annotation, String> {
     let mut parser = Parser {
@@ -60,6 +75,7 @@ pub(super) fn parse(text: &str) -> Result<Annotation, String> {
     let annotation = match kind.as_str() {
         "tree" => Annotation::Tree(parser.tree()?),
         "list" => Annotation::List(parser.list()?),
+        "array" => Annotation::Array(parser.array()?),
         "root" => Annotation::Root(parser.word("the root variable's name")?),
         "start" => Annotation::Start(parser.word("the start function's name")?),
         "op" => Annotation::Op(parser.op()?),
@@ -74,51 +90,6 @@ pub(super) fn parse(text: &str) -> Result<Annotation, String> {
             "unexpected {} after `{kind}(...)`",
             token.describe()
         )),
-    }
-}
-
-fn tokenize(text: &str) -> Result<Vec<Token>, String> {
-    let mut tokens = Vec::new();
-    let mut chars = text.char_indices().peekable();
-    while let Some((start, c)) = chars.next() {
-        if c == ' ' || c == '\t' {
-            continue;
-        }
-        if c == '"' {
-            let rest = &text[start + 1..];
-            let end = rest
-                .find('"')
-                .ok_or_else(|| format!("the label \"{rest} has no closing `\"`"))?;
-            tokens.push(Token::Label(rest[..end].to_string()));
-            while chars.next_if(|&(i, _)| i <= start + end + 1).is_some() {}
-        } else if c.is_ascii_alphanumeric() || c == '_' {
-            let mut end = start + c.len_utf8();
-            while let Some((i, next)) =
-                chars.next_if(|&(_, n)| n.is_ascii_alphanumeric() || n == '_')
-            {
-                end = i + next.len_utf8();
-            }
-            let word = &text[start..end];
-            if c.is_ascii_digit() {
-                return Err(format!(
-                    "`{word}` isn't a name: a name starts with a letter or `_`"
-                ));
-            }
-            tokens.push(Token::Word(word.to_string()));
-        } else if "(),:*".contains(c) {
-            tokens.push(Token::Punct(c));
-        } else {
-            return Err(unexpected(c));
-        }
-    }
-    Ok(tokens)
-}
-
-fn unexpected(c: char) -> String {
-    if c.is_whitespace() || c.is_control() {
-        format!("unexpected space character U+{:04X}", u32::from(c))
-    } else {
-        format!("unexpected `{c}`")
     }
 }
 
@@ -196,6 +167,16 @@ impl Parser {
         })
     }
 
+    fn array(&mut self) -> Result<Array, String> {
+        let type_name = self.struct_name()?;
+        let [data, size] = self.parts("array", ["data", "size"], "data or size")?;
+        Ok(Array {
+            type_name,
+            data,
+            size,
+        })
+    }
+
     fn struct_name(&mut self) -> Result<String, String> {
         let mut type_words = vec![self.word("the node's struct, such as `struct node`")?];
         while let Some(Token::Word(word)) = self.tokens.peek() {
@@ -244,32 +225,53 @@ impl Parser {
             }
         };
         let mut arguments = Vec::new();
+        let mut params = Vec::new();
         let mut root_at = None;
         while self.comma_follows() {
             let name = self.word("an argument, such as `value: int`")?;
             self.punct(':', &format!("after the argument `{name}`"))?;
             let ty = self.type_text(&name)?;
             match ty.as_str() {
-                "int" => arguments.push(name),
-                "root" => {
-                    if root_at.replace(arguments.len()).is_some() {
+                "int" => {
+                    arguments.push(name);
+                    params.push(ParamKind::Int);
+                }
+                "root" | "data" | "size" => {
+                    let kind = match ty.as_str() {
+                        "root" => ParamKind::Root,
+                        "data" => ParamKind::Data,
+                        _ => ParamKind::Size,
+                    };
+                    if params.contains(&kind) {
                         return Err(format!(
-                            "`{name}` is a second `root` argument; only one is allowed"
+                            "`{name}` is a second `{ty}` argument; only one is allowed"
                         ));
                     }
+                    if kind == ParamKind::Root {
+                        root_at = Some(params.len());
+                    }
+                    params.push(kind);
                 }
                 _ => {
                     return Err(format!(
-                        "argument `{name}` has type `{ty}`, but only `int` and `root` are supported"
+                        "argument `{name}` has type `{ty}`, but only `int`, `root`, `data` and `size` are supported"
                     ));
                 }
             }
+        }
+        if root_at.is_none()
+            && !params.contains(&ParamKind::Data)
+            && !params.contains(&ParamKind::Size)
+        {
+            params.insert(0, ParamKind::Root);
+            root_at = Some(0);
         }
         Ok(Op {
             function,
             label,
             arguments,
-            root_at: root_at.unwrap_or(0),
+            root_at,
+            params,
         })
     }
 }

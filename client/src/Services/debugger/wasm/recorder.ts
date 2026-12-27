@@ -1,4 +1,11 @@
 import type { Allocations } from './allocations';
+import {
+  type ArraySnapshot,
+  type ArraySource,
+  type ArrayStepTracker,
+  createArrayRecorder,
+  type StepArray,
+} from './arrayRecorder';
 import { createStatementLimits, endOf, LimitReached, trackAllocation } from './counter';
 import { createHeapSharing } from './heapSharing';
 import { createOutputLimit } from './outputLimit';
@@ -24,6 +31,8 @@ export const RECORDING_SIZE_LIMIT_BYTES = 50_000_000;
 
 export type Limits = { statementLimit: number; timeLimitMs: number; sizeLimit: number };
 
+export type { ArraySnapshot, ArraySource, StepArray };
+
 export type Step = {
   /** The C name of the function it's in. */
   function: string;
@@ -45,6 +54,8 @@ export type Step = {
    * first read, written like the keys of `heap`.
    */
   reads: string[];
+  /** Present on sessions with an `array` annotation: the live array and indices read on this step. */
+  array?: StepArray;
 };
 
 export type RunEnd =
@@ -68,8 +79,12 @@ export type StoppedEnd = Exclude<RunEnd, { exitCode: number }>;
 /** A read's quotes and comma in JSON. */
 const READ_OVERHEAD_BYTES = 3;
 
-/** A call's latest step, and the allocations it has read, by start. */
-type Latest = { step: Step; read: Set<number> };
+/** A call's latest step, and the allocations and array indices it has read. */
+type Latest = {
+  step: Step;
+  read: Set<number>;
+  array: ArrayStepTracker | null;
+};
 
 type CallStage =
   | { stage: 'entered' }
@@ -98,7 +113,7 @@ export const createRecorder = (
   debug: DebugSection,
   { allocationOf, ...allocations }: Allocations,
   limits: Limits,
-  { notesUnset = false }: { notesUnset?: boolean } = {}
+  { notesUnset = false, arraySource }: { notesUnset?: boolean; arraySource?: ArraySource } = {}
 ) => {
   const steps: Step[] = [];
   const calls: Call[] = [];
@@ -117,8 +132,12 @@ export const createRecorder = (
     }
     recordedSize += size;
   };
+  const arrayRecorder = createArrayRecorder(arraySource, countSize);
 
-  const captureStepWithinLimits = (call: Call, memory: () => DataView): Step | null => {
+  const captureStepWithinLimits = (
+    call: Call,
+    memory: () => DataView
+  ): { step: Step; array: ArrayStepTracker | null } | null => {
     if (call.at === null || call.at.line === null) return null;
     const view = memory();
     const variables = readVariables(debug, call.at.statement, call.at.frameBase, view);
@@ -132,35 +151,46 @@ export const createRecorder = (
       })
     );
     countSize(JSON.stringify(variables).length + heapSize);
+    const array = arrayRecorder.capture(view);
 
     return {
-      function: call.function,
-      line: call.at.line,
-      depth: calls.indexOf(call),
-      output: '',
-      variables,
-      heap,
-      reads: [],
+      step: {
+        function: call.function,
+        line: call.at.line,
+        depth: calls.indexOf(call),
+        output: '',
+        variables,
+        heap,
+        reads: [],
+        ...(array ? { array: array.array } : {}),
+      },
+      array,
     };
   };
 
   const addStep = (call: Call, memory: () => DataView) => {
     if ((latestOf(call.stage)?.step.line ?? null) === (call.at?.line ?? null)) return;
-    const step = captureStepWithinLimits(call, memory);
-    if (!step) return;
-    steps.push(step);
-    call.stage = { stage: 'stepped', latest: { step, read: new Set() } };
+    const captured = captureStepWithinLimits(call, memory);
+    if (!captured) return;
+    steps.push(captured.step);
+    call.stage = {
+      stage: 'stepped',
+      latest: { step: captured.step, read: new Set(), array: captured.array },
+    };
   };
 
   const addRead = (address: number) => {
     const latest = latestOf(calls.at(-1)?.stage ?? { stage: 'entered' });
     if (!latest) return;
     const allocation = allocationOf(address);
-    if (!allocation || latest.read.has(allocation.start)) return;
-    const key = formatAddress(allocation.start);
-    countSize(key.length + READ_OVERHEAD_BYTES);
-    latest.read.add(allocation.start);
-    latest.step.reads.push(key);
+    if (!allocation) return;
+    if (!latest.read.has(allocation.start)) {
+      const key = formatAddress(allocation.start);
+      countSize(key.length + READ_OVERHEAD_BYTES);
+      latest.read.add(allocation.start);
+      latest.step.reads.push(key);
+    }
+    latest.array?.recordRead(address);
   };
 
   let latestMemory: (() => DataView) | null = null;
@@ -169,7 +199,7 @@ export const createRecorder = (
     const call = calls.at(-1);
     if (call?.stage.stage !== 'returnedFromCallee' || !latestMemory) return null;
     try {
-      return captureStepWithinLimits(call, latestMemory);
+      return captureStepWithinLimits(call, latestMemory)?.step ?? null;
     } catch (error) {
       if (error instanceof LimitReached || error instanceof RangeError) return null;
       throw error;

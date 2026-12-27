@@ -2004,6 +2004,160 @@ general capabilities (no topic branches or new durations):
 `stepPhases.ts` emits `{ kind: 'value' }` motions even on resting steps, and the affected AVL and CRUMBS
 recordings and browser specs are updated.
 
+### 22. `sorting.c` for Bubble, Insertion and Selection, and `//@structs array` (step 8a)
+
+The sorting visualiser moves onto compiled C in four steps, the same visual-fidelity-first pattern
+as BST, linked lists and AVL: iterative sorts first (`8a`), then Merge and Quick (`8b`), then the
+sorting page itself with motion recordings and CRUMBS counts (`8c`), and finally choosing which
+special cases to keep and deleting the hand-written algorithms (`8d`).
+
+Step 8a adds `//@structs array(...)` and array session support, compiles `sorting.c` for Bubble,
+Insertion and Selection, and checks `sortSteps` against all 41 Bubble, Insertion and Selection
+recordings in `e2e/fixtures/visualiser-steps/sorting-algorithms/`. The page itself doesn't change
+until step 8c.
+
+#### `//@structs array(...)` and `op` parameters (`data`, `size`)
+
+Sorting functions take `(int arr[], int arr_size)` rather than a wrapper struct pointer, while the
+session still owns one live heap struct (built by `start` and grown by `append`):
+
+```c
+//@structs array(struct array, data: data, size: size)
+struct array {
+    int *data;
+    int size;
+    int capacity;
+};
+
+//@structs start(create_array)
+struct array *create_array(void) { ... }
+
+//@structs op(append, "Append", value: int, array: root)
+void append(int value, struct array *array) { ... }
+
+//@structs op(bubble_sort, "Bubble sort", arr: data, arr_size: size)
+void bubble_sort(int arr[], int arr_size) { ... }
+```
+
+| New annotation or parameter | Meaning |
+|---|---|
+| `array(struct array, data: data, size: size)` | The struct (or a typedef of a named struct) holding the array's pointer (`data`) and element count (`size`). Same rules as `tree` and `list`: parts in any order, both required, checked against DWARF types, at most one `array` per file. A file can combine `tree`, `list` and `array` |
+| An `op` argument of type `data` or `size` | Passes `root->data` or `root->size` at that parameter position; the user isn't asked for it. At most one `data`, one `size` and one `root` per `op`. Requires an `array(...)` annotation in the same file (in any order). When an `op` has `data` or `size` and no `root`, no implicit `root` is prepended |
+
+**In the `structs.visual` section:**
+
+- Top level adds `"array": { "struct", "data", "size" }` or `"array": null`.
+- Each operation adds `"params"`: the Wasm parameter kinds in order, each one of `"root"`,
+  `"data"`, `"size"` or `"int"`. `"arguments"` still lists only the user-given `int` arguments.
+- `"rootAt"` stays the 0-based index of `"root"` in `"params"` (still `0` when an `op` has none of
+  `root`, `data`, `size`, giving an implicit leading `"root"`), or `null` when the operation takes
+  no `"root"` (e.g. `bubble_sort` has `"rootAt": null, "params": ["data", "size"]`).
+- Errors name their line, as before: missing/repeated/unknown parts of `array`, unknown struct or
+  field, a second `array`, a second `root`/`data`/`size` in one `op`, an unsupported parameter type
+  (saying `int`, `root`, `data` and `size` are supported), or an `op` using `data`/`size` without an
+  `array(...)` annotation in the file.
+
+#### Array snapshots and element reads in `openSession` and `recorder`
+
+- `openSession` checks each operation export takes `op.params.length` parameters.
+- When `visual.array` is present, `openSession` resolves `visual.array.struct` in `debug.types` and
+  checks that `data` is a pointer to an integer type and `size` is an integer type (throwing a clear
+  error otherwise).
+- During `session.call` on an array session, `createRecorder` receives an array reader for
+  `live.root` and attaches `step.array` to every `Step`:
+  ```ts
+  export type StepArray = {
+    /** The `data` pointer as `"0x..."` (`"0x0"` when empty). */
+    addr: string;
+    /** The array's elements at the start of this statement (reused across unchanged steps). */
+    values: readonly number[];
+    /** Distinct element indices read by this statement, in the order first read. */
+    reads: number[];
+  };
+  ```
+- `step.reads` is unchanged (still deduplicated by `allocation.start`, so all existing debugger and
+  BST/list/AVL tests stay untouched). When `step.array` is present, any heap read inside the live
+  data buffer `[dataAddr, dataAddr + count * elemSize)` records its element index
+  `Math.floor((address - dataAddr) / elemSize)` in `step.array.reads`, each once in the order first
+  read, even when another element in the same allocation was already read.
+- `Session` adds `array(): number[] | null` (`null` when `visual.array === null`, current elements
+  otherwise) and `OperationRun` adds optional `array?: number[]` (present when `visual.array !== null`,
+  holding the elements right after the call returns).
+- Non-array sessions and `recordRun` leave `step.array` and `run.array` undefined.
+
+#### General `arraySteps` (`client/src/Services/compiler/arraySteps.ts`)
+
+```ts
+export type BarTone = 'plain' | 'accent' | 'compare' | 'pointer' | 'danger';
+export type DrawnBar = { id: number; value: number; slot: number; tone: BarTone };
+export type ArrayStep = { line: number; bars: DrawnBar[] };
+```
+
+`arraySteps(run, operation)` turns any `//@structs array(...)` operation's run into `ArrayStep[]`:
+
+1. Returns `[]` if `!('returned' in run.end)`, no step has `step.array`, or the initial array is
+   empty.
+2. Filters `run.steps` to `step.function === operation.function`, mapping source lines to 1-based
+   lines of `operation.code` (`codeLines`) and skipping closing-brace-only lines.
+3. Gives each initial slot a stable identity `id` (`0..n-1`). At each stop, compares `before`
+   against `after` (next own stop's `array.values`, or `run.array` / final step's `array.values` for
+   the last stop):
+   - Exactly 2 indices changed and swapped values: swap their `id`s, update values, emit a step on
+     `stop.line` with those 2 indices in `'accent'` and all others `'plain'`.
+   - Any other value change: update values, emit a step on `stop.line` with the changed indices in
+     `'accent'` and all others `'plain'`.
+   - No value change, non-empty `step.array.reads`: emit a step on `stop.line` with the read indices
+     in `'compare'` and all others `'plain'`.
+   - Neither change nor read: skip the stop.
+4. If at least one step was emitted and the last step isn't already all `'plain'`, appends one
+   resting all-`'plain'` step (on the last stop's line if it contains `\breturn\b`, else on the last
+   emitted step's line).
+
+#### `sorting.c`, `sortSteps`, and `sortingProgram` (`client/src/visualiser-src/sorting-visualiser/c/`)
+
+- **`sorting.c`** declares `struct array`, `create_array`, `static void swap(int *a, int *b)`,
+  `append`, `bubble_sort`, `insertionSort`, and `selection_sort`.
+  - `bubble_sort` (lines 1–13) and `selection_sort` (lines 1–10) match
+    `e2e/fixtures/visualiser-code/sorting-algorithms.json` line for line.
+  - `insertionSort` (lines 1–11) fixes the two lines in the old snippet that aren't valid C:
+    - Line 6: `if (val >= a[j-1]))` → `if (val >= a[j-1])` (removes stray `)`).
+    - Line 8: `swap(a[j], a[j-1]);` → `swap(&a[j], &a[j-1]);` (passes addresses, matching
+      `bubble_sort` and `selection_sort`).
+    - Drops the unused trailing blank line 12; line 11 (`}`) stays line 11.
+- **`sortingProgram.ts`** exposes `openSorting()` via `pageProgram`, building any starting array
+  with `append`.
+- **`sortSteps.ts`** turns a `sorting.c` run into the exact `ArrayStep[]` recorded in the 41 Bubble,
+  Insertion and Selection fixtures in `e2e/fixtures/visualiser-steps/sorting-algorithms/`, driven
+  from `run.steps` (`line`, `variables`, `array.values`, `array.reads`), falling back to `arraySteps`
+  for other operations.
+
+#### Special cases on the sorting page (iterative sorts, for step 8d)
+
+To match all 41 iterative recordings before deciding what to keep in step 8d:
+
+1. **Bubble — two-part compare on line 5**: highlights `[j, j+1]` in `accent`; when no swap follows
+   or `j` is the last pair of the pass (`j === arr_size - i - 2`), emits a second step on line 5
+   unhighlighting `j` (if no swap) and/or `j+1` (if last pair).
+2. **Bubble — two-part swap on line 6**: swaps `[j, j+1]` keeping each bar's tone, then emits a
+   second step on line 6 turning the left bar (and right bar if last pair) back to `plain`.
+3. **Bubble — trailing line 11 (`break;`) step**: whenever `arr_size > 0` (including 1-element
+   arrays or runs that finish without hitting `break`), ends with one plain step on line 11.
+4. **Insertion — initial sorted prefix on line 3**: whenever `arr_size > 0`, starts on line 3 with
+   slot 0 in `accent` (even for 1-element arrays where the loop doesn't run).
+5. **Insertion — line 5 + duplicate line 6 compare**: marks `a[j-1]` in `compare` on line 5 when
+   entering the inner loop (skipping the exiting `j--` visit to line 5), then emits a second
+   identical-colour step on line 6 (`if (val >= a[j-1])`), turns `a[j-1]` back to `accent` on line 7
+   (`break;`), swaps keeping the moved-left bar `compare` and turning the moved-right bar `accent`
+   on line 8, turns `a[j]` to `accent` on line 3 after each outer pass, and ends all-`plain` on
+   line 11 (`}`).
+6. **Selection — round colours and delayed unhighlight**: line 3 marks `i` in `pointer`; line 5
+   unhighlights any previous non-min `compare` bar and marks `j` in `compare`; line 6 moves
+   `pointer` to `j` (old min becomes `plain`); line 8 clears any lingering `compare` bar and (when
+   `i !== min_index`) marks both `i` and `min_index` in `pointer` and swaps them; line 2 turns `i`
+   to `accent` and (if swapped) `min_index` to `plain`.
+7. **Selection — line 10 (`}`) finish**: on an empty array emits 1 step on line 10 (`[]`); on a
+   non-empty array emits 2 steps on line 10 (all bars `accent`, then all bars `plain`).
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST and linked-list visualisers (and the debugger's tree and list
@@ -2095,3 +2249,16 @@ special cases written down, and then a choice of which to keep.
 | **7a** | `avl.c` and its steps | The page's five operations in real C, the rules `treeSteps` needs for rotations and the way back up, and `avlSteps` with the page's special cases ([details](#20-avlc-and-its-steps-step-7a)). Checked against the page's 69 recordings |
 | **7b** | The AVL page on `avl.c` | `GraphicalAVL` runs `avl.c` and plays its steps, with the same look and motions as today, and the same counts for Structs CRUMBS ([details](#21-the-avl-page-on-avlc-step-7b)). Side by side with the hand-written page, and a video |
 | **7c** | Drop the special cases that aren't kept, and delete the hand-written AVL | Only `avl.c` is left |
+
+## Then: sorting algorithms
+
+**Decided on 27 December 2026:** sorting algorithms are next, using the same visual-fidelity-first
+approach (match today's 5 sorting pages, step recordings and CRUMBS counts first with special cases
+written down, then drop the ones not worth keeping and delete the hand-written code).
+
+| Step | Scope | Deliverable |
+|---|---|---|
+| **8a** | `//@structs array` + iterative sorts (`bubble`, `insertion`, `selection`) | Array annotations & `data`/`size` params in `instrumenter/` and `openSession`, `step.array` with per-element reads, general `arraySteps`, and `sorting.c` + `sortSteps` verified against all 41 Bubble, Insertion and Selection recordings ([details](#22-sortingc-for-bubble-insertion-and-selection-and-structs-array-step-8a)) |
+| **8b** | Recursive sorts (`merge` and `quick`) in `sorting.c` and `sortSteps` | Add `merge_sort` (`below` scratch row) and `quicksort` + `partition` (two-function code panel, `i`/`j` pointers, greyed ranges, comparison card) verified against all 26 Merge and Quick recordings |
+| **8c** | The sorting page on `sorting.c` | `SortsStepAnimationProducer` and `GraphicalSortList` on compiled `sorting.c`, sorting motion recordings, side-by-side comparison video, and exact CRUMBS sorting counts |
+| **8d** | Drop the special cases that aren't kept, and delete hand-written sorting | Only `sorting.c` is left |

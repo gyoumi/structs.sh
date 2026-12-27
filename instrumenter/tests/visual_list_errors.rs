@@ -200,7 +200,7 @@ fn an_op_can_have_one_root_argument() {
 }
 
 #[test]
-fn another_argument_type_names_int_and_root() {
+fn another_argument_type_names_supported_types() {
     for (what, bad, names) in [
         (
             "a float argument",
@@ -215,12 +215,12 @@ fn another_argument_type_names_int_and_root() {
     ] {
         check(
             &format!(
-                "an op with {what}, on line 3: {bad}; the error says int and root are supported"
+                "an op with {what}, on line 3: {bad}; the error says int, root, data and size are supported"
             ),
             LINKED_LIST,
             &third_line(bad),
             3,
-            &[names, "int", "root"],
+            &[names, "int", "root", "data", "size"],
         );
     }
 }

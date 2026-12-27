@@ -5,11 +5,12 @@ mod definition;
 mod json;
 mod node_type;
 mod scan;
+mod tokens;
 
 use std::collections::HashSet;
 use std::ops::RangeInclusive;
 
-use annotation::Annotation;
+use annotation::{Annotation, ParamKind};
 use scan::Placement;
 
 use crate::dwarf::DebugInfo;
@@ -17,6 +18,7 @@ use crate::dwarf::DebugInfo;
 struct VisualSection {
     tree: Option<annotation::Tree>,
     list: Option<annotation::List>,
+    array: Option<annotation::Array>,
     root: Option<String>,
     start: Option<String>,
     operations: Vec<Operation>,
@@ -26,6 +28,7 @@ struct Operation {
     op: annotation::Op,
     code: String,
     lines: Vec<usize>,
+    line: usize,
 }
 
 struct Source<'a> {
@@ -49,6 +52,7 @@ pub(crate) fn section_json(source: &str, info: &DebugInfo) -> Result<Option<Stri
     let mut section = VisualSection {
         tree: None,
         list: None,
+        array: None,
         root: None,
         start: None,
         operations: Vec::new(),
@@ -57,6 +61,21 @@ pub(crate) fn section_json(source: &str, info: &DebugInfo) -> Result<Option<Stri
         section
             .add(found, &source, info)
             .map_err(|message| format!("line {}: {message}", found.line))?;
+    }
+    if section.array.is_none() {
+        for op in &section.operations {
+            if op
+                .op
+                .params
+                .iter()
+                .any(|param| matches!(param, ParamKind::Data | ParamKind::Size))
+            {
+                return Err(format!(
+                    "line {}: `{}` uses `data` or `size`, which needs an `array` annotation",
+                    op.line, op.op.function
+                ));
+            }
+        }
     }
     Ok(Some(json::write(&section)))
 }
@@ -95,6 +114,14 @@ impl VisualSection {
                 let type_name = node_type::check(&list.type_name, &parts, &info.types)?;
                 self.list = Some(annotation::List { type_name, ..list });
             }
+            Annotation::Array(array) => {
+                if self.array.is_some() {
+                    return Err("a second `array`; only one is allowed".to_string());
+                }
+                let parts = [("data", array.data.as_str()), ("size", &array.size)];
+                let type_name = node_type::check(&array.type_name, &parts, &info.types)?;
+                self.array = Some(annotation::Array { type_name, ..array });
+            }
             Annotation::Root(root) => {
                 if self.root.is_some() {
                     return Err("a second `root`; only one is allowed".to_string());
@@ -113,7 +140,12 @@ impl VisualSection {
                     return Err(format!("a second `op` for `{}`", op.function));
                 }
                 let (code, lines) = source.excerpt(source.definition(&op.function)?);
-                self.operations.push(Operation { op, code, lines });
+                self.operations.push(Operation {
+                    op,
+                    code,
+                    lines,
+                    line: found.line,
+                });
             }
         }
         Ok(())

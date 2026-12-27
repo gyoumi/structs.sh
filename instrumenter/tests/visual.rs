@@ -74,11 +74,13 @@ fn an_annotated_bst_gets_the_section_the_spec_shows() {
             "tree": { "struct": "struct node", "value": "value", "left": "left", "right": "right" },
             "root": "tree",
             "list": null,
+            "array": null,
             "start": null,
             "operations": [{
                 "function": "insert",
                 "label": "Insert",
                 "arguments": [{ "name": "value", "type": "int" }],
+                "params": ["root", "int"],
                 "rootAt": 0,
                 "code": code,
                 "lines": lines,
@@ -223,9 +225,9 @@ fn check_annotated_bst(section: &Value, what: &str) {
         "{what}: root, from line 47 (lines 48 and 90 have it in strings)"
     );
     assert_eq!(
-        (&section["list"], &section["start"]),
-        (&Value::Null, &Value::Null),
-        "{what}: list and start, null as neither is annotated"
+        (&section["list"], &section["array"], &section["start"]),
+        (&Value::Null, &Value::Null, &Value::Null),
+        "{what}: list, array and start, null as none is annotated"
     );
     let functions: Vec<&Value> = section["operations"]
         .as_array()
@@ -262,6 +264,13 @@ fn check_annotated_bst(section: &Value, what: &str) {
             operation["arguments"],
             json!(arguments),
             "{what}: op({function}) arguments"
+        );
+        let mut params = vec!["root"];
+        params.extend(arguments.iter().map(|_| "int"));
+        assert_eq!(
+            operation["params"],
+            json!(params),
+            "{what}: op({function}) params, implicit leading root followed by int arguments"
         );
         assert_eq!(
             operation["rootAt"],
@@ -331,7 +340,7 @@ fn annotations_are_read_whatever_their_spacing_and_order() {
                 ],
                 BST_C,
             ),
-            json!({ "tree": tree, "root": null, "list": null, "start": null, "operations": [] }),
+            json!({ "tree": tree, "root": null, "list": null, "array": null, "start": null, "operations": [] }),
         ),
         (
             "tree's parts in another order, naming other fields",
@@ -341,7 +350,7 @@ fn annotations_are_read_whatever_their_spacing_and_order() {
                 BST_C,
             ),
             json!({ "tree": { "struct": "struct node", "value": "value", "left": "right", "right": "left" },
-                    "root": null, "list": null, "start": null, "operations": [] }),
+                    "root": null, "list": null, "array": null, "start": null, "operations": [] }),
         ),
         (
             "tree naming a typedef, Tree, of struct tnode",
@@ -351,7 +360,7 @@ fn annotations_are_read_whatever_their_spacing_and_order() {
                 TREE_TYPEDEF_C,
             ),
             json!({ "tree": { "struct": "struct tnode", "value": "key", "left": "lo", "right": "hi" },
-                    "root": null, "list": null, "start": null, "operations": [] }),
+                    "root": null, "list": null, "array": null, "start": null, "operations": [] }),
         ),
         (
             "tree naming struct tnode, which Tree is a typedef of",
@@ -361,20 +370,20 @@ fn annotations_are_read_whatever_their_spacing_and_order() {
                 TREE_TYPEDEF_C,
             ),
             json!({ "tree": { "struct": "struct tnode", "value": "key", "left": "lo", "right": "hi" },
-                    "root": null, "list": null, "start": null, "operations": [] }),
+                    "root": null, "list": null, "array": null, "start": null, "operations": [] }),
         ),
         (
             "root alone, with spaces",
             BST,
             annotated(&["//@structs    root(  tree )"], BST_C),
-            json!({ "tree": null, "root": "tree", "list": null, "start": null, "operations": [] }),
+            json!({ "tree": null, "root": "tree", "list": null, "array": null, "start": null, "operations": [] }),
         ),
         (
             "an op with no arguments, alone",
             BST,
             annotated(&[r#"//@structs op(insert, "Insert")"#], BST_C),
-            json!({ "tree": null, "root": null, "list": null, "start": null, "operations": [
-                { "function": "insert", "label": "Insert", "arguments": [], "rootAt": 0,
+            json!({ "tree": null, "root": null, "list": null, "array": null, "start": null, "operations": [
+                { "function": "insert", "label": "Insert", "arguments": [], "params": ["root"], "rootAt": 0,
                   "code": insert_code, "lines": (10..=24).collect::<Vec<_>>() },
             ] }),
         ),
@@ -385,9 +394,9 @@ fn annotations_are_read_whatever_their_spacing_and_order() {
                 &[r#"//@structs op( insert , "Insert (a, b)" , value : int, count: int )"#],
                 BST_C,
             ),
-            json!({ "tree": null, "root": null, "list": null, "start": null, "operations": [
+            json!({ "tree": null, "root": null, "list": null, "array": null, "start": null, "operations": [
                 { "function": "insert", "label": "Insert (a, b)",
-                  "arguments": [{ "name": "value", "type": "int" }, { "name": "count", "type": "int" }], "rootAt": 0,
+                  "arguments": [{ "name": "value", "type": "int" }, { "name": "count", "type": "int" }], "params": ["root", "int", "int"], "rootAt": 0,
                   "code": insert_code, "lines": (10..=24).collect::<Vec<_>>() },
             ] }),
         ),
@@ -402,10 +411,10 @@ fn annotations_are_read_whatever_their_spacing_and_order() {
                 ]
                 .join("\n")
             ),
-            json!({ "tree": null, "root": null, "list": null, "start": null, "operations": [
-                { "function": "size", "label": "Size", "arguments": [], "rootAt": 0,
+            json!({ "tree": null, "root": null, "list": null, "array": null, "start": null, "operations": [
+                { "function": "size", "label": "Size", "arguments": [], "params": ["root"], "rootAt": 0,
                   "code": "int size(struct node *root) { return 0; }", "lines": [35] },
-                { "function": "insert", "label": "Insert", "arguments": [{ "name": "value", "type": "int" }], "rootAt": 0,
+                { "function": "insert", "label": "Insert", "arguments": [{ "name": "value", "type": "int" }], "params": ["root", "int"], "rootAt": 0,
                   "code": insert_code, "lines": (11..=25).collect::<Vec<_>>() },
             ] }),
         ),
