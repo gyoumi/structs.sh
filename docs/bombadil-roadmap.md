@@ -1665,9 +1665,10 @@ cookies and `Server-Timing` included.
       reconstructed pill-and-edge SVG match `crumb.targetTree` on
       `bst-forced-order`, and is absent on the other five templates.
     - `readoutsValid` & `readoutsMonotonic`: live readouts stay finite, follow
-      template rules (`Margin === AVL - BST` at every step, bubble `passes <= n - 1`
-      and `swaps > 0 => passes >= 1`), match dual-stage `<section>` header
-      counts, and never decrease during uninterrupted forward play.
+      template rules (`Margin === AVL - BST`, bubble `passes <= n - 1` and
+      `swaps > 0 => passes >= 1`), match dual-stage `<section>` header counts
+      within 1s of each move, and never decrease during uninterrupted forward
+      play.
     - `dualStagesSynced`: both stages of `insertion-beats-merge` and
       `upset-bst-beats-avl` rewind to 0 together and advance together mid-run.
     - `endScoreMatches` (plus all playback, running, phone, and shared default

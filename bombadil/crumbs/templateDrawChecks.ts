@@ -23,9 +23,12 @@ import { arrayCrumbOf } from './swapWatch.ts';
 
 export type DrawPhase = 'before' | 'running' | 'complete';
 
+/** Whether a stage's svg.js self-animation is still, actively fading within FADE_LIMIT_MS, or stuck past it. */
+export type StageFade = 'still' | 'fading' | 'stuck';
+
 export type SeenStageDrawing =
-  | { kind: 'sort'; id: string; snapshot: SortingSnapshot; selfAnimating: boolean }
-  | { kind: 'tree'; id: string; treeKind: 'bst' | 'avl'; snapshot: TreeSnapshot; selfAnimating: boolean };
+  | { kind: 'sort'; id: string; snapshot: SortingSnapshot; fade: StageFade }
+  | { kind: 'tree'; id: string; treeKind: 'bst' | 'avl'; snapshot: TreeSnapshot; fade: StageFade };
 
 export type SeenTargetNode = {
   cx: number;
@@ -33,7 +36,8 @@ export type SeenTargetNode = {
   width: number;
   height: number;
   value: number | null;
-  labelFinite: boolean;
+  labelCx: number;
+  labelCy: number;
 };
 
 export type SeenTargetEdge = { x1: number; y1: number; x2: number; y2: number };
@@ -52,6 +56,7 @@ const CX_TOL = 6;
 const SETTLED_OPACITY = 0.9;
 const HEIGHT_RATIO_TOL = 0.08;
 const TARGET_EDGE_TOL = 2.5;
+const TARGET_LABEL_TOL = 6;
 
 const allFinite = (...nums: number[]): boolean => nums.every(Number.isFinite);
 const sameList = (a: readonly number[], b: readonly number[]): boolean =>
@@ -117,22 +122,24 @@ export function sortingStageDifference(
   phase: DrawPhase,
   values: readonly number[],
 ): string | null {
-  const { id, snapshot, selfAnimating } = stage;
+  const { id, snapshot, fade } = stage;
   if (snapshot.kind !== 'drawn') return `${id}: sorting canvas is absent`;
+  if (fade === 'stuck') return `${id}: sorting drawing fade stayed active past its limit`;
   if (!areSortingPointersValid(snapshot)) return `${id}: invalid sorting pointers`;
   const heightDiff = barHeightsDifference(snapshot.bars, id);
   if (heightDiff !== null) return heightDiff;
 
   if (phase === 'running') {
-    if (selfAnimating) return null;
+    if (fade === 'fading') return null;
     const multi = sortedMultisetOf(snapshot);
-    if (multi !== null && !sameMultiset(multi, values)) {
+    if (multi === null) return `${id}: one or more sorting bars are missing an integer label mid-run`;
+    if (!sameMultiset(multi, values)) {
       return `${id}: mid-run bars ${JSON.stringify(multi)} do not match arrangement ${JSON.stringify(values)}`;
     }
     return null;
   }
 
-  if (selfAnimating) return null;
+  if (fade === 'fading') return null;
   if (snapshot.shownPointers.length !== 0) return `${id}: ${snapshot.shownPointers.length} pointer(s) shown at rest`;
   if (snapshot.bars.length !== values.length) {
     return `${id}: expected ${values.length} bars at rest, found ${snapshot.bars.length}`;
@@ -169,8 +176,9 @@ export function treeStageDifference(
   phase: DrawPhase,
   values: readonly number[],
 ): string | null {
-  const { id, treeKind, snapshot, selfAnimating } = stage;
+  const { id, treeKind, snapshot, fade } = stage;
   if (snapshot.kind !== 'drawn') return `${id}: tree canvas is absent`;
+  if (fade === 'stuck') return `${id}: tree drawing fade stayed active past its limit`;
   if (phase === 'before') {
     return snapshot.nodes.length === 0 && snapshot.edges.length === 0
       ? null
@@ -185,7 +193,7 @@ export function treeStageDifference(
     if (seenKeys.has(node.label.value)) return `${id}: duplicate node key ${node.label.value}`;
     seenKeys.add(node.label.value);
   }
-  if (phase === 'running' || selfAnimating) return null;
+  if (phase === 'running' || fade === 'fading') return null;
 
   const built = reconstructTree(snapshot);
   if (built.kind !== 'valid') {
@@ -223,8 +231,17 @@ export function targetTreeDifference(reply: string, target: SeenTargetTree): str
   }
   for (let i = 0; i < nodes.length; i += 1) {
     const n = nodes[i];
-    if (!allFinite(n.cx, n.cy, n.width, n.height) || !(n.width > 0) || !(n.height > 0) || !n.labelFinite || n.value === null || !Number.isInteger(n.value)) {
+    if (
+      !allFinite(n.cx, n.cy, n.width, n.height, n.labelCx, n.labelCy) ||
+      !(n.width > 0) ||
+      !(n.height > 0) ||
+      n.value === null ||
+      !Number.isInteger(n.value)
+    ) {
       return `TargetTree node ${i} has invalid geometry or label`;
+    }
+    if (Math.abs(n.labelCx - n.cx) > TARGET_LABEL_TOL || Math.abs(n.labelCy - n.cy) > TARGET_LABEL_TOL) {
+      return `TargetTree node ${i} label is not centred on its pill`;
     }
     for (let j = 0; j < i; j += 1) {
       const m = nodes[j];

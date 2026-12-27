@@ -27,6 +27,7 @@ export const toolbarMatches = play.toolbarMatches;
 export const pausedHolds = play.pausedHolds;
 export const playingMovesOn = play.playingMovesOn;
 export const samePlaceSameView = play.samePlaceSameView;
+export const speedIsReal = play.speedIsReal;
 export const pageScrolls = play.pageScrolls;
 export const runShown = play.runShown;
 export const stripMatches = play.stripMatches;

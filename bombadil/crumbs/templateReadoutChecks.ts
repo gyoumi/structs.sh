@@ -136,9 +136,23 @@ export function monotonicReadoutTransition(
   }
 }
 
-/** Checks that both stages of dual-stage templates advance and rewind together. */
+const orderedBarValues = (stage: SeenStageDrawing): number[] | null => {
+  if (stage.kind !== 'sort' || stage.snapshot.kind !== 'drawn') return null;
+  const items: { cx: number; value: number }[] = [];
+  for (const bar of stage.snapshot.bars) {
+    if (bar.label.kind !== 'integer' || !Number.isFinite(bar.cx)) return null;
+    items.push({ cx: bar.cx, value: bar.label.value });
+  }
+  return items.sort((a, b) => a.cx - b.cx).map((b) => b.value);
+};
+
+const sameNums = (a: readonly number[], b: readonly number[]): boolean =>
+  a.length === b.length && a.every((v, i) => v === b[i]);
+
+/** Checks that both stages of dual-stage templates advance and rewind together (counters and drawings). */
 export function dualSyncDifference(
   reply: string,
+  values: readonly number[],
   drawings: readonly SeenStageDrawing[],
   readouts: readonly Readout[],
   playback: DualPlaybackSample,
@@ -161,6 +175,14 @@ export function dualSyncDifference(
     if (leftVal !== 0 || rightVal !== 0) {
       return `rewound to 0%, but dual readouts are ${leftLabel}=${leftVal}, ${rightLabel}=${rightVal}`;
     }
+    if (isInsertion) {
+      for (const stage of drawings) {
+        const got = orderedBarValues(stage);
+        if (got === null || !sameNums(got, values)) {
+          return `rewound to 0%, but ${stage.id} shows ${JSON.stringify(got)} instead of ${JSON.stringify(values)}`;
+        }
+      }
+    }
     if (isUpset) {
       const [bstNodes, avlNodes] = drawings.map((d) => (d.kind === 'tree' && d.snapshot.kind === 'drawn' ? d.snapshot.nodes.length : 0));
       if (bstNodes > 1 || avlNodes > 1) {
@@ -173,6 +195,13 @@ export function dualSyncDifference(
   if ((playback.status === 'playing' || playback.status === 'paused') && playback.slider >= 30 && playback.slider < 100) {
     if (leftVal === 0 || rightVal === 0) {
       return `at ${playback.slider.toFixed(0)}%, dual stages out of sync: ${leftLabel}=${leftVal}, ${rightLabel}=${rightVal}`;
+    }
+    if (isInsertion) {
+      for (const stage of drawings) {
+        if (stage.kind !== 'sort' || stage.snapshot.kind !== 'drawn' || stage.snapshot.bars.length !== values.length) {
+          return `at ${playback.slider.toFixed(0)}%, ${stage.id} does not show all ${values.length} bars`;
+        }
+      }
     }
     if (isUpset) {
       const [bstNodes, avlNodes] = drawings.map((d) => (d.kind === 'tree' && d.snapshot.kind === 'drawn' ? d.snapshot.nodes.length : 0));

@@ -31,6 +31,7 @@ export {
   pausedHolds,
   playingMovesOn,
   samePlaceSameView,
+  speedIsReal,
   pageScrolls,
   runShown,
   stripMatches,

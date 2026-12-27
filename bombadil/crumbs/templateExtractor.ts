@@ -5,6 +5,7 @@
 // monotonicity, dual-stage synchronization, and ScoreCard totals across tries.
 import { extract, type State } from '@antithesishq/bombadil/browser';
 import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from '../debugger/configProgress.ts';
+import { isFadeStuck, watchFade, type FadeWatch } from '../visualiser/fadeChecks.ts';
 import { CRUMBS_PATH } from './crumbsPage.ts';
 import { endDifference } from './endChecks.ts';
 import { readEnd } from './endPage.ts';
@@ -16,6 +17,8 @@ import {
   targetTreeDifference,
   treeStageDifference,
   type DrawPhase,
+  type SeenStageDrawing,
+  type StageFade,
 } from './templateDrawChecks.ts';
 import { readStageDrawings, readStageHeaders, readTargetTree } from './templatePage.ts';
 import {
@@ -58,6 +61,8 @@ function createTemplateReader(): (state: State) => TemplateModel {
   let readoutCheck: Check = NO_CHECK;
   let dualCheck: Check = NO_CHECK;
   let endCheck: Check = NO_CHECK;
+  let fadeWatches = new Map<string, FadeWatch>();
+  let lastArrival: string | null = null;
   let runSeq = 0;
 
   return (state: State): TemplateModel => {
@@ -86,11 +91,26 @@ function createTemplateReader(): (state: State) => TemplateModel {
     let readoutRegressed: string | null = null;
     let dualDifference: string | null = null;
     let endDiff: string | null = null;
+    let drawSettling = false;
+
+    if (play.arrival !== lastArrival) {
+      fadeWatches = new Map();
+      lastArrival = play.arrival;
+    }
 
     if (inGame) {
       const { reply, values } = watch.board;
       const phase = phaseOf(play);
-      const drawings = readStageDrawings(doc, win, reply);
+      const rawDrawings = readStageDrawings(doc, win, reply);
+      const drawings: SeenStageDrawing[] = rawDrawings.map((raw) => {
+        const nextWatch = watchFade(fadeWatches.get(raw.id) ?? { status: 'still' }, raw.fade, now);
+        fadeWatches.set(raw.id, nextWatch);
+        const fade: StageFade = isFadeStuck(nextWatch, now) ? 'stuck' : nextWatch.status === 'fading' ? 'fading' : 'still';
+        return raw.kind === 'sort'
+          ? { kind: 'sort', id: raw.id, snapshot: raw.snapshot, fade }
+          : { kind: 'tree', id: raw.id, treeKind: raw.treeKind, snapshot: raw.snapshot, fade };
+      });
+      drawSettling = phase !== 'running' && drawings.some((d) => d.fade === 'fading');
       const headers = readStageHeaders(doc, win);
       const target = readTargetTree(doc, win);
 
@@ -117,7 +137,7 @@ function createTemplateReader(): (state: State) => TemplateModel {
       readoutRegressed = mono.regressed;
 
       const slider = play.toolbar?.slider ?? null;
-      dualDifference = dualSyncDifference(reply, drawings, seen.readouts, { status: play.playback.status, slider });
+      dualDifference = dualSyncDifference(reply, values, drawings, seen.readouts, { status: play.playback.status, slider });
       if (play.stages === 'two' && dualDifference === null && slider !== null) {
         if (play.playback.status === 'paused' && slider === 0) did.push('dual:rewind');
         if ((play.playback.status === 'paused' || play.playback.status === 'playing') && slider >= 30 && slider < 100) {
@@ -145,7 +165,7 @@ function createTemplateReader(): (state: State) => TemplateModel {
       ...checkWords('end', was.end, endCheck),
     );
     const waiting = (c: Check) => c.status === 'open' && now - c.since < MAX_WAIT_MS;
-    const tplWait = waiting(drawCheck) || waiting(readoutCheck) || waiting(dualCheck) || waiting(endCheck) ? 'template' : null;
+    const tplWait = drawSettling || waiting(drawCheck) || waiting(readoutCheck) || waiting(dualCheck) || waiting(endCheck) ? 'template' : null;
     return {
       ...play,
       ...focus.part,

@@ -94,33 +94,52 @@ describe('monotonicReadoutTransition', () => {
 });
 
 describe('dualSyncDifference', () => {
-  const tree = (n) => ({ kind: 'tree', id: 'x', treeKind: 'bst', selfAnimating: false, snapshot: { kind: 'drawn', nodes: Array.from({ length: n }, () => ({})), edges: [] } });
-  const sort = () => ({ kind: 'sort', id: 'x', selfAnimating: false, snapshot: { kind: 'drawn', bars: [], shownPointers: [] } });
+  const INS_VALS = deepFreeze([5, 3, 8, 1, 7, 2, 6, 4]);
+  const INS_SORTED = deepFreeze([1, 2, 3, 4, 5, 6, 7, 8]);
+  const UPSET_VALS = deepFreeze([3, 2, 13, 6, 14, 1, 8, 10, 5, 12, 11, 7, 4, 9]);
+  const tree = (n) => ({ kind: 'tree', id: 'x', treeKind: 'bst', fade: 'still', snapshot: { kind: 'drawn', nodes: Array.from({ length: n }, () => ({})), edges: [] } });
+  const sort = (vals, id = 'x') => ({
+    kind: 'sort', id, fade: 'still',
+    snapshot: {
+      kind: 'drawn',
+      bars: vals.map((v, i) => ({ x: 70 + i * 60, cx: 95 + i * 60, bottom: 220, height: 40, opacity: 1, label: { kind: 'integer', value: v, cx: 95 + i * 60, cy: 230, opacity: 1 } })),
+      shownPointers: [],
+    },
+  });
 
-  it('requires both stages at 0 when rewound to slider 0', () => {
+  it('requires both stages at 0 and matching original drawings when rewound to slider 0', () => {
     const zeroIns = [r('Out-of-order pairs', 15), r('Insertion comparisons', 0), r('Merge comparisons', 0)];
-    assert.equal(dualSyncDifference('insertion', deepFreeze([sort(), sort()]), deepFreeze(zeroIns), deepFreeze({ status: 'paused', slider: 0 })), null);
+    assert.equal(dualSyncDifference('insertion', INS_VALS, deepFreeze([sort(INS_VALS, 'ins'), sort(INS_VALS, 'merge')]), deepFreeze(zeroIns), deepFreeze({ status: 'paused', slider: 0 })), null);
     const stuckMerge = [r('Out-of-order pairs', 15), r('Insertion comparisons', 0), r('Merge comparisons', 17)];
-    assert.ok(dualSyncDifference('insertion', deepFreeze([sort(), sort()]), deepFreeze(stuckMerge), deepFreeze({ status: 'paused', slider: 0 })) !== null);
+    assert.ok(dualSyncDifference('insertion', INS_VALS, deepFreeze([sort(INS_VALS, 'ins'), sort(INS_VALS, 'merge')]), deepFreeze(stuckMerge), deepFreeze({ status: 'paused', slider: 0 })) !== null);
+    assert.ok(
+      dualSyncDifference('insertion', INS_VALS, deepFreeze([sort(INS_VALS, 'ins'), sort(INS_SORTED, 'merge')]), deepFreeze(zeroIns), deepFreeze({ status: 'paused', slider: 0 })) !== null,
+      'zero counters with a stale sorted merge drawing on rewind must fail',
+    );
+    assert.ok(
+      dualSyncDifference('insertion', INS_VALS, deepFreeze([sort([], 'ins'), sort([], 'merge')]), deepFreeze(zeroIns), deepFreeze({ status: 'paused', slider: 0 })) !== null,
+      'empty sorting snapshots on rewind must fail',
+    );
 
     const zeroUpset = [r('Margin', 0), r('BST nodes passed', 0), r('AVL nodes passed', 0)];
-    assert.equal(dualSyncDifference('upset', deepFreeze([tree(0), tree(0)]), deepFreeze(zeroUpset), deepFreeze({ status: 'paused', slider: 0 })), null);
-    assert.ok(dualSyncDifference('upset', deepFreeze([tree(0), tree(14)]), deepFreeze(zeroUpset), deepFreeze({ status: 'paused', slider: 0 })) !== null, 'second tree stuck at 14 nodes on rewind must fail');
+    assert.equal(dualSyncDifference('upset', UPSET_VALS, deepFreeze([tree(0), tree(0)]), deepFreeze(zeroUpset), deepFreeze({ status: 'paused', slider: 0 })), null);
+    assert.ok(dualSyncDifference('upset', UPSET_VALS, deepFreeze([tree(0), tree(14)]), deepFreeze(zeroUpset), deepFreeze({ status: 'paused', slider: 0 })) !== null, 'second tree stuck at 14 nodes on rewind must fail');
   });
 
   it('requires both stages to have advanced by slider >= 30', () => {
     const okIns = [r('Out-of-order pairs', 15), r('Insertion comparisons', 8), r('Merge comparisons', 6)];
-    assert.equal(dualSyncDifference('insertion', deepFreeze([sort(), sort()]), deepFreeze(okIns), deepFreeze({ status: 'playing', slider: 40 })), null);
+    assert.equal(dualSyncDifference('insertion', INS_VALS, deepFreeze([sort(INS_VALS), sort(INS_VALS)]), deepFreeze(okIns), deepFreeze({ status: 'playing', slider: 40 })), null);
+    assert.ok(dualSyncDifference('insertion', INS_VALS, deepFreeze([sort(INS_VALS), sort([])]), deepFreeze(okIns), deepFreeze({ status: 'playing', slider: 40 })) !== null, 'empty second sorting stage mid-run must fail');
     const laggingMerge = [r('Out-of-order pairs', 15), r('Insertion comparisons', 10), r('Merge comparisons', 0)];
-    assert.ok(dualSyncDifference('insertion', deepFreeze([sort(), sort()]), deepFreeze(laggingMerge), deepFreeze({ status: 'playing', slider: 40 })) !== null, 'lagging merge stage at 0 must fail');
+    assert.ok(dualSyncDifference('insertion', INS_VALS, deepFreeze([sort(INS_VALS), sort(INS_VALS)]), deepFreeze(laggingMerge), deepFreeze({ status: 'playing', slider: 40 })) !== null, 'lagging merge stage at 0 must fail');
 
     const okUpset = [r('Margin', -1), r('BST nodes passed', 10), r('AVL nodes passed', 9)];
-    assert.equal(dualSyncDifference('upset', deepFreeze([tree(5), tree(4)]), deepFreeze(okUpset), deepFreeze({ status: 'playing', slider: 40 })), null);
+    assert.equal(dualSyncDifference('upset', UPSET_VALS, deepFreeze([tree(5), tree(4)]), deepFreeze(okUpset), deepFreeze({ status: 'playing', slider: 40 })), null);
     const laggingAvl = [r('Margin', -10), r('BST nodes passed', 10), r('AVL nodes passed', 0)];
-    assert.ok(dualSyncDifference('upset', deepFreeze([tree(5), tree(0)]), deepFreeze(laggingAvl), deepFreeze({ status: 'playing', slider: 40 })) !== null, 'lagging AVL stage at 0 nodes must fail');
+    assert.ok(dualSyncDifference('upset', UPSET_VALS, deepFreeze([tree(5), tree(0)]), deepFreeze(laggingAvl), deepFreeze({ status: 'playing', slider: 40 })) !== null, 'lagging AVL stage at 0 nodes must fail');
   });
 
   it('ignores single-stage crumbs', () => {
-    assert.equal(dualSyncDifference('quicksort', deepFreeze([sort()]), deepFreeze([r('Comparisons', 0)]), deepFreeze({ status: 'playing', slider: 50 })), null);
+    assert.equal(dualSyncDifference('quicksort', INS_VALS, deepFreeze([sort(INS_VALS)]), deepFreeze([r('Comparisons', 0)]), deepFreeze({ status: 'playing', slider: 50 })), null);
   });
 });
