@@ -10,7 +10,6 @@ import { loadedList, PAGE_SORTS, sortDrawingOf } from '@/test/sortStage';
 import { freshStages, settleLoad, STAGE } from '@/test/stages';
 import { stubSvgLayout } from '@/test/svgLayout';
 import { openSorting } from '../c/sortingProgram';
-import GraphicalSortList from './GraphicalSorts';
 
 // The sorting page on sorting.c (step 8c, section 24 of
 // docs/structs-compiler.md), through VisualiserController as the page's Run
@@ -85,7 +84,7 @@ describe.each(PAGE_SORTS)('$sort sort', ({ sort, fn }) => {
   });
 
   it('is checked for length as the sort it is', () => {
-    const list = loadedList(GraphicalSortList, DATA);
+    const list = loadedList(DATA);
     const isTooLong = vi.spyOn(openSorting(), 'isTooLong');
     list.validateOperation(sort);
     const checked = [...isTooLong.mock.calls];
@@ -98,7 +97,7 @@ describe.each(PAGE_SORTS)('$sort sort', ({ sort, fn }) => {
 
   it('says nothing about an array it can sort', () => {
     expect(
-      [DATA, [42], []].map((data) => loadedList(GraphicalSortList, data).validateOperation(sort)),
+      [DATA, [42], []].map((data) => loadedList(data).validateOperation(sort)),
       `validateOperation('${sort}') on ${formatArray(DATA)}, [42] and []`
     ).toEqual(['', '', '']);
   });
@@ -106,9 +105,7 @@ describe.each(PAGE_SORTS)('$sort sort', ({ sort, fn }) => {
 
 it('refuses no sort on 30 values, the longest array the page is recorded with', () => {
   const data = Array.from({ length: 30 }, (_, i) => (i * 37) % 100);
-  const messages = PAGE_SORTS.map(({ sort }) =>
-    loadedList(GraphicalSortList, data).validateOperation(sort)
-  );
+  const messages = PAGE_SORTS.map(({ sort }) => loadedList(data).validateOperation(sort));
   expect(messages, `validateOperation of every sort on ${formatArray(data)}`).toEqual(
     PAGE_SORTS.map(() => '')
   );
@@ -119,7 +116,7 @@ describe('an array too long to record', () => {
   const LONG = Array.from({ length: 200 }, (_, i) => 99 - Math.floor(i / 2));
 
   it('is refused by the sorts that are too long, but not by merge sort, and can still be changed', () => {
-    const list = loadedList(GraphicalSortList, LONG);
+    const list = loadedList(LONG);
     expect(
       [
         list.validateOperation('bubble'),

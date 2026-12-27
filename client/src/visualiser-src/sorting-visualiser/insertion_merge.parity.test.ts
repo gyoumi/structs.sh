@@ -68,7 +68,7 @@ const checkSort = (context: string, sort: PageSort, values: number[], wasm: numb
     comparisons,
     `${context}: the page's ${sort} sort reported ${comparisons} comparisons, wasm evaluateCrumb reported ${wasm}`
   ).toBe(wasm);
-  const last = finalCounter(producer.allRunners) ?? 0;
+  const last = finalCounter(producer.allRunners);
   expect(
     last,
     `${context}: the last timeline step's ${sort} counter should be what the page reports at the end, ${comparisons} comparisons, got ${last}`

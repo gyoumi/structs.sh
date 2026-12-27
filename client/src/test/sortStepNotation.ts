@@ -71,25 +71,34 @@ export const firstDifference = (expected: string[], actual: string[]): string =>
   ].join('\n');
 };
 
-/**
- * Everything in a step, for comparing two: what describeDrawn says, the bars'
- * ids in order, the pointers' names and the trace.
- */
-export const describeWholeStep = (step: SettledStep): string => {
-  const { bars, pointers, trace } = step;
-  const comparison = trace?.comparison;
-  return [
-    describeDrawn(formatSortStep(step)),
-    `ids: ${bars.map((bar) => bar.id).join(' ')}`,
-    ...(pointers.length === 0 ? [] : [`names: ${pointers.map(({ name }) => name).join(' ')}`]),
-    ...(trace === null ? [] : [`pivot ${trace.pivot}`]),
-    ...(comparison
-      ? [
-          `${comparison.left} ${comparison.op} ${comparison.right} is ${comparison.result} (${comparison.tone})`,
-        ]
-      : []),
-  ].join(' | ');
+const describeTrace = ({ trace }: SettledStep): string[] => {
+  if (trace === null) return [];
+  const { pivot, comparison } = trace;
+  if (comparison === undefined) return [`pivot ${pivot}`];
+  const { left, op, right, result, tone } = comparison;
+  return [`pivot ${pivot}: ${left} ${op} ${right} ${result} ${tone}`];
 };
+
+/**
+ * A step with everything it says but the bars' ids: `line 6: 1[accent] 2[accent] | swaps 1`,
+ * then its pace and `no pause`, for one that isn't a beat that pauses.
+ */
+export const describeStep = (step: SortStep): string =>
+  [
+    describeDrawn(formatSortStep(step)),
+    ...describeTrace(step),
+    ...Object.entries(step.counts).map(([name, count]) => `${name} ${count}`),
+    ...(step.pace === 'beat' ? [] : [`${step.pace} pace`]),
+    ...(step.pauses ? [] : ['no pause']),
+  ].join(' | ');
+
+/** Whether a step shows the array and nothing else. */
+export const isResting = ({ bars, pointers, trace }: SettledStep): boolean =>
+  pointers.length === 0 &&
+  trace === null &&
+  bars.every(
+    (bar) => bar.row === 'top' && bar.tone === 'plain' && bar.label === 'plain' && !bar.faded
+  );
 
 /**
  * What is wrong with a step's bars for a sort that started on `data`: each

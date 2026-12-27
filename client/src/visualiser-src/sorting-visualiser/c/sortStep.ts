@@ -1,4 +1,4 @@
-import type { ArrayStep, BarTone, DrawnBar } from '../../../Services/compiler/arraySteps';
+import type { BarTone, DrawnBar } from '../../../Services/compiler/arraySteps';
 import type { StepTrace } from '../../common/AnimationProducer';
 
 export type SortBar = DrawnBar & {
@@ -12,23 +12,10 @@ export type SortBar = DrawnBar & {
 
 export type SortPointer = { name: 'i' | 'j'; slot: number; tone: BarTone };
 
-/**
- * How long a step takes and how its colours change: a beat, a beat that eases
- * its colours in, as long as a pointer's move, as long as one of quick sort's
- * comparisons, or no time.
- */
-export type SortPace = 'beat' | 'easedBeat' | 'pointers' | 'comparison' | 'instant';
+/** How long a step takes: a beat, as long as a pointer's move, or as long as one of quick sort's comparisons. */
+export type SortPace = 'beat' | 'pointers' | 'comparison';
 
-/** How a step is played, beside what it draws. */
-type SortPlay = {
-  pace: SortPace;
-  /** Whether stepping stops after the step. If not, the next one follows on by itself. */
-  pauses: boolean;
-  /** What the sort has counted by the end of the step, such as `comparisons`. */
-  counts: Record<string, number>;
-};
-
-export type SortStep = SortPlay & {
+export type SortStep = {
   /** The line of the operation's `code` to highlight, from 1. */
   line: number;
   /** In slot order, top row first. */
@@ -37,19 +24,21 @@ export type SortStep = SortPlay & {
   pointers: SortPointer[];
   /** Quick sort's pivot while it partitions, and the comparison this step makes. */
   trace: StepTrace | null;
+  pace: SortPace;
+  /** Whether stepping stops after the step. If not, the next one follows on by itself. */
+  pauses: boolean;
+  /** What the sort has counted by the end of the step, such as `comparisons`. */
+  counts: Record<string, number>;
 };
 
-/** A step that only draws bars in the top row. It pauses after a beat unless `play` says otherwise. */
-export const barsOnly = ({ line, bars }: ArrayStep, play: Partial<SortPlay> = {}): SortStep => ({
-  line,
-  bars: bars.map((bar) => ({ ...bar, row: 'top', label: bar.tone, faded: false })),
-  pointers: [],
-  trace: null,
-  pace: 'beat',
-  pauses: true,
-  counts: {},
-  ...play,
-});
+/** Whether the step shows the array and nothing else: every bar plain, in the top row and not faded. */
+export const isAtRest = ({ bars, pointers, trace }: SortStep): boolean =>
+  pointers.length === 0 &&
+  trace === null &&
+  bars.every(
+    ({ row, tone, label, faded }) =>
+      row === 'top' && tone === 'plain' && label === 'plain' && !faded
+  );
 
 const isSameBar = (a: SortBar, b: SortBar): boolean =>
   a.id === b.id &&

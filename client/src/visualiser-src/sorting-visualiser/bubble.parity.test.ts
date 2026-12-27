@@ -69,13 +69,13 @@ const readCounter = (key: keyof Counts) => (runner: { counters?: unknown }) =>
 const checkParity = async (context: string, values: number[]) => {
   const wasm = await wasmCounts(values);
   const { producer, controller } = sortOnPage('bubble', values);
-  // Empty when nothing plays, as on an empty array.
-  const ts = { passes: 0, swaps: 0, ...controller.countersAt(controller.duration) };
+  const { passes = NaN, swaps = NaN } = controller.countersAt(controller.duration);
+  const ts = { passes, swaps };
   expect(
     ts,
     `${context} on ${formatArray(values)}: the page's bubble sort reported passes ${ts.passes} / swaps ${ts.swaps}, wasm evaluateCrumb reported passes ${wasm.passes} / swaps ${wasm.swaps}`
   ).toEqual(wasm);
-  const last = finalCounters(producer.allRunners) ?? { passes: 0, swaps: 0 };
+  const last = finalCounters(producer.allRunners);
   expect(
     last,
     `${context} on ${formatArray(values)}: the last timeline step's counters should be what the page reports at the end, { passes: ${ts.passes}, swaps: ${ts.swaps} }, got ${JSON.stringify(last)}`

@@ -13,10 +13,8 @@ const MERGE_ROW_GAP = 42;
 /** How long each pace's steps last whatever moves in them, and how long a bar takes to change colour. */
 const PACES: Record<SortPace, { lasts: number; colours: number }> = {
   beat: { lasts: 400, colours: 1 },
-  easedBeat: { lasts: 400, colours: 10 },
   pointers: { lasts: 300, colours: 1 },
   comparison: { lasts: 150, colours: 150 },
-  instant: { lasts: 1, colours: 1 },
 };
 
 const colourOf = (tone: BarTone): string => {

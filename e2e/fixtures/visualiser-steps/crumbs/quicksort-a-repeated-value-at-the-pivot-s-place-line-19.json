@@ -1,8 +1,8 @@
 {
  "about": {
   "page": "/crumbs, serving the case's crumb at /api/crumbs",
-  "client": "The production build of client/ as it is at fe3eb05f (last changed in 83131ab6 (\"feat(release): hide CRUMBS until the game server is deployed (#172)\")), served by vite preview.",
-  "recorded": "2026-12-20",
+  "client": "The production build of client/ as it is at b8b6417f (last changed in b8b6417f (\"refactor(visualisers): drop the sorting page's extra special cases (8d)\")), served by vite preview.",
+  "recorded": "2026-12-27",
   "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) served the crumb on /crumbs in a fresh light-theme browser (building Index drift's operations first), set Speed 5x, pressed Run and waited for it to end by itself (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), and read after each step the Step N of M readout, each stage's drawing in its visualiser's notation, every readout of the template, the count beside each stage of a two-stage crumb, and quicksort's Step card. It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
  },
  "case": {
@@ -23,7 +23,7 @@
  },
  "played": {
   "ended": {
-   "readout": "Step 32 of 32",
+   "readout": "Step 29 of 29",
    "stages": {
     "stage": {
      "top": "1 3 3 3",
@@ -41,7 +41,7 @@
   },
   "steps": [
    {
-    "readout": "Step 1 of 32",
+    "readout": "Step 1 of 29",
     "stages": {
      "stage": {
       "top": "3 1 3 3",
@@ -58,7 +58,7 @@
     }
    },
    {
-    "readout": "Step 2 of 32",
+    "readout": "Step 2 of 29",
     "stages": {
      "stage": {
       "top": "3[compare] 1 3 3",
@@ -75,7 +75,7 @@
     }
    },
    {
-    "readout": "Step 3 of 32",
+    "readout": "Step 3 of 29",
     "stages": {
      "stage": {
       "top": "3[compare] 1 3 3",
@@ -92,7 +92,7 @@
     }
    },
    {
-    "readout": "Step 4 of 32",
+    "readout": "Step 4 of 29",
     "stages": {
      "stage": {
       "top": "3[compare] 1[pointer] 3 3",
@@ -109,7 +109,7 @@
     }
    },
    {
-    "readout": "Step 5 of 32",
+    "readout": "Step 5 of 29",
     "stages": {
      "stage": {
       "top": "3[compare] 1[pointer] 3 3",
@@ -126,7 +126,7 @@
     }
    },
    {
-    "readout": "Step 6 of 32",
+    "readout": "Step 6 of 29",
     "stages": {
      "stage": {
       "top": "3[compare] 1[pointer] 3[pointer] 3",
@@ -143,7 +143,7 @@
     }
    },
    {
-    "readout": "Step 7 of 32",
+    "readout": "Step 7 of 29",
     "stages": {
      "stage": {
       "top": "3[compare] 1[pointer] 3[pointer] 3",
@@ -160,7 +160,7 @@
     }
    },
    {
-    "readout": "Step 8 of 32",
+    "readout": "Step 8 of 29",
     "stages": {
      "stage": {
       "top": "3[compare] 1[pointer] 3[pointer] 3[pointer]",
@@ -177,7 +177,7 @@
     }
    },
    {
-    "readout": "Step 9 of 32",
+    "readout": "Step 9 of 29",
     "stages": {
      "stage": {
       "top": "3[compare] 1[pointer] 3[pointer] 3[danger]",
@@ -194,7 +194,7 @@
     }
    },
    {
-    "readout": "Step 10 of 32",
+    "readout": "Step 10 of 29",
     "stages": {
      "stage": {
       "top": "3[compare] 1[pointer] 3[pointer] 3[pointer]",
@@ -211,7 +211,7 @@
     }
    },
    {
-    "readout": "Step 11 of 32",
+    "readout": "Step 11 of 29",
     "stages": {
      "stage": {
       "top": "3[compare] 1[pointer] 3[pointer] 3[compare]",
@@ -228,7 +228,7 @@
     }
    },
    {
-    "readout": "Step 12 of 32",
+    "readout": "Step 12 of 29",
     "stages": {
      "stage": {
       "top": "3[compare] 1[pointer] 3[pointer] 3[compare]",
@@ -245,7 +245,7 @@
     }
    },
    {
-    "readout": "Step 13 of 32",
+    "readout": "Step 13 of 29",
     "stages": {
      "stage": {
       "top": "3[pointer] 1[pointer] 3[compare] 3[compare]",
@@ -262,7 +262,7 @@
     }
    },
    {
-    "readout": "Step 14 of 32",
+    "readout": "Step 14 of 29",
     "stages": {
      "stage": {
       "top": "3 1 3 3",
@@ -279,7 +279,7 @@
     }
    },
    {
-    "readout": "Step 15 of 32",
+    "readout": "Step 15 of 29",
     "stages": {
      "stage": {
       "top": "3 1 3[grey] 3[grey]",
@@ -296,7 +296,7 @@
     }
    },
    {
-    "readout": "Step 16 of 32",
+    "readout": "Step 16 of 29",
     "stages": {
      "stage": {
       "top": "3 1 3[grey] 3[grey]",
@@ -313,7 +313,7 @@
     }
    },
    {
-    "readout": "Step 17 of 32",
+    "readout": "Step 17 of 29",
     "stages": {
      "stage": {
       "top": "3[compare] 1 3[grey] 3[grey]",
@@ -330,7 +330,7 @@
     }
    },
    {
-    "readout": "Step 18 of 32",
+    "readout": "Step 18 of 29",
     "stages": {
      "stage": {
       "top": "3[compare] 1 3[grey] 3[grey]",
@@ -347,7 +347,7 @@
     }
    },
    {
-    "readout": "Step 19 of 32",
+    "readout": "Step 19 of 29",
     "stages": {
      "stage": {
       "top": "3[compare] 1[pointer] 3[grey] 3[grey]",
@@ -364,7 +364,7 @@
     }
    },
    {
-    "readout": "Step 20 of 32",
+    "readout": "Step 20 of 29",
     "stages": {
      "stage": {
       "top": "3[compare] 1[danger] 3[grey] 3[grey]",
@@ -381,7 +381,7 @@
     }
    },
    {
-    "readout": "Step 21 of 32",
+    "readout": "Step 21 of 29",
     "stages": {
      "stage": {
       "top": "3[compare] 1[pointer] 3[grey] 3[grey]",
@@ -398,7 +398,7 @@
     }
    },
    {
-    "readout": "Step 22 of 32",
+    "readout": "Step 22 of 29",
     "stages": {
      "stage": {
       "top": "3[compare] 1[compare] 3[grey] 3[grey]",
@@ -415,7 +415,7 @@
     }
    },
    {
-    "readout": "Step 23 of 32",
+    "readout": "Step 23 of 29",
     "stages": {
      "stage": {
       "top": "3[compare] 1[compare] 3[grey] 3[grey]",
@@ -432,7 +432,7 @@
     }
    },
    {
-    "readout": "Step 24 of 32",
+    "readout": "Step 24 of 29",
     "stages": {
      "stage": {
       "top": "1[compare] 3[compare] 3[grey] 3[grey]",
@@ -449,7 +449,7 @@
     }
    },
    {
-    "readout": "Step 25 of 32",
+    "readout": "Step 25 of 29",
     "stages": {
      "stage": {
       "top": "1 3 3[grey] 3[grey]",
@@ -466,7 +466,7 @@
     }
    },
    {
-    "readout": "Step 26 of 32",
+    "readout": "Step 26 of 29",
     "stages": {
      "stage": {
       "top": "1 3[grey] 3[grey] 3[grey]",
@@ -483,24 +483,7 @@
     }
    },
    {
-    "readout": "Step 27 of 32",
-    "stages": {
-     "stage": {
-      "top": "1 3[grey] 3[grey] 3[grey]",
-      "below": "",
-      "pointers": "compare@0 compare@0"
-     }
-    },
-    "readouts": {
-     "Comparisons": "8"
-    },
-    "card": {
-     "pivot": "–",
-     "comparison": "–"
-    }
-   },
-   {
-    "readout": "Step 28 of 32",
+    "readout": "Step 27 of 29",
     "stages": {
      "stage": {
       "top": "1[accent label plain grey] 3[accent label plain grey] 3[grey] 3[grey]",
@@ -517,24 +500,7 @@
     }
    },
    {
-    "readout": "Step 29 of 32",
-    "stages": {
-     "stage": {
-      "top": "1[accent label plain grey] 3[accent label plain grey] 3[grey] 3[grey]",
-      "below": "",
-      "pointers": "compare@2 compare@1"
-     }
-    },
-    "readouts": {
-     "Comparisons": "8"
-    },
-    "card": {
-     "pivot": "–",
-     "comparison": "–"
-    }
-   },
-   {
-    "readout": "Step 30 of 32",
+    "readout": "Step 28 of 29",
     "stages": {
      "stage": {
       "top": "1[accent label plain grey] 3[accent label plain grey] 3[accent label plain grey] 3",
@@ -551,24 +517,7 @@
     }
    },
    {
-    "readout": "Step 31 of 32",
-    "stages": {
-     "stage": {
-      "top": "1[accent label plain grey] 3[accent label plain grey] 3[accent label plain grey] 3",
-      "below": "",
-      "pointers": "compare@3 compare@3"
-     }
-    },
-    "readouts": {
-     "Comparisons": "8"
-    },
-    "card": {
-     "pivot": "–",
-     "comparison": "–"
-    }
-   },
-   {
-    "readout": "Step 32 of 32",
+    "readout": "Step 29 of 29",
     "stages": {
      "stage": {
       "top": "1 3 3 3",

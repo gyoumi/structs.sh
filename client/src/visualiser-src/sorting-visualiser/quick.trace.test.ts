@@ -119,7 +119,7 @@ describe('quicksort step trace metadata', () => {
   it('clears comparison on non-comparison steps, clears pivot after partition, and restores on rewind', () => {
     // [3, 1, 4, 2] has:
     // - partition(0, 3) with pivot 3, comparison (1 <= 3), pointer move, comparison (4 <= 3 false),
-    //   comparison (3 < 2 false), swap(2, 3), ..., then unhighlight + clear pivot before base case.
+    //   comparison (3 < 2 false), swap(2, 3), ..., then unhighlight + clear pivot before line 6.
     const { controller } = runController([3, 1, 4, 2]);
     const timeline = controller.stepTimes.map((time) => ({
       time,
@@ -145,14 +145,14 @@ describe('quicksort step trace metadata', () => {
       'expected a subsequent non-comparison step (movePointer/swap) in the same partition to keep pivot but clear comparison'
     ).toBeDefined();
 
-    // Between partitions (base case / greyOut before next partition), trace clears to null.
+    // Between partitions (lines 6 and 7, and 5 before the next one's pivot), trace clears to null.
     const betweenPartitions = timeline.find(
       (entry) =>
         entry.time > afterComp!.time && entry.time < controller.duration && entry.trace === null
     );
     expect(
       betweenPartitions,
-      'expected trace to clear to null after partition finishes (no stale pivot during base case)'
+      'expected trace to clear to null after partition finishes (no stale pivot on lines 6, 7 and 5)'
     ).toBeDefined();
 
     // Rewinding back to the earlier comparison timestamp restores the exact comparison.

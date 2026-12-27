@@ -1,9 +1,9 @@
 {
  "about": {
   "page": "/visualiser/sorting-algorithms/420793186400553188127603499925610970368415572895046740218052",
-  "client": "The production build of client/ as it is at fe3eb05f (last changed in 83131ab6 (\"feat(release): hide CRUMBS until the game server is deployed (#172)\")), served by vite preview.",
-  "recorded": "2026-12-20",
-  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader's notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
+  "client": "The production build of client/ as it is at b8b6417f (last changed in b8b6417f (\"refactor(visualisers): drop the sorting page's extra special cases (8d)\")), served by vite preview.",
+  "recorded": "2026-12-27",
+  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader's notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView, graph-view.ts describeGraph). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
  },
  "case": {
   "topic": "sorting-algorithms",
@@ -52,7 +52,7 @@
  },
  "played": {
   "ended": {
-   "readout": "Step 495 of 495",
+   "readout": "Step 467 of 467",
    "line": 4,
    "narration": "Quick sort",
    "drawing": {
@@ -63,7 +63,7 @@
   },
   "steps": [
    {
-    "readout": "Step 1 of 495",
+    "readout": "Step 1 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -73,7 +73,7 @@
     }
    },
    {
-    "readout": "Step 2 of 495",
+    "readout": "Step 2 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -83,7 +83,7 @@
     }
    },
    {
-    "readout": "Step 3 of 495",
+    "readout": "Step 3 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -93,7 +93,7 @@
     }
    },
    {
-    "readout": "Step 4 of 495",
+    "readout": "Step 4 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -103,7 +103,7 @@
     }
    },
    {
-    "readout": "Step 5 of 495",
+    "readout": "Step 5 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -113,7 +113,7 @@
     }
    },
    {
-    "readout": "Step 6 of 495",
+    "readout": "Step 6 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -123,7 +123,7 @@
     }
    },
    {
-    "readout": "Step 7 of 495",
+    "readout": "Step 7 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -133,7 +133,7 @@
     }
    },
    {
-    "readout": "Step 8 of 495",
+    "readout": "Step 8 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -143,7 +143,7 @@
     }
    },
    {
-    "readout": "Step 9 of 495",
+    "readout": "Step 9 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -153,7 +153,7 @@
     }
    },
    {
-    "readout": "Step 10 of 495",
+    "readout": "Step 10 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -163,7 +163,7 @@
     }
    },
    {
-    "readout": "Step 11 of 495",
+    "readout": "Step 11 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -173,7 +173,7 @@
     }
    },
    {
-    "readout": "Step 12 of 495",
+    "readout": "Step 12 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -183,7 +183,7 @@
     }
    },
    {
-    "readout": "Step 13 of 495",
+    "readout": "Step 13 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -193,7 +193,7 @@
     }
    },
    {
-    "readout": "Step 14 of 495",
+    "readout": "Step 14 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -203,7 +203,7 @@
     }
    },
    {
-    "readout": "Step 15 of 495",
+    "readout": "Step 15 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -213,7 +213,7 @@
     }
    },
    {
-    "readout": "Step 16 of 495",
+    "readout": "Step 16 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -223,7 +223,7 @@
     }
    },
    {
-    "readout": "Step 17 of 495",
+    "readout": "Step 17 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -233,7 +233,7 @@
     }
    },
    {
-    "readout": "Step 18 of 495",
+    "readout": "Step 18 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -243,7 +243,7 @@
     }
    },
    {
-    "readout": "Step 19 of 495",
+    "readout": "Step 19 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -253,7 +253,7 @@
     }
    },
    {
-    "readout": "Step 20 of 495",
+    "readout": "Step 20 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -263,7 +263,7 @@
     }
    },
    {
-    "readout": "Step 21 of 495",
+    "readout": "Step 21 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -273,7 +273,7 @@
     }
    },
    {
-    "readout": "Step 22 of 495",
+    "readout": "Step 22 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -283,7 +283,7 @@
     }
    },
    {
-    "readout": "Step 23 of 495",
+    "readout": "Step 23 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -293,7 +293,7 @@
     }
    },
    {
-    "readout": "Step 24 of 495",
+    "readout": "Step 24 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -303,7 +303,7 @@
     }
    },
    {
-    "readout": "Step 25 of 495",
+    "readout": "Step 25 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -313,7 +313,7 @@
     }
    },
    {
-    "readout": "Step 26 of 495",
+    "readout": "Step 26 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -323,7 +323,7 @@
     }
    },
    {
-    "readout": "Step 27 of 495",
+    "readout": "Step 27 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -333,7 +333,7 @@
     }
    },
    {
-    "readout": "Step 28 of 495",
+    "readout": "Step 28 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -343,7 +343,7 @@
     }
    },
    {
-    "readout": "Step 29 of 495",
+    "readout": "Step 29 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -353,7 +353,7 @@
     }
    },
    {
-    "readout": "Step 30 of 495",
+    "readout": "Step 30 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -363,7 +363,7 @@
     }
    },
    {
-    "readout": "Step 31 of 495",
+    "readout": "Step 31 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -373,7 +373,7 @@
     }
    },
    {
-    "readout": "Step 32 of 495",
+    "readout": "Step 32 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -383,7 +383,7 @@
     }
    },
    {
-    "readout": "Step 33 of 495",
+    "readout": "Step 33 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -393,7 +393,7 @@
     }
    },
    {
-    "readout": "Step 34 of 495",
+    "readout": "Step 34 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -403,7 +403,7 @@
     }
    },
    {
-    "readout": "Step 35 of 495",
+    "readout": "Step 35 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -413,7 +413,7 @@
     }
    },
    {
-    "readout": "Step 36 of 495",
+    "readout": "Step 36 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -423,7 +423,7 @@
     }
    },
    {
-    "readout": "Step 37 of 495",
+    "readout": "Step 37 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -433,7 +433,7 @@
     }
    },
    {
-    "readout": "Step 38 of 495",
+    "readout": "Step 38 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -443,7 +443,7 @@
     }
    },
    {
-    "readout": "Step 39 of 495",
+    "readout": "Step 39 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -453,7 +453,7 @@
     }
    },
    {
-    "readout": "Step 40 of 495",
+    "readout": "Step 40 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -463,7 +463,7 @@
     }
    },
    {
-    "readout": "Step 41 of 495",
+    "readout": "Step 41 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -473,7 +473,7 @@
     }
    },
    {
-    "readout": "Step 42 of 495",
+    "readout": "Step 42 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -483,7 +483,7 @@
     }
    },
    {
-    "readout": "Step 43 of 495",
+    "readout": "Step 43 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -493,7 +493,7 @@
     }
    },
    {
-    "readout": "Step 44 of 495",
+    "readout": "Step 44 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -503,7 +503,7 @@
     }
    },
    {
-    "readout": "Step 45 of 495",
+    "readout": "Step 45 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -513,7 +513,7 @@
     }
    },
    {
-    "readout": "Step 46 of 495",
+    "readout": "Step 46 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -523,7 +523,7 @@
     }
    },
    {
-    "readout": "Step 47 of 495",
+    "readout": "Step 47 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -533,7 +533,7 @@
     }
    },
    {
-    "readout": "Step 48 of 495",
+    "readout": "Step 48 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -543,7 +543,7 @@
     }
    },
    {
-    "readout": "Step 49 of 495",
+    "readout": "Step 49 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -553,7 +553,7 @@
     }
    },
    {
-    "readout": "Step 50 of 495",
+    "readout": "Step 50 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -563,7 +563,7 @@
     }
    },
    {
-    "readout": "Step 51 of 495",
+    "readout": "Step 51 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -573,7 +573,7 @@
     }
    },
    {
-    "readout": "Step 52 of 495",
+    "readout": "Step 52 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -583,7 +583,7 @@
     }
    },
    {
-    "readout": "Step 53 of 495",
+    "readout": "Step 53 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -593,7 +593,7 @@
     }
    },
    {
-    "readout": "Step 54 of 495",
+    "readout": "Step 54 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -603,7 +603,7 @@
     }
    },
    {
-    "readout": "Step 55 of 495",
+    "readout": "Step 55 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -613,7 +613,7 @@
     }
    },
    {
-    "readout": "Step 56 of 495",
+    "readout": "Step 56 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -623,7 +623,7 @@
     }
    },
    {
-    "readout": "Step 57 of 495",
+    "readout": "Step 57 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -633,7 +633,7 @@
     }
    },
    {
-    "readout": "Step 58 of 495",
+    "readout": "Step 58 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -643,7 +643,7 @@
     }
    },
    {
-    "readout": "Step 59 of 495",
+    "readout": "Step 59 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -653,7 +653,7 @@
     }
    },
    {
-    "readout": "Step 60 of 495",
+    "readout": "Step 60 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -663,7 +663,7 @@
     }
    },
    {
-    "readout": "Step 61 of 495",
+    "readout": "Step 61 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -673,7 +673,7 @@
     }
    },
    {
-    "readout": "Step 62 of 495",
+    "readout": "Step 62 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -683,7 +683,7 @@
     }
    },
    {
-    "readout": "Step 63 of 495",
+    "readout": "Step 63 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -693,7 +693,7 @@
     }
    },
    {
-    "readout": "Step 64 of 495",
+    "readout": "Step 64 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -703,7 +703,7 @@
     }
    },
    {
-    "readout": "Step 65 of 495",
+    "readout": "Step 65 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -713,7 +713,7 @@
     }
    },
    {
-    "readout": "Step 66 of 495",
+    "readout": "Step 66 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -723,7 +723,7 @@
     }
    },
    {
-    "readout": "Step 67 of 495",
+    "readout": "Step 67 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -733,7 +733,7 @@
     }
    },
    {
-    "readout": "Step 68 of 495",
+    "readout": "Step 68 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -743,7 +743,7 @@
     }
    },
    {
-    "readout": "Step 69 of 495",
+    "readout": "Step 69 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -753,7 +753,7 @@
     }
    },
    {
-    "readout": "Step 70 of 495",
+    "readout": "Step 70 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -763,7 +763,7 @@
     }
    },
    {
-    "readout": "Step 71 of 495",
+    "readout": "Step 71 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -773,7 +773,7 @@
     }
    },
    {
-    "readout": "Step 72 of 495",
+    "readout": "Step 72 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -783,7 +783,7 @@
     }
    },
    {
-    "readout": "Step 73 of 495",
+    "readout": "Step 73 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -793,7 +793,7 @@
     }
    },
    {
-    "readout": "Step 74 of 495",
+    "readout": "Step 74 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -803,7 +803,7 @@
     }
    },
    {
-    "readout": "Step 75 of 495",
+    "readout": "Step 75 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -813,7 +813,7 @@
     }
    },
    {
-    "readout": "Step 76 of 495",
+    "readout": "Step 76 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -823,7 +823,7 @@
     }
    },
    {
-    "readout": "Step 77 of 495",
+    "readout": "Step 77 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -833,7 +833,7 @@
     }
    },
    {
-    "readout": "Step 78 of 495",
+    "readout": "Step 78 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -843,7 +843,7 @@
     }
    },
    {
-    "readout": "Step 79 of 495",
+    "readout": "Step 79 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -853,7 +853,7 @@
     }
    },
    {
-    "readout": "Step 80 of 495",
+    "readout": "Step 80 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -863,7 +863,7 @@
     }
    },
    {
-    "readout": "Step 81 of 495",
+    "readout": "Step 81 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -873,7 +873,7 @@
     }
    },
    {
-    "readout": "Step 82 of 495",
+    "readout": "Step 82 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -883,7 +883,7 @@
     }
    },
    {
-    "readout": "Step 83 of 495",
+    "readout": "Step 83 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -893,7 +893,7 @@
     }
    },
    {
-    "readout": "Step 84 of 495",
+    "readout": "Step 84 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -903,7 +903,7 @@
     }
    },
    {
-    "readout": "Step 85 of 495",
+    "readout": "Step 85 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -913,7 +913,7 @@
     }
    },
    {
-    "readout": "Step 86 of 495",
+    "readout": "Step 86 of 467",
     "line": 20,
     "narration": "Quick sort",
     "drawing": {
@@ -923,7 +923,7 @@
     }
    },
    {
-    "readout": "Step 87 of 495",
+    "readout": "Step 87 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -933,7 +933,7 @@
     }
    },
    {
-    "readout": "Step 88 of 495",
+    "readout": "Step 88 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -943,7 +943,7 @@
     }
    },
    {
-    "readout": "Step 89 of 495",
+    "readout": "Step 89 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -953,7 +953,7 @@
     }
    },
    {
-    "readout": "Step 90 of 495",
+    "readout": "Step 90 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -963,7 +963,7 @@
     }
    },
    {
-    "readout": "Step 91 of 495",
+    "readout": "Step 91 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -973,7 +973,7 @@
     }
    },
    {
-    "readout": "Step 92 of 495",
+    "readout": "Step 92 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -983,7 +983,7 @@
     }
    },
    {
-    "readout": "Step 93 of 495",
+    "readout": "Step 93 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -993,7 +993,7 @@
     }
    },
    {
-    "readout": "Step 94 of 495",
+    "readout": "Step 94 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1003,7 +1003,7 @@
     }
    },
    {
-    "readout": "Step 95 of 495",
+    "readout": "Step 95 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1013,7 +1013,7 @@
     }
    },
    {
-    "readout": "Step 96 of 495",
+    "readout": "Step 96 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1023,7 +1023,7 @@
     }
    },
    {
-    "readout": "Step 97 of 495",
+    "readout": "Step 97 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1033,7 +1033,7 @@
     }
    },
    {
-    "readout": "Step 98 of 495",
+    "readout": "Step 98 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1043,7 +1043,7 @@
     }
    },
    {
-    "readout": "Step 99 of 495",
+    "readout": "Step 99 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1053,7 +1053,7 @@
     }
    },
    {
-    "readout": "Step 100 of 495",
+    "readout": "Step 100 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -1063,7 +1063,7 @@
     }
    },
    {
-    "readout": "Step 101 of 495",
+    "readout": "Step 101 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1073,7 +1073,7 @@
     }
    },
    {
-    "readout": "Step 102 of 495",
+    "readout": "Step 102 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1083,7 +1083,7 @@
     }
    },
    {
-    "readout": "Step 103 of 495",
+    "readout": "Step 103 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1093,7 +1093,7 @@
     }
    },
    {
-    "readout": "Step 104 of 495",
+    "readout": "Step 104 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1103,7 +1103,7 @@
     }
    },
    {
-    "readout": "Step 105 of 495",
+    "readout": "Step 105 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1113,7 +1113,7 @@
     }
    },
    {
-    "readout": "Step 106 of 495",
+    "readout": "Step 106 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1123,7 +1123,7 @@
     }
    },
    {
-    "readout": "Step 107 of 495",
+    "readout": "Step 107 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1133,7 +1133,7 @@
     }
    },
    {
-    "readout": "Step 108 of 495",
+    "readout": "Step 108 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1143,7 +1143,7 @@
     }
    },
    {
-    "readout": "Step 109 of 495",
+    "readout": "Step 109 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1153,7 +1153,7 @@
     }
    },
    {
-    "readout": "Step 110 of 495",
+    "readout": "Step 110 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1163,7 +1163,7 @@
     }
    },
    {
-    "readout": "Step 111 of 495",
+    "readout": "Step 111 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1173,7 +1173,7 @@
     }
    },
    {
-    "readout": "Step 112 of 495",
+    "readout": "Step 112 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1183,7 +1183,7 @@
     }
    },
    {
-    "readout": "Step 113 of 495",
+    "readout": "Step 113 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -1193,7 +1193,7 @@
     }
    },
    {
-    "readout": "Step 114 of 495",
+    "readout": "Step 114 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1203,7 +1203,7 @@
     }
    },
    {
-    "readout": "Step 115 of 495",
+    "readout": "Step 115 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1213,7 +1213,7 @@
     }
    },
    {
-    "readout": "Step 116 of 495",
+    "readout": "Step 116 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1223,7 +1223,7 @@
     }
    },
    {
-    "readout": "Step 117 of 495",
+    "readout": "Step 117 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1233,7 +1233,7 @@
     }
    },
    {
-    "readout": "Step 118 of 495",
+    "readout": "Step 118 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1243,7 +1243,7 @@
     }
    },
    {
-    "readout": "Step 119 of 495",
+    "readout": "Step 119 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1253,7 +1253,7 @@
     }
    },
    {
-    "readout": "Step 120 of 495",
+    "readout": "Step 120 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -1263,7 +1263,7 @@
     }
    },
    {
-    "readout": "Step 121 of 495",
+    "readout": "Step 121 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1273,7 +1273,7 @@
     }
    },
    {
-    "readout": "Step 122 of 495",
+    "readout": "Step 122 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1283,7 +1283,7 @@
     }
    },
    {
-    "readout": "Step 123 of 495",
+    "readout": "Step 123 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1293,7 +1293,7 @@
     }
    },
    {
-    "readout": "Step 124 of 495",
+    "readout": "Step 124 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1303,7 +1303,7 @@
     }
    },
    {
-    "readout": "Step 125 of 495",
+    "readout": "Step 125 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1313,7 +1313,7 @@
     }
    },
    {
-    "readout": "Step 126 of 495",
+    "readout": "Step 126 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1323,7 +1323,7 @@
     }
    },
    {
-    "readout": "Step 127 of 495",
+    "readout": "Step 127 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -1333,7 +1333,7 @@
     }
    },
    {
-    "readout": "Step 128 of 495",
+    "readout": "Step 128 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -1343,7 +1343,7 @@
     }
    },
    {
-    "readout": "Step 129 of 495",
+    "readout": "Step 129 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -1353,7 +1353,7 @@
     }
    },
    {
-    "readout": "Step 130 of 495",
+    "readout": "Step 130 of 467",
     "line": 20,
     "narration": "Quick sort",
     "drawing": {
@@ -1363,7 +1363,7 @@
     }
    },
    {
-    "readout": "Step 131 of 495",
+    "readout": "Step 131 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -1373,7 +1373,7 @@
     }
    },
    {
-    "readout": "Step 132 of 495",
+    "readout": "Step 132 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -1383,7 +1383,7 @@
     }
    },
    {
-    "readout": "Step 133 of 495",
+    "readout": "Step 133 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -1393,7 +1393,7 @@
     }
    },
    {
-    "readout": "Step 134 of 495",
+    "readout": "Step 134 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -1403,7 +1403,7 @@
     }
    },
    {
-    "readout": "Step 135 of 495",
+    "readout": "Step 135 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -1413,7 +1413,7 @@
     }
    },
    {
-    "readout": "Step 136 of 495",
+    "readout": "Step 136 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1423,7 +1423,7 @@
     }
    },
    {
-    "readout": "Step 137 of 495",
+    "readout": "Step 137 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1433,7 +1433,7 @@
     }
    },
    {
-    "readout": "Step 138 of 495",
+    "readout": "Step 138 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1443,7 +1443,7 @@
     }
    },
    {
-    "readout": "Step 139 of 495",
+    "readout": "Step 139 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1453,7 +1453,7 @@
     }
    },
    {
-    "readout": "Step 140 of 495",
+    "readout": "Step 140 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1463,7 +1463,7 @@
     }
    },
    {
-    "readout": "Step 141 of 495",
+    "readout": "Step 141 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1473,7 +1473,7 @@
     }
    },
    {
-    "readout": "Step 142 of 495",
+    "readout": "Step 142 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -1483,7 +1483,7 @@
     }
    },
    {
-    "readout": "Step 143 of 495",
+    "readout": "Step 143 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1493,7 +1493,7 @@
     }
    },
    {
-    "readout": "Step 144 of 495",
+    "readout": "Step 144 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1503,7 +1503,7 @@
     }
    },
    {
-    "readout": "Step 145 of 495",
+    "readout": "Step 145 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1513,7 +1513,7 @@
     }
    },
    {
-    "readout": "Step 146 of 495",
+    "readout": "Step 146 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1523,7 +1523,7 @@
     }
    },
    {
-    "readout": "Step 147 of 495",
+    "readout": "Step 147 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1533,7 +1533,7 @@
     }
    },
    {
-    "readout": "Step 148 of 495",
+    "readout": "Step 148 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1543,7 +1543,7 @@
     }
    },
    {
-    "readout": "Step 149 of 495",
+    "readout": "Step 149 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -1553,7 +1553,7 @@
     }
    },
    {
-    "readout": "Step 150 of 495",
+    "readout": "Step 150 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1563,7 +1563,7 @@
     }
    },
    {
-    "readout": "Step 151 of 495",
+    "readout": "Step 151 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1573,7 +1573,7 @@
     }
    },
    {
-    "readout": "Step 152 of 495",
+    "readout": "Step 152 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1583,7 +1583,7 @@
     }
    },
    {
-    "readout": "Step 153 of 495",
+    "readout": "Step 153 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1593,7 +1593,7 @@
     }
    },
    {
-    "readout": "Step 154 of 495",
+    "readout": "Step 154 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1603,7 +1603,7 @@
     }
    },
    {
-    "readout": "Step 155 of 495",
+    "readout": "Step 155 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1613,7 +1613,7 @@
     }
    },
    {
-    "readout": "Step 156 of 495",
+    "readout": "Step 156 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1623,7 +1623,7 @@
     }
    },
    {
-    "readout": "Step 157 of 495",
+    "readout": "Step 157 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1633,7 +1633,7 @@
     }
    },
    {
-    "readout": "Step 158 of 495",
+    "readout": "Step 158 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -1643,7 +1643,7 @@
     }
    },
    {
-    "readout": "Step 159 of 495",
+    "readout": "Step 159 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -1653,7 +1653,7 @@
     }
    },
    {
-    "readout": "Step 160 of 495",
+    "readout": "Step 160 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -1663,7 +1663,7 @@
     }
    },
    {
-    "readout": "Step 161 of 495",
+    "readout": "Step 161 of 467",
     "line": 20,
     "narration": "Quick sort",
     "drawing": {
@@ -1673,7 +1673,7 @@
     }
    },
    {
-    "readout": "Step 162 of 495",
+    "readout": "Step 162 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -1683,7 +1683,7 @@
     }
    },
    {
-    "readout": "Step 163 of 495",
+    "readout": "Step 163 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -1693,7 +1693,7 @@
     }
    },
    {
-    "readout": "Step 164 of 495",
+    "readout": "Step 164 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -1703,7 +1703,7 @@
     }
    },
    {
-    "readout": "Step 165 of 495",
+    "readout": "Step 165 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -1713,7 +1713,7 @@
     }
    },
    {
-    "readout": "Step 166 of 495",
+    "readout": "Step 166 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -1723,7 +1723,7 @@
     }
    },
    {
-    "readout": "Step 167 of 495",
+    "readout": "Step 167 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1733,7 +1733,7 @@
     }
    },
    {
-    "readout": "Step 168 of 495",
+    "readout": "Step 168 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1743,7 +1743,7 @@
     }
    },
    {
-    "readout": "Step 169 of 495",
+    "readout": "Step 169 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1753,7 +1753,7 @@
     }
    },
    {
-    "readout": "Step 170 of 495",
+    "readout": "Step 170 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1763,7 +1763,7 @@
     }
    },
    {
-    "readout": "Step 171 of 495",
+    "readout": "Step 171 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1773,7 +1773,7 @@
     }
    },
    {
-    "readout": "Step 172 of 495",
+    "readout": "Step 172 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1783,7 +1783,7 @@
     }
    },
    {
-    "readout": "Step 173 of 495",
+    "readout": "Step 173 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1793,7 +1793,7 @@
     }
    },
    {
-    "readout": "Step 174 of 495",
+    "readout": "Step 174 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1803,7 +1803,7 @@
     }
    },
    {
-    "readout": "Step 175 of 495",
+    "readout": "Step 175 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -1813,7 +1813,7 @@
     }
    },
    {
-    "readout": "Step 176 of 495",
+    "readout": "Step 176 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -1823,7 +1823,7 @@
     }
    },
    {
-    "readout": "Step 177 of 495",
+    "readout": "Step 177 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -1833,17 +1833,7 @@
     }
    },
    {
-    "readout": "Step 178 of 495",
-    "line": 20,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[compare] 7[compare] 3[danger] 4[danger] 9[danger] 12[grey] 18[grey] 21[grey] 15[grey] 25[grey] 28[grey] 31[grey] 36[grey] 40[grey] 42[grey] 61[grey] 99[grey] 70[grey] 49[grey] 84[grey] 76[grey] 57[grey] 88[grey] 95[grey] 55[grey] 67[grey] 64[grey] 93[grey] 80[grey] 52[grey]",
-     "below": "",
-     "pointers": "pointer@1 danger@0"
-    }
-   },
-   {
-    "readout": "Step 179 of 495",
+    "readout": "Step 178 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -1853,7 +1843,7 @@
     }
    },
    {
-    "readout": "Step 180 of 495",
+    "readout": "Step 179 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -1863,17 +1853,7 @@
     }
    },
    {
-    "readout": "Step 181 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[grey] 7[grey] 3[grey] 4[grey] 9[grey] 12[grey] 18[grey] 21[grey] 15[grey] 25[grey] 28[grey] 31[grey] 36[grey] 40[grey] 42[grey] 61[grey] 99[grey] 70[grey] 49[grey] 84[grey] 76[grey] 57[grey] 88[grey] 95[grey] 55[grey] 67[grey] 64[grey] 93[grey] 80[grey] 52[grey]",
-     "below": "",
-     "pointers": "compare@0 compare@-1"
-    }
-   },
-   {
-    "readout": "Step 182 of 495",
+    "readout": "Step 180 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -1883,7 +1863,7 @@
     }
    },
    {
-    "readout": "Step 183 of 495",
+    "readout": "Step 181 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -1893,7 +1873,7 @@
     }
    },
    {
-    "readout": "Step 184 of 495",
+    "readout": "Step 182 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -1903,7 +1883,7 @@
     }
    },
    {
-    "readout": "Step 185 of 495",
+    "readout": "Step 183 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -1913,7 +1893,7 @@
     }
    },
    {
-    "readout": "Step 186 of 495",
+    "readout": "Step 184 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1923,7 +1903,7 @@
     }
    },
    {
-    "readout": "Step 187 of 495",
+    "readout": "Step 185 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1933,7 +1913,7 @@
     }
    },
    {
-    "readout": "Step 188 of 495",
+    "readout": "Step 186 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1943,7 +1923,7 @@
     }
    },
    {
-    "readout": "Step 189 of 495",
+    "readout": "Step 187 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1953,7 +1933,7 @@
     }
    },
    {
-    "readout": "Step 190 of 495",
+    "readout": "Step 188 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -1963,7 +1943,7 @@
     }
    },
    {
-    "readout": "Step 191 of 495",
+    "readout": "Step 189 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -1973,7 +1953,7 @@
     }
    },
    {
-    "readout": "Step 192 of 495",
+    "readout": "Step 190 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -1983,7 +1963,7 @@
     }
    },
    {
-    "readout": "Step 193 of 495",
+    "readout": "Step 191 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -1993,7 +1973,7 @@
     }
    },
    {
-    "readout": "Step 194 of 495",
+    "readout": "Step 192 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -2003,7 +1983,7 @@
     }
    },
    {
-    "readout": "Step 195 of 495",
+    "readout": "Step 193 of 467",
     "line": 20,
     "narration": "Quick sort",
     "drawing": {
@@ -2013,7 +1993,7 @@
     }
    },
    {
-    "readout": "Step 196 of 495",
+    "readout": "Step 194 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -2023,7 +2003,7 @@
     }
    },
    {
-    "readout": "Step 197 of 495",
+    "readout": "Step 195 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -2033,7 +2013,7 @@
     }
    },
    {
-    "readout": "Step 198 of 495",
+    "readout": "Step 196 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -2043,7 +2023,7 @@
     }
    },
    {
-    "readout": "Step 199 of 495",
+    "readout": "Step 197 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -2053,7 +2033,7 @@
     }
    },
    {
-    "readout": "Step 200 of 495",
+    "readout": "Step 198 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -2063,7 +2043,7 @@
     }
    },
    {
-    "readout": "Step 201 of 495",
+    "readout": "Step 199 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -2073,7 +2053,7 @@
     }
    },
    {
-    "readout": "Step 202 of 495",
+    "readout": "Step 200 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -2083,7 +2063,7 @@
     }
    },
    {
-    "readout": "Step 203 of 495",
+    "readout": "Step 201 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -2093,7 +2073,7 @@
     }
    },
    {
-    "readout": "Step 204 of 495",
+    "readout": "Step 202 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -2103,7 +2083,7 @@
     }
    },
    {
-    "readout": "Step 205 of 495",
+    "readout": "Step 203 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -2113,7 +2093,7 @@
     }
    },
    {
-    "readout": "Step 206 of 495",
+    "readout": "Step 204 of 467",
     "line": 20,
     "narration": "Quick sort",
     "drawing": {
@@ -2123,7 +2103,7 @@
     }
    },
    {
-    "readout": "Step 207 of 495",
+    "readout": "Step 205 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -2133,7 +2113,7 @@
     }
    },
    {
-    "readout": "Step 208 of 495",
+    "readout": "Step 206 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -2143,17 +2123,7 @@
     }
    },
    {
-    "readout": "Step 209 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3 4[grey] 7[grey] 9[grey] 12[grey] 18[grey] 21[grey] 15[grey] 25[grey] 28[grey] 31[grey] 36[grey] 40[grey] 42[grey] 61[grey] 99[grey] 70[grey] 49[grey] 84[grey] 76[grey] 57[grey] 88[grey] 95[grey] 55[grey] 67[grey] 64[grey] 93[grey] 80[grey] 52[grey]",
-     "below": "",
-     "pointers": "compare@1 compare@1"
-    }
-   },
-   {
-    "readout": "Step 210 of 495",
+    "readout": "Step 207 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -2163,17 +2133,7 @@
     }
    },
    {
-    "readout": "Step 211 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[grey] 9[grey] 12[grey] 18[grey] 21[grey] 15[grey] 25[grey] 28[grey] 31[grey] 36[grey] 40[grey] 42[grey] 61[grey] 99[grey] 70[grey] 49[grey] 84[grey] 76[grey] 57[grey] 88[grey] 95[grey] 55[grey] 67[grey] 64[grey] 93[grey] 80[grey] 52[grey]",
-     "below": "",
-     "pointers": "compare@3 compare@2"
-    }
-   },
-   {
-    "readout": "Step 212 of 495",
+    "readout": "Step 208 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -2183,17 +2143,7 @@
     }
    },
    {
-    "readout": "Step 213 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9 12[grey] 18[grey] 21[grey] 15[grey] 25[grey] 28[grey] 31[grey] 36[grey] 40[grey] 42[grey] 61[grey] 99[grey] 70[grey] 49[grey] 84[grey] 76[grey] 57[grey] 88[grey] 95[grey] 55[grey] 67[grey] 64[grey] 93[grey] 80[grey] 52[grey]",
-     "below": "",
-     "pointers": "compare@4 compare@4"
-    }
-   },
-   {
-    "readout": "Step 214 of 495",
+    "readout": "Step 209 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -2203,7 +2153,7 @@
     }
    },
    {
-    "readout": "Step 215 of 495",
+    "readout": "Step 210 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -2213,7 +2163,7 @@
     }
    },
    {
-    "readout": "Step 216 of 495",
+    "readout": "Step 211 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -2223,7 +2173,7 @@
     }
    },
    {
-    "readout": "Step 217 of 495",
+    "readout": "Step 212 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -2233,7 +2183,7 @@
     }
    },
    {
-    "readout": "Step 218 of 495",
+    "readout": "Step 213 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -2243,7 +2193,7 @@
     }
    },
    {
-    "readout": "Step 219 of 495",
+    "readout": "Step 214 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -2253,7 +2203,7 @@
     }
    },
    {
-    "readout": "Step 220 of 495",
+    "readout": "Step 215 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -2263,7 +2213,7 @@
     }
    },
    {
-    "readout": "Step 221 of 495",
+    "readout": "Step 216 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -2273,7 +2223,7 @@
     }
    },
    {
-    "readout": "Step 222 of 495",
+    "readout": "Step 217 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -2283,7 +2233,7 @@
     }
    },
    {
-    "readout": "Step 223 of 495",
+    "readout": "Step 218 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -2293,7 +2243,7 @@
     }
    },
    {
-    "readout": "Step 224 of 495",
+    "readout": "Step 219 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -2303,7 +2253,7 @@
     }
    },
    {
-    "readout": "Step 225 of 495",
+    "readout": "Step 220 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -2313,7 +2263,7 @@
     }
    },
    {
-    "readout": "Step 226 of 495",
+    "readout": "Step 221 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -2323,7 +2273,7 @@
     }
    },
    {
-    "readout": "Step 227 of 495",
+    "readout": "Step 222 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -2333,7 +2283,7 @@
     }
    },
    {
-    "readout": "Step 228 of 495",
+    "readout": "Step 223 of 467",
     "line": 20,
     "narration": "Quick sort",
     "drawing": {
@@ -2343,7 +2293,7 @@
     }
    },
    {
-    "readout": "Step 229 of 495",
+    "readout": "Step 224 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -2353,7 +2303,7 @@
     }
    },
    {
-    "readout": "Step 230 of 495",
+    "readout": "Step 225 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -2363,17 +2313,7 @@
     }
    },
    {
-    "readout": "Step 231 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15 18[grey] 21[grey] 25[grey] 28[grey] 31[grey] 36[grey] 40[grey] 42[grey] 61[grey] 99[grey] 70[grey] 49[grey] 84[grey] 76[grey] 57[grey] 88[grey] 95[grey] 55[grey] 67[grey] 64[grey] 93[grey] 80[grey] 52[grey]",
-     "below": "",
-     "pointers": "compare@6 compare@6"
-    }
-   },
-   {
-    "readout": "Step 232 of 495",
+    "readout": "Step 226 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -2383,17 +2323,7 @@
     }
    },
    {
-    "readout": "Step 233 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21 25[grey] 28[grey] 31[grey] 36[grey] 40[grey] 42[grey] 61[grey] 99[grey] 70[grey] 49[grey] 84[grey] 76[grey] 57[grey] 88[grey] 95[grey] 55[grey] 67[grey] 64[grey] 93[grey] 80[grey] 52[grey]",
-     "below": "",
-     "pointers": "compare@8 compare@8"
-    }
-   },
-   {
-    "readout": "Step 234 of 495",
+    "readout": "Step 227 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -2403,7 +2333,7 @@
     }
    },
    {
-    "readout": "Step 235 of 495",
+    "readout": "Step 228 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -2413,7 +2343,7 @@
     }
    },
    {
-    "readout": "Step 236 of 495",
+    "readout": "Step 229 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -2423,7 +2353,7 @@
     }
    },
    {
-    "readout": "Step 237 of 495",
+    "readout": "Step 230 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -2433,7 +2363,7 @@
     }
    },
    {
-    "readout": "Step 238 of 495",
+    "readout": "Step 231 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -2443,7 +2373,7 @@
     }
    },
    {
-    "readout": "Step 239 of 495",
+    "readout": "Step 232 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -2453,7 +2383,7 @@
     }
    },
    {
-    "readout": "Step 240 of 495",
+    "readout": "Step 233 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -2463,7 +2393,7 @@
     }
    },
    {
-    "readout": "Step 241 of 495",
+    "readout": "Step 234 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -2473,7 +2403,7 @@
     }
    },
    {
-    "readout": "Step 242 of 495",
+    "readout": "Step 235 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -2483,7 +2413,7 @@
     }
    },
    {
-    "readout": "Step 243 of 495",
+    "readout": "Step 236 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -2493,7 +2423,7 @@
     }
    },
    {
-    "readout": "Step 244 of 495",
+    "readout": "Step 237 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -2503,7 +2433,7 @@
     }
    },
    {
-    "readout": "Step 245 of 495",
+    "readout": "Step 238 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -2513,7 +2443,7 @@
     }
    },
    {
-    "readout": "Step 246 of 495",
+    "readout": "Step 239 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -2523,17 +2453,7 @@
     }
    },
    {
-    "readout": "Step 247 of 495",
-    "line": 20,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[compare] 31[compare] 36[danger] 40[danger] 42[grey] 61[grey] 99[grey] 70[grey] 49[grey] 84[grey] 76[grey] 57[grey] 88[grey] 95[grey] 55[grey] 67[grey] 64[grey] 93[grey] 80[grey] 52[grey]",
-     "below": "",
-     "pointers": "pointer@11 danger@10"
-    }
-   },
-   {
-    "readout": "Step 248 of 495",
+    "readout": "Step 240 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -2543,7 +2463,7 @@
     }
    },
    {
-    "readout": "Step 249 of 495",
+    "readout": "Step 241 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -2553,17 +2473,7 @@
     }
    },
    {
-    "readout": "Step 250 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[grey] 31[grey] 36[grey] 40[grey] 42[grey] 61[grey] 99[grey] 70[grey] 49[grey] 84[grey] 76[grey] 57[grey] 88[grey] 95[grey] 55[grey] 67[grey] 64[grey] 93[grey] 80[grey] 52[grey]",
-     "below": "",
-     "pointers": "compare@10 compare@9"
-    }
-   },
-   {
-    "readout": "Step 251 of 495",
+    "readout": "Step 242 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -2573,7 +2483,7 @@
     }
    },
    {
-    "readout": "Step 252 of 495",
+    "readout": "Step 243 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -2583,7 +2493,7 @@
     }
    },
    {
-    "readout": "Step 253 of 495",
+    "readout": "Step 244 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -2593,7 +2503,7 @@
     }
    },
    {
-    "readout": "Step 254 of 495",
+    "readout": "Step 245 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -2603,7 +2513,7 @@
     }
    },
    {
-    "readout": "Step 255 of 495",
+    "readout": "Step 246 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -2613,7 +2523,7 @@
     }
    },
    {
-    "readout": "Step 256 of 495",
+    "readout": "Step 247 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -2623,7 +2533,7 @@
     }
    },
    {
-    "readout": "Step 257 of 495",
+    "readout": "Step 248 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -2633,7 +2543,7 @@
     }
    },
    {
-    "readout": "Step 258 of 495",
+    "readout": "Step 249 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -2643,7 +2553,7 @@
     }
    },
    {
-    "readout": "Step 259 of 495",
+    "readout": "Step 250 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -2653,7 +2563,7 @@
     }
    },
    {
-    "readout": "Step 260 of 495",
+    "readout": "Step 251 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -2663,7 +2573,7 @@
     }
    },
    {
-    "readout": "Step 261 of 495",
+    "readout": "Step 252 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -2673,17 +2583,7 @@
     }
    },
    {
-    "readout": "Step 262 of 495",
-    "line": 20,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[compare] 36[compare] 40[danger] 42[grey] 61[grey] 99[grey] 70[grey] 49[grey] 84[grey] 76[grey] 57[grey] 88[grey] 95[grey] 55[grey] 67[grey] 64[grey] 93[grey] 80[grey] 52[grey]",
-     "below": "",
-     "pointers": "pointer@12 danger@11"
-    }
-   },
-   {
-    "readout": "Step 263 of 495",
+    "readout": "Step 253 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -2693,7 +2593,7 @@
     }
    },
    {
-    "readout": "Step 264 of 495",
+    "readout": "Step 254 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -2703,17 +2603,7 @@
     }
    },
    {
-    "readout": "Step 265 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[grey] 36[grey] 40[grey] 42[grey] 61[grey] 99[grey] 70[grey] 49[grey] 84[grey] 76[grey] 57[grey] 88[grey] 95[grey] 55[grey] 67[grey] 64[grey] 93[grey] 80[grey] 52[grey]",
-     "below": "",
-     "pointers": "compare@11 compare@10"
-    }
-   },
-   {
-    "readout": "Step 266 of 495",
+    "readout": "Step 255 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -2723,7 +2613,7 @@
     }
    },
    {
-    "readout": "Step 267 of 495",
+    "readout": "Step 256 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -2733,7 +2623,7 @@
     }
    },
    {
-    "readout": "Step 268 of 495",
+    "readout": "Step 257 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -2743,7 +2633,7 @@
     }
    },
    {
-    "readout": "Step 269 of 495",
+    "readout": "Step 258 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -2753,7 +2643,7 @@
     }
    },
    {
-    "readout": "Step 270 of 495",
+    "readout": "Step 259 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -2763,7 +2653,7 @@
     }
    },
    {
-    "readout": "Step 271 of 495",
+    "readout": "Step 260 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -2773,7 +2663,7 @@
     }
    },
    {
-    "readout": "Step 272 of 495",
+    "readout": "Step 261 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -2783,7 +2673,7 @@
     }
    },
    {
-    "readout": "Step 273 of 495",
+    "readout": "Step 262 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -2793,7 +2683,7 @@
     }
    },
    {
-    "readout": "Step 274 of 495",
+    "readout": "Step 263 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -2803,17 +2693,7 @@
     }
    },
    {
-    "readout": "Step 275 of 495",
-    "line": 20,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[accent label plain grey] 36[compare] 40[compare] 42[grey] 61[grey] 99[grey] 70[grey] 49[grey] 84[grey] 76[grey] 57[grey] 88[grey] 95[grey] 55[grey] 67[grey] 64[grey] 93[grey] 80[grey] 52[grey]",
-     "below": "",
-     "pointers": "pointer@13 danger@12"
-    }
-   },
-   {
-    "readout": "Step 276 of 495",
+    "readout": "Step 264 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -2823,7 +2703,7 @@
     }
    },
    {
-    "readout": "Step 277 of 495",
+    "readout": "Step 265 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -2833,17 +2713,7 @@
     }
    },
    {
-    "readout": "Step 278 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[accent label plain grey] 36[grey] 40[grey] 42[grey] 61[grey] 99[grey] 70[grey] 49[grey] 84[grey] 76[grey] 57[grey] 88[grey] 95[grey] 55[grey] 67[grey] 64[grey] 93[grey] 80[grey] 52[grey]",
-     "below": "",
-     "pointers": "compare@12 compare@11"
-    }
-   },
-   {
-    "readout": "Step 279 of 495",
+    "readout": "Step 266 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -2853,17 +2723,7 @@
     }
    },
    {
-    "readout": "Step 280 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[accent label plain grey] 36[accent label plain grey] 40 42[grey] 61[grey] 99[grey] 70[grey] 49[grey] 84[grey] 76[grey] 57[grey] 88[grey] 95[grey] 55[grey] 67[grey] 64[grey] 93[grey] 80[grey] 52[grey]",
-     "below": "",
-     "pointers": "compare@13 compare@13"
-    }
-   },
-   {
-    "readout": "Step 281 of 495",
+    "readout": "Step 267 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -2873,7 +2733,7 @@
     }
    },
    {
-    "readout": "Step 282 of 495",
+    "readout": "Step 268 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -2883,7 +2743,7 @@
     }
    },
    {
-    "readout": "Step 283 of 495",
+    "readout": "Step 269 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -2893,7 +2753,7 @@
     }
    },
    {
-    "readout": "Step 284 of 495",
+    "readout": "Step 270 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -2903,7 +2763,7 @@
     }
    },
    {
-    "readout": "Step 285 of 495",
+    "readout": "Step 271 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -2913,7 +2773,7 @@
     }
    },
    {
-    "readout": "Step 286 of 495",
+    "readout": "Step 272 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -2923,7 +2783,7 @@
     }
    },
    {
-    "readout": "Step 287 of 495",
+    "readout": "Step 273 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -2933,7 +2793,7 @@
     }
    },
    {
-    "readout": "Step 288 of 495",
+    "readout": "Step 274 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -2943,7 +2803,7 @@
     }
    },
    {
-    "readout": "Step 289 of 495",
+    "readout": "Step 275 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -2953,7 +2813,7 @@
     }
    },
    {
-    "readout": "Step 290 of 495",
+    "readout": "Step 276 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -2963,7 +2823,7 @@
     }
    },
    {
-    "readout": "Step 291 of 495",
+    "readout": "Step 277 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -2973,7 +2833,7 @@
     }
    },
    {
-    "readout": "Step 292 of 495",
+    "readout": "Step 278 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -2983,7 +2843,7 @@
     }
    },
    {
-    "readout": "Step 293 of 495",
+    "readout": "Step 279 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -2993,7 +2853,7 @@
     }
    },
    {
-    "readout": "Step 294 of 495",
+    "readout": "Step 280 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3003,7 +2863,7 @@
     }
    },
    {
-    "readout": "Step 295 of 495",
+    "readout": "Step 281 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3013,7 +2873,7 @@
     }
    },
    {
-    "readout": "Step 296 of 495",
+    "readout": "Step 282 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3023,7 +2883,7 @@
     }
    },
    {
-    "readout": "Step 297 of 495",
+    "readout": "Step 283 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3033,7 +2893,7 @@
     }
    },
    {
-    "readout": "Step 298 of 495",
+    "readout": "Step 284 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3043,7 +2903,7 @@
     }
    },
    {
-    "readout": "Step 299 of 495",
+    "readout": "Step 285 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3053,7 +2913,7 @@
     }
    },
    {
-    "readout": "Step 300 of 495",
+    "readout": "Step 286 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3063,7 +2923,7 @@
     }
    },
    {
-    "readout": "Step 301 of 495",
+    "readout": "Step 287 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3073,7 +2933,7 @@
     }
    },
    {
-    "readout": "Step 302 of 495",
+    "readout": "Step 288 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -3083,7 +2943,7 @@
     }
    },
    {
-    "readout": "Step 303 of 495",
+    "readout": "Step 289 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3093,7 +2953,7 @@
     }
    },
    {
-    "readout": "Step 304 of 495",
+    "readout": "Step 290 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3103,7 +2963,7 @@
     }
    },
    {
-    "readout": "Step 305 of 495",
+    "readout": "Step 291 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3113,7 +2973,7 @@
     }
    },
    {
-    "readout": "Step 306 of 495",
+    "readout": "Step 292 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3123,7 +2983,7 @@
     }
    },
    {
-    "readout": "Step 307 of 495",
+    "readout": "Step 293 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3133,7 +2993,7 @@
     }
    },
    {
-    "readout": "Step 308 of 495",
+    "readout": "Step 294 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3143,7 +3003,7 @@
     }
    },
    {
-    "readout": "Step 309 of 495",
+    "readout": "Step 295 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3153,7 +3013,7 @@
     }
    },
    {
-    "readout": "Step 310 of 495",
+    "readout": "Step 296 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3163,7 +3023,7 @@
     }
    },
    {
-    "readout": "Step 311 of 495",
+    "readout": "Step 297 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3173,7 +3033,7 @@
     }
    },
    {
-    "readout": "Step 312 of 495",
+    "readout": "Step 298 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3183,7 +3043,7 @@
     }
    },
    {
-    "readout": "Step 313 of 495",
+    "readout": "Step 299 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3193,7 +3053,7 @@
     }
    },
    {
-    "readout": "Step 314 of 495",
+    "readout": "Step 300 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3203,7 +3063,7 @@
     }
    },
    {
-    "readout": "Step 315 of 495",
+    "readout": "Step 301 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -3213,7 +3073,7 @@
     }
    },
    {
-    "readout": "Step 316 of 495",
+    "readout": "Step 302 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3223,7 +3083,7 @@
     }
    },
    {
-    "readout": "Step 317 of 495",
+    "readout": "Step 303 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3233,7 +3093,7 @@
     }
    },
    {
-    "readout": "Step 318 of 495",
+    "readout": "Step 304 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3243,7 +3103,7 @@
     }
    },
    {
-    "readout": "Step 319 of 495",
+    "readout": "Step 305 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3253,7 +3113,7 @@
     }
    },
    {
-    "readout": "Step 320 of 495",
+    "readout": "Step 306 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3263,7 +3123,7 @@
     }
    },
    {
-    "readout": "Step 321 of 495",
+    "readout": "Step 307 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3273,7 +3133,7 @@
     }
    },
    {
-    "readout": "Step 322 of 495",
+    "readout": "Step 308 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -3283,7 +3143,7 @@
     }
    },
    {
-    "readout": "Step 323 of 495",
+    "readout": "Step 309 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -3293,7 +3153,7 @@
     }
    },
    {
-    "readout": "Step 324 of 495",
+    "readout": "Step 310 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -3303,7 +3163,7 @@
     }
    },
    {
-    "readout": "Step 325 of 495",
+    "readout": "Step 311 of 467",
     "line": 20,
     "narration": "Quick sort",
     "drawing": {
@@ -3313,7 +3173,7 @@
     }
    },
    {
-    "readout": "Step 326 of 495",
+    "readout": "Step 312 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -3323,7 +3183,7 @@
     }
    },
    {
-    "readout": "Step 327 of 495",
+    "readout": "Step 313 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -3333,7 +3193,7 @@
     }
    },
    {
-    "readout": "Step 328 of 495",
+    "readout": "Step 314 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -3343,7 +3203,7 @@
     }
    },
    {
-    "readout": "Step 329 of 495",
+    "readout": "Step 315 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -3353,7 +3213,7 @@
     }
    },
    {
-    "readout": "Step 330 of 495",
+    "readout": "Step 316 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -3363,7 +3223,7 @@
     }
    },
    {
-    "readout": "Step 331 of 495",
+    "readout": "Step 317 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3373,7 +3233,7 @@
     }
    },
    {
-    "readout": "Step 332 of 495",
+    "readout": "Step 318 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3383,7 +3243,7 @@
     }
    },
    {
-    "readout": "Step 333 of 495",
+    "readout": "Step 319 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3393,7 +3253,7 @@
     }
    },
    {
-    "readout": "Step 334 of 495",
+    "readout": "Step 320 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3403,7 +3263,7 @@
     }
    },
    {
-    "readout": "Step 335 of 495",
+    "readout": "Step 321 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3413,7 +3273,7 @@
     }
    },
    {
-    "readout": "Step 336 of 495",
+    "readout": "Step 322 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3423,7 +3283,7 @@
     }
    },
    {
-    "readout": "Step 337 of 495",
+    "readout": "Step 323 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -3433,7 +3293,7 @@
     }
    },
    {
-    "readout": "Step 338 of 495",
+    "readout": "Step 324 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -3443,7 +3303,7 @@
     }
    },
    {
-    "readout": "Step 339 of 495",
+    "readout": "Step 325 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -3453,7 +3313,7 @@
     }
    },
    {
-    "readout": "Step 340 of 495",
+    "readout": "Step 326 of 467",
     "line": 20,
     "narration": "Quick sort",
     "drawing": {
@@ -3463,7 +3323,7 @@
     }
    },
    {
-    "readout": "Step 341 of 495",
+    "readout": "Step 327 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -3473,7 +3333,7 @@
     }
    },
    {
-    "readout": "Step 342 of 495",
+    "readout": "Step 328 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -3483,7 +3343,7 @@
     }
    },
    {
-    "readout": "Step 343 of 495",
+    "readout": "Step 329 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -3493,7 +3353,7 @@
     }
    },
    {
-    "readout": "Step 344 of 495",
+    "readout": "Step 330 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -3503,7 +3363,7 @@
     }
    },
    {
-    "readout": "Step 345 of 495",
+    "readout": "Step 331 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -3513,7 +3373,7 @@
     }
    },
    {
-    "readout": "Step 346 of 495",
+    "readout": "Step 332 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3523,7 +3383,7 @@
     }
    },
    {
-    "readout": "Step 347 of 495",
+    "readout": "Step 333 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3533,7 +3393,7 @@
     }
    },
    {
-    "readout": "Step 348 of 495",
+    "readout": "Step 334 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3543,7 +3403,7 @@
     }
    },
    {
-    "readout": "Step 349 of 495",
+    "readout": "Step 335 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3553,7 +3413,7 @@
     }
    },
    {
-    "readout": "Step 350 of 495",
+    "readout": "Step 336 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -3563,7 +3423,7 @@
     }
    },
    {
-    "readout": "Step 351 of 495",
+    "readout": "Step 337 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -3573,7 +3433,7 @@
     }
    },
    {
-    "readout": "Step 352 of 495",
+    "readout": "Step 338 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -3583,17 +3443,7 @@
     }
    },
    {
-    "readout": "Step 353 of 495",
-    "line": 20,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[accent label plain grey] 36[accent label plain grey] 40[accent label plain grey] 42[accent label plain grey] 49[compare] 52[compare] 55[danger] 57[grey] 61[grey] 76[grey] 84[grey] 88[grey] 95[grey] 70[grey] 67[grey] 64[grey] 93[grey] 80[grey] 99[grey]",
-     "below": "",
-     "pointers": "pointer@16 danger@15"
-    }
-   },
-   {
-    "readout": "Step 354 of 495",
+    "readout": "Step 339 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -3603,7 +3453,7 @@
     }
    },
    {
-    "readout": "Step 355 of 495",
+    "readout": "Step 340 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -3613,17 +3463,7 @@
     }
    },
    {
-    "readout": "Step 356 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[accent label plain grey] 36[accent label plain grey] 40[accent label plain grey] 42[accent label plain grey] 49[grey] 52[grey] 55[grey] 57[grey] 61[grey] 76[grey] 84[grey] 88[grey] 95[grey] 70[grey] 67[grey] 64[grey] 93[grey] 80[grey] 99[grey]",
-     "below": "",
-     "pointers": "compare@15 compare@14"
-    }
-   },
-   {
-    "readout": "Step 357 of 495",
+    "readout": "Step 341 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -3633,7 +3473,7 @@
     }
    },
    {
-    "readout": "Step 358 of 495",
+    "readout": "Step 342 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -3643,7 +3483,7 @@
     }
    },
    {
-    "readout": "Step 359 of 495",
+    "readout": "Step 343 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -3653,7 +3493,7 @@
     }
    },
    {
-    "readout": "Step 360 of 495",
+    "readout": "Step 344 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -3663,7 +3503,7 @@
     }
    },
    {
-    "readout": "Step 361 of 495",
+    "readout": "Step 345 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3673,7 +3513,7 @@
     }
    },
    {
-    "readout": "Step 362 of 495",
+    "readout": "Step 346 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3683,7 +3523,7 @@
     }
    },
    {
-    "readout": "Step 363 of 495",
+    "readout": "Step 347 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -3693,7 +3533,7 @@
     }
    },
    {
-    "readout": "Step 364 of 495",
+    "readout": "Step 348 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -3703,7 +3543,7 @@
     }
    },
    {
-    "readout": "Step 365 of 495",
+    "readout": "Step 349 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -3713,17 +3553,7 @@
     }
    },
    {
-    "readout": "Step 366 of 495",
-    "line": 20,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[accent label plain grey] 36[accent label plain grey] 40[accent label plain grey] 42[accent label plain grey] 49[accent label plain grey] 52[compare] 55[compare] 57[grey] 61[grey] 76[grey] 84[grey] 88[grey] 95[grey] 70[grey] 67[grey] 64[grey] 93[grey] 80[grey] 99[grey]",
-     "below": "",
-     "pointers": "pointer@17 danger@16"
-    }
-   },
-   {
-    "readout": "Step 367 of 495",
+    "readout": "Step 350 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -3733,7 +3563,7 @@
     }
    },
    {
-    "readout": "Step 368 of 495",
+    "readout": "Step 351 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -3743,17 +3573,7 @@
     }
    },
    {
-    "readout": "Step 369 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[accent label plain grey] 36[accent label plain grey] 40[accent label plain grey] 42[accent label plain grey] 49[accent label plain grey] 52[grey] 55[grey] 57[grey] 61[grey] 76[grey] 84[grey] 88[grey] 95[grey] 70[grey] 67[grey] 64[grey] 93[grey] 80[grey] 99[grey]",
-     "below": "",
-     "pointers": "compare@16 compare@15"
-    }
-   },
-   {
-    "readout": "Step 370 of 495",
+    "readout": "Step 352 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -3763,17 +3583,7 @@
     }
    },
    {
-    "readout": "Step 371 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[accent label plain grey] 36[accent label plain grey] 40[accent label plain grey] 42[accent label plain grey] 49[accent label plain grey] 52[accent label plain grey] 55 57[grey] 61[grey] 76[grey] 84[grey] 88[grey] 95[grey] 70[grey] 67[grey] 64[grey] 93[grey] 80[grey] 99[grey]",
-     "below": "",
-     "pointers": "compare@17 compare@17"
-    }
-   },
-   {
-    "readout": "Step 372 of 495",
+    "readout": "Step 353 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -3783,17 +3593,7 @@
     }
    },
    {
-    "readout": "Step 373 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[accent label plain grey] 36[accent label plain grey] 40[accent label plain grey] 42[accent label plain grey] 49[accent label plain grey] 52[accent label plain grey] 55[accent label plain grey] 57[accent label plain grey] 61[grey] 76[grey] 84[grey] 88[grey] 95[grey] 70[grey] 67[grey] 64[grey] 93[grey] 80[grey] 99[grey]",
-     "below": "",
-     "pointers": "compare@19 compare@18"
-    }
-   },
-   {
-    "readout": "Step 374 of 495",
+    "readout": "Step 354 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -3803,7 +3603,7 @@
     }
    },
    {
-    "readout": "Step 375 of 495",
+    "readout": "Step 355 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -3813,7 +3613,7 @@
     }
    },
    {
-    "readout": "Step 376 of 495",
+    "readout": "Step 356 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -3823,7 +3623,7 @@
     }
    },
    {
-    "readout": "Step 377 of 495",
+    "readout": "Step 357 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -3833,7 +3633,7 @@
     }
    },
    {
-    "readout": "Step 378 of 495",
+    "readout": "Step 358 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3843,7 +3643,7 @@
     }
    },
    {
-    "readout": "Step 379 of 495",
+    "readout": "Step 359 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3853,7 +3653,7 @@
     }
    },
    {
-    "readout": "Step 380 of 495",
+    "readout": "Step 360 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3863,7 +3663,7 @@
     }
    },
    {
-    "readout": "Step 381 of 495",
+    "readout": "Step 361 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3873,7 +3673,7 @@
     }
    },
    {
-    "readout": "Step 382 of 495",
+    "readout": "Step 362 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3883,7 +3683,7 @@
     }
    },
    {
-    "readout": "Step 383 of 495",
+    "readout": "Step 363 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3893,7 +3693,7 @@
     }
    },
    {
-    "readout": "Step 384 of 495",
+    "readout": "Step 364 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3903,7 +3703,7 @@
     }
    },
    {
-    "readout": "Step 385 of 495",
+    "readout": "Step 365 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3913,7 +3713,7 @@
     }
    },
    {
-    "readout": "Step 386 of 495",
+    "readout": "Step 366 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -3923,7 +3723,7 @@
     }
    },
    {
-    "readout": "Step 387 of 495",
+    "readout": "Step 367 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3933,7 +3733,7 @@
     }
    },
    {
-    "readout": "Step 388 of 495",
+    "readout": "Step 368 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3943,7 +3743,7 @@
     }
    },
    {
-    "readout": "Step 389 of 495",
+    "readout": "Step 369 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -3953,7 +3753,7 @@
     }
    },
    {
-    "readout": "Step 390 of 495",
+    "readout": "Step 370 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3963,7 +3763,7 @@
     }
    },
    {
-    "readout": "Step 391 of 495",
+    "readout": "Step 371 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3973,7 +3773,7 @@
     }
    },
    {
-    "readout": "Step 392 of 495",
+    "readout": "Step 372 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -3983,7 +3783,7 @@
     }
    },
    {
-    "readout": "Step 393 of 495",
+    "readout": "Step 373 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -3993,7 +3793,7 @@
     }
    },
    {
-    "readout": "Step 394 of 495",
+    "readout": "Step 374 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4003,7 +3803,7 @@
     }
    },
    {
-    "readout": "Step 395 of 495",
+    "readout": "Step 375 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4013,7 +3813,7 @@
     }
    },
    {
-    "readout": "Step 396 of 495",
+    "readout": "Step 376 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4023,7 +3823,7 @@
     }
    },
    {
-    "readout": "Step 397 of 495",
+    "readout": "Step 377 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -4033,7 +3833,7 @@
     }
    },
    {
-    "readout": "Step 398 of 495",
+    "readout": "Step 378 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -4043,7 +3843,7 @@
     }
    },
    {
-    "readout": "Step 399 of 495",
+    "readout": "Step 379 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -4053,7 +3853,7 @@
     }
    },
    {
-    "readout": "Step 400 of 495",
+    "readout": "Step 380 of 467",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -4063,7 +3863,7 @@
     }
    },
    {
-    "readout": "Step 401 of 495",
+    "readout": "Step 381 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4073,7 +3873,7 @@
     }
    },
    {
-    "readout": "Step 402 of 495",
+    "readout": "Step 382 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4083,7 +3883,7 @@
     }
    },
    {
-    "readout": "Step 403 of 495",
+    "readout": "Step 383 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4093,7 +3893,7 @@
     }
    },
    {
-    "readout": "Step 404 of 495",
+    "readout": "Step 384 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -4103,7 +3903,7 @@
     }
    },
    {
-    "readout": "Step 405 of 495",
+    "readout": "Step 385 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -4113,7 +3913,7 @@
     }
    },
    {
-    "readout": "Step 406 of 495",
+    "readout": "Step 386 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -4123,7 +3923,7 @@
     }
    },
    {
-    "readout": "Step 407 of 495",
+    "readout": "Step 387 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -4133,7 +3933,7 @@
     }
    },
    {
-    "readout": "Step 408 of 495",
+    "readout": "Step 388 of 467",
     "line": 20,
     "narration": "Quick sort",
     "drawing": {
@@ -4143,7 +3943,7 @@
     }
    },
    {
-    "readout": "Step 409 of 495",
+    "readout": "Step 389 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -4153,7 +3953,7 @@
     }
    },
    {
-    "readout": "Step 410 of 495",
+    "readout": "Step 390 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -4163,7 +3963,7 @@
     }
    },
    {
-    "readout": "Step 411 of 495",
+    "readout": "Step 391 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -4173,7 +3973,7 @@
     }
    },
    {
-    "readout": "Step 412 of 495",
+    "readout": "Step 392 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -4183,7 +3983,7 @@
     }
    },
    {
-    "readout": "Step 413 of 495",
+    "readout": "Step 393 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -4193,7 +3993,7 @@
     }
    },
    {
-    "readout": "Step 414 of 495",
+    "readout": "Step 394 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4203,7 +4003,7 @@
     }
    },
    {
-    "readout": "Step 415 of 495",
+    "readout": "Step 395 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4213,7 +4013,7 @@
     }
    },
    {
-    "readout": "Step 416 of 495",
+    "readout": "Step 396 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4223,7 +4023,7 @@
     }
    },
    {
-    "readout": "Step 417 of 495",
+    "readout": "Step 397 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -4233,7 +4033,7 @@
     }
    },
    {
-    "readout": "Step 418 of 495",
+    "readout": "Step 398 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -4243,7 +4043,7 @@
     }
    },
    {
-    "readout": "Step 419 of 495",
+    "readout": "Step 399 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -4253,7 +4053,7 @@
     }
    },
    {
-    "readout": "Step 420 of 495",
+    "readout": "Step 400 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -4263,7 +4063,7 @@
     }
    },
    {
-    "readout": "Step 421 of 495",
+    "readout": "Step 401 of 467",
     "line": 20,
     "narration": "Quick sort",
     "drawing": {
@@ -4273,7 +4073,7 @@
     }
    },
    {
-    "readout": "Step 422 of 495",
+    "readout": "Step 402 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -4283,7 +4083,7 @@
     }
    },
    {
-    "readout": "Step 423 of 495",
+    "readout": "Step 403 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -4293,7 +4093,7 @@
     }
    },
    {
-    "readout": "Step 424 of 495",
+    "readout": "Step 404 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -4303,7 +4103,7 @@
     }
    },
    {
-    "readout": "Step 425 of 495",
+    "readout": "Step 405 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -4313,7 +4113,7 @@
     }
    },
    {
-    "readout": "Step 426 of 495",
+    "readout": "Step 406 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -4323,7 +4123,7 @@
     }
    },
    {
-    "readout": "Step 427 of 495",
+    "readout": "Step 407 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4333,7 +4133,7 @@
     }
    },
    {
-    "readout": "Step 428 of 495",
+    "readout": "Step 408 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -4343,7 +4143,7 @@
     }
    },
    {
-    "readout": "Step 429 of 495",
+    "readout": "Step 409 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -4353,7 +4153,7 @@
     }
    },
    {
-    "readout": "Step 430 of 495",
+    "readout": "Step 410 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -4363,7 +4163,7 @@
     }
    },
    {
-    "readout": "Step 431 of 495",
+    "readout": "Step 411 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -4373,7 +4173,7 @@
     }
    },
    {
-    "readout": "Step 432 of 495",
+    "readout": "Step 412 of 467",
     "line": 20,
     "narration": "Quick sort",
     "drawing": {
@@ -4383,7 +4183,7 @@
     }
    },
    {
-    "readout": "Step 433 of 495",
+    "readout": "Step 413 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -4393,7 +4193,7 @@
     }
    },
    {
-    "readout": "Step 434 of 495",
+    "readout": "Step 414 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -4403,17 +4203,7 @@
     }
    },
    {
-    "readout": "Step 435 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[accent label plain grey] 36[accent label plain grey] 40[accent label plain grey] 42[accent label plain grey] 49[accent label plain grey] 52[accent label plain grey] 55[accent label plain grey] 57[accent label plain grey] 61[accent label plain grey] 64 67[grey] 70[grey] 76[grey] 95[grey] 88[grey] 84[grey] 93[grey] 80[grey] 99[grey]",
-     "below": "",
-     "pointers": "compare@20 compare@20"
-    }
-   },
-   {
-    "readout": "Step 436 of 495",
+    "readout": "Step 415 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -4423,17 +4213,7 @@
     }
    },
    {
-    "readout": "Step 437 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[accent label plain grey] 36[accent label plain grey] 40[accent label plain grey] 42[accent label plain grey] 49[accent label plain grey] 52[accent label plain grey] 55[accent label plain grey] 57[accent label plain grey] 61[accent label plain grey] 64[accent label plain grey] 67[accent label plain grey] 70[grey] 76[grey] 95[grey] 88[grey] 84[grey] 93[grey] 80[grey] 99[grey]",
-     "below": "",
-     "pointers": "compare@22 compare@21"
-    }
-   },
-   {
-    "readout": "Step 438 of 495",
+    "readout": "Step 416 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -4443,17 +4223,7 @@
     }
    },
    {
-    "readout": "Step 439 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[accent label plain grey] 36[accent label plain grey] 40[accent label plain grey] 42[accent label plain grey] 49[accent label plain grey] 52[accent label plain grey] 55[accent label plain grey] 57[accent label plain grey] 61[accent label plain grey] 64[accent label plain grey] 67[accent label plain grey] 70[accent label plain grey] 76[grey] 95[grey] 88[grey] 84[grey] 93[grey] 80[grey] 99[grey]",
-     "below": "",
-     "pointers": "compare@23 compare@22"
-    }
-   },
-   {
-    "readout": "Step 440 of 495",
+    "readout": "Step 417 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -4463,7 +4233,7 @@
     }
    },
    {
-    "readout": "Step 441 of 495",
+    "readout": "Step 418 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -4473,7 +4243,7 @@
     }
    },
    {
-    "readout": "Step 442 of 495",
+    "readout": "Step 419 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -4483,7 +4253,7 @@
     }
    },
    {
-    "readout": "Step 443 of 495",
+    "readout": "Step 420 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -4493,7 +4263,7 @@
     }
    },
    {
-    "readout": "Step 444 of 495",
+    "readout": "Step 421 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4503,7 +4273,7 @@
     }
    },
    {
-    "readout": "Step 445 of 495",
+    "readout": "Step 422 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4513,7 +4283,7 @@
     }
    },
    {
-    "readout": "Step 446 of 495",
+    "readout": "Step 423 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4523,7 +4293,7 @@
     }
    },
    {
-    "readout": "Step 447 of 495",
+    "readout": "Step 424 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4533,7 +4303,7 @@
     }
    },
    {
-    "readout": "Step 448 of 495",
+    "readout": "Step 425 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4543,7 +4313,7 @@
     }
    },
    {
-    "readout": "Step 449 of 495",
+    "readout": "Step 426 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4553,7 +4323,7 @@
     }
    },
    {
-    "readout": "Step 450 of 495",
+    "readout": "Step 427 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4563,7 +4333,7 @@
     }
    },
    {
-    "readout": "Step 451 of 495",
+    "readout": "Step 428 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4573,7 +4343,7 @@
     }
    },
    {
-    "readout": "Step 452 of 495",
+    "readout": "Step 429 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4583,7 +4353,7 @@
     }
    },
    {
-    "readout": "Step 453 of 495",
+    "readout": "Step 430 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -4593,7 +4363,7 @@
     }
    },
    {
-    "readout": "Step 454 of 495",
+    "readout": "Step 431 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -4603,7 +4373,7 @@
     }
    },
    {
-    "readout": "Step 455 of 495",
+    "readout": "Step 432 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -4613,7 +4383,7 @@
     }
    },
    {
-    "readout": "Step 456 of 495",
+    "readout": "Step 433 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -4623,7 +4393,7 @@
     }
    },
    {
-    "readout": "Step 457 of 495",
+    "readout": "Step 434 of 467",
     "line": 20,
     "narration": "Quick sort",
     "drawing": {
@@ -4633,7 +4403,7 @@
     }
    },
    {
-    "readout": "Step 458 of 495",
+    "readout": "Step 435 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -4643,7 +4413,7 @@
     }
    },
    {
-    "readout": "Step 459 of 495",
+    "readout": "Step 436 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -4653,7 +4423,7 @@
     }
    },
    {
-    "readout": "Step 460 of 495",
+    "readout": "Step 437 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -4663,7 +4433,7 @@
     }
    },
    {
-    "readout": "Step 461 of 495",
+    "readout": "Step 438 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -4673,7 +4443,7 @@
     }
    },
    {
-    "readout": "Step 462 of 495",
+    "readout": "Step 439 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -4683,7 +4453,7 @@
     }
    },
    {
-    "readout": "Step 463 of 495",
+    "readout": "Step 440 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4693,7 +4463,7 @@
     }
    },
    {
-    "readout": "Step 464 of 495",
+    "readout": "Step 441 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -4703,7 +4473,7 @@
     }
    },
    {
-    "readout": "Step 465 of 495",
+    "readout": "Step 442 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -4713,7 +4483,7 @@
     }
    },
    {
-    "readout": "Step 466 of 495",
+    "readout": "Step 443 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -4723,7 +4493,7 @@
     }
    },
    {
-    "readout": "Step 467 of 495",
+    "readout": "Step 444 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -4733,7 +4503,7 @@
     }
    },
    {
-    "readout": "Step 468 of 495",
+    "readout": "Step 445 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -4743,7 +4513,7 @@
     }
    },
    {
-    "readout": "Step 469 of 495",
+    "readout": "Step 446 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -4753,7 +4523,7 @@
     }
    },
    {
-    "readout": "Step 470 of 495",
+    "readout": "Step 447 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -4763,7 +4533,7 @@
     }
    },
    {
-    "readout": "Step 471 of 495",
+    "readout": "Step 448 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -4773,17 +4543,7 @@
     }
    },
    {
-    "readout": "Step 472 of 495",
-    "line": 20,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[accent label plain grey] 36[accent label plain grey] 40[accent label plain grey] 42[accent label plain grey] 49[accent label plain grey] 52[accent label plain grey] 55[accent label plain grey] 57[accent label plain grey] 61[accent label plain grey] 64[accent label plain grey] 67[accent label plain grey] 70[accent label plain grey] 76[accent label plain grey] 80[compare] 88[compare] 84[danger] 93[danger] 95[grey] 99[grey]",
-     "below": "",
-     "pointers": "pointer@25 danger@24"
-    }
-   },
-   {
-    "readout": "Step 473 of 495",
+    "readout": "Step 449 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -4793,7 +4553,7 @@
     }
    },
    {
-    "readout": "Step 474 of 495",
+    "readout": "Step 450 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -4803,17 +4563,7 @@
     }
    },
    {
-    "readout": "Step 475 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[accent label plain grey] 36[accent label plain grey] 40[accent label plain grey] 42[accent label plain grey] 49[accent label plain grey] 52[accent label plain grey] 55[accent label plain grey] 57[accent label plain grey] 61[accent label plain grey] 64[accent label plain grey] 67[accent label plain grey] 70[accent label plain grey] 76[accent label plain grey] 80[grey] 88[grey] 84[grey] 93[grey] 95[grey] 99[grey]",
-     "below": "",
-     "pointers": "compare@24 compare@23"
-    }
-   },
-   {
-    "readout": "Step 476 of 495",
+    "readout": "Step 451 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -4823,7 +4573,7 @@
     }
    },
    {
-    "readout": "Step 477 of 495",
+    "readout": "Step 452 of 467",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -4833,7 +4583,7 @@
     }
    },
    {
-    "readout": "Step 478 of 495",
+    "readout": "Step 453 of 467",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -4843,7 +4593,7 @@
     }
    },
    {
-    "readout": "Step 479 of 495",
+    "readout": "Step 454 of 467",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -4853,7 +4603,7 @@
     }
    },
    {
-    "readout": "Step 480 of 495",
+    "readout": "Step 455 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4863,7 +4613,7 @@
     }
    },
    {
-    "readout": "Step 481 of 495",
+    "readout": "Step 456 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4873,7 +4623,7 @@
     }
    },
    {
-    "readout": "Step 482 of 495",
+    "readout": "Step 457 of 467",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -4883,7 +4633,7 @@
     }
    },
    {
-    "readout": "Step 483 of 495",
+    "readout": "Step 458 of 467",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -4893,7 +4643,7 @@
     }
    },
    {
-    "readout": "Step 484 of 495",
+    "readout": "Step 459 of 467",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -4903,7 +4653,7 @@
     }
    },
    {
-    "readout": "Step 485 of 495",
+    "readout": "Step 460 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -4913,7 +4663,7 @@
     }
    },
    {
-    "readout": "Step 486 of 495",
+    "readout": "Step 461 of 467",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -4923,7 +4673,7 @@
     }
    },
    {
-    "readout": "Step 487 of 495",
+    "readout": "Step 462 of 467",
     "line": 20,
     "narration": "Quick sort",
     "drawing": {
@@ -4933,7 +4683,7 @@
     }
    },
    {
-    "readout": "Step 488 of 495",
+    "readout": "Step 463 of 467",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -4943,7 +4693,7 @@
     }
    },
    {
-    "readout": "Step 489 of 495",
+    "readout": "Step 464 of 467",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -4953,17 +4703,7 @@
     }
    },
    {
-    "readout": "Step 490 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[accent label plain grey] 36[accent label plain grey] 40[accent label plain grey] 42[accent label plain grey] 49[accent label plain grey] 52[accent label plain grey] 55[accent label plain grey] 57[accent label plain grey] 61[accent label plain grey] 64[accent label plain grey] 67[accent label plain grey] 70[accent label plain grey] 76[accent label plain grey] 80[accent label plain grey] 84 88[grey] 93[grey] 95[grey] 99[grey]",
-     "below": "",
-     "pointers": "compare@25 compare@25"
-    }
-   },
-   {
-    "readout": "Step 491 of 495",
+    "readout": "Step 465 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -4973,17 +4713,7 @@
     }
    },
    {
-    "readout": "Step 492 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[accent label plain grey] 36[accent label plain grey] 40[accent label plain grey] 42[accent label plain grey] 49[accent label plain grey] 52[accent label plain grey] 55[accent label plain grey] 57[accent label plain grey] 61[accent label plain grey] 64[accent label plain grey] 67[accent label plain grey] 70[accent label plain grey] 76[accent label plain grey] 80[accent label plain grey] 84[accent label plain grey] 88[accent label plain grey] 93 95[grey] 99[grey]",
-     "below": "",
-     "pointers": "compare@27 compare@27"
-    }
-   },
-   {
-    "readout": "Step 493 of 495",
+    "readout": "Step 466 of 467",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -4993,17 +4723,7 @@
     }
    },
    {
-    "readout": "Step 494 of 495",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "0[accent label plain grey] 3[accent label plain grey] 4[accent label plain grey] 7[accent label plain grey] 9[accent label plain grey] 12[accent label plain grey] 15[accent label plain grey] 18[accent label plain grey] 21[accent label plain grey] 25[accent label plain grey] 28[accent label plain grey] 31[accent label plain grey] 36[accent label plain grey] 40[accent label plain grey] 42[accent label plain grey] 49[accent label plain grey] 52[accent label plain grey] 55[accent label plain grey] 57[accent label plain grey] 61[accent label plain grey] 64[accent label plain grey] 67[accent label plain grey] 70[accent label plain grey] 76[accent label plain grey] 80[accent label plain grey] 84[accent label plain grey] 88[accent label plain grey] 93[accent label plain grey] 95[accent label plain grey] 99",
-     "below": "",
-     "pointers": "compare@29 compare@29"
-    }
-   },
-   {
-    "readout": "Step 495 of 495",
+    "readout": "Step 467 of 467",
     "line": 4,
     "narration": "Quick sort",
     "drawing": {

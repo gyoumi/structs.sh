@@ -19,8 +19,8 @@ import { openSorting, type SortingOperation } from './sortingProgram';
 // e2e/fixtures/visualiser-steps/sorting-algorithms/ (41 Bubble, Insertion and
 // Selection, 24 Merge and Quick) through sorting.c / openSorting() and
 // verifies the line and drawing of every step "Next step" stops at verbatim:
-// those that pause, and the last one. The steps in between are in
-// sortSteps.play.test.ts.
+// those that pause, and the last one. Every step of short arrays is in
+// sortSteps.test.ts.
 
 const RECORDINGS_DIR = 'visualiser-steps/sorting-algorithms';
 const ITERATIVE = { files: /^(bubble|insertion|selection)-.*\.json$/, count: 41 };

@@ -44,7 +44,7 @@ test.describe('crumbs bubble: Passes, Swaps and the final drawing', () => {
     });
   }
 
-  test('one value: the run is one step that ends at once, with no passes or swaps, and the bar drawn', async ({ crumbsPage, crumbsTemplate, crumbsDrawings, crumbsReadouts }) => {
+  test('one value: the run is one step, at rest, with no passes or swaps, and the bar drawn', async ({ crumbsPage, crumbsTemplate, crumbsDrawings, crumbsReadouts }) => {
     const { values, passes, swaps, why } = BUBBLE_ONE;
     const ctx = `bubble crumb ${fmt(values)} (one value), target 0 passes`;
     await crumbsPage.serve(bubbleCrumb(values, passes));
@@ -52,7 +52,7 @@ test.describe('crumbs bubble: Passes, Swaps and the final drawing', () => {
     await crumbsPage.run();
     await crumbsPage.waitForRunToFinish();
     const end = await crumbsReadouts.settled({ statuses: ['Passes', 'Swaps'] }, false, `${ctx} at the end`);
-    expect(end, `${ctx}: the run should be a single step (line 11), so it ends before Skip can be pressed, at Passes 0 and Swaps 0: ${why}`).toEqual({
+    expect(end, `${ctx}: the run should be a single step (line 2), at Passes 0 and Swaps 0: ${why}`).toEqual({
       step: 'Step 1 of 1',
       counters: { Passes: passes, Swaps: swaps },
     });
@@ -74,11 +74,6 @@ test.describe('crumbs bubble: Passes, Swaps and the final drawing', () => {
   test.describe('stepping', () => {
     test.use({ viewport: { width: 1440, height: 900 } });
 
-    /**
-     * Quirk pinned from today's build: bubble's last step (line 11, bubble.ts) is the only step with no timestamp of
-     * its own and lasts 26 ms, and Previous step goes back to a step time more than 25 ms earlier, so from the last
-     * step it lands two steps back ("Step 15 of 15" to "Step 13 of 15" here). Every other press moves one step.
-     */
     test('Next step never lowers Passes or Swaps, Previous step never raises them, and Back to the start resets them', async ({ crumbsPage, crumbsReadouts }) => {
       const { values, passes, swaps } = BUBBLE_CASES[1];
       const ctx = `bubble crumb ${fmt(values)}`;
@@ -86,7 +81,7 @@ test.describe('crumbs bubble: Passes, Swaps and the final drawing', () => {
       await crumbsPage.open();
       await crumbsPage.run();
       await crumbsPage.skip(ctx);
-      const run = await crumbsReadouts.stepThrough({ statuses: ['Passes', 'Swaps'] }, `${ctx} (Previous step from the last step skips back 2, a pinned quirk)`, 2);
+      const run = await crumbsReadouts.stepThrough({ statuses: ['Passes', 'Swaps'] }, ctx);
       expect(
         counterProblems(run, { Passes: 0, Swaps: 0 }, { Passes: passes, Swaps: swaps }),
         `${ctx}: stepping from Back to the start to the end and back should only raise Passes and Swaps going forward, from 0 to ${passes} and ${swaps} (each line is a problem)`,

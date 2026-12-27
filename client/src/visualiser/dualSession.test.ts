@@ -39,7 +39,7 @@ describe('DualSession shared timeline', () => {
     vi.useRealTimers();
   });
 
-  it('completes a singleton insertion-vs-merge run where merge schedules no timeline', () => {
+  it('completes a singleton insertion-vs-merge run, where each sort is one step at rest', () => {
     const [leftTarget, rightTarget] = mountTargets(['left-single', 'right-single']);
     const left = new VisualiserSession(leftTarget);
     const right = new VisualiserSession(rightTarget);
@@ -54,15 +54,19 @@ describe('DualSession shared timeline', () => {
     expect(dual.run('insertion', 'merge'), 'singleton dual run should start without error').toBe(
       ''
     );
-    expect(right.getSnapshot().duration, 'merge on [42] has 0 duration').toBe(0);
-    expect(dual.getSnapshot().playback, 'singleton dual run starts playing insertion').toBe(
-      'playing'
-    );
+    expect(
+      [left, right].map((session) => session.getSnapshot().stepCount),
+      'insertion (left) and merge (right) on [42]: a sort with nothing to do is one step, the array at rest'
+    ).toEqual([1, 1]);
+    expect(
+      dual.getSnapshot().playback,
+      'singleton dual run should play its one step, not end at once'
+    ).toBe('playing');
 
     vi.advanceTimersByTime(5000);
     expect(
       dual.getSnapshot().playback,
-      'singleton insertion-vs-merge must complete naturally once insertion finishes'
+      'singleton insertion-vs-merge must complete naturally once both have played their one step'
     ).toBe('complete');
 
     dual.rewind();

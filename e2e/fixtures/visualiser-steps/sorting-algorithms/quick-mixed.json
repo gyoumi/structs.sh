@@ -1,9 +1,9 @@
 {
  "about": {
   "page": "/visualiser/sorting-algorithms/401060305020",
-  "client": "The production build of client/ as it is at fe3eb05f (last changed in 83131ab6 (\"feat(release): hide CRUMBS until the game server is deployed (#172)\")), served by vite preview.",
-  "recorded": "2026-12-20",
-  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader's notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
+  "client": "The production build of client/ as it is at b8b6417f (last changed in b8b6417f (\"refactor(visualisers): drop the sorting page's extra special cases (8d)\")), served by vite preview.",
+  "recorded": "2026-12-27",
+  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader's notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView, graph-view.ts describeGraph). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
  },
  "case": {
   "topic": "sorting-algorithms",
@@ -27,7 +27,7 @@
  },
  "played": {
   "ended": {
-   "readout": "Step 67 of 67",
+   "readout": "Step 61 of 61",
    "line": 4,
    "narration": "Quick sort",
    "drawing": {
@@ -38,7 +38,7 @@
   },
   "steps": [
    {
-    "readout": "Step 1 of 67",
+    "readout": "Step 1 of 61",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -48,7 +48,7 @@
     }
    },
    {
-    "readout": "Step 2 of 67",
+    "readout": "Step 2 of 61",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -58,7 +58,7 @@
     }
    },
    {
-    "readout": "Step 3 of 67",
+    "readout": "Step 3 of 61",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -68,7 +68,7 @@
     }
    },
    {
-    "readout": "Step 4 of 67",
+    "readout": "Step 4 of 61",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -78,7 +78,7 @@
     }
    },
    {
-    "readout": "Step 5 of 67",
+    "readout": "Step 5 of 61",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -88,7 +88,7 @@
     }
    },
    {
-    "readout": "Step 6 of 67",
+    "readout": "Step 6 of 61",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -98,7 +98,7 @@
     }
    },
    {
-    "readout": "Step 7 of 67",
+    "readout": "Step 7 of 61",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -108,7 +108,7 @@
     }
    },
    {
-    "readout": "Step 8 of 67",
+    "readout": "Step 8 of 61",
     "line": 17,
     "narration": "Quick sort",
     "drawing": {
@@ -118,7 +118,7 @@
     }
    },
    {
-    "readout": "Step 9 of 67",
+    "readout": "Step 9 of 61",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -128,7 +128,7 @@
     }
    },
    {
-    "readout": "Step 10 of 67",
+    "readout": "Step 10 of 61",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -138,7 +138,7 @@
     }
    },
    {
-    "readout": "Step 11 of 67",
+    "readout": "Step 11 of 61",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -148,7 +148,7 @@
     }
    },
    {
-    "readout": "Step 12 of 67",
+    "readout": "Step 12 of 61",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -158,7 +158,7 @@
     }
    },
    {
-    "readout": "Step 13 of 67",
+    "readout": "Step 13 of 61",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -168,7 +168,7 @@
     }
    },
    {
-    "readout": "Step 14 of 67",
+    "readout": "Step 14 of 61",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -178,7 +178,7 @@
     }
    },
    {
-    "readout": "Step 15 of 67",
+    "readout": "Step 15 of 61",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -188,7 +188,7 @@
     }
    },
    {
-    "readout": "Step 16 of 67",
+    "readout": "Step 16 of 61",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -198,7 +198,7 @@
     }
    },
    {
-    "readout": "Step 17 of 67",
+    "readout": "Step 17 of 61",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -208,7 +208,7 @@
     }
    },
    {
-    "readout": "Step 18 of 67",
+    "readout": "Step 18 of 61",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -218,7 +218,7 @@
     }
    },
    {
-    "readout": "Step 19 of 67",
+    "readout": "Step 19 of 61",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -228,7 +228,7 @@
     }
    },
    {
-    "readout": "Step 20 of 67",
+    "readout": "Step 20 of 61",
     "line": 20,
     "narration": "Quick sort",
     "drawing": {
@@ -238,7 +238,7 @@
     }
    },
    {
-    "readout": "Step 21 of 67",
+    "readout": "Step 21 of 61",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -248,7 +248,7 @@
     }
    },
    {
-    "readout": "Step 22 of 67",
+    "readout": "Step 22 of 61",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -258,7 +258,7 @@
     }
    },
    {
-    "readout": "Step 23 of 67",
+    "readout": "Step 23 of 61",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -268,7 +268,7 @@
     }
    },
    {
-    "readout": "Step 24 of 67",
+    "readout": "Step 24 of 61",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -278,7 +278,7 @@
     }
    },
    {
-    "readout": "Step 25 of 67",
+    "readout": "Step 25 of 61",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -288,7 +288,7 @@
     }
    },
    {
-    "readout": "Step 26 of 67",
+    "readout": "Step 26 of 61",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -298,7 +298,7 @@
     }
    },
    {
-    "readout": "Step 27 of 67",
+    "readout": "Step 27 of 61",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -308,7 +308,7 @@
     }
    },
    {
-    "readout": "Step 28 of 67",
+    "readout": "Step 28 of 61",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -318,7 +318,7 @@
     }
    },
    {
-    "readout": "Step 29 of 67",
+    "readout": "Step 29 of 61",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -328,7 +328,7 @@
     }
    },
    {
-    "readout": "Step 30 of 67",
+    "readout": "Step 30 of 61",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -338,7 +338,7 @@
     }
    },
    {
-    "readout": "Step 31 of 67",
+    "readout": "Step 31 of 61",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -348,7 +348,7 @@
     }
    },
    {
-    "readout": "Step 32 of 67",
+    "readout": "Step 32 of 61",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -358,7 +358,7 @@
     }
    },
    {
-    "readout": "Step 33 of 67",
+    "readout": "Step 33 of 61",
     "line": 20,
     "narration": "Quick sort",
     "drawing": {
@@ -368,7 +368,7 @@
     }
    },
    {
-    "readout": "Step 34 of 67",
+    "readout": "Step 34 of 61",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -378,7 +378,7 @@
     }
    },
    {
-    "readout": "Step 35 of 67",
+    "readout": "Step 35 of 61",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -388,7 +388,7 @@
     }
    },
    {
-    "readout": "Step 36 of 67",
+    "readout": "Step 36 of 61",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -398,7 +398,7 @@
     }
    },
    {
-    "readout": "Step 37 of 67",
+    "readout": "Step 37 of 61",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -408,7 +408,7 @@
     }
    },
    {
-    "readout": "Step 38 of 67",
+    "readout": "Step 38 of 61",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -418,7 +418,7 @@
     }
    },
    {
-    "readout": "Step 39 of 67",
+    "readout": "Step 39 of 61",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -428,7 +428,7 @@
     }
    },
    {
-    "readout": "Step 40 of 67",
+    "readout": "Step 40 of 61",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -438,7 +438,7 @@
     }
    },
    {
-    "readout": "Step 41 of 67",
+    "readout": "Step 41 of 61",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -448,7 +448,7 @@
     }
    },
    {
-    "readout": "Step 42 of 67",
+    "readout": "Step 42 of 61",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -458,7 +458,7 @@
     }
    },
    {
-    "readout": "Step 43 of 67",
+    "readout": "Step 43 of 61",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -468,7 +468,7 @@
     }
    },
    {
-    "readout": "Step 44 of 67",
+    "readout": "Step 44 of 61",
     "line": 20,
     "narration": "Quick sort",
     "drawing": {
@@ -478,7 +478,7 @@
     }
    },
    {
-    "readout": "Step 45 of 67",
+    "readout": "Step 45 of 61",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -488,7 +488,7 @@
     }
    },
    {
-    "readout": "Step 46 of 67",
+    "readout": "Step 46 of 61",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -498,17 +498,7 @@
     }
    },
    {
-    "readout": "Step 47 of 67",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "10 20[grey] 30[grey] 40[grey] 50[grey] 60[grey]",
-     "below": "",
-     "pointers": "compare@0 compare@0"
-    }
-   },
-   {
-    "readout": "Step 48 of 67",
+    "readout": "Step 47 of 61",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -518,17 +508,7 @@
     }
    },
    {
-    "readout": "Step 49 of 67",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "10[accent label plain grey] 20[accent label plain grey] 30[grey] 40[grey] 50[grey] 60[grey]",
-     "below": "",
-     "pointers": "compare@2 compare@1"
-    }
-   },
-   {
-    "readout": "Step 50 of 67",
+    "readout": "Step 48 of 61",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -538,17 +518,7 @@
     }
    },
    {
-    "readout": "Step 51 of 67",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "10[accent label plain grey] 20[accent label plain grey] 30[accent label plain grey] 40[grey] 50[grey] 60[grey]",
-     "below": "",
-     "pointers": "compare@3 compare@2"
-    }
-   },
-   {
-    "readout": "Step 52 of 67",
+    "readout": "Step 49 of 61",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -558,7 +528,7 @@
     }
    },
    {
-    "readout": "Step 53 of 67",
+    "readout": "Step 50 of 61",
     "line": 5,
     "narration": "Quick sort",
     "drawing": {
@@ -568,7 +538,7 @@
     }
    },
    {
-    "readout": "Step 54 of 67",
+    "readout": "Step 51 of 61",
     "line": 11,
     "narration": "Quick sort",
     "drawing": {
@@ -578,7 +548,7 @@
     }
    },
    {
-    "readout": "Step 55 of 67",
+    "readout": "Step 52 of 61",
     "line": 12,
     "narration": "Quick sort",
     "drawing": {
@@ -588,7 +558,7 @@
     }
    },
    {
-    "readout": "Step 56 of 67",
+    "readout": "Step 53 of 61",
     "line": 14,
     "narration": "Quick sort",
     "drawing": {
@@ -598,7 +568,7 @@
     }
    },
    {
-    "readout": "Step 57 of 67",
+    "readout": "Step 54 of 61",
     "line": 15,
     "narration": "Quick sort",
     "drawing": {
@@ -608,7 +578,7 @@
     }
    },
    {
-    "readout": "Step 58 of 67",
+    "readout": "Step 55 of 61",
     "line": 16,
     "narration": "Quick sort",
     "drawing": {
@@ -618,7 +588,7 @@
     }
    },
    {
-    "readout": "Step 59 of 67",
+    "readout": "Step 56 of 61",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -628,7 +598,7 @@
     }
    },
    {
-    "readout": "Step 60 of 67",
+    "readout": "Step 57 of 61",
     "line": 19,
     "narration": "Quick sort",
     "drawing": {
@@ -638,17 +608,7 @@
     }
    },
    {
-    "readout": "Step 61 of 67",
-    "line": 20,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "10[accent label plain grey] 20[accent label plain grey] 30[accent label plain grey] 40[accent label plain grey] 50[compare] 60[compare]",
-     "below": "",
-     "pointers": "pointer@5 danger@4"
-    }
-   },
-   {
-    "readout": "Step 62 of 67",
+    "readout": "Step 58 of 61",
     "line": 21,
     "narration": "Quick sort",
     "drawing": {
@@ -658,7 +618,7 @@
     }
    },
    {
-    "readout": "Step 63 of 67",
+    "readout": "Step 59 of 61",
     "line": 6,
     "narration": "Quick sort",
     "drawing": {
@@ -668,17 +628,7 @@
     }
    },
    {
-    "readout": "Step 64 of 67",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "10[accent label plain grey] 20[accent label plain grey] 30[accent label plain grey] 40[accent label plain grey] 50[grey] 60[grey]",
-     "below": "",
-     "pointers": "compare@4 compare@3"
-    }
-   },
-   {
-    "readout": "Step 65 of 67",
+    "readout": "Step 60 of 61",
     "line": 7,
     "narration": "Quick sort",
     "drawing": {
@@ -688,17 +638,7 @@
     }
    },
    {
-    "readout": "Step 66 of 67",
-    "line": 4,
-    "narration": "Quick sort",
-    "drawing": {
-     "top": "10[accent label plain grey] 20[accent label plain grey] 30[accent label plain grey] 40[accent label plain grey] 50[accent label plain grey] 60",
-     "below": "",
-     "pointers": "compare@5 compare@5"
-    }
-   },
-   {
-    "readout": "Step 67 of 67",
+    "readout": "Step 61 of 61",
     "line": 4,
     "narration": "Quick sort",
     "drawing": {

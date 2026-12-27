@@ -66,8 +66,8 @@ test.describe('visualiser theme switch keeps the run', () => {
       await playback.expectState({ button: 'Replay', step: before.step }, `${switched}, then Replay: the run should play to its end again`, 30_000);
       await playback.transport.stepBack();
       await playback.expectState(
-        { button: 'Play', step: `Step ${op.stepsBack[0]} of ${op.steps}` },
-        `${switched}, Replay to the end, then Previous step: should stop at step ${op.stepsBack[0]}, paused, as it does without a theme switch`,
+        { button: 'Play', step: `Step ${op.steps - 1} of ${op.steps}` },
+        `${switched}, Replay to the end, then Previous step: should stop at step ${op.steps - 1}, paused, as it does without a theme switch`,
       );
     });
 

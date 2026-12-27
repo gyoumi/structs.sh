@@ -111,7 +111,7 @@ describe('SortsAnimationProducer shared parts', () => {
       methods.filter(
         (method) => typeof (producer as unknown as Record<string, unknown>)[method] !== 'function'
       ),
-      `new SortsAnimationProducer(): pointer methods missing (should move up from SortsQuickAnimationProducer)`
+      'new SortsAnimationProducer(): pointer methods missing'
     ).toEqual([]);
     const after = (label: string, call: (step: SortsAnimationProducer) => void) => {
       const step = new SortsAnimationProducer();

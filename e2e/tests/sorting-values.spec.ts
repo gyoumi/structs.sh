@@ -63,7 +63,7 @@ test.describe('adding and removing sorting values', () => {
     await sorting.open(start);
     const ctx = describeRun('bubble', start, ' at 5×');
     await sorting.runSort('bubble', ctx);
-    await sorting.expectEnded(10, [10, 20, 30], `${ctx}: the sort should end with the values in order`);
+    await sorting.expectEnded(6, [10, 20, 30], `${ctx}: the sort should end with the values in order`);
     await visualiser.run('append', '15 5');
     const message = `${ctx}, then Add values "15 5": the new values should go after the sorted ones, unsorted, with no steps, every bar plain, of its value's height, with its number centred under it (narration, play button, step readout, values left to right, the drawing)`;
     await expect.poll(() => sorting.shown(message), { message, intervals: [100] }).toEqual(noSteps('Add values 15 5', [10, 20, 30, 15, 5]));
@@ -82,18 +82,18 @@ test.describe('sorting again', () => {
     await sorting.expectEnded(sortingRecording().runs.bubble.mixed.steps, [10, 20, 30, 40, 50, 60], `${ctx}: the first sort should end with the values in order`);
     await visualiser.run('bubble');
     await sorting.expectEnded(
-      11,
+      6,
       [10, 20, 30, 40, 50, 60],
-      `${ctx}, then bubble sort again: the second run starts from the sorted list, so it should take one pass of 5 comparisons (two steps each) and the break, 11 steps, and leave the order alone`,
+      `${ctx}, then bubble sort again: the second run starts from the sorted list, so it should take one pass of 5 comparisons and the break, 6 steps, and leave the order alone`,
     );
     await visualiser.transport.rewind();
     const again = `${ctx}, then bubble sort again, Back to the start, then Next step to the end`;
-    await sorting.playback.expectState({ button: 'Play', step: 'Step 0 of 11' }, again);
+    await sorting.playback.expectState({ button: 'Play', step: 'Step 0 of 6' }, again);
     const steps = await sorting.drawing.stepToTheEnd(again, { views: false });
     expect(
       steps.map((step) => step.line),
       `${again}: the code line after each step: only comparisons (line 5), never a swap (line 6), then break (line 11)`,
-    ).toEqual([5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 11]);
+    ).toEqual([5, 5, 5, 5, 5, 11]);
   });
 
   test('insertion sort after Add values sorts the new values in among the sorted ones', async ({ page, visualiser }) => {
@@ -102,14 +102,14 @@ test.describe('sorting again', () => {
     await sorting.open(start);
     const ctx = describeRun('bubble', start, ' at 5×');
     await sorting.runSort('bubble', ctx);
-    await sorting.expectEnded(10, [10, 20, 30], `${ctx}: the first sort should end with the values in order`);
+    await sorting.expectEnded(6, [10, 20, 30], `${ctx}: the first sort should end with the values in order`);
     await visualiser.run('append', '25 5');
     const added = `${ctx}, then Add values "25 5" (narration, play button, step readout, values left to right, the drawing)`;
     await expect.poll(() => sorting.shown(added), { message: added, intervals: [100] }).toEqual(noSteps('Add values 25 5', [10, 20, 30, 25, 5]));
-    const then = `${ctx}, then Add values "25 5", then insertion sort: it should play to its end in 34 steps with all five values in order, every bar plain, of its value's height, with its number centred under it (narration, play button, step readout, values left to right, the drawing)`;
+    const then = `${ctx}, then Add values "25 5", then insertion sort: it should play to its end in 26 steps with all five values in order, every bar plain, of its value's height, with its number centred under it (narration, play button, step readout, values left to right, the drawing)`;
     await visualiser.run('insertion');
     await expect
       .poll(() => sorting.shown(then), { message: then, timeout: 60_000, intervals: [100] })
-      .toEqual({ narration: 'Insertion sort', button: 'Replay', step: 'Step 34 of 34', values: [5, 10, 20, 25, 30], drawing: plainRow([5, 10, 20, 25, 30]) });
+      .toEqual({ narration: 'Insertion sort', button: 'Replay', step: 'Step 26 of 26', values: [5, 10, 20, 25, 30], drawing: plainRow([5, 10, 20, 25, 30]) });
   });
 });

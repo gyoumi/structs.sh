@@ -122,23 +122,20 @@ describe('sorting.c sorts', () => {
       ).toEqual([]);
     });
 
-    const isUndrawn = data.length === 0 || (fn === 'run_merge_sort' && data.length < 2);
-    if (!isUndrawn) {
-      expect(
-        steps
-          .at(-1)
-          ?.bars.map(({ value, row, tone, label, faded }) => ({ value, row, tone, label, faded })),
-        `${what}: the last step shows the sorted values, plain, in the top row`
-      ).toEqual(
-        expected.map((value) => ({
-          value,
-          row: 'top',
-          tone: 'plain',
-          label: 'plain',
-          faded: false,
-        }))
-      );
-    }
+    expect(
+      steps
+        .at(-1)
+        ?.bars.map(({ value, row, tone, label, faded }) => ({ value, row, tone, label, faded })),
+      `${what}: the last step shows the sorted values, plain, in the top row`
+    ).toEqual(
+      expected.map((value) => ({
+        value,
+        row: 'top',
+        tone: 'plain',
+        label: 'plain',
+        faded: false,
+      }))
+    );
   });
 
   it.each(CASES)('$fn leaves nothing allocated on $name', ({ fn, name, data }) => {

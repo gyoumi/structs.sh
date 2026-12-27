@@ -1,8 +1,8 @@
 {
  "about": {
   "page": "/crumbs, serving the case's crumb at /api/crumbs",
-  "client": "The production build of client/ as it is at fe3eb05f (last changed in 83131ab6 (\"feat(release): hide CRUMBS until the game server is deployed (#172)\")), served by vite preview.",
-  "recorded": "2026-12-20",
+  "client": "The production build of client/ as it is at b8b6417f (last changed in b8b6417f (\"refactor(visualisers): drop the sorting page's extra special cases (8d)\")), served by vite preview.",
+  "recorded": "2026-12-27",
   "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) served the crumb on /crumbs in a fresh light-theme browser (building Index drift's operations first), set Speed 5x, pressed Run and waited for it to end by itself (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), and read after each step the Step N of M readout, each stage's drawing in its visualiser's notation, every readout of the template, the count beside each stage of a two-stage crumb, and quicksort's Step card. It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
  },
  "case": {
@@ -27,7 +27,7 @@
  },
  "played": {
   "ended": {
-   "readout": "Step 76 of 76",
+   "readout": "Step 65 of 65",
    "stages": {
     "Insertion sort": {
      "top": "1 2 3 4 5 6 7 8",
@@ -50,7 +50,7 @@
   },
   "steps": [
    {
-    "readout": "Step 1 of 76",
+    "readout": "Step 1 of 65",
     "stages": {
      "Insertion sort": {
       "top": "5[accent] 3 8 1 7 2 6 4",
@@ -72,7 +72,7 @@
     }
    },
    {
-    "readout": "Step 2 of 76",
+    "readout": "Step 2 of 65",
     "stages": {
      "Insertion sort": {
       "top": "5[accent] 3[compare] 8 1 7 2 6 4",
@@ -94,7 +94,7 @@
     }
    },
    {
-    "readout": "Step 3 of 76",
+    "readout": "Step 3 of 65",
     "stages": {
      "Insertion sort": {
       "top": "5[compare] 3[compare] 8 1 7 2 6 4",
@@ -109,17 +109,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "0",
+     "Insertion comparisons": "1",
      "Merge comparisons": "1",
-     "Insertion sort stage count": "0",
+     "Insertion sort stage count": "1",
      "Merge sort stage count": "1"
     }
    },
    {
-    "readout": "Step 4 of 76",
+    "readout": "Step 4 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "5[compare] 3[compare] 8 1 7 2 6 4",
+      "top": "3[compare] 5[accent] 8 1 7 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -138,10 +138,10 @@
     }
    },
    {
-    "readout": "Step 5 of 76",
+    "readout": "Step 5 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "3[compare] 5[accent] 8 1 7 2 6 4",
+      "top": "3[accent] 5[accent] 8 1 7 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -160,10 +160,10 @@
     }
    },
    {
-    "readout": "Step 6 of 76",
+    "readout": "Step 6 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "3[accent] 5[accent] 8 1 7 2 6 4",
+      "top": "3[accent] 5[accent] 8[compare] 1 7 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -182,10 +182,10 @@
     }
    },
    {
-    "readout": "Step 7 of 76",
+    "readout": "Step 7 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "3[accent] 5[accent] 8[compare] 1 7 2 6 4",
+      "top": "3[accent] 5[compare] 8[compare] 1 7 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -197,17 +197,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "1",
+     "Insertion comparisons": "2",
      "Merge comparisons": "1",
-     "Insertion sort stage count": "1",
+     "Insertion sort stage count": "2",
      "Merge sort stage count": "1"
     }
    },
    {
-    "readout": "Step 8 of 76",
+    "readout": "Step 8 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "3[accent] 5[compare] 8[compare] 1 7 2 6 4",
+      "top": "3[accent] 5[accent] 8[compare] 1 7 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -219,17 +219,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "1",
+     "Insertion comparisons": "2",
      "Merge comparisons": "2",
-     "Insertion sort stage count": "1",
+     "Insertion sort stage count": "2",
      "Merge sort stage count": "2"
     }
    },
    {
-    "readout": "Step 9 of 76",
+    "readout": "Step 9 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "3[accent] 5[compare] 8[compare] 1 7 2 6 4",
+      "top": "3[accent] 5[accent] 8[accent] 1 7 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -248,10 +248,10 @@
     }
    },
    {
-    "readout": "Step 10 of 76",
+    "readout": "Step 10 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "3[accent] 5[accent] 8[compare] 1 7 2 6 4",
+      "top": "3[accent] 5[accent] 8[accent] 1[compare] 7 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -270,10 +270,10 @@
     }
    },
    {
-    "readout": "Step 11 of 76",
+    "readout": "Step 11 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "3[accent] 5[accent] 8[accent] 1 7 2 6 4",
+      "top": "3[accent] 5[accent] 8[compare] 1[compare] 7 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -285,17 +285,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "2",
+     "Insertion comparisons": "3",
      "Merge comparisons": "2",
-     "Insertion sort stage count": "2",
+     "Insertion sort stage count": "3",
      "Merge sort stage count": "2"
     }
    },
    {
-    "readout": "Step 12 of 76",
+    "readout": "Step 12 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "3[accent] 5[accent] 8[accent] 1[compare] 7 2 6 4",
+      "top": "3[accent] 5[accent] 1[compare] 8[accent] 7 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -307,17 +307,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "2",
+     "Insertion comparisons": "3",
      "Merge comparisons": "2",
-     "Insertion sort stage count": "2",
+     "Insertion sort stage count": "3",
      "Merge sort stage count": "2"
     }
    },
    {
-    "readout": "Step 13 of 76",
+    "readout": "Step 13 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "3[accent] 5[accent] 8[compare] 1[compare] 7 2 6 4",
+      "top": "3[accent] 5[compare] 1[compare] 8[accent] 7 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -329,17 +329,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "2",
+     "Insertion comparisons": "4",
      "Merge comparisons": "2",
-     "Insertion sort stage count": "2",
+     "Insertion sort stage count": "4",
      "Merge sort stage count": "2"
     }
    },
    {
-    "readout": "Step 14 of 76",
+    "readout": "Step 14 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "3[accent] 5[accent] 8[compare] 1[compare] 7 2 6 4",
+      "top": "3[accent] 1[compare] 5[accent] 8[accent] 7 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -351,17 +351,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "3",
+     "Insertion comparisons": "4",
      "Merge comparisons": "3",
-     "Insertion sort stage count": "3",
+     "Insertion sort stage count": "4",
      "Merge sort stage count": "3"
     }
    },
    {
-    "readout": "Step 15 of 76",
+    "readout": "Step 15 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "3[accent] 5[accent] 1[compare] 8[accent] 7 2 6 4",
+      "top": "3[compare] 1[compare] 5[accent] 8[accent] 7 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -373,17 +373,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "3",
+     "Insertion comparisons": "5",
      "Merge comparisons": "3",
-     "Insertion sort stage count": "3",
+     "Insertion sort stage count": "5",
      "Merge sort stage count": "3"
     }
    },
    {
-    "readout": "Step 16 of 76",
+    "readout": "Step 16 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "3[accent] 5[compare] 1[compare] 8[accent] 7 2 6 4",
+      "top": "1[compare] 3[accent] 5[accent] 8[accent] 7 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -395,17 +395,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "3",
+     "Insertion comparisons": "5",
      "Merge comparisons": "4",
-     "Insertion sort stage count": "3",
+     "Insertion sort stage count": "5",
      "Merge sort stage count": "4"
     }
    },
    {
-    "readout": "Step 17 of 76",
+    "readout": "Step 17 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "3[accent] 5[compare] 1[compare] 8[accent] 7 2 6 4",
+      "top": "1[accent] 3[accent] 5[accent] 8[accent] 7 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -417,17 +417,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "4",
+     "Insertion comparisons": "5",
      "Merge comparisons": "4",
-     "Insertion sort stage count": "4",
+     "Insertion sort stage count": "5",
      "Merge sort stage count": "4"
     }
    },
    {
-    "readout": "Step 18 of 76",
+    "readout": "Step 18 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "3[accent] 1[compare] 5[accent] 8[accent] 7 2 6 4",
+      "top": "1[accent] 3[accent] 5[accent] 8[accent] 7[compare] 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -439,17 +439,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "4",
+     "Insertion comparisons": "5",
      "Merge comparisons": "5",
-     "Insertion sort stage count": "4",
+     "Insertion sort stage count": "5",
      "Merge sort stage count": "5"
     }
    },
    {
-    "readout": "Step 19 of 76",
+    "readout": "Step 19 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "3[compare] 1[compare] 5[accent] 8[accent] 7 2 6 4",
+      "top": "1[accent] 3[accent] 5[accent] 8[compare] 7[compare] 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -461,17 +461,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "4",
+     "Insertion comparisons": "6",
      "Merge comparisons": "5",
-     "Insertion sort stage count": "4",
+     "Insertion sort stage count": "6",
      "Merge sort stage count": "5"
     }
    },
    {
-    "readout": "Step 20 of 76",
+    "readout": "Step 20 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "3[compare] 1[compare] 5[accent] 8[accent] 7 2 6 4",
+      "top": "1[accent] 3[accent] 5[accent] 7[compare] 8[accent] 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -483,17 +483,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "5",
+     "Insertion comparisons": "6",
      "Merge comparisons": "5",
-     "Insertion sort stage count": "5",
+     "Insertion sort stage count": "6",
      "Merge sort stage count": "5"
     }
    },
    {
-    "readout": "Step 21 of 76",
+    "readout": "Step 21 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[compare] 3[accent] 5[accent] 8[accent] 7 2 6 4",
+      "top": "1[accent] 3[accent] 5[compare] 7[compare] 8[accent] 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -505,17 +505,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "5",
+     "Insertion comparisons": "7",
      "Merge comparisons": "5",
-     "Insertion sort stage count": "5",
+     "Insertion sort stage count": "7",
      "Merge sort stage count": "5"
     }
    },
    {
-    "readout": "Step 22 of 76",
+    "readout": "Step 22 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 5[accent] 8[accent] 7 2 6 4",
+      "top": "1[accent] 3[accent] 5[accent] 7[compare] 8[accent] 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -527,17 +527,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "5",
+     "Insertion comparisons": "7",
      "Merge comparisons": "5",
-     "Insertion sort stage count": "5",
+     "Insertion sort stage count": "7",
      "Merge sort stage count": "5"
     }
    },
    {
-    "readout": "Step 23 of 76",
+    "readout": "Step 23 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 5[accent] 8[accent] 7[compare] 2 6 4",
+      "top": "1[accent] 3[accent] 5[accent] 7[accent] 8[accent] 2 6 4",
       "below": "",
       "pointers": ""
      },
@@ -549,17 +549,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "5",
+     "Insertion comparisons": "7",
      "Merge comparisons": "5",
-     "Insertion sort stage count": "5",
+     "Insertion sort stage count": "7",
      "Merge sort stage count": "5"
     }
    },
    {
-    "readout": "Step 24 of 76",
+    "readout": "Step 24 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 5[accent] 8[compare] 7[compare] 2 6 4",
+      "top": "1[accent] 3[accent] 5[accent] 7[accent] 8[accent] 2[compare] 6 4",
       "below": "",
       "pointers": ""
      },
@@ -571,17 +571,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "5",
+     "Insertion comparisons": "7",
      "Merge comparisons": "5",
-     "Insertion sort stage count": "5",
+     "Insertion sort stage count": "7",
      "Merge sort stage count": "5"
     }
    },
    {
-    "readout": "Step 25 of 76",
+    "readout": "Step 25 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 5[accent] 8[compare] 7[compare] 2 6 4",
+      "top": "1[accent] 3[accent] 5[accent] 7[accent] 8[compare] 2[compare] 6 4",
       "below": "",
       "pointers": ""
      },
@@ -593,17 +593,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "6",
+     "Insertion comparisons": "8",
      "Merge comparisons": "5",
-     "Insertion sort stage count": "6",
+     "Insertion sort stage count": "8",
      "Merge sort stage count": "5"
     }
    },
    {
-    "readout": "Step 26 of 76",
+    "readout": "Step 26 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 5[accent] 7[compare] 8[accent] 2 6 4",
+      "top": "1[accent] 3[accent] 5[accent] 7[accent] 2[compare] 8[accent] 6 4",
       "below": "",
       "pointers": ""
      },
@@ -615,17 +615,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "6",
+     "Insertion comparisons": "8",
      "Merge comparisons": "6",
-     "Insertion sort stage count": "6",
+     "Insertion sort stage count": "8",
      "Merge sort stage count": "6"
     }
    },
    {
-    "readout": "Step 27 of 76",
+    "readout": "Step 27 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 5[compare] 7[compare] 8[accent] 2 6 4",
+      "top": "1[accent] 3[accent] 5[accent] 7[compare] 2[compare] 8[accent] 6 4",
       "below": "",
       "pointers": ""
      },
@@ -637,17 +637,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "6",
+     "Insertion comparisons": "9",
      "Merge comparisons": "6",
-     "Insertion sort stage count": "6",
+     "Insertion sort stage count": "9",
      "Merge sort stage count": "6"
     }
    },
    {
-    "readout": "Step 28 of 76",
+    "readout": "Step 28 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 5[compare] 7[compare] 8[accent] 2 6 4",
+      "top": "1[accent] 3[accent] 5[accent] 2[compare] 7[accent] 8[accent] 6 4",
       "below": "",
       "pointers": ""
      },
@@ -659,17 +659,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "7",
+     "Insertion comparisons": "9",
      "Merge comparisons": "6",
-     "Insertion sort stage count": "7",
+     "Insertion sort stage count": "9",
      "Merge sort stage count": "6"
     }
    },
    {
-    "readout": "Step 29 of 76",
+    "readout": "Step 29 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 5[accent] 7[compare] 8[accent] 2 6 4",
+      "top": "1[accent] 3[accent] 5[compare] 2[compare] 7[accent] 8[accent] 6 4",
       "below": "",
       "pointers": ""
      },
@@ -681,17 +681,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "7",
+     "Insertion comparisons": "10",
      "Merge comparisons": "6",
-     "Insertion sort stage count": "7",
+     "Insertion sort stage count": "10",
      "Merge sort stage count": "6"
     }
    },
    {
-    "readout": "Step 30 of 76",
+    "readout": "Step 30 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 5[accent] 7[accent] 8[accent] 2 6 4",
+      "top": "1[accent] 3[accent] 2[compare] 5[accent] 7[accent] 8[accent] 6 4",
       "below": "",
       "pointers": ""
      },
@@ -703,17 +703,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "7",
+     "Insertion comparisons": "10",
      "Merge comparisons": "6",
-     "Insertion sort stage count": "7",
+     "Insertion sort stage count": "10",
      "Merge sort stage count": "6"
     }
    },
    {
-    "readout": "Step 31 of 76",
+    "readout": "Step 31 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 5[accent] 7[accent] 8[accent] 2[compare] 6 4",
+      "top": "1[accent] 3[compare] 2[compare] 5[accent] 7[accent] 8[accent] 6 4",
       "below": "",
       "pointers": ""
      },
@@ -725,17 +725,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "7",
+     "Insertion comparisons": "11",
      "Merge comparisons": "6",
-     "Insertion sort stage count": "7",
+     "Insertion sort stage count": "11",
      "Merge sort stage count": "6"
     }
    },
    {
-    "readout": "Step 32 of 76",
+    "readout": "Step 32 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 5[accent] 7[accent] 8[compare] 2[compare] 6 4",
+      "top": "1[accent] 2[compare] 3[accent] 5[accent] 7[accent] 8[accent] 6 4",
       "below": "",
       "pointers": ""
      },
@@ -747,17 +747,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "7",
+     "Insertion comparisons": "11",
      "Merge comparisons": "7",
-     "Insertion sort stage count": "7",
+     "Insertion sort stage count": "11",
      "Merge sort stage count": "7"
     }
    },
    {
-    "readout": "Step 33 of 76",
+    "readout": "Step 33 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 5[accent] 7[accent] 8[compare] 2[compare] 6 4",
+      "top": "1[compare] 2[compare] 3[accent] 5[accent] 7[accent] 8[accent] 6 4",
       "below": "",
       "pointers": ""
      },
@@ -769,17 +769,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "8",
+     "Insertion comparisons": "12",
      "Merge comparisons": "7",
-     "Insertion sort stage count": "8",
+     "Insertion sort stage count": "12",
      "Merge sort stage count": "7"
     }
    },
    {
-    "readout": "Step 34 of 76",
+    "readout": "Step 34 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 5[accent] 7[accent] 2[compare] 8[accent] 6 4",
+      "top": "1[accent] 2[compare] 3[accent] 5[accent] 7[accent] 8[accent] 6 4",
       "below": "",
       "pointers": ""
      },
@@ -791,17 +791,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "8",
+     "Insertion comparisons": "12",
      "Merge comparisons": "7",
-     "Insertion sort stage count": "8",
+     "Insertion sort stage count": "12",
      "Merge sort stage count": "7"
     }
    },
    {
-    "readout": "Step 35 of 76",
+    "readout": "Step 35 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 5[accent] 7[compare] 2[compare] 8[accent] 6 4",
+      "top": "1[accent] 2[accent] 3[accent] 5[accent] 7[accent] 8[accent] 6 4",
       "below": "",
       "pointers": ""
      },
@@ -813,17 +813,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "8",
+     "Insertion comparisons": "12",
      "Merge comparisons": "7",
-     "Insertion sort stage count": "8",
+     "Insertion sort stage count": "12",
      "Merge sort stage count": "7"
     }
    },
    {
-    "readout": "Step 36 of 76",
+    "readout": "Step 36 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 5[accent] 7[compare] 2[compare] 8[accent] 6 4",
+      "top": "1[accent] 2[accent] 3[accent] 5[accent] 7[accent] 8[accent] 6[compare] 4",
       "below": "",
       "pointers": ""
      },
@@ -835,17 +835,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "9",
+     "Insertion comparisons": "12",
      "Merge comparisons": "7",
-     "Insertion sort stage count": "9",
+     "Insertion sort stage count": "12",
      "Merge sort stage count": "7"
     }
    },
    {
-    "readout": "Step 37 of 76",
+    "readout": "Step 37 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 5[accent] 2[compare] 7[accent] 8[accent] 6 4",
+      "top": "1[accent] 2[accent] 3[accent] 5[accent] 7[accent] 8[compare] 6[compare] 4",
       "below": "",
       "pointers": ""
      },
@@ -857,17 +857,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "9",
+     "Insertion comparisons": "13",
      "Merge comparisons": "7",
-     "Insertion sort stage count": "9",
+     "Insertion sort stage count": "13",
      "Merge sort stage count": "7"
     }
    },
    {
-    "readout": "Step 38 of 76",
+    "readout": "Step 38 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 5[compare] 2[compare] 7[accent] 8[accent] 6 4",
+      "top": "1[accent] 2[accent] 3[accent] 5[accent] 7[accent] 6[compare] 8[accent] 4",
       "below": "",
       "pointers": ""
      },
@@ -879,17 +879,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "9",
+     "Insertion comparisons": "13",
      "Merge comparisons": "8",
-     "Insertion sort stage count": "9",
+     "Insertion sort stage count": "13",
      "Merge sort stage count": "8"
     }
    },
    {
-    "readout": "Step 39 of 76",
+    "readout": "Step 39 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 5[compare] 2[compare] 7[accent] 8[accent] 6 4",
+      "top": "1[accent] 2[accent] 3[accent] 5[accent] 7[compare] 6[compare] 8[accent] 4",
       "below": "",
       "pointers": ""
      },
@@ -901,17 +901,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "10",
+     "Insertion comparisons": "14",
      "Merge comparisons": "8",
-     "Insertion sort stage count": "10",
+     "Insertion sort stage count": "14",
      "Merge sort stage count": "8"
     }
    },
    {
-    "readout": "Step 40 of 76",
+    "readout": "Step 40 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[accent] 2[compare] 5[accent] 7[accent] 8[accent] 6 4",
+      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[compare] 7[accent] 8[accent] 4",
       "below": "",
       "pointers": ""
      },
@@ -923,17 +923,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "10",
+     "Insertion comparisons": "14",
      "Merge comparisons": "9",
-     "Insertion sort stage count": "10",
+     "Insertion sort stage count": "14",
      "Merge sort stage count": "9"
     }
    },
    {
-    "readout": "Step 41 of 76",
+    "readout": "Step 41 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[compare] 2[compare] 5[accent] 7[accent] 8[accent] 6 4",
+      "top": "1[accent] 2[accent] 3[accent] 5[compare] 6[compare] 7[accent] 8[accent] 4",
       "below": "",
       "pointers": ""
      },
@@ -945,17 +945,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "10",
+     "Insertion comparisons": "15",
      "Merge comparisons": "9",
-     "Insertion sort stage count": "10",
+     "Insertion sort stage count": "15",
      "Merge sort stage count": "9"
     }
    },
    {
-    "readout": "Step 42 of 76",
+    "readout": "Step 42 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 3[compare] 2[compare] 5[accent] 7[accent] 8[accent] 6 4",
+      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[compare] 7[accent] 8[accent] 4",
       "below": "",
       "pointers": ""
      },
@@ -967,17 +967,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "11",
+     "Insertion comparisons": "15",
      "Merge comparisons": "10",
-     "Insertion sort stage count": "11",
+     "Insertion sort stage count": "15",
      "Merge sort stage count": "10"
     }
    },
    {
-    "readout": "Step 43 of 76",
+    "readout": "Step 43 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[compare] 3[accent] 5[accent] 7[accent] 8[accent] 6 4",
+      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[accent] 7[accent] 8[accent] 4",
       "below": "",
       "pointers": ""
      },
@@ -989,17 +989,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "11",
+     "Insertion comparisons": "15",
      "Merge comparisons": "10",
-     "Insertion sort stage count": "11",
+     "Insertion sort stage count": "15",
      "Merge sort stage count": "10"
     }
    },
    {
-    "readout": "Step 44 of 76",
+    "readout": "Step 44 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[compare] 2[compare] 3[accent] 5[accent] 7[accent] 8[accent] 6 4",
+      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[accent] 7[accent] 8[accent] 4[compare]",
       "below": "",
       "pointers": ""
      },
@@ -1011,17 +1011,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "11",
+     "Insertion comparisons": "15",
      "Merge comparisons": "10",
-     "Insertion sort stage count": "11",
+     "Insertion sort stage count": "15",
      "Merge sort stage count": "10"
     }
    },
    {
-    "readout": "Step 45 of 76",
+    "readout": "Step 45 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[compare] 2[compare] 3[accent] 5[accent] 7[accent] 8[accent] 6 4",
+      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[accent] 7[accent] 8[compare] 4[compare]",
       "below": "",
       "pointers": ""
      },
@@ -1033,17 +1033,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "12",
+     "Insertion comparisons": "16",
      "Merge comparisons": "10",
-     "Insertion sort stage count": "12",
+     "Insertion sort stage count": "16",
      "Merge sort stage count": "10"
     }
    },
    {
-    "readout": "Step 46 of 76",
+    "readout": "Step 46 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[compare] 3[accent] 5[accent] 7[accent] 8[accent] 6 4",
+      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[accent] 7[accent] 4[compare] 8[accent]",
       "below": "",
       "pointers": ""
      },
@@ -1055,17 +1055,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "12",
+     "Insertion comparisons": "16",
      "Merge comparisons": "10",
-     "Insertion sort stage count": "12",
+     "Insertion sort stage count": "16",
      "Merge sort stage count": "10"
     }
    },
    {
-    "readout": "Step 47 of 76",
+    "readout": "Step 47 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 7[accent] 8[accent] 6 4",
+      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[accent] 7[compare] 4[compare] 8[accent]",
       "below": "",
       "pointers": ""
      },
@@ -1077,17 +1077,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "12",
+     "Insertion comparisons": "17",
      "Merge comparisons": "10",
-     "Insertion sort stage count": "12",
+     "Insertion sort stage count": "17",
      "Merge sort stage count": "10"
     }
    },
    {
-    "readout": "Step 48 of 76",
+    "readout": "Step 48 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 7[accent] 8[accent] 6[compare] 4",
+      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[accent] 4[compare] 7[accent] 8[accent]",
       "below": "",
       "pointers": ""
      },
@@ -1099,17 +1099,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "12",
+     "Insertion comparisons": "17",
      "Merge comparisons": "10",
-     "Insertion sort stage count": "12",
+     "Insertion sort stage count": "17",
      "Merge sort stage count": "10"
     }
    },
    {
-    "readout": "Step 49 of 76",
+    "readout": "Step 49 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 7[accent] 8[compare] 6[compare] 4",
+      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[compare] 4[compare] 7[accent] 8[accent]",
       "below": "",
       "pointers": ""
      },
@@ -1121,17 +1121,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "12",
+     "Insertion comparisons": "18",
      "Merge comparisons": "10",
-     "Insertion sort stage count": "12",
+     "Insertion sort stage count": "18",
      "Merge sort stage count": "10"
     }
    },
    {
-    "readout": "Step 50 of 76",
+    "readout": "Step 50 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 7[accent] 8[compare] 6[compare] 4",
+      "top": "1[accent] 2[accent] 3[accent] 5[accent] 4[compare] 6[accent] 7[accent] 8[accent]",
       "below": "",
       "pointers": ""
      },
@@ -1143,17 +1143,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "13",
+     "Insertion comparisons": "18",
      "Merge comparisons": "11",
-     "Insertion sort stage count": "13",
+     "Insertion sort stage count": "18",
      "Merge sort stage count": "11"
     }
    },
    {
-    "readout": "Step 51 of 76",
+    "readout": "Step 51 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 7[accent] 6[compare] 8[accent] 4",
+      "top": "1[accent] 2[accent] 3[accent] 5[compare] 4[compare] 6[accent] 7[accent] 8[accent]",
       "below": "",
       "pointers": ""
      },
@@ -1165,17 +1165,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "13",
+     "Insertion comparisons": "19",
      "Merge comparisons": "11",
-     "Insertion sort stage count": "13",
+     "Insertion sort stage count": "19",
      "Merge sort stage count": "11"
     }
    },
    {
-    "readout": "Step 52 of 76",
+    "readout": "Step 52 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 7[compare] 6[compare] 8[accent] 4",
+      "top": "1[accent] 2[accent] 3[accent] 4[compare] 5[accent] 6[accent] 7[accent] 8[accent]",
       "below": "",
       "pointers": ""
      },
@@ -1187,17 +1187,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "13",
+     "Insertion comparisons": "19",
      "Merge comparisons": "12",
-     "Insertion sort stage count": "13",
+     "Insertion sort stage count": "19",
      "Merge sort stage count": "12"
     }
    },
    {
-    "readout": "Step 53 of 76",
+    "readout": "Step 53 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 7[compare] 6[compare] 8[accent] 4",
+      "top": "1[accent] 2[accent] 3[compare] 4[compare] 5[accent] 6[accent] 7[accent] 8[accent]",
       "below": "",
       "pointers": ""
      },
@@ -1209,17 +1209,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "14",
+     "Insertion comparisons": "20",
      "Merge comparisons": "12",
-     "Insertion sort stage count": "14",
+     "Insertion sort stage count": "20",
      "Merge sort stage count": "12"
     }
    },
    {
-    "readout": "Step 54 of 76",
+    "readout": "Step 54 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[compare] 7[accent] 8[accent] 4",
+      "top": "1[accent] 2[accent] 3[accent] 4[compare] 5[accent] 6[accent] 7[accent] 8[accent]",
       "below": "",
       "pointers": ""
      },
@@ -1231,17 +1231,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "14",
+     "Insertion comparisons": "20",
      "Merge comparisons": "13",
-     "Insertion sort stage count": "14",
+     "Insertion sort stage count": "20",
      "Merge sort stage count": "13"
     }
    },
    {
-    "readout": "Step 55 of 76",
+    "readout": "Step 55 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[compare] 6[compare] 7[accent] 8[accent] 4",
+      "top": "1[accent] 2[accent] 3[accent] 4[accent] 5[accent] 6[accent] 7[accent] 8[accent]",
       "below": "",
       "pointers": ""
      },
@@ -1253,17 +1253,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "14",
+     "Insertion comparisons": "20",
      "Merge comparisons": "13",
-     "Insertion sort stage count": "14",
+     "Insertion sort stage count": "20",
      "Merge sort stage count": "13"
     }
    },
    {
-    "readout": "Step 56 of 76",
+    "readout": "Step 56 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[compare] 6[compare] 7[accent] 8[accent] 4",
+      "top": "1 2 3 4 5 6 7 8",
       "below": "",
       "pointers": ""
      },
@@ -1275,17 +1275,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "15",
+     "Insertion comparisons": "20",
      "Merge comparisons": "14",
-     "Insertion sort stage count": "15",
+     "Insertion sort stage count": "20",
      "Merge sort stage count": "14"
     }
    },
    {
-    "readout": "Step 57 of 76",
+    "readout": "Step 57 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[compare] 7[accent] 8[accent] 4",
+      "top": "1 2 3 4 5 6 7 8",
       "below": "",
       "pointers": ""
      },
@@ -1297,17 +1297,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "15",
+     "Insertion comparisons": "20",
      "Merge comparisons": "14",
-     "Insertion sort stage count": "15",
+     "Insertion sort stage count": "20",
      "Merge sort stage count": "14"
     }
    },
    {
-    "readout": "Step 58 of 76",
+    "readout": "Step 58 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[accent] 7[accent] 8[accent] 4",
+      "top": "1 2 3 4 5 6 7 8",
       "below": "",
       "pointers": ""
      },
@@ -1319,17 +1319,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "15",
+     "Insertion comparisons": "20",
      "Merge comparisons": "15",
-     "Insertion sort stage count": "15",
+     "Insertion sort stage count": "20",
      "Merge sort stage count": "15"
     }
    },
    {
-    "readout": "Step 59 of 76",
+    "readout": "Step 59 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[accent] 7[accent] 8[accent] 4[compare]",
+      "top": "1 2 3 4 5 6 7 8",
       "below": "",
       "pointers": ""
      },
@@ -1341,17 +1341,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "15",
+     "Insertion comparisons": "20",
      "Merge comparisons": "15",
-     "Insertion sort stage count": "15",
+     "Insertion sort stage count": "20",
      "Merge sort stage count": "15"
     }
    },
    {
-    "readout": "Step 60 of 76",
+    "readout": "Step 60 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[accent] 7[accent] 8[compare] 4[compare]",
+      "top": "1 2 3 4 5 6 7 8",
       "below": "",
       "pointers": ""
      },
@@ -1363,17 +1363,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "15",
+     "Insertion comparisons": "20",
      "Merge comparisons": "16",
-     "Insertion sort stage count": "15",
+     "Insertion sort stage count": "20",
      "Merge sort stage count": "16"
     }
    },
    {
-    "readout": "Step 61 of 76",
+    "readout": "Step 61 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[accent] 7[accent] 8[compare] 4[compare]",
+      "top": "1 2 3 4 5 6 7 8",
       "below": "",
       "pointers": ""
      },
@@ -1385,17 +1385,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "16",
+     "Insertion comparisons": "20",
      "Merge comparisons": "16",
-     "Insertion sort stage count": "16",
+     "Insertion sort stage count": "20",
      "Merge sort stage count": "16"
     }
    },
    {
-    "readout": "Step 62 of 76",
+    "readout": "Step 62 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[accent] 7[accent] 4[compare] 8[accent]",
+      "top": "1 2 3 4 5 6 7 8",
       "below": "",
       "pointers": ""
      },
@@ -1407,17 +1407,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "16",
+     "Insertion comparisons": "20",
      "Merge comparisons": "17",
-     "Insertion sort stage count": "16",
+     "Insertion sort stage count": "20",
      "Merge sort stage count": "17"
     }
    },
    {
-    "readout": "Step 63 of 76",
+    "readout": "Step 63 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[accent] 7[compare] 4[compare] 8[accent]",
+      "top": "1 2 3 4 5 6 7 8",
       "below": "",
       "pointers": ""
      },
@@ -1429,17 +1429,17 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "16",
+     "Insertion comparisons": "20",
      "Merge comparisons": "17",
-     "Insertion sort stage count": "16",
+     "Insertion sort stage count": "20",
      "Merge sort stage count": "17"
     }
    },
    {
-    "readout": "Step 64 of 76",
+    "readout": "Step 64 of 65",
     "stages": {
      "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[accent] 7[compare] 4[compare] 8[accent]",
+      "top": "1 2 3 4 5 6 7 8",
       "below": "",
       "pointers": ""
      },
@@ -1451,204 +1451,6 @@
     },
     "readouts": {
      "Out-of-order pairs": "15",
-     "Insertion comparisons": "17",
-     "Merge comparisons": "17",
-     "Insertion sort stage count": "17",
-     "Merge sort stage count": "17"
-    }
-   },
-   {
-    "readout": "Step 65 of 76",
-    "stages": {
-     "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[accent] 4[compare] 7[accent] 8[accent]",
-      "below": "",
-      "pointers": ""
-     },
-     "Merge sort": {
-      "top": "1 · · · · · · ·",
-      "below": "· 2[accent] 3[accent] 4[accent] 5[accent] 6[accent] 7[accent] 8[accent]",
-      "pointers": ""
-     }
-    },
-    "readouts": {
-     "Out-of-order pairs": "15",
-     "Insertion comparisons": "17",
-     "Merge comparisons": "17",
-     "Insertion sort stage count": "17",
-     "Merge sort stage count": "17"
-    }
-   },
-   {
-    "readout": "Step 66 of 76",
-    "stages": {
-     "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[compare] 4[compare] 7[accent] 8[accent]",
-      "below": "",
-      "pointers": ""
-     },
-     "Merge sort": {
-      "top": "1 2 · · · · · ·",
-      "below": "· · 3[accent] 4[accent] 5[accent] 6[accent] 7[accent] 8[accent]",
-      "pointers": ""
-     }
-    },
-    "readouts": {
-     "Out-of-order pairs": "15",
-     "Insertion comparisons": "17",
-     "Merge comparisons": "17",
-     "Insertion sort stage count": "17",
-     "Merge sort stage count": "17"
-    }
-   },
-   {
-    "readout": "Step 67 of 76",
-    "stages": {
-     "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 6[compare] 4[compare] 7[accent] 8[accent]",
-      "below": "",
-      "pointers": ""
-     },
-     "Merge sort": {
-      "top": "1 2 3 · · · · ·",
-      "below": "· · · 4[accent] 5[accent] 6[accent] 7[accent] 8[accent]",
-      "pointers": ""
-     }
-    },
-    "readouts": {
-     "Out-of-order pairs": "15",
-     "Insertion comparisons": "18",
-     "Merge comparisons": "17",
-     "Insertion sort stage count": "18",
-     "Merge sort stage count": "17"
-    }
-   },
-   {
-    "readout": "Step 68 of 76",
-    "stages": {
-     "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[accent] 4[compare] 6[accent] 7[accent] 8[accent]",
-      "below": "",
-      "pointers": ""
-     },
-     "Merge sort": {
-      "top": "1 2 3 4 · · · ·",
-      "below": "· · · · 5[accent] 6[accent] 7[accent] 8[accent]",
-      "pointers": ""
-     }
-    },
-    "readouts": {
-     "Out-of-order pairs": "15",
-     "Insertion comparisons": "18",
-     "Merge comparisons": "17",
-     "Insertion sort stage count": "18",
-     "Merge sort stage count": "17"
-    }
-   },
-   {
-    "readout": "Step 69 of 76",
-    "stages": {
-     "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[compare] 4[compare] 6[accent] 7[accent] 8[accent]",
-      "below": "",
-      "pointers": ""
-     },
-     "Merge sort": {
-      "top": "1 2 3 4 5 · · ·",
-      "below": "· · · · · 6[accent] 7[accent] 8[accent]",
-      "pointers": ""
-     }
-    },
-    "readouts": {
-     "Out-of-order pairs": "15",
-     "Insertion comparisons": "18",
-     "Merge comparisons": "17",
-     "Insertion sort stage count": "18",
-     "Merge sort stage count": "17"
-    }
-   },
-   {
-    "readout": "Step 70 of 76",
-    "stages": {
-     "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 5[compare] 4[compare] 6[accent] 7[accent] 8[accent]",
-      "below": "",
-      "pointers": ""
-     },
-     "Merge sort": {
-      "top": "1 2 3 4 5 6 · ·",
-      "below": "· · · · · · 7[accent] 8[accent]",
-      "pointers": ""
-     }
-    },
-    "readouts": {
-     "Out-of-order pairs": "15",
-     "Insertion comparisons": "19",
-     "Merge comparisons": "17",
-     "Insertion sort stage count": "19",
-     "Merge sort stage count": "17"
-    }
-   },
-   {
-    "readout": "Step 71 of 76",
-    "stages": {
-     "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 4[compare] 5[accent] 6[accent] 7[accent] 8[accent]",
-      "below": "",
-      "pointers": ""
-     },
-     "Merge sort": {
-      "top": "1 2 3 4 5 6 7 ·",
-      "below": "· · · · · · · 8[accent]",
-      "pointers": ""
-     }
-    },
-    "readouts": {
-     "Out-of-order pairs": "15",
-     "Insertion comparisons": "19",
-     "Merge comparisons": "17",
-     "Insertion sort stage count": "19",
-     "Merge sort stage count": "17"
-    }
-   },
-   {
-    "readout": "Step 72 of 76",
-    "stages": {
-     "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[compare] 4[compare] 5[accent] 6[accent] 7[accent] 8[accent]",
-      "below": "",
-      "pointers": ""
-     },
-     "Merge sort": {
-      "top": "1 2 3 4 5 6 7 8",
-      "below": "",
-      "pointers": ""
-     }
-    },
-    "readouts": {
-     "Out-of-order pairs": "15",
-     "Insertion comparisons": "19",
-     "Merge comparisons": "17",
-     "Insertion sort stage count": "19",
-     "Merge sort stage count": "17"
-    }
-   },
-   {
-    "readout": "Step 73 of 76",
-    "stages": {
-     "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[compare] 4[compare] 5[accent] 6[accent] 7[accent] 8[accent]",
-      "below": "",
-      "pointers": ""
-     },
-     "Merge sort": {
-      "top": "1 2 3 4 5 6 7 8",
-      "below": "",
-      "pointers": ""
-     }
-    },
-    "readouts": {
-     "Out-of-order pairs": "15",
      "Insertion comparisons": "20",
      "Merge comparisons": "17",
      "Insertion sort stage count": "20",
@@ -1656,51 +1458,7 @@
     }
    },
    {
-    "readout": "Step 74 of 76",
-    "stages": {
-     "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 4[compare] 5[accent] 6[accent] 7[accent] 8[accent]",
-      "below": "",
-      "pointers": ""
-     },
-     "Merge sort": {
-      "top": "1 2 3 4 5 6 7 8",
-      "below": "",
-      "pointers": ""
-     }
-    },
-    "readouts": {
-     "Out-of-order pairs": "15",
-     "Insertion comparisons": "20",
-     "Merge comparisons": "17",
-     "Insertion sort stage count": "20",
-     "Merge sort stage count": "17"
-    }
-   },
-   {
-    "readout": "Step 75 of 76",
-    "stages": {
-     "Insertion sort": {
-      "top": "1[accent] 2[accent] 3[accent] 4[accent] 5[accent] 6[accent] 7[accent] 8[accent]",
-      "below": "",
-      "pointers": ""
-     },
-     "Merge sort": {
-      "top": "1 2 3 4 5 6 7 8",
-      "below": "",
-      "pointers": ""
-     }
-    },
-    "readouts": {
-     "Out-of-order pairs": "15",
-     "Insertion comparisons": "20",
-     "Merge comparisons": "17",
-     "Insertion sort stage count": "20",
-     "Merge sort stage count": "17"
-    }
-   },
-   {
-    "readout": "Step 76 of 76",
+    "readout": "Step 65 of 65",
     "stages": {
      "Insertion sort": {
       "top": "1 2 3 4 5 6 7 8",

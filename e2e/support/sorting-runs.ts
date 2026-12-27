@@ -11,12 +11,12 @@ export type Sort = (typeof SORTS)[number];
 
 /** One sort on one input, recorded from today's build. */
 export interface RecordedSortRun {
-  /** How many steps the run has: its readout ends at "Step M of M". 0 when it shows "No steps yet". */
+  /** How many steps the run has, at least one: its readout ends at "Step M of M". */
   steps: number;
   /** The values left to right once the run has ended. */
   end: number[];
-  /** The 1-based code line marked after each Next step from the start; null when the run has no steps. */
-  lines: number[] | null;
+  /** The 1-based code line marked after each Next step from the start. */
+  lines: number[];
 }
 
 export interface SortingRecording {
@@ -74,13 +74,12 @@ export class SortingPage {
 
   /**
    * Waits until the run has ended and reads the values and the drawing in the same poll, so values drawn for one
-   * frame mid-run can't pass: Replay offered at `Step <steps> of <steps>`, or Play and "No steps yet" when `steps`
-   * is 0, and the drawing every one of `values` as a plain bar at full strength, in order, each with its own number
-   * where today's build puts it and the height of its value, and no pointers (`describeView`'s notation). Every
-   * sort ends that way in today's build, a run with no steps included.
+   * frame mid-run can't pass: Replay offered at `Step <steps> of <steps>`, and the drawing every one of `values` as a
+   * plain bar at full strength, in order, each with its own number where today's build puts it and the height of its
+   * value, and no pointers (`describeView`'s notation). Every sort ends that way, on one or no values too.
    */
   async expectEnded(steps: number, values: number[], message: string, timeout = 60_000): Promise<void> {
-    const end = steps === 0 ? { button: 'Play', step: 'No steps yet' } : { button: 'Replay', step: `Step ${steps} of ${steps}` };
+    const end = { button: 'Replay', step: `Step ${steps} of ${steps}` };
     const drawing: DescribedView = { top: values.join(' '), below: '', pointers: '' };
     await expect
       .poll(async () => ({ ...(await this.playback.state(message)), values: await this.visualiser.values(), drawing: await this.drawing.describedNow() }), {
@@ -93,11 +92,11 @@ export class SortingPage {
 
   /**
    * From the end of a run, presses Back to the start, waits for `Step 0 of M`, then steps to the end with
-   * `SortingDrawing.stepToTheEnd`. A run that shows "No steps yet" has nothing to step through: [].
+   * `SortingDrawing.stepToTheEnd`.
    */
   async stepFromTheStart(context: string, options: { views?: boolean } = {}): Promise<SortingStep[]> {
     const at = await this.playback.position(context);
-    if (!at) return [];
+    if (!at) throw new Error(`${context}: the playback shows "No steps yet", and every sort should have at least one step`);
     await this.visualiser.transport.rewindWhereShown(context);
     await this.playback.expectState({ button: 'Play', step: `Step 0 of ${at.of}` }, `${context}: Back to the start`);
     return this.drawing.stepToTheEnd(`${context}: Back to the start, then Next step to the end`, options);

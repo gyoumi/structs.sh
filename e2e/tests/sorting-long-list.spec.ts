@@ -13,7 +13,7 @@ import { describeRun, SORTS, SortingPage, sortingRecording } from '../support/so
  * isn't drawn isn't checked either, all 30 bars must be drawn after every step, each value once, each with its own
  * number where today's build puts it (centred under the bar, in its place and row) and the height of its value.
  * Which bars each step lights is pinned on short inputs, not here. Read from today's build.
- * A run takes 300 to 1044 steps, so each test has ten minutes.
+ * A run takes about 300 to 620 steps, so each test has ten minutes.
  */
 
 const recording = sortingRecording();
@@ -49,11 +49,11 @@ const barFaults = (steps: SortingStep[], values: number[]): string[] => {
 const barMessage = (ctx: string) =>
   `${ctx}, Back to the start, then Next step to the end: after every step, all 30 bars should be drawn, each value once, each with its own number centred under it in its place and row, and the height of its value; received each step where that wasn't so`;
 
-/** The pointers one step draws: `i and j` for quick sort's pair (`pointer danger`, or `compare compare` on a small range), `none`, or their colours. */
+/** The pointers one step draws: `i and j` for quick sort's pair (`pointer danger`), `none`, or their colours. */
 const pointersAt = (step: SortingStep): string => {
   const colours = step.view.pointers.map((pointer) => pointer.colour).join(' ');
   if (colours === '') return 'none';
-  return colours === 'pointer danger' || colours === 'compare compare' ? 'i and j' : colours;
+  return colours === 'pointer danger' ? 'i and j' : colours;
 };
 
 /** The pointers drawn after each step, as runs of steps: `steps 1-299: i and j`, `step 300: none`. */
