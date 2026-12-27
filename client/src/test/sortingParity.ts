@@ -44,8 +44,8 @@ export const formatArray = (values: readonly number[]) => `[${values.join(', ')}
 const LCG_MODULUS = 2147483647;
 const LCG_MULTIPLIER = 48271;
 
-/** Park-Miller LCG: deterministic and exact in IEEE-754. */
-const createRng = (seed: number) => {
+/** Park-Miller LCG: deterministic and exact in IEEE-754. Its answers are from 0 to one below what they're given. */
+export const createRng = (seed: number) => {
   let state = (((seed % (LCG_MODULUS - 1)) + (LCG_MODULUS - 1)) % (LCG_MODULUS - 1)) + 1;
   const next = (maxExclusive: number): number => {
     state = (state * LCG_MULTIPLIER) % LCG_MODULUS;

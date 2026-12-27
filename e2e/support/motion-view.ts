@@ -1,5 +1,5 @@
 /**
- * What a tree or list drawing (#visualiser-canvas) shows at one moment, in numbers: every visible shape,
+ * What a drawing (#visualiser-canvas) shows at one moment, in numbers: every visible shape,
  * with its place, colours and opacity as they are part of the way through an animation. The settled
  * recordings (tree-view.ts, list-view.ts) read a drawing by what it means; this one reads what moves.
  */

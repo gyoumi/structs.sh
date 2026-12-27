@@ -1,9 +1,9 @@
 import { expect, type Page } from '@playwright/test';
-import type { MotionCase } from './motion-cases';
+import { type HeapOrder, HeapPage } from './heap-page';
+import { linkOf, type MotionCase } from './motion-cases';
 import { readMotion, type MotionView } from './motion-view';
 import type { VisualiserOperation } from './visualiser-cases';
 import { DetailedVisualiserPage } from './visualiser-details';
-import { caseSegment } from './visualiser-recording';
 
 /** What the page shows with the progress slider at one place. */
 export interface MotionSample {
@@ -102,15 +102,25 @@ const stateOf = async (visualiser: DetailedVisualiserPage) => {
   return { narration, readout: await visualiser.transport.readout() };
 };
 
+/** A heap's operations that its header's Heap order picker runs, and the order each picks. */
+const ORDER_PICKED: Partial<Record<string, HeapOrder>> = { switchToMin: 'min', switchToMax: 'max' };
+
+/** Runs an operation the way the page offers it: from the Operations menu, or by picking a heap's other order. */
+const press = async (visualiser: DetailedVisualiserPage, { command, args }: VisualiserOperation, context: string): Promise<void> => {
+  const order = ORDER_PICKED[command];
+  if (order) await new HeapPage(visualiser.page).chooseOrder(order, context);
+  else await visualiser.run(command, ...args);
+};
+
 /**
  * Presses Run, and waits for the readout of the new run: Step 0 or a little on, or `No steps yet`. The run before was
  * left at its last step, so one that is narrated the same has started once the readout is at another step. One that is
  * narrated differently may be at its last step already: some have a single step that takes a moment.
  */
-const start = async (visualiser: DetailedVisualiserPage, { command, args }: VisualiserOperation, context: string): Promise<string> => {
+const start = async (visualiser: DetailedVisualiserPage, operation: VisualiserOperation, context: string): Promise<string> => {
   const before = await stateOf(visualiser);
-  await visualiser.run(command, ...args);
-  expect(await visualiser.operationError(command), `${context}: the operation should run, with no error under its boxes`).toBe('');
+  await press(visualiser, operation, context);
+  expect(await visualiser.operationError(operation.command), `${context}: the operation should run, with no error under its boxes`).toBe('');
   let readout = '';
   await expect
     .poll(
@@ -133,7 +143,7 @@ const start = async (visualiser: DetailedVisualiserPage, { command, args }: Visu
  */
 export const playMotion = async (page: Page, c: MotionCase, context: string): Promise<MotionRun[]> => {
   const visualiser = new DetailedVisualiserPage(page);
-  await visualiser.open(c.topic, caseSegment(c));
+  await visualiser.open(c.topic, linkOf(c));
   await visualiser.transport.setSpeed(0.25);
   await page.addScriptTag({ content: `window.motionRead = ${readMotion.toString()};` });
   // Labels are placed by measuring them, so those an operation draws or moves need the page's font.
