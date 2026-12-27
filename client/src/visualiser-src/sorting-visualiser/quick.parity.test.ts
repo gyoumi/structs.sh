@@ -3,9 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { scoreCrumb, type CrumbInstance } from '@/Services/crumbs/crumbs';
-import { CODE_CANVAS, CODE_CONTAINER, VISUALISER_CANVAS } from '@/visualiser-src/common/constants';
-import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
-import { quickSort } from './quick';
+import { sortOnPage } from '@/test/sortStage';
 
 // Needs the crumbs wasm built first: `pnpm run wasm` (or `pnpm run crumbs`) from the repo root.
 
@@ -130,20 +128,13 @@ const RANDOM_CASES = generateRandomCases();
 
 const formatArray = (values: number[]) => `[${values.join(', ')}]`;
 
-const resetCanvases = () => {
-  const visualiserId = VISUALISER_CANVAS.replace(/^#/, '');
-  const codeId = CODE_CANVAS.replace(/^#/, '');
-  document.body.innerHTML = `<svg id="${visualiserId}"></svg><svg id="${codeId}"></svg><div id="${CODE_CONTAINER}"></div>`;
+/** The comparisons the page's counter shows once its quick sort is done. */
+const comparisonsOnPage = (values: number[]): number => {
+  const { controller } = sortOnPage('quick', values);
+  return controller.counterAt(controller.duration);
 };
 
-const runTypeScriptQuicksort = (values: number[]): number => {
-  resetCanvases();
-  const elements = values.map((value) => GraphicalSortsElement.from(value));
-  const producer = quickSort(elements);
-  return producer.comparisons;
-};
-
-const CRUMBS_WASM_PATH = resolve(__dirname, '../../../Services/crumbs/generated/crumbs.wasm');
+const CRUMBS_WASM_PATH = resolve(__dirname, '../../Services/crumbs/generated/crumbs.wasm');
 
 let restoreFetch: (() => void) | null = null;
 
@@ -173,15 +164,15 @@ afterAll(() => {
   restoreFetch?.();
 });
 
-describe('quicksort comparison parity (TypeScript visualiser vs wasm scorer)', () => {
+describe('quicksort comparison parity (sorting page vs wasm scorer)', () => {
   describe('fixed inputs and edge cases', () => {
     it.each(FIXED_CASES)('matches wasm count for $label', async ({ label, crumb, arrangement }) => {
       const wasmCount = await scoreCrumb(crumb, arrangement);
-      const tsCount = runTypeScriptQuicksort(arrangement);
+      const pageCount = comparisonsOnPage(arrangement);
 
       expect(
-        tsCount,
-        `${label} on input ${formatArray(arrangement)}: TS quickSort reported ${tsCount} comparisons, wasm scoreCrumb reported ${wasmCount}`
+        pageCount,
+        `${label} on input ${formatArray(arrangement)}: the page's quick sort reported ${pageCount} comparisons, wasm scoreCrumb reported ${wasmCount}`
       ).toBe(wasmCount);
     });
   });
@@ -191,11 +182,11 @@ describe('quicksort comparison parity (TypeScript visualiser vs wasm scorer)', (
       'matches wasm count for seed $seed ($kind, length $values.length)',
       async ({ seed, kind, values }) => {
         const wasmCount = await scoreCrumb(freeCrumb(values), values);
-        const tsCount = runTypeScriptQuicksort(values);
+        const pageCount = comparisonsOnPage(values);
 
         expect(
-          tsCount,
-          `seed ${seed} (${kind}) on input ${formatArray(values)}: TS quickSort reported ${tsCount} comparisons, wasm scoreCrumb reported ${wasmCount}`
+          pageCount,
+          `seed ${seed} (${kind}) on input ${formatArray(values)}: the page's quick sort reported ${pageCount} comparisons, wasm scoreCrumb reported ${wasmCount}`
         ).toBe(wasmCount);
       }
     );

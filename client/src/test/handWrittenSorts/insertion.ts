@@ -1,6 +1,6 @@
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
-import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
-import SortsInsertionAnimationProducer from '../animation-producer/SortsInsertionAnimationProducer';
+import GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
+import SortsInsertionAnimationProducer from './SortsInsertionAnimationProducer';
 
 export function insertionSort(elements: GraphicalSortsElement[]): SortsInsertionAnimationProducer {
   const producer = new SortsInsertionAnimationProducer();

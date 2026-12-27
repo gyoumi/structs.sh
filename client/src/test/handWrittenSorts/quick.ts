@@ -1,7 +1,7 @@
 import { Polygon } from '@svgdotjs/svg.js';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
-import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
-import SortsQuickAnimationProducer from '../animation-producer/SortsQuickAnimationProducer';
+import GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
+import SortsQuickAnimationProducer from './SortsQuickAnimationProducer';
 
 function partition(
   elements: GraphicalSortsElement[],

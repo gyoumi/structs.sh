@@ -80,7 +80,7 @@ export interface SortingBar {
   /**
    * How far the bar's base is from its row's base, rounded, when it is more than 1 unit off; otherwise null.
    * Today's build rests the top row on y = 220, and merge sort's second row lower by the tallest bar's
-   * height plus 42, rounded up (mergeSort in client/src/visualiser-src/sorting-visualiser/algorithms/merge.ts).
+   * height plus 42, rounded up (SortsStepAnimationProducer in client/src/visualiser-src/sorting-visualiser/).
    */
   offBase: number | null;
   /**

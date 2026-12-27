@@ -3,6 +3,13 @@ import type { SortBar, SortStep } from '@/visualiser-src/sorting-visualiser/c/so
 // Sorting steps written the way e2e/support/sorting-view.ts writes the page's
 // drawing (describeBar, describeView), and what is true of every step's bars.
 
+/** What a step shows once it has settled, without how it is played. */
+export type SettledStep = Omit<SortStep, 'pace' | 'pauses' | 'counts'>;
+
+/** The steps "Next step" stops at, which the recordings hold: those that pause, and the last one. */
+export const stopsOf = (steps: SortStep[]): SortStep[] =>
+  steps.filter(({ pauses }, index) => pauses || index === steps.length - 1);
+
 export type DrawnLine = {
   line: number | null;
   drawing: { top: string; below: string; pointers: string };
@@ -28,7 +35,7 @@ const formatRow = (bars: SortBar[], places: number) => {
   }).join(' ');
 };
 
-export const formatSortStep = ({ line, bars, pointers }: SortStep): DrawnLine => {
+export const formatSortStep = ({ line, bars, pointers }: SettledStep): DrawnLine => {
   const below = bars.filter((bar) => bar.row === 'below');
   return {
     line,
@@ -68,7 +75,7 @@ export const firstDifference = (expected: string[], actual: string[]): string =>
  * Everything in a step, for comparing two: what describeDrawn says, the bars'
  * ids in order, the pointers' names and the trace.
  */
-export const describeWholeStep = (step: SortStep): string => {
+export const describeWholeStep = (step: SettledStep): string => {
   const { bars, pointers, trace } = step;
   const comparison = trace?.comparison;
   return [

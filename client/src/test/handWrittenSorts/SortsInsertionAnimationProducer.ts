@@ -1,7 +1,7 @@
-import { insertionCodeSnippet } from '../util/codeSnippets';
-import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
-import SortsAnimationProducer from './SortsAnimationProducer';
-import { canvasTheme } from '../../common/canvasTheme';
+import GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
+import SortsAnimationProducer from '@/visualiser-src/sorting-visualiser/animation-producer/SortsAnimationProducer';
+import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
+import { insertionCodeSnippet } from './codeSnippets';
 
 export default class SortsInsertionAnimationProducer extends SortsAnimationProducer {
   private comparisonCount = 0;

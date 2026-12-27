@@ -5,13 +5,11 @@ import {
   finalCounter,
   firstDecrease,
   formatArray,
-  freshElements,
   seededCases,
   setUpParityEnvironment,
 } from '@/test/sortingParity';
-import { insertionSort } from './insertion';
-import { mergeSort } from './merge';
-import { getBarHeight, getY } from '../util/helpers';
+import { type PageSort, sortOnPage } from '@/test/sortStage';
+import { getBarHeight, getY } from './util/helpers';
 
 /** Needs the crumbs wasm built first: `pnpm run crumbs` from the repo root. */
 
@@ -63,18 +61,18 @@ const wasmCounts = async (values: number[]): Promise<Counts> => {
   return counts(result.insertionComparisons, result.mergeComparisons);
 };
 
-type Producer = { comparisons: number; allRunners: readonly { counter?: number }[] };
-
-const checkProducer = (context: string, sort: string, producer: Producer, wasm: number) => {
+const checkSort = (context: string, sort: PageSort, values: number[], wasm: number) => {
+  const { producer, controller } = sortOnPage(sort, values);
+  const comparisons = controller.counterAt(controller.duration);
   expect(
-    producer.comparisons,
-    `${context}: TS ${sort} producer reported ${producer.comparisons} comparisons, wasm evaluateCrumb reported ${wasm}`
+    comparisons,
+    `${context}: the page's ${sort} sort reported ${comparisons} comparisons, wasm evaluateCrumb reported ${wasm}`
   ).toBe(wasm);
   const last = finalCounter(producer.allRunners) ?? 0;
   expect(
     last,
-    `${context}: the last timeline step's ${sort} counter should end at the producer's final ${producer.comparisons} comparisons, got ${last}`
-  ).toBe(producer.comparisons);
+    `${context}: the last timeline step's ${sort} counter should be what the page reports at the end, ${comparisons} comparisons, got ${last}`
+  ).toBe(comparisons);
   const drop = firstDecrease(producer.allRunners, (runner) => runner.counter);
   expect(
     drop,
@@ -85,19 +83,14 @@ const checkProducer = (context: string, sort: string, producer: Producer, wasm: 
 const checkParity = async (context: string, values: number[]) => {
   const wasm = await wasmCounts(values);
   const where = `${context} on ${formatArray(values)}`;
-  checkProducer(
-    where,
-    'insertionSort',
-    insertionSort(freshElements(values)),
-    wasm.insertionComparisons
-  );
-  checkProducer(where, 'mergeSort', mergeSort(freshElements(values)), wasm.mergeComparisons);
+  checkSort(where, 'insertion', values, wasm.insertionComparisons);
+  checkSort(where, 'merge', values, wasm.mergeComparisons);
   return wasm;
 };
 
 setUpParityEnvironment();
 
-describe('insertion and merge sort comparison parity (TypeScript visualiser vs wasm scorer)', () => {
+describe('insertion and merge sort comparison parity (sorting page vs wasm scorer)', () => {
   it.each(FIXED_CASES)('matches for $label', async ({ label, values, expected }) => {
     const wasm = await checkParity(label, values);
     expect(
@@ -133,7 +126,8 @@ describe('insertion and merge sort comparison parity (TypeScript visualiser vs w
       getBarHeight(1)
     );
 
-    const elements = freshElements([-1, 0, 1]);
+    const { list, producer } = sortOnPage('merge', [-1, 0, 1]);
+    const elements = list.elementList;
     elements.forEach((element) => {
       const height = Number(element.boxTarget.attr('height'));
       expect(
@@ -142,7 +136,6 @@ describe('insertion and merge sort comparison parity (TypeScript visualiser vs w
       ).toBe(true);
     });
 
-    const producer = mergeSort(elements);
     producer.allRunners.forEach((step) => {
       step.runners.forEach((runner) => runner.finish());
       elements.forEach((element) => {

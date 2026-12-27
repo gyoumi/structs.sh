@@ -1,7 +1,7 @@
 import AnimationProducer from '@/visualiser-src/common/AnimationProducer';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
-import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
-import SortsSelectionAnimationProducer from '../animation-producer/SortsSelectionAnimationProducer';
+import GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
+import SortsSelectionAnimationProducer from './SortsSelectionAnimationProducer';
 
 export function selectionSort(elements: GraphicalSortsElement[]): AnimationProducer {
   const producer = new SortsSelectionAnimationProducer();

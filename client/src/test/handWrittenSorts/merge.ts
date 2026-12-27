@@ -1,6 +1,6 @@
-import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
-import SortsMergeAnimationProducer from '../animation-producer/SortsMergeAnimationProducer';
-import { getBarHeight } from '../util/helpers';
+import GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
+import { getBarHeight } from '@/visualiser-src/sorting-visualiser/util/helpers';
+import SortsMergeAnimationProducer from './SortsMergeAnimationProducer';
 
 const MERGE_ROW_GAP = 42;
 

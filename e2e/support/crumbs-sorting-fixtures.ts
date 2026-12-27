@@ -2,7 +2,7 @@ import type { BubbleCrumb, InsertionMergeCrumb } from './crumbs-shapes';
 
 /**
  * Sorting test crumbs for checkpoint 2 (step 2a-1), counted with the sorting visualiser's own rules
- * (client/src/visualiser-src/sorting-visualiser/algorithms/) and brute-forced over every fill of the free slots.
+ * (client/src/visualiser-src/sorting-visualiser/, before it ran sorting.c) and brute-forced over every fill of the free slots.
  * Goal is Math.round(median + 0.65 * (best - median)) over the solved fills; the best is recorded only
  * to document the fixture and is never served to the page.
  */

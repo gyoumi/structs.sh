@@ -1,25 +1,8 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from 'vitest';
-import { CODE_CANVAS, CODE_CONTAINER, VISUALISER_CANVAS } from '@/visualiser-src/common/constants';
-import VisualiserController from '@/visualiser-src/controller/VisualiserController';
-import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
-import { quickSort } from './quick';
+import { sortOnPage } from '@/test/sortStage';
 
-const resetCanvases = () => {
-  const visualiserId = VISUALISER_CANVAS.replace(/^#/, '');
-  const codeId = CODE_CANVAS.replace(/^#/, '');
-  document.body.innerHTML = `<svg id="${visualiserId}"></svg><svg id="${codeId}"></svg><div id="${CODE_CONTAINER}"></div>`;
-};
-
-const runController = (values: number[]) => {
-  resetCanvases();
-  const elements = values.map((value) => GraphicalSortsElement.from(value));
-  const producer = quickSort(elements);
-  const controller = new VisualiserController();
-  controller.constructTimeline(producer, () => {});
-  controller.pause();
-  return { producer, controller };
-};
+const runController = (values: number[]) => sortOnPage('quick', values);
 
 beforeAll(() => {
   (SVGElement.prototype as unknown as SVGGraphicsElement).getBBox = () =>
@@ -108,7 +91,8 @@ describe('quicksort step trace metadata', () => {
   });
 
   it('matches comparison count parity: every comparison step carries a comparison trace on CRUMBS_12', () => {
-    const { producer } = runController([8, 1, 6, 3, 2, 7, 4, 5]);
+    const { producer, controller } = runController([8, 1, 6, 3, 2, 7, 4, 5]);
+    const comparisons = controller.counterAt(controller.duration);
     let prevCounter = 0;
     let tracedComparisons = 0;
     producer.allRunners.forEach((runner) => {
@@ -124,8 +108,12 @@ describe('quicksort step trace metadata', () => {
     });
     expect(
       tracedComparisons,
-      `CRUMBS_12: expected ${producer.comparisons} traced comparisons, got ${tracedComparisons}`
-    ).toBe(producer.comparisons);
+      `CRUMBS_12: expected ${comparisons} traced comparisons, as many as the page's counter ends at, got ${tracedComparisons}`
+    ).toBe(comparisons);
+    expect(
+      comparisons,
+      'CRUMBS_12: comparisons, as game-server/crumbs/tests/quicksort.rs counts'
+    ).toBe(30);
   });
 
   it('clears comparison on non-comparison steps, clears pivot after partition, and restores on rewind', () => {

@@ -1,11 +1,11 @@
 import { Polygon, Svg } from '@svgdotjs/svg.js';
-import { quickCodeSnippet } from '../util/codeSnippets';
-import { getX } from '../util/helpers';
-import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
-import SortsAnimationProducer from './SortsAnimationProducer';
-import { boxWidth } from '../util/constants';
-import { canvasTheme } from '../../common/canvasTheme';
-import { StepComparison, StepTrace } from '../../common/AnimationProducer';
+import { getX } from '@/visualiser-src/sorting-visualiser/util/helpers';
+import GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
+import SortsAnimationProducer from '@/visualiser-src/sorting-visualiser/animation-producer/SortsAnimationProducer';
+import { boxWidth } from '@/visualiser-src/sorting-visualiser/util/constants';
+import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
+import { StepComparison, StepTrace } from '@/visualiser-src/common/AnimationProducer';
+import { quickCodeSnippet } from './codeSnippets';
 
 const DIMMED_BAR_OPACITY = 0.28;
 const DIMMED_LABEL_OPACITY = 0.78;

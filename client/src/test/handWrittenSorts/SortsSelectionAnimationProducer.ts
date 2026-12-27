@@ -1,7 +1,7 @@
-import { selectionCodeSnippet } from '../util/codeSnippets';
-import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
-import SortsAnimationProducer from './SortsAnimationProducer';
-import { canvasTheme } from '../../common/canvasTheme';
+import GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
+import SortsAnimationProducer from '@/visualiser-src/sorting-visualiser/animation-producer/SortsAnimationProducer';
+import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
+import { selectionCodeSnippet } from './codeSnippets';
 
 export default class SortsSelectionAnimationProducer extends SortsAnimationProducer {
   public renderSelectionCode() {

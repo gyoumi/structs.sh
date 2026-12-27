@@ -1,5 +1,5 @@
-import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
-import SortsBubbleAnimationProducer from '../animation-producer/SortsBubbleAnimationProducer';
+import GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
+import SortsBubbleAnimationProducer from './SortsBubbleAnimationProducer';
 
 export function bubbleSort(elements: GraphicalSortsElement[]): SortsBubbleAnimationProducer {
   const producer = new SortsBubbleAnimationProducer();

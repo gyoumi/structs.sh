@@ -2,7 +2,7 @@ import type { BarTone } from '../../../Services/compiler/arraySteps';
 import type { OperationRun } from '../../../Services/debugger/wasm/session';
 import type { VisualOperation } from '../../../Services/debugger/wasm/visualSection';
 import type { StepComparison } from '../../common/AnimationProducer';
-import type { SortBar, SortPointer, SortStep } from './sortStep';
+import { addStep, type SortBar, type SortPace, type SortPointer, type SortStep } from './sortStep';
 import { elementsRead, initialValues, intVar, sortStops } from './sortStops';
 
 /** Quick sort's steps on the page (Q1 to Q10 in section 23 of docs/structs-compiler.md). */
@@ -22,8 +22,15 @@ export const quickSteps = (run: OperationRun, operation: VisualOperation): SortS
   let pointers: Record<SortPointer['name'], Omit<SortPointer, 'name'>> | null = null;
   let pivot: number | null = null;
 
-  const emit = (line: number, comparison?: StepComparison) =>
-    out.push({
+  let comparisons = 0;
+
+  const emit = (
+    line: number,
+    pace: SortPace = 'beat',
+    pauses = true,
+    comparison?: StepComparison
+  ) =>
+    addStep(out, {
       line,
       bars: bars.map((bar, slot) => ({ ...bar, slot })),
       pointers:
@@ -34,6 +41,9 @@ export const quickSteps = (run: OperationRun, operation: VisualOperation): SortS
               { name: 'j', ...pointers.j },
             ],
       trace: pivot === null ? null : { pivot, ...(comparison && { comparison }) },
+      pace,
+      pauses,
+      counts: { comparisons },
     });
 
   /** Colours the bars from `from` up to but not including `to`. */
@@ -60,7 +70,8 @@ export const quickSteps = (run: OperationRun, operation: VisualOperation): SortS
   };
   const compare = (line: number, slot: number, comparison: StepComparison) => {
     paint(slot, slot + 1, comparison.tone);
-    emit(line, comparison);
+    comparisons += 1;
+    emit(line, 'comparison', true, comparison);
   };
   /** One of partition's one-line loops: each element it compares, with the pointer's moves between. */
   const scan = (
@@ -72,7 +83,7 @@ export const quickSteps = (run: OperationRun, operation: VisualOperation): SortS
     slots.forEach((slot, nth) => {
       if (nth > 0) {
         movePointer(name, slot);
-        emit(line);
+        emit(line, 'pointers');
       }
       compare(line, slot, comparisonWith(bars[slot].value));
     });
@@ -86,15 +97,15 @@ export const quickSteps = (run: OperationRun, operation: VisualOperation): SortS
           const { i, j } = pointers;
           pointers = { i: { ...i, tone: 'compare' }, j: { ...j, tone: 'compare' } };
         }
-        emit(4);
+        emit(4, 'pointers');
         return;
       case 5:
         pointAt(int('lo'), int('hi'));
-        emit(5);
+        emit(5, 'pointers');
         return;
       case 6:
         focusOn(int('lo'), int('i') - 1);
-        emit(6);
+        emit(6, 'pointers');
         return;
       case 7:
         focusOn(int('i') + 1, int('hi'));
@@ -110,7 +121,7 @@ export const quickSteps = (run: OperationRun, operation: VisualOperation): SortS
       }
       case 12:
         movePointer('i', int('lo') + 1);
-        emit(12);
+        emit(12, 'pointers');
         return;
       case 14: {
         const v = int('v');
@@ -154,7 +165,7 @@ export const quickSteps = (run: OperationRun, operation: VisualOperation): SortS
         const result = value < v;
         compare(19, slot, { left: value, op: '<', right: v, result, tone: 'compare' });
         movePointer('j', result ? slot : slot - 1);
-        emit(19);
+        emit(19, 'pointers');
         return;
       }
       case 20:
@@ -170,11 +181,18 @@ export const quickSteps = (run: OperationRun, operation: VisualOperation): SortS
     }
   });
 
-  paint(0, bars.length, 'plain');
+  pointers = null;
+  emit(4, 'pointers', false);
   bars.forEach((bar) => {
     bar.faded = false;
   });
-  pointers = null;
+  paint(0, bars.length, 'accent', 'plain');
+  if (bars.length === 0) {
+    emit(4, 'instant', false);
+    return out;
+  }
+  emit(4, 'beat', false);
+  paint(0, bars.length, 'plain');
   emit(4);
   return out;
 };

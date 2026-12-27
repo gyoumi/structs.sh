@@ -5,11 +5,10 @@ import {
   finalCounters,
   firstDecrease,
   formatArray,
-  freshElements,
   seededCases,
   setUpParityEnvironment,
 } from '@/test/sortingParity';
-import { bubbleSort } from './bubble';
+import { sortOnPage } from '@/test/sortStage';
 
 /** Needs the crumbs wasm built first: `pnpm run crumbs` from the repo root. */
 
@@ -69,16 +68,17 @@ const readCounter = (key: keyof Counts) => (runner: { counters?: unknown }) =>
 
 const checkParity = async (context: string, values: number[]) => {
   const wasm = await wasmCounts(values);
-  const producer = bubbleSort(freshElements(values));
-  const ts: Counts = { passes: producer.passes, swaps: producer.swaps };
+  const { producer, controller } = sortOnPage('bubble', values);
+  // Empty when nothing plays, as on an empty array.
+  const ts = { passes: 0, swaps: 0, ...controller.countersAt(controller.duration) };
   expect(
     ts,
-    `${context} on ${formatArray(values)}: TS bubbleSort producer reported passes ${ts.passes} / swaps ${ts.swaps}, wasm evaluateCrumb reported passes ${wasm.passes} / swaps ${wasm.swaps}`
+    `${context} on ${formatArray(values)}: the page's bubble sort reported passes ${ts.passes} / swaps ${ts.swaps}, wasm evaluateCrumb reported passes ${wasm.passes} / swaps ${wasm.swaps}`
   ).toEqual(wasm);
   const last = finalCounters(producer.allRunners) ?? { passes: 0, swaps: 0 };
   expect(
     last,
-    `${context} on ${formatArray(values)}: the last timeline step's counters should end at the producer's final { passes: ${ts.passes}, swaps: ${ts.swaps} }, got ${JSON.stringify(last)}`
+    `${context} on ${formatArray(values)}: the last timeline step's counters should be what the page reports at the end, { passes: ${ts.passes}, swaps: ${ts.swaps} }, got ${JSON.stringify(last)}`
   ).toEqual(ts);
   (['passes', 'swaps'] as const).forEach((key) => {
     const drop = firstDecrease(producer.allRunners, readCounter(key));
@@ -92,7 +92,7 @@ const checkParity = async (context: string, values: number[]) => {
 
 setUpParityEnvironment();
 
-describe('bubble sort pass and swap parity (TypeScript visualiser vs wasm scorer)', () => {
+describe('bubble sort pass and swap parity (sorting page vs wasm scorer)', () => {
   it.each(FIXED_CASES)('matches for $label', async ({ label, values, expected }) => {
     const wasm = await checkParity(label, values);
     expect(

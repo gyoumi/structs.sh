@@ -1,8 +1,8 @@
-import { bubbleCodeSnippet } from '../util/codeSnippets';
-import { getX, getCx } from '../util/helpers';
-import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
-import SortsAnimationProducer from './SortsAnimationProducer';
-import { canvasTheme } from '../../common/canvasTheme';
+import { getX, getCx } from '@/visualiser-src/sorting-visualiser/util/helpers';
+import GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
+import SortsAnimationProducer from '@/visualiser-src/sorting-visualiser/animation-producer/SortsAnimationProducer';
+import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
+import { bubbleCodeSnippet } from './codeSnippets';
 
 export default class SortsBubbleAnimationProducer extends SortsAnimationProducer {
   private passCount = 0;

@@ -5,6 +5,7 @@ import {
   describeDrawn,
   firstDifference,
   formatSortStep,
+  stopsOf,
 } from '@/test/sortStepNotation';
 import {
   openSession,
@@ -17,7 +18,9 @@ import { openSorting, type SortingOperation } from './sortingProgram';
 // Replays all 65 recordings of the page's five sorts in
 // e2e/fixtures/visualiser-steps/sorting-algorithms/ (41 Bubble, Insertion and
 // Selection, 24 Merge and Quick) through sorting.c / openSorting() and
-// verifies every step's line and drawing verbatim.
+// verifies the line and drawing of every step "Next step" stops at verbatim:
+// those that pause, and the last one. The steps in between are in
+// sortSteps.play.test.ts.
 
 const RECORDINGS_DIR = 'visualiser-steps/sorting-algorithms';
 const ITERATIVE = { files: /^(bubble|insertion|selection)-.*\.json$/, count: 41 };
@@ -110,7 +113,7 @@ const valuesAfterBefore = (recording: SortingRecording): number[] => {
 const replay = (recording: SortingRecording) => {
   const fn = SORT_COMMANDS[recording.case.operation.command];
   const data = valuesAfterBefore(recording);
-  const steps = openSorting().run(fn, data);
+  const steps = stopsOf(openSorting().run(fn, data));
   const expected = recording.played.steps.map(({ line, drawing }) => ({ line, drawing }));
   const actual = steps.map(formatSortStep);
   return {

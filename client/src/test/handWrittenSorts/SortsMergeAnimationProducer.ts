@@ -1,9 +1,9 @@
-import { mergeCodeSnippet } from '../util/codeSnippets';
-import { getX, getCx, getY } from '../util/helpers';
-import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
-import SortsAnimationProducer from './SortsAnimationProducer';
-import { textCy } from '../util/constants';
-import { canvasTheme } from '../../common/canvasTheme';
+import { getX, getCx, getY } from '@/visualiser-src/sorting-visualiser/util/helpers';
+import GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
+import SortsAnimationProducer from '@/visualiser-src/sorting-visualiser/animation-producer/SortsAnimationProducer';
+import { textCy } from '@/visualiser-src/sorting-visualiser/util/constants';
+import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
+import { mergeCodeSnippet } from './codeSnippets';
 
 export default class SortsMergeAnimationProducer extends SortsAnimationProducer {
   private comparisonCount = 0;
