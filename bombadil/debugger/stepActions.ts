@@ -16,9 +16,8 @@ import {
 } from '@antithesishq/bombadil/browser';
 import { waitOnce } from '@antithesishq/bombadil/browser/defaults/actions';
 import type { ActionGenerator } from '@antithesishq/bombadil';
-import type { ClickTarget } from '../visualiser/clickTarget.ts';
+import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
 import { clickableTargets, clicksOn, closedFolderClicks, fileClicks, panels, setupActions, showFiles, theme, toClick } from './debuggerActions.ts';
-import { timelineButtonTargets } from './timelineButtonTargets.ts';
 import { DEBUGGER_SELECTORS, debuggerCell, sessionCell } from './debuggerExtractor.ts';
 import { editorActions, tabClicks } from './editorActions.ts';
 import { CUSTOM_ACTIONS, fingerprintLabel } from './editorExtractor.ts';
@@ -36,7 +35,10 @@ export const stepButton = (doc: Document, icon: string): HTMLButtonElement | nul
 /** The step buttons and Play, when they can be clicked. */
 export const stepTargets = extract((state): { back: ClickTarget[]; forward: ClickTarget[]; play: ClickTarget[] } => {
   const doc = state.document;
-  const targetsOf = (button: Element | null): ClickTarget[] => timelineButtonTargets(doc, state.window, button);
+  const targetsOf = (button: Element | null): ClickTarget[] => {
+    const target = button ? clickTarget(doc, state.window, button) : null;
+    return target ? [target] : [];
+  };
   return {
     back: targetsOf(stepButton(doc, STEP_ICONS.back)),
     forward: targetsOf(stepButton(doc, STEP_ICONS.forward)),
