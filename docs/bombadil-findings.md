@@ -391,13 +391,13 @@ and remove any temporary action-generator workaround recorded below.
   - **Found by:** [the phone debugger-files check of #260](https://github.com/gyoumi/structs.sh/actions/runs/52046027812/job/160926240800). The session started on the same step as Create folder. `dialogShown` expected a folder dialog and found none.
   - **Repro:** at 390×844 on `/debugger`, compile a valid program, immediately switch to Files and tap Create folder as “Debug session started.” appears. In Chromium the tap at (304, 145) hits the alert. The same tap after it clears opens Create New Folder.
   - **Root cause:** the alert spans y=116–164 over the toolbar. It can appear after a button passes the hit test and before the tap lands.
-  - **Temporary gate:** `filesActions.ts` defers phone Create file, Create folder and Delete while the file or shell model awaits startup. Once started, the usual hit test skips covered targets. Remove `canClickFileToolbar` when the notification no longer intercepts taps. All dialog checks stay active.
+  - **Fixed in #271.** The notification lets taps through and has no close button. The phone regression checks that all three toolbar controls are reachable while the notification is visible, then taps Create folder and verifies its dialog opens. Bombadil can create files and folders and delete entries during startup.
 
 - **B65. The moving timeline label can intercept a click on the debugger controls above it.**
   - **Found by:** [the phone debugger-timeline job on #269](https://github.com/gyoumi/structs.sh/actions/runs/52108121181/job/161125288043). After dragging to the end of the first 30 steps of `append.c`, clicking Play jumped from index 29 to 18 without loading another step.
   - **Repro:** at 390×844, compile `append.c` and click Play. Focus the slider, press Home then End and click the centre of Play while the number crosses it. In Chromium, pausing the thumb's left transition at 56 ms put the label over (191, 778). That click jumped to 18. Clicking (191, 767) in the same position kept index 29 and loaded more steps.
   - **Root cause:** the slider sits below the buttons. Its value label accepts pointer events and extends up to y=774 over the button row. The label can reach the click point after hit testing and move away before the next observation.
-  - **Temporary gate:** `timelineButtonTargets` picks a point a quarter of the way down each button only when the slider is below it. Remove the offset when the label no longer takes clicks meant for buttons. Slider actions and buffer assertions stay unchanged.
+  - **Fixed in #273.** The value label ignores pointer events. The phone regression covers Play, Step back and the slider. Bombadil targets button centres again.
 
 - **B66. A game another tab finished can show a score of 0.** (Minor.)
   - **Found by:** the `3c.2` trace, looked at in the inspector: after `syncOtherTabStorage` with three tries, the score card shows `0 / goal 34` beside `Goal reached ⭐` and `Highest 36`.
