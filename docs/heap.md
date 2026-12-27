@@ -5,7 +5,9 @@
 > ([section 26](structs-compiler.md#26-the-heap-page-in-c-steps-9a-to-9c)).
 > `runHeapStepLog`, `heapTypes.ts`, `codeSnippets.ts`, `stepLines.ts` and
 > `binary-heap` in `step_log_wire.rs`, described below, are gone. The Rust
-> engine, `heap.rs`, stays for the heap puzzles.
+> engine, `heap.rs`, stays for the heap puzzles. Since step 9c, the page's pop
+> has two comparisons for a key with two children, and a switch of order has no
+> `rebuilt` step, so the steps below are the engine's, not the page's.
 
 This is the plan for the second step-log visualiser in `structs.sh`: a
 **binary heap** that can be switched between a min-heap and a max-heap. It
