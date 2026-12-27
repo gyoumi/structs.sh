@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { isDeepStrictEqual } from 'node:util';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { HeapOp, HeapOrder } from '@/Services/crumbs/crumbs';
 import {
@@ -80,10 +81,10 @@ const problemOf = ({ order, start, op }: Run): string[] => {
   const got = programs[order].run(op.kind, start, ...args);
   const call = callText(order, op, start);
   const last = JSON.stringify(got.at(-1)?.keys);
-  const steps = [describeHeapSteps(want), describeHeapSteps(got)];
-  // The text holds every field that is there, so a field the page doesn't use shows too.
-  if (steps[0] !== steps[1]) {
-    return [`${call}: the Rust heap's steps\n${steps[0]}\nbut heapSteps gives\n${steps[1]}`];
+  if (!isDeepStrictEqual(got, want)) {
+    return [
+      `${call}: the Rust heap's steps\n${describeHeapSteps(want)}\nbut heapSteps gives\n${describeHeapSteps(got)}`,
+    ];
   }
   return last === JSON.stringify(rust.items)
     ? []

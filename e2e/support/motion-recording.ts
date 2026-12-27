@@ -112,10 +112,14 @@ const press = async (visualiser: DetailedVisualiserPage, { command, args }: Visu
   else await visualiser.run(command, ...args);
 };
 
+/** How many steps a readout says its run has: 0 for `No steps yet`. */
+const stepsIn = (readout: string): number => Number(/ of (\d+)$/.exec(readout)?.[1] ?? 0);
+
 /**
  * Presses Run, and waits for the readout of the new run: Step 0 or a little on, or `No steps yet`. The run before was
- * left at its last step, so one that is narrated the same has started once the readout is at another step. One that is
- * narrated differently may be at its last step already: some have a single step that takes a moment.
+ * left at its last step, so one that is narrated the same has started once the readout is at another step, or has
+ * another number of steps. One that is narrated differently may be at its last step already: some have a single step
+ * that takes a moment.
  */
 const start = async (visualiser: DetailedVisualiserPage, operation: VisualiserOperation, context: string): Promise<string> => {
   const before = await stateOf(visualiser);
@@ -127,7 +131,7 @@ const start = async (visualiser: DetailedVisualiserPage, operation: VisualiserOp
       async () => {
         const now = await stateOf(visualiser);
         readout = now.readout;
-        return now.narration !== before.narration || (readout !== before.readout && !/^Step (\d+) of \1$/.test(readout));
+        return now.narration !== before.narration || stepsIn(readout) !== stepsIn(before.readout) || (readout !== before.readout && !/^Step (\d+) of \1$/.test(readout));
       },
       { message: `${context}: Run should start the operation, and the readout should show its first steps, or No steps yet`, intervals: [20] },
     )
@@ -151,7 +155,7 @@ export const playMotion = async (page: Page, c: MotionCase, context: string): Pr
   const runs: MotionRun[] = [];
   for (const [index, operation] of c.operations.entries()) {
     const at = `${context}, operation ${index + 1} of ${c.operations.length}`;
-    const steps = Number(/ of (\d+)$/.exec(await start(visualiser, operation, at))?.[1] ?? 0);
+    const steps = stepsIn(await start(visualiser, operation, at));
     const samples = await readPlaces(page, steps ? placesFor(steps) : [], at);
     runs.push({ steps, narration: await visualiser.narration(), samples });
   }

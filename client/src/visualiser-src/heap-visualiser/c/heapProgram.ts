@@ -1,5 +1,6 @@
 import type { HeapOrder } from '@/Services/crumbs/crumbs';
 import { type PageProgram, pageProgram } from '../../common/pageProgram';
+import { HEAP_CAPACITY } from '../util/heapState';
 import type { HeapStep } from './heapStep';
 import { type HeapOperation, heapSteps } from './heapSteps';
 import maxHeapWasm from './max_heap.c?session';
@@ -14,7 +15,12 @@ const openerOf = (file: string, wasm: Uint8Array<ArrayBuffer>): (() => HeapProgr
   pageProgram({
     file,
     wasm,
-    build: (values) => values.map((value) => ['append', value]),
+    build(values) {
+      if (values.length > HEAP_CAPACITY) {
+        throw new RangeError(`A heap holds at most ${HEAP_CAPACITY} keys, got ${values.length}`);
+      }
+      return values.map((value) => ['append', value]);
+    },
     stepsFor({ array }) {
       if (array === null) throw new Error(`${file} has no array annotation.`);
       return heapSteps;

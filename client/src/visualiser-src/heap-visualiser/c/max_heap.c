@@ -12,7 +12,7 @@ typedef struct heap {
 //@structs start(create_heap)
 Heap *create_heap(void) {
     Heap *h = malloc(sizeof(Heap));
-    h->a = malloc(CAPACITY * sizeof(int));
+    h->a = calloc(CAPACITY, sizeof(int));
     h->size = 0;
     return h;
 }

@@ -124,6 +124,18 @@ describe.each(ORDERS)("openHeap('%s')", (order) => {
   });
 });
 
+it.each(['max', 'min'] as const)('%s_heap.c refuses an array longer than a heap', (order) => {
+  const tooLong = Array.from({ length: 16 }, (_, i) => i);
+  expect(
+    () => openHeap(order).run('pop', tooLong),
+    `openHeap('${order}').run('pop', 16 keys): a heap has room for 15`
+  ).toThrow('A heap holds at most 15 keys, got 16');
+  expect(
+    openHeap(order).run('pop', tooLong.slice(0, 15)).at(0)?.keys,
+    `openHeap('${order}').run('pop', 15 keys) right after: takes the root with all 15 still there`
+  ).toEqual(tooLong.slice(0, 15));
+});
+
 describe('opening the programs', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -150,10 +162,6 @@ describe('opening the programs', () => {
       [max, min, ...again].map(({ compiled }) => compiled),
       "C files compiled in all after openHeap('max'), 'min', 'max' and 'min': one for each order, when it is first asked for"
     ).toEqual([1, 2, 2, 2]);
-    expect(
-      again.map(({ program }) => program),
-      "openHeap('max') and openHeap('min') called again: the same programs"
-    ).toEqual([max.program, min.program]);
     expect(
       [
         again[0].program === max.program,

@@ -2642,7 +2642,7 @@ written down, then drop the ones not worth keeping and delete the hand-written c
 ## Then: heaps
 
 **Decided on 28 December 2026:** heaps are next, as a heap is an array and its page already draws
-the sorting page's bars. ([details](#26-the-heap-page-in-c-steps-9a-to-9c))
+the sorting page's bars ([details](#26-the-heap-page-in-c-steps-9a-to-9c)).
 
 | Step | Scope | Deliverable |
 |---|---|---|
