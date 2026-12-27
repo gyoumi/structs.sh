@@ -36,4 +36,21 @@ test.describe('phone debugger sessions', () => {
     await debuggerPage.startSession();
     await mobile.unlockDuringSessionNotification();
   });
+
+  test('the session start notification leaves the Files toolbar tappable', async ({ debuggerPage }) => {
+    const mobile = new MobileDebugger(debuggerPage);
+    await debuggerPage.openProgram('hello.c');
+    await mobile.select('Files');
+    await debuggerPage.startSession();
+    await mobile.createFolderDuringSessionNotification();
+  });
+
+  test('Play loads more steps while the timeline label is drawn over it', async ({ debuggerPage }) => {
+    const mobile = new MobileDebugger(debuggerPage);
+    await debuggerPage.openProgram('append.c');
+    await debuggerPage.startSession();
+    await mobile.loadMoreStepsWithPlay({ from: 0 });
+    const step = await mobile.moveTimelineLabelOverPlay();
+    await mobile.loadMoreStepsWithPlay({ from: step });
+  });
 });

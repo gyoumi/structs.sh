@@ -25,6 +25,10 @@ const StyledSlider = styled(Slider)({
       backgroundColor: 'var(--primary-active)',
     },
   },
+  // On a phone the label is drawn over the buttons above the slider.
+  '& .MuiSlider-valueLabel': {
+    pointerEvents: 'none',
+  },
   '& .MuiSlider-rail': {
     backgroundColor: 'var(--slate-7)',
     borderRadius: '9999px',

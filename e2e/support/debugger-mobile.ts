@@ -1,7 +1,7 @@
 import { expect, type Locator } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { DebuggerPage } from './debugger-page';
-import { boxOf, expectNoHorizontalOverflow } from './page-fit';
+import { boxOf, type Box, expectNoHorizontalOverflow } from './page-fit';
 
 const panes = ['Files', 'Code', 'Variables', 'Diagram'] as const;
 type Pane = (typeof panes)[number];
@@ -80,27 +80,95 @@ export class MobileDebugger {
     await this.expectTourStep(1);
   }
 
-  async unlockDuringSessionNotification() {
+  /** Fails unless every control receives a tap at its centre while the notification is on screen. */
+  private async expectTappableDuringSessionNotification(controls: Record<string, Locator>) {
     const notice = this.page.getByText('Debug session started.', { exact: true });
+    await expect(notice, 'compiling should announce the new session').toBeVisible();
+    // Sample everything in one task. A tap alone can retry until the notification disappears.
+    const handles = await Promise.all(Object.values(controls).map(control => control.elementHandle()));
+    const { noticeVisible, receivesTap } = await notice.evaluate((notification, buttons) => ({
+      noticeVisible: notification.checkVisibility({ visibilityProperty: true }),
+      receivesTap: buttons.map(button => {
+        const { x, y, width, height } = button!.getBoundingClientRect();
+        return button!.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      }),
+    }), handles);
+    expect(noticeVisible, 'the session notification should still be visible when checking the controls').toBe(true);
+    const blocked = Object.keys(controls).filter((_, index) => !receivesTap[index]);
+    expect(blocked, 'the session notification should leave the centre of every control tappable').toEqual([]);
+  }
+
+  async unlockDuringSessionNotification() {
     const unlock = this.page.getByRole('button', { name: 'Unlock Visualizer View' });
-    await expect(notice, 'compiling hello.c should announce the new session').toBeVisible();
-    // Sample both in one task. A tap alone can retry until the notification disappears.
-    const { noticeVisible, receivesTap } = await notice.or(unlock).evaluateAll(elements => {
-      const button = elements.find(element => element.matches('button'));
-      const notification = elements.find(element => element !== button);
-      const noticeVisible = notification?.checkVisibility({ visibilityProperty: true }) ?? false;
-      if (!button) return { noticeVisible, receivesTap: false };
-      const { x, y, width, height } = button.getBoundingClientRect();
-      return {
-        noticeVisible,
-        receivesTap: button.contains(document.elementFromPoint(x + width / 2, y + height / 2)),
-      };
-    });
-    expect(noticeVisible, 'the session notification should still be visible when checking the lock').toBe(true);
-    expect(receivesTap, 'the session notification should leave the centre of the Diagram lock tappable').toBe(true);
+    await this.expectTappableDuringSessionNotification({ 'Diagram lock': unlock });
     await unlock.tap();
     await expect(this.page.getByRole('button', { name: 'Lock Visualizer View', exact: true }),
       'tapping the lock should unlock the diagram').toBeVisible();
+  }
+
+  async createFolderDuringSessionNotification() {
+    const toolbarButton = (name: string) => this.panels.Files.getByRole('button', { name, exact: true });
+    const createFolder = toolbarButton('Create new folder');
+    await this.expectTappableDuringSessionNotification({
+      'Create new file': toolbarButton('Create new file'),
+      'Create new folder': createFolder,
+      'Delete this file': toolbarButton('Delete this file'),
+    });
+    await createFolder.tap();
+    await expect(this.page.getByRole('dialog').getByText('Create New Folder'),
+      'tapping Create new folder should open its dialog').toBeVisible();
+  }
+
+  private get timeline() {
+    return this.page.getByRole('slider', { name: 'Debugger timeline' });
+  }
+
+  private get playButton() {
+    return this.page.getByRole('button', { name: 'Play', exact: true });
+  }
+
+  private async lastLoadedStep() {
+    return Number(await this.timeline.getAttribute('max'));
+  }
+
+  /** Taps Play and waits for it to load steps after the last one, without moving off `step`. */
+  async loadMoreStepsWithPlay({ from: step }: { from: number }) {
+    const before = await this.lastLoadedStep();
+    await this.tapPlay();
+    await expect.poll(() => this.lastLoadedStep(),
+      `tapping Play at step ${step} should load steps after ${before}`).toBeGreaterThan(before);
+    // The button is called Buffering, and the timeline ignores input, until every step has loaded.
+    await expect(this.playButton, 'Play should return once its steps have loaded').toBeVisible();
+    await expect(this.timeline, `tapping Play should leave the timeline at step ${step}`).toHaveValue(String(step));
+  }
+
+  /** Taps the centre of Play as a finger would. locator.tap() waits for whatever covers it to go away. */
+  private async tapPlay() {
+    await expect(this.playButton, 'Play should be ready for a tap').toBeEnabled();
+    const { x, y } = this.centreOf(await boxOf(this.playButton, 'Play'));
+    await this.page.touchscreen.tap(x, y);
+  }
+
+  private centreOf(box: Box) {
+    return { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 };
+  }
+
+  /** Moves along the timeline with the arrow keys until its value label sits over the centre of Play. */
+  async moveTimelineLabelOverPlay(): Promise<number> {
+    const label = this.page.locator('.MuiSlider-valueLabelOpen');
+    const centre = this.centreOf(await boxOf(this.playButton, 'Play'));
+    await this.timeline.press('Home');
+    const lastStep = await this.lastLoadedStep();
+    for (let step = 1; step <= lastStep; step += 1) {
+      await this.timeline.press('ArrowRight');
+      await expect(this.timeline, `ArrowRight should reach step ${step}`).toHaveValue(String(step));
+      await label.evaluate(element => Promise.all(
+        element.closest('.MuiSlider-root')!.getAnimations({ subtree: true }).map(animation => animation.finished),
+      ));
+      const box = await boxOf(label, `the label at step ${step}`);
+      if (box.left < centre.x && centre.x < box.right && box.top < centre.y && centre.y < box.bottom) return step;
+    }
+    throw new Error(`the timeline label never covered the centre of Play (${centre.x}, ${centre.y}) in ${lastStep} steps`);
   }
 
   async expectTourStep(step: number) {
