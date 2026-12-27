@@ -2432,7 +2432,7 @@ as the last pass has one comparison and it swapped.
 The counts don't change. The recordings of the pages in `e2e/fixtures/` are made again for every sort, and
 those of adding and removing values stay as they are.
 
-### 26. The heap page in C (steps 9a to 9c, proposed)
+### 26. The heap page in C (steps 9a to 9c)
 
 The heap page already plays from a log of steps, but the log comes from Rust
 (`game-server/crumbs/src/heap.rs`), and the C in its code panel is text that nothing runs.
@@ -2456,9 +2456,67 @@ a rebuild of 15 keys 335.
 **Min and max.** The two orders show different code, `<` or `>`. Each gets a file, `max_heap.c` and
 `min_heap.c`, and a test checks that nothing but those signs differs.
 
-**The steps.** `heapSteps` turns a run into the steps the player already takes, each now with its line.
+Both files are in `client/src/visualiser-src/heap-visualiser/c/`. The operations are `append`, `insert`,
+`pop` and `rebuild`, each taking `h: root`, and `append` and `insert` a `key: int`. `rebuild` leaves a heap of
+its own file's order, whatever order the array was in.
+
+**`heapProgram.ts`** has `openHeap(order: HeapOrder): HeapProgram`, a `PageProgram<HeapOperation, HeapStep>` for
+each order, opened the first time it's asked for. It builds the starting array with `append`, so an array that
+isn't a heap stays as given. The code of `insert`, `pop` and `rebuild` is the page's snippet of that order.
+
+**`heapSteps(run, operation)`** gives the steps the page plays today, each with the line to mark and the
+array once the step is done:
+
+```ts
+export type HeapStep = {
+  /** The line of the operation's `code` to highlight, from 1. */
+  line: number;
+  /** The heap's array once the step is done. */
+  keys: readonly number[];
+} & (
+  | { kind: 'append'; key: number; index: number }
+  | { kind: 'compareParent'; index: number; parent: number }
+  | { kind: 'compareChildren'; index: number; left: number; right: number | null; best: number }
+  | { kind: 'swap'; parent: number; child: number }
+  | { kind: 'settled' | 'reinserted'; index: number }
+  | { kind: 'takeRoot' | 'moveLastToRoot' | 'poppedLast' | 'startRebuild' | 'rebuilt' | 'empty' | 'heapFull' }
+);
+```
+
+These are the Rust log's steps, in its order, without what the page doesn't use (`swap`, `order`, `from`, and
+the key anywhere but on `append`).
+
+| Operation | Line | Step |
+|---|---|---|
+| `insert` | 3, `return;` | `heapFull` |
+| | 6, `h->a[i] = key;` | `append` |
+| | 9, `if (h->a[i] > h->a[p])` | `compareParent` |
+| | 10, `swap` | `swap`: `parent` is `p` and `child` is `i` |
+| | 13, `break;` | `settled` at `i` |
+| | 7, `while (i > 0)`, when `i` is 0 | `settled` at 0 |
+| `pop` | 3, `return -1;` | `empty` |
+| | 5, `int root = h->a[0];` | `takeRoot`. The root is still in `keys` |
+| | 8, `return root;` | `poppedLast` |
+| | 10, `h->a[0] = h->a[h->size];` | `moveLastToRoot` |
+| | 18, `if (h->a[best] > h->a[i])` | `compareChildren`. `right` is null when `i` has one child |
+| | 19, `swap` | `swap`: `parent` is `i` and `child` is `best` |
+| | 25, `return root;` | `settled` at `i` |
+| `rebuild` | 7, `h->size = 0;` | `startRebuild`. `keys` is empty |
+| | 10, `h->a[i] = old[k];` | `append` |
+| | 13 and 14 | `compareParent` and `swap`, as on `insert`'s lines 9 and 10 |
+| | 17, `break;`, or 11, `while (i > 0)`, when `i` is 0 | `reinserted` at `i` |
+| | 21, the closing brace | `rebuilt` |
+
+No other line is a step. `append` has none, as it only builds arrays. A run that didn't return gives `[]`.
+
 The drawing, `HeapAnimationProducer` and `heapScene`, stays as it is, so the look and motions do too. No new
 annotation is needed for the tree: the page draws it from the array.
+
+**Recordings.** Heaps join the motion recordings of [section 19](#19-recordings-of-the-pages-motion-step-6a),
+made from the page before it changes. A sample has the readout, the marked line and every visible shape, so
+these recordings cover each settled step too. The cases are every operation in both orders, with sessions of
+several operations in both themes and runs on a phone. They include switching the order, a full heap, an
+empty one, one key, and equal keys.
 
 **Special cases.** What the page shows that a step for each line that reads or changes the array wouldn't:
 
@@ -2583,10 +2641,10 @@ written down, then drop the ones not worth keeping and delete the hand-written c
 ## Then: heaps
 
 **Decided on 28 December 2026:** heaps are next, as a heap is an array and its page already draws
-the sorting page's bars. The steps below are a proposal ([details](#26-the-heap-page-in-c-steps-9a-to-9c-proposed)).
+the sorting page's bars. ([details](#26-the-heap-page-in-c-steps-9a-to-9c))
 
 | Step | Scope | Deliverable |
 |---|---|---|
-| **9a** | `max_heap.c`, `min_heap.c` and `heapSteps`, and recordings of today's page | The same steps and lines as the Rust heap gives, for every operation on every small heap and on random ones of up to 15 keys. Step and motion recordings of the page, made before it changes. Nothing a user sees changes |
+| **9a** | `max_heap.c`, `min_heap.c` and `heapSteps`, and recordings of today's page | The same steps and lines as the Rust heap gives, for every operation on every small heap and on random ones of up to 15 keys. Motion recordings of the page, made before it changes. Nothing a user sees changes |
 | **9b** | The heap page on that C | The same look, motions and counts, checked against the recordings, and a side-by-side video. The text snippets, `stepLines.ts` and the page's way into the Rust heap go |
 | **9c** | Choose the special cases to keep | H1 to H4, dropped or kept, with the recordings made again where that changes them |
