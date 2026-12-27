@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startFixtureApi } from './fixtureApi.mjs';
-import { freePort, startPreview, waitForPreview } from './previewServer.mjs';
+import { startPreview, waitForPreview } from './previewServer.mjs';
 import { awaitOrCancel, sendStopSignal, spawnGroup, stopGroup } from './processGroup.mjs';
 import { VIEWPORTS } from './shared/geometry.ts';
 
@@ -179,11 +179,9 @@ export async function main(argv = process.argv.slice(2), { resolveBinary = resol
       else if (outcome.value.code !== 0) { console.error('The client build failed.'); built = false; exitCode = 1; }
     }
     if (origin === undefined && built && cancelledCode === undefined) {
-      const port = options.port ?? (await freePort());
-      origin = `http://127.0.0.1:${port}`;
       if (options.crumbsApi) api = await startFixtureApi();
       const env = api === undefined ? undefined : { ...process.env, VITE_CRUMBS_SERVER_URL: api.url };
-      await waitForPreview(`${origin}/`, track(startPreview(port, env)), controller.signal);
+      origin = await waitForPreview(track(startPreview(options.port, env)), controller.signal);
     }
 
     if (origin !== undefined && cancelledCode === undefined) {

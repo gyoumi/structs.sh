@@ -156,9 +156,8 @@ export function pageActionOf(action: Action | null, doc: Document): PageAction {
   return 'other';
 }
 
-/** The file a click opened or closed, or null. */
+/** Restarting the tour keeps the current editor and file selection. */
 function fileEventOf(action: Action | null): EditorEvent | null {
-  if (isOnboardingRestart(action)) return { type: 'fileClosed' };
   const label = clickLabel(action);
   return label !== null && Object.hasOwn(PROGRAM_SOURCES, label) ? { type: 'fileOpened', name: label } : null;
 }

@@ -25,7 +25,7 @@ import { configCell, type ConfigModel } from './configExtractor.ts';
 import type { Field, Section } from './configPage.ts';
 import { configTargets, type ConfigTargets } from './configTargets.ts';
 import { areTypesDefault, isFieldChanged, type ConfigWatch, type View } from './configWatch.ts';
-import { clickableTargets, theme, toClick } from './debuggerActions.ts';
+import { clickableTargets, fileClicks, fromCode, panels, theme, toClick } from './debuggerActions.ts';
 import { fingerprintLabel } from './editorExtractor.ts';
 import { debuggerCell, sessionCell } from './debuggerExtractor.ts';
 
@@ -54,7 +54,8 @@ const back = pick((t) => t.back);
 const tab = (which: View['tab']) => pick((t) => [t.tabs[which]]);
 const header = (section: Section) => pick((t) => [t.headers[section]]);
 const compile = pick(() => clickableTargets.current.compile);
-const file = (names: readonly string[]) => pick((t) => names.map((name) => t.files[name]));
+const file = (names: readonly string[]) =>
+  fileClicks((t) => t.files.filter((target) => names.includes(fingerprintLabel(target.fingerprint) ?? '')));
 const OTHER_PROGRAMS = Object.keys(ANNOTATE_PROGRAMS).filter((name) => name !== 'annotate.c');
 
 /** Types that can be drawn but are set to Not Visualized. */
@@ -242,6 +243,13 @@ const isCompilerLoading = (): boolean => {
 export const configActions: ActionGenerator<ActionTemplate> = actions(() => {
   const setup = setupActions();
   if (setup !== null) return setup;
+  // Files is only opened mid-session to choose a different program.
+  const open = sessionCell.current.openProgram;
+  if (panels.current.mobile && panels.current.active === 'Files' && open) {
+    return file(open.name === 'annotate.c' ? OTHER_PROGRAMS : ['annotate.c']).generate();
+  }
+  const panel = fromCode('Variables');
+  if (panel) return panel;
   const model = configCell.current;
   countSeen(model.did);
   const compileWatch = sessionCell.current.compile;

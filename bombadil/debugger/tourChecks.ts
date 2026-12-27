@@ -1,6 +1,15 @@
 // Reads the debugger's onboarding tour (react-joyride) from what the page
 // shows. Pure, so it is unit tested in Node.
 
+import type { CompileWatch } from './compileWatch.ts';
+
+/** Only a new rejection showing its diagnostics may interrupt the current tour. */
+export function diagnosticsEndTour(before: CompileWatch, after: CompileWatch, consoleVisible: boolean): boolean {
+  return consoleVisible && after.status === 'rejected' &&
+    (before.status === 'idle' || after.requestId > before.requestId ||
+      (before.status === 'compiling' && before.requestId === after.requestId));
+}
+
 export type TourButton = 'skip' | 'back' | 'primary' | 'close';
 export type TourTask = 'openRoot' | 'openFile' | 'compile';
 
@@ -133,10 +142,10 @@ function gapAfter(model: TourModel, input: { dom: TourDom; click: TourClick; now
 /** The tour after one observed state. Never mutates. */
 export function nextTourModel(
   model: TourModel,
-  input: { dom: TourDom; click: TourClick; now: number },
+  input: { dom: TourDom; click: TourClick; now: number; diagnostics?: boolean },
 ): TourModel {
   const { dom, click, now } = input;
-  const taskGapUntil = gapAfter(model, input);
+  const taskGapUntil = input.diagnostics ? 0 : gapAfter(model, input);
   const view = readTour({ ...dom, overlay: dom.overlay || now < taskGapUntil });
   const clicked = click.kind === 'advancing' ? model.view : null;
   return {

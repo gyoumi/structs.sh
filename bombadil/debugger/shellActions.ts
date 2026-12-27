@@ -16,7 +16,7 @@ import { reload } from '@antithesishq/bombadil/browser/defaults/actions';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import { consoleTargets, inConsole } from './consoleFocus.ts';
 import { sendKey } from './consoleKeyDown.ts';
-import { theme, wait } from './debuggerActions.ts';
+import { showFiles, theme, wait } from './debuggerActions.ts';
 import {
   clicks,
   compile,
@@ -164,6 +164,7 @@ function paneActions(watch: Loaded, shell: Prompt): [number, ActionGenerator<Act
     // A session started away from root shows that folder's prompt in its gcc line.
     [compiles ? (shell.cwd === 'root' ? 3 : 12) : 0, compile],
     [shell.cwd === 'root' ? 1 : 3, reload],
+    [5, showFiles],
     [1, theme],
   ];
 }

@@ -1,29 +1,14 @@
-// The preview server parts of bombadil/run.mjs: a free loopback port, `vite
-// preview` started in its own process group, and the wait until it answers.
-import { createServer } from 'node:net';
+// Run Vite in its own process group and wait for the address it actually bound.
 import { spawnGroup } from './processGroup.mjs';
 
 const PREVIEW_TIMEOUT_MS = 30_000;
 const PROBE_TIMEOUT_MS = 2_000;
 const ANSI_ESCAPE = /\u001b\[[0-9;]*m/g;
 
-export function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.unref();
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
-    });
-  });
-}
-
-/** Starts `vite preview` on `port`; `env` replaces the child's environment when given. */
-export function startPreview(port, env) {
+/** Port zero lets the OS allocate the port when Vite binds, leaving no reservation gap. */
+export function startPreview(port = 0, env) {
   const args = ['--dir', 'client', 'run', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'];
   const proc = spawnGroup('pnpm', args, { stdio: ['ignore', 'pipe', 'pipe'], env });
-  const expectedUrl = `http://127.0.0.1:${port}`;
   let output = '';
   let isReady = false;
   let markReady;
@@ -31,8 +16,14 @@ export function startPreview(port, env) {
   proc.child.stdout?.on('data', (chunk) => {
     process.stdout.write(chunk);
     if (isReady) return;
-    output += chunk.toString('utf8').replace(ANSI_ESCAPE, '');
-    if (output.includes(expectedUrl)) { isReady = true; markReady(); }
+    // A chunk may split an ANSI escape or a port number. Require the trailing slash.
+    output += chunk.toString('utf8');
+    const local = /\bLocal:[ \t]+http:\/\/127\.0\.0\.1:(\d{1,5})\//.exec(output.replace(ANSI_ESCAPE, ''));
+    if (!local) return;
+    const bound = Number(local[1]);
+    if (!bound || bound > 65535 || (port !== 0 && port !== bound)) return;
+    isReady = true;
+    markReady(`http://127.0.0.1:${bound}`);
   });
   proc.child.stderr?.on('data', (chunk) => process.stderr.write(chunk));
   return { ...proc, ready };
@@ -47,7 +38,7 @@ function sleep(ms, signal) {
   });
 }
 
-export async function waitForPreview(url, preview, signal) {
+export async function waitForPreview(preview, signal) {
   const deadline = Date.now() + PREVIEW_TIMEOUT_MS;
   let previewExit;
   void preview.exited.then((exit) => { previewExit = exit; });
@@ -56,7 +47,7 @@ export async function waitForPreview(url, preview, signal) {
   let outcome;
   try {
     outcome = await Promise.race([
-      preview.ready.then(() => ({ kind: 'ready' })),
+      preview.ready.then((origin) => ({ kind: 'ready', origin })),
       preview.exited.then((exit) => ({ kind: 'exited', exit })),
       sleep(PREVIEW_TIMEOUT_MS, AbortSignal.any([signal, readyWait.signal])).then(() => ({
         kind: signal.aborted ? 'aborted' : 'timeout',
@@ -67,8 +58,9 @@ export async function waitForPreview(url, preview, signal) {
   }
   if (outcome.kind === 'aborted') throw new Error('Aborted');
   if (outcome.kind === 'exited') throw new Error(`The preview server exited early (code ${outcome.exit.code ?? 'none'})`);
-  if (outcome.kind === 'timeout') throw new Error(`The preview server did not answer ${url} within ${PREVIEW_TIMEOUT_MS / 1000}s`);
+  if (outcome.kind === 'timeout') throw new Error(`The preview server did not announce its local address within ${PREVIEW_TIMEOUT_MS / 1000}s`);
 
+  const url = `${outcome.origin}/`;
   while (!signal.aborted && Date.now() < deadline) {
     if (previewExit) throw new Error(`The preview server exited early (code ${previewExit.code ?? 'none'})`);
     const remaining = deadline - Date.now();
@@ -76,7 +68,7 @@ export async function waitForPreview(url, preview, signal) {
     try {
       const probeSignal = AbortSignal.any([signal, AbortSignal.timeout(Math.min(PROBE_TIMEOUT_MS, remaining))]);
       const response = await fetch(url, { signal: probeSignal });
-      if (response.status === 200) return;
+      if (response.status === 200) return outcome.origin;
     } catch {
       // Not accepting HTTP yet.
     }

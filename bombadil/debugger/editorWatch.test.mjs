@@ -63,7 +63,7 @@ describe('transition from open', () => {
     expectSame(open('counter.c', 0), opened('counter.c'), 'reopening the open file');
   });
   it('closing leaves no file', () => {
-    expectNext(open('counter.c', 2), CLOSED, noFile(), 'the onboarding restart clears the selected file');
+    expectNext(open('counter.c', 2), CLOSED, noFile(), 'closing the file clears the selection and undo history');
     expectNext(open('counter.c', 0), CLOSED, noFile(), 'closing with nothing to undo');
   });
   it('edited adds one undoable edit', () => {
@@ -92,7 +92,7 @@ describe('transition sequences', () => {
     s = expectNext(s, UNDONE, open('counter.c', 0), 'an extra undo stays at 0');
     s = expectNext(s, EDITED, open('counter.c', 1), 'edit again');
     s = expectNext(s, opened('bst.c'), open('bst.c', 0), 'switching drops counter.c\'s edits');
-    s = expectNext(s, CLOSED, noFile(), 'onboarding restart');
+    s = expectNext(s, CLOSED, noFile(), 'close bst.c');
     s = expectSame(s, EDITED, 'an edit with no file open is ignored');
     expectNext(s, opened('bst.c'), open('bst.c', 0), 'reopening after a close starts at 0');
   });

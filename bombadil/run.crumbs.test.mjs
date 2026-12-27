@@ -97,7 +97,7 @@ const api = process.env.VITE_CRUMBS_SERVER_URL;
   }
   writeFileSync(${JSON.stringify(record)}, JSON.stringify({ args, api: api ?? null, mark: process.env.B3A1_MARK ?? null, probe }));
   const server = http.createServer((req, res) => res.end('ok'));
-  server.listen(port, '127.0.0.1', () => console.log('  Local:   http://127.0.0.1:' + port + '/'));
+  server.listen(port, '127.0.0.1', () => console.log('  Local:   http://127.0.0.1:' + server.address().port + '/'));
   process.on('SIGTERM', () => process.exit(0));
 })();
 `;

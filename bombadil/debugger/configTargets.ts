@@ -1,5 +1,5 @@
 // Where the Configure spec (2c.3) can click: the tabs, section headers, role
-// buttons, open menus and selects, step buttons and files, read from each
+// buttons, open menus and selects, step buttons, read from each
 // state for configActions.ts. A target is null when the row is out of view.
 import { extract } from '@antithesishq/bombadil/browser';
 import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
@@ -24,7 +24,6 @@ export type ConfigTargets = {
   options: { shown: boolean; target: ClickTarget }[];
   forward: ClickTarget[];
   back: ClickTarget[];
-  files: Record<string, ClickTarget>;
   /** A menu or section of the panel is growing or shrinking, so its rows move. */
   moving: boolean;
 };
@@ -60,12 +59,6 @@ export const configTargets = extract((state): ConfigTargets => {
   const selects = (sectionRows(doc, 'types') ?? []).flatMap((parts) =>
     Array.from(parts.below?.querySelectorAll(CONFIG_SELECTORS.select) ?? [], (el, i) => ({ row: parts.text, field: i === 0 ? 'data' : 'next', target: target(el) }) as const),
   );
-  const files: Record<string, ClickTarget> = {};
-  for (const icon of Array.from(doc.querySelectorAll(`${DEBUGGER_SELECTORS.fileTree} [data-testid="InsertDriveFileIcon"]`))) {
-    const name = icon.parentElement?.querySelector('p');
-    const t = target(name);
-    if (t && name?.textContent) files[name.textContent] = t;
-  }
   return {
     seeded: win.localStorage.getItem(CONFIG_SEEDED_KEY) !== null,
     tabs,
@@ -77,7 +70,6 @@ export const configTargets = extract((state): ConfigTargets => {
     options: openSelect(doc) ? Array.from(doc.querySelectorAll(CONFIG_SELECTORS.option)).flatMap((el) => choice(el, el.getAttribute('data-state') === 'checked')) : [],
     forward: list(stepIcon(doc, '[data-testid="RedoIcon"]')),
     back: list(stepIcon(doc, '[data-testid="UndoIcon"]')),
-    files,
     // framer-motion animates the height and leaves `height: auto` at rest.
     moving: Array.from(doc.querySelectorAll<HTMLElement>(`${CONFIG_SELECTORS.panel} [style*="height"]`)).some((el) => el.style.height !== '' && el.style.height !== 'auto'),
   };

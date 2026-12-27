@@ -255,9 +255,17 @@ both before fuzzing deeper debugger workflows.
     - A new spec (`bombadil/specs/debugger-tour.ts`) walks the Joyride tour
       instead of skipping it (Next, Back, X, Skip, the beacon and the three
       task steps) and restarts it. Properties: the tour never dead-ends,
-      settles on another step within 6s of a click, ends within 30s but only by Skip or its
-      last step (so it comes back after a task), and leaves Compile
-      clickable within 2s of closing.
+      settles on another step within 6s of a click and ends within 30s. Skip,
+      the last step or a new compile failure showing diagnostics can end it.
+      Compile must be clickable within 2s of closing.
+    - After #248 restarting the tour preserves the open file and compilation.
+      Clicking the same file must also advance the tour. File buttons and folder
+      labels are read separately. At 390x844 the debugger specs can switch back
+      to Files, open Variables for Configure and open Diagram for drawing and
+      view checks. The debugger job runs all ten specs on desktop and phone.
+      Use `--viewport phone` for the phone run locally. While Files is visible
+      on a phone, the editor spec waits for a potentially failing compile
+      before tapping a file. Diagnostics can switch the panel under the tap.
     - Run both specs as a matrix in the `bombadil-debugger` job.
 - **2b. Stepping, buffering, timeline scrubbing and console I/O.**
   ```

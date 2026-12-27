@@ -20,6 +20,7 @@ import { reload, waitOnce } from '@antithesishq/bombadil/browser/defaults/action
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
 import { DEBUGGER_SELECTORS, fileSystemSeededCell, sessionCell } from './debuggerExtractor.ts';
+import { FILE_LABEL } from './filesPage.ts';
 import type { CompileWatch, ExpectedOutcome } from './compileWatch.ts';
 import { editorActions, isTypingInFile, outcomeChangingEdits, tabClicks, typeKeys } from './editorActions.ts';
 import { CUSTOM_ACTIONS, readStoredFiles } from './editorExtractor.ts';
@@ -39,6 +40,7 @@ export type ClickTargets = {
   closedFolders: ClickTarget[];
   openFolders: ClickTarget[];
   files: ClickTarget[];
+  offscreenFiles: string[];
   /** Files whose stored text should fail to compile, or start a session. */
   brokenFiles: ClickTarget[];
   validFiles: ClickTarget[];
@@ -64,9 +66,13 @@ export const clickableTargets = extract((state): ClickTargets => {
     return row ? [{ name: row.querySelector('p'), expanded: row.nextElementSibling !== null }] : [];
   });
   const [root, ...subfolders] = folderRows;
-  const fileNames = all(`${tree} [data-testid="InsertDriveFileIcon"]`).map((icon) =>
-    icon.parentElement?.querySelector('p'),
-  );
+  const fileNames = all(`${tree} ${FILE_LABEL}`);
+  const pane = doc.querySelector('.Onboarding-sidebar')?.getBoundingClientRect();
+  const offscreenFiles = fileNames.filter((label) => {
+    const rect = label.getBoundingClientRect();
+    const y = rect.top + rect.height / 2;
+    return pane && (y < pane.top || y >= pane.bottom);
+  });
   // Expected outcomes come from the stored text, which edits change.
   const stored = readStoredFiles(state.window);
   const expectedOf = (p: Element | null | undefined): ExpectedOutcome | null => {
@@ -81,6 +87,7 @@ export const clickableTargets = extract((state): ClickTargets => {
     closedFolders: targetsOf(subfolders.filter((f) => !f.expanded).map((f) => f.name)),
     openFolders: targetsOf(subfolders.filter((f) => f.expanded).map((f) => f.name)),
     files: targetsOf(fileNames),
+    offscreenFiles: namesOf(offscreenFiles),
     brokenFiles: targetsOf(named('compileError')),
     validFiles: targetsOf(named('starts')),
     brokenFileNames: namesOf(named('compileError')),
@@ -93,6 +100,33 @@ export const clickableTargets = extract((state): ClickTargets => {
 export const toClick = ({ fingerprint, point }: ClickTarget): ActionTemplate => ({
   Click: { fingerprint, point },
 });
+
+/** Only visible, reachable panel buttons produce actions. Desktop has no panel switch. */
+export const panels = extract(({ document: doc, window: win }) => {
+  const nav = doc.querySelector('nav[aria-label="Debugger panels"]');
+  const buttons = Array.from(nav?.querySelectorAll('button') ?? []);
+  const active = buttons.find((button) => button.ariaPressed === 'true')?.textContent ?? null;
+  const target = (name: string) => {
+    const button = buttons.find((b) => b.textContent === name);
+    return button && active !== name ? clickTarget(doc, win, button) : null;
+  };
+  return { active, mobile: !!nav?.getClientRects().length, Files: target('Files'), Variables: target('Variables'), Diagram: target('Diagram') };
+});
+
+/** After opening a file the phone shows Code. Switch to the panel the spec exercises. */
+export function fromCode(panel: 'Variables' | 'Diagram'): ActionTemplate[] | null {
+  const target = panels.current[panel];
+  return panels.current.active === 'Code' && target ? [toClick(target)] : null;
+}
+
+export const showFiles = actions(() => {
+  const target = panels.current.Files;
+  return target ? [toClick(target)] : [];
+});
+
+/** A file choice on a phone may need a click on Files first. */
+export const fileClicks = (pick: (targets: ClickTargets) => ClickTarget[]) =>
+  actions(() => panels.current.Files ? showFiles.generate() : pick(clickableTargets.current).map(toClick));
 
 export const clicksOn = (pick: (targets: ClickTargets) => ClickTarget[]) =>
   actions(() => pick(clickableTargets.current).map(toClick));
@@ -122,7 +156,7 @@ export const seedFileSystem = registerCustomAction(
 const supersedeCompile = registerCustomAction(
   CUSTOM_ACTIONS.supersede,
   async (doc: Document, _win: Window, first: string, second: string) => {
-    const rows = Array.from(doc.querySelectorAll<HTMLElement>(`${DEBUGGER_SELECTORS.fileTree} p`));
+    const rows = Array.from(doc.querySelectorAll<HTMLElement>(`${DEBUGGER_SELECTORS.fileTree} ${FILE_LABEL}`));
     for (const name of [first, second]) {
       rows.find((row) => row.textContent === name)?.click();
       doc.querySelector<HTMLElement>(DEBUGGER_SELECTORS.compile)?.click();
@@ -132,13 +166,15 @@ const supersedeCompile = registerCustomAction(
 
 /** Supersedes a broken program with a valid one and the reverse, so a stale result never looks right. */
 const supersedes = actions((): ActionTemplate[] => {
+  // The first click hides the file list on phones. Never click through a hidden panel.
+  if (panels.current.mobile) return [];
   const { brokenFileNames, validFileNames } = clickableTargets.current;
   return brokenFileNames.flatMap((broken) =>
     validFileNames.flatMap((valid) => [supersedeCompile(broken, valid), supersedeCompile(valid, broken)]),
   );
 });
 
-const files = clicksOn((t) => t.files);
+const files = fileClicks((t) => t.files);
 const compile = clicksOn((t) => t.compile);
 
 export const theme = clicksOn((t) => t.theme);
@@ -247,6 +283,11 @@ export const debuggerActions: ActionGenerator<ActionTemplate> = actions(() => {
   if (setup !== null) return setup;
   const { compile: watch, openProgram } = sessionCell.current;
   if (watch.status === 'compiling') {
+    // A rejection reveals Code. A file tap queued just before that switch
+    // would hit the editor instead, while its fingerprint still names the file.
+    if (panels.current.mobile && panels.current.active === 'Files' && watch.program.expected !== 'starts') {
+      return ['Wait'];
+    }
     return compilingActions(watch).generate();
   }
   if (isTypingInFile()) return typingActions.generate();

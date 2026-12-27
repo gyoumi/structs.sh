@@ -5,6 +5,9 @@
 import type { ShownDialog, ShownRow } from './filesChecks.ts';
 import type { FilesEvent, Path } from './filesWatch.ts';
 
+// File buttons have an icon followed by the name. Folder labels are paragraphs.
+export const FILE_LABEL = 'button > [data-testid="InsertDriveFileIcon"] + span';
+
 export const FILES_SELECTORS = {
   tree: '.Onboarding-rootContent',
   createFile: '.Onboarding-fileButton',
@@ -71,7 +74,7 @@ function isHighlighted(doc: Document, win: Window, row: Element): boolean {
 
 /** The row's path: the names of the folders around it. A folder's row sits in a box with its children's box. */
 function pathOf(pane: Element, row: Element, kind: ShownRow['kind']): Path {
-  const names = [row.querySelector('p')?.textContent ?? ''];
+  const names = [row.querySelector(kind === 'file' ? FILE_LABEL : 'p')?.textContent ?? ''];
   let self: Element | null = kind === 'folder' ? row.parentElement : row;
   while (self && self.parentElement !== pane) {
     const folder: Element | null | undefined = self.parentElement?.parentElement;
@@ -91,7 +94,7 @@ function isClickable(doc: Document, label: Element): boolean {
 }
 
 /** Each row's label, top to bottom: rows of collapsed folders' children are not rendered. */
-export const rowLabels = (pane: Element): Element[] => Array.from(pane.querySelectorAll('p'));
+export const rowLabels = (pane: Element): Element[] => Array.from(pane.querySelectorAll(`p, ${FILE_LABEL}`));
 
 /** The rows shown, top to bottom, or null while the tree pane is not on the page. */
 export function readRows(doc: Document, win: Window): TreeRow[] | null {

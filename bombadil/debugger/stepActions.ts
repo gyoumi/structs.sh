@@ -17,10 +17,11 @@ import {
 import { waitOnce } from '@antithesishq/bombadil/browser/defaults/actions';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
-import { clicksOn, closedFolderClicks, setupActions, theme, toClick } from './debuggerActions.ts';
+import { clickableTargets, clicksOn, closedFolderClicks, fileClicks, panels, setupActions, showFiles, theme, toClick } from './debuggerActions.ts';
 import { DEBUGGER_SELECTORS, debuggerCell, sessionCell } from './debuggerExtractor.ts';
 import { editorActions, tabClicks } from './editorActions.ts';
 import { CUSTOM_ACTIONS, fingerprintLabel } from './editorExtractor.ts';
+import { FILE_LABEL } from './filesPage.ts';
 import { E2E_PROGRAM_NAMES } from './programs.ts';
 import { STEP_ICONS, stepCell } from './stepExtractor.ts';
 import type { StepWatch } from './stepWatch.ts';
@@ -48,11 +49,25 @@ export const stepTargets = extract((state): { back: ClickTarget[]; forward: Clic
 export const back = actions(() => stepTargets.current.back.map(toClick));
 export const forward = actions(() => stepTargets.current.forward.map(toClick));
 export const compile = clicksOn((t) => t.compile);
-export const files = clicksOn((t) => t.files);
-export const validFiles = clicksOn((t) => t.validFiles);
-/** Clicks on the valid files with these names. */
-export const filesNamed = (names: readonly string[]) =>
-  clicksOn((t) => t.validFiles.filter((target) => names.includes(fingerprintLabel(target.fingerprint) ?? '')));
+export const files = fileClicks((t) => t.files);
+export const validFiles = fileClicks((t) => t.validFiles);
+/** Scroll the label into the Files pane, then let the next action hit-test it again. */
+const scrollFile = registerCustomAction('scrollDebuggerFile', async (doc: Document, _win: Window, name: string) => {
+  const labels = doc.querySelectorAll(`${DEBUGGER_SELECTORS.fileTree} ${FILE_LABEL}`);
+  Array.from(labels).find((label) => label.textContent === name)?.scrollIntoView({ block: 'center' });
+});
+
+/** Opening a broken program to restore its text is useful in the console spec. */
+export const filesNamed = (names: readonly string[], validOnly = true) => actions(() => {
+  if (panels.current.Files) return showFiles.generate();
+  const t = clickableTargets.current;
+  const visible = validOnly ? t.validFiles : t.files;
+  const clicks = visible.filter((target) => names.includes(fingerprintLabel(target.fingerprint) ?? '')).map(toClick);
+  if (clicks.length || !panels.current.mobile) return clicks;
+  return t.offscreenFiles
+    .filter((name) => names.includes(name) && (!validOnly || t.validFileNames.includes(name)))
+    .map((name) => scrollFile(name));
+});
 /** The e2e programs end within 41 steps; the bundled examples run far longer. */
 const e2eFiles = filesNamed(E2E_PROGRAM_NAMES);
 export const inputFile = filesNamed(['sum_input.c']);

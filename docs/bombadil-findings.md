@@ -24,10 +24,10 @@ and remove any temporary action-generator workaround recorded below.
   - **Repro:**
     - *Mid-compile:* open one file, click `Compile`, and select another file before the session starts. The console prints `gcc -g <second file> -o a`, although the first file was compiled and is the one being debugged.
     - *During a session:* start a session, then select another file. The console prints a second `gcc -g <second file> -o a` line, although nothing was compiled.
-    - *Onboarding restart (`2a.2`):* start a session (or click `Compile`), then click the onboarding button (`.onboardingButton`). Its `resetRootPaths` clears the open file to `root`: before #245 this printed `gcc -g root -o a`; after #245 `Console.tsx` skips non-files, so a compile that settles after the restart prints no `gcc` line at all until another file is selected.
+    - *Onboarding restart (fixed in #248):* restarting the tour now preserves the file during compilation. The test still requires the session command to appear.
     - *Half-typed line (`2b.3`):* type into the console during a session (or at the prompt after it), then select another file. The half-typed line is cleared from the input.
   - **Root cause:** the effect in `Console.tsx` that prints the `gcc` line depends on `currFocusFilePath` as well as `isSessionActive`, and reads the selected file rather than the file the session was started with. The same effect resets the console's input, so selecting a file also loses a half-typed line.
-  - **Temporary gate:** `sessionCommandMatchesProgram` (`bombadil/debugger/debuggerProperties.ts`) is skipped once another file is selected after clicking `Compile` (`fileSwitched` in `compileWatch.ts`), and `sessionCommandPrinted` (`requestAwaitingCommand`) is skipped when `fileSwitched` and `editor.status === 'noFile'`; an onboarding restart counts as selecting `root` (`debuggerExtractor.ts`). Remove both gates when fixing B3. The cleared input needs no gate: `consoleWatch.ts` expects it (`fileOpened`); when fixing B3, make `fileOpened` keep the draft.
+  - **Temporary gate:** `sessionCommandMatchesProgram` (`bombadil/debugger/debuggerProperties.ts`) is skipped once another file is selected after clicking `Compile` (`fileSwitched` in `compileWatch.ts`). Remove this gate when fixing B3. The cleared input needs no gate: `consoleWatch.ts` expects it (`fileOpened`); when fixing B3, make `fileOpened` keep the draft.
 
 - **B4. Undo in the editor brings back the previous file's code and saves it into the open file.**
   - **Found by:** `2a.2` probes on `/debugger`; `editorShowsOwnCode` fails when the gate is removed.
@@ -47,13 +47,13 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `handleJoyrideCallback` (`onboardingStore.ts`) treats every `STEP_AFTER` that is not `prev` as moving on, including a close, and never stops the tour on it.
   - **Temporary gate:** none needed; `tourAdvances` only asks that the step changes.
 
-- **B7. Two onboarding task steps go the wrong way.** (Minor.)
+- **B7. Two onboarding task steps go the wrong way.** (Fixed in #248.)
   - **Found by:** `2a.2` probes on `/debugger`.
   - **Repro:**
     - *Same file:* reach "The Code Editor" (a file is open), click `Back` to "Opening a file", then click the file that is already open. The tour stays on "Opening a file"; only another file moves it on.
     - *After Back:* from "The Code Editor", click `Back` to "Opening a file" and open another file. The tour goes back to "Root Directory Content" instead of forward.
   - **Root cause:** the "Opening a file" step advances from an effect on `onboardingCurrFile` (`DevelopmentMode.tsx`), which does not change when the same file is chosen again. After a task, `handleJoyrideCallback` computes the next index from joyride's last `action`, which is still `prev` from the `Back` click.
-  - **Temporary gate:** `tourAdvances` does not count a click on the file the editor already shows as a click that should move "Opening a file" on (`otherFileLabels` in `bombadil/debugger/tourExtractor.ts`). The backwards step needs no gate. Remove that gate when fixing B7.
+  - **Resolution:** #248 advances on the file click itself, including after Back. The tour check now counts every file click, including a click on the same file.
 
 - **B8. The highlighted line ignores which file is open.**
   - **Found by:** `2b.1` probes on `/debugger`; a temporary, ungated `highlightInOwnFile` property (no highlighted line while a file other than the compiled one is open) failed within 2s of a live `debugger-stepping` run.
@@ -386,3 +386,9 @@ and remove any temporary action-generator workaround recorded below.
   - **Repro:** on `/crumbs`, set the viewport to `844×390` (landscape phone), scroll to the playback toolbar and click the `1×` Speed trigger. The 11-item `[role="listbox"]` opens 373.5px tall (extending to `y = 597` in a `390px`-tall window) with no scroll container, leaving `1.5×` through `5×` off the bottom of the screen.
   - **Root cause:** `.speedMenu` (`client/src/visualiser/Transport.module.css`) has no `max-height` (e.g. `var(--available-height)`) or `overflow-y: auto`, and at 373.5px tall plus the 42px trigger and 8px offset it cannot fit inside a 390px-tall viewport on either side.
   - **Temporary gate:** none in `speedMatches`. In `bombadil/crumbs/mouseActions.ts` (`case 'speed'`), if the window is shorter than 420px (landscape phone), the generator turns back to portrait (`390×844`) before opening the Speed menu. Remove that line when fixing B63.
+
+- **B64. The session notification intercepts taps on the phone Files toolbar.**
+  - **Found by:** [the phone debugger-files check of #260](https://github.com/gyoumi/structs.sh/actions/runs/52046027812/job/160926240800). The session started on the same step as Create folder. `dialogShown` expected a folder dialog and found none.
+  - **Repro:** at 390×844 on `/debugger`, compile a valid program, immediately switch to Files and tap Create folder as “Debug session started.” appears. In Chromium the tap at (304, 145) hits the alert. The same tap after it clears opens Create New Folder.
+  - **Root cause:** the alert spans y=116–164 over the toolbar. It can appear after a button passes the hit test and before the tap lands.
+  - **Temporary gate:** `filesActions.ts` defers phone Create file, Create folder and Delete while the file or shell model awaits startup. Once started, the usual hit test skips covered targets. Remove `canClickFileToolbar` when the notification no longer intercepts taps. All dialog checks stay active.
