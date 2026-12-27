@@ -2541,7 +2541,8 @@ They are all matched first, and 9c is where to choose which to keep.
   heap or a link that is already a heap is drawn as it stands.
 - `validateOperation(command)` refuses with the other pages' message, "Couldn't load the C code. Try again.",
   in a browser that can't open the program the command needs: the heap's own order's, or the one a switch goes
-  to. Keys to insert then leave an empty heap of that order, and one that is drawn as it stands still is.
+  to. The order picker shows the message below itself until a switch runs. Keys to insert then leave an empty
+  heap of that order, and one that is drawn as it stands still is.
 - The page no longer waits for the crumbs wasm, so it opens without "Loading heap…", and works without that file.
 - `HeapOrder` moves to `util/heapState.ts`.
 

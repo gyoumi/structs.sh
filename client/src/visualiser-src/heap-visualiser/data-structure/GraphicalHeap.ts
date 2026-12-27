@@ -191,10 +191,11 @@ export default class GraphicalHeap extends GraphicalDataStructure {
   private run(order: HeapOrder, operation: HeapOperation, ...args: number[]): HeapStepPlayer {
     const before = this.data;
     const steps = openHeap(order).run(operation, before, ...args);
-    this.show(order, before);
+    this._scene = drawHeap(before);
+    this._order = order;
+    this._items = keysAfter(steps, before);
     const player = this.playerFor(order, operation);
     player.playSteps(steps);
-    this._items = keysAfter(steps, before);
     return player;
   }
 

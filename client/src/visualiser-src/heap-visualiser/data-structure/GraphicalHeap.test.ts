@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { canvasMarkup, resetCanvases } from '@/test/hashTableVisualiser';
 import { HEAP_CODE } from '@/test/heapCode';
 import { heapFrom } from '@/test/heapModel';
 import { keyProblems } from '@/test/heapRun';
 import { FIFTEEN, setUpHeapEnvironment, show } from '@/test/heapScene';
 import { restingShownProblems, stateOf } from '@/test/heapStops';
+import HeapStepPlayer from '../animation-producer/HeapStepPlayer';
 import { isHeap, readHeapState, type HeapOrder, type HeapState } from '../util/heapState';
 import type { ParsedHeapShare } from '../util/shareEncoding';
 import GraphicalHeap from './GraphicalHeap';
@@ -376,4 +377,20 @@ describe('GraphicalHeap rebuild into the order it already has', () => {
       });
     }
   );
+});
+
+it('a switch that throws while its steps are built still leaves a heap of the new order', () => {
+  const heap = new GraphicalHeap();
+  heap.loadState({ order: 'max', items: [9, 4, 7] });
+  const broken = vi.spyOn(HeapStepPlayer.prototype, 'playSteps').mockImplementation(() => {
+    throw new Error('the test broke the player');
+  });
+  expect(() => heap.switchToMin(), 'switchToMin() on [9, 4, 7] with a broken player').toThrow(
+    'the test broke the player'
+  );
+  broken.mockRestore();
+  expect(stateOf(heap), 'after it: the keys inserted in order into a min-heap').toEqual({
+    order: 'min',
+    items: heapFrom('min', [9, 4, 7]),
+  });
 });
