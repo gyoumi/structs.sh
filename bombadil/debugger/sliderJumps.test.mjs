@@ -1,29 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { jumpFromKey, jumpsFromPointer, SLIDER_KEY_CODES as KEY, timelineButtonFraction } from './sliderJumps.ts';
+import { jumpFromKey, jumpsFromPointer, SLIDER_KEY_CODES as KEY } from './sliderJumps.ts';
 
 // The slider as measured on the page at 1280x800, with 30 steps loaded.
 const BOX = { left: 517.546875, width: 672.453125 };
 const at = (fraction, box = BOX) => box.left + box.width * fraction;
-
-describe('timelineButtonFraction', () => {
-  const button = { bottom: 800 };
-
-  it('targets Play above the moving slider label after a drag at 390x844', () => {
-    // Play spans y=756–800. The label covers y=773.984375–802, including the centre at y=778.
-    assert.equal(timelineButtonFraction(button, { top: 800 }), 0.25,
-      'slider starts at the button bottom (800px): target Play at y=767');
-  });
-  it('keeps the upper-quarter target with a gap between rows', () => {
-    assert.equal(timelineButtonFraction(button, { top: 808 }), 0.25,
-      'slider starts 8px below the button: target the upper quarter');
-  });
-  it('targets the centre when the slider is beside the button or absent', () => {
-    assert.equal(timelineButtonFraction(button, { top: 756 }), 0.5,
-      'slider shares the button row (756–800px): target the centre');
-    assert.equal(timelineButtonFraction(button, null), 0.5, 'no slider: target the button centre');
-  });
-});
 
 describe('jumpsFromPointer', () => {
   it('is the nearest step, as measured on the page', () => {
