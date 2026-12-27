@@ -202,4 +202,44 @@ describe('arraySteps with a code annotation', () => {
       `run_count on [2, 3], showing count_over then run_count: ${comparison(steps, expected)}`
     ).toEqual(expected);
   });
+
+  it("draws a hidden function's write on the shown stop before it, though a closing brace came between", () => {
+    const steps = stepsOf('run_write_after', [1, 2]);
+    const expected = [
+      step(2, [
+        [0, 1, 'compare'],
+        [1, 2],
+      ]),
+      step(3, [
+        [0, 1],
+        [1, 9, 'accent'],
+      ]),
+      step(3, [
+        [0, 1],
+        [1, 9],
+      ]),
+    ];
+    expect(
+      steps,
+      `run_write_after on [1, 2], writing 9 after is_set returned, showing only is_set: ${comparison(steps, expected)}`
+    ).toEqual(expected);
+  });
+
+  it("draws a hidden function's write on the first shown stop when none came before it", () => {
+    const steps = stepsOf('run_write_before', [1, 2]);
+    const expected = [
+      step(2, [
+        [0, 1],
+        [1, 9, 'accent'],
+      ]),
+      step(3, [
+        [0, 1],
+        [1, 9],
+      ]),
+    ];
+    expect(
+      steps,
+      `run_write_before on [1, 2], writing 9 before is_set, showing only is_set: ${comparison(steps, expected)}`
+    ).toEqual(expected);
+  });
 });

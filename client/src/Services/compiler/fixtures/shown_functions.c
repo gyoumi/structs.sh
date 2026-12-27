@@ -78,3 +78,23 @@ int run_count(int arr[], int n) {
     int first = arr[0];
     return count_over(arr, first, 0, n);
 }
+
+static int is_set(int a[]) {
+    if (a[0])
+        return 1;
+    return 0;
+}
+
+//@structs op(run_write_after, "Write after", arr: data, n: size)
+//@structs code(run_write_after, is_set)
+void run_write_after(int arr[], int n) {
+    is_set(arr);
+    arr[n - 1] = 9;
+}
+
+//@structs op(run_write_before, "Write before", arr: data, n: size)
+//@structs code(run_write_before, is_set)
+void run_write_before(int arr[], int n) {
+    arr[n - 1] = 9;
+    is_set(arr);
+}

@@ -240,3 +240,33 @@ fn an_annotation_missing_its_struct_says_which_struct_it_needs() {
         "{what}: the error should ask for the array's struct and not mention a node; got {error:?}"
     );
 }
+
+#[test]
+fn the_error_is_for_the_first_line_that_needs_something_the_file_lacks() {
+    let code = "//@structs code(size, move)";
+    for (what, annotations, names) in [
+        (
+            "code then its op with `data` and `size`, with no array",
+            vec![code, SORT],
+            ["array", "code"],
+        ),
+        (
+            "an op with `data` and `size` then its code, with no array",
+            vec![SORT, code],
+            ["array", "data"],
+        ),
+        (
+            "code for an operation with no op, then an op with `data`, with no array",
+            vec!["//@structs code(search, move)", SORT],
+            ["array", "search"],
+        ),
+    ] {
+        check(
+            &format!("{what}: on line 1"),
+            LINKED_LIST,
+            &annotated(&annotations, LIST_C),
+            1,
+            &names,
+        );
+    }
+}

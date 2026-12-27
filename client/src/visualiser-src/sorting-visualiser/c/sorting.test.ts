@@ -117,7 +117,7 @@ describe('sorting.c metadata and displayed code', () => {
   );
 
   it('gives each shown line of the two recursive sorts its own source line', () => {
-    const source = readFileSync(new URL('./sorting.c', import.meta.url), 'utf8').split('\n');
+    const source = readFileSync(new URL('./sorting.c', import.meta.url), 'utf8').split(/\r?\n/);
     ['run_merge_sort', 'run_quicksort'].forEach((fn) => {
       const op = session.visual.operations.find((o) => o.function === fn);
       expect(

@@ -344,7 +344,9 @@ in this order and labelled as the page's narration names them:
     unknown part, a struct or field the program doesn't have, an argument that
     isn't an `int`, a function the source doesn't define, a second `tree` or
     `root`, a second `op` for a function, or an annotation with anything else on
-    its line. When there are several, the error is for the first line with one.
+    its line. When there are several, the error is for the first line with one,
+    except that a missing `array` or `op` is only looked for once every
+    annotation can be read.
     `compileAndInstrument` returns it as a failed compile.
   - Only the source has to define an operation's function: a prototype or a
     call doesn't count, and the compiled program may have dropped it.
@@ -2132,8 +2134,8 @@ An operation that puts a new buffer in place in two statements, `free(array->dat
   with `append`.
 - **`sortSteps.ts`** turns a `sorting.c` run into the exact `ArrayStep[]` recorded in the 41 Bubble,
   Insertion and Selection fixtures in `e2e/fixtures/visualiser-steps/sorting-algorithms/`, driven
-  from `run.steps` (`line`, `variables`, `array.values`, `array.reads`), falling back to `arraySteps`
-  for other operations.
+  from `run.steps` (`line`, `variables`, `array.values`, `array.reads`). `append` uses `arraySteps`,
+  and an operation `sorting.c` doesn't have is an error.
 
 #### Special cases on the sorting page (iterative sorts, for step 8d)
 
@@ -2203,6 +2205,10 @@ function and call they are in. A stop in the operation's own function, when that
 a step. If such a function changes the array, `arraySteps` draws the change on the shown stop before
 it, as it does for any call into a function that isn't shown, or on the first shown stop when there
 is none before.
+
+Stops are told apart by source line alone, so a function that isn't shown must not share a line with
+one that is: `int hidden(int *a) { return *a; } int run(int *a) { return hidden(a); }` on one line
+gives `hidden`'s stops too.
 
 #### The two sorts in `sorting.c`
 

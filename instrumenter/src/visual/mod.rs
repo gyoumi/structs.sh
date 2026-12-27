@@ -72,54 +72,72 @@ pub(crate) fn section_json(source: &str, info: &DebugInfo) -> Result<Option<Stri
             .add(found, &source, info)
             .map_err(|message| format!("line {}: {message}", found.line))?;
     }
-    section.check_array()?;
-    section.show_code()?;
+    section.check()?;
+    section.show_code();
     Ok(Some(json::write(&section)))
 }
 
 impl VisualSection {
-    /// `data`, `size` and `code` only mean something for an array.
-    fn check_array(&self) -> Result<(), String> {
-        if self.array.is_some() {
-            return Ok(());
-        }
-        let needs_array = |line: usize, what: String| {
-            Err(format!(
-                "line {line}: {what}, which needs an `array` annotation"
-            ))
-        };
-        for Operation { op, line, .. } in &self.operations {
-            if op
-                .params
-                .iter()
-                .any(|param| matches!(param, ParamKind::Data | ParamKind::Size))
-            {
-                return needs_array(*line, format!("`{}` uses `data` or `size`", op.function));
+    /// What only the whole file can show is missing. The error is for the first line with one.
+    fn check(&self) -> Result<(), String> {
+        let mut missing = Vec::new();
+        if self.array.is_none() {
+            for Operation { op, line, .. } in &self.operations {
+                if op
+                    .params
+                    .iter()
+                    .any(|param| matches!(param, ParamKind::Data | ParamKind::Size))
+                {
+                    missing.push((
+                        *line,
+                        format!(
+                            "`{}` uses `data` or `size`, which needs an `array` annotation",
+                            op.function
+                        ),
+                    ));
+                }
+            }
+            for shown in &self.shown {
+                missing.push((
+                    shown.line,
+                    format!(
+                        "`{}` has a `code`, which needs an `array` annotation",
+                        shown.operation
+                    ),
+                ));
             }
         }
-        match self.shown.first() {
-            Some(shown) => needs_array(shown.line, format!("`{}` has a `code`", shown.operation)),
+        for shown in &self.shown {
+            if !self
+                .operations
+                .iter()
+                .any(|o| o.op.function == shown.operation)
+            {
+                missing.push((
+                    shown.line,
+                    format!(
+                        "`code` is for `{}`, which has no `op` annotation",
+                        shown.operation
+                    ),
+                ));
+            }
+        }
+        match missing.into_iter().min_by_key(|(line, _)| *line) {
+            Some((line, message)) => Err(format!("line {line}: {message}")),
             None => Ok(()),
         }
     }
 
     /// Gives each operation with a `code` annotation the code that names.
-    fn show_code(&mut self) -> Result<(), String> {
+    fn show_code(&mut self) {
         for shown in std::mem::take(&mut self.shown) {
-            let operation = self
-                .operations
-                .iter_mut()
-                .find(|o| o.op.function == shown.operation)
-                .ok_or_else(|| {
-                    format!(
-                        "line {}: `code` is for `{}`, which has no `op` annotation",
-                        shown.line, shown.operation
-                    )
-                })?;
-            operation.code = shown.code;
-            operation.lines = shown.lines;
+            for operation in &mut self.operations {
+                if operation.op.function == shown.operation {
+                    operation.code.clone_from(&shown.code);
+                    operation.lines.clone_from(&shown.lines);
+                }
+            }
         }
-        Ok(())
     }
 
     fn add(
