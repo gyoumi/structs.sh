@@ -29,6 +29,10 @@ export {
   staysOnPage,
   noAlerts,
   gameGoesOn,
+  runMovesOn,
+  runCompletes,
+  skipCompletes,
+  scoringCompletes,
   pageScrolls,
   runShown,
 } from '../crumbs/driftProperties.ts';

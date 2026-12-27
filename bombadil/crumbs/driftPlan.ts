@@ -55,6 +55,8 @@ export function driftGameActs(
         { type: 'addOp', op: { kind: 'insert', value: 9, index: 4 } },
         { type: 'addOp', op: { kind: 'delete', index: 4 } },
         { type: 'remove', index: 0 },
+        // Valid insert draft while queue is invalid -> queue hint wins and Add stays disabled.
+        { type: 'draft', kind: 'insert', value: '7', index: '1' },
         { type: 'clear' },
         ...addSeq(UNSOLVED, true),
         { type: 'speed' },

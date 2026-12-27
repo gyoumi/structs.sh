@@ -21,11 +21,13 @@ export type ListOp = { kind: 'insert'; value: number; index: number } | { kind: 
 export type QueueValidation = { status: 'valid'; endLength: number } | { status: 'invalid'; invalidAt: number; reason: string };
 export type DriftSim = { finalList: number[]; operations: number; walked: number; cost: number; tried: Tried };
 export type SeenOpItem = { text: string; invalid: boolean; hasRemove: boolean };
-export type DriftGameStatus = 'ready' | 'running' | 'over';
+export type DriftGameStatus = 'ready' | 'running' | 'scoring' | 'over';
+export type DraftParse = { ok: true; op: ListOp } | { ok: false; reason: string; blank: boolean };
 
 export type SeenDriftEditor = {
   start: string[]; target: string[]; kind: 'insert' | 'delete';
   valueInput: string; indexInput: string;
+  kindDisabled: boolean; valueDisabled: boolean | null; indexDisabled: boolean;
   addDisabled: boolean; clearDisabled: boolean; runDisabled: boolean; skipDisabled: boolean;
   hint: string; items: SeenOpItem[]; hasKeyboardHelp: boolean;
 };
@@ -43,19 +45,10 @@ const MAX_I32 = 2147483647;
 const MISS_REASON = 'That sequence leaves a different list from the target.';
 const GOAL_BADGE = 'Goal reached ⭐';
 const GOAL_NUDGE = 'Goal reached! Try a shorter sequence to go lower.';
-const OP_RE = /^(insert)\((-?\d+),\s*(\d+)\)$|^(delete)\((\d+)\)$/;
 
 /** `insert(5, 2)` or `delete(0)`. */
 export const describeOp = (op: ListOp): string =>
   op.kind === 'insert' ? `insert(${op.value}, ${op.index})` : `delete(${op.index})`;
-
-/** Parses an operation item text back into a `ListOp`, or null. */
-export function parseOpText(text: string): ListOp | null {
-  const m = OP_RE.exec(text.trim());
-  if (!m) return null;
-  if (m[1] === 'insert') return { kind: 'insert', value: Number(m[2]), index: Number(m[3]) };
-  return { kind: 'delete', index: Number(m[5]) };
-}
 
 /** Replays `ops` from `startLength` and flags the first out-of-range delete, if any. */
 export function validateQueue(startLength: number, ops: readonly ListOp[]): QueueValidation {
@@ -116,38 +109,35 @@ const intIn = (raw: string, min: number, max: number): number | null => {
   return Number.isSafeInteger(n) && n >= min && n <= max ? n : null;
 };
 
-function draftValidation(kind: 'insert' | 'delete', valueInput: string, indexInput: string, length: number): string | null {
+/** Parses and validates the current OperationBuilder draft against `length`. */
+export function draftOpOf(kind: 'insert' | 'delete', valueInput: string, indexInput: string, length: number): DraftParse {
+  const blank = indexInput.trim() === '' || (kind === 'insert' && valueInput.trim() === '');
   const index = intIn(indexInput, 0, MAX_I32);
   if (kind === 'delete') {
-    if (length === 0) return 'The list is empty, so there is nothing to delete.';
-    if (index === null || index >= length) return `Delete takes an index from 0 to ${length - 1}.`;
-    return null;
+    if (length === 0) return { ok: false, reason: 'The list is empty, so there is nothing to delete.', blank };
+    if (index === null || index >= length) return { ok: false, reason: `Delete takes an index from 0 to ${length - 1}.`, blank };
+    return { ok: true, op: { kind: 'delete', index } };
   }
-  if (intIn(valueInput, MIN_I32, MAX_I32) === null) return 'Insert takes a whole-number value.';
-  if (index === null) return 'Insert takes an index of 0 or more.';
-  return null;
+  const value = intIn(valueInput, MIN_I32, MAX_I32);
+  if (value === null) return { ok: false, reason: 'Insert takes a whole-number value.', blank };
+  if (index === null) return { ok: false, reason: 'Insert takes an index of 0 or more.', blank };
+  return { ok: true, op: { kind: 'insert', value, index } };
 }
 
-/** Validates OperationBuilder lists, hints, disabled flags, invalid markers, and frozen state. */
+/** Validates OperationBuilder lists, independent expected queue, hints, disabled flags, and frozen controls. */
 export function driftEditorDifference(
   start: readonly number[],
   target: readonly number[],
+  expectedOps: readonly ListOp[],
   seen: SeenDriftEditor,
   status: DriftGameStatus,
 ): string | null {
   const frozen = status !== 'ready';
-  const parsed: ListOp[] = [];
-  for (const item of seen.items) {
-    const op = parseOpText(item.text);
-    if (op === null) return `unparseable operation item ${JSON.stringify(item.text)}`;
-    parsed.push(op);
-  }
-  const queue = validateQueue(start.length, parsed);
+  const queue = validateQueue(start.length, expectedOps);
   const endLength = queue.status === 'valid' ? queue.endLength : 0;
-  const draftErr = draftValidation(seen.kind, seen.valueInput, seen.indexInput, endLength);
-  const blank = seen.indexInput.trim() === '' || (seen.kind === 'insert' && seen.valueInput.trim() === '');
-  const expectedHint = queue.status === 'invalid' ? queue.reason : !blank && draftErr !== null ? draftErr : '';
-  const expectedItems: SeenOpItem[] = parsed.map((op, i) => ({
+  const draft = draftOpOf(seen.kind, seen.valueInput, seen.indexInput, endLength);
+  const expectedHint = queue.status === 'invalid' ? queue.reason : !draft.ok && !draft.blank ? draft.reason : '';
+  const expectedItems: SeenOpItem[] = expectedOps.map((op, i) => ({
     text: describeOp(op),
     invalid: queue.status === 'invalid' && queue.invalidAt === i,
     hasRemove: !frozen,
@@ -157,9 +147,12 @@ export function driftEditorDifference(
     ['Target list', seen.target, target.map(String)],
     ['operation items', seen.items, expectedItems],
     ['hint', seen.hint, expectedHint],
-    ['Add operation disabled', seen.addDisabled, frozen || queue.status === 'invalid' || draftErr !== null],
-    ['Clear operations disabled', seen.clearDisabled, frozen || parsed.length === 0],
-    ['Run disabled', seen.runDisabled, frozen || parsed.length === 0 || queue.status === 'invalid'],
+    ['Operation select disabled', seen.kindDisabled, frozen],
+    ['Value input disabled', seen.valueDisabled, seen.kind === 'insert' ? frozen : null],
+    ['Index input disabled', seen.indexDisabled, frozen],
+    ['Add operation disabled', seen.addDisabled, frozen || queue.status === 'invalid' || !draft.ok],
+    ['Clear operations disabled', seen.clearDisabled, frozen || expectedOps.length === 0],
+    ['Run disabled', seen.runDisabled, frozen || expectedOps.length === 0 || queue.status === 'invalid'],
     ['Skip disabled', seen.skipDisabled, status !== 'running'],
     ['Keyboard controls help', seen.hasKeyboardHelp, false],
   ]);
@@ -239,7 +232,8 @@ function lowestSolved(tries: readonly Tried[]): Extract<Tried, { kind: 'solved' 
 
 /** Validates lower-wins ScoreCard totals, badges, nudges, end messages, and phone score strip. */
 export function driftScoreDifference(goal: number, s: SeenDriftScore): string | null {
-  const live = s.status === 'running' ? [s.liveCost] : [];
+  const active = s.status === 'running' || s.status === 'scoring';
+  const live = active ? [s.liveCost] : [];
   const filled = [...s.tries.map(chipOf), ...live];
   const wantChips = [...filled, ...Array.from({ length: Math.max(0, MAX_TRIES - filled.length) }, () => '–')];
   const last = s.tries.at(-1);
@@ -249,7 +243,7 @@ export function driftScoreDifference(goal: number, s: SeenDriftScore): string | 
   const wantScore = over
     ? best === null ? null : `Lowest ${best.score}`
     : last?.kind === 'solved' ? `Score ${last.score}` : null;
-  const wantMiss = s.status !== 'running' && last?.kind === 'missed' ? last.reason : null;
+  const wantMiss = !active && last?.kind === 'missed' ? last.reason : null;
   const wantEndMsg =
     best === null
       ? 'Out of tries.'
@@ -271,7 +265,7 @@ export function driftScoreDifference(goal: number, s: SeenDriftScore): string | 
     return s.strip === null ? null : `phone strip shown at ${s.viewportWidth}px`;
   }
   if (s.strip === null) return `phone strip missing at ${s.viewportWidth}px`;
-  const wantMark = goalReached ? '⭐' : s.status !== 'running' && last?.kind === 'missed' ? '✗' : '';
+  const wantMark = goalReached ? '⭐' : !active && last?.kind === 'missed' ? '✗' : '';
   return firstDifference([
     ['strip value', s.strip.value, s.liveCost],
     ['strip goal', s.strip.goal, `/ ${goal}`],

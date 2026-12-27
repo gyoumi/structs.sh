@@ -39,11 +39,23 @@ export const staysOnPage = always(() => model().thrownOff === null);
 /** No error alert shown on a healthy index-drift game. */
 export const noAlerts = always(() => model().alerts.length === 0);
 
-/** Progress continues without stalling. */
+/** Progress continues without stalling outside runs. */
 export const gameGoesOn = settlesWithin(15, (m) => m.activity, (m) => m.activity !== null);
+
+/** While a run animates, its step caption advances or the run ends within 10s. */
+export const runMovesOn = settlesWithin(10, (m) => m.progress, (m) => m.progress !== null);
+
+/** Every started run finishes animating and scoring within 30s. */
+export const runCompletes = settlesWithin(30, (m) => m.activeRun, (m) => m.activeRun !== null);
+
+/** Clicking Skip ends the active animation within 3s. */
+export const skipCompletes = settlesWithin(3, (m) => m.skipPending, (m) => m.skipPending !== null);
+
+/** Scoring resolves promptly (within 4s) after animation completes. */
+export const scoringCompletes = settlesWithin(4, (m) => m.scoringRun, (m) => m.scoringRun !== null);
 
 /** Gutter wheel turns scroll the page within 1s on a phone. */
 export const pageScrolls = settlesWithin(1, (m) => m.scrollAsk, (m) => m.scrollStuck);
 
-/** Within 2s of Run on a phone, the drawing and playback toolbar are in view. */
+/** Within 2s of Run on a phone (scoped to the active run via runScroll), the drawing and playback toolbar are in view. */
 export const runShown = settlesWithin(2, (m) => m.runScroll, (m) => m.runScroll !== null && m.runnerDifference !== null);

@@ -22,8 +22,8 @@ import { FASTEST } from './runGuards.ts';
 import { alertsOf } from './runPage.ts';
 import type { SeenStrip } from './stripChecks.ts';
 import { readStrip } from './stripPage.ts';
-import type { Readout } from './swapChecks.ts';
-import { chipItems, gameButton, scoreOutput, seenText } from './swapPage.ts';
+import type { Box, Readout } from './swapChecks.ts';
+import { boxOf, chipItems, gameButton, scoreOutput, seenText } from './swapPage.ts';
 
 const TRIES_LABEL = 'crumbs-tries-label';
 const SCORE_LABEL = 'crumbs-score-label';
@@ -39,6 +39,14 @@ export type DriftSpots = {
   skip: ClickTarget | null;
   speed: { target: ClickTarget | null; label: string; open: boolean; fastest: ClickTarget | null } | null;
   toolbar: ToolbarSpots;
+};
+
+export type DriftBoxes = {
+  addBtn: Box | null;
+  clearBtn: Box | null;
+  removeBtns: (Box | null)[];
+  run: Box | null;
+  skip: Box | null;
 };
 
 export type SeenDriftPage = {
@@ -57,6 +65,7 @@ export type SeenDriftPage = {
   fade: DrawingFade;
   alerts: string[];
   spots: DriftSpots;
+  boxes: DriftBoxes;
   runner: { top: number; bottom: number } | null;
 };
 
@@ -164,10 +173,9 @@ export function readDriftPage(doc: Document, win: Window): SeenDriftPage | null 
     invalid: li.getAttribute('data-invalid') === 'true',
     hasRemove: li.querySelector('button') !== null,
   }));
-  const removeBtns = opLis.map((li) => {
-    const btn = li.querySelector<HTMLButtonElement>('button');
-    return btn ? reachTarget(doc, win, btn) : null;
-  });
+  const removeEls = opLis.map((li) => li.querySelector<HTMLButtonElement>('button'));
+  const removeBtns = removeEls.map((btn) => (btn ? reachTarget(doc, win, btn) : null));
+  const removeBoxes = removeEls.map((btn) => (btn ? boxOf(btn) : null));
 
   const trigger = doc.querySelector('main [aria-label="Speed"]');
   const open = trigger?.getAttribute('aria-expanded') === 'true';
@@ -188,6 +196,9 @@ export function readDriftPage(doc: Document, win: Window): SeenDriftPage | null 
       kind: select?.value === 'delete' ? 'delete' : 'insert',
       valueInput: valInput?.value ?? '',
       indexInput: idxInput?.value ?? '',
+      kindDisabled: select?.disabled ?? true,
+      valueDisabled: valInput ? valInput.disabled : null,
+      indexDisabled: idxInput?.disabled ?? true,
       addDisabled: addBtn?.disabled ?? true,
       clearDisabled: clearBtn?.disabled ?? true,
       runDisabled: runBtn?.disabled ?? true,
@@ -210,6 +221,13 @@ export function readDriftPage(doc: Document, win: Window): SeenDriftPage | null 
     fade,
     alerts: alertsOf(doc, win),
     runner: runnerBox(doc),
+    boxes: {
+      addBtn: addBtn ? boxOf(addBtn) : null,
+      clearBtn: clearBtn ? boxOf(clearBtn) : null,
+      removeBtns: removeBoxes,
+      run: runBtn ? boxOf(runBtn) : null,
+      skip: skipBtn ? boxOf(skipBtn) : null,
+    },
     spots: {
       kindSelect: select ? reachTarget(doc, win, select) : null,
       valueInput: valInput ? reachTarget(doc, win, valInput) : null,

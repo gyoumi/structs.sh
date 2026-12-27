@@ -162,7 +162,7 @@ function follow(view: DriftModel): void {
     plan = { status: 'asking', from: view.arrival, startedOver: false };
     return;
   }
-  const phase = view.status === 'running' ? 'running' : view.status === 'over' ? 'over' : 'before';
+  const phase = view.status === 'over' ? 'over' : view.status === 'running' || view.status === 'scoring' ? 'running' : 'before';
   const segKey = `${phase}:${view.triesCount}`;
   if (plan.segKey !== segKey) {
     plan = { ...plan, segKey, acts: driftGameActs(gameIndex, view.triesCount, phase), since: null };
@@ -178,6 +178,7 @@ function nextAction(view: DriftModel): ActionTemplate[] {
       }
       return view.path === CRUMBS_PATH ? ['Reload'] : ['Back'];
     case 'game': {
+      if (view.status === 'scoring') return ['Wait'];
       for (let i = 0; i < 8; i += 1) {
         const first = plan.status === 'game' ? plan.acts.at(0) : undefined;
         if (first === undefined) return ['Wait'];

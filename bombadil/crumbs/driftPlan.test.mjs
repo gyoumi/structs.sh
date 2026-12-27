@@ -20,11 +20,16 @@ describe('driftPlan', () => {
     assert.equal(DRIFT_GOAL, 6);
   });
 
-  it('game 0 exercises invalid draft, mid-queue invalidation, clear, remove, and unsolved -> costly -> cheap', () => {
+  it('game 0 exercises invalid draft, mid-queue invalidation + valid draft, clear, remove, and unsolved -> costly -> cheap', () => {
     const try0 = driftGameActs(0, 0, 'before');
     assert.ok(try0.some((a) => a.type === 'draft' && a.kind === 'delete' && a.index === '4'), `expected boundary invalid delete in ${show(try0)}`);
-    assert.ok(try0.some((a) => a.type === 'remove'), 'expected remove action triggering mid-queue invalidation');
-    assert.ok(try0.some((a) => a.type === 'clear'), 'expected clear action');
+    const removeAt = try0.findIndex((a) => a.type === 'remove');
+    const clearAt = try0.findIndex((a) => a.type === 'clear');
+    assert.ok(removeAt >= 0 && clearAt > removeAt, 'expected remove action before clear');
+    assert.ok(
+      try0.slice(removeAt + 1, clearAt).some((a) => a.type === 'draft' && a.kind === 'insert' && a.value !== '' && a.index !== ''),
+      'expected a valid insert draft while the queue is invalid to verify Add stays disabled',
+    );
     assert.equal(try0.at(-2)?.type, 'speed');
     assert.equal(try0.at(-1)?.type, 'run');
 

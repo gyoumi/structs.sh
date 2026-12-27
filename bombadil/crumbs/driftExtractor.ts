@@ -1,86 +1,66 @@
-// Bombadil extractor for `linked-list-index-drift` (3c.1): tracks arrival,
-// tries (lower-wins), OperationBuilder editor checks, Cost === Operations +
-// Nodes walked readouts, forward monotonicity, linked-list SVG markers/geometry
-// with bounded fade deadline, ScoreCard + phone strip, and phone scroll/runner
-// visibility.
+// Bombadil extractor for `linked-list-index-drift` (3c.1): drives the pure
+// DriftWatch reducer from executed actions (independent expected queue, explicit
+// ready/running/scoring/over lifecycle), checks OperationBuilder, live readouts,
+// forward monotonicity, linked-list SVG geometry/fade, lower-wins ScoreCard &
+// phone strip, bounded run/skip/scoring completion, and RunScroll on phone.
 import { extract, type State } from '@antithesishq/bombadil/browser';
-import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from '../debugger/configProgress.ts';
+import { NO_CHECK, checkEvent, checkTransition, checkWords } from '../debugger/configProgress.ts';
 import { isFadeStuck, watchFade, type FadeWatch } from '../visualiser/fadeChecks.ts';
 import { answerNoteOf } from './crumbReplies.ts';
-import type { Tried } from './crumbScores.ts';
 import { crumbsTargets, CRUMBS_PATH, HOME_PATH, type CrumbsTargets } from './crumbsPage.ts';
 import {
+  draftOpOf,
   driftDrawingDifference,
   driftEditorDifference,
   driftReadoutsDifference,
   driftScoreDifference,
-  parseOpText,
-  simulateDrift,
+  validateQueue,
   type DriftGameStatus,
-  type DriftSim,
-  type ListOp,
 } from './driftChecks.ts';
+import { executedEventOf, focusedOf, triesErrorOf, type DriftFocus } from './driftEvents.ts';
 import { readDriftPage, type SeenDriftPage } from './driftPage.ts';
 import { DRIFT_GOAL, DRIFT_START, DRIFT_TARGET } from './driftPlan.ts';
+import {
+  AWAY_WATCH,
+  driftWatchArrival,
+  driftWatchExpectedList,
+  driftWatchMove,
+  driftWatchOps,
+  driftWatchPhase,
+  driftWatchSim,
+  driftWatchStatus,
+  driftWatchTransition,
+  driftWatchTries,
+  type DriftWatch,
+} from './driftWatch.ts';
 import { runnerDifference, type PageScroll } from './reach.ts';
 import { gutterPoint, pageScroll } from './reachPage.ts';
+import { NO_RUN, runScrollTransition, runToShow, type RunScroll } from './runScroll.ts';
 import { STILL, scrollTransition, type ScrollWatch } from './scrollWatch.ts';
 import { STRIP_WIDTH } from './stripChecks.ts';
-import type { DrawPhase, StageFade } from './templateDrawChecks.ts';
+import type { StageFade } from './templateDrawChecks.ts';
 import { NO_LIVE_READOUTS, monotonicReadoutTransition, type LiveReadoutWatch } from './templateReadoutChecks.ts';
 
 export type DriftModel = {
-  path: string;
-  arrival: string | null;
-  loading: boolean;
-  status: DriftGameStatus;
-  triesCount: number;
-  seen: SeenDriftPage | null;
-  focused: 'value' | 'index' | 'other';
-  move: string | null;
-  activity: string | null;
-  editorDifference: string | null;
-  readoutDifference: string | null;
-  readoutRegressed: string | null;
-  drawingDifference: string | null;
-  scoreDifference: string | null;
-  triesWrong: string | null;
-  thrownOff: string | null;
-  alerts: string[];
-  blocked: boolean;
-  phone: boolean;
-  scroll: PageScroll;
-  wheelFrom: { x: number; y: number };
-  scrollAsk: string | null;
-  scrollStuck: boolean;
-  runScroll: string | null;
-  runnerDifference: string | null;
-  targets: CrumbsTargets;
-  waitFor: 'crumb' | 'check' | 'scroll' | null;
-  did: string[];
+  path: string; arrival: string | null; loading: boolean; status: DriftGameStatus; triesCount: number;
+  seen: SeenDriftPage | null; focused: DriftFocus; move: string | null; activity: string | null;
+  progress: string | null; activeRun: string | null; skipPending: string | null; scoringRun: string | null;
+  editorDifference: string | null; readoutDifference: string | null; readoutRegressed: string | null;
+  drawingDifference: string | null; scoreDifference: string | null; triesWrong: string | null;
+  thrownOff: string | null; alerts: string[]; blocked: boolean; phone: boolean; scroll: PageScroll;
+  wheelFrom: { x: number; y: number }; scrollAsk: string | null; scrollStuck: boolean;
+  runScroll: string | null; runnerDifference: string | null; targets: CrumbsTargets;
+  waitFor: 'crumb' | 'check' | 'scroll' | null; did: string[];
 };
 
+const MAX_TRIES = 3;
 const MAX_WAIT_MS = 4000;
 const RUN_SCROLL_WAIT_MS = 2000;
 
-function focusedOf(doc: Document): 'value' | 'index' | 'other' {
-  const el = doc.activeElement;
-  if (!(el instanceof HTMLInputElement)) return 'other';
-  const label = el.getAttribute('aria-label');
-  return label === 'Value' ? 'value' : label === 'Index' ? 'index' : 'other';
-}
-
 function createDriftReader(): (state: State) => DriftModel {
-  let arrival: string | null = null;
+  let watch: DriftWatch = AWAY_WATCH;
   let arrivals = 0;
-  let moves = 0;
-  let runs = 0;
   let arrivedAt = 0;
-  let status: DriftGameStatus = 'ready';
-  let tries: Tried[] = [];
-  let runningSim: DriftSim | null = null;
-  let lastSim: DriftSim | null = null;
-  let sawSkipEnabled = false;
   let triesLeftBefore: number | null = null;
   let fadeWatch: FadeWatch = { status: 'still' };
   let liveWatch: LiveReadoutWatch = NO_LIVE_READOUTS;
@@ -88,10 +68,11 @@ function createDriftReader(): (state: State) => DriftModel {
   let scrollAsk: string | null = null;
   let scrollAskSince = 0;
   let scrollCount = 0;
-  let runScroll: string | null = null;
+  let runScrollState: RunScroll = NO_RUN;
   let runScrollSince: number | null = null;
   let checks = { editor: NO_CHECK, readout: NO_CHECK, draw: NO_CHECK, score: NO_CHECK };
   let prevSeen: SeenDriftPage | null = null;
+  let prevFocused: DriftFocus = 'other';
   let prevScroll: PageScroll = { y: 0, max: 0, height: 800 };
 
   return (state: State): DriftModel => {
@@ -108,34 +89,31 @@ function createDriftReader(): (state: State) => DriftModel {
     const freshReply = note !== null && note.receivedAt >= win.performance.timeOrigin;
     const onDrift = path === CRUMBS_PATH && seen !== null && freshReply && note.name === 'index-drift';
     const docKey = path === CRUMBS_PATH ? String(Math.round(win.performance.timeOrigin)) : null;
+    const curArrival = driftWatchArrival(watch);
 
     if (docKey === null) {
-      arrival = null;
-      status = 'ready';
-      tries = [];
-      runningSim = null;
-      lastSim = null;
+      watch = driftWatchTransition(watch, { type: 'left' });
       fadeWatch = { status: 'still' };
       liveWatch = monotonicReadoutTransition(liveWatch, { type: 'reset' }).state;
-    } else if (arrival === null || !arrival.startsWith(`${docKey}:`)) {
+      runScrollState = NO_RUN;
+      runScrollSince = null;
+      triesLeftBefore = null;
+    } else if (curArrival === null || !curArrival.startsWith(`${docKey}:`)) {
       arrivals += 1;
-      arrival = `${docKey}:${arrivals}`;
+      watch = driftWatchTransition(watch, { type: 'arrived', arrival: `${docKey}:${arrivals}` });
       arrivedAt = now;
-      moves = 0;
-      status = 'ready';
-      tries = [];
-      runningSim = null;
-      lastSim = null;
-      sawSkipEnabled = false;
       triesLeftBefore = null;
       fadeWatch = { status: 'still' };
       liveWatch = monotonicReadoutTransition(liveWatch, { type: 'reset' }).state;
       scrollWatch = scrollTransition(STILL, { type: 'arrived', y: scroll.y });
-      runScroll = null;
+      runScrollState = NO_RUN;
       runScrollSince = null;
     }
+    const arrival = driftWatchArrival(watch);
+    if (onDrift && watch.status === 'loading') watch = driftWatchTransition(watch, { type: 'shown' });
 
     const lastAct = state.lastAction;
+    let wheeled = false;
     if (lastAct !== null && typeof lastAct === 'object' && ('ScrollDown' in lastAct || 'ScrollUp' in lastAct)) {
       const way = 'ScrollDown' in lastAct ? 'down' : 'up';
       const room = way === 'down' ? prevScroll.max - prevScroll.y > 0.5 : prevScroll.y > 0.5;
@@ -143,11 +121,13 @@ function createDriftReader(): (state: State) => DriftModel {
       scrollAsk = arrival && `${arrival}:${scrollCount}`;
       scrollAskSince = now;
       scrollWatch = scrollTransition(scrollWatch, { type: 'wheeled', way, room });
-      runScroll = null;
-      runScrollSince = null;
+      if (room) {
+        wheeled = true;
+        runScrollState = runScrollTransition(runScrollState, { type: 'wheeled' });
+        runScrollSince = null;
+      }
     }
     scrollWatch = scrollTransition(scrollWatch, { type: 'seen', y: scroll.y, now });
-    prevScroll = scroll;
 
     let editorDifference: string | null = null;
     let readoutDifference: string | null = null;
@@ -159,64 +139,60 @@ function createDriftReader(): (state: State) => DriftModel {
     let drawSettling = false;
 
     if (onDrift && seen !== null) {
-      const toolbarComplete = seen.toolbar?.label === 'Replay';
-      const toolbarPlaying = seen.toolbar?.label === 'Pause';
-      // Detect Run transition from DOM state (skip button becomes enabled).
-      if (status === 'ready' && !seen.editor.skipDisabled) {
-        const ops = seen.editor.items.map((it) => parseOpText(it.text)).filter((o): o is ListOp => o !== null);
-        runningSim = simulateDrift(DRIFT_START, DRIFT_TARGET, DRIFT_GOAL, ops);
-        status = 'running';
-        sawSkipEnabled = true;
-        runs += 1;
-        moves += 1;
-        if (phone) {
-          runScroll = `${arrival}:${runs}`;
-          runScrollSince = now;
-        }
-        did.push('drift:run');
-      } else if (status === 'running') {
-        if (!seen.editor.skipDisabled) sawSkipEnabled = true;
-        if (sawSkipEnabled && seen.editor.skipDisabled && toolbarComplete && runningSim !== null) {
-          tries = [...tries, runningSim.tried];
-          lastSim = runningSim;
-          runningSim = null;
-          sawSkipEnabled = false;
-          status = tries.length >= 3 ? 'over' : 'ready';
-          moves += 1;
-          did.push(lastSim.tried.kind === 'missed' ? 'drift:missed' : lastSim.tried.goal ? 'drift:solvedGoal' : 'drift:solvedCostly');
-          if (status === 'over') did.push('drift:over');
-        }
-      } else if (prevSeen !== null) {
-        if (seen.editor.items.length !== prevSeen.editor.items.length || seen.editor.hint !== prevSeen.editor.hint) {
-          moves += 1;
-        }
-        if (seen.editor.items.length === 0 && prevSeen.editor.items.length > 0) did.push('drift:cleared');
-        if (seen.editor.items.length < prevSeen.editor.items.length && seen.editor.items.length > 0) did.push('drift:removed');
-        if (seen.editor.items.some((i) => i.invalid)) did.push('drift:invalidQueue');
-        if (seen.editor.hint.includes('Delete takes an index')) did.push('drift:invalidDraft');
-        if (seen.editor.hint.includes('empty, so there is nothing to delete')) did.push('drift:emptyDelete');
+      const actEvent = executedEventOf(watch, lastAct, prevSeen, prevFocused);
+      if (actEvent !== null) {
+        watch = driftWatchTransition(watch, actEvent);
+        if (actEvent.type === 'clear') did.push('drift:cleared');
+        else if (actEvent.type === 'remove') did.push('drift:removed');
+        else if (actEvent.type === 'run') did.push('drift:run');
+        else if (actEvent.type === 'skip') did.push('drift:skipped');
       }
 
-      const phase: DrawPhase =
-        status === 'running' ? 'running' : toolbarComplete && lastSim !== null ? 'complete' : 'before';
+      if (watch.status === 'running' || watch.status === 'scoring') {
+        if (seen.triesLeft === String(MAX_TRIES - (watch.tries.length + 1))) {
+          const sim = watch.sim;
+          watch = driftWatchTransition(watch, { type: 'scored' });
+          did.push(sim.tried.kind === 'missed' ? 'drift:missed' : sim.tried.goal ? 'drift:solvedGoal' : 'drift:solvedCostly');
+          if (watch.status === 'over') did.push('drift:over');
+        } else if (watch.status === 'running' && actEvent?.type !== 'run' && seen.toolbar?.label === 'Replay') {
+          watch = driftWatchTransition(watch, { type: 'animationDone' });
+        }
+      }
+
+      const ops = driftWatchOps(watch);
+      if (validateQueue(DRIFT_START.length, ops).status === 'invalid') {
+        did.push('drift:invalidQueue');
+        if (draftOpOf(seen.editor.kind, seen.editor.valueInput, seen.editor.indexInput, 0).ok) {
+          did.push('drift:invalidQueueValidDraft');
+        }
+      }
+      if (seen.editor.hint.includes('Delete takes an index')) did.push('drift:invalidDraft');
+      if (seen.editor.hint.includes('empty, so there is nothing to delete')) did.push('drift:emptyDelete');
+
+      const status = driftWatchStatus(watch);
+      const phase = driftWatchPhase(watch);
+      const sim = driftWatchSim(watch);
       fadeWatch = watchFade(fadeWatch, seen.fade, now);
       const fade: StageFade = isFadeStuck(fadeWatch, now) ? 'stuck' : fadeWatch.status === 'fading' ? 'fading' : 'still';
       drawSettling = phase !== 'running' && fade === 'fading';
 
-      editorDifference = driftEditorDifference(DRIFT_START, DRIFT_TARGET, seen.editor, status);
-      const sim = status === 'running' ? runningSim : phase === 'complete' ? lastSim : null;
+      editorDifference = driftEditorDifference(DRIFT_START, DRIFT_TARGET, ops, seen.editor, status);
       readoutDifference = driftReadoutsDifference(seen.readouts, phase, sim);
       const liveNums = seen.readouts.filter((r) => /^\d+$/.test(r.value)).map((r) => Number(r.value));
-      const playingForward = status === 'running' && toolbarPlaying && lastAct === 'Wait';
-      const mono = monotonicReadoutTransition(liveWatch, { type: 'sample', runKey: `${arrival}:${runs}`, playingForward, values: liveNums });
+      const runKey = watch.status === 'running' || watch.status === 'scoring' ? watch.runId : `${arrival ?? 'away'}:idle`;
+      const mono = monotonicReadoutTransition(liveWatch, {
+        type: 'sample',
+        runKey,
+        playingForward: watch.status === 'running' && seen.toolbar?.label === 'Pause' && lastAct === 'Wait',
+        values: liveNums,
+      });
       liveWatch = mono.state;
       readoutRegressed = mono.regressed;
 
-      const expectedList = phase === 'complete' && lastSim !== null ? lastSim.finalList : DRIFT_START;
-      drawingDifference = driftDrawingDifference(seen.list, fade, phase, expectedList);
+      drawingDifference = driftDrawingDifference(seen.list, fade, phase, driftWatchExpectedList(watch, DRIFT_START));
       scoreDifference = driftScoreDifference(DRIFT_GOAL, {
         status,
-        tries,
+        tries: driftWatchTries(watch),
         liveCost: seen.readouts[0]?.value ?? '',
         chips: seen.chips,
         triesLeft: seen.triesLeft,
@@ -229,22 +205,30 @@ function createDriftReader(): (state: State) => DriftModel {
         viewportWidth: win.innerWidth,
       });
 
-      const held = seen.chips.filter((c) => c !== '–').length;
-      if (held > 3) triesWrong = `${held} chips hold a try`;
-      else if (!/^[0-3]$/.test(seen.triesLeft)) triesWrong = `Tries left is ${JSON.stringify(seen.triesLeft)}`;
-      else {
-        const left = Number(seen.triesLeft);
-        if (triesLeftBefore !== null && left > triesLeftBefore) triesWrong = `Tries left went up from ${triesLeftBefore} to ${left}`;
-        triesLeftBefore = left;
-      }
+      const tErr = triesErrorOf(seen.chips, seen.triesLeft, triesLeftBefore);
+      triesWrong = tErr.error;
+      triesLeftBefore = tErr.nextLeft;
 
-      if (phone && runScroll !== null) {
-        runnerDiff = runnerDifference(seen.runner, scroll);
-        if (runnerDiff === null) runScrollSince = null;
+      if (phone) {
+        const prevRunState = runScrollState;
+        runScrollState = runScrollTransition(runScrollState, {
+          type: 'running',
+          run: watch.status === 'running' ? watch.runId : null,
+          from: prevScroll.y,
+        });
+        if (prevRunState.status !== 'begun' && runScrollState.status === 'begun') runScrollSince = now;
+        if (runToShow(runScrollState) !== null) {
+          runnerDiff = runnerDifference(seen.runner, scroll);
+          const resting = !wheeled && scrollWatch.status === 'still' && Math.abs(scroll.y - prevScroll.y) <= 0.5;
+          runScrollState = runScrollTransition(runScrollState, { type: 'seen', y: scroll.y, shown: runnerDiff === null && resting });
+          if (runScrollState.status !== 'begun') runScrollSince = null;
+        } else {
+          runScrollSince = null;
+        }
       }
     }
 
-    const move = arrival && `${arrival}:${moves}`;
+    const move = driftWatchMove(watch);
     const was = checks;
     checks = {
       editor: checkTransition(checks.editor, checkEvent(move, editorDifference !== null, now)),
@@ -253,40 +237,48 @@ function createDriftReader(): (state: State) => DriftModel {
       score: checkTransition(checks.score, checkEvent(move, scoreDifference !== null, now)),
     };
     did.push(...checkWords('editor', was.editor, checks.editor), ...checkWords('readout', was.readout, checks.readout), ...checkWords('draw', was.draw, checks.draw), ...checkWords('score', was.score, checks.score));
+    const focused = focusedOf(doc);
     prevSeen = seen;
+    prevFocused = focused;
+    prevScroll = scroll;
 
     const loading = path === CRUMBS_PATH && (!freshReply || (note.name === 'index-drift' && seen === null));
     const openAny = Object.values(checks).some((c) => c.status === 'open' && now - c.since < MAX_WAIT_MS);
-    const scrolling = (scrollWatch.status !== 'still' && now - scrollAskSince < RUN_SCROLL_WAIT_MS) || (runScrollSince !== null && now - runScrollSince < RUN_SCROLL_WAIT_MS);
+    const scrolling = (scrollWatch.status !== 'still' && now - scrollAskSince < RUN_SCROLL_WAIT_MS)
+      || (runScrollState.status === 'begun' && runScrollSince !== null && now - runScrollSince < RUN_SCROLL_WAIT_MS);
     const waitFor = loading && now - arrivedAt < MAX_WAIT_MS ? 'crumb' : scrolling ? 'scroll' : drawSettling || openAny ? 'check' : null;
-    const blocked = onDrift && seen !== null && (targets.goBack === null && targets.home === null);
-    const thrownOff = path !== CRUMBS_PATH && path !== HOME_PATH ? `left /crumbs to ${path}` : null;
 
     return {
       path,
       arrival,
       loading,
-      status,
-      triesCount: tries.length,
+      status: driftWatchStatus(watch),
+      triesCount: driftWatchTries(watch).length,
       seen,
-      focused: focusedOf(doc),
+      focused,
       move,
-      activity: status === 'running' ? null : `${path}:${move ?? 'away'}:${seen?.editor.valueInput ?? ''}:${seen?.editor.indexInput ?? ''}:${seen?.editor.kind ?? ''}`,
+      activity: watch.status === 'running' || watch.status === 'scoring'
+        ? null
+        : `${path}:${move ?? 'away'}:${seen?.editor.valueInput ?? ''}:${seen?.editor.indexInput ?? ''}:${seen?.editor.kind ?? ''}`,
+      progress: watch.status === 'running' && seen !== null ? `${watch.runId}:${seen.toolbar?.caption ?? ''}` : null,
+      activeRun: watch.status === 'running' || watch.status === 'scoring' ? watch.runId : null,
+      skipPending: watch.status === 'running' && watch.skipped ? watch.runId : null,
+      scoringRun: watch.status === 'scoring' ? watch.runId : null,
       editorDifference,
       readoutDifference,
       readoutRegressed,
       drawingDifference,
       scoreDifference,
       triesWrong,
-      thrownOff,
+      thrownOff: path !== CRUMBS_PATH && path !== HOME_PATH ? `left /crumbs to ${path}` : null,
       alerts: path === CRUMBS_PATH && seen ? seen.alerts : [],
-      blocked,
+      blocked: onDrift && seen !== null && targets.goBack === null && targets.home === null,
       phone,
       scroll,
       wheelFrom: gutterPoint(doc, win),
       scrollAsk,
       scrollStuck: scrollWatch.status === 'asked',
-      runScroll,
+      runScroll: phone ? runToShow(runScrollState) : null,
       runnerDifference: runnerDiff,
       targets,
       waitFor,

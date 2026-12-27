@@ -7,6 +7,7 @@ import { deepFreeze, show } from './crumbsTestKit.mjs';
 
 const {
   describeOp,
+  draftOpOf,
   driftDrawingDifference,
   driftEditorDifference,
   driftReadoutsDifference,
@@ -90,6 +91,9 @@ describe('driftEditorDifference', () => {
       kind: 'insert',
       valueInput: '',
       indexInput: '',
+      kindDisabled: false,
+      valueDisabled: false,
+      indexDisabled: false,
       addDisabled: true,
       clearDisabled: true,
       runDisabled: true,
@@ -99,55 +103,81 @@ describe('driftEditorDifference', () => {
       hasKeyboardHelp: false,
       ...over,
     });
+  const DEL4 = deepFreeze([{ kind: 'delete', index: 4 }]);
+  const DEL0 = deepFreeze([{ kind: 'delete', index: 0 }]);
 
-  it('accepts valid empty, populated, invalid-draft, invalid-queue and frozen editors', () => {
-    assert.equal(driftEditorDifference(START, TARGET, baseEditor(), 'ready'), null);
+  it('accepts valid empty, invalid-draft, invalid-queue (with valid draft), running, and scoring editors', () => {
+    assert.equal(driftEditorDifference(START, TARGET, [], baseEditor(), 'ready'), null);
+    assert.deepEqual(draftOpOf('insert', '5', '2', 4), { ok: true, op: { kind: 'insert', value: 5, index: 2 } });
 
     const invalidDraft = baseEditor({
       kind: 'delete',
+      valueDisabled: null,
       indexInput: '4',
       hint: 'Delete takes an index from 0 to 3.',
       addDisabled: true,
     });
-    assert.equal(driftEditorDifference(START, TARGET, invalidDraft, 'ready'), null);
+    assert.equal(driftEditorDifference(START, TARGET, [], invalidDraft, 'ready'), null);
 
-    const invalidQueue = baseEditor({
+    // Valid insert draft while queue is invalid: queue hint wins and Add stays disabled.
+    const invalidQueueValidDraft = baseEditor({
+      valueInput: '7',
+      indexInput: '1',
       items: [{ text: 'delete(4)', invalid: true, hasRemove: true }],
       clearDisabled: false,
       runDisabled: true,
       addDisabled: true,
       hint: 'Step 1 (delete(4)) is out of range — only indices 0 to 3 exist at step 1.',
     });
-    assert.equal(driftEditorDifference(START, TARGET, invalidQueue, 'ready'), null);
+    assert.equal(driftEditorDifference(START, TARGET, DEL4, invalidQueueValidDraft, 'ready'), null);
 
+    const frozenFields = { kindDisabled: true, valueDisabled: true, indexDisabled: true };
     const running = baseEditor({
+      ...frozenFields,
       items: [{ text: 'delete(0)', invalid: false, hasRemove: false }],
-      clearDisabled: true,
-      runDisabled: true,
       skipDisabled: false,
     });
-    assert.equal(driftEditorDifference(START, TARGET, running, 'running'), null);
+    assert.equal(driftEditorDifference(START, TARGET, DEL0, running, 'running'), null);
+
+    // During scoring, editor stays frozen while Skip is disabled.
+    const scoring = baseEditor({ ...frozenFields, items: [{ text: 'delete(0)', invalid: false, hasRemove: false }] });
+    assert.equal(driftEditorDifference(START, TARGET, DEL0, scoring, 'scoring'), null);
   });
 
-  it('rejects wrong hint, enabled Run on invalid queue, stray Remove when frozen, or Keyboard controls shown', () => {
-    const wrongHint = baseEditor({ kind: 'delete', indexInput: '4', hint: '' });
-    assert.ok(driftEditorDifference(START, TARGET, wrongHint, 'ready') !== null);
-
-    const badRun = baseEditor({
-      items: [{ text: 'delete(4)', invalid: true, hasRemove: true }],
+  it('rejects DOM queue mismatch, unlocked inputs when frozen, enabled Add/Run on invalid queue, or stray help', () => {
+    // Independent expected queue catches a client bug removing the wrong op!
+    const wrongDomQueue = baseEditor({
+      items: [{ text: 'insert(9, 4)', invalid: false, hasRemove: true }],
       clearDisabled: false,
       runDisabled: false,
-      hint: 'Step 1 (delete(4)) is out of range — only indices 0 to 3 exist at step 1.',
     });
-    assert.ok(driftEditorDifference(START, TARGET, badRun, 'ready') !== null);
+    assert.ok(driftEditorDifference(START, TARGET, DEL4, wrongDomQueue, 'ready') !== null);
 
-    const removeWhileRunning = baseEditor({
-      items: [{ text: 'delete(0)', invalid: false, hasRemove: true }],
+    // Removing disabled={frozen} on select/inputs is caught.
+    const unfrozenSelect = baseEditor({
+      kindDisabled: false,
+      valueDisabled: true,
+      indexDisabled: true,
+      items: [{ text: 'delete(0)', invalid: false, hasRemove: false }],
       skipDisabled: false,
     });
-    assert.ok(driftEditorDifference(START, TARGET, removeWhileRunning, 'running') !== null);
+    assert.ok(driftEditorDifference(START, TARGET, DEL0, unfrozenSelect, 'running') !== null);
 
-    assert.ok(driftEditorDifference(START, TARGET, baseEditor({ hasKeyboardHelp: true }), 'ready') !== null);
+    // Enabling Add on invalid queue even with a valid insert draft is caught.
+    const badAddOnInvalidQueue = baseEditor({
+      valueInput: '7',
+      indexInput: '1',
+      items: [{ text: 'delete(4)', invalid: true, hasRemove: true }],
+      clearDisabled: false,
+      addDisabled: false,
+      hint: 'Step 1 (delete(4)) is out of range — only indices 0 to 3 exist at step 1.',
+    });
+    assert.ok(driftEditorDifference(START, TARGET, DEL4, badAddOnInvalidQueue, 'ready') !== null);
+
+    const wrongHint = baseEditor({ kind: 'delete', valueDisabled: null, indexInput: '4', hint: '' });
+    assert.ok(driftEditorDifference(START, TARGET, [], wrongHint, 'ready') !== null);
+
+    assert.ok(driftEditorDifference(START, TARGET, [], baseEditor({ hasKeyboardHelp: true }), 'ready') !== null);
   });
 });
 
