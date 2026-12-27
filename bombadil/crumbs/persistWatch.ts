@@ -1,8 +1,9 @@
 // Pure discriminated-union state machine for Checkpoint 3c.2 (persistence,
 // mid-game/mid-run reload restoration, cross-tab sync, storage failure alert,
-// and 404/503 API recovery). No Bombadil imports; unit tested in Node.
+// and 404/503 API recovery). Tracks exact expected localStorage tries, local
+// vs followed runs, and BroadcastChannel result delivery. Unit tested in Node.
 import type { Tried } from './crumbScores.ts';
-import type { ExpectedPersistView } from './persistChecks.ts';
+import type { ExpectedPersistView, SavedPersistTry } from './persistChecks.ts';
 
 const MAX_TRIES = 3;
 
@@ -15,6 +16,7 @@ export type PersistWatch =
       arrival: string;
       values: readonly number[];
       tries: readonly Tried[];
+      savedTries: readonly SavedPersistTry[];
       streakDays: number;
       syncedNote: boolean;
       saveFailed: boolean;
@@ -26,12 +28,14 @@ export type PersistWatch =
       status: 'running';
       arrival: string;
       runId: string;
+      localRun: boolean;
       values: readonly number[];
       tries: readonly Tried[];
+      savedTries: readonly SavedPersistTry[];
       streakDays: number;
       pendingTry: Extract<Tried, { kind: 'solved' }>;
-      expectHeldCount: number | null;
       skipped: boolean;
+      channelResultSent: boolean;
       storageFailing: boolean;
       saveFailed: boolean;
       moves: number;
@@ -43,8 +47,10 @@ export type PersistWatch =
       runId: string;
       values: readonly number[];
       tries: readonly Tried[];
+      savedTries: readonly SavedPersistTry[];
       streakDays: number;
       pendingTry: Extract<Tried, { kind: 'solved' }>;
+      channelResultSent: boolean;
       storageFailing: boolean;
       saveFailed: boolean;
       moves: number;
@@ -55,6 +61,7 @@ export type PersistWatch =
       arrival: string;
       values: readonly number[];
       tries: readonly Tried[];
+      savedTries: readonly SavedPersistTry[];
       streakDays: number;
       saveFailed: boolean;
       moves: number;
@@ -66,15 +73,22 @@ export type PersistWatchEvent =
   | { type: 'arrived'; arrival: string }
   | { type: 'retrying' }
   | { type: 'shownNotice'; notice: 'unavailable' | 'unreachable' }
-  | { type: 'shownCrumb'; restoredTries: readonly Tried[]; streakDays: number; values: readonly number[] }
+  | {
+      type: 'shownCrumb';
+      restoredTries: readonly Tried[];
+      restoredSaved: readonly SavedPersistTry[];
+      streakDays: number;
+      values: readonly number[];
+    }
   | { type: 'swap'; a: number; b: number }
   | { type: 'setStorageFailing'; failing: boolean }
   | { type: 'run'; score: number; goal: boolean; expectSaved: boolean }
   | { type: 'followed'; values: readonly number[]; score: number; goal: boolean }
+  | { type: 'channelResultSent' }
   | { type: 'skip' }
   | { type: 'animationDone' }
   | { type: 'scored' }
-  | { type: 'externalSync'; tries: readonly Tried[]; values: readonly number[] };
+  | { type: 'externalSync'; tries: readonly Tried[]; savedTries: readonly SavedPersistTry[]; values: readonly number[] };
 
 export const AWAY_PERSIST: PersistWatch = { status: 'away' };
 
@@ -94,12 +108,14 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
     case 'shownCrumb': {
       if (watch.status !== 'loading') return watch;
       const capped = event.restoredTries.slice(0, MAX_TRIES);
+      const savedTries = event.restoredSaved.slice(0, MAX_TRIES);
       if (capped.length >= MAX_TRIES) {
         return {
           status: 'over',
           arrival: watch.arrival,
           values: [...event.values],
           tries: capped,
+          savedTries,
           streakDays: event.streakDays,
           saveFailed: false,
           moves: watch.moves + 1,
@@ -111,6 +127,7 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
         arrival: watch.arrival,
         values: [...event.values],
         tries: capped,
+        savedTries,
         streakDays: event.streakDays,
         syncedNote: false,
         saveFailed: false,
@@ -129,21 +146,25 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
       return { ...watch, values: next, moves: watch.moves + 1 };
     }
     case 'setStorageFailing':
-      if (watch.status !== 'ready') return watch;
-      return { ...watch, storageFailing: event.failing };
+      return watch.status === 'ready' ? { ...watch, storageFailing: event.failing } : watch;
     case 'run': {
       if (watch.status !== 'ready') return watch;
       const runs = watch.runs + 1;
+      const savedTries = event.expectSaved
+        ? [...watch.savedTries, { arrangement: [...watch.values], score: event.score }].slice(0, MAX_TRIES)
+        : watch.savedTries;
       return {
         status: 'running',
         arrival: watch.arrival,
         runId: `${watch.arrival}:${runs}`,
+        localRun: true,
         values: watch.values,
         tries: watch.tries,
+        savedTries,
         streakDays: watch.streakDays,
         pendingTry: { kind: 'solved', score: event.score, goal: event.goal },
-        expectHeldCount: event.expectSaved ? watch.tries.length + 1 : null,
         skipped: false,
+        channelResultSent: false,
         storageFailing: watch.storageFailing,
         saveFailed: watch.saveFailed,
         moves: watch.moves + 1,
@@ -157,18 +178,23 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
         status: 'running',
         arrival: watch.arrival,
         runId: `${watch.arrival}:${runs}`,
+        localRun: false,
         values: [...event.values],
         tries: watch.tries,
+        savedTries: watch.savedTries,
         streakDays: watch.streakDays,
         pendingTry: { kind: 'solved', score: event.score, goal: event.goal },
-        expectHeldCount: null,
         skipped: false,
+        channelResultSent: false,
         storageFailing: false,
         saveFailed: false,
         moves: watch.moves + 1,
         runs,
       };
     }
+    case 'channelResultSent':
+      if (watch.status !== 'running' && watch.status !== 'scoring') return watch;
+      return { ...watch, channelResultSent: true, moves: watch.moves + 1 };
     case 'skip':
       if (watch.status !== 'running' || watch.skipped) return watch;
       return { ...watch, skipped: true, moves: watch.moves + 1 };
@@ -180,8 +206,10 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
         runId: watch.runId,
         values: watch.values,
         tries: watch.tries,
+        savedTries: watch.savedTries,
         streakDays: watch.streakDays,
         pendingTry: watch.pendingTry,
+        channelResultSent: watch.channelResultSent,
         storageFailing: watch.storageFailing,
         saveFailed: watch.saveFailed,
         moves: watch.moves + 1,
@@ -197,6 +225,7 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
           arrival: watch.arrival,
           values: watch.values,
           tries,
+          savedTries: watch.savedTries,
           streakDays: !saveFailed ? watch.streakDays + 1 : watch.streakDays,
           saveFailed,
           moves: watch.moves + 1,
@@ -208,6 +237,7 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
         arrival: watch.arrival,
         values: watch.values,
         tries,
+        savedTries: watch.savedTries,
         streakDays: watch.streakDays,
         syncedNote: false,
         saveFailed,
@@ -219,25 +249,22 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
     case 'externalSync': {
       if (watch.status !== 'ready') return watch;
       const capped = event.tries.slice(0, MAX_TRIES);
+      const savedTries = event.savedTries.slice(0, MAX_TRIES);
       if (capped.length >= MAX_TRIES) {
         return {
           status: 'over',
           arrival: watch.arrival,
           values: [...event.values],
           tries: capped,
+          savedTries,
           streakDays: watch.streakDays + 1,
           saveFailed: false,
           moves: watch.moves + 1,
           runs: watch.runs,
         };
       }
-      return {
-        ...watch,
-        tries: capped,
-        syncedNote: true,
-        saveFailed: false,
-        moves: watch.moves + 1,
-      };
+      // Mid-game StorageEvent sync preserves the player's local in-progress arrangement.
+      return { ...watch, tries: capped, savedTries, syncedNote: true, saveFailed: false, moves: watch.moves + 1 };
     }
     default:
       return event satisfies never;
@@ -246,6 +273,7 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
 
 export const persistWatchArrival = (w: PersistWatch): string | null => ('arrival' in w ? w.arrival : null);
 export const persistWatchMove = (w: PersistWatch): string | null => ('moves' in w ? `${w.arrival}:${w.moves}` : null);
+export const persistWatchSaved = (w: PersistWatch): readonly SavedPersistTry[] => ('savedTries' in w ? w.savedTries : []);
 
 export function expectedPersistView(w: PersistWatch): ExpectedPersistView | null {
   switch (w.status) {

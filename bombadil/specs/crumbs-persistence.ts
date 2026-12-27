@@ -19,7 +19,9 @@ export { persistActions } from '../crumbs/persistActions.ts';
 export {
   crumbShown,
   stateMatches,
-  heldTrySaved,
+  storageMatches,
+  broadcastResultDelivered,
+  noFollowerSave,
   triesNeverPast3,
   runMovesOn,
   runCompletes,

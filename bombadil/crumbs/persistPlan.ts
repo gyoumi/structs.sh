@@ -27,9 +27,10 @@ export type PersistStep =
   | { type: 'run'; score: number; goal: boolean; expectSaved: boolean }
   | { type: 'holdAndSkip'; ms: number }
   | { type: 'reloadMidGame' }
-  | { type: 'reloadMidRun'; expectSavedCount: number }
+  | { type: 'reloadMidRun' }
   | { type: 'syncStorage'; tries: readonly SavedPersistTry[] }
   | { type: 'broadcastRun'; key: string; arrangement: readonly number[]; score: number; goal: boolean }
+  | { type: 'holdRunning'; ms: number }
   | { type: 'broadcastResult'; key: string; arrangement: readonly number[]; score: number }
   | { type: 'failWrites' }
   | { type: 'reloadClean' }
@@ -57,10 +58,10 @@ export function scenarioSteps(scenario: PersistScenario, cycle: number): Persist
         { type: 'settle', ms: 150 },
         { type: 'reloadMidGame' },
         { type: 'settle', ms: 150 },
-        // Try 2: swap 2 <-> 7 (34 ⭐), click Run (at 1x), wait until held try is saved, reload MID-RUN!
+        // Try 2: swap 2 <-> 7 (34 ⭐), click Run (at 1x), wait until held try is persisted, reload MID-RUN!
         { type: 'swap', from: 2, to: 7 },
         { type: 'run', score: 34, goal: true, expectSaved: true },
-        { type: 'reloadMidRun', expectSavedCount: 2 },
+        { type: 'reloadMidRun' },
         { type: 'settle', ms: 150 },
         // Try 3: run and skip to finish -> 2-day streak!
         { type: 'run', score: 34, goal: true, expectSaved: true },
@@ -71,6 +72,8 @@ export function scenarioSteps(scenario: PersistScenario, cycle: number): Persist
     case 'storage-sync':
       return [
         { type: 'seedFresh' },
+        // Local swap first so mid-game StorageEvent sync must preserve the player's in-progress edit.
+        { type: 'swap', from: 2, to: 7 },
         { type: 'syncStorage', tries: [TRY_START] },
         { type: 'settle', ms: 200 },
         { type: 'syncStorage', tries: [TRY_START, TRY_GOAL, TRY_HIGH] },
@@ -82,7 +85,7 @@ export function scenarioSteps(scenario: PersistScenario, cycle: number): Persist
       return [
         { type: 'seedFresh' },
         { type: 'broadcastRun', key, arrangement: QUICKSORT_GOAL_ARR, score: 34, goal: true },
-        { type: 'settle', ms: 250 },
+        { type: 'holdRunning', ms: 250 },
         { type: 'broadcastResult', key, arrangement: QUICKSORT_GOAL_ARR, score: 34 },
         { type: 'settle', ms: 250 },
         { type: 'nextScenario' },

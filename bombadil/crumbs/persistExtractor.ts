@@ -7,14 +7,21 @@ import { answerNoteOf } from './crumbReplies.ts';
 import { triedOf } from './crumbScores.ts';
 import { clickedBox } from './crumbsClicks.ts';
 import { crumbsTargets, CRUMBS_PATH, HOME_PATH, type CrumbsTargets } from './crumbsPage.ts';
-import { persistStateDifference, QUICKSORT_GOAL, type SeenPersistPage } from './persistChecks.ts';
-import { readLedger, readSignal, updateLedger } from './persistCustom.ts';
+import {
+  persistStateDifference,
+  QUICKSORT_DATE,
+  QUICKSORT_GOAL,
+  savedHistoryDifference,
+  type SeenPersistPage,
+} from './persistChecks.ts';
+import { readFollowerWrites, readLedger, readSignal, updateLedger } from './persistCustom.ts';
 import { persistTriesError, pickedIndexOf, readPersistPage, type PersistBoxes, type PersistSpots } from './persistPage.ts';
 import {
   AWAY_PERSIST,
   expectedPersistView,
   persistWatchArrival,
   persistWatchMove,
+  persistWatchSaved,
   persistWatchTransition,
   type PersistWatch,
 } from './persistWatch.ts';
@@ -27,11 +34,11 @@ import type { Box } from './swapChecks.ts';
 
 export type PersistModel = {
   path: string; arrival: string | null; loading: boolean; status: PersistWatch['status'];
-  triesCount: number; savedTriesCount: number; values: number[];
-  pickedSlot: number | null; page: SeenPersistPage | null; spots: PersistSpots;
+  triesCount: number; values: number[]; pickedSlot: number | null;
+  page: SeenPersistPage | null; spots: PersistSpots;
   move: string | null; activity: string | null; progress: string | null;
-  activeRun: string | null; skipPending: string | null;
-  expectHeldRun: string | null; expectHeldCount: number;
+  activeRun: string | null; skipPending: string | null; pendingChannelResult: string | null;
+  storageMove: string | null; storageDifference: string | null; followerWriteCount: number;
   stateDifference: string | null; triesWrong: string | null;
   thrownOff: string | null; blocked: boolean; phone: boolean;
   scroll: PageScroll; wheelFrom: { x: number; y: number };
@@ -119,11 +126,13 @@ function createPersistReader(): (state: State) => PersistModel {
     if (sig !== null && sig.seq > lastSignalSeq) {
       lastSignalSeq = sig.seq;
       if (sig.type === 'externalSync') {
-        watch = persistWatchTransition(watch, { type: 'externalSync', tries: sig.tries, values: sig.values });
+        watch = persistWatchTransition(watch, { type: 'externalSync', tries: sig.tries, savedTries: sig.savedTries, values: sig.values });
         did.push(sig.tries.length >= MAX_TRIES ? 'persist:storageSyncOver' : 'persist:storageSyncMid');
       } else if (sig.type === 'followed') {
         watch = persistWatchTransition(watch, { type: 'followed', values: sig.values, score: sig.score, goal: sig.goal });
         did.push('persist:channelFollow');
+      } else if (sig.type === 'channelResultSent') {
+        watch = persistWatchTransition(watch, { type: 'channelResultSent' });
       } else if (sig.type === 'setStorageFailing') {
         watch = persistWatchTransition(watch, { type: 'setStorageFailing', failing: sig.failing });
       }
@@ -144,15 +153,15 @@ function createPersistReader(): (state: State) => PersistModel {
         } else if (hit(lastAct, prevBoxes.run)) {
           const outcome = triedOf('quicksort', watch.values);
           const score = outcome.kind === 'solved' ? outcome.score : 0;
-          const goal = score >= QUICKSORT_GOAL;
           const expectSaved = !watch.storageFailing;
-          watch = persistWatchTransition(watch, { type: 'run', score, goal, expectSaved });
+          watch = persistWatchTransition(watch, { type: 'run', score, goal: score >= QUICKSORT_GOAL, expectSaved });
           ranThisFrame = true;
           if (expectSaved && watch.status === 'running') {
             const nextTries = [...watch.tries, watch.pendingTry];
             updateLedger(win, {
               streakDays: nextTries.length >= MAX_TRIES ? watch.streakDays + 1 : watch.streakDays,
               tries: nextTries,
+              savedTries: [...watch.savedTries],
               values: [...watch.values],
             });
           }
@@ -162,7 +171,6 @@ function createPersistReader(): (state: State) => PersistModel {
       }
     }
 
-    // Handle arrival/retry completion once a fresh reply renders.
     const newerReply = freshReply && (lastReplySeq < 0 || note.seq > lastReplySeq);
     if (watch.status === 'loading' && newerReply && snap.page !== null) {
       if (note.name === 'status-404') {
@@ -176,6 +184,7 @@ function createPersistReader(): (state: State) => PersistModel {
         watch = persistWatchTransition(watch, {
           type: 'shownCrumb',
           restoredTries: ledger.tries,
+          restoredSaved: ledger.savedTries,
           streakDays: ledger.streakDays,
           values: ledger.values,
         });
@@ -184,14 +193,13 @@ function createPersistReader(): (state: State) => PersistModel {
       }
     }
 
-    // Detect run animationDone & scored transitions on crumb view.
     if ((watch.status === 'running' || watch.status === 'scoring') && snap.page?.kind === 'crumb') {
       if (snap.page.triesLeft === String(MAX_TRIES - (watch.tries.length + 1))) {
         const wasFailing = watch.storageFailing;
-        const wasFollowed = watch.status === 'running' ? watch.expectHeldCount === null && !wasFailing : false;
+        const wasChannel = watch.channelResultSent;
         watch = persistWatchTransition(watch, { type: 'scored' });
         if (wasFailing) did.push('persist:quotaAlert');
-        if (wasFollowed) did.push('persist:channelResult');
+        if (wasChannel) did.push('persist:channelResult');
         if (watch.status === 'over' && watch.streakDays >= 2) did.push('persist:streak2');
       } else if (watch.status === 'running' && !ranThisFrame && snap.toolbar?.label === 'Replay') {
         watch = persistWatchTransition(watch, { type: 'animationDone' });
@@ -200,6 +208,8 @@ function createPersistReader(): (state: State) => PersistModel {
 
     const expected = expectedPersistView(watch);
     const stateDifference = expected !== null && snap.page !== null ? persistStateDifference(expected, snap.page, win.innerWidth) : null;
+    const inCrumb = watch.status === 'ready' || watch.status === 'running' || watch.status === 'scoring' || watch.status === 'over';
+    const storageDifference = inCrumb ? savedHistoryDifference(snap.rawHistory, QUICKSORT_DATE, persistWatchSaved(watch)) : null;
 
     const tErr = persistTriesError(snap.page, triesLeftBefore);
     const triesWrong = tErr.error;
@@ -208,17 +218,16 @@ function createPersistReader(): (state: State) => PersistModel {
     let runnerDiff: string | null = null;
     if (phone && snap.page?.kind === 'crumb') {
       const prevRunState = runScrollState;
-      runScrollState = runScrollTransition(runScrollState, {
-        type: 'running',
-        run: watch.status === 'running' ? watch.runId : null,
-        from: prevScroll.y,
-      });
+      // Only local Run clicks invoke scrollIntoView (Play.tsx); followed runs never auto-scroll.
+      const localRunId = watch.status === 'running' && watch.localRun ? watch.runId : null;
+      runScrollState = runScrollTransition(runScrollState, { type: 'running', run: localRunId, from: prevScroll.y });
       if (prevRunState.status !== 'begun' && runScrollState.status === 'begun') runScrollSince = now;
       if (runToShow(runScrollState) !== null) {
         runnerDiff = runnerDifference(snap.runner, scroll);
         const resting = !wheeled && scrollWatch.status === 'still' && Math.abs(scroll.y - prevScroll.y) <= 0.5;
         runScrollState = runScrollTransition(runScrollState, { type: 'seen', y: scroll.y, shown: runnerDiff === null && resting });
-        if (runScrollState.status !== 'begun') runScrollSince = null;
+        // Avoid waiting 2s for scroll movement when the runner is already visible and resting.
+        if (runScrollState.status !== 'begun' || (runnerDiff === null && resting)) runScrollSince = null;
       } else {
         runScrollSince = null;
       }
@@ -254,7 +263,6 @@ function createPersistReader(): (state: State) => PersistModel {
       loading,
       status: watch.status,
       triesCount: 'tries' in watch ? watch.tries.length : 0,
-      savedTriesCount: snap.savedTriesCount,
       values: 'values' in watch ? [...watch.values] : [],
       pickedSlot,
       page: snap.page,
@@ -266,8 +274,10 @@ function createPersistReader(): (state: State) => PersistModel {
       progress: watch.status === 'running' ? `${watch.runId}:${snap.toolbar?.caption ?? ''}` : null,
       activeRun: watch.status === 'running' || watch.status === 'scoring' ? watch.runId : null,
       skipPending: watch.status === 'running' && watch.skipped ? watch.runId : null,
-      expectHeldRun: watch.status === 'running' && watch.expectHeldCount !== null ? watch.runId : null,
-      expectHeldCount: watch.status === 'running' && watch.expectHeldCount !== null ? watch.expectHeldCount : 0,
+      pendingChannelResult: (watch.status === 'running' || watch.status === 'scoring') && watch.channelResultSent ? watch.runId : null,
+      storageMove: inCrumb ? move : null,
+      storageDifference,
+      followerWriteCount: readFollowerWrites(win),
       stateDifference,
       triesWrong,
       thrownOff: path !== CRUMBS_PATH && path !== HOME_PATH ? `left /crumbs to ${path}` : null,

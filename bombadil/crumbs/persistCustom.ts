@@ -1,25 +1,33 @@
 // Custom actions for Checkpoint 3c.2 (localStorage seeding/corruption,
 // QuotaExceededError injection, cross-tab StorageEvent & BroadcastChannel
-// delivery) plus the spec's independent sessionStorage ledger (never reading
-// the client's own localStorage to decide expectations).
+// delivery, and follower duplicate-write detection) plus the spec's
+// independent sessionStorage ledger.
 import { registerCustomAction } from '@antithesishq/bombadil/browser';
 import { REPLY_COOKIE } from './crumbReplies.ts';
 import type { Tried } from './crumbScores.ts';
 import { storage } from './crumbsClicks.ts';
 import { HISTORY_KEY } from './crumbsCustom.ts';
-import { QUICKSORT_DATE, QUICKSORT_GOAL, QUICKSORT_START } from './persistChecks.ts';
+import { QUICKSORT_DATE, QUICKSORT_GOAL, QUICKSORT_NUMBER, QUICKSORT_START, savedHistoryJson, type SavedPersistTry } from './persistChecks.ts';
 
 export const PERSIST_LEDGER_KEY = 'bombadil.persist.ledger';
 export const PERSIST_SIGNAL_KEY = 'bombadil.persist.signal';
+const FOLLOWER_WRITES_KEY = 'bombadil.persist.followerWrites';
 
-export type PersistLedger = { streakDays: number; tries: Tried[]; values: number[] };
+export type PersistLedger = {
+  streakDays: number;
+  tries: Tried[];
+  savedTries: SavedPersistTry[];
+  values: number[];
+};
 
 export type PersistSignal =
-  | { seq: number; type: 'externalSync'; tries: Tried[]; values: number[] }
+  | { seq: number; type: 'externalSync'; tries: Tried[]; savedTries: SavedPersistTry[]; values: number[] }
   | { seq: number; type: 'followed'; values: number[]; score: number; goal: boolean }
+  | { seq: number; type: 'channelResultSent' }
   | { seq: number; type: 'setStorageFailing'; failing: boolean };
 
 let signalSeq = 0;
+let followerSpyInstalled = false;
 
 function writeLedger(win: Window, ledger: PersistLedger): void {
   storage(win)?.setItem(PERSIST_LEDGER_KEY, JSON.stringify(ledger));
@@ -29,15 +37,20 @@ export function readLedger(win: Window): PersistLedger {
   const raw = storage(win)?.getItem(PERSIST_LEDGER_KEY);
   if (raw) {
     try {
-      const parsed = JSON.parse(raw) as Partial<PersistLedger>;
-      if (typeof parsed.streakDays === 'number' && Array.isArray(parsed.tries) && Array.isArray(parsed.values)) {
-        return { streakDays: parsed.streakDays, tries: parsed.tries as Tried[], values: parsed.values as number[] };
+      const p = JSON.parse(raw) as Partial<PersistLedger>;
+      if (typeof p.streakDays === 'number' && Array.isArray(p.tries) && Array.isArray(p.savedTries) && Array.isArray(p.values)) {
+        return {
+          streakDays: p.streakDays,
+          tries: p.tries as Tried[],
+          savedTries: p.savedTries as SavedPersistTry[],
+          values: p.values as number[],
+        };
       }
     } catch {
-      // fall through to default
+      // fall through
     }
   }
-  return { streakDays: 0, tries: [], values: [...QUICKSORT_START] };
+  return { streakDays: 0, tries: [], savedTries: [], values: [...QUICKSORT_START] };
 }
 
 export function updateLedger(win: Window, next: PersistLedger): void {
@@ -58,6 +71,11 @@ export function readSignal(win: Window): PersistSignal | null {
   }
 }
 
+export function readFollowerWrites(win: Window): number {
+  const n = Number(storage(win)?.getItem(FOLLOWER_WRITES_KEY) ?? '0');
+  return Number.isFinite(n) ? n : 0;
+}
+
 /** Sets the fixture reply cookie, seeds localStorage['crumbs.history'], and resets the spec's ledger. */
 export const seedPersistStorage = registerCustomAction(
   'seedPersistStorage',
@@ -70,8 +88,9 @@ export const seedPersistStorage = registerCustomAction(
     doc.cookie = `${REPLY_COOKIE}=${reply}; path=/; SameSite=Lax`;
     if (rawHistory === null) win.localStorage.removeItem(HISTORY_KEY);
     else win.localStorage.setItem(HISTORY_KEY, rawHistory);
-    writeLedger(win, { streakDays, tries: [], values: [...QUICKSORT_START] });
+    writeLedger(win, { streakDays, tries: [], savedTries: [], values: [...QUICKSORT_START] });
     storage(win)?.removeItem(PERSIST_SIGNAL_KEY);
+    storage(win)?.setItem(FOLLOWER_WRITES_KEY, '0');
   },
 );
 
@@ -79,9 +98,10 @@ export const seedPersistStorage = registerCustomAction(
 export const syncOtherTabStorage = registerCustomAction(
   'syncOtherTabStorage',
   async (_doc: Document, win: Window, payload: string) => {
-    const { rawHistory, tries, values } = JSON.parse(payload) as {
+    const { rawHistory, tries, savedTries, values } = JSON.parse(payload) as {
       rawHistory: string;
       tries: Tried[];
+      savedTries: SavedPersistTry[];
       values: number[];
     };
     const oldValue = win.localStorage.getItem(HISTORY_KEY);
@@ -99,14 +119,15 @@ export const syncOtherTabStorage = registerCustomAction(
     writeLedger(win, {
       streakDays: tries.length >= 3 ? cur.streakDays + 1 : cur.streakDays,
       tries,
-      values,
+      savedTries,
+      values: tries.length >= 3 ? values : cur.values,
     });
     signalSeq += 1;
-    writeSignal(win, { seq: signalSeq, type: 'externalSync', tries, values });
+    writeSignal(win, { seq: signalSeq, type: 'externalSync', tries, savedTries, values });
   },
 );
 
-/** Simulates another tab starting a run over the real BroadcastChannel('crumbs'). */
+/** Simulates another tab starting a run over BroadcastChannel('crumbs') and spies on follower localStorage writes. */
 export const broadcastOtherTabRun = registerCustomAction(
   'broadcastOtherTabRun',
   async (_doc: Document, win: Window, payload: string) => {
@@ -116,6 +137,19 @@ export const broadcastOtherTabRun = registerCustomAction(
       score: number;
       goal: boolean;
     };
+    storage(win)?.setItem(FOLLOWER_WRITES_KEY, '0');
+    if (!followerSpyInstalled) {
+      followerSpyInstalled = true;
+      const proto = Object.getPrototypeOf(win.localStorage) as Storage;
+      const origSetItem = proto.setItem;
+      proto.setItem = function spySetItem(this: Storage, k: string, v: string): void {
+        if (this === win.localStorage && k === HISTORY_KEY) {
+          const prev = readFollowerWrites(win);
+          storage(win)?.setItem(FOLLOWER_WRITES_KEY, String(prev + 1));
+        }
+        origSetItem.call(this, k, v);
+      };
+    }
     const ch = new BroadcastChannel('crumbs');
     ch.postMessage({
       type: 'run',
@@ -131,17 +165,29 @@ export const broadcastOtherTabRun = registerCustomAction(
   },
 );
 
-/** Simulates another tab finishing and saving its BroadcastChannel run. */
+/**
+ * Simulates another tab finishing and delivering its BroadcastChannel result
+ * WITHOUT writing localStorage (so an ignored `result` message cannot be
+ * masked by the 3s resultFromStorage fallback, and any client localStorage
+ * write is caught by `noFollowerSave`).
+ */
 export const broadcastOtherTabResult = registerCustomAction(
   'broadcastOtherTabResult',
   async (_doc: Document, win: Window, payload: string) => {
-    const { key, arrangement, score, rawHistory } = JSON.parse(payload) as {
+    const { key, arrangement, score } = JSON.parse(payload) as {
       key: string;
       arrangement: number[];
       score: number;
-      rawHistory: string;
     };
-    win.localStorage.setItem(HISTORY_KEY, rawHistory);
+    const rawHistory = savedHistoryJson([
+      {
+        date: QUICKSORT_DATE,
+        number: QUICKSORT_NUMBER,
+        template: 'quicksort-most-comparisons',
+        goal: QUICKSORT_GOAL,
+        tries: [{ arrangement, score }],
+      },
+    ]);
     const history = JSON.parse(rawHistory) as { results: Record<string, { tries: unknown[] }> };
     const tries = history.results[QUICKSORT_DATE]?.tries ?? [];
     const ch = new BroadcastChannel('crumbs');
@@ -153,12 +199,8 @@ export const broadcastOtherTabResult = registerCustomAction(
       date: QUICKSORT_DATE,
     });
     ch.close();
-    const cur = readLedger(win);
-    writeLedger(win, {
-      streakDays: cur.streakDays,
-      tries: [{ kind: 'solved', score, goal: score >= QUICKSORT_GOAL }],
-      values: arrangement,
-    });
+    signalSeq += 1;
+    writeSignal(win, { seq: signalSeq, type: 'channelResultSent' });
   },
 );
 

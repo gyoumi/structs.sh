@@ -11,21 +11,23 @@ const {
   QUICKSORT_GOAL_ARR,
   QUICKSORT_HIGH_ARR,
   QUICKSORT_START,
-  YESTERDAY_DATE,
   corruptStorageValue,
   persistStateDifference,
-  readSavedTriesCount,
+  savedHistoryDifference,
   savedHistoryJson,
   yesterdayCompletedEntry,
 } = await import('./persistChecks.ts');
 
-describe('savedHistoryJson, corruptStorageValue and readSavedTriesCount', () => {
-  it('builds valid v1 crumbs.history JSON and counts saved tries for a date', () => {
+describe('savedHistoryJson, corruptStorageValue and savedHistoryDifference', () => {
+  it('validates exact persisted tries (arrangement, score, completed, bestScore, goalReached)', () => {
     const yesterday = yesterdayCompletedEntry();
     const raw1 = savedHistoryJson([yesterday]);
-    assert.equal(readSavedTriesCount(raw1, QUICKSORT_DATE), 0);
-    assert.equal(readSavedTriesCount(raw1, YESTERDAY_DATE), 3);
+    assert.equal(savedHistoryDifference(raw1, QUICKSORT_DATE, []), null);
 
+    const expected2 = [
+      { arrangement: QUICKSORT_START, score: 30 },
+      { arrangement: QUICKSORT_GOAL_ARR, score: 34 },
+    ];
     const raw2 = savedHistoryJson([
       yesterday,
       {
@@ -33,18 +35,23 @@ describe('savedHistoryJson, corruptStorageValue and readSavedTriesCount', () => 
         number: 12,
         template: 'quicksort-most-comparisons',
         goal: QUICKSORT_GOAL,
-        tries: [
-          { arrangement: QUICKSORT_START, score: 30 },
-          { arrangement: QUICKSORT_GOAL_ARR, score: 34 },
-        ],
+        tries: expected2,
       },
     ]);
-    assert.equal(readSavedTriesCount(raw2, QUICKSORT_DATE), 2);
-    const parsed = JSON.parse(raw2);
-    assert.equal(parsed.version, 1);
-    assert.equal(parsed.results[QUICKSORT_DATE].completed, false);
-    assert.equal(parsed.results[QUICKSORT_DATE].bestScore, 34);
-    assert.equal(parsed.results[QUICKSORT_DATE].goalReached, true);
+    assert.equal(savedHistoryDifference(raw2, QUICKSORT_DATE, expected2), null);
+
+    // Wrong saved score or arrangement must fail even when try count matches!
+    const wrongScore = [
+      { arrangement: QUICKSORT_START, score: 30 },
+      { arrangement: QUICKSORT_GOAL_ARR, score: 35 },
+    ];
+    assert.match(savedHistoryDifference(raw2, QUICKSORT_DATE, wrongScore) ?? '', /saved tries/);
+
+    const wrongArr = [
+      { arrangement: QUICKSORT_START, score: 30 },
+      { arrangement: QUICKSORT_HIGH_ARR, score: 34 },
+    ];
+    assert.match(savedHistoryDifference(raw2, QUICKSORT_DATE, wrongArr) ?? '', /saved tries/);
   });
 
   it('produces unparseable and malformed-schema corrupt storage values', () => {
@@ -52,9 +59,10 @@ describe('savedHistoryJson, corruptStorageValue and readSavedTriesCount', () => 
     const c1 = corruptStorageValue(1);
     assert.throws(() => JSON.parse(c0));
     assert.doesNotThrow(() => JSON.parse(c1));
-    assert.equal(readSavedTriesCount(c0, QUICKSORT_DATE), 0);
-    assert.equal(readSavedTriesCount(c1, QUICKSORT_DATE), 0);
-    assert.equal(readSavedTriesCount(null, QUICKSORT_DATE), 0);
+    assert.equal(savedHistoryDifference(c0, QUICKSORT_DATE, []), null);
+    assert.equal(savedHistoryDifference(c1, QUICKSORT_DATE, []), null);
+    assert.equal(savedHistoryDifference(null, QUICKSORT_DATE, []), null);
+    assert.ok(savedHistoryDifference(c0, QUICKSORT_DATE, [{ arrangement: QUICKSORT_START, score: 30 }]) !== null);
   });
 });
 

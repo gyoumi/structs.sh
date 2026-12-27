@@ -29,13 +29,16 @@ describe('persistPlan', () => {
     assert.equal(steps.filter((s) => s.type === 'run').length, 3, 'runs all 3 tries');
   });
 
-  it('storage-sync and channel-sync cover both cross-tab mechanisms', () => {
+  it('storage-sync and channel-sync cover both cross-tab mechanisms and local edit preservation', () => {
     const st = scenarioSteps('storage-sync', 1);
-    assert.ok(st.some((s) => s.type === 'syncStorage' && s.tries.length === 1));
+    const swapAt = st.findIndex((s) => s.type === 'swap');
+    const sync1At = st.findIndex((s) => s.type === 'syncStorage' && s.tries.length === 1);
+    assert.ok(swapAt >= 0 && sync1At > swapAt, 'must swap locally before mid-game StorageEvent sync');
     assert.ok(st.some((s) => s.type === 'syncStorage' && s.tries.length === 3));
 
     const ch = scenarioSteps('channel-sync', 2);
     assert.ok(ch.some((s) => s.type === 'broadcastRun'));
+    assert.ok(ch.some((s) => s.type === 'holdRunning'));
     assert.ok(ch.some((s) => s.type === 'broadcastResult'));
   });
 

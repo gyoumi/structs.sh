@@ -1,6 +1,7 @@
-// persistWatch.ts (3c.2): pure discriminated-union reducer tracking expected
-// persistence, reload restoration, cross-tab sync, storage failure, and API
-// recovery state across reloads and actions.
+// persistWatch.ts (3c.2): pure discriminated-union reducer tests covering
+// reload restoration, exact expected saved tries, local edit preservation on
+// mid-game StorageEvent sync, BroadcastChannel follow/result tracking, quota
+// alert, and 404/503 recovery.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { deepFreeze } from './crumbsTestKit.mjs';
@@ -10,116 +11,121 @@ const {
   AWAY_PERSIST,
   expectedPersistView,
   persistWatchMove,
+  persistWatchSaved,
   persistWatchTransition,
 } = await import('./persistWatch.ts');
 
 const run = (start, events) => events.reduce((s, e) => persistWatchTransition(deepFreeze(s), deepFreeze(e)), start);
+const S30 = deepFreeze({ arrangement: QUICKSORT_START, score: 30 });
+const S34 = deepFreeze({ arrangement: QUICKSORT_GOAL_ARR, score: 34 });
+const S36 = deepFreeze({ arrangement: QUICKSORT_HIGH_ARR, score: 36 });
 
-describe('persistWatchTransition: reload restoration & streak', () => {
-  it('preserves tries and 1-day -> 2-day streak across mid-game and mid-run reloads', () => {
+describe('persistWatchTransition: reload restoration, saved tries & streak', () => {
+  it('tracks exact saved tries and preserves 1-day -> 2-day streak across mid-game and mid-run reloads', () => {
     const loaded = run(AWAY_PERSIST, [
       { type: 'arrived', arrival: '1:1' },
-      { type: 'shownCrumb', restoredTries: [], streakDays: 1, values: QUICKSORT_START },
+      { type: 'shownCrumb', restoredTries: [], restoredSaved: [], streakDays: 1, values: QUICKSORT_START },
     ]);
     assert.equal(loaded.status, 'ready');
-    assert.equal(expectedPersistView(loaded)?.kind, 'crumb');
+    assert.deepEqual(persistWatchSaved(loaded), []);
 
-    // Try 1 runs, skips, scores (30).
-    const afterT1 = run(loaded, [
-      { type: 'run', score: 30, goal: false, expectSaved: true },
-      { type: 'skip' },
-      { type: 'animationDone' },
-      { type: 'scored' },
-    ]);
+    // Try 1 runs, saves S30 immediately, skips, scores.
+    const running1 = persistWatchTransition(deepFreeze(loaded), { type: 'run', score: 30, goal: false, expectSaved: true });
+    assert.equal(running1.status, 'running');
+    assert.equal(running1.localRun, true);
+    assert.deepEqual(persistWatchSaved(running1), [S30]);
+
+    const afterT1 = run(running1, [{ type: 'skip' }, { type: 'animationDone' }, { type: 'scored' }]);
     assert.equal(afterT1.status, 'ready');
     assert.equal(afterT1.tries.length, 1);
 
-    // Mid-game reload restores try 1 and streak 1 without granting extra tries.
+    // Mid-game reload restores try 1 and streak 1.
     const reloaded1 = run(afterT1, [
       { type: 'arrived', arrival: '2:2' },
-      { type: 'shownCrumb', restoredTries: [{ kind: 'solved', score: 30, goal: false }], streakDays: 1, values: QUICKSORT_START },
+      { type: 'shownCrumb', restoredTries: [{ kind: 'solved', score: 30, goal: false }], restoredSaved: [S30], streakDays: 1, values: QUICKSORT_START },
     ]);
-    assert.equal(reloaded1.status, 'ready');
     assert.equal(reloaded1.tries.length, 1);
-    assert.equal(reloaded1.streakDays, 1);
+    assert.deepEqual(persistWatchSaved(reloaded1), [S30]);
 
     // Swap 2 <-> 7, start Try 2 (34 ⭐), reload MID-RUN -> restored [30, 34 ⭐]!
     const midRun = run(reloaded1, [
       { type: 'swap', a: 2, b: 7 },
       { type: 'run', score: 34, goal: true, expectSaved: true },
     ]);
-    assert.equal(midRun.status, 'running');
-    assert.equal(midRun.expectHeldCount, 2);
+    assert.deepEqual(persistWatchSaved(midRun), [S30, S34]);
 
     const reloadedMidRun = run(midRun, [
       { type: 'arrived', arrival: '3:3' },
       {
         type: 'shownCrumb',
-        restoredTries: [
-          { kind: 'solved', score: 30, goal: false },
-          { kind: 'solved', score: 34, goal: true },
-        ],
+        restoredTries: [{ kind: 'solved', score: 30, goal: false }, { kind: 'solved', score: 34, goal: true }],
+        restoredSaved: [S30, S34],
         streakDays: 1,
         values: QUICKSORT_GOAL_ARR,
       },
     ]);
-    assert.equal(reloadedMidRun.status, 'ready');
     assert.equal(reloadedMidRun.tries.length, 2);
     assert.deepEqual(reloadedMidRun.values, QUICKSORT_GOAL_ARR);
 
-    // Try 3 completes -> status over, streak bumps 1 -> 2!
+    // Try 3 completes -> status over, streak bumps 1 -> 2, savedTries has all 3!
     const over = run(reloadedMidRun, [
       { type: 'run', score: 34, goal: true, expectSaved: true },
       { type: 'scored' },
     ]);
     assert.equal(over.status, 'over');
     assert.equal(over.streakDays, 2);
+    assert.deepEqual(persistWatchSaved(over), [S30, S34, S34]);
     assert.equal(persistWatchMove(over), '3:3:3');
   });
 });
 
 describe('persistWatchTransition: cross-tab sync, quota alert, and 404/503 recovery', () => {
-  it('handles StorageEvent sync (mid-game + ended) and BroadcastChannel follow + result', () => {
-    const ready = run(AWAY_PERSIST, [
+  it('preserves local edit on mid-game StorageEvent sync, freezes on ended, and tracks BroadcastChannel follow/result', () => {
+    const edited = run(AWAY_PERSIST, [
       { type: 'arrived', arrival: '10:1' },
-      { type: 'shownCrumb', restoredTries: [], streakDays: 0, values: QUICKSORT_START },
+      { type: 'shownCrumb', restoredTries: [], restoredSaved: [], streakDays: 0, values: QUICKSORT_START },
+      { type: 'swap', a: 2, b: 7 },
     ]);
-    const synced1 = persistWatchTransition(deepFreeze(ready), {
+    const synced1 = persistWatchTransition(deepFreeze(edited), {
       type: 'externalSync',
       tries: [{ kind: 'solved', score: 30, goal: false }],
+      savedTries: [S30],
       values: QUICKSORT_START,
     });
     assert.equal(synced1.status, 'ready');
     assert.equal(synced1.syncedNote, true);
-    assert.equal(synced1.tries.length, 1);
+    // Mid-game sync must preserve local edit QUICKSORT_GOAL_ARR!
+    assert.deepEqual(synced1.values, QUICKSORT_GOAL_ARR);
 
     const syncedOver = persistWatchTransition(deepFreeze(synced1), {
       type: 'externalSync',
-      tries: [
-        { kind: 'solved', score: 30, goal: false },
-        { kind: 'solved', score: 34, goal: true },
-        { kind: 'solved', score: 36, goal: true },
-      ],
+      tries: [{ kind: 'solved', score: 30, goal: false }, { kind: 'solved', score: 34, goal: true }, { kind: 'solved', score: 36, goal: true }],
+      savedTries: [S30, S34, S36],
       values: QUICKSORT_HIGH_ARR,
     });
     assert.equal(syncedOver.status, 'over');
     assert.deepEqual(syncedOver.values, QUICKSORT_HIGH_ARR);
 
-    // BroadcastChannel follow -> running -> scored.
-    const followed = run(ready, [
-      { type: 'followed', values: QUICKSORT_GOAL_ARR, score: 34, goal: true },
-      { type: 'scored' },
+    // BroadcastChannel follow is NOT localRun and does NOT expect localStorage writes.
+    const fresh = run(AWAY_PERSIST, [
+      { type: 'arrived', arrival: '11:1' },
+      { type: 'shownCrumb', restoredTries: [], restoredSaved: [], streakDays: 0, values: QUICKSORT_START },
     ]);
-    assert.equal(followed.status, 'ready');
-    assert.equal(followed.tries.length, 1);
-    assert.equal(followed.tries[0].score, 34);
-    assert.deepEqual(followed.values, QUICKSORT_GOAL_ARR);
+    const following = persistWatchTransition(deepFreeze(fresh), { type: 'followed', values: QUICKSORT_GOAL_ARR, score: 34, goal: true });
+    assert.equal(following.status, 'running');
+    assert.equal(following.localRun, false);
+    assert.deepEqual(persistWatchSaved(following), []);
+    const sentResult = persistWatchTransition(deepFreeze(following), { type: 'channelResultSent' });
+    assert.equal(sentResult.channelResultSent, true);
+    const done = persistWatchTransition(deepFreeze(sentResult), { type: 'scored' });
+    assert.equal(done.status, 'ready');
+    assert.equal(done.tries.length, 1);
   });
 
   it('tracks QuotaExceededError save-failure alert and 404/503 notice -> Try again recovery', () => {
     const ready = run(AWAY_PERSIST, [
       { type: 'arrived', arrival: '20:1' },
-      { type: 'shownCrumb', restoredTries: [], streakDays: 0, values: QUICKSORT_START },
+      { type: 'shownCrumb', restoredTries: [], restoredSaved: [], streakDays: 0, values: QUICKSORT_START },
     ]);
     const failedSave = run(ready, [
       { type: 'setStorageFailing', failing: true },
@@ -128,7 +134,7 @@ describe('persistWatchTransition: cross-tab sync, quota alert, and 404/503 recov
     ]);
     assert.equal(failedSave.status, 'ready');
     assert.equal(failedSave.saveFailed, true);
-    assert.equal(failedSave.tries.length, 1);
+    assert.deepEqual(persistWatchSaved(failedSave), []);
 
     const notice404 = run(AWAY_PERSIST, [
       { type: 'arrived', arrival: '30:1' },
@@ -141,6 +147,7 @@ describe('persistWatchTransition: cross-tab sync, quota alert, and 404/503 recov
     const recovered = persistWatchTransition(deepFreeze(retrying), {
       type: 'shownCrumb',
       restoredTries: [],
+      restoredSaved: [],
       streakDays: 0,
       values: QUICKSORT_START,
     });

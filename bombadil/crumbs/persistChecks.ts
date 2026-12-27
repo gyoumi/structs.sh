@@ -125,19 +125,49 @@ export function corruptStorageValue(cycle: number): string {
   });
 }
 
-/** Counts valid saved tries for `date` in raw `crumbs.history` JSON, or 0 when absent/invalid. */
-export function readSavedTriesCount(rawJson: string | null, date: string): number {
-  if (rawJson === null) return 0;
-  try {
-    const parsed = JSON.parse(rawJson) as { version?: unknown; results?: Record<string, { tries?: unknown }> };
-    if (!parsed || typeof parsed !== 'object' || parsed.version !== 1 || !parsed.results || typeof parsed.results !== 'object') {
-      return 0;
+/** Compares `localStorage['crumbs.history']` for `date` against exact expected tries (arrangement, score, summary); null when matching. */
+export function savedHistoryDifference(
+  rawJson: string | null,
+  date: string,
+  expectedTries: readonly SavedPersistTry[],
+): string | null {
+  if (expectedTries.length === 0) {
+    if (rawJson === null) return null;
+    try {
+      const parsed = JSON.parse(rawJson) as { version?: unknown; results?: Record<string, { tries?: unknown }> };
+      const entry = parsed?.version === 1 && parsed.results && typeof parsed.results === 'object' ? parsed.results[date] : undefined;
+      if (entry === undefined) return null;
+      return !Array.isArray(entry.tries) || entry.tries.length === 0
+        ? null
+        : `expected no saved tries for ${date}, found ${JSON.stringify(entry.tries)}`;
+    } catch {
+      return null;
     }
-    const entry = parsed.results[date];
-    return entry && Array.isArray(entry.tries) ? entry.tries.length : 0;
-  } catch {
-    return 0;
   }
+  if (rawJson === null) return `expected ${expectedTries.length} saved tries for ${date}, found null`;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    return `crumbs.history is invalid JSON while expecting ${expectedTries.length} saved tries`;
+  }
+  const obj = parsed as { version?: unknown; results?: Record<string, Record<string, unknown>> };
+  if (!obj || typeof obj !== 'object' || obj.version !== 1 || !obj.results || typeof obj.results !== 'object') {
+    return `crumbs.history has unexpected shape`;
+  }
+  const entry = obj.results[date];
+  if (!entry || typeof entry !== 'object') return `crumbs.history missing entry for ${date}`;
+  const wantTries = expectedTries.map((t) => ({
+    input: { kind: 'arrangement', arrangement: [...t.arrangement] },
+    score: t.score,
+  }));
+  const best = Math.max(...expectedTries.map((t) => t.score));
+  return firstDifference([
+    ['saved tries', entry.tries, wantTries],
+    ['saved completed', entry.completed, expectedTries.length >= MAX_TRIES],
+    ['saved bestScore', entry.bestScore, best],
+    ['saved goalReached', entry.goalReached, best >= QUICKSORT_GOAL],
+  ]);
 }
 
 function highestSolved(tries: readonly Tried[]): Extract<Tried, { kind: 'solved' }> | null {

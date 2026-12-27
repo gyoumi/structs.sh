@@ -3,7 +3,7 @@
 import type { ClickTarget } from '../visualiser/clickTarget.ts';
 import { HISTORY_KEY } from './crumbsCustom.ts';
 import { CRUMBS_PATH, LABELS, textOf } from './crumbsPage.ts';
-import { QUICKSORT_DATE, readSavedTriesCount, type SeenPersistPage, type SeenPersistSlot } from './persistChecks.ts';
+import { type SeenPersistPage, type SeenPersistSlot } from './persistChecks.ts';
 import { readToolbar } from './playPage.ts';
 import type { SeenPlayback } from './playbackWatch.ts';
 import { reachTarget, runnerBox } from './reachPage.ts';
@@ -33,7 +33,7 @@ export type ReadPersistSnapshot = {
   runner: { top: number; bottom: number } | null;
   spots: PersistSpots;
   boxes: PersistBoxes;
-  savedTriesCount: number;
+  rawHistory: string | null;
 };
 
 function labelledScore(doc: Document, win: Window): string | null {
@@ -87,7 +87,7 @@ export function readPersistPage(doc: Document, win: Window): ReadPersistSnapshot
     runner: null,
     spots: { slots: [], run: null, skip: null, tryAgain: null },
     boxes: { slots: [], run: null, skip: null, tryAgain: null },
-    savedTriesCount: readSavedTriesCount(win.localStorage.getItem(HISTORY_KEY), QUICKSORT_DATE),
+    rawHistory: win.localStorage.getItem(HISTORY_KEY),
   };
   if (win.location.pathname !== CRUMBS_PATH) return empty;
 
@@ -151,6 +151,6 @@ export function readPersistPage(doc: Document, win: Window): ReadPersistSnapshot
       skip: skipBtn ? boxOf(skipBtn) : null,
       tryAgain: null,
     },
-    savedTriesCount: empty.savedTriesCount,
+    rawHistory: empty.rawHistory,
   };
 }

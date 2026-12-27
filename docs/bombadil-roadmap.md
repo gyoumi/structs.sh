@@ -1711,26 +1711,30 @@ cookies and `Server-Timing` included.
       (`crumbs-index-drift` on desktop and `crumbs-index-drift-phone` at
       `390x844`), for 90s each.
   - **3c.2. `localStorage` persistence, cross-tab sync, and storage failures.**
-    - Pure persistence checks, scenario plans, and discriminated-union reducer
-      (`persistChecks.ts` + `.test.mjs`, `persistPlan.ts` + `.test.mjs`,
-      `persistWatch.ts` + `.test.mjs`, `persistCustom.ts`, `persistPage.ts`,
-      `persistExtractor.ts`, `persistActions.ts`, `persistProperties.ts`,
-      `crumbs-persistence.ts`) driven against an independent `sessionStorage`
-      ledger across five curated scenarios:
+    - Pure persistence checks, scenario plans, driver, and discriminated-union
+      reducer (`persistChecks.ts` + `.test.mjs`, `persistPlan.ts` + `.test.mjs`,
+      `persistWatch.ts` + `.test.mjs`, `persistDriver.ts` + `.test.mjs`,
+      `persistCustom.ts`, `persistPage.ts`, `persistExtractor.ts`,
+      `persistActions.ts`, `persistProperties.ts`, `crumbs-persistence.ts`)
+      driven against an independent `sessionStorage` ledger across five
+      curated scenarios:
       1. **Mid-game & mid-run reloads (`mid-reload`):** seeds yesterday
          (`2026-10-02`) for a 1-day streak, completes try 1 and reloads
          mid-game, swaps to the goal arrangement (`34 ⭐`), clicks `Run`,
-         verifies `heldTrySaved` persists try 2 into `localStorage` while the
-         run is active, reloads **mid-run** to verify no extra try is granted,
-         and completes try 3 to confirm streak progression (`1 day 🔥` →
-         `2 days 🔥`).
-      2. **Cross-tab `StorageEvent` sync (`storage-sync`):** dispatches real
-         `StorageEvent` updates mid-game (`Updated from another tab.`) and at
-         game over (freezing slots and restoring the final arrangement).
+         verifies `storageMatches` persists exact arrangements/scores/summary
+         into `localStorage` while the run is active, reloads **mid-run** to
+         verify no extra try is granted, and completes try 3 to confirm streak
+         progression (`1 day 🔥` → `2 days 🔥`).
+      2. **Cross-tab `StorageEvent` sync (`storage-sync`):** swaps locally
+         first, dispatches a mid-game `StorageEvent` verifying `Updated from
+         another tab.` preserves the in-progress local edit, then dispatches a
+         completed 3-try `StorageEvent` verifying frozen slots and restored
+         final arrangement.
       3. **Cross-tab `BroadcastChannel` live sync (`channel-sync`):** posts
          real `BroadcastChannel('crumbs')` `run`, `playback: finish`, and
-         `result` messages, verifying the tab follows the other tab's run and
-         shows its scored try without double-saving.
+         `result` messages without writing `localStorage`, verifying direct
+         result delivery within 1.5s (`broadcastResultDelivered`, below the 3s
+         storage fallback) and zero client writes (`noFollowerSave`).
       4. **Corrupted & full `localStorage` (`storage-failures`):** alternates
          unparseable JSON and malformed-schema JSON on reload (zero uncaught
          errors), then injects `QuotaExceededError` on `crumbs.history` writes
@@ -1739,10 +1743,11 @@ cookies and `Server-Timing` included.
       5. **`/api/crumbs` `404`/`503` recovery (`api-recovery`):** verifies the
          `unavailable` and `unreachable` notices and recovers to a playable
          crumb via clicking `Try again` with zero uncaught errors.
-    - Properties: `crumbShown`, `stateMatches`, `heldTrySaved`,
-      `triesNeverPast3`, `runMovesOn`, `runCompletes`, `skipCompletes`,
-      `controlsReachable`, `staysOnPage`, `gameGoesOn`, `pageScrolls`,
-      `runShown`, plus all six shared defaults.
+    - Properties: `crumbShown`, `stateMatches`, `storageMatches`,
+      `broadcastResultDelivered`, `noFollowerSave`, `triesNeverPast3`,
+      `runMovesOn`, `runCompletes`, `skipCompletes`, `controlsReachable`,
+      `staysOnPage`, `gameGoesOn`, `pageScrolls`, `runShown`, plus all six
+      shared defaults.
     - Run as the twenty-third and twenty-fourth `bombadil-crumbs` matrix
       entries (`crumbs-persistence` on desktop and `crumbs-persistence-phone`
       at `390x844`), for 120s each.
