@@ -21,6 +21,7 @@ export type ResizeEvent =
       type: 'seen';
       viewport: Viewport;
       inGame: boolean;
+      observed: boolean;
       count: number;
       cameras: readonly CameraWatch[];
       blank: readonly boolean[];
@@ -119,7 +120,7 @@ export function resizeTransition(state: ResizeWatch, event: ResizeEvent): Resize
     }
     case 'seen': {
       if (state.status !== 'resizing') return { state, words: [] };
-      if (!event.inGame || event.count < state.expectedCount || event.count === 0) return { state, words: [] };
+      if (!event.inGame || !event.observed || event.count < state.expectedCount || event.count === 0) return { state, words: [] };
       if (phoneSizeOf(event.viewport) !== state.size) return { state, words: [] };
       if (!event.cameraOk || !event.fitOk || !event.glideOk) return { state, words: [] };
       const fittedFollowing = event.cameras.some((c, i) => c.status === 'following' && !event.blank[i]);
@@ -134,6 +135,16 @@ export function resizeTransition(state: ResizeWatch, event: ResizeEvent): Resize
     default:
       return event satisfies never;
   }
+}
+
+/** Updates per-camera `met` flags only on genuinely observed frames so missing-game frames never trigger false `cameraHolds` failures. */
+export function cameraMetStep(
+  met: readonly boolean[],
+  differences: readonly (string | null)[],
+  observed: boolean,
+): { held: number; met: boolean[] } {
+  const held = differences.findIndex((difference, i) => difference !== null && met[i]);
+  return { held, met: met.map((was, i) => was || (observed && differences[i] === null)) };
 }
 
 export type WheelScrollWatch =

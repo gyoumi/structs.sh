@@ -13,6 +13,7 @@ const {
   NO_RESIZE,
   NO_WHEEL_SCROLL,
   PHONE_SIZES,
+  cameraMetStep,
   deadWheelDelta,
   drawingScrollDocY,
   nextPhoneSize,
@@ -109,7 +110,7 @@ describe('resizeTransition', () => {
   const MOVED = deepFreeze(movedTo(view(40, -10, 1.5)));
   const settled = (over) =>
     deepFreeze({
-      type: 'seen', viewport: PHONE_SIZES.landscape, inGame: true, count: 1,
+      type: 'seen', viewport: PHONE_SIZES.landscape, inGame: true, observed: true, count: 1,
       cameras: [FOLLOWING_W], blank: [false], cameraOk: true, fitOk: true, glideOk: true, ...over,
     });
 
@@ -146,6 +147,22 @@ describe('resizeTransition', () => {
     assert.deepEqual(wrongCam.words, []);
     const matched = resizeTransition(wrongCam.state, settled({ count: 1, cameras: [MOVED], cameraOk: true }));
     assert.deepEqual(matched, { state: NO_RESIZE, words: ['resize:moved'] });
+  });
+
+  it('requires an actual observation before crediting resize or marking cameras met', () => {
+    const s0 = resizeTransition(NO_RESIZE, deepFreeze({ type: 'started', size: 'landscape', cameras: [MOVED] }));
+    const unseen = resizeTransition(s0.state, settled({ observed: false, cameras: [MOVED] }));
+    assert.equal(unseen.state.status, 'resizing', 'unobserved frame must not settle or credit resize:moved');
+    assert.deepEqual(unseen.words, []);
+
+    const m0 = cameraMetStep(deepFreeze([false]), deepFreeze([null]), false);
+    assert.deepEqual(m0, { held: -1, met: [false] }, 'unobserved null difference must not mark met');
+    const m1 = cameraMetStep(deepFreeze(m0.met), deepFreeze(['still settling']), true);
+    assert.deepEqual(m1, { held: -1, met: [false] }, 'first mismatched observation after missing game must not fail cameraHolds');
+    const m2 = cameraMetStep(deepFreeze(m1.met), deepFreeze([null]), true);
+    assert.deepEqual(m2, { held: -1, met: [true] });
+    const m3 = cameraMetStep(deepFreeze(m2.met), deepFreeze(['drifted after settling']), true);
+    assert.equal(m3.held, 0, 'mismatch after a real observed match still fails cameraHolds');
   });
 });
 

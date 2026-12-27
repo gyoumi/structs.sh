@@ -16,7 +16,7 @@ import { CRUMBS_PATH } from './crumbsPage.ts';
 import { textSelected } from '../shared/textSelection.ts';
 import { DRAWINGS } from './keyPage.ts';
 import { mouseActionOf } from './mouseEvents.ts';
-import { NO_RESIZE, NO_WHEEL_SCROLL, phoneSizeOf, resizeTransition, wheelScrollTransition, wheelScrollWaiting, type ResizeWatch, type WheelScrollWatch } from './mousePhone.ts';
+import { NO_RESIZE, NO_WHEEL_SCROLL, cameraMetStep, phoneSizeOf, resizeTransition, wheelScrollTransition, wheelScrollWaiting, type ResizeWatch, type WheelScrollWatch } from './mousePhone.ts';
 import { moveWords } from './mouseWords.ts';
 import type { PageScroll } from './reach.ts';
 import { createRunReader, type RunModel } from './runReader.ts';
@@ -208,9 +208,10 @@ function createMouseReader(): (state: State) => MouseModel {
 
     const cameraMove = arrival && `${arrival}:${moves}`;
     const blank = cameras.map((_, i) => watch.status === 'ready' && watch.stages === 'before' && drawingsBefore(watch.board.reply, watch.board.values).at(i)?.labels.length === 0);
+    const observed = inGame && model.seen !== null;
     const differences = cameras.map((camera, i) => {
       const view = viewAt(i);
-      if (!inGame || model.seen === null || (blank[i] && camera.status === 'following' && view === null)) return null;
+      if (!observed || (blank[i] && camera.status === 'following' && view === null)) return null;
       if (toLeave[i] !== null && view !== null) return `The drawing should be placed by the client again, but it still shows ${viewText(view)}, where the mouse left it`;
       return cameraDifference(camera, view);
     });
@@ -223,7 +224,7 @@ function createMouseReader(): (state: State) => MouseModel {
       }
     }
 
-    const heldNow = cameras.map((camera, i) => wasMoved[i] && isMoved(camera) && differences[i] === null);
+    const heldNow = cameras.map((camera, i) => observed && wasMoved[i] && isMoved(camera) && differences[i] === null);
     if (heldNow.some(Boolean) && watch.status === 'running' && caption !== before.caption && caption !== null) did.push('held:step');
     if (heldNow.some(Boolean) && ended) {
       did.push(skippedThisRun ? 'held:skip' : count === 2 ? 'held:natural:two' : 'held:natural:one');
@@ -232,8 +233,9 @@ function createMouseReader(): (state: State) => MouseModel {
 
     if (cameraMove !== metFor || met.length !== effectiveCount) met = cameras.map(() => false);
     metFor = cameraMove;
-    const held = differences.findIndex((difference, i) => difference !== null && met[i]);
-    met = met.map((was, i) => was || differences[i] === null);
+    const metNext = cameraMetStep(met, differences, observed);
+    const held = metNext.held;
+    met = metNext.met;
 
     const glideAt = seen.findIndex((camera, i) => !camera.glided && (cameras.at(i)?.status !== 'following' || atRest));
     const fits = cameras.map((camera, i) => {
@@ -257,7 +259,7 @@ function createMouseReader(): (state: State) => MouseModel {
     const viewport = { width: win.innerWidth, height: win.innerHeight };
     const firstAt = differences.findIndex((d) => d !== null);
     const fitAt = fits.findIndex((d) => d !== null);
-    const rs = resizeTransition(pendingResize, { type: 'seen', viewport, inGame, count, cameras, blank, cameraOk: firstAt < 0, fitOk: fitAt < 0, glideOk: glideAt < 0 });
+    const rs = resizeTransition(pendingResize, { type: 'seen', viewport, inGame, observed, count, cameras, blank, cameraOk: firstAt < 0, fitOk: fitAt < 0, glideOk: glideAt < 0 });
     pendingResize = rs.state;
     did.push(...rs.words);
     const result = {
