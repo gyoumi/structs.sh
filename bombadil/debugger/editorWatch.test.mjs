@@ -28,7 +28,7 @@ const expectSame = (state, event, why) => {
 };
 
 const noFile = () => ({ status: 'noFile' });
-const open = (name = 'counter.c', undoable = 0) => ({ status: 'open', name, undoable });
+const open = (name, history = 'fresh') => ({ status: 'open', name, history });
 const opened = (name) => ({ type: 'fileOpened', name });
 const CLOSED = { type: 'fileClosed' };
 const EDITED = { type: 'edited' };
@@ -43,7 +43,7 @@ describe('NO_FILE', () => {
 
 describe('transition from noFile', () => {
   it('opens a file with nothing to undo', () => {
-    expectNext(noFile(), opened('counter.c'), open('counter.c', 0), 'the file load is not one of our edits');
+    expectNext(noFile(), opened('counter.c'), open('counter.c'), 'the file load is not one of our edits');
   });
   it('ignores close, edits, typing and undo', () => {
     for (const [event, why] of [
@@ -56,44 +56,45 @@ describe('transition from noFile', () => {
 });
 
 describe('transition from open', () => {
-  it('another file resets the budget; the same file changes nothing', () => {
-    expectNext(open('counter.c', 3), opened('hello.c'), open('hello.c', 0), 'undoing in hello.c could reach counter.c (B4)');
-    expectNext(open('counter.c', 0), opened('hello.c'), open('hello.c', 0), 'a switch with nothing to undo');
-    expectSame(open('counter.c', 3), opened('counter.c'), 'reopening the open file keeps its edits');
-    expectSame(open('counter.c', 0), opened('counter.c'), 'reopening the open file');
+  it('selecting a different file starts fresh and clicking the same file preserves its history', () => {
+    for (const history of ['fresh', 'edited']) {
+      const state = open('counter.c', history);
+      expectNext(state, opened('hello.c'), open('hello.c'), 'hello.c has no edits since this switch');
+      expectSame(state, opened('counter.c'), 'the selection did not change');
+    }
   });
   it('closing leaves no file', () => {
-    expectNext(open('counter.c', 2), CLOSED, noFile(), 'closing the file clears the selection and undo history');
-    expectNext(open('counter.c', 0), CLOSED, noFile(), 'closing with nothing to undo');
+    for (const history of ['fresh', 'edited']) {
+      expectNext(open('counter.c', history), CLOSED, noFile(), 'closing clears the selection and history');
+    }
   });
-  it('edited adds one undoable edit', () => {
-    expectNext(open('counter.c', 0), EDITED, open('counter.c', 1), '0 + 1');
-    expectNext(open('counter.c', 4), EDITED, open('counter.c', 5), '4 + 1');
+  it('both a snippet and typing mark the open file as edited', () => {
+    for (const event of [EDITED, TYPED]) {
+      const edited = expectNext(open('counter.c'), event, open('counter.c', 'edited'), 'the file has been edited since opening');
+      expectSame(edited, event, 'further edits keep the same history even if Ace merges them');
+    }
   });
-  it('typed never adds to the budget', () => {
-    expectSame(open('counter.c', 0), TYPED, 'typing may merge with the file load in one undo group');
-    expectSame(open('counter.c', 2), TYPED, 'typing may merge into an earlier undo group');
-  });
-  it('undone takes one away, never below 0', () => {
-    expectNext(open('counter.c', 2), UNDONE, open('counter.c', 1), '2 - 1');
-    expectNext(open('counter.c', 1), UNDONE, open('counter.c', 0), '1 - 1');
-    expectNext(open('counter.c', 0), UNDONE, open('counter.c', 0), 'the budget never goes below 0');
+  it('repeated undo preserves whether there have been edits since opening', () => {
+    for (const history of ['fresh', 'edited']) {
+      const state = expectSame(open('counter.c', history), UNDONE, 'undo does not start a new file session');
+      expectSame(state, UNDONE, 'another undo cannot tell us how Ace grouped edits');
+    }
   });
 });
 
 describe('transition sequences', () => {
-  it('counts our own edits per file and never lets undo run past them', () => {
-    let s = expectNext(NO_FILE, opened('counter.c'), open('counter.c', 0), 'open counter.c');
-    s = expectNext(s, EDITED, open('counter.c', 1), 'first edit');
-    s = expectSame(s, TYPED, 'typing is not counted');
-    s = expectNext(s, EDITED, open('counter.c', 2), 'second edit');
-    s = expectNext(s, UNDONE, open('counter.c', 1), 'undo one');
-    s = expectNext(s, UNDONE, open('counter.c', 0), 'undo the other');
-    s = expectNext(s, UNDONE, open('counter.c', 0), 'an extra undo stays at 0');
-    s = expectNext(s, EDITED, open('counter.c', 1), 'edit again');
-    s = expectNext(s, opened('bst.c'), open('bst.c', 0), 'switching drops counter.c\'s edits');
-    s = expectNext(s, CLOSED, noFile(), 'close bst.c');
+  it('switching back or reopening after close starts fresh even for a previously edited file', () => {
+    let s = expectNext(NO_FILE, opened('counter.c'), open('counter.c'), 'first open');
+    s = expectSame(s, UNDONE, 'undo before editing leaves counter.c fresh');
+    s = expectNext(s, EDITED, open('counter.c', 'edited'), 'first edit');
+    s = expectSame(s, TYPED, 'typing may merge into the preceding edit');
+    s = expectSame(s, UNDONE, 'the file has still been edited since opening');
+    s = expectNext(s, opened('bst.c'), open('bst.c'), 'switch away from counter.c');
+    s = expectSame(s, UNDONE, 'undo after switching leaves bst.c fresh');
+    s = expectNext(s, opened('counter.c'), open('counter.c'), 'switching back starts fresh');
+    s = expectNext(s, TYPED, open('counter.c', 'edited'), 'typing alone counts as editing');
+    s = expectNext(s, CLOSED, noFile(), 'close counter.c');
     s = expectSame(s, EDITED, 'an edit with no file open is ignored');
-    expectNext(s, opened('bst.c'), open('bst.c', 0), 'reopening after a close starts at 0');
+    expectNext(s, opened('counter.c'), open('counter.c'), 'reopening after a close starts fresh');
   });
 });

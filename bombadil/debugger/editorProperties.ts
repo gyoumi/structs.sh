@@ -31,9 +31,8 @@ export const editorTextSaved = always(() =>
 export const filesKept = always(() => {
   const before = storedFilesCell.current;
   const editor = sessionCell.current.editor;
-  const openFile = editor.status === 'open' ? editor.name : null;
   return next(() =>
-    areFilesKept(before, storedFilesCell.current, sessionCell.current.action, openFile),
+    areFilesKept(before, storedFilesCell.current, sessionCell.current.action, editor),
   );
 });
 

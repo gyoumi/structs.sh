@@ -29,11 +29,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** the effect in `Console.tsx` that prints the `gcc` line depends on `currFocusFilePath` as well as `isSessionActive`, and reads the selected file rather than the file the session was started with. The same effect resets the console's input, so selecting a file also loses a half-typed line.
   - **Temporary gate:** `sessionCommandMatchesProgram` (`bombadil/debugger/debuggerProperties.ts`) is skipped once another file is selected after clicking `Compile` (`fileSwitched` in `compileWatch.ts`). Remove this gate when fixing B3. The cleared input needs no gate: `consoleWatch.ts` expects it (`fileOpened`); when fixing B3, make `fileOpened` keep the draft.
 
-- **B4. Undo in the editor brings back the previous file's code and saves it into the open file.**
-  - **Found by:** `2a.2` probes on `/debugger`; `editorShowsOwnCode` fails when the gate is removed.
+- **B4. Undo in the editor brings back the previous file's code and saves it into the open file.** (Fixed in #257.)
+  - **Found by:** `2a.2` probes on `/debugger`. `editorShowsOwnCode` caught the previous file's source.
   - **Repro:** Open file A, then file B, then press `Ctrl/Cmd+Z` in the editor. The editor shows A's code, and A's code is saved over B in `localStorage` (B's code is lost). Pressing undo right after opening the first file empties that file. Ace may also merge a file load with an edit made straight after it, so one undo removes both.
   - **Root cause:** `CodeEditor.tsx` passes the file's text to react-ace as `value`; react-ace loads it with `editor.setValue` (`react-ace/lib/ace.js`, `componentDidUpdate`), which Ace records in the same undo history as typing. Undoing it fires a normal change, which `handleSetCode` saves into the file now open.
-  - **Temporary gate:** `undoEdit` (`bombadil/debugger/editorActions.ts`) only runs while `undoable > 0` (`editorWatch.ts`): undo only the spec's own edits since the file was opened, each started in a new undo group. Remove that gate when fixing B4.
+  - **Fix:** #257 resets Ace's undo history when the open file changes. Bombadil now tries Undo even before the first edit and leaves grouping to Ace. Until an edit or typing, `filesKept` requires Undo to leave every stored file unchanged, including when switching back to a previously edited file.
 
 - **B5. A compile error leaves no inspector tab selected.**
   - **Found by:** `2a.2` probes on `/debugger`; `inspectorTabSelected` and `viewSettingsKept` fail when the gate is removed.
