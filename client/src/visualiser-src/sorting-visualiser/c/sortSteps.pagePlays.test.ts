@@ -1,46 +1,40 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { describeWholeStep, firstDifference } from '@/test/sortStepNotation';
+import { PAGE_SORTS } from '@/test/sortStage';
+import {
+  describeWholeStep,
+  firstDifference,
+  type SettledStep,
+  stopsOf,
+} from '@/test/sortStepNotation';
 import { formatArray, seededCases } from '@/test/sortingParity';
-import { type PageSort, playOnPage } from '@/test/sortingPlay';
+import { playOnPage } from '@/test/sortingPlay';
 import { stubSvgLayout } from '@/test/svgLayout';
-import { openSorting, type SortingOperation } from './sortingProgram';
-import type { SortStep } from './sortStep';
+import { openSorting } from './sortingProgram';
 
-// Plays the page's hand-written mergeSort and quickSort beside sorting.c on
-// arrays the recordings don't hold, and compares every "Next step" stop: the
-// line, each bar (which one it is, its place, row, colours and fading), the
-// pointers, the trace, and the comparisons counted so far.
+// Plays the hand-written page's sorts beside sorting.c on arrays the recordings
+// don't hold, and compares every "Next step" stop: the line, each bar (which
+// one it is, its place, row, colours and fading), the pointers, the trace, and
+// the counts so far.
 
 stubSvgLayout();
 
-const SORTS: { sort: PageSort; fn: SortingOperation; compares: (step: SortStep) => boolean }[] = [
-  { sort: 'merge', fn: 'run_merge_sort', compares: ({ line }) => line === 13 || line === 15 },
-  { sort: 'quick', fn: 'run_quicksort', compares: ({ trace }) => trace?.comparison !== undefined },
-];
-
-const describeStop = (step: SortStep, comparisons: number) =>
-  `${describeWholeStep(step)} | comparisons so far: ${comparisons}`;
+const describeStop = (step: SettledStep, counts: Record<string, number>) =>
+  `${describeWholeStep(step)} | counts so far: ${JSON.stringify(counts)}`;
 
 /** The first stop where sorting.c shows something else than the page, or '' when there's none. */
-const differenceOn = ({ sort, fn, compares }: (typeof SORTS)[number], data: number[]) => {
-  const page = playOnPage(sort, data).map(({ step, comparisons }) =>
-    describeStop(step, comparisons)
+const differenceOn = ({ sort, fn }: (typeof PAGE_SORTS)[number], data: number[]) => {
+  const page = playOnPage(sort, data).map(({ step, counts }) => describeStop(step, counts));
+  const compiled = stopsOf(openSorting().run(fn, data)).map((step) =>
+    describeStop(step, step.counts)
   );
-  let comparisons = 0;
-  const compiled = openSorting()
-    .run(fn, data)
-    .map((step) => {
-      comparisons += compares(step) ? 1 : 0;
-      return describeStop(step, comparisons);
-    });
   const difference = firstDifference(page, compiled);
   return difference === '' ? '' : `${fn} on ${formatArray(data)}: ${difference}`;
 };
 
 const SHOWN_DIFFERENCES = 3;
 
-const checkAll = (what: string, sort: (typeof SORTS)[number], arrays: number[][]) => {
+const checkAll = (what: string, sort: (typeof PAGE_SORTS)[number], arrays: number[][]) => {
   const differences = arrays
     .map((data) => differenceOn(sort, data))
     .filter((found) => found !== '');
@@ -63,28 +57,27 @@ const everyOrder = (values: number[]): number[][] =>
         everyOrder(values.filter((value) => value !== first)).map((rest) => [first, ...rest])
       );
 
-describe.each(SORTS)("$fn beside the page's $sort sort", (sort) => {
+describe.each(PAGE_SORTS)("$fn beside the page's $sort sort", (sort) => {
   it('reads a play off the page', () => {
     const stops = playOnPage(sort.sort, [20, 10]);
     expect(
-      { stops: stops.length, comparisons: stops.at(-1)?.comparisons },
-      `the page's ${sort.sort} sort on [20, 10]: stops as recorded in ${sort.sort}-two-out-of-order.json, and comparisons`
-    ).toEqual(sort.sort === 'merge' ? { stops: 5, comparisons: 1 } : { stops: 15, comparisons: 3 });
+      { stops: stops.length, counts: stops.at(-1)?.counts },
+      `the page's ${sort.sort} sort on [20, 10]: stops as recorded in ${sort.sort}-two-out-of-order.json, and counts worked by hand`
+    ).toEqual(
+      {
+        bubble: { stops: 5, counts: { passes: 1, swaps: 1 } },
+        insertion: { stops: 7, counts: { comparisons: 1 } },
+        selection: { stops: 7, counts: {} },
+        merge: { stops: 5, counts: { comparisons: 1 } },
+        quick: { stops: 15, counts: { comparisons: 3 } },
+      }[sort.sort]
+    );
   });
 
-  it.each([0, 1, 2, 3, 4, 5])(
-    'shows the same on every array of %i values from -1, 0, 2',
-    (length) => {
-      const arrays = everyArray([-1, 0, 2], length);
-      checkAll(`every array of ${length} values from -1, 0, 2`, sort, arrays);
-      expect(arrays.length, `arrays of ${length} values from 3`).toBe(3 ** length);
-    }
-  );
-
-  it('shows the same on every order of 5 different values', () => {
-    const arrays = everyOrder([10, 20, 30, 40, 50]);
-    checkAll('every order of 10, 20, 30, 40, 50', sort, arrays);
-    expect(arrays.length, 'orders of 5 values').toBe(120);
+  it.each([0, 1, 2, 3, 4])('shows the same on every array of %i values from -1, 0, 2', (length) => {
+    const arrays = everyArray([-1, 0, 2], length);
+    checkAll(`every array of ${length} values from -1, 0, 2`, sort, arrays);
+    expect(arrays.length, `arrays of ${length} values from 3`).toBe(3 ** length);
   });
 
   // 2 to 14 values; moved so that some are negative.
@@ -100,3 +93,21 @@ describe.each(SORTS)("$fn beside the page's $sort sort", (sort) => {
     }
   );
 });
+
+// The two that recurse have more cases to get wrong than the other three.
+describe.each(PAGE_SORTS.filter(({ sort }) => sort === 'merge' || sort === 'quick'))(
+  "$fn beside the page's $sort sort, on 5 values",
+  (sort) => {
+    it('shows the same on every array of 5 values from -1, 0, 2', () => {
+      const arrays = everyArray([-1, 0, 2], 5);
+      checkAll('every array of 5 values from -1, 0, 2', sort, arrays);
+      expect(arrays.length, 'arrays of 5 values from 3').toBe(243);
+    });
+
+    it('shows the same on every order of 5 different values', () => {
+      const arrays = everyOrder([10, 20, 30, 40, 50]);
+      checkAll('every order of 10, 20, 30, 40, 50', sort, arrays);
+      expect(arrays.length, 'orders of 5 values').toBe(120);
+    });
+  }
+);

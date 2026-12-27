@@ -1,21 +1,22 @@
 import type { BarTone } from '@/Services/compiler/arraySteps';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import type { StepTrace } from '@/visualiser-src/common/AnimationProducer';
-import { withCanvasTarget } from '@/visualiser-src/common/canvasTarget';
-import type { SortPointer, SortStep } from '@/visualiser-src/sorting-visualiser/c/sortStep';
-import GraphicalSortList from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSorts';
+import type { SortPointer } from '@/visualiser-src/sorting-visualiser/c/sortStep';
 import type GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
 import { boxWidth, textCy } from '@/visualiser-src/sorting-visualiser/util/constants';
 import { getBarHeight, getCx, getX } from '@/visualiser-src/sorting-visualiser/util/helpers';
-import { freshStages, pausedController, settleLoad, STAGE } from './stages';
+import HandWrittenSortList from './handWrittenSorts/HandWrittenSortList';
+import { loadedList, type PageSort, startSort } from './sortStage';
+import type { SettledStep } from './sortStepNotation';
+import { freshStages, STAGE } from './stages';
 
-// Plays the page's hand-written mergeSort and quickSort on a jsdom stage and
-// reads each "Next step" stop as the SortStep the page is showing. A bar's id
-// is the place its element started in, so equal values are told apart. Needs
-// stubSvgLayout() from ./svgLayout.
+// Plays the hand-written page's sorts on a jsdom stage and reads each "Next
+// step" stop as the SortStep the page is showing. A bar's id is the place its
+// element started in, so equal values are told apart. Needs stubSvgLayout()
+// from ./svgLayout.
 
-/** A stop of the page: its step, and the comparisons its counter shows by then. */
-export type PageStop = { step: SortStep; comparisons: number };
+/** A stop of the page: its step, and what the sort has counted by then. */
+export type PageStop = { step: SettledStep; counts: Record<string, number> };
 
 const TOP_BASE = textCy - 10;
 const MERGE_ROW_GAP = 42;
@@ -94,21 +95,16 @@ const readPointers = (): SortPointer[] =>
     ];
   });
 
-export type PageSort = 'merge' | 'quick';
+/** `comparisons` is a producer's `counter`; bubble sort's two counts are its named ones. */
+const COUNTS_COMPARISONS: PageSort[] = ['insertion', 'merge', 'quick'];
 
 export const playOnPage = (sort: PageSort, data: number[]): PageStop[] => {
   freshStages();
-  const { elements, producer } = withCanvasTarget(STAGE, () => {
-    const list = new GraphicalSortList();
-    list.load(data);
-    // Before the sort's own animations, which would finish too.
-    settleLoad(STAGE);
-    // The sort reorders the list's own array.
-    const loaded = [...list.elementList];
-    return { elements: loaded, producer: sort === 'merge' ? list.merge() : list.quick() };
-  });
-  const controller = pausedController(producer);
-  // As mergeSort works it out. Quick sort has no second row.
+  const list = loadedList(HandWrittenSortList, data);
+  // The sort reorders the list's own array.
+  const elements = [...list.elementList];
+  const { controller } = startSort(list, sort);
+  // As mergeSort works it out. No other sort has a second row.
   const belowBase =
     sort === 'merge'
       ? TOP_BASE + Math.ceil(Math.max(0, ...data.map(getBarHeight)) + MERGE_ROW_GAP)
@@ -121,7 +117,9 @@ export const playOnPage = (sort: PageSort, data: number[]): PageStop[] => {
     const trace: StepTrace | null = controller.traceAt(time);
     return {
       step: { line: controller.currentLine!, bars, pointers: readPointers(), trace },
-      comparisons: controller.counterAt(time),
+      counts: COUNTS_COMPARISONS.includes(sort)
+        ? { comparisons: controller.counterAt(time) }
+        : controller.countersAt(time),
     };
   });
 };

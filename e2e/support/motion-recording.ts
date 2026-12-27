@@ -38,7 +38,8 @@ const placesFor = (steps: number): number[] => {
 
 /**
  * Moves the progress slider to each of `places` and reads the page there, once it has held still for a frame. With no
- * places it reads the page as it is, once. The page needs `window.motionRead` (see `playMotion`).
+ * places it only waits for the page to hold still, as bars added to an array fade in without a run. The page needs
+ * `window.motionRead` (see `playMotion`).
  */
 const readPlaces = async (page: Page, places: number[], context: string): Promise<MotionSample[]> => {
   const result = await page.evaluate(async (at) => {
@@ -60,23 +61,30 @@ const readPlaces = async (page: Page, places: number[], context: string): Promis
       slider.dispatchEvent(new Event('input', { bubbles: true }));
       slider.dispatchEvent(new Event('change', { bubbles: true }));
     };
-    if (!at.length) return { samples: [{ at: 0, ...now() }] };
+    /** What the page shows once it has held still for a frame, with the slider at `value` if one is given. */
+    const settled = async (value?: number) => {
+      const started = performance.now();
+      for (let seen = ''; performance.now() - started < 5_000; ) {
+        await frame();
+        const shown = now();
+        const text = JSON.stringify(shown);
+        if (text === seen && (value === undefined || Math.abs(Number(slider.value) - value) < 0.05)) return shown;
+        seen = text;
+      }
+      return null;
+    };
+    if (!at.length) {
+      const shown = await settled();
+      return shown ? { samples: [{ at: 0, ...shown }] } : { error: 'after an operation that plays nothing, the page was still changing after 5 s' };
+    }
     // Pauses the run. A slider still at 0 would ignore being moved to 0, and the run would play on.
     moveTo(0.1);
     await frame();
     const samples = [];
     for (const value of at) {
       moveTo(value);
-      const started = performance.now();
-      let shown = now();
-      for (let seen = ''; ; ) {
-        await frame();
-        shown = now();
-        const text = JSON.stringify(shown);
-        if (text === seen && Math.abs(Number(slider.value) - value) < 0.05) break;
-        seen = text;
-        if (performance.now() - started > 5_000) return { error: `with the slider moved to ${value}% the page was still changing after 5 s (the slider reads ${slider.value}%)` };
-      }
+      const shown = await settled(value);
+      if (!shown) return { error: `with the slider moved to ${value}% the page was still changing after 5 s (the slider reads ${slider.value}%)` };
       samples.push({ at: value, ...shown });
     }
     return { samples };

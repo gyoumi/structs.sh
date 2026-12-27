@@ -1,10 +1,10 @@
 import { VISUALISER_CASES, type VisualiserOperation, type VisualiserTopic } from './visualiser-cases';
 
 /**
- * The runs of the binary search tree, AVL tree and linked list pages that visualiser-motion.spec.ts reads part of the
- * way through their steps: every one of visualiser-cases.ts' runs of theirs, longer sessions of several operations on
- * one page, in both themes, since an operation starts from whatever the last one left behind, and runs on a phone,
- * where the stage has to zoom to fit what is drawn.
+ * The runs of the binary search tree, AVL tree, linked list and sorting pages that visualiser-motion.spec.ts reads part
+ * of the way through their steps: every one of visualiser-cases.ts' runs of theirs, longer sessions of several
+ * operations on one page, in both themes, since an operation starts from whatever the last one left behind, and runs on
+ * a phone, where the stage has to zoom to fit what is drawn.
  */
 
 export interface MotionCase {
@@ -22,9 +22,12 @@ export interface MotionCase {
 
 const op = (command: string, ...args: number[]): VisualiserOperation => ({ command, args });
 
-const TOPICS: VisualiserTopic[] = ['binary-search-trees', 'avl-trees', 'linked-lists'];
+const TOPICS: VisualiserTopic[] = ['binary-search-trees', 'avl-trees', 'linked-lists', 'sorting-algorithms'];
 
-const SINGLE: MotionCase[] = VISUALISER_CASES.filter(({ topic }) => TOPICS.includes(topic)).map(({ topic, name, data, before, operation }) => ({
+/** They put bars on the page or take them off without a run, so there is no slider to move. */
+const SORTING_WITHOUT_A_RUN = ['append', 'delete'];
+
+const SINGLE: MotionCase[] = VISUALISER_CASES.filter(({ topic, operation }) => TOPICS.includes(topic) && !(topic === 'sorting-algorithms' && SORTING_WITHOUT_A_RUN.includes(operation.command))).map(({ topic, name, data, before, operation }) => ({
   topic,
   name,
   theme: 'light',
@@ -116,15 +119,33 @@ const LIST_SESSIONS: Session[] = [
   },
 ];
 
-/** Runs that make a tree or a list wider or taller than it was, and one on a list too long for a phone. */
-const PHONE_RUNS = ['insert-15-on-full-7', 'insert-85-on-full-7', 'insert-99-on-chain', 'insert-60-on-20-10-40-30-50', 'delete-48-on-wide', 'append-40-on-10-20-30', 'prepend-5-on-10-20-30', 'delete-10-on-long-list'];
+const SORTING_SESSIONS: Session[] = [
+  {
+    topic: 'sorting-algorithms',
+    name: 'every-sort-in-turn',
+    data: [30, 10, 40, 20, 10],
+    operations: [op('quick'), op('merge'), op('bubble'), op('insertion'), op('selection')],
+  },
+  {
+    topic: 'sorting-algorithms',
+    name: 'each-sort-after-another-and-again',
+    data: [20, 30, 10],
+    operations: [op('merge'), op('merge'), op('quick'), op('quick'), op('selection'), op('insertion'), op('bubble')],
+  },
+];
+
+/**
+ * Runs that make a tree or a list wider or taller than it was, some on a list too long for a phone, and sorts that
+ * use the row below or the pointers.
+ */
+const PHONE_RUNS = ['insert-15-on-full-7', 'insert-85-on-full-7', 'insert-99-on-chain', 'insert-60-on-20-10-40-30-50', 'delete-48-on-wide', 'append-40-on-10-20-30', 'prepend-5-on-10-20-30', 'delete-10-on-long-list', 'merge-mixed', 'merge-long', 'quick-mixed'];
 
 const THEMES = ['light', 'dark'] as const;
 
 export const MOTION_CASES: MotionCase[] = [
   ...SINGLE,
   ...SINGLE.filter(({ name }) => PHONE_RUNS.includes(name)).map((c): MotionCase => ({ ...c, name: `phone-${c.name}`, screen: 'phone' })),
-  ...[...TREE_SESSIONS, ...AVL_SESSIONS, ...LIST_SESSIONS].flatMap((session) => THEMES.map((theme) => ({ ...session, name: `session-${session.name}-${theme}`, theme, screen: 'desktop' as const }))),
+  ...[...TREE_SESSIONS, ...AVL_SESSIONS, ...LIST_SESSIONS, ...SORTING_SESSIONS].flatMap((session) => THEMES.map((theme) => ({ ...session, name: `session-${session.name}-${theme}`, theme, screen: 'desktop' as const }))),
 ];
 
 /** How a case reads in failure messages. */

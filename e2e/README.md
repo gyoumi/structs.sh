@@ -54,8 +54,8 @@ engine pass.
 
 Those recordings read each step once it has settled.
 `e2e/fixtures/visualiser-motion/<topic>/<case>.json` records what the binary
-search tree and linked list pages show part of the way through each step: every
-visible shape's place, colours and opacity, with the progress slider moved
+search tree, AVL tree, linked list and sorting pages show part of the way through
+each step: every visible shape's place, colours and opacity, with the progress slider moved
 forwards and back through the run. `visualiser-motion.spec.ts` replays them. The
 cases are in `e2e/support/motion-cases.ts`, and some run several operations one
 after another in both themes. The same command records them again. When a motion

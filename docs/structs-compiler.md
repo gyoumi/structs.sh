@@ -2285,6 +2285,115 @@ changes the array.
 | Q9 | The sort is done | A last step on line 4: everything plain and unfaded, and no pointers |
 | Q10 | The array has fewer than two values | Two steps on line 4, with no pointers, as they've never been shown |
 
+### 24. The sorting page on `sorting.c` (step 8c)
+
+`GraphicalSortList` runs `sorting.c` for its five sorts and plays the steps with
+`SortsStepAnimationProducer`. The page looks and moves as it did, and Structs CRUMBS gets the same
+counts. The only thing a user can see is the code panel, which now shows the C that runs. It differs
+from the old text in the lines listed in sections 22 and 23, so
+`e2e/fixtures/visualiser-code/sorting-algorithms.json` changes in those lines: insertion's 6, 8 and
+the blank line 12, merge's 13, and quick's 17 and 20.
+
+Adding, removing, generating and loading values stay as they are. They have no code and no timeline.
+
+#### What `SortStep` gains
+
+A `SortStep` said what the page shows once a step has settled. Playing it takes three more things:
+
+```ts
+  /** How long the step takes, and how its colours change. */
+  pace: 'beat' | 'easedBeat' | 'pointers' | 'comparison' | 'instant';
+  /** Whether stepping stops after the step. If not, the next one follows on by itself. */
+  pauses: boolean;
+  /** What the sort has counted by the end of the step. */
+  counts: Record<string, number>;
+```
+
+| `pace` | Colours | The step lasts | Steps |
+|---|---|---|---|
+| `beat` | At once | 400 ms, whether or not anything moves | Every step that isn't in a row below |
+| `easedBeat` | Over 10 ms | 400 ms | The first step of bubble sort's line 5 |
+| `pointers` | No change | 300 ms, whether or not a pointer moves | Quick sort's lines 4 (fewer than two values), 5, 6, 12, its pointer moves on 14, 15 and 19, and the pointers going at the end |
+| `comparison` | Over 150 ms | 150 ms | Quick sort's comparisons on 14, 15 and 19 |
+| `instant` | At once | No time | The second step of bubble sort's lines 5 and 6, and its last step, on line 11 |
+
+A step lasts as long as its pace says whatever changes in it, such as a comparison of a bar that
+already has the colour. With no values, selection sort's one step and quick sort's last are
+`instant`. These are today's times. Bars slide in 400 ms, and pointers move, and bars fade, in 300 ms,
+in whichever step they do.
+
+**Steps that don't pause.** `sortSteps` used to leave out what the page plays between two stops. It
+now gives those steps too, with `pauses: false`:
+
+| Sort | Steps |
+|---|---|
+| Bubble | Its last step, on line 11 |
+| Merge | Each bar going back up from the second row, one step each, left to right, on line 24. This replaces the old last step, and the bars are up before the next merge's first step |
+| Quick | At the end, on line 4: the pointers go (`pointers`), then every bar turns `accent` with a plain label and none is faded (`beat`). The last step, everything plain, pauses. With no values there is no last step |
+
+The end of a run is always a stop. So the steps that pause, and the last one whether it does or not,
+are the steps in the recordings of sections 22 and 23.
+
+**Counts.** `counts` has what the hand-written sort counted, by the end of the step, that step included:
+
+| Sort | `counts` |
+|---|---|
+| Bubble | `passes`: passes that have compared something. `swaps` |
+| Insertion | `comparisons`: `val >= a[j-1]` on line 6 |
+| Merge | `comparisons`: line 13 |
+| Quick | `comparisons`: the comparisons of values on 14, 15 and 19 |
+| Selection | Nothing, `{}` |
+
+#### `SortsStepAnimationProducer`
+
+`new SortsStepAnimationProducer(elements)` takes the bars as drawn, in slot order.
+`play(steps)` adds the steps to the timeline, one sequence each:
+
+- A bar whose tone or label changed is recoloured, one whose slot or row changed slides there, and one
+  that started or stopped being faded fades. Nothing else about a bar is animated.
+- The second row is `Math.ceil(tallest bar + 42)` below the first, as today.
+- The pointers are drawn the first time a step has any, hidden and under slot 0, as today. One that
+  changes moves, takes its colour and shows, or hides, in 300 ms.
+- The step's line is marked if it isn't already. A step with nothing else to play marks its line.
+- `comparisons` is the producer's `counter` and the other counts are its `stepCounters`. `trace` is its
+  `stepTrace`.
+
+After `play`, `elements` is in the order of the last step's slots.
+
+It builds on `SortsAnimationProducer`. Fading a bar moves there from the quick sort's producer, and no
+motion or time is new.
+
+#### `GraphicalSortList`
+
+- `bubble`, `insertion`, `merge`, `quick` and `selection` run `bubble_sort`, `insertionSort`,
+  `run_merge_sort`, `run_quicksort` and `selection_sort` on the page's values. The code panel shows
+  `openSorting().code(...)`.
+- `validateOperation` refuses a sort when the browser can't open `sorting.c`, with the message the other
+  pages give, and one that is too long to record, with "This array is too long to sort here. Try a
+  shorter one." It never refuses adding or removing values.
+
+**One difference while the bars fade in.** Pressing Run on bubble sort within 400 ms of the bars
+appearing used to leave the first bar's number faint when going back to the start, as each comparison
+also faded that number in. The number now fades in with its bar. The hand-written page's own fault, so
+it isn't copied.
+
+#### Long arrays
+
+Steps share the bars that didn't change with the step before. Quick sort on 200 sorted values takes
+about 20,000 comparisons, and a copy of every bar for each step took 1.5 GB where sharing takes under
+0.1 GB. The timeline, which this step doesn't change, is what limits the page: neither the
+hand-written page nor this one was ready within 30 s of pressing Run on 100 values in a sort's worst
+order. At 60 sorted values quick sort was ready in 6 s, where it took 19 s.
+
+#### What moves and what's recorded
+
+- The hand-written sorts moved to `client/src/test/handWrittenSorts/`, where only tests use them.
+  `HandWrittenSortList` is the page as it was. Step 8d deletes them.
+- 72 motion recordings of the hand-written page were made before anything changed, in
+  `e2e/fixtures/visualiser-motion/sorting-algorithms/`: every sort in `visualiser-cases.ts`, two
+  sessions of several sorts in both themes, and three runs on a phone. Adding and removing values play
+  no run, so there is no slider to read them with.
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST and linked-list visualisers (and the debugger's tree and list
@@ -2387,5 +2496,5 @@ written down, then drop the ones not worth keeping and delete the hand-written c
 |---|---|---|
 | **8a** | `//@structs array` + iterative sorts (`bubble`, `insertion`, `selection`) | Array annotations & `data`/`size` params in `instrumenter/` and `openSession`, `step.array` with per-element reads, general `arraySteps`, and `sorting.c` + `sortSteps` verified against all 41 Bubble, Insertion and Selection recordings ([details](#22-sortingc-for-bubble-insertion-and-selection-and-structs-array-step-8a)) |
 | **8b** | Recursive sorts (`merge` and `quick`) in `sorting.c` and `sortSteps` | Add `merge_sort` (`below` scratch row) and `quicksort` + `partition` (two-function code panel, `i`/`j` pointers, greyed ranges, comparison card) verified against all 24 Merge and Quick recordings ([details](#23-merge-and-quick-in-sortingc-and-structs-code-step-8b)) |
-| **8c** | The sorting page on `sorting.c` | `SortsStepAnimationProducer` and `GraphicalSortList` on compiled `sorting.c`, sorting motion recordings, side-by-side comparison video, and exact CRUMBS sorting counts |
+| **8c** | The sorting page on `sorting.c` | `SortsStepAnimationProducer` and `GraphicalSortList` on compiled `sorting.c`, sorting motion recordings, side-by-side comparison video, and exact CRUMBS sorting counts ([details](#24-the-sorting-page-on-sortingc-step-8c)) |
 | **8d** | Drop the special cases that aren't kept, and delete hand-written sorting | Only `sorting.c` is left |

@@ -3,7 +3,7 @@ import type { OperationRun } from '../../../Services/debugger/wasm/session';
 import type { VisualOperation } from '../../../Services/debugger/wasm/visualSection';
 import { mergeSteps } from './mergeSteps';
 import { quickSteps } from './quickSteps';
-import { barsOnly, type SortStep } from './sortStep';
+import { addStep, barsOnly, type SortPace, type SortStep } from './sortStep';
 import { elementsRead, initialValues, intVar, sortStops } from './sortStops';
 
 export type SortingOperation =
@@ -28,7 +28,7 @@ type BubblePair =
   | { stage: 'idle' }
   | { stage: 'comparing'; left: number; right: number; isLast: boolean };
 
-const bubbleSteps = (run: OperationRun, operation: VisualOperation): ArrayStep[] => {
+const bubbleSteps = (run: OperationRun, operation: VisualOperation): SortStep[] => {
   const initial = initialValues(run);
   if (initial.length === 0) return [];
 
@@ -36,8 +36,15 @@ const bubbleSteps = (run: OperationRun, operation: VisualOperation): ArrayStep[]
   const ids = values.map((_, slot) => slot);
   const tones: BarTone[] = values.map(() => 'plain');
   const stops = sortStops(run, operation);
-  const out: ArrayStep[] = [];
+  const out: SortStep[] = [];
+  const counts = { passes: 0, swaps: 0 };
   let pair: BubblePair = { stage: 'idle' };
+
+  const emit = (line: number, pace: SortPace = 'beat', pauses = true) =>
+    addStep(
+      out,
+      barsOnly(snapshot(line, values, ids, tones), { pace, pauses, counts: { ...counts } })
+    );
 
   stops.forEach((stop, index) => {
     if (stop.line === 5) {
@@ -45,13 +52,14 @@ const bubbleSteps = (run: OperationRun, operation: VisualOperation): ArrayStep[]
       const i = intVar(stop, 'i');
       const isLast = right === values.length - i - 1;
       const willSwap = stops[index + 1]?.line === 6;
+      if (left === 0) counts.passes += 1;
       tones[left] = 'accent';
       tones[right] = 'accent';
-      out.push(snapshot(5, values, ids, tones));
+      emit(5, 'easedBeat');
       if (!willSwap || isLast) {
         if (!willSwap) tones[left] = 'plain';
         if (isLast) tones[right] = 'plain';
-        out.push(snapshot(5, values, ids, tones));
+        emit(5, 'instant');
       }
       pair = willSwap ? { stage: 'comparing', left, right, isLast } : { stage: 'idle' };
     } else if (stop.line === 6 && pair.stage === 'comparing') {
@@ -59,22 +67,23 @@ const bubbleSteps = (run: OperationRun, operation: VisualOperation): ArrayStep[]
       [values[left], values[right]] = [values[right], values[left]];
       [ids[left], ids[right]] = [ids[right], ids[left]];
       [tones[left], tones[right]] = [tones[right], tones[left]];
-      out.push(snapshot(6, values, ids, tones));
+      counts.swaps += 1;
+      emit(6);
       tones[left] = 'plain';
       if (isLast) tones[right] = 'plain';
-      out.push(snapshot(6, values, ids, tones));
+      emit(6, 'instant');
       pair = { stage: 'idle' };
     }
   });
 
   tones.fill('plain');
-  out.push(snapshot(11, values, ids, tones));
+  emit(11, 'instant', false);
   return out;
 };
 
 type InsertionPass = { stage: 'idle' } | { stage: 'outer'; activeSlot: number };
 
-const insertionSteps = (run: OperationRun, operation: VisualOperation): ArrayStep[] => {
+const insertionSteps = (run: OperationRun, operation: VisualOperation): SortStep[] => {
   const initial = initialValues(run);
   if (initial.length === 0) return [];
 
@@ -82,10 +91,14 @@ const insertionSteps = (run: OperationRun, operation: VisualOperation): ArraySte
   const ids = values.map((_, slot) => slot);
   const tones: BarTone[] = values.map(() => 'plain');
   const stops = sortStops(run, operation);
-  const out: ArrayStep[] = [];
+  const out: SortStep[] = [];
+  let comparisons = 0;
+
+  const emit = (line: number) =>
+    addStep(out, barsOnly(snapshot(line, values, ids, tones), { counts: { comparisons } }));
 
   tones[0] = 'accent';
-  out.push(snapshot(3, values, ids, tones));
+  emit(3);
 
   let pass: InsertionPass = { stage: 'idle' };
 
@@ -93,7 +106,7 @@ const insertionSteps = (run: OperationRun, operation: VisualOperation): ArraySte
     if (pass.stage !== 'outer') return;
     tones[pass.activeSlot] = 'accent';
     pass = { stage: 'idle' };
-    out.push(snapshot(3, values, ids, tones));
+    emit(3);
   };
 
   stops.forEach((stop, index) => {
@@ -101,21 +114,22 @@ const insertionSteps = (run: OperationRun, operation: VisualOperation): ArraySte
       const slot = intVar(stop, 'i');
       pass = { stage: 'outer', activeSlot: slot };
       tones[slot] = 'compare';
-      out.push(snapshot(4, values, ids, tones));
+      emit(4);
     } else if (stop.line === 5 && pass.stage === 'outer') {
       const next = stops[index + 1];
       if (next?.line === 6) {
         const [compared] = elementsRead(next);
         tones[compared] = 'compare';
-        out.push(snapshot(5, values, ids, tones));
+        emit(5);
       }
     } else if (stop.line === 6 && pass.stage === 'outer') {
       const [compared] = elementsRead(stop);
       tones[compared] = 'compare';
-      out.push(snapshot(6, values, ids, tones));
+      comparisons += 1;
+      emit(6);
     } else if (stop.line === 7 && pass.stage === 'outer') {
       tones[pass.activeSlot - 1] = 'accent';
-      out.push(snapshot(7, values, ids, tones));
+      emit(7);
     } else if (stop.line === 8 && pass.stage === 'outer') {
       const { activeSlot } = pass;
       const prev = activeSlot - 1;
@@ -124,7 +138,7 @@ const insertionSteps = (run: OperationRun, operation: VisualOperation): ArraySte
       tones[prev] = 'compare';
       tones[activeSlot] = 'accent';
       pass = { stage: 'outer', activeSlot: prev };
-      out.push(snapshot(8, values, ids, tones));
+      emit(8);
     } else if (stop.line === 3) {
       finishPass();
     }
@@ -133,7 +147,7 @@ const insertionSteps = (run: OperationRun, operation: VisualOperation): ArraySte
   finishPass();
 
   tones.fill('plain');
-  out.push(snapshot(11, values, ids, tones));
+  emit(11);
   return out;
 };
 
@@ -142,15 +156,17 @@ type SelectionRound =
   | { stage: 'scanning'; roundI: number; minIndex: number; bufferedCompare: number | null }
   | { stage: 'awaitingFinish'; roundI: number; minIndex: number; swapped: boolean };
 
-const selectionSteps = (run: OperationRun, operation: VisualOperation): ArrayStep[] => {
+const selectionSteps = (run: OperationRun, operation: VisualOperation): SortStep[] => {
   const initial = initialValues(run);
-  if (initial.length === 0) return [{ line: 10, bars: [] }];
+  if (initial.length === 0) return [barsOnly({ line: 10, bars: [] }, { pace: 'instant' })];
 
   const values = [...initial];
   const ids = values.map((_, slot) => slot);
   const tones: BarTone[] = values.map(() => 'plain');
   const stops = sortStops(run, operation);
-  const out: ArrayStep[] = [];
+  const out: SortStep[] = [];
+
+  const emit = (line: number) => addStep(out, barsOnly(snapshot(line, values, ids, tones)));
 
   let round: SelectionRound = { stage: 'idle' };
 
@@ -159,7 +175,7 @@ const selectionSteps = (run: OperationRun, operation: VisualOperation): ArraySte
     tones[round.roundI] = 'accent';
     if (round.swapped) tones[round.minIndex] = 'plain';
     round = { stage: 'idle' };
-    out.push(snapshot(2, values, ids, tones));
+    emit(2);
   };
 
   stops.forEach((stop, index) => {
@@ -167,12 +183,12 @@ const selectionSteps = (run: OperationRun, operation: VisualOperation): ArraySte
       const i = intVar(stop, 'i');
       round = { stage: 'scanning', roundI: i, minIndex: i, bufferedCompare: null };
       tones[i] = 'pointer';
-      out.push(snapshot(3, values, ids, tones));
+      emit(3);
     } else if (stop.line === 5 && round.stage === 'scanning') {
       if (round.bufferedCompare !== null) tones[round.bufferedCompare] = 'plain';
       const j = intVar(stop, 'j');
       tones[j] = 'compare';
-      out.push(snapshot(5, values, ids, tones));
+      emit(5);
       round = {
         ...round,
         bufferedCompare: stops[index + 1]?.line === 6 ? null : j,
@@ -182,7 +198,7 @@ const selectionSteps = (run: OperationRun, operation: VisualOperation): ArraySte
       tones[round.minIndex] = 'plain';
       tones[j] = 'pointer';
       round = { ...round, minIndex: j, bufferedCompare: null };
-      out.push(snapshot(6, values, ids, tones));
+      emit(6);
     } else if (stop.line === 8 && round.stage === 'scanning') {
       if (round.bufferedCompare !== null) tones[round.bufferedCompare] = 'plain';
       const { roundI, minIndex } = round;
@@ -194,7 +210,7 @@ const selectionSteps = (run: OperationRun, operation: VisualOperation): ArraySte
         [ids[roundI], ids[minIndex]] = [ids[minIndex], ids[roundI]];
       }
       round = { stage: 'awaitingFinish', roundI, minIndex, swapped };
-      out.push(snapshot(8, values, ids, tones));
+      emit(8);
     } else if (stop.line === 2) {
       finishRound();
     }
@@ -203,9 +219,9 @@ const selectionSteps = (run: OperationRun, operation: VisualOperation): ArraySte
   finishRound();
 
   tones.fill('accent');
-  out.push(snapshot(10, values, ids, tones));
+  emit(10);
   tones.fill('plain');
-  out.push(snapshot(10, values, ids, tones));
+  emit(10);
   return out;
 };
 
@@ -218,17 +234,17 @@ export const sortSteps = (run: OperationRun, operation: VisualOperation): SortSt
   const name = operation.function as SortingOperation;
   switch (name) {
     case 'bubble_sort':
-      return bubbleSteps(run, operation).map(barsOnly);
+      return bubbleSteps(run, operation);
     case 'insertionSort':
-      return insertionSteps(run, operation).map(barsOnly);
+      return insertionSteps(run, operation);
     case 'selection_sort':
-      return selectionSteps(run, operation).map(barsOnly);
+      return selectionSteps(run, operation);
     case 'run_merge_sort':
       return mergeSteps(run, operation);
     case 'run_quicksort':
       return quickSteps(run, operation);
     case 'append':
-      return arraySteps(run, operation).map(barsOnly);
+      return arraySteps(run, operation).map((step) => barsOnly(step));
     default:
       throw new Error(`sorting.c has no steps for ${name satisfies never}.`);
   }

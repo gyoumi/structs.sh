@@ -67,54 +67,18 @@ describe('sorting.c metadata and displayed code', () => {
     });
   });
 
-  it('matches the page code for bubble_sort and selection_sort line for line', () => {
-    const program = openSorting();
+  it.each<{ fn: SortingOperation; pageKey: string; shows: string }>([
+    { fn: 'bubble_sort', pageKey: 'bubble', shows: 'bubble_sort' },
+    { fn: 'insertionSort', pageKey: 'insertion', shows: 'insertionSort' },
+    { fn: 'selection_sort', pageKey: 'selection', shows: 'selection_sort' },
+    { fn: 'run_merge_sort', pageKey: 'merge', shows: 'merge_sort' },
+    { fn: 'run_quicksort', pageKey: 'quick', shows: 'quicksort, then partition' },
+  ])('shows the code the page is recorded with for $fn: $shows', ({ fn, pageKey, shows }) => {
     expect(
-      trimmedLines(program.code('bubble_sort')),
-      'sorting.c bubble_sort code (trimmed) against e2e/fixtures/visualiser-code/sorting-algorithms.json'
-    ).toEqual(PAGE_CODE.bubble.code);
-    expect(
-      trimmedLines(program.code('selection_sort')),
-      'sorting.c selection_sort code (trimmed) against e2e/fixtures/visualiser-code/sorting-algorithms.json'
-    ).toEqual(PAGE_CODE.selection.code);
+      trimmedLines(openSorting().code(fn)),
+      `sorting.c ${fn} should show ${shows}: its code (trimmed) against '${pageKey}' in e2e/fixtures/visualiser-code/sorting-algorithms.json`
+    ).toEqual(PAGE_CODE[pageKey].code);
   });
-
-  it('matches insertionSort lines 1-11 with the two documented valid-C fixes and drops blank line 12', () => {
-    const program = openSorting();
-    const expected = PAGE_CODE.insertion.code
-      .slice(0, 11)
-      .map((line, index) =>
-        index === 5 ? 'if (val >= a[j-1])' : index === 7 ? 'swap(&a[j], &a[j-1]);' : line
-      );
-    expect(
-      trimmedLines(program.code('insertionSort')),
-      'sorting.c insertionSort code (trimmed) against lines 1-11 of sorting-algorithms.json with line 6 & line 8 C fixes'
-    ).toEqual(expected);
-  });
-
-  it.each<{ fn: SortingOperation; pageKey: string; shows: string; fixes: Record<number, string> }>([
-    {
-      fn: 'run_merge_sort',
-      pageKey: 'merge',
-      shows: 'merge_sort',
-      fixes: { 13: 'if (arr[left] <= arr[right])' },
-    },
-    {
-      fn: 'run_quicksort',
-      pageKey: 'quick',
-      shows: 'quicksort, then partition',
-      fixes: { 17: 'swap(&a[i], &a[j]);', 20: 'swap(&a[lo], &a[j]);' },
-    },
-  ])(
-    "shows the page's code for $fn, $shows, except the documented lines",
-    ({ fn, pageKey, shows, fixes }) => {
-      const expected = PAGE_CODE[pageKey].code.map((line, index) => fixes[index + 1] ?? line);
-      expect(
-        trimmedLines(openSorting().code(fn)),
-        `sorting.c ${fn} should show ${shows}: its code (trimmed) against '${pageKey}' in sorting-algorithms.json, with lines ${Object.keys(fixes)} as the spec gives them`
-      ).toEqual(expected);
-    }
-  );
 
   it('gives each shown line of the two recursive sorts its own source line', () => {
     const source = readFileSync(new URL('./sorting.c', import.meta.url), 'utf8').split(/\r?\n/);

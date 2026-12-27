@@ -4,7 +4,7 @@ import { motionOf, motionProblems, recordedMotions } from '../support/motion-fil
 import { playMotion } from '../support/motion-recording';
 
 /**
- * What the binary search tree, AVL tree and linked list pages show part of the way through a step. The other specs and
+ * What the binary search tree, AVL tree, linked list and sorting pages show part of the way through a step. The other specs and
  * visualiser-parity.spec.ts read each step once it has settled, so they can't see a node that moves too late, an
  * edge that slides in where it should fade, or a step that takes longer than it did. Here each case is moved through
  * with the progress slider, forwards and back, about four places to a step, and everything visible is compared with
@@ -12,7 +12,7 @@ import { playMotion } from '../support/motion-recording';
  * share of the whole run, so a run that is slower by the same factor throughout is not noticed.
  */
 
-test.describe('every tree and list case moves as recorded', () => {
+test.describe('every case moves as recorded', () => {
   for (const c of MOTION_CASES) {
     test.describe(`on a ${c.screen} in the ${c.theme} theme`, () => {
       test.use(browserFor(c));
