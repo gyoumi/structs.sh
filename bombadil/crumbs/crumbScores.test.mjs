@@ -12,7 +12,7 @@ import { describe, it } from 'node:test';
 import { ARRAY_NAMES, LOCKED_OF, NOT_ARRAY_NAMES, START_OF, deepFreeze, expectCall, seededRandom, show, shuffledFree } from './crumbsTestKit.mjs';
 import { RULES_OF, scoredByHand } from './crumbsScoreKit.mjs';
 
-const { readoutsAfter, triedOf } = await import('./crumbScores.ts');
+const { avlPreorder, bstPreorder, readoutsAfter, triedOf } = await import('./crumbScores.ts');
 
 /** Each crumb's readout labels after a run, in order, by hand. */
 const LABELS = {
@@ -238,6 +238,24 @@ describe('readoutsAfter and triedOf: any arrangement', () => {
     const before = triedOf('upset', deepFreeze([...START_OF.upset]));
     for (const name of ARRAY_NAMES) triedOf(name, deepFreeze([...START_OF[name]]));
     assert.deepEqual(triedOf('upset', deepFreeze([...START_OF.upset])), before, 'the same arrangement gives the same try');
+  });
+});
+
+describe('bstPreorder and avlPreorder: exact tree shapes for forced-order and upset', () => {
+  it('match the documented fixture trees for forced-order and upset', () => {
+    assert.deepEqual(
+      bstPreorder(deepFreeze([6, 3, 9, 5, 1, 2, 4, 7, 8, 10])),
+      [6, 3, 1, 2, 5, 4, 9, 7, 8, 10],
+    );
+    assert.deepEqual(
+      bstPreorder(deepFreeze([3, 2, 13, 6, 14, 1, 8, 10, 5, 12, 11, 7, 4, 9])),
+      [3, 2, 1, 13, 6, 5, 4, 8, 7, 10, 9, 12, 11, 14],
+    );
+    assert.deepEqual(
+      avlPreorder(deepFreeze([3, 2, 13, 6, 14, 1, 8, 10, 5, 12, 11, 7, 4, 9])),
+      [8, 3, 2, 1, 6, 5, 4, 7, 11, 10, 9, 13, 12, 14],
+    );
+    assert.deepEqual(avlPreorder(deepFreeze([5, 1, 3, 8, 6, 7, 2, 4])), [6, 3, 1, 2, 5, 4, 8, 7]);
   });
 });
 
