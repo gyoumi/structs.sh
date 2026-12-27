@@ -1,6 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { ArrayStep } from '../../../Services/compiler/arraySteps';
+import {
+  barProblems,
+  describeDrawn,
+  firstDifference,
+  formatSortStep,
+} from '@/test/sortStepNotation';
 import {
   openSession,
   type Session,
@@ -9,13 +14,14 @@ import {
 import sorting from './sorting.c?session';
 import { openSorting, type SortingOperation } from './sortingProgram';
 
-// Replays all 41 Bubble, Insertion and Selection recordings in
-// e2e/fixtures/visualiser-steps/sorting-algorithms/ through sorting.c /
-// openSorting() and verifies every step's line and drawing verbatim.
+// Replays all 65 recordings of the page's five sorts in
+// e2e/fixtures/visualiser-steps/sorting-algorithms/ (41 Bubble, Insertion and
+// Selection, 24 Merge and Quick) through sorting.c / openSorting() and
+// verifies every step's line and drawing verbatim.
 
 const RECORDINGS_DIR = 'visualiser-steps/sorting-algorithms';
-const RECORDINGS_COUNT = 41;
-const ITERATIVE_FILE = /^(bubble|insertion|selection)-.*\.json$/;
+const ITERATIVE = { files: /^(bubble|insertion|selection)-.*\.json$/, count: 41 };
+const RECURSIVE = { files: /^(merge|quick)-.*\.json$/, count: 24 };
 
 const fixtureUrl = (path: string) =>
   new URL(`../../../../../e2e/fixtures/${path}`, import.meta.url);
@@ -41,16 +47,21 @@ const SORT_COMMANDS: Record<string, SortingOperation> = {
   bubble: 'bubble_sort',
   insertion: 'insertionSort',
   selection: 'selection_sort',
+  merge: 'run_merge_sort',
+  quick: 'run_quicksort',
 };
 
-const FILES = readdirSync(fixtureUrl(RECORDINGS_DIR))
-  .filter((file) => ITERATIVE_FILE.test(file))
-  .sort();
+const recordingsIn = (files: RegExp): SortingRecording[] =>
+  readdirSync(fixtureUrl(RECORDINGS_DIR))
+    .filter((file) => files.test(file))
+    .sort()
+    .map((file) => ({
+      name: file.replace(/\.json$/, ''),
+      ...JSON.parse(readFileSync(fixtureUrl(`${RECORDINGS_DIR}/${file}`), 'utf8')),
+    }));
 
-const RECORDINGS: SortingRecording[] = FILES.map((file) => ({
-  name: file.replace(/\.json$/, ''),
-  ...JSON.parse(readFileSync(fixtureUrl(`${RECORDINGS_DIR}/${file}`), 'utf8')),
-}));
+const ITERATIVE_RECORDINGS = recordingsIn(ITERATIVE.files);
+const RECURSIVE_RECORDINGS = recordingsIn(RECURSIVE.files);
 
 const parseAppendArgs = (args: (number | string)[]): number[] =>
   args.flatMap((arg) =>
@@ -61,18 +72,6 @@ const parseAppendArgs = (args: (number | string)[]): number[] =>
           .filter(Boolean)
           .map(Number)
   );
-
-/** Formats an ArrayStep into the page notation from e2e/support/sorting-view.ts. */
-const formatStep = (step: ArrayStep) => {
-  const top = [...step.bars]
-    .sort((a, b) => a.slot - b.slot)
-    .map((bar) => (bar.tone === 'plain' ? `${bar.value}` : `${bar.value}[${bar.tone}]`))
-    .join(' ');
-  return { line: step.line, drawing: { top, below: '', pointers: '' } };
-};
-
-const describeSteps = (steps: { line: number | null; drawing: { top: string } }[]) =>
-  steps.map((s, i) => `${i + 1}. line ${s.line}: ${s.drawing.top}`).join('\n');
 
 let session: Session;
 let empty: SessionSnapshot;
@@ -107,49 +106,81 @@ const valuesAfterBefore = (recording: SortingRecording): number[] => {
   return session.array()!;
 };
 
-describe('iterative sorting recordings coverage', () => {
-  it(`loads all ${RECORDINGS_COUNT} bubble, insertion and selection fixtures`, () => {
+/** Runs the recording's sort on sorting.c and compares each step's line and drawing with the page's. */
+const replay = (recording: SortingRecording) => {
+  const fn = SORT_COMMANDS[recording.case.operation.command];
+  const data = valuesAfterBefore(recording);
+  const steps = openSorting().run(fn, data);
+  const expected = recording.played.steps.map(({ line, drawing }) => ({ line, drawing }));
+  const actual = steps.map(formatSortStep);
+  return {
+    what: `${recording.name}: ${fn} on [${data}]`,
+    data,
+    steps,
+    expected,
+    actual,
+    difference: firstDifference(expected.map(describeDrawn), actual.map(describeDrawn)),
+  };
+};
+
+describe('sorting recordings coverage', () => {
+  it.each([
+    { sorts: 'bubble, insertion and selection', ...ITERATIVE, found: ITERATIVE_RECORDINGS },
+    { sorts: 'merge and quick', ...RECURSIVE, found: RECURSIVE_RECORDINGS },
+  ])('loads all $count $sorts fixtures', ({ files, count, found }) => {
     expect(
-      FILES.length,
-      `bubble-*.json, insertion-*.json and selection-*.json files in e2e/fixtures/${RECORDINGS_DIR}`
-    ).toBe(RECORDINGS_COUNT);
-    RECORDINGS.forEach(({ name, case: c }) => {
+      found.length,
+      `files matching ${files} in e2e/fixtures/${RECORDINGS_DIR}: ${found.map((r) => r.name)}`
+    ).toBe(count);
+    found.forEach(({ name, case: { operation } }) => {
       expect(
-        SORT_COMMANDS[c.operation.command],
-        `${name}: operation ${c.operation.command} maps to a sorting.c function`
+        SORT_COMMANDS[operation.command],
+        `${name}: operation ${operation.command} maps to a sorting.c function`
       ).toBeDefined();
     });
   });
 });
 
 describe('sortSteps against all 41 iterative sorting page recordings', () => {
-  it.each(RECORDINGS)('matches the page recording verbatim for $name', (recording) => {
-    const fn = SORT_COMMANDS[recording.case.operation.command];
-    const startValues = valuesAfterBefore(recording);
-    const steps = openSorting().run(fn, startValues);
-    const actual = steps.map(formatStep);
-    const expected = recording.played.steps.map(({ line, drawing }) => ({ line, drawing }));
-    const what = `${recording.name}: ${fn} on [${startValues}]`;
-
+  it.each(ITERATIVE_RECORDINGS)('matches the page recording verbatim for $name', (recording) => {
+    const { what, data, steps, expected, actual, difference } = replay(recording);
     expect(
       actual,
-      [
-        `${what}: formatted steps (line and { top, below, pointers }) against the page recording`,
-        `Expected (${expected.length} steps):\n${describeSteps(expected.slice(0, 30))}`,
-        `Actual (${actual.length} steps):\n${describeSteps(actual.slice(0, 30))}`,
-      ].join('\n')
+      `${what}: line and { top, below, pointers } of every step\n${difference}`
     ).toEqual(expected);
 
-    const expectedIds = Array.from({ length: startValues.length }, (_, i) => i);
-    steps.forEach((step, index) => {
+    steps.forEach(({ line, bars, pointers, trace }, index) => {
+      const at = `${what}, step ${index + 1} (line ${line})`;
+      expect(barProblems(bars, data), `${at}: problems with the bars`).toEqual([]);
       expect(
-        step.bars.map((b) => b.slot),
-        `${what}, step ${index + 1}: slots are 0..n-1`
-      ).toEqual(expectedIds);
+        bars.filter((bar) => bar.row !== 'top' || bar.faded || bar.label !== bar.tone),
+        `${at}: bars that aren't in the top row, or are faded, or whose label isn't in the bar's tone`
+      ).toEqual([]);
+      expect(pointers, `${at}: pointers, which only quick sort has`).toEqual([]);
+      expect(trace, `${at}: trace, which only quick sort has`).toBeNull();
+    });
+  });
+});
+
+describe('sortSteps against all 24 merge and quick sorting page recordings', () => {
+  it.each(RECURSIVE_RECORDINGS)('matches the page recording verbatim for $name', (recording) => {
+    const { what, data, steps, expected, actual, difference } = replay(recording);
+    expect(
+      actual,
+      `${what}: line and { top, below, pointers } of every step\n${difference}`
+    ).toEqual(expected);
+
+    const isQuick = recording.case.operation.command === 'quick';
+    steps.forEach(({ line, bars, pointers, trace }, index) => {
+      const at = `${what}, step ${index + 1} (line ${line})`;
+      expect(barProblems(bars, data), `${at}: problems with the bars`).toEqual([]);
       expect(
-        step.bars.map((b) => b.id).sort((a, b) => a - b),
-        `${what}, step ${index + 1}: ids are a permutation of 0..n-1`
-      ).toEqual(expectedIds);
+        pointers.map((pointer) => pointer.name),
+        `${at}: pointer names, i first, or none`
+      ).toEqual(pointers.length === 0 ? [] : ['i', 'j']);
+      if (!isQuick) {
+        expect(trace, `${at}: trace, which only quick sort has`).toBeNull();
+      }
     });
   });
 });

@@ -1,31 +1,18 @@
 import { type ArrayStep, arraySteps, type BarTone } from '../../../Services/compiler/arraySteps';
-import { codeLines, isOnlyClosingBrace } from '../../../Services/compiler/runCalls';
-import type { Step } from '../../../Services/debugger/wasm/recorder';
 import type { OperationRun } from '../../../Services/debugger/wasm/session';
 import type { VisualOperation } from '../../../Services/debugger/wasm/visualSection';
+import { mergeSteps } from './mergeSteps';
+import { quickSteps } from './quickSteps';
+import { barsOnly, type SortStep } from './sortStep';
+import { elementsRead, initialValues, intVar, sortStops } from './sortStops';
 
-export type SortingOperation = 'append' | 'bubble_sort' | 'insertionSort' | 'selection_sort';
-
-type OwnStop = { line: number; step: Step };
-
-const ownStops = (run: OperationRun, operation: VisualOperation): OwnStop[] => {
-  const lines = codeLines(operation);
-  return run.steps
-    .filter((step) => step.function === operation.function)
-    .flatMap((step): OwnStop[] => {
-      const code = lines.get(step.line);
-      if (code === undefined || isOnlyClosingBrace(code.text)) return [];
-      return [{ line: code.line, step }];
-    });
-};
-
-const initialValues = (run: OperationRun): readonly number[] =>
-  run.steps.find((step) => step.array !== undefined)?.array?.values ?? run.array ?? [];
-
-const intVar = (step: Step, name: string): number => {
-  const value = step.variables[name]?.value;
-  return typeof value === 'number' ? value : -1;
-};
+export type SortingOperation =
+  | 'append'
+  | 'bubble_sort'
+  | 'insertionSort'
+  | 'selection_sort'
+  | 'run_merge_sort'
+  | 'run_quicksort';
 
 const snapshot = (
   line: number,
@@ -48,17 +35,14 @@ const bubbleSteps = (run: OperationRun, operation: VisualOperation): ArrayStep[]
   const values = [...initial];
   const ids = values.map((_, slot) => slot);
   const tones: BarTone[] = values.map(() => 'plain');
-  const stops = ownStops(run, operation);
+  const stops = sortStops(run, operation);
   const out: ArrayStep[] = [];
   let pair: BubblePair = { stage: 'idle' };
 
   stops.forEach((stop, index) => {
     if (stop.line === 5) {
-      const reads = stop.step.array?.reads ?? [];
-      const j = intVar(stop.step, 'j');
-      const left = reads[0] ?? j;
-      const right = reads[1] ?? left + 1;
-      const i = intVar(stop.step, 'i');
+      const [left, right] = elementsRead(stop);
+      const i = intVar(stop, 'i');
       const isLast = right === values.length - i - 1;
       const willSwap = stops[index + 1]?.line === 6;
       tones[left] = 'accent';
@@ -97,7 +81,7 @@ const insertionSteps = (run: OperationRun, operation: VisualOperation): ArraySte
   const values = [...initial];
   const ids = values.map((_, slot) => slot);
   const tones: BarTone[] = values.map(() => 'plain');
-  const stops = ownStops(run, operation);
+  const stops = sortStops(run, operation);
   const out: ArrayStep[] = [];
 
   tones[0] = 'accent';
@@ -114,19 +98,19 @@ const insertionSteps = (run: OperationRun, operation: VisualOperation): ArraySte
 
   stops.forEach((stop, index) => {
     if (stop.line === 4) {
-      const slot = stop.step.array?.reads[0] ?? intVar(stop.step, 'i');
+      const slot = intVar(stop, 'i');
       pass = { stage: 'outer', activeSlot: slot };
       tones[slot] = 'compare';
       out.push(snapshot(4, values, ids, tones));
     } else if (stop.line === 5 && pass.stage === 'outer') {
       const next = stops[index + 1];
       if (next?.line === 6) {
-        const compared = next.step.array?.reads[0] ?? pass.activeSlot - 1;
+        const [compared] = elementsRead(next);
         tones[compared] = 'compare';
         out.push(snapshot(5, values, ids, tones));
       }
     } else if (stop.line === 6 && pass.stage === 'outer') {
-      const compared = stop.step.array?.reads[0] ?? pass.activeSlot - 1;
+      const [compared] = elementsRead(stop);
       tones[compared] = 'compare';
       out.push(snapshot(6, values, ids, tones));
     } else if (stop.line === 7 && pass.stage === 'outer') {
@@ -165,7 +149,7 @@ const selectionSteps = (run: OperationRun, operation: VisualOperation): ArraySte
   const values = [...initial];
   const ids = values.map((_, slot) => slot);
   const tones: BarTone[] = values.map(() => 'plain');
-  const stops = ownStops(run, operation);
+  const stops = sortStops(run, operation);
   const out: ArrayStep[] = [];
 
   let round: SelectionRound = { stage: 'idle' };
@@ -180,13 +164,13 @@ const selectionSteps = (run: OperationRun, operation: VisualOperation): ArraySte
 
   stops.forEach((stop, index) => {
     if (stop.line === 3) {
-      const i = intVar(stop.step, 'i');
+      const i = intVar(stop, 'i');
       round = { stage: 'scanning', roundI: i, minIndex: i, bufferedCompare: null };
       tones[i] = 'pointer';
       out.push(snapshot(3, values, ids, tones));
     } else if (stop.line === 5 && round.stage === 'scanning') {
       if (round.bufferedCompare !== null) tones[round.bufferedCompare] = 'plain';
-      const j = stop.step.array?.reads[0] ?? intVar(stop.step, 'j');
+      const j = intVar(stop, 'j');
       tones[j] = 'compare';
       out.push(snapshot(5, values, ids, tones));
       round = {
@@ -194,7 +178,7 @@ const selectionSteps = (run: OperationRun, operation: VisualOperation): ArraySte
         bufferedCompare: stops[index + 1]?.line === 6 ? null : j,
       };
     } else if (stop.line === 6 && round.stage === 'scanning') {
-      const j = intVar(stop.step, 'j');
+      const j = intVar(stop, 'j');
       tones[round.minIndex] = 'plain';
       tones[j] = 'pointer';
       round = { ...round, minIndex: j, bufferedCompare: null };
@@ -227,18 +211,25 @@ const selectionSteps = (run: OperationRun, operation: VisualOperation): ArraySte
 
 /**
  * Turns a run of `sorting.c` into the steps today's sorting page shows, using
- * the special cases documented in section 22 of docs/structs-compiler.md.
+ * the special cases in sections 22 and 23 of docs/structs-compiler.md.
  */
-export const sortSteps = (run: OperationRun, operation: VisualOperation): ArrayStep[] => {
+export const sortSteps = (run: OperationRun, operation: VisualOperation): SortStep[] => {
   if (!('returned' in run.end)) return [];
-  switch (operation.function) {
+  const name = operation.function as SortingOperation;
+  switch (name) {
     case 'bubble_sort':
-      return bubbleSteps(run, operation);
+      return bubbleSteps(run, operation).map(barsOnly);
     case 'insertionSort':
-      return insertionSteps(run, operation);
+      return insertionSteps(run, operation).map(barsOnly);
     case 'selection_sort':
-      return selectionSteps(run, operation);
+      return selectionSteps(run, operation).map(barsOnly);
+    case 'run_merge_sort':
+      return mergeSteps(run, operation);
+    case 'run_quicksort':
+      return quickSteps(run, operation);
+    case 'append':
+      return arraySteps(run, operation).map(barsOnly);
     default:
-      return arraySteps(run, operation);
+      throw new Error(`sorting.c has no steps for ${name satisfies never}.`);
   }
 };

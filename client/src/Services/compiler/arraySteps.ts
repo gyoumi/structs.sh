@@ -29,13 +29,16 @@ type ArrayStop = {
 
 const readStops = (run: OperationRun, operation: VisualOperation): ArrayStop[] => {
   const lines = codeLines(operation);
-  const own = run.steps.filter((step) => step.function === operation.function);
-  const finalValues = run.array ?? run.steps.at(-1)?.array?.values;
-  return own.flatMap((step, index): ArrayStop[] => {
+  // A closing brace isn't a stop. Left in, it would hide a write between it and the next stop.
+  const own = run.steps.flatMap((step) => {
     const code = lines.get(step.line);
-    if (code === undefined || isOnlyClosingBrace(code.text)) return [];
-    const nextValues = own[index + 1]?.array?.values ?? finalValues ?? step.array?.values ?? [];
-    return [{ ...code, step, afterValues: nextValues }];
+    return code === undefined || isOnlyClosingBrace(code.text) ? [] : [{ ...code, step }];
+  });
+  const finalValues = run.array ?? run.steps.at(-1)?.array?.values;
+  return own.map((stop, index): ArrayStop => {
+    const nextValues =
+      own[index + 1]?.step.array?.values ?? finalValues ?? stop.step.array?.values ?? [];
+    return { ...stop, afterValues: nextValues };
   });
 };
 
