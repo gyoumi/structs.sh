@@ -387,17 +387,17 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `.speedMenu` (`client/src/visualiser/Transport.module.css`) has no `max-height` (e.g. `var(--available-height)`) or `overflow-y: auto`, and at 373.5px tall plus the 42px trigger and 8px offset it cannot fit inside a 390px-tall viewport on either side.
   - **Temporary gate:** none in `speedMatches`. In `bombadil/crumbs/mouseActions.ts` (`case 'speed'`), if the window is shorter than 420px (landscape phone), the generator turns back to portrait (`390×844`) before opening the Speed menu. Remove that line when fixing B63.
 
-- **B64. The session notification intercepts taps on the phone Files toolbar.**
+- **B64. The session notification intercepts taps on the phone Files toolbar.** (Fixed in #271.)
   - **Found by:** [the phone debugger-files check of #260](https://github.com/gyoumi/structs.sh/actions/runs/52046027812/job/160926240800). The session started on the same step as Create folder. `dialogShown` expected a folder dialog and found none.
   - **Repro:** at 390×844 on `/debugger`, compile a valid program, immediately switch to Files and tap Create folder as “Debug session started.” appears. In Chromium the tap at (304, 145) hits the alert. The same tap after it clears opens Create New Folder.
   - **Root cause:** the alert spans y=116–164 over the toolbar. It can appear after a button passes the hit test and before the tap lands.
-  - **Fixed in #271.** The notification lets taps through and has no close button. The phone regression checks that all three toolbar controls are reachable while the notification is visible, then taps Create folder and verifies its dialog opens. Bombadil can create files and folders and delete entries during startup.
+  - **Fix:** The notification lets taps through and has no close button. The phone regression checks that all three toolbar controls are reachable while the notification is visible, then taps Create folder and verifies its dialog opens. Bombadil can create files and folders and delete entries during startup.
 
-- **B65. The moving timeline label can intercept a click on the debugger controls above it.**
+- **B65. The moving timeline label can intercept a click on the debugger controls above it.** (Fixed in #273.)
   - **Found by:** [the phone debugger-timeline job on #269](https://github.com/gyoumi/structs.sh/actions/runs/52108121181/job/161125288043). After dragging to the end of the first 30 steps of `append.c`, clicking Play jumped from index 29 to 18 without loading another step.
   - **Repro:** at 390×844, compile `append.c` and click Play. Focus the slider, press Home then End and click the centre of Play while the number crosses it. In Chromium, pausing the thumb's left transition at 56 ms put the label over (191, 778). That click jumped to 18. Clicking (191, 767) in the same position kept index 29 and loaded more steps.
   - **Root cause:** the slider sits below the buttons. Its value label accepts pointer events and extends up to y=774 over the button row. The label can reach the click point after hit testing and move away before the next observation.
-  - **Fixed in #273.** The value label ignores pointer events. The phone regression covers Play, Step back and the slider. Bombadil targets button centres again.
+  - **Fix:** the label no longer takes pointer events, so a click there presses the button. Bombadil clicks the centre of the buttons again.
 
 - **B66. A game another tab finished can show a score of 0.** (Minor.)
   - **Found by:** the `3c.2` trace, looked at in the inspector: after `syncOtherTabStorage` with three tries, the score card shows `0 / goal 34` beside `Goal reached ⭐` and `Highest 36`.
