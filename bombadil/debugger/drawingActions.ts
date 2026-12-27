@@ -18,7 +18,7 @@ import { actions, extract, weighted, type ActionTemplate } from '@antithesishq/b
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import type { ClickTarget } from '../visualiser/clickTarget.ts';
 import { configTargets } from './configTargets.ts';
-import { clickableTargets, theme, toClick } from './debuggerActions.ts';
+import { clickableTargets, fromCode, panels, theme, toClick } from './debuggerActions.ts';
 import { sessionCell } from './debuggerExtractor.ts';
 import { DRAWING_SEEDED_KEY, HURRY_PAUSES, hurry, seedDrawing, stepTo, writeDrawing } from './drawingCustom.ts';
 import { drawingCell, seedOf, type DrawingModel, type SessionProgram } from './drawingExtractor.ts';
@@ -165,6 +165,9 @@ function selectActions(model: DrawingModel): ActionTemplate[] {
 export const drawingActions: ActionGenerator<ActionTemplate> = actions(() => {
   const setup = setupActions();
   if (setup !== null) return setup;
+  // Next Node lives in Variables. Choose it at step zero before showing the drawing.
+  const panel = fromCode('Variables');
+  if (panel) return panel;
   const model = drawingCell.current;
   countSeen(model.did);
   countProgram(model.program);
@@ -173,7 +176,13 @@ export const drawingActions: ActionGenerator<ActionTemplate> = actions(() => {
   if (model.waitFor !== null || compiling || isCompilerLoading()) return ['Wait'];
   if (configTargets.current.openField !== null) return selectActions(model);
   if (sessionCell.current.compile.status !== 'started' || isSessionDone(model.session)) return startActions(model).generate();
+  // Reusing drawing.c starts another session without a file click or a visit to Code.
+  const variables = panels.current.Variables;
+  if (model.latest < 0 && panels.current.active === 'Diagram' && variables) return [toClick(variables)];
   // B31: the first step can take a while to arrive (Step forward is disabled meanwhile).
   if (model.latest < 0) return stepTargets.current.forward.length > 0 && model.typesShown ? forward.generate() : ['Wait'];
-  return choosesRight(model) ? nextSelects().map(toClick) : stepActions(model).generate();
+  if (choosesRight(model)) return nextSelects().map(toClick);
+  const diagram = panels.current.Diagram;
+  if (panels.current.active === 'Variables' && diagram) return [toClick(diagram)];
+  return stepActions(model).generate();
 });

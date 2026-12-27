@@ -12,10 +12,10 @@ import { actions, extract, getFingerprint, weighted, type ActionTemplate } from 
 import { reload } from '@antithesishq/bombadil/browser/defaults/actions';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
-import { clickableTargets, clicksOn, theme, toClick } from './debuggerActions.ts';
+import { clickableTargets, clicksOn, panels, showFiles, theme, toClick } from './debuggerActions.ts';
 import { debuggerCell } from './debuggerExtractor.ts';
 import { doubleConfirm as doubleConfirmAction, fillStorage, freeStorage, seedFiles, writeProgram } from './filesCustom.ts';
-import { filesCell, type FilesModel } from './filesExtractor.ts';
+import { filesCell, openValidFile, type FilesModel } from './filesExtractor.ts';
 import { dialogButton, dialogOf, FILES_SELECTORS, isNameFocused, readRows, rowLabels } from './filesPage.ts';
 import { isForbiddenName, literal, MAX_NAME_LENGTH, NAME_PIECES } from './filesNames.ts';
 import { PROGRAM_NAMES, VALID_TEXTS } from './filesPrograms.ts';
@@ -195,6 +195,8 @@ function pageActions(watch: Loaded, model: Seeded): ActionGenerator<ActionTempla
   const pending = model.compile.status === 'pending';
   const canCreate = !tooMany;
   // B18: only into a file open.
+  // An untracked link failure would switch to Code under the next Files tap.
+  const safeCompile = !panels.current.mobile || openValidFile(watch) !== null;
   const fileOpen = selection.status === 'file';
   // With no file open since load or delete, Delete removes folders: stay a while.
   const folderMode = selection.status === 'folder';
@@ -211,9 +213,10 @@ function pageActions(watch: Loaded, model: Seeded): ActionGenerator<ActionTempla
     [canCreate ? 4 : 0, clicks((t) => t.createFolder)],
     [pending ? 1 : deleteWeight(watch, tooMany || full), clicks((t) => t.delete)],
     [fileOpen ? (twinTexts(watch).includes(openText(watch)) ? 16 : full ? 8 : 4) : 0, programs(watch)],
-    [fileOpen && !pending && !isCompilerLoading() ? (VALID_TEXTS.includes(openText(watch) ?? '') ? 8 : 2) : 0, compile],
+    [safeCompile && fileOpen && !pending && !isCompilerLoading() ? (VALID_TEXTS.includes(openText(watch) ?? '') ? 8 : 2) : 0, compile],
     [pending ? 1 : tooMany || full ? 4 : 2, reload],
     [full ? 3 : 1, storageToggle(model)],
+    [5, showFiles],
     [1, theme],
   ]);
 }

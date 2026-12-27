@@ -13,7 +13,7 @@
 // pressed in the console (B12).
 import { actions, weighted, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
-import { clicksOn, closedFolderClicks, setupActions, theme, toClick } from './debuggerActions.ts';
+import { closedFolderClicks, setupActions, theme, toClick } from './debuggerActions.ts';
 import { sessionCell } from './debuggerExtractor.ts';
 import { consoleTargets, inConsole, typeLine } from './consoleFocus.ts';
 import { sendKey } from './consoleKeyDown.ts';
@@ -30,7 +30,6 @@ import type { ConsoleWatch } from './consoleWatch.ts';
 import { editorActions, tabClicks } from './editorActions.ts';
 import { sliderEndClick } from './sliderActions.ts';
 import { back, compile, filesNamed, forward, isCompilerLoading, isRecovering, stepTargets } from './stepActions.ts';
-import { fingerprintLabel } from './editorExtractor.ts';
 import { stepCell } from './stepExtractor.ts';
 import { BUFFER_STEPS, type StepWatch } from './stepWatch.ts';
 
@@ -38,9 +37,8 @@ const SUM = 'sum_input.c';
 const LIST = 'list_length_recursive.c';
 
 /** The file with this name, whatever its text: an edit may have broken it, and opening it lets it be restored. */
-const fileNamed = (name: string) => clicksOn((t) => t.files.filter((target) => fingerprintLabel(target.fingerprint) === name));
-const sumFile = fileNamed(SUM);
-const listFile = fileNamed(LIST);
+const sumFile = filesNamed([SUM], false);
+const listFile = filesNamed([LIST], false);
 const quietFiles = filesNamed(['hello.c', 'counter.c', 'functions.c']);
 
 /** Whether the open file is one of the two programs that read stdin. */

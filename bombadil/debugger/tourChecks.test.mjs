@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { CLOSED_TOUR, endsTour, isSameTourStep, nextAdvance, nextTourModel, readTour, SETTLED, TASK_GAP_MS } from './tourChecks.ts';
+import { CLOSED_TOUR, diagnosticsEndTour, endsTour, isSameTourStep, nextAdvance, nextTourModel, readTour, SETTLED, TASK_GAP_MS } from './tourChecks.ts';
 
 const show = (value) => (value === undefined ? 'undefined' : JSON.stringify(value));
 const deepFreeze = (value) => {
@@ -139,6 +139,27 @@ describe('nextAdvance', () => {
   });
 });
 
+const program = { name: 'main.c', expected: 'either' };
+const rejected = { status: 'rejected', requestId: 2, program };
+
+it('diagnostics end the tour only for a new rejection with the console visible', () => {
+  const idle = { status: 'idle' };
+  const pending = { status: 'compiling', requestId: 2, program, fileSwitched: false, interruptions: 0 };
+  const started = { status: 'started', requestId: 2, program, fileSwitched: false };
+  for (const [before, after, visible, expected, why] of [
+    [pending, rejected, true, true, 'the pending request failed'],
+    [idle, rejected, true, true, 'the first compile failed immediately'],
+    [{ ...rejected, requestId: 1 }, rejected, true, true, 'a second compile failed immediately'],
+    [rejected, { ...rejected }, true, false, 'the same rejection is still visible'],
+    [pending, rejected, false, false, 'the console is hidden'],
+    [pending, started, true, false, 'the compile succeeded'],
+    [idle, pending, true, false, 'the compile has not settled'],
+  ]) {
+    const actual = diagnosticsEndTour(deepFreeze(before), deepFreeze(after), visible);
+    assert.equal(actual, expected, `diagnosticsEndTour(${show(before)}, ${show(after)}, ${visible}) should be ${expected} because ${why}`);
+  }
+});
+
 describe('nextTourModel', () => {
   const NONE = dom();
   const task = (title) => dom(tip(title, []), false, true);
@@ -164,6 +185,27 @@ describe('nextTourModel', () => {
       [[COMPILE, input(NONE, 10, DONE), input(dom(null, true), 500), input(NONE, 600)], 'closed', 'the beacon ended the gap, then vanished'],
       [[COMPILE, input(NONE, 10)], 'closed', 'no task was done, so there is no gap to excuse it'],
     ]) expectAfter(inputs, { status, endedByUser: false }, why);
+  });
+  it('visible diagnostics close the tour and settle Compile immediately or during the gap', () => {
+    for (const inputs of [
+      [COMPILE, { ...input(NONE, 10, DONE), diagnostics: true }],
+      [COMPILE, input(NONE, 10, DONE), { ...input(NONE, 50), diagnostics: true }],
+    ]) {
+      const { view, advance } = run(...inputs);
+      assert.equal(view.status, 'closed', `after ${show(inputs)} diagnostics should end the gap immediately`);
+      assert.deepEqual(advance, SETTLED, `after ${show(inputs)} Compile should no longer await another step`);
+      assert.equal(run(...inputs, input(NONE, 60)).view.status, 'closed', `after ${show(inputs)} the gap must stay closed`);
+    }
+  });
+  it('a restarted tour keeps its task gap while old diagnostics remain visible', () => {
+    const restarted = input(dom(tip(WELCOME, ['primary'])), 20, { kind: 'restart' });
+    const diagnostics = diagnosticsEndTour(rejected, { ...rejected }, true);
+    const inputs = [
+      COMPILE, { ...input(NONE, 10, DONE), diagnostics: true }, restarted,
+      input(task('Opening a file'), 30), { ...input(NONE, 40, advancing('main.c')), diagnostics },
+    ];
+    expectAfter(inputs, { status: 'between', endedByUser: false }, 'the rejection belongs to the previous tour');
+    assert.equal(run(...inputs).advance.status, 'awaiting', `after ${show(inputs)} the new tour still awaits its next step`);
   });
   it('remembers whether the user ended the tour, until it is restarted', () => {
     const FIRST = input(dom(tip(WELCOME, ['skip', 'primary']), false, true), 0);

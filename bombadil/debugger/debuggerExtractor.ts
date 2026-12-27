@@ -15,7 +15,6 @@ import {
   customActionOf,
   editorEventOf,
   editorTextOf,
-  isOnboardingRestart,
   pageActionOf,
   readStoredFiles,
   type AceEditor,
@@ -201,9 +200,7 @@ function nextModel(state: State): SessionModel {
   if (event !== null) editor = editorTransition(editor, event);
   const openProgram =
     editor.status === 'open' ? programOfFile(editor.name, editorTextOf(state.document)) : null;
-  // The onboarding restart selects the root folder, which prints its own gcc line (B3).
-  const opened =
-    event?.type === 'fileOpened' ? event.name : isOnboardingRestart(state.lastAction) ? 'root' : null;
+  const opened = event?.type === 'fileOpened' ? event.name : null;
   otherFileOpened = opened !== null && opened !== openBefore;
   const before = watch;
   watch = nextWatch(state, openProgram, opened);

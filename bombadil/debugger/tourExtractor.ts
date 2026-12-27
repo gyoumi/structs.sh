@@ -2,16 +2,17 @@
 // what it shows (tourChecks.ts), whether the last click should move it on,
 // and whether Compile can be clicked.
 import { extract, getFingerprint, type Action, type State } from '@antithesishq/bombadil/browser';
-import { DEBUGGER_SELECTORS } from './debuggerExtractor.ts';
+import { FILE_LABEL } from './filesPage.ts';
+import { IDLE_WATCH, type CompileWatch } from './compileWatch.ts';
+import { DEBUGGER_SELECTORS, compiledSession } from './debuggerExtractor.ts';
 import {
   clickLabel,
-  editorTextOf,
   fingerprintLabel,
   isOnboardingRestart,
-  readStoredFiles,
 } from './editorExtractor.ts';
 import {
   CLOSED_TOUR,
+  diagnosticsEndTour,
   nextTourModel,
   type TourClick,
   type TourDom,
@@ -41,16 +42,6 @@ function readTourDom(doc: Document): TourDom {
   };
 }
 
-/** File names in the tree, except the one Ace shows: clicking that again does not move the tour on (B7). */
-function otherFileLabels(state: State): string[] {
-  const doc = state.document;
-  const stored = readStoredFiles(state.window);
-  const text = editorTextOf(doc);
-  return Array.from(doc.querySelectorAll(`${DEBUGGER_SELECTORS.fileTree} [data-testid="InsertDriveFileIcon"]`))
-    .map((icon) => icon.parentElement?.querySelector('p')?.textContent ?? '')
-    .filter((name) => name !== '' && stored[name] !== text);
-}
-
 /** Labels of what moves this view of the tour on when clicked. */
 function advancingLabels(view: TourView, state: State): string[] {
   const doc = state.document;
@@ -66,7 +57,7 @@ function advancingLabels(view: TourView, state: State): string[] {
         case 'openRoot':
           return ['root'];
         case 'openFile':
-          return otherFileLabels(state);
+          return labels(`${DEBUGGER_SELECTORS.fileTree} ${FILE_LABEL}`);
         case 'compile':
           return ['Compile'];
         default:
@@ -82,6 +73,7 @@ function advancingLabels(view: TourView, state: State): string[] {
 }
 
 // Module state resets on reload, as the tour does.
+let previousCompile: CompileWatch = IDLE_WATCH;
 let model: TourModel = CLOSED_TOUR;
 let advancing: string[] = [];
 
@@ -91,15 +83,21 @@ function tourClickOf(action: Action | null): TourClick {
   return label !== null && advancing.includes(label) ? { kind: 'advancing', label } : { kind: 'none' };
 }
 
-function nextTour(state: State): TourModel {
+type TourSnapshot = TourModel & { diagnostics: boolean };
+
+function nextTour(state: State): TourSnapshot {
   const click = tourClickOf(state.lastAction);
-  model = nextTourModel(model, { dom: readTourDom(state.document), click, now: Date.now() });
+  const { watch } = compiledSession();
+  const consolePane = state.document.querySelector(DEBUGGER_SELECTORS.console);
+  const diagnostics = diagnosticsEndTour(previousCompile, watch, !!consolePane?.checkVisibility({ visibilityProperty: true }));
+  previousCompile = watch;
+  model = nextTourModel(model, { dom: readTourDom(state.document), click, now: Date.now(), diagnostics });
   advancing = advancingLabels(model.view, state);
-  return model;
+  return { ...model, diagnostics };
 }
 
 /** The tour as shown, whether it moved on from the last click, and whether the user ended it. */
-export const tourCell = extract((state): TourModel => nextTour(state));
+export const tourCell = extract((state): TourSnapshot => nextTour(state));
 
 /** Whether a click at Compile's centre would reach Compile. */
 export const compileReachableCell = extract((state): boolean => {

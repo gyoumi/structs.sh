@@ -29,10 +29,10 @@ export const tourEnds = always(() => {
   return eventually(isClosed).within(30, 'seconds');
 });
 
-/** An open tour closes only by Skip or its last step: after a task it must come back. */
+/** An open tour must come back after a task unless a failed compile revealed diagnostics. */
 export const tourClosesOnlyWhenEnded = always(() => {
   if (isClosed()) return true;
-  return next(() => !isClosed() || tourCell.current.endedByUser || isPageReloaded());
+  return next(() => !isClosed() || tourCell.current.endedByUser || tourCell.current.diagnostics || isPageReloaded());
 });
 
 /** Within 2s of the tour closing, a click on Compile reaches Compile. */

@@ -118,7 +118,7 @@ const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
 export const FOLDER_NAMES: readonly string[] = ['.', '..'];
 
 /** The open file's name when it holds a valid program and can compile, else null. */
-function openValidFile(): string | null {
+export function openValidFile(watch: FilesWatch): string | null {
   const text = openText(watch);
   if (watch.status !== 'loaded' || watch.selection.status !== 'file' || text === null) return null;
   const name = baseName(watch.selection.file);
@@ -129,7 +129,7 @@ function openValidFile(): string | null {
 function nextCompile(action: Action | null, overtaken: boolean, consoleLines: readonly string[]): FileCompile {
   if (clickLabel(action) === 'Compile') {
     compiles += 1;
-    return compileTransition(compile, { type: 'clicked', id: compiles, name: openValidFile() });
+    return compileTransition(compile, { type: 'clicked', id: compiles, name: openValidFile(watch) });
   }
   const next = overtaken ? compileTransition(compile, { type: 'overtaken' }) : compile;
   return compileTransition(next, { type: 'consoleShown', names: parseSessionCommands(consoleLines) });
@@ -153,7 +153,7 @@ function follow(state: State, stored: FolderNode | null): string[] {
   const first = watch as Loaded;
   let overtaken = false;
   for (const event of eventsOf(state.lastAction, state.document, areas)) overtaken = apply(event, stored, did) || overtaken;
-  const compiled = clickLabel(state.lastAction) === 'Compile' ? openValidFile() : null;
+  const compiled = clickLabel(state.lastAction) === 'Compile' ? openValidFile(watch) : null;
   const shell = followShell(state, first, watch as Loaded, compiled);
   did.push(...shell.did);
   if (shell.ran) overtaken = apply(shell.ran, stored, did) || overtaken;
