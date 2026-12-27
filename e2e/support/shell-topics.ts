@@ -40,7 +40,7 @@ const run = (topic: TopicSlug, data: number[], command: string, args: (number | 
 export const SHELL_RUNS: ShellRun[] = [
   run('linked-lists', [10, 20, 30], 'append', [40], { before: [10, 20, 30], after: [10, 20, 30, 40], steps: 6, stepsBack: [5, 4] }),
   run('binary-search-trees', [20, 10, 30], 'insert', [25], { before: [10, 20, 30], after: [10, 20, 25, 30], steps: 6, stepsBack: [5, 4] }),
-  run('avl-trees', [20, 10, 30], 'insert', [25], { before: [10, 20, 30], after: [10, 20, 25, 30], steps: 10, stepsBack: [9, 8] }),
+  run('avl-trees', [20, 10, 30], 'insert', [25], { before: [10, 20, 30], after: [10, 20, 25, 30], steps: 8, stepsBack: [7, 6] }),
   // Quirk: from the end of this bubble sort, Previous step skips step 9 and stops at step 8.
   run('sorting-algorithms', [30, 10, 20], 'bubble', [], { before: [30, 10, 20], after: [10, 20, 30], steps: 10, stepsBack: [8, 7] }),
 ];

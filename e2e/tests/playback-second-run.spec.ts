@@ -40,7 +40,7 @@ const cases: {
     topic: 'avl-trees',
     data: [20, 10, 30],
     first: { command: 'insert', args: [25] },
-    second: { command: 'insert', args: [5], narration: 'Insert 5', steps: 10 },
+    second: { command: 'insert', args: [5], narration: 'Insert 5', steps: 8 },
     afterFirst: [10, 20, 25, 30],
     afterBoth: [5, 10, 20, 25, 30],
   },
