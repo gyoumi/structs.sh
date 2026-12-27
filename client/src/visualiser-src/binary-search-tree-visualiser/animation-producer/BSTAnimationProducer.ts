@@ -1,5 +1,9 @@
 import { Line, Marker } from '@svgdotjs/svg.js';
-import type { NodeDrawing, TreeNodeDrawing } from '../../common/GenericGraphicalTreeNode';
+import {
+  type NodeDrawing,
+  type TreeNodeDrawing,
+  treeNodeFontSize,
+} from '../../common/GenericGraphicalTreeNode';
 import { lineDiffY } from '../../common/settings';
 import { getPointerStartEndCoordinates } from '../../common/helpers';
 import AnimationProducer, { DrawingBounds } from '../../common/AnimationProducer';
@@ -168,16 +172,6 @@ export default class BSTAnimationProducer extends AnimationProducer {
     this.unhighlightNodesRecursive(node.right);
   }
 
-  public updateAndUnhighlightBST(
-    root: GraphicalBSTNode,
-    unhighlightRoot: GraphicalBSTNode = root
-  ): void {
-    this.updateNodesRecursive(root);
-    this.updateLinesRecursive(root);
-    this.unhighlightLinesRecursive(unhighlightRoot);
-    this.unhighlightNodesRecursive(unhighlightRoot);
-  }
-
   public unhighlightNode(node: NodeDrawing): void {
     this.addSequenceAnimation(
       node.nodeTarget.animate(500).attr({
@@ -190,43 +184,6 @@ export default class BSTAnimationProducer extends AnimationProducer {
       node.textTarget.animate(500).attr({
         fill: canvasTheme.ink,
       })
-    );
-  }
-
-  public movePointerToNewRootRightChild(
-    oldRoot: GraphicalBSTNode,
-    newRoot: GraphicalBSTNode
-  ): void {
-    this.addSequenceAnimation(
-      oldRoot.leftLineTarget
-        .animate(400)
-        .plot(
-          getPointerStartEndCoordinates(oldRoot.x, oldRoot.y, newRoot.right!.x, newRoot.right!.y)
-        )
-    );
-  }
-
-  public movePointerToNewRootLeftChild(oldRoot: GraphicalBSTNode, newRoot: GraphicalBSTNode): void {
-    this.addSequenceAnimation(
-      oldRoot.rightLineTarget
-        .animate(400)
-        .plot(getPointerStartEndCoordinates(oldRoot.x, oldRoot.y, newRoot.left!.x, newRoot.left!.y))
-    );
-  }
-
-  public moveRightPointerToOldRoot(oldRoot: GraphicalBSTNode, newRoot: GraphicalBSTNode): void {
-    this.addSequenceAnimation(
-      newRoot.rightLineTarget
-        .animate(400)
-        .plot(getPointerStartEndCoordinates(newRoot.x, newRoot.y, oldRoot.x, oldRoot.y))
-    );
-  }
-
-  public moveLeftPointerToOldRoot(oldRoot: GraphicalBSTNode, newRoot: GraphicalBSTNode): void {
-    this.addSequenceAnimation(
-      newRoot.leftLineTarget
-        .animate(400)
-        .plot(getPointerStartEndCoordinates(newRoot.x, newRoot.y, oldRoot.x, oldRoot.y))
     );
   }
 
@@ -255,6 +212,20 @@ export default class BSTAnimationProducer extends AnimationProducer {
     targets.forEach((target) => this.addSequenceAnimation(target.animate().attr({ opacity: 0 })));
   }
 
+  /** Fades the node's label out and back in, as `nextValue`. */
+  public updateNodeValue(node: NodeDrawing, previousValue: number, nextValue: number): void {
+    this.addSequenceAnimation(
+      node.textTarget.animate(400).during((position: number) => {
+        const shown = position < 0.5 ? previousValue : nextValue;
+        node.textTarget.text(String(shown));
+        node.textTarget.attr({
+          opacity: Math.abs(position - 0.5) * 2,
+          'font-size': treeNodeFontSize(shown),
+        });
+      })
+    );
+  }
+
   public hideLine(line: Line): void {
     this.addSequenceAnimation(
       line.animate(400).attr({
@@ -269,31 +240,5 @@ export default class BSTAnimationProducer extends AnimationProducer {
         opacity: 1,
       })
     );
-  }
-
-  public assignNewRootRightPointerToOldRoot(
-    oldRoot: GraphicalBSTNode,
-    newRoot: GraphicalBSTNode
-  ): void {
-    this.addSequenceAnimation(
-      newRoot.rightLineTarget
-        .animate(1)
-        .plot(getPointerStartEndCoordinates(newRoot.x, newRoot.y, oldRoot.x, oldRoot.y))
-    );
-    this.finishSequence(false);
-    this.showLine(newRoot.rightLineTarget);
-  }
-
-  public assignNewRootLeftPointerToOldRoot(
-    oldRoot: GraphicalBSTNode,
-    newRoot: GraphicalBSTNode
-  ): void {
-    this.addSequenceAnimation(
-      newRoot.leftLineTarget
-        .animate(1)
-        .plot(getPointerStartEndCoordinates(newRoot.x, newRoot.y, oldRoot.x, oldRoot.y))
-    );
-    this.finishSequence(false);
-    this.showLine(newRoot.leftLineTarget);
   }
 }

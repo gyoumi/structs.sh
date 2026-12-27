@@ -5,6 +5,7 @@ import type {
   NodeTone,
   TreeStep,
 } from '../../../Services/compiler/treeSteps';
+import { turnedEdges, turningStages } from './turnedEdges';
 
 /** The tree as drawn at one step, or at rest before the first. */
 export type Drawing = Pick<TreeStep, 'nodes' | 'edges'>;
@@ -15,6 +16,8 @@ type EdgeRef = { from: string; side: Side };
 
 export type Motion =
   | { kind: 'tone'; key: string; tone: NodeTone }
+  /** Fades a node's label over to its new value. */
+  | { kind: 'value'; key: string; from: number; to: number }
   /** `hidden` when the edge wasn't drawn before, so it appears as it lights. */
   | ({ kind: 'lightEdge'; hidden: boolean } & EdgeRef)
   | ({ kind: 'unlightEdge' } & EdgeRef)
@@ -34,12 +37,19 @@ export type Phase = Motion[];
 /** The stage's target bounds: left as they were, or fitted to these nodes. */
 export type BoundsChange = { kind: 'keep' } | { kind: 'fit'; nodes: DrawnNode[] };
 
-export type StepPlan = {
+/** Part of a step: the tree after it, and the phases that get there. */
+export type Stage = {
+  drawing: Drawing;
   phases: Phase[];
-  /** Nodes that were there before and are given their first tone in this step. */
+  /** Nodes an insert compares with in this stage: ones that were plain and are now outlined or red. */
   passed: number;
+  /** Edges that turned round, as one does in every rotation. */
+  rotated: number;
   bounds: BoundsChange;
 };
+
+/** A step's stages, one after another: only a rotation has more than one. */
+export type StepPlan = Stage[];
 
 type LinkChange =
   | { kind: 'move'; edge: DrawnEdge }
@@ -91,9 +101,12 @@ const createdNodes = (before: Drawing, after: Drawing) => {
   return after.nodes.filter((node) => !was.has(node.key));
 };
 
-const firstToned = (before: Drawing, after: Drawing) => {
+/** Outlined, or red at a duplicate, on the way down. A node already passed can light on the way back up. */
+const justPassed = (before: Drawing, after: Drawing) => {
   const was = byKey(before.nodes);
-  return after.nodes.filter((node) => node.tone !== 'plain' && was.get(node.key)?.tone === 'plain');
+  return after.nodes.filter(
+    ({ key, tone }) => (tone === 'outline' || tone === 'red') && was.get(key)?.tone === 'plain'
+  );
 };
 
 const anyMoved = (before: Drawing, after: Drawing) => {
@@ -167,7 +180,7 @@ const linksWithLayout = (changes: LinkChange[]): Motion[] =>
     }
   });
 
-const toneMotions = (before: Drawing, after: Drawing): Motion[] => {
+const lookMotions = (before: Drawing, after: Drawing): Motion[] => {
   const nodesBefore = byKey(before.nodes);
   const edgesBefore = byEdge(before.edges);
   const tones: Motion[] = after.nodes
@@ -176,6 +189,12 @@ const toneMotions = (before: Drawing, after: Drawing): Motion[] => {
       return old !== undefined && old.tone !== node.tone;
     })
     .map(({ key, tone }) => ({ kind: 'tone', key, tone }));
+  const values = after.nodes.flatMap(({ key, value }): Motion[] => {
+    const old = nodesBefore.get(key);
+    return old === undefined || old.value === value
+      ? []
+      : [{ kind: 'value', key, from: old.value, to: value }];
+  });
   const edges = after.edges.flatMap((edge): Motion[] => {
     const old = edgesBefore.get(edgeId(edge));
     if (edge.lit === (old?.lit ?? false)) return [];
@@ -185,7 +204,7 @@ const toneMotions = (before: Drawing, after: Drawing): Motion[] => {
         : { kind: 'unlightEdge', ...ref(edge) },
     ];
   });
-  return [...tones, ...edges];
+  return [...tones, ...values, ...edges];
 };
 
 /** The tones and lit edges a step already has, set again so the step keeps its time. */
@@ -206,7 +225,7 @@ const stepPhases = (before: Drawing, after: Drawing, closeUp: boolean): Phase[] 
     ...created.map(({ key, tone }): Motion => ({ kind: 'create', key, tone })),
     ...freedKeys(before, after).map((key): Motion => ({ kind: 'free', key })),
     ...(relaidOut && !closeUp && created.length === 0 ? [{ kind: 'layout' } as const] : []),
-    ...(isResting(after) ? [{ kind: 'plain' } as const] : toneMotions(before, after)),
+    ...(isResting(after) ? [{ kind: 'plain' } as const] : lookMotions(before, after)),
     ...(relaidOut ? linksWithLayout(changes) : []),
   ];
   const [firstLinks = [], ...laterLinks] = relaidOut ? [] : linkPhases(changes);
@@ -230,7 +249,7 @@ const boundsSteps = (drawings: Drawing[], steps: TreeStep[]): Map<number, DrawnN
         : steps.findIndex(
             (later, at) =>
               at <= index &&
-              firstToned(drawings[at], later).some((node) => node.key === parent.from)
+              justPassed(drawings[at], later).some((node) => node.key === parent.from)
           );
     fits.set(toned === -1 ? index : toned, step.nodes);
   });
@@ -241,14 +260,32 @@ const boundsSteps = (drawings: Drawing[], steps: TreeStep[]): Map<number, DrawnN
 export const planSteps = (rest: Drawing, steps: TreeStep[]): StepPlan[] => {
   const drawings: Drawing[] = [rest, ...steps];
   const fits = boundsSteps(drawings, steps);
-  return steps.map((step, index) => {
+  return steps.map((step, index): StepPlan => {
     const before = drawings[index];
-    const closeUp = index > 0 && freedKeys(drawings[index - 1], before).length > 0;
-    const fit = fits.get(index);
-    return {
-      phases: stepPhases(before, step, closeUp),
-      passed: firstToned(before, step).length,
-      bounds: fit === undefined ? { kind: 'keep' } : { kind: 'fit', nodes: fit },
-    };
+    const turned = turnedEdges(before, step);
+    const turning = turningStages(before, step, turned);
+    // A tree that lost a node closes up in the last step.
+    const closeUp =
+      index === steps.length - 1 &&
+      drawings.some((drawing, at) => at < index && freedKeys(drawing, drawings[at + 1]).length > 0);
+    const fit = turned.length > 0 ? step.nodes : fits.get(index);
+    return [
+      ...turning.map(
+        (drawing, at): Stage => ({
+          drawing,
+          phases: stepPhases(turning[at - 1] ?? before, drawing, false),
+          passed: 0,
+          rotated: 0,
+          bounds: { kind: 'keep' },
+        })
+      ),
+      {
+        drawing: step,
+        phases: stepPhases(turning.at(-1) ?? before, step, closeUp),
+        passed: justPassed(before, step).length,
+        rotated: turned.length,
+        bounds: fit === undefined ? { kind: 'keep' } : { kind: 'fit', nodes: fit },
+      },
+    ];
   });
 };

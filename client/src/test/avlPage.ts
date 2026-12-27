@@ -1,15 +1,15 @@
 import type { WrittenStep } from '@/Services/compiler/__tests__/treeStepsTestKit';
 import type { PageOperation } from '@/Services/compiler/__tests__/avlRecordings';
-import GraphicalAVL from '@/visualiser-src/avl-tree-visualiser/data-structure/GraphicalAVL';
 import type AnimationProducer from '@/visualiser-src/common/AnimationProducer';
 import { withCanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { getPointerStartEndCoordinates } from '@/visualiser-src/common/helpers';
 import { canvasPadding, lineDiffY } from '@/visualiser-src/common/settings';
 import { nodeSpot } from '@/visualiser-src/binary-search-tree-visualiser/util/helpers';
+import HandWrittenAVL from './handWrittenAvl/HandWrittenAVL';
 import { freshStages, pausedController, settleLoad, STAGE } from './stages';
 
-// The hand-written AVL page (GraphicalAVL) on a jsdom stage, read after each
+// The hand-written AVL page (HandWrittenAVL) on a jsdom stage, read after each
 // "Next step" in the notation of the page's recordings
 // (e2e/support/tree-notation.ts). Unlike the recordings, it can be asked about
 // any tree. Needs stubSvgLayout() and a canvas theme.
@@ -20,7 +20,7 @@ const STUB_X = 32;
 /** The places searched for the gap an edge points at: room for any tree a page test loads. */
 const GRID = { columns: 100, depths: 12 };
 
-const OPERATIONS: Record<string, (avl: GraphicalAVL, args: number[]) => AnimationProducer> = {
+const OPERATIONS: Record<string, (avl: HandWrittenAVL, args: number[]) => AnimationProducer> = {
   insert: (avl, [value]) => avl.insert(value),
   delete: (avl, [value]) => avl.delete(value),
   inorderTraversal: (avl) => avl.inorderTraversal(),
@@ -144,7 +144,7 @@ export const runOnPage = (
 ): PageRun => {
   freshStages();
   const avl = withCanvasTarget(STAGE, () => {
-    const tree = new GraphicalAVL();
+    const tree = new HandWrittenAVL();
     tree.load([...data]);
     return tree;
   });
