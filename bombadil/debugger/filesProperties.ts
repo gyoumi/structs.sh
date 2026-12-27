@@ -57,7 +57,7 @@ export const filesSurviveReload = always(() => {
   });
 });
 
-/** Compile on an open file holding a valid program prints its gcc line, naming that file, within 30s, unless another Compile, file click, delete or reload came first (B3, B14). */
+/** Expect the file's gcc line within 30s unless another Compile, file click, removal of the open file or reload came first. */
 export const fileCompiles = always(() => {
   const compile = loaded()?.compile;
   if (compile?.status === 'misnamed') return false;

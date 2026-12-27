@@ -23,7 +23,7 @@ import {
   type Areas,
   type TreeRow,
 } from './filesPage.ts';
-import { NO_COMPILE, transition as compileTransition, type FileCompile } from './filesCompile.ts';
+import { NO_COMPILE, overtakesCompile, transition as compileTransition, type FileCompile } from './filesCompile.ts';
 import { FILES_ACTIONS, programText, VALID_TEXTS } from './filesPrograms.ts';
 import { isSaveFailed, ROOMY, transition as storageTransition, type FilesStorage } from './filesStorage.ts';
 import {
@@ -143,8 +143,7 @@ function apply(event: FilesEvent, stored: FolderNode | null, did: string[]): boo
   const word = wordOf(before, after, event);
   if (word) did.push(word);
   storage = storageTransition(storage, { type: 'worked', event, before, after, stored });
-  if (event.type === 'shellRan') return event.removed !== null;
-  return event.type === 'fileClicked' || (event.type === 'confirmed' && before.dialog.status === 'delete');
+  return overtakesCompile(event, before.selection, after.selection);
 }
 
 /** Applies this state's action to the model, the pane's events first, then the console's; returns what it did. */

@@ -440,7 +440,8 @@ both before fuzzing deeper debugger workflows.
       is gone within 2s (`dialogShown`); a reload brings back the tree stored
       before it (`filesSurviveReload`); Compile on a file holding a valid
       program prints its `gcc` line, naming that file, within 30s unless another Compile, file
-      click, delete or reload came first (`fileCompiles`). The compile and
+      click, deletion of that file or reload came first (`fileCompiles`).
+      Deleting an unrelated folder keeps the compile check active. The compile and
       engine defaults still apply.
     - On phones the generator defers toolbar taps during session startup (B64).
       It skips digits-only names because of key ordering. `fileCompiles` expects
