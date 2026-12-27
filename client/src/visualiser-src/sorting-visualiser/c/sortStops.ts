@@ -1,35 +1,14 @@
-import { codeLines, isOnlyClosingBrace } from '../../../Services/compiler/runCalls';
-import type { Step } from '../../../Services/debugger/wasm/recorder';
+import { type CodeStop, codeStops } from '../../../Services/compiler/codeStops';
+import { isOnlyClosingBrace } from '../../../Services/compiler/runCalls';
 import type { OperationRun } from '../../../Services/debugger/wasm/session';
 import type { VisualOperation } from '../../../Services/debugger/wasm/visualSection';
 
-/** A step on one of the lines the code panel shows, in whichever function and call. */
-export type SortStop = {
-  line: number;
-  /** That line's text, without comments. */ text: string;
-  step: Step;
-};
-
-export const sortStops = (run: OperationRun, operation: VisualOperation): SortStop[] => {
-  const lines = codeLines(operation);
-  return run.steps.flatMap((step): SortStop[] => {
-    const code = lines.get(step.line);
-    if (code === undefined || isOnlyClosingBrace(code.text)) return [];
-    return [{ ...code, step }];
-  });
-};
-
-/** The value of an int variable the stop has in scope. */
-export const intVar = ({ step }: SortStop, name: string): number => {
-  const value = step.variables[name]?.value;
-  if (typeof value !== 'number') {
-    throw new Error(`${step.function} has no int ${name} on line ${step.line}.`);
-  }
-  return value;
-};
+/** The run's stops, without those on a line that only closes a block. */
+export const sortStops = (run: OperationRun, operation: VisualOperation): CodeStop[] =>
+  codeStops(run, operation).filter(({ text }) => !isOnlyClosingBrace(text));
 
 /** The array elements the stop read, by index, in the order first read. */
-export const elementsRead = ({ step }: SortStop): readonly number[] => {
+export const elementsRead = ({ step }: CodeStop): readonly number[] => {
   const reads = step.array?.reads ?? [];
   if (reads.length === 0) {
     throw new Error(`${step.function} read no element of the array on line ${step.line}.`);

@@ -1,8 +1,9 @@
+import { intVar } from '../../../Services/compiler/codeStops';
 import type { OperationRun } from '../../../Services/debugger/wasm/session';
 import type { VisualOperation } from '../../../Services/debugger/wasm/visualSection';
 import { barsStep, endingAtRest, inSlots, paint, startingBars, swapBars } from './sortBars';
 import { addStep, type SortStep } from './sortStep';
-import { elementsRead, intVar, sortStops } from './sortStops';
+import { elementsRead, sortStops } from './sortStops';
 
 /** Bubble sort's steps on the page. */
 export const bubbleSteps = (run: OperationRun, operation: VisualOperation): SortStep[] => {

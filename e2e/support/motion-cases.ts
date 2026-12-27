@@ -1,14 +1,20 @@
+import { heapLink } from './heap-checks';
+import { HEAP_MOTION_CASES } from './heap-motion-cases';
+import type { HeapOrder } from './heap-page';
 import { VISUALISER_CASES, type VisualiserOperation, type VisualiserTopic } from './visualiser-cases';
+import { caseSegment } from './visualiser-recording';
 
 /**
- * The runs of the binary search tree, AVL tree, linked list and sorting pages that visualiser-motion.spec.ts reads part
- * of the way through their steps: every one of visualiser-cases.ts' runs of theirs, longer sessions of several
- * operations on one page, in both themes, since an operation starts from whatever the last one left behind, and runs on
- * a phone, where the stage has to zoom to fit what is drawn.
+ * The runs of the binary search tree, AVL tree, linked list, sorting and heap pages that visualiser-motion.spec.ts reads
+ * part of the way through their steps: every one of visualiser-cases.ts' runs of theirs, heap-motion-cases.ts' runs of the
+ * heap page, longer sessions of several operations on one page, in both themes, since an operation starts from whatever
+ * the last one left behind, and runs on a phone, where the stage has to zoom to fit what is drawn.
  */
 
+type MotionTopic = VisualiserTopic | 'heaps';
+
 export interface MotionCase {
-  topic: VisualiserTopic;
+  topic: MotionTopic;
   /** The recording's file name, under e2e/fixtures/visualiser-motion/<topic>/. */
   name: string;
   theme: 'light' | 'dark';
@@ -16,6 +22,8 @@ export interface MotionCase {
   screen: 'desktop' | 'phone';
   /** The values the page opens with; [] opens it empty. */
   data: number[];
+  /** Only on a heap: the order it opens in, which its share link names. */
+  order?: HeapOrder;
   /** Run one after another on the same page. Every one of them is read. */
   operations: VisualiserOperation[];
 }
@@ -146,11 +154,19 @@ export const MOTION_CASES: MotionCase[] = [
   ...SINGLE,
   ...SINGLE.filter(({ name }) => PHONE_RUNS.includes(name)).map((c): MotionCase => ({ ...c, name: `phone-${c.name}`, screen: 'phone' })),
   ...[...TREE_SESSIONS, ...AVL_SESSIONS, ...LIST_SESSIONS, ...SORTING_SESSIONS].flatMap((session) => THEMES.map((theme) => ({ ...session, name: `session-${session.name}-${theme}`, theme, screen: 'desktop' as const }))),
+  ...HEAP_MOTION_CASES,
 ];
 
+/** The share link a case opens with, after /visualiser/<topic>/. */
+export const linkOf = ({ topic, data, order }: MotionCase): string => {
+  if (topic !== 'heaps') return caseSegment({ topic, data });
+  if (!order) throw new Error(`a heap case needs its order: [${data.join(', ')}]`);
+  return heapLink(order, data);
+};
+
 /** How a case reads in failure messages. */
-export const describeMotionCase = ({ topic, data, theme, screen, operations }: MotionCase): string =>
-  `/visualiser/${topic} [${data.join(', ')}] on a ${screen} in the ${theme} theme, then ${operations.map(({ command, args }) => `${command}(${args.join(', ')})`).join(', ')}`;
+export const describeMotionCase = ({ topic, data, order, theme, screen, operations }: MotionCase): string =>
+  `/visualiser/${topic} ${order ? `${order}-heap ` : ''}[${data.join(', ')}] on a ${screen} in the ${theme} theme, then ${operations.map(({ command, args }) => `${command}(${args.join(', ')})`).join(', ')}`;
 
 const SCREENS = {
   desktop: { viewport: { width: 1440, height: 900 } },
