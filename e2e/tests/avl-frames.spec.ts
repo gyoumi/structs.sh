@@ -9,11 +9,11 @@ import { bstOf, preorderOf, type Bst } from '../support/tree-notation';
  * Motions inside one step of the AVL tree visualiser that the drawing after the step can't show, watched on every
  * animation frame while the step plays at 1× (tree-frames.ts). Every other step of these runs is pinned, settled, in
  * avl-delete.spec.ts and avl-insert-rebalance.spec.ts. The summaries say what happened in order, not when, so they
- * hold at any frame rate. Read from today's build, and from its code: AVLAnimationProducer.updateNodeValue fades the
- * number out and the new one in (400 ms), and a rotation (avlRotate.ts) plays, before it re-lays out the tree, either
- * two edge moves (movePointerToNewRoot...Child, then move...PointerToOldRoot, 400 ms each) when the child it promotes
- * has an inner subtree, or else a fade out of the old root's edge to that child (hideLine) and a fade in of the
- * child's edge to the old root (assignNewRoot...PointerToOldRoot). All of these are in the same Next step.
+ * hold at any frame rate. `BSTAnimationProducer.updateNodeValue` fades the number out and the new one in (400 ms),
+ * and a rotation (`turnedEdges.ts` + `stepPhases.ts`) plays, before it re-lays out the tree, either two edge moves
+ * (400 ms each) when the child it promotes has an inner subtree, or else a fade out of the old root's edge to that
+ * child (`hideLine`) and a fade in of the child's edge to the old root (`placeEdge` + `showEdge`). All of these are
+ * in the same Next step.
  */
 
 const insert = (value: number): BstOperation => ({ command: 'insert', args: [value] });
@@ -42,7 +42,7 @@ test.describe('the AVL tree, frame by frame within one step', () => {
   });
 
   test('rotate right with an inner subtree (left-left at 40): 40’s left edge moves to 30, then 20’s right edge moves up to 40, and only then do the nodes move', async ({ page, visualiser }) => {
-    const { ctx, watched } = await watch(new AvlPage(page, visualiser), bstOf([40, 20, 10, 30, 50]), insert(5), 14, 14);
+    const { ctx, watched } = await watch(new AvlPage(page, visualiser), bstOf([40, 20, 10, 30, 50]), insert(5), 11, 11);
     expect(watched.line, `${ctx}: the code line marked once the step settles (return rotate_right(node))`).toBe(16);
     expect(motionOrder(watched), `${ctx}: what moves, in order (an edge's old → new end, "hidden" when it is at opacity 0), each motion finishing before the next starts unless joined with ", while"`).toEqual([
       '40’s left edge: 20 → 30',
@@ -52,7 +52,7 @@ test.describe('the AVL tree, frame by frame within one step', () => {
   });
 
   test('rotate right with no inner subtree (left-left at 30): 30’s edge to 20 fades out, then 20’s right edge fades in pointing at 30, and only then do the nodes move', async ({ page, visualiser }) => {
-    const { ctx, watched } = await watch(new AvlPage(page, visualiser), bstOf([30, 20]), insert(10), 10, 10);
+    const { ctx, watched } = await watch(new AvlPage(page, visualiser), bstOf([30, 20]), insert(10), 8, 8);
     expect(watched.line, `${ctx}: the code line marked once the step settles (return rotate_right(node))`).toBe(16);
     expect(motionOrder(watched), `${ctx}: what moves, in order (an edge's old → new end, "hidden" when it is at opacity 0), each motion finishing before the next starts unless joined with ", while"`).toEqual([
       '30’s left edge: 20 → hidden',
@@ -62,7 +62,7 @@ test.describe('the AVL tree, frame by frame within one step', () => {
   });
 
   test('rotate left with an inner subtree (right-right at 20): 20’s right edge moves to 30, then 40’s left edge moves up to 20, and only then do the nodes move', async ({ page, visualiser }) => {
-    const { ctx, watched } = await watch(new AvlPage(page, visualiser), bstOf([20, 10, 40, 30, 50]), insert(60), 14, 14);
+    const { ctx, watched } = await watch(new AvlPage(page, visualiser), bstOf([20, 10, 40, 30, 50]), insert(60), 11, 11);
     expect(watched.line, `${ctx}: the code line marked once the step settles (return rotate_left(node))`).toBe(20);
     expect(motionOrder(watched), `${ctx}: what moves, in order (an edge's old → new end, "hidden" when it is at opacity 0), each motion finishing before the next starts unless joined with ", while"`).toEqual([
       '20’s right edge: 40 → 30',
@@ -72,7 +72,7 @@ test.describe('the AVL tree, frame by frame within one step', () => {
   });
 
   test('rotate left with no inner subtree (right-right at 10): 10’s edge to 20 fades out, then 20’s left edge fades in pointing at 10, and only then do the nodes move', async ({ page, visualiser }) => {
-    const { ctx, watched } = await watch(new AvlPage(page, visualiser), bstOf([10, 20]), insert(30), 10, 10);
+    const { ctx, watched } = await watch(new AvlPage(page, visualiser), bstOf([10, 20]), insert(30), 8, 8);
     expect(watched.line, `${ctx}: the code line marked once the step settles (return rotate_left(node))`).toBe(20);
     expect(motionOrder(watched), `${ctx}: what moves, in order (an edge's old → new end, "hidden" when it is at opacity 0), each motion finishing before the next starts unless joined with ", while"`).toEqual([
       '10’s right edge: 20 → hidden',

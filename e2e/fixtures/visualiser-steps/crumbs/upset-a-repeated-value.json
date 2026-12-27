@@ -1,8 +1,8 @@
 {
  "about": {
   "page": "/crumbs, serving the case's crumb at /api/crumbs",
-  "client": "The production build of client/ as it is at 237f1e4c (last changed in 0491db00 (\"refactor(visualisers): drop the BST and linked list pages' special cases\")), served by vite preview.",
-  "recorded": "2026-12-26",
+  "client": "The production build of client/ as it is at 1f8d38eb (last changed in 1f8d38eb (\"feat(structs-compiler): run the AVL page on avl.c (#258)\")), served by vite preview.",
+  "recorded": "2026-12-27",
   "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) served the crumb on /crumbs in a fresh light-theme browser (building Index drift's operations first), set Speed 5x, pressed Run and waited for it to end by itself (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), and read after each step the Step N of M readout, each stage's drawing in its visualiser's notation, every readout of the template, the count beside each stage of a two-stage crumb, and quicksort's Step card. It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
  },
  "case": {
@@ -23,7 +23,7 @@
  },
  "played": {
   "ended": {
-   "readout": "Step 18 of 18",
+   "readout": "Step 15 of 15",
    "stages": {
     "BST": {
      "nodes": "1@0,1 2@1,0 3@2,1",
@@ -46,7 +46,7 @@
   },
   "steps": [
    {
-    "readout": "Step 1 of 18",
+    "readout": "Step 1 of 15",
     "stages": {
      "BST": {
       "nodes": "2[lit]@0,0",
@@ -68,7 +68,7 @@
     }
    },
    {
-    "readout": "Step 2 of 18",
+    "readout": "Step 2 of 15",
     "stages": {
      "BST": {
       "nodes": "2@0,0",
@@ -90,7 +90,7 @@
     }
    },
    {
-    "readout": "Step 3 of 18",
+    "readout": "Step 3 of 15",
     "stages": {
      "BST": {
       "nodes": "2[outline]@0,0",
@@ -112,7 +112,7 @@
     }
    },
    {
-    "readout": "Step 4 of 18",
+    "readout": "Step 4 of 15",
     "stages": {
      "BST": {
       "nodes": "2[outline]@0,0",
@@ -134,7 +134,7 @@
     }
    },
    {
-    "readout": "Step 5 of 18",
+    "readout": "Step 5 of 15",
     "stages": {
      "BST": {
       "nodes": "1[lit]@0,1 2[outline]@1,0",
@@ -156,7 +156,7 @@
     }
    },
    {
-    "readout": "Step 6 of 18",
+    "readout": "Step 6 of 15",
     "stages": {
      "BST": {
       "nodes": "1@0,1 2@1,0",
@@ -164,8 +164,8 @@
       "stray": ""
      },
      "AVL tree": {
-      "nodes": "1@0,1 2[outline]@1,0",
-      "edges": "2→1[lit]",
+      "nodes": "1[lit]@0,1 2@1,0",
+      "edges": "2→1",
       "stray": ""
      }
     },
@@ -178,7 +178,7 @@
     }
    },
    {
-    "readout": "Step 7 of 18",
+    "readout": "Step 7 of 15",
     "stages": {
      "BST": {
       "nodes": "1@0,1 2[red]@1,0",
@@ -186,8 +186,8 @@
       "stray": ""
      },
      "AVL tree": {
-      "nodes": "1@0,1 2[lit]@1,0",
-      "edges": "2→1[lit]",
+      "nodes": "1@0,1 2@1,0",
+      "edges": "2→1",
       "stray": ""
      }
     },
@@ -200,7 +200,7 @@
     }
    },
    {
-    "readout": "Step 8 of 18",
+    "readout": "Step 8 of 15",
     "stages": {
      "BST": {
       "nodes": "1@0,1 2@1,0",
@@ -208,21 +208,21 @@
       "stray": ""
      },
      "AVL tree": {
-      "nodes": "1@0,1 2@1,0",
+      "nodes": "1@0,1 2[red]@1,0",
       "edges": "2→1",
       "stray": ""
      }
     },
     "readouts": {
-     "Margin": "-1",
+     "Margin": "0",
      "BST nodes passed": "2",
-     "AVL nodes passed": "1",
+     "AVL nodes passed": "2",
      "BST stage count": "2",
-     "AVL tree stage count": "1"
+     "AVL tree stage count": "2"
     }
    },
    {
-    "readout": "Step 9 of 18",
+    "readout": "Step 9 of 15",
     "stages": {
      "BST": {
       "nodes": "1@0,1 2[outline]@1,0",
@@ -230,7 +230,7 @@
       "stray": ""
      },
      "AVL tree": {
-      "nodes": "1@0,1 2[red]@1,0",
+      "nodes": "1@0,1 2@1,0",
       "edges": "2→1",
       "stray": ""
      }
@@ -244,7 +244,7 @@
     }
    },
    {
-    "readout": "Step 10 of 18",
+    "readout": "Step 10 of 15",
     "stages": {
      "BST": {
       "nodes": "1@0,1 2[outline]@1,0",
@@ -252,21 +252,21 @@
       "stray": ""
      },
      "AVL tree": {
-      "nodes": "1@0,1 2@1,0",
+      "nodes": "1@0,1 2[outline]@1,0",
       "edges": "2→1",
       "stray": ""
      }
     },
     "readouts": {
-     "Margin": "-1",
+     "Margin": "0",
      "BST nodes passed": "3",
-     "AVL nodes passed": "2",
+     "AVL nodes passed": "3",
      "BST stage count": "3",
-     "AVL tree stage count": "2"
+     "AVL tree stage count": "3"
     }
    },
    {
-    "readout": "Step 11 of 18",
+    "readout": "Step 11 of 15",
     "stages": {
      "BST": {
       "nodes": "1@0,1 2[outline]@1,0 3[lit]@2,1",
@@ -274,21 +274,21 @@
       "stray": ""
      },
      "AVL tree": {
-      "nodes": "1@0,1 2[fill/rgb(43, 98, 163)/rgb(43, 98, 163)]@1,0",
-      "edges": "2→1",
+      "nodes": "1@0,1 2[outline]@1,0",
+      "edges": "2→1 2→↘[rgb(43, 98, 163)/rgb(43, 98, 163) opacity 0.95]",
       "stray": ""
      }
     },
     "readouts": {
-     "Margin": "-1",
+     "Margin": "0",
      "BST nodes passed": "3",
-     "AVL nodes passed": "2",
+     "AVL nodes passed": "3",
      "BST stage count": "3",
-     "AVL tree stage count": "2"
+     "AVL tree stage count": "3"
     }
    },
    {
-    "readout": "Step 12 of 18",
+    "readout": "Step 12 of 15",
     "stages": {
      "BST": {
       "nodes": "1@0,1 2[fill/rgb(41, 85, 149)/rgb(41, 85, 149)]@1,0 3[rgb(93, 137, 187)/rgb(41, 85, 149)/rgb(203, 203, 217)]@2,1",
@@ -297,50 +297,6 @@
      },
      "AVL tree": {
       "nodes": "1@0,1 2[outline]@1,0",
-      "edges": "2→1",
-      "stray": ""
-     }
-    },
-    "readouts": {
-     "Margin": "0",
-     "BST nodes passed": "3",
-     "AVL nodes passed": "3",
-     "BST stage count": "3",
-     "AVL tree stage count": "3"
-    }
-   },
-   {
-    "readout": "Step 13 of 18",
-    "stages": {
-     "BST": {
-      "nodes": "1@0,1 2@1,0 3@2,1",
-      "edges": "2→1 2→3",
-      "stray": ""
-     },
-     "AVL tree": {
-      "nodes": "1@0,1 2[outline]@1,0",
-      "edges": "2→1 2→↘[rgb(43, 98, 162)/rgb(43, 98, 162) opacity 0.95]",
-      "stray": ""
-     }
-    },
-    "readouts": {
-     "Margin": "0",
-     "BST nodes passed": "3",
-     "AVL nodes passed": "3",
-     "BST stage count": "3",
-     "AVL tree stage count": "3"
-    }
-   },
-   {
-    "readout": "Step 14 of 18",
-    "stages": {
-     "BST": {
-      "nodes": "1@0,1 2@1,0 3@2,1",
-      "edges": "2→1 2→3",
-      "stray": ""
-     },
-     "AVL tree": {
-      "nodes": "1@0,1 2[outline]@1,0",
       "edges": "2→1 2→↘[lit]",
       "stray": ""
      }
@@ -354,7 +310,7 @@
     }
    },
    {
-    "readout": "Step 15 of 18",
+    "readout": "Step 13 of 15",
     "stages": {
      "BST": {
       "nodes": "1@0,1 2@1,0 3@2,1",
@@ -376,7 +332,7 @@
     }
    },
    {
-    "readout": "Step 16 of 18",
+    "readout": "Step 14 of 15",
     "stages": {
      "BST": {
       "nodes": "1@0,1 2@1,0 3@2,1",
@@ -384,8 +340,8 @@
       "stray": ""
      },
      "AVL tree": {
-      "nodes": "1@0,1 2[outline]@1,0 3@2,1",
-      "edges": "2→1 2→3[lit]",
+      "nodes": "1@0,1 2@1,0 3[lit]@2,1",
+      "edges": "2→1 2→3",
       "stray": ""
      }
     },
@@ -398,29 +354,7 @@
     }
    },
    {
-    "readout": "Step 17 of 18",
-    "stages": {
-     "BST": {
-      "nodes": "1@0,1 2@1,0 3@2,1",
-      "edges": "2→1 2→3",
-      "stray": ""
-     },
-     "AVL tree": {
-      "nodes": "1@0,1 2[lit]@1,0 3@2,1",
-      "edges": "2→1 2→3[lit]",
-      "stray": ""
-     }
-    },
-    "readouts": {
-     "Margin": "0",
-     "BST nodes passed": "3",
-     "AVL nodes passed": "3",
-     "BST stage count": "3",
-     "AVL tree stage count": "3"
-    }
-   },
-   {
-    "readout": "Step 18 of 18",
+    "readout": "Step 15 of 15",
     "stages": {
      "BST": {
       "nodes": "1@0,1 2@1,0 3@2,1",
