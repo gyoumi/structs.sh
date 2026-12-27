@@ -59,11 +59,12 @@ export const withText = (tree, path, text) => {
 export const inFolder = (folderPath) => ({ status: 'folder', folder: folderPath });
 export const ROOT_SELECTED = inFolder('root');
 const parentPath = (path) => path.slice(0, path.lastIndexOf('/'));
-export const onFile = (filePath, folderPath = parentPath(filePath)) => ({ status: 'file', file: filePath, folder: folderPath });
+export const onFile = (file) => ({ status: 'file', file, folder: parentPath(file), target: 'file' });
+export const onFolderWithFile = (folder, file) => ({ status: 'file', file, folder, target: 'folder' });
 
 export const CLOSED = { status: 'closed' };
 export const creating = (what, name = '') => ({ status: 'create', what, name });
-export const DELETING = { status: 'delete' };
+export const deleting = (what, path) => ({ status: 'delete', what, path });
 
 export const UNLOADED = { status: 'unloaded' };
 export const loaded = ({ tree = TREE, expanded = [], selection = ROOT_SELECTED, dialog = CLOSED } = {}) =>

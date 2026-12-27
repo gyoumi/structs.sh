@@ -95,17 +95,17 @@ and remove any temporary action-generator workaround recorded below.
   - **Found by:** `2c.1` probes on `/debugger`; with the gate removed, `treeShown` and `treeStored` fail within seconds of a live `debugger-files` run (a second Delete after deleting `root/lists/linked_list.c` removed `lists`; a double-click on Delete with `root/empty/hello.c` open removed `empty`), and `noEngineFailure` fails for Compile.
   - **Fix:** #245 made `LocalStorageFS.findNodeByPath` match exact paths only, reset selection to `root` on Delete and `rm` of the open file, guarded double-clicks on Delete, and returned errors in a deleted console working folder. Temporary gates and `fileDeleted`/`folderDeleted` model states were removed in `filesWatch.ts`, `filesActions.ts`, `filesExtractor.ts`, `shellCommands.ts`, `shellActions.ts`, and `shellRun.ts`.
 
-- **B15. A folder cannot be deleted while a file is open.**
+- **B15. A folder cannot be deleted while a file is open.** (Fixed in #262.)
   - **Found by:** `2c.1` probes on `/debugger`.
   - **Repro:** open a file, click another folder, click Delete and confirm. The open file is deleted, although the folder was picked last and the dialog (`Are you sure you want to delete this file?`) does not say what it deletes. Nothing shows which folder is selected.
   - **Root cause:** `FileManager.tsx` deletes `currFocusFilePath || currFocusDirPath`, so an open file always wins.
-  - **Temporary gate:** none. The model expects it: `filesWatch.ts` deletes the open file whatever folder was selected since. When fixing B15, make `confirmed` in a delete dialog delete what the page then deletes (the last thing clicked, or what the dialog names).
+  - **Fix:** Delete follows the last file or folder clicked, including a folder collapsed while a file stays open. The model checks the title against the target captured when the dialog opened. Deleting a folder clears the editor only if it contained the open file. Delete at root closes the dialog without saving.
 
 - **B16. [Fixed in #245] Create before anything is selected stores the item with a broken path.**
   - **Found by:** `2c.1` probes on `/debugger`; with the gate removed, `treeStored` fails in a live `debugger-files` run (`root/Data: expected path "root/Data", got "/Data"`).
   - **Fix:** #245 initialised `currFocusDirPath` to `'root'`. Temporary gate removed in `filesWatch.ts`, `filesActions.ts`, and `shellActions.ts`.
 
-- **B17. Some names break the tree.**
+- **B17. Some names break the tree.** (Fixed in #245 and #262.)
   - **Found by:** `2c.1` probes on `/debugger`; with `a/b` allowed, `treeStored` fails in a live `debugger-files` run (`root/work/a/b: expected a name, not empty and without "/", got "a/b"`).
   - **Repro:**
     - A name with `/` (`a/b`) means its folder everywhere but in the list. Inside a folder, work is lost as in B14: with `work` holding `hello.c` and `keep.c`, create `a/b` in it, open it, type (the text goes into `work`'s own `data`) and click Delete: all of `work` is removed. Directly in `root` the text goes into the root folder's `data` and Delete does nothing.
@@ -113,19 +113,19 @@ and remove any temporary action-generator workaround recorded below.
     - Names every object has (`constructor`, `toString`, `__proto__`): `File already exists.`
     - *Console (2c.2):* `touch root` at the prompt in `root` stores a file called `root`; `ls` there then lists nothing, and the next `touch`, `mkdir` or `rm` blanks the whole page (uncaught TypeError, empty body), again after every reload, as the file stays stored and the pane cannot delete it either. `mkdir root` in `root` sends everything made at the prompt in `root` into it.
   - **Root cause:** names are used as keys of plain objects and as path segments without checks; `findNodeByPath` splits on `/` and skips a segment called `root`.
-  - **Temporary gate:** `bombadil/debugger/filesNames.ts` (`isForbiddenName`): the spec never types or confirms such a name, in the dialog or after `touch` and `mkdir` (`bombadil/debugger/shellCommands.ts`); with it removed for `touch`, `consoleShown` fails in a live `debugger-shell` run (`touch root`, then `ls` in `root`: expected `work lists empty root`, shown nothing). Remove those cases when fixing B17, but keep the one for digits-only names: JavaScript orders such keys first, which the model does not follow.
+  - **Fix:** The pane and shell now exercise `root`, `constructor`, `toString` and `hasOwnProperty`. The pane must reject `/` and `__proto__` without closing Create. `touch` and `mkdir` reject `__proto__` with an error. Other operands of `touch` still work. The generator skips digits-only names because JavaScript orders integer keys before other keys. The `mkdir` slash case still waits on B24.
 
-- **B18. Text typed with no file open is saved as the root folder's `data`.**
+- **B18. Text typed with no file open is saved as the root folder's `data`.** (Fixed in #262.)
   - **Found by:** `2c.1` probes on `/debugger`; with the gate removed, `treeStored` (`root: expected a folder without data`) and `openFileShown` fail at once in a live `debugger-files` run.
   - **Repro:** load `/debugger`, type into the empty editor, and reload: the text comes back in the empty editor. Compile only says `No file being selected`.
   - **Root cause:** `CodeEditor.tsx` looks up `currFocusFilePath` `''`, which `getFileFromPath` resolves to the root folder, and saves edits into it.
-  - **Temporary gate:** `bombadil/debugger/filesActions.ts` only writes into the editor while a file is open (`file`). Remove that gate when fixing B18.
+  - **Fix:** `openFileShown` checks that Ace is empty and read-only with no file open, and editable when a file is open. `typeWithoutFile` tries typing through Ace’s input handler. `treeStored` rejects any folder with a `data` field.
 
-- **B19. The bundled `linked_list_delete.c` has a wrong `parentPath`.** (Minor.)
+- **B19. The bundled `linked_list_delete.c` has a wrong `parentPath`.** (Fixed in #262.)
   - **Found by:** `2c.1` probes on `/debugger`.
   - **Repro:** on a fresh profile, open `2521_Tut02/linked_list_delete.c` and create a file: its path lacks `root/` (`2521_Tut02/new.c`). `readTree` (`filesChecks.ts`) rejects the bundled tree for the same reason.
   - **Root cause:** `INITIAL_LOCAL_STORAGE_FS` in `IFileSystem.ts` gives it parentPath `2521_Tut02` instead of `root/2521_Tut02`.
-  - **Temporary gate:** none. `bombadil/specs/debugger-files.ts` writes its own small tree first (`filesPrograms.ts`) and checks nothing before.
+  - **Fix:** The bundled file now names `root/2521_Tut02` as its parent. A Node test runs `readTree` on the bundled tree before any path repair.
 
 - **B20. [Fixed in #246] When storage is full, work is lost without a word.**
   - **Found by:** `2c.1` probes on `/debugger`.
@@ -392,6 +392,12 @@ and remove any temporary action-generator workaround recorded below.
   - **Repro:** at 390×844 on `/debugger`, compile a valid program, immediately switch to Files and tap Create folder as “Debug session started.” appears. In Chromium the tap at (304, 145) hits the alert. The same tap after it clears opens Create New Folder.
   - **Root cause:** the alert spans y=116–164 over the toolbar. It can appear after a button passes the hit test and before the tap lands.
   - **Temporary gate:** `filesActions.ts` defers phone Create file, Create folder and Delete while the file or shell model awaits startup. Once started, the usual hit test skips covered targets. Remove `canClickFileToolbar` when the notification no longer intercepts taps. All dialog checks stay active.
+
+- **B65. The moving timeline label can intercept a click on the debugger controls above it.**
+  - **Found by:** [the phone debugger-timeline job on #269](https://github.com/gyoumi/structs.sh/actions/runs/52108121181/job/161125288043). After dragging to the end of the first 30 steps of `append.c`, clicking Play jumped from index 29 to 18 without loading another step.
+  - **Repro:** at 390×844, compile `append.c` and click Play. Focus the slider, press Home then End and click the centre of Play while the number crosses it. In Chromium, pausing the thumb's left transition at 56 ms put the label over (191, 778). That click jumped to 18. Clicking (191, 767) in the same position kept index 29 and loaded more steps.
+  - **Root cause:** the slider sits below the buttons. Its value label accepts pointer events and extends up to y=774 over the button row. The label can reach the click point after hit testing and move away before the next observation.
+  - **Temporary gate:** `timelineButtonTargets` picks a point a quarter of the way down each button only when the slider is below it. Remove the offset when the label no longer takes clicks meant for buttons. Slider actions and buffer assertions stay unchanged.
 
 - **B66. A game another tab finished can show a score of 0.** (Minor.)
   - **Found by:** the `3c.2` trace, looked at in the inspector: after `syncOtherTabStorage` with three tries, the score card shows `0 / goal 34` beside `Goal reached ⭐` and `Highest 36`.

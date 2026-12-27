@@ -2,7 +2,9 @@
 // program, until its gcc line shows or something overtakes it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canClickFileToolbar, NO_COMPILE, transition } from './filesCompile.ts';
+import { canClickFileToolbar, NO_COMPILE, overtakesCompile, transition } from './filesCompile.ts';
+import { transition as filesTransition } from './filesWatch.ts';
+import { clickFile, clickFolder, CONFIRMED, DELETE_CLICKED, loaded, onFile, TREE, without } from './filesWatchTestKit.mjs';
 
 const pending = Object.freeze({ status: 'pending', id: 2, name: 'hello.c' });
 const started = Object.freeze({ status: 'started', id: 2, name: 'hello.c' });
@@ -31,7 +33,31 @@ test('a Compile click', () => {
   assert.equal(transition(pending, { type: 'clicked', id: 2, name: 'a.c' }), pending, 'an id that is not newer is ignored');
 });
 
-test('a file click or a delete overtakes only a pending compile', () => {
+const hello = 'root/work/hello.c';
+const counter = 'root/work/counter.c';
+const open = loaded({ selection: onFile(hello), expanded: ['root', 'root/work'] });
+const remove = (removed) => ({ type: 'shellRan', tree: without(TREE, removed), removed });
+
+for (const [action, events, expected] of [
+  ['click counter.c', [clickFile(counter)], true],
+  ['reselect hello.c', [clickFile(hello)], true],
+  ['delete hello.c', [DELETE_CLICKED, CONFIRMED], true],
+  ['delete its parent', [clickFolder('root/work'), DELETE_CLICKED, CONFIRMED], true],
+  ['rm hello.c', [remove(hello)], true],
+  ['confirm Delete at root', [clickFolder('root'), DELETE_CLICKED, CONFIRMED], false],
+  ['delete the unrelated lists folder', [clickFolder('root/lists'), DELETE_CLICKED, CONFIRMED], false],
+  ['rm counter.c', [remove(counter)], false],
+]) {
+  const why = `${action} should ${expected ? 'overtake' : 'preserve'} the pending compile of hello.c`;
+  test(why, () => {
+    const before = events.slice(0, -1).reduce(filesTransition, open);
+    const event = events.at(-1);
+    const after = filesTransition(before, event);
+    assert.equal(overtakesCompile(event, before.selection, after.selection), expected, why);
+  });
+}
+
+test('an overtaking event clears only a pending compile', () => {
   assert.equal(transition(pending, { type: 'overtaken' }), NO_COMPILE, 'pending: nothing is expected any more');
   assert.equal(transition(started, { type: 'overtaken' }), started, 'started: nothing changes');
   assert.equal(transition(NO_COMPILE, { type: 'overtaken' }), NO_COMPILE, 'none: nothing changes');

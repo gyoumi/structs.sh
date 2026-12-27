@@ -54,6 +54,7 @@ function ls(tree: FolderNode, cwd: Path, arg: string): ShellResult {
 function mkdir(tree: FolderNode, cwd: Path, name: string): ShellResult {
   if (name === '') return unchanged(tree, cwd, 'mkdir: missing operand\n');
   if (name.includes('/')) return unchanged(tree, cwd, `mkdir: cannot create directory ${name}`);
+  if (name === '__proto__') return unchanged(tree, cwd, `mkdir: cannot create directory ${name}\n`);
   const folder = nodeAt(tree, cwd);
   if (folder?.kind !== 'folder') return unchanged(tree, cwd, `mkdir: ${name}: No such file or directory\n`);
   if (folder.children.some((c) => c.name === name)) return unchanged(tree, cwd, 'failed to create a new directory, directory exists');
@@ -68,8 +69,9 @@ function touch(tree: FolderNode, cwd: Path, arg: string): ShellResult {
   if (folder?.kind !== 'folder') {
     return unchanged(tree, cwd, rawNames.map((name) => `touch: ${name}: No such file or directory\n`).join(''));
   }
-  const names = [...new Set(rawNames)].filter((name) => !folder.children.some((c) => c.name === name));
-  return unchanged(appended(tree, cwd, names.map((name) => ({ kind: 'file', name, text: EMPTY_TEXT }))), cwd);
+  const output = "Unable to create file: '__proto__' is not allowed.\n".repeat(rawNames.filter((name) => name === '__proto__').length);
+  const names = [...new Set(rawNames)].filter((name) => name !== '__proto__' && !folder.children.some((c) => c.name === name));
+  return unchanged(appended(tree, cwd, names.map((name) => ({ kind: 'file', name, text: EMPTY_TEXT }))), cwd, output);
 }
 
 function rm(tree: FolderNode, cwd: Path, arg: string): ShellResult {

@@ -8,16 +8,23 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { EMPTY_TEXT, NO_FILES } from './filesWatch.ts';
 import {
-  CANCELLED, clickCreate, clickFile, clickFolder, CLOSED, CONFIRMED, creating, DELETE_CLICKED, DELETING, edited,
+  CANCELLED, clickCreate, clickFile, clickFolder, CLOSED, CONFIRMED, creating, DELETE_CLICKED, deleting, edited,
   ERASED, EVERY_EVENT, expectNext, expectSame, file, folder, inFolder, load, loaded,
-  onFile, root, ROOT_SELECTED, show, TREE, typed, UNLOADED, withChild, without, withText,
+  onFile, onFolderWithFile, root, ROOT_SELECTED, show, TREE, typed, UNLOADED, withChild, without, withText,
 } from './filesWatchTestKit.mjs';
 
 const HELLO = 'root/work/hello.c';
 const COUNTER = 'root/work/counter.c';
 const LINKED = 'root/lists/linked_list.c';
 const ALL_EXPANDED = ['root', 'root/work', 'root/lists', 'root/empty'];
-const SELECTIONS = [ROOT_SELECTED, inFolder('root/work'), onFile(HELLO)];
+const TARGETS = [
+  [ROOT_SELECTED, deleting('folder', 'root')],
+  [inFolder('root/work'), deleting('folder', 'root/work')],
+  [onFile(HELLO), deleting('file', HELLO)],
+  [onFolderWithFile('root/work', HELLO), deleting('folder', 'root/work')],
+  [onFolderWithFile('root', HELLO), deleting('folder', 'root')],
+];
+const SELECTIONS = TARGETS.map(([selection]) => selection);
 // hello.c in two folders, each with its own text.
 const TWINS = root(folder('work', file('hello.c', 'W')), folder('lists', file('hello.c', 'L')));
 
@@ -43,8 +50,8 @@ describe('transition from unloaded', () => {
 describe('transition on loaded (a reload) from loaded', () => {
   it('resets to a fresh page with the tree loaded, whatever was going on', () => {
     const fresh = loaded({ tree: TWINS });
-    for (const selection of SELECTIONS) {
-      for (const dialog of [CLOSED, creating('file', 'a.c'), DELETING]) {
+    for (const [selection, target] of TARGETS) {
+      for (const dialog of [CLOSED, creating('file', 'a.c'), target]) {
         expectNext(loaded({ expanded: ALL_EXPANDED, selection, dialog }), load(TWINS), fresh,
           `a reload forgets expanded folders, the selection (${selection.status}) and the dialog (${dialog.status}), and shows the stored tree`);
       }
@@ -55,7 +62,7 @@ describe('transition on loaded (a reload) from loaded', () => {
 describe('a dialog is modal', () => {
   const blocked = [clickFolder('root'), clickFolder('root/work'), clickFile(HELLO), clickCreate('file'), clickCreate('folder'), DELETE_CLICKED, edited('X')];
   it('while a create or delete dialog is open, clicks in the tree, Create, Delete and edits are ignored', () => {
-    for (const dialog of [creating('file', 'a.c'), creating('folder', ''), DELETING]) {
+    for (const dialog of [creating('file', 'a.c'), creating('folder', ''), deleting('file', HELLO)]) {
       const s = loaded({ expanded: ['root', 'root/work'], selection: onFile(HELLO), dialog });
       for (const event of blocked) expectSame(s, event, `the ${dialog.status} dialog covers the page, so ${event.type} does nothing`);
     }
@@ -66,8 +73,8 @@ describe('a dialog is modal', () => {
     }
   });
   it('the delete dialog has no name field: typing and Backspace are ignored', () => {
-    expectSame(loaded({ selection: onFile(HELLO), dialog: DELETING }), typed('a.c'), 'the delete dialog has only Cancel and Delete');
-    expectSame(loaded({ selection: onFile(HELLO), dialog: DELETING }), ERASED, 'the delete dialog has only Cancel and Delete');
+    expectSame(loaded({ selection: onFile(HELLO), dialog: deleting('file', HELLO) }), typed('a.c'), 'the delete dialog has only Cancel and Delete');
+    expectSame(loaded({ selection: onFile(HELLO), dialog: deleting('file', HELLO) }), ERASED, 'the delete dialog has only Cancel and Delete');
   });
 });
 
@@ -77,18 +84,18 @@ describe('transition on folderClicked', () => {
     expectNext(loaded({ expanded: ['root'], selection: inFolder('root') }), clickFolder('root/work'), loaded({ expanded: ['root', 'root/work'], selection: inFolder('root/work') }), 'another folder becomes the one Create uses');
     expectNext(loaded({ expanded: ['root'], selection: inFolder('root/work') }), clickFolder('root/work'), loaded({ expanded: ['root', 'root/work'], selection: inFolder('root/work') }), 'expanding the folder already selected');
   });
-  it('with a file open the status and file stay; only the folder changes', () => {
-    expectNext(loaded({ expanded: ['root', 'root/work'], selection: onFile(HELLO) }), clickFolder('root/lists'), loaded({ expanded: ['root', 'root/work', 'root/lists'], selection: onFile(HELLO, 'root/lists') }), 'measured: selecting a folder keeps the file open');
+  it('expanding a folder selects it for Create and Delete while the file stays open', () => {
+    expectNext(loaded({ expanded: ['root', 'root/work'], selection: onFile(HELLO) }), clickFolder('root/lists'), loaded({ expanded: ['root', 'root/work', 'root/lists'], selection: onFolderWithFile('root/lists', HELLO) }), 'measured: selecting a folder keeps the file open');
   });
-  it('an expanded folder is collapsed with every folder below it; the selection stays', () => {
-    expectNext(loaded({ expanded: ['root', 'root/work'], selection: inFolder('root/lists') }), clickFolder('root/work'), loaded({ expanded: ['root'], selection: inFolder('root/lists') }), 'measured: collapsing leaves the selection alone');
-    expectNext(loaded({ expanded: ALL_EXPANDED, selection: inFolder('root/work') }), clickFolder('root'), loaded({ expanded: [], selection: inFolder('root/work') }), 'collapsing root forgets the expanded folders inside it, the hidden selection stays');
-    expectNext(loaded({ expanded: ['root', 'root/work'], selection: onFile(HELLO) }), clickFolder('root/work'), loaded({ expanded: ['root'], selection: onFile(HELLO) }), 'collapsing the folder of the open file keeps it open');
+  it('collapsing a folder selects it and forgets its expanded descendants', () => {
+    expectNext(loaded({ expanded: ['root', 'root/work'], selection: inFolder('root/lists') }), clickFolder('root/work'), loaded({ expanded: ['root'], selection: inFolder('root/work') }), 'the folder clicked becomes the target for Create and Delete');
+    expectNext(loaded({ expanded: ALL_EXPANDED, selection: inFolder('root/work') }), clickFolder('root'), loaded({ expanded: [], selection: ROOT_SELECTED }), 'collapsing root selects root and forgets the expanded folders inside it');
+    expectNext(loaded({ expanded: ['root', 'root/work'], selection: onFile(HELLO) }), clickFolder('root/work'), loaded({ expanded: ['root'], selection: onFolderWithFile('root/work', HELLO) }), 'collapsing the parent selects it and keeps its file open');
   });
   it('collapsing removes only paths below the folder, not siblings whose names start the same', () => {
     const tree = root(folder('work', folder('inner')), folder('workshop', folder('inner')), folder('work x'));
     const expanded = ['root', 'root/work', 'root/work/inner', 'root/workshop', 'root/workshop/inner', 'root/work x'];
-    expectNext(loaded({ tree, expanded, selection: inFolder('root') }), clickFolder('root/work'), loaded({ tree, expanded: ['root', 'root/workshop', 'root/workshop/inner', 'root/work x'], selection: inFolder('root') }),
+    expectNext(loaded({ tree, expanded, selection: inFolder('root') }), clickFolder('root/work'), loaded({ tree, expanded: ['root', 'root/workshop', 'root/workshop/inner', 'root/work x'], selection: inFolder('root/work') }),
       '"root/workshop" and "root/work x" are not below "root/work" (below means starting with "root/work/")');
   });
   it('is ignored for a path that is not a folder in the tree', () => {
@@ -103,13 +110,14 @@ describe('transition on fileClicked', () => {
   it('opens the file and makes its parent the folder for Create, from any selection', () => {
     const base = { expanded: ['root', 'root/work', 'root/lists'] };
     for (const selection of [ROOT_SELECTED, inFolder('root/empty'), onFile(LINKED)]) {
-      expectNext(loaded({ ...base, selection }), clickFile(HELLO), loaded({ ...base, selection: onFile(HELLO, 'root/work') }), `measured: clicking a file opens it, from ${show(selection)}`);
+      expectNext(loaded({ ...base, selection }), clickFile(HELLO), loaded({ ...base, selection: onFile(HELLO) }), `measured: clicking a file opens it, from ${show(selection)}`);
     }
   });
-  it('the file already open with its own folder: the same object; with another folder: back to its parent', () => {
+  it('clicking the open file restores its target and parent unless already selected', () => {
     const base = { expanded: ['root', 'root/work'] };
     expectSame(loaded({ ...base, selection: onFile(HELLO) }), clickFile(HELLO), 'nothing changes');
-    expectNext(loaded({ ...base, selection: onFile(HELLO, 'root/lists') }), clickFile(HELLO), loaded({ ...base, selection: onFile(HELLO, 'root/work') }), 'clicking the open file makes its folder the one for Create again');
+    expectNext(loaded({ ...base, selection: onFolderWithFile('root/work', HELLO) }), clickFile(HELLO), loaded({ ...base, selection: onFile(HELLO) }), 'the parent was selected, clicking its open file restores the file target');
+    expectNext(loaded({ ...base, selection: onFolderWithFile('root/lists', HELLO) }), clickFile(HELLO), loaded({ ...base, selection: onFile(HELLO) }), 'clicking the open file makes its folder the one for Create again');
   });
   it('the same name in two folders: the clicked one opens', () => {
     expectNext(loaded({ tree: TWINS, expanded: ['root', 'root/work', 'root/lists'], selection: onFile('root/work/hello.c') }), clickFile('root/lists/hello.c'),
@@ -131,9 +139,9 @@ describe('transition on createClicked and deleteClicked', () => {
       }
     }
   });
-  it('deleteClicked opens the delete dialog, whatever is selected', () => {
-    for (const selection of SELECTIONS) {
-      expectNext(loaded({ expanded: ['root'], selection }), DELETE_CLICKED, loaded({ expanded: ['root'], selection, dialog: DELETING }), `the dialog asks before anything happens (selection ${selection.status})`);
+  it('deleteClicked captures the selected kind and full path', () => {
+    for (const [selection, dialog] of TARGETS) {
+      expectNext(loaded({ expanded: ['root'], selection }), DELETE_CLICKED, loaded({ expanded: ['root'], selection, dialog }), `Delete captures the target for ${show(selection)}`);
     }
   });
 });
@@ -166,8 +174,8 @@ describe('transition on typedName and erasedName', () => {
 
 describe('transition on cancelled', () => {
   it('closes any dialog and changes nothing else (Cancel, Escape, click outside)', () => {
-    for (const selection of SELECTIONS) {
-      for (const dialog of [creating('file', 'a.c'), creating('folder', ''), DELETING]) {
+    for (const [selection, target] of TARGETS) {
+      for (const dialog of [creating('file', 'a.c'), creating('folder', ''), target]) {
         expectNext(loaded({ expanded: ['root'], selection, dialog }), CANCELLED, loaded({ expanded: ['root'], selection }), `measured: closing does nothing (${dialog.status}, selection ${selection.status})`);
       }
     }
@@ -182,7 +190,7 @@ describe('transition on confirmed in a create dialog', () => {
     expectNext(createIn(inFolder('root/empty'), 'file', 'first.c'), CONFIRMED, loaded({ tree: withChild(TREE, 'root/empty', file('first.c')), expanded: ['root'], selection: inFolder('root/empty') }), 'the first item of an empty folder');
   });
   it('uses the folder of the selection: folder or file (maybe not the file\'s own)', () => {
-    expectNext(createIn(onFile(HELLO, 'root/lists'), 'file', 'b.c'), CONFIRMED, loaded({ tree: withChild(TREE, 'root/lists', file('b.c')), expanded: ['root'], selection: onFile(HELLO, 'root/lists') }), 'a folder selected after opening hello.c gets the item; hello.c stays open');
+    expectNext(createIn(onFolderWithFile('root/lists', HELLO), 'file', 'b.c'), CONFIRMED, loaded({ tree: withChild(TREE, 'root/lists', file('b.c')), expanded: ['root'], selection: onFolderWithFile('root/lists', HELLO) }), 'a folder selected after opening hello.c gets the item; hello.c stays open');
     expectNext(createIn(onFile(HELLO), 'folder', 'sub'), CONFIRMED, loaded({ tree: withChild(TREE, 'root/work', folder('sub')), expanded: ['root'], selection: onFile(HELLO) }), 'measured: opening a file makes its folder the one for Create');
     expectNext(createIn(ROOT_SELECTED, 'file', 'a.c', []), CONFIRMED, loaded({ tree: withChild(TREE, 'root', file('a.c')), expanded: [], selection: ROOT_SELECTED }), 'before anything is clicked, Create puts the item in root (B16 fixed)');
   });
@@ -204,6 +212,20 @@ describe('transition on confirmed in a create dialog', () => {
       [onFile(LINKED), 'file', 'linked_list.c', 'the open file\'s own name in its folder'],
     ]) expectNext(createIn(selection, what, name), CONFIRMED, loaded({ expanded: ['root'], selection }), why);
   });
+  it('creates folders and files with names shared with root or Object.prototype', () => {
+    for (const name of ['root', 'constructor', 'toString', 'hasOwnProperty', '__proto__.c']) {
+      for (const item of [file(name), folder(name)]) {
+        expectNext(createIn(ROOT_SELECTED, item.kind, name), CONFIRMED, loaded({ tree: withChild(TREE, 'root', item), expanded: ['root'] }), `a new ${item.kind} named ${show(name)} in root`);
+      }
+    }
+  });
+  it('keeps the Create dialog open after a rejected name', () => {
+    for (const what of ['file', 'folder']) {
+      for (const name of ['__proto__', 'a/b']) {
+        expectSame(createIn(ROOT_SELECTED, what, name), CONFIRMED, `invalid ${what} name ${show(name)} stays available for correction`);
+      }
+    }
+  });
   it('blank: an empty or all-space name is ignored, the dialog stays open', () => {
     for (const name of ['', ' ', '   ']) {
       expectSame(createIn(inFolder('root'), 'file', name), CONFIRMED, `measured: Create is disabled while the name ${show(name)} is blank`);
@@ -212,10 +234,12 @@ describe('transition on confirmed in a create dialog', () => {
 });
 
 describe('transition on confirmed in the delete dialog', () => {
-  const deleteWith = (selection, expanded = ['root', 'root/work'], tree = TREE) => loaded({ tree, expanded, selection, dialog: DELETING });
-  it('with a file open: the file goes and selection resets to root', () => {
+  const deleteWith = (selection, expanded = ['root', 'root/work'], tree = TREE) => {
+    const dialog = selection.target === 'file' ? deleting('file', selection.file) : deleting('folder', selection.folder);
+    return loaded({ tree, expanded, selection, dialog });
+  };
+  it('with a file selected: the file goes and selection resets to root', () => {
     expectNext(deleteWith(onFile(HELLO)), CONFIRMED, loaded({ tree: without(TREE, HELLO), expanded: ['root', 'root/work'], selection: ROOT_SELECTED }), 'measured: deletes the open file and resets selection to root');
-    expectNext(deleteWith(onFile(HELLO, 'root/lists')), CONFIRMED, loaded({ tree: without(TREE, HELLO), expanded: ['root', 'root/work'], selection: ROOT_SELECTED }), 'B15: the open file goes although root/lists was picked last; selection resets to root');
     expectNext(deleteWith(onFile(LINKED)), CONFIRMED, loaded({ tree: without(TREE, LINKED), expanded: ['root', 'root/work'], selection: ROOT_SELECTED }), 'the only file of lists: an empty folder stays');
     const inRoot = root(file('a.c', 'A'), folder('work'));
     expectNext(deleteWith(onFile('root/a.c'), ['root'], inRoot), CONFIRMED, loaded({ tree: root(folder('work')), expanded: ['root'], selection: ROOT_SELECTED }), 'a file right in root');
@@ -231,7 +255,23 @@ describe('transition on confirmed in the delete dialog', () => {
       'root/work and root/work/inner leave expanded; root/workshop is not below root/work');
     expectNext(deleteWith(inFolder('root/empty'), ['root']), CONFIRMED, loaded({ tree: without(TREE, 'root/empty'), expanded: ['root'], selection: ROOT_SELECTED }), 'an empty, collapsed folder');
   });
+  it('clears a file below the deleted folder but keeps one below a sibling with a shared prefix', () => {
+    const tree = root(folder('work', folder('sub', file('x.c'))), folder('workshop', file('x.c')));
+    const remaining = without(tree, 'root/work');
+    for (const [open, selection] of [
+      ['root/work/sub/x.c', ROOT_SELECTED],
+      ['root/workshop/x.c', onFolderWithFile('root', 'root/workshop/x.c')],
+    ]) {
+      const before = deleteWith(onFolderWithFile('root/work', open), ['root', 'root/work', 'root/work/sub'], tree);
+      const after = expectNext(before, CONFIRMED, loaded({ tree: remaining, expanded: ['root'], selection }), `deleting work while ${open} is open`);
+      expectSame(after, CONFIRMED, 'a repeated confirmation during fade-out must do nothing');
+    }
+  });
   it('with root selected: the dialog closes and nothing else changes', () => {
+    const selection = onFolderWithFile('root', HELLO);
+    expectNext(deleteWith(selection, []), CONFIRMED, loaded({ selection }), 'root remains protected even with hello.c open');
+    const tree = withChild(TREE, 'root', folder('root'));
+    expectNext(deleteWith(inFolder('root/root'), ['root'], tree), CONFIRMED, loaded({ expanded: ['root'] }), 'a folder named root inside root is a regular delete target');
     expectNext(deleteWith(ROOT_SELECTED, ['root'], TREE), CONFIRMED, loaded({ tree: TREE, expanded: ['root'], selection: ROOT_SELECTED }), 'measured: root cannot be deleted');
   });
 });
@@ -239,14 +279,14 @@ describe('transition on confirmed in the delete dialog', () => {
 describe('transition on edited', () => {
   it('with a file open: replaces its text', () => {
     expectNext(loaded({ expanded: ['root', 'root/work'], selection: onFile(HELLO) }), edited('H2'), loaded({ tree: withText(TREE, HELLO, 'H2'), expanded: ['root', 'root/work'], selection: onFile(HELLO) }), 'the whole text of the open file is replaced');
-    expectNext(loaded({ selection: onFile(HELLO, 'root/lists') }), edited(''), loaded({ tree: withText(TREE, HELLO, ''), selection: onFile(HELLO, 'root/lists') }), 'the open file is edited whatever folder was picked since');
+    expectNext(loaded({ selection: onFolderWithFile('root/lists', HELLO) }), edited(''), loaded({ tree: withText(TREE, HELLO, ''), selection: onFolderWithFile('root/lists', HELLO) }), 'the open file is edited whatever folder was picked since');
     expectNext(loaded({ tree: TWINS, selection: onFile('root/lists/hello.c') }), edited('L2'), loaded({ tree: withText(TWINS, 'root/lists/hello.c', 'L2'), selection: onFile('root/lists/hello.c') }), 'measured: each hello.c keeps its own text');
   });
   it('the same text changes nothing', () => {
     expectSame(loaded({ selection: onFile(HELLO) }), edited('H'), 'hello.c already holds H');
   });
   it('is ignored unless a file is open', () => {
-    expectSame(loaded({ selection: ROOT_SELECTED }), edited('X'), 'B18 gate: no file open');
-    expectSame(loaded({ selection: inFolder('root/work') }), edited('X'), 'B18 gate: only a folder selected');
+    expectSame(loaded({ selection: ROOT_SELECTED }), edited('X'), 'B18: no file open');
+    expectSame(loaded({ selection: inFolder('root/work') }), edited('X'), 'B18: only a folder selected');
   });
 });

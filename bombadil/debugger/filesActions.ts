@@ -2,12 +2,10 @@
 // tour, the spec's own small tree (written once) and the root folder, they
 // click folder and file rows, create files and folders (typing names, then
 // Create, a double-click on it, Cancel, Escape or a click outside), delete
-// the open file or, with no file open since load, the selected folder
+// the selected file or folder even with a different file open
 // (including double-clicking Delete), write programs into files, compile,
 // reload, toggle the theme, and fill and free localStorage with work in
-// between. At most about 9 rows stay visible, so all can be clicked. Gates
-// for client bugs (docs/bombadil-findings.md): B17 no name holds '/', `root`
-// (in root) or a name every object has; B18 nothing is typed with no file open.
+// between. At most about 9 rows stay visible, so all can be clicked.
 import { actions, extract, getFingerprint, weighted, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import { reload } from '@antithesishq/bombadil/browser/defaults/actions';
 import type { ActionGenerator } from '@antithesishq/bombadil';
@@ -15,12 +13,12 @@ import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
 import { clickableTargets, clicksOn, panels, showFiles, theme, toClick } from './debuggerActions.ts';
 import { debuggerCell } from './debuggerExtractor.ts';
 import { canClickFileToolbar } from './filesCompile.ts';
-import { doubleConfirm as doubleConfirmAction, fillStorage, freeStorage, seedFiles, writeProgram } from './filesCustom.ts';
+import { doubleConfirm as doubleConfirmAction, fillStorage, freeStorage, seedFiles, typeWithoutFile, writeProgram } from './filesCustom.ts';
 import { filesCell, openValidFile, type FilesModel } from './filesExtractor.ts';
 import { dialogButton, dialogOf, FILES_SELECTORS, isNameFocused, readRows, rowLabels } from './filesPage.ts';
 import { isForbiddenName, literal, MAX_NAME_LENGTH, NAME_PIECES } from './filesNames.ts';
 import { PROGRAM_NAMES, VALID_TEXTS } from './filesPrograms.ts';
-import { createFolder, createOutcome, nodeAt, openText, parentOf, visibleRows, type Dialog, type FilesWatch, type Path, type Row } from './filesWatch.ts';
+import { createFolder, createOutcome, folderSelected, nodeAt, openText, parentOf, visibleRows, type Dialog, type FilesWatch, type Path, type Row } from './filesWatch.ts';
 
 type Loaded = Extract<FilesWatch, { status: 'loaded' }>;
 type Seeded = Extract<FilesModel, { status: 'seeded' }>;
@@ -113,17 +111,17 @@ const twinPaths = (watch: Loaded): Path[] =>
     .map((row) => row.path)
     .filter((path) => twinsOf(watch, path).some((twin) => textAt(watch, twin) !== textAt(watch, path)));
 
-/** Typing a name, then Create (B17 gated), a double-click on it, Cancel, Escape or a click outside. */
+/** Typing a name, then Create, a double-click on it, Cancel, Escape or a click outside. */
 export function createDialogActions(watch: Loaded, dialog: Extract<Dialog, { status: 'create' }>): ActionGenerator<ActionTemplate> {
   const folder = createFolder(watch.selection);
   const { name } = dialog;
   const focused = filesTargets.current.nameFocused;
-  const pieces = NAME_PIECES.filter((piece) => (name + piece).length <= MAX_NAME_LENGTH && !isForbiddenName(name + piece, folder));
-  const canConfirm = createOutcome(watch) !== 'blank' && !isForbiddenName(name, folder);
+  const pieces = NAME_PIECES.filter((piece) => (name + piece).length <= MAX_NAME_LENGTH && !isForbiddenName(name + piece));
+  const canConfirm = createOutcome(watch) !== 'blank' && !isForbiddenName(name);
   const typing = (names: readonly string[]) => actions((): ActionTemplate[] => names.map((piece) => ({ TypeText: { text: { Regexp: literal(piece) } } })));
   // Names already in the folder, so duplicates are refused now and then.
   const target = nodeAt(watch.tree, folder);
-  const taken = target?.kind === 'folder' ? target.children.map((c) => c.name).filter((n) => !isForbiddenName(n, folder)) : [];
+  const taken = target?.kind === 'folder' ? target.children.map((c) => c.name).filter((n) => !isForbiddenName(n)) : [];
   // Creating a folder over one with items must not empty it.
   const filled = target?.kind === 'folder' ? target.children.filter((c) => c.kind === 'folder' && c.children.length > 0).map((c) => c.name) : [];
   // Names of files in other folders, so two files share one.
@@ -179,10 +177,10 @@ export const programs = (watch: Loaded) =>
 
 const storageToggle = (model: Seeded) => actions(() => [model.filled ? freeStorage() : fillStorage()]);
 
-/** Delete with no file open removes the selected folder (root: nothing), so it is likely then. */
+/** Exercise folder deletion even when an editor is open. */
 function deleteWeight(watch: Loaded, crowded: boolean): number {
   const { selection } = watch;
-  if (selection.status === 'folder') return selection.folder === 'root' ? 2 : 12;
+  if (folderSelected(selection)) return selection.folder === 'root' ? 2 : 12;
   return crowded ? 10 : 4;
 }
 
@@ -196,12 +194,10 @@ function pageActions(watch: Loaded, model: Seeded): ActionGenerator<ActionTempla
   const pending = model.compile.status === 'pending';
   const toolbar = canClickFileToolbar(panels.current.mobile, model.compile.status, model.shell.watch.status);
   const canCreate = toolbar && !tooMany;
-  // B18: only into a file open.
   // An untracked link failure would switch to Code under the next Files tap.
   const safeCompile = !panels.current.mobile || openValidFile(watch) !== null;
   const fileOpen = selection.status === 'file';
-  // With no file open since load or delete, Delete removes folders: stay a while.
-  const folderMode = selection.status === 'folder';
+  const folderMode = folderSelected(selection);
   const collapsedRoot = !expanded.includes('root');
   return weighted([
     [collapsedRoot ? 40 : folderMode ? 16 : 8, rowClicks((r) => r.kind === 'folder' && !expanded.includes(r.path))],
@@ -215,6 +211,7 @@ function pageActions(watch: Loaded, model: Seeded): ActionGenerator<ActionTempla
     [canCreate ? 4 : 0, clicks((t) => t.createFolder)],
     [toolbar ? (pending ? 1 : deleteWeight(watch, tooMany || full)) : 0, clicks((t) => t.delete)],
     [fileOpen ? (twinTexts(watch).includes(openText(watch)) ? 16 : full ? 8 : 4) : 0, programs(watch)],
+    [fileOpen ? 0 : 3, actions(() => [typeWithoutFile()])],
     [safeCompile && fileOpen && !pending && !isCompilerLoading() ? (VALID_TEXTS.includes(openText(watch) ?? '') ? 8 : 2) : 0, compile],
     [pending ? 1 : tooMany || full ? 4 : 2, reload],
     [full ? 3 : 1, storageToggle(model)],

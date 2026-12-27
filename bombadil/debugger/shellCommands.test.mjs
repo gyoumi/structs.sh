@@ -3,6 +3,8 @@
 // the model, each doing what its kind says.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { file, folder, withChild } from './filesWatchTestKit.mjs';
+import { NAME_PIECES, isForbiddenName } from './filesNames.ts';
 import { isAlive, runLine } from './shellRun.ts';
 import { isGated, shellCommands } from './shellCommands.ts';
 import { SHELL_TREE as T, show } from './shellTestKit.mjs';
@@ -25,10 +27,19 @@ describe('isGated', () => {
     expectGated('root', [' ls', '  pwd', ' mkdir sp', ' clear'], true, 'the model trims the line, the page does not');
     expectGated('root', [' foo', '   '], false, 'nothing happens either way');
   });
-  it('B24 and B17: names that break the tree', () => {
-    expectGated('root', ['mkdir a/b', 'mkdir root', 'touch root', 'touch a.c root', 'mkdir constructor', 'touch 12'], true, 'such names break the tree');
-    expectGated('root/work', ['mkdir root', 'touch root'], false, '`root` breaks the tree only in root');
-    expectGated('root', ['touch a/b'], false, 'touch refuses a `/` with its own message');
+  it('B17: exercise valid and rejected names through the pane and the shell', () => {
+    for (const name of ['root', 'constructor', 'toString', 'hasOwnProperty', '__proto__', 'a/b']) {
+      assert.ok(NAME_PIECES.includes(name), `Create should exercise ${show(name)}`);
+      assert.equal(isForbiddenName(name), false, `Create can attempt ${show(name)} even when the pane rejects it`);
+    }
+    for (const name of ['2', '12', '001']) assert.equal(isForbiddenName(name), true, `skip numeric name ${show(name)} to preserve key order`);
+    for (const cwd of ['root', 'root/work']) {
+      expectGated(cwd, ['mkdir root', 'touch root', 'touch a.c root', 'mkdir constructor', 'touch toString', 'mkdir hasOwnProperty', 'touch __proto__', 'mkdir __proto__'], false, 'the shell handles these names');
+    }
+  });
+  it('keeps slash and digit restrictions specific to each command', () => {
+    expectGated('root', ['mkdir a/b', 'mkdir 2', 'touch 12', 'touch a.c 12'], true, 'B24 mkdir slash and numeric keys stay gated');
+    expectGated('root', ['touch a/b'], false, 'touch refuses a slash with its own message');
   });
   it('B22 fixed: rm with missing segments, `.` or `..` is allowed; only empty segments are gated', () => {
     expectGated('root', ['rm /top.c', 'rm work//hello.c'], true, 'findNodeByPath drops empty path segments');
@@ -43,6 +54,23 @@ describe('isGated', () => {
 });
 
 describe('shellCommands', () => {
+  it('offers the special names to both creation commands', () => {
+    const commands = shellCommands(T, 'root', null);
+    for (const name of ['root', 'constructor', 'toString', 'hasOwnProperty', '__proto__']) {
+      for (const verb of ['mkdir', 'touch']) {
+        assert.ok(commands[verb].includes(`${verb} ${name}`), `${verb} should exercise ${name} in root`);
+      }
+    }
+  });
+  it('keeps cd root in the root navigation group even with a child named root', () => {
+    for (const item of [file('root'), folder('root')]) {
+      for (const cwd of ['root', 'root/work']) {
+        const commands = shellCommands(withChild(T, cwd, item), cwd, null);
+        const groups = Object.keys(commands).filter((kind) => commands[kind].includes('cd root'));
+        assert.deepEqual(groups, ['cdRoot'], `cd root in ${cwd} always jumps to root even beside a ${item.kind} named root`);
+      }
+    }
+  });
   const cases = [
     ['root', 'root/top.c'],
     ['root/work', 'root/work/sub/deep.c'],
@@ -57,11 +85,12 @@ describe('shellCommands', () => {
           assert.equal(isGated(T, cwd, line), false, `${where} should not be gated`);
           const r = runLine(T, cwd, line);
           const changed = r.tree !== T;
+          const proto = line.split(' ').includes('__proto__');
           const expectations = {
-            mkdir: () => changed && r.output === '',
+            mkdir: () => proto ? !changed && r.output === 'mkdir: cannot create directory __proto__\n' : changed && r.output === '',
             mkdirTaken: () => !changed && r.output.startsWith('failed'),
-            touch: () => changed && r.output === '',
-            touchTwo: () => changed && r.output === '',
+            touch: () => proto ? !changed && r.output.startsWith('Unable to create file') : changed && r.output === '',
+            touchTwo: () => changed && (proto ? r.output.startsWith('Unable to create file') : r.output === ''),
             touchTaken: () => !changed && r.output === '',
             touchSlash: () => !changed && r.output.startsWith('Unable to create file'),
             touchFilled: () => !changed && r.output === '',

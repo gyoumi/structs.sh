@@ -1,6 +1,7 @@
 // The last Compile clicked on a valid program in the file manager spec
 // (2c.1), as a pure reducer: it waits for the console's gcc line, until
-// another Compile, file click, delete or reload overtakes it.
+// another Compile, file click, deletion of that file or reload overtakes it.
+import type { FilesEvent, Selection } from './filesWatch.ts';
 import type { ShellWatch } from './shellWatch.ts';
 
 export type FileCompile =
@@ -13,12 +14,17 @@ export type FileCompile =
 export type FileCompileEvent =
   /** `name`: the open file, or null when it holds no valid program. */
   | { type: 'clicked'; id: number; name: string | null }
-  /** A file was clicked or something was deleted (B3, B14). */
+  /** A file was clicked or the open file was removed. */
   | { type: 'overtaken' }
   /** The files the console's gcc lines name. */
   | { type: 'consoleShown'; names: readonly string[] };
 
 export const NO_COMPILE: FileCompile = { status: 'none' };
+
+/** Deleting an unrelated folder or file leaves the pending compile in scope. */
+export function overtakesCompile(event: FilesEvent, before: Selection, after: Selection): boolean {
+  return event.type === 'fileClicked' || (before.status === 'file' && after.status === 'folder');
+}
 
 /** B64: the session alert can cover the phone toolbar between picking a target
  * and tapping it. Opening another file retires the file check before the shell starts. */
