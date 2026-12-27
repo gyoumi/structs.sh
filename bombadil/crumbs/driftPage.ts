@@ -168,12 +168,12 @@ export function readDriftPage(doc: Document, win: Window): SeenDriftPage | null 
   const hintEl = group.parentElement?.querySelector('span[aria-live="polite"]') ?? null;
 
   const opLis = Array.from(doc.querySelectorAll('main ol[aria-label="Operation list"] > li'));
-  const items: SeenOpItem[] = opLis.map((li) => ({
+  const removeEls = opLis.map((li) => li.querySelector<HTMLButtonElement>('button'));
+  const items: SeenOpItem[] = opLis.map((li, i) => ({
     text: textOf(li.querySelector('code')),
     invalid: li.getAttribute('data-invalid') === 'true',
-    hasRemove: li.querySelector('button') !== null,
+    hasRemove: removeEls[i] !== null && !removeEls[i].disabled,
   }));
-  const removeEls = opLis.map((li) => li.querySelector<HTMLButtonElement>('button'));
   const removeBtns = removeEls.map((btn) => (btn ? reachTarget(doc, win, btn) : null));
   const removeBoxes = removeEls.map((btn) => (btn ? boxOf(btn) : null));
 

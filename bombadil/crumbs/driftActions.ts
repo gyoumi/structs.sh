@@ -94,8 +94,9 @@ function doAct(view: DriftModel, act: DriftAct): ActionTemplate[] | null {
     }
     case 'remove': {
       const btn = spots.removeBtns.at(act.index);
+      if (!btn) return ['Wait'];
       stepDone();
-      return btn ? [click(btn)] : null;
+      return [click(btn)];
     }
     case 'clear': {
       if (editor.clearDisabled) {
@@ -136,8 +137,9 @@ function doAct(view: DriftModel, act: DriftAct): ActionTemplate[] | null {
         stepDone();
         return null;
       }
+      if (!spots.skip) return ['Wait'];
       stepDone();
-      return at(spots.skip);
+      return [click(spots.skip)];
     }
     case 'next': {
       gameIndex += 1;

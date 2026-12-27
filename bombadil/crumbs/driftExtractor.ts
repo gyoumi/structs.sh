@@ -248,6 +248,14 @@ function createDriftReader(): (state: State) => DriftModel {
       || (runScrollState.status === 'begun' && runScrollSince !== null && now - runScrollSince < RUN_SCROLL_WAIT_MS);
     const waitFor = loading && now - arrivedAt < MAX_WAIT_MS ? 'crumb' : scrolling ? 'scroll' : drawSettling || openAny ? 'check' : null;
 
+    const needBlocked = seen !== null && (
+      watch.status === 'ready'
+        ? seen.spots.removeBtns.some((b) => b === null) || (seen.spots.speed?.target ?? null) === null
+        : watch.status === 'running'
+          ? seen.spots.skip === null
+          : false
+    );
+
     return {
       path,
       arrival,
@@ -272,7 +280,7 @@ function createDriftReader(): (state: State) => DriftModel {
       triesWrong,
       thrownOff: path !== CRUMBS_PATH && path !== HOME_PATH ? `left /crumbs to ${path}` : null,
       alerts: path === CRUMBS_PATH && seen ? seen.alerts : [],
-      blocked: onDrift && seen !== null && targets.goBack === null && targets.home === null,
+      blocked: onDrift && seen !== null && ((targets.goBack === null && targets.home === null) || needBlocked),
       phone,
       scroll,
       wheelFrom: gutterPoint(doc, win),

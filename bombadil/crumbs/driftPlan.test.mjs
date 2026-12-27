@@ -51,7 +51,8 @@ describe('driftPlan', () => {
     assert.equal(try0.at(-1)?.type, 'run');
   });
 
-  it('running holds mid-run then skips, and over advances to next game', () => {
+  it('try 0 finishes naturally without Skip, tries 1-2 hold then skip, and over advances to next game', () => {
+    assert.deepEqual(driftGameActs(0, 0, 'running'), [], 'try 0 must finish naturally to expose stalled playback');
     const runActs = driftGameActs(0, 1, 'running');
     assert.equal(runActs[0]?.type, 'hold');
     assert.equal(runActs.at(-1)?.type, 'skip');

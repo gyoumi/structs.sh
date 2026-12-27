@@ -43,7 +43,8 @@ export function driftGameActs(
   phase: 'before' | 'running' | 'over',
 ): DriftAct[] {
   if (phase === 'over') return [{ type: 'next' }];
-  if (phase === 'running') return [{ type: 'hold', ms: 700 }, { type: 'skip' }];
+  // Let try 0 finish naturally at 5× (so stalled playback fails runMovesOn/runCompletes); skip tries 1 and 2 after 700ms.
+  if (phase === 'running') return tryIndex === 0 ? [] : [{ type: 'hold', ms: 700 }, { type: 'skip' }];
 
   const even = gameIndex % 2 === 0;
   if (even) {
