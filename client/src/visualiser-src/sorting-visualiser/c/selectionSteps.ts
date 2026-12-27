@@ -1,8 +1,9 @@
+import { intVar } from '../../../Services/compiler/codeStops';
 import type { OperationRun } from '../../../Services/debugger/wasm/session';
 import type { VisualOperation } from '../../../Services/debugger/wasm/visualSection';
 import { barsStep, endingAtRest, inSlots, paint, startingBars, swapBars } from './sortBars';
 import { addStep, type SortStep } from './sortStep';
-import { intVar, sortStops } from './sortStops';
+import { sortStops } from './sortStops';
 
 /** Selection sort's steps on the page. The bars in `accent` are the ones sorted so far. */
 export const selectionSteps = (run: OperationRun, operation: VisualOperation): SortStep[] => {

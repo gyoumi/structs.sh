@@ -1,10 +1,11 @@
 import type { BarTone } from '../../../Services/compiler/arraySteps';
+import { intVar } from '../../../Services/compiler/codeStops';
 import type { OperationRun } from '../../../Services/debugger/wasm/session';
 import type { VisualOperation } from '../../../Services/debugger/wasm/visualSection';
 import type { StepComparison } from '../../common/AnimationProducer';
 import { barsStep, endingAtRest, inSlots, paint, startingBars, swapBars } from './sortBars';
 import { addStep, type SortPace, type SortPointer, type SortStep } from './sortStep';
-import { elementsRead, intVar, sortStops } from './sortStops';
+import { elementsRead, sortStops } from './sortStops';
 
 /** Quick sort's steps on the page. */
 export const quickSteps = (run: OperationRun, operation: VisualOperation): SortStep[] => {

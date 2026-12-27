@@ -1,7 +1,7 @@
 import type { BarTone } from '../../../Services/compiler/arraySteps';
+import type { CodeStop } from '../../../Services/compiler/codeStops';
 import type { OperationRun } from '../../../Services/debugger/wasm/session';
 import { isAtRest, type SortBar, type SortStep } from './sortStep';
-import type { SortStop } from './sortStops';
 
 /** A bar while a sort's steps are worked out. Its slot is its place in the list it is kept in. */
 export type Bar = Omit<SortBar, 'slot'>;
@@ -56,7 +56,7 @@ const STOPS_THE_RUN = /\b(?:break|return)\b/;
  */
 export const endingAtRest = (
   steps: readonly SortStep[],
-  stops: readonly SortStop[],
+  stops: readonly CodeStop[],
   bars: readonly Bar[],
   counts: Record<string, number>
 ): SortStep[] => {

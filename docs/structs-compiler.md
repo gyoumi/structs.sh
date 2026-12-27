@@ -2524,7 +2524,7 @@ empty one, one key, and equal keys.
 |---|---|
 | H1 | In `pop`, choosing the better child (line 15) and comparing it with the key moving down (line 18) are one step on line 18, counted as one comparison |
 | H2 | `rebuild` starts on `h->size = 0;`. Copying the keys to `old` isn't shown |
-| H3 | A key that is in place has a step of its own, which turns it plain, on the `break;` or `while` that stopped it |
+| H3 | A key that is in place has a step of its own, which turns it plain, on the line where it stopped: `break;`, `while` or, in `pop`, `return root;` |
 | H4 | `rebuild` ends on its closing brace |
 
 They are all matched first, and 9c is where to choose which to keep.
