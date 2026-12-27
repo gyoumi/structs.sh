@@ -207,7 +207,7 @@ function createPersistReader(): (state: State) => PersistModel {
     }
 
     const expected = expectedPersistView(watch);
-    const stateDifference = expected !== null && snap.page !== null ? persistStateDifference(expected, snap.page, win.innerWidth) : null;
+    const stateDifference = expected !== null ? persistStateDifference(expected, snap.page, win.innerWidth) : null;
     const inCrumb = watch.status === 'ready' || watch.status === 'running' || watch.status === 'scoring' || watch.status === 'over';
     const storageDifference = inCrumb ? savedHistoryDifference(snap.rawHistory, QUICKSORT_DATE, persistWatchSaved(watch)) : null;
 

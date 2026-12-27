@@ -182,9 +182,14 @@ const streakLabelOf = (days: number): string | null =>
 /** Compares the expected persistence/recovery view against the DOM snapshot; null when matching. */
 export function persistStateDifference(
   expected: ExpectedPersistView,
-  seen: SeenPersistPage,
+  seen: SeenPersistPage | null,
   viewportWidth: number,
 ): string | null {
+  if (seen === null) {
+    return expected.kind === 'notice'
+      ? `expected ${expected.notice} notice, saw neither crumb nor notice`
+      : `expected crumb (${expected.status}), saw neither crumb nor notice`;
+  }
   if (expected.kind === 'notice') {
     if (seen.kind !== 'notice') return `expected ${expected.notice} notice, saw crumb`;
     return firstDifference([

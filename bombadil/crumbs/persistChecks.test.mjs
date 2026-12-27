@@ -190,13 +190,25 @@ describe('persistStateDifference', () => {
       sharePresent: true,
       runDisabled: true,
     });
-    assert.equal(
-      persistStateDifference(
-        deepFreeze({ kind: 'crumb', status: 'over', values: QUICKSORT_HIGH_ARR, tries: [t30, t34, t36], streakDays: 2, syncedNote: false, saveFailed: false }),
-        ended,
-        1280,
-      ),
-      null,
+    const expEnded = deepFreeze({
+      kind: 'crumb',
+      status: 'over',
+      values: QUICKSORT_HIGH_ARR,
+      tries: [t30, t34, t36],
+      streakDays: 2,
+      syncedNote: false,
+      saveFailed: false,
+    });
+    assert.equal(persistStateDifference(expEnded, ended, 1280), null);
+
+    // Missing board or notice (seen === null) must fail rather than pass silently.
+    assert.match(
+      persistStateDifference(expEnded, null, 1280) ?? '',
+      /expected crumb \(over\), saw neither crumb nor notice/,
+    );
+    assert.match(
+      persistStateDifference({ kind: 'notice', notice: 'unavailable' }, null, 390) ?? '',
+      /expected unavailable notice, saw neither crumb nor notice/,
     );
   });
 });
