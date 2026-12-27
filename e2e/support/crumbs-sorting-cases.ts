@@ -68,9 +68,10 @@ export const QUICKSORT_EXISTING = { values: [8, 1, 6, 3, 2, 7, 4, 5] } as const;
 
 /**
  * Quicksort's Step card on [2, 4, 1, 3] after each Next step from the start: Comparisons, the Pivot row, and the
- * comparison (`–`, or `<left> <op> <right> <✓|✗> <swatch token> (<accessible name>)`). Recorded from today's build
- * and checked by hand against quick.ts: a step that isn't a comparison keeps the pivot and clears the comparison,
- * and the steps outside a partition (line 5 before it, lines 6, 4 and 7 after it, and the end) show `–` for both.
+ * comparison (`–`, or `<left> <op> <right> <✓|✗> <swatch token> (<accessible name>)`). Worked by hand
+ * from section 25 of docs/structs-compiler.md: a step that isn't a comparison keeps the pivot and clears the
+ * comparison, and the steps outside a partition (line 5 before it, lines 6 and 7 after it, and the end on line 4)
+ * show `–` for both.
  *
  * Partition 0..3, v=2: 4 <= 2 ✗; 2 < 3 ✓ (j moves); 2 < 1 ✗; swap 4 and 1; 1 <= 2 ✓ (i moves); 4 <= 2 ✗;
  * 2 < 4 ✓ (j meets i); final 4 < 2 ✗, so the pivot swaps with 1: [1, 2, 4, 3]. Partition 2..3, v=4: 3 <= 4 ✓;
@@ -98,7 +99,6 @@ export const STEP_CARD_RUN = {
     [7, '2', '–'], // line 20 swaps the pivot with 1
     [7, '2', '–'], // line 21 unlights the range
     [7, '–', '–'], // line 6: the left range 0..0
-    [7, '–', '–'], // line 4: its base case
     [7, '–', '–'], // line 7: the right range 2..3
     [7, '–', '–'], // line 5 sets i and j for 2..3
     [7, '4', '–'], // line 11
@@ -111,9 +111,7 @@ export const STEP_CARD_RUN = {
     [10, '4', '–'], // line 20 swaps 4 with 3
     [10, '4', '–'], // line 21
     [10, '–', '–'], // line 6: 2..2
-    [10, '–', '–'], // line 4
     [10, '–', '–'], // line 7: 4..3
-    [10, '–', '–'], // line 4
     [10, '–', '–'], // line 4: the end
   ] as const,
 };
@@ -136,7 +134,7 @@ export const bubbleCrumb = (values: readonly number[], targetPasses: number): Bu
   goal: 99,
 });
 
-/** A pass is one run of bubble.ts's outer loop (at most n − 1); a swap is each `a[j] < a[j − 1]`, so equal neighbours don't swap. */
+/** A pass is one run of bubble sort's outer loop (at most n − 1); a swap is each `arr[j] > arr[j + 1]`, so equal neighbours don't swap. */
 export const BUBBLE_CASES: readonly BubbleCase[] = [
   { name: 'sorted', values: [1, 2, 3, 4, 5], passes: 1, swaps: 0, why: 'one pass of 4 comparisons swaps nothing, so the sort stops' },
   {
@@ -162,7 +160,7 @@ export const BUBBLE_CASES: readonly BubbleCase[] = [
   },
 ];
 
-/** One value: the outer loop never runs, so 0 passes and 0 swaps, and the run is one step (line 11) that ends at once. */
+/** One value: the outer loop never runs, so 0 passes and 0 swaps, and the run is one step (line 2). */
 export const BUBBLE_ONE: BubbleCase = { name: 'one value', values: [7], passes: 0, swaps: 0, why: 'the outer loop never runs for one value' };
 
 /** The existing crumb #21 start, whose passes and swaps crumbs-sorting.spec.ts pins: here only its final drawing. */

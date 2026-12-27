@@ -69,7 +69,7 @@ test.describe('crumbs bubble: exactly k passes', () => {
     await crumbsPage.expectStatusNumber(
       'Passes',
       mostPasses.passes,
-      `${try3}: Passes should be ${mostPasses.passes} (n - 1, every pass swapping); bubble.ts's 8th outer iteration makes no comparisons and is not a pass, so 8 is wrong`,
+      `${try3}: Passes should be ${mostPasses.passes} (n - 1, every pass swapping); the passes run out there, so 8 is wrong`,
     );
     await crumbsPage.expectStatusNumber('Swaps', mostPasses.swaps, `${try3}: Swaps should be ${mostPasses.swaps} (7 + 4 + 2 + 2 + 1 + 1 + 1)`);
     await crumbsTemplate.expectTryResult([mostPasses.passes, crumb.targetPasses], [/pass/i], `${try3}: Try result still describes this final try`);

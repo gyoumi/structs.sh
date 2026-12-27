@@ -1,9 +1,9 @@
 {
  "about": {
   "page": "/visualiser/sorting-algorithms/420793186400553188127603499925610970368415572895046740218052",
-  "client": "The production build of client/ as it is at fe3eb05f (last changed in 83131ab6 (\"feat(release): hide CRUMBS until the game server is deployed (#172)\")), served by vite preview.",
-  "recorded": "2026-12-20",
-  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader's notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
+  "client": "The production build of client/ as it is at b8b6417f (last changed in b8b6417f (\"refactor(visualisers): drop the sorting page's extra special cases (8d)\")), served by vite preview.",
+  "recorded": "2026-12-27",
+  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader's notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView, graph-view.ts describeGraph). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
  },
  "case": {
   "topic": "sorting-algorithms",
@@ -64,7 +64,7 @@
   "steps": [
    {
     "readout": "Step 1 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "42[compare] 7[compare] 93 18 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -74,7 +74,7 @@
    },
    {
     "readout": "Step 2 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "42[pointer] 7[pointer] 93 18 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -104,7 +104,7 @@
    },
    {
     "readout": "Step 5 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "7 42 93[compare] 18[compare] 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -114,7 +114,7 @@
    },
    {
     "readout": "Step 6 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "7 42 93[pointer] 18[pointer] 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -144,7 +144,7 @@
    },
    {
     "readout": "Step 9 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "7[compare] 42[compare] 18[compare] 93[compare] 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -174,7 +174,7 @@
    },
    {
     "readout": "Step 12 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· 42[pointer] 18[pointer] 93[compare] 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -224,7 +224,7 @@
    },
    {
     "readout": "Step 17 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "7 18 42 93 64[compare] 0[compare] 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -234,7 +234,7 @@
    },
    {
     "readout": "Step 18 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "7 18 42 93 64[pointer] 0[pointer] 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -264,7 +264,7 @@
    },
    {
     "readout": "Step 21 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "7 18 42 93 0 64 55[compare] 31[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -274,7 +274,7 @@
    },
    {
     "readout": "Step 22 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "7 18 42 93 0 64 55[pointer] 31[pointer] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -304,7 +304,7 @@
    },
    {
     "readout": "Step 25 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "7 18 42 93 0[compare] 64[compare] 31[compare] 55[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -334,7 +334,7 @@
    },
    {
     "readout": "Step 28 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "7 18 42 93 · 64[pointer] 31[pointer] 55[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -354,7 +354,7 @@
    },
    {
     "readout": "Step 30 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "7 18 42 93 · 64[pointer] · 55[pointer] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -384,7 +384,7 @@
    },
    {
     "readout": "Step 33 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "7[compare] 18[compare] 42[compare] 93[compare] 0[compare] 31[compare] 55[compare] 64[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -394,7 +394,7 @@
    },
    {
     "readout": "Step 34 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "7[pointer] 18[compare] 42[compare] 93[compare] 0[pointer] 31[compare] 55[compare] 64[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -454,7 +454,7 @@
    },
    {
     "readout": "Step 40 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · 42[pointer] 93[compare] · 31[pointer] 55[compare] 64[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -494,7 +494,7 @@
    },
    {
     "readout": "Step 44 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · 93[pointer] · · 55[pointer] 64[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -514,7 +514,7 @@
    },
    {
     "readout": "Step 46 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · 93[pointer] · · · 64[pointer] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -544,7 +544,7 @@
    },
    {
     "readout": "Step 49 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 7 18 31 42 55 64 93 88[compare] 12[compare] 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -554,7 +554,7 @@
    },
    {
     "readout": "Step 50 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 7 18 31 42 55 64 93 88[pointer] 12[pointer] 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -584,7 +584,7 @@
    },
    {
     "readout": "Step 53 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 7 18 31 42 55 64 93 12 88 76[compare] 3[compare] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -594,7 +594,7 @@
    },
    {
     "readout": "Step 54 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 7 18 31 42 55 64 93 12 88 76[pointer] 3[pointer] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -624,7 +624,7 @@
    },
    {
     "readout": "Step 57 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 7 18 31 42 55 64 93 12[compare] 88[compare] 3[compare] 76[compare] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -634,7 +634,7 @@
    },
    {
     "readout": "Step 58 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 7 18 31 42 55 64 93 12[pointer] 88[compare] 3[pointer] 76[compare] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -674,7 +674,7 @@
    },
    {
     "readout": "Step 62 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 7 18 31 42 55 64 93 · 88[pointer] · 76[pointer] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -704,7 +704,7 @@
    },
    {
     "readout": "Step 65 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 7 18 31 42 55 64 93 3 12 76 88 49[compare] 99[compare] 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -744,7 +744,7 @@
    },
    {
     "readout": "Step 69 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 7 18 31 42 55 64 93 3 12 76 88 49[compare] 99[compare] 25[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -754,7 +754,7 @@
    },
    {
     "readout": "Step 70 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 7 18 31 42 55 64 93 3 12 76 88 49[pointer] 99[compare] 25[pointer] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -794,7 +794,7 @@
    },
    {
     "readout": "Step 74 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 7 18 31 42 55 64 93 3[compare] 12[compare] 76[compare] 88[compare] 25[compare] 49[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -844,7 +844,7 @@
    },
    {
     "readout": "Step 79 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 7 18 31 42 55 64 93 · · 76[pointer] 88[compare] 25[pointer] 49[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -864,7 +864,7 @@
    },
    {
     "readout": "Step 81 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 7 18 31 42 55 64 93 · · 76[pointer] 88[compare] · 49[pointer] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -934,7 +934,7 @@
    },
    {
     "readout": "Step 88 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0[compare] 7[compare] 18[compare] 31[compare] 42[compare] 55[compare] 64[compare] 93[compare] 3[compare] 12[compare] 25[compare] 49[compare] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -964,7 +964,7 @@
    },
    {
     "readout": "Step 91 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· 7[pointer] 18[compare] 31[compare] 42[compare] 55[compare] 64[compare] 93[compare] 3[pointer] 12[compare] 25[compare] 49[compare] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -1004,7 +1004,7 @@
    },
    {
     "readout": "Step 95 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · 18[pointer] 31[compare] 42[compare] 55[compare] 64[compare] 93[compare] · 12[pointer] 25[compare] 49[compare] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -1044,7 +1044,7 @@
    },
    {
     "readout": "Step 99 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · 31[pointer] 42[compare] 55[compare] 64[compare] 93[compare] · · 25[pointer] 49[compare] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -1104,7 +1104,7 @@
    },
    {
     "readout": "Step 105 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · · · 55[pointer] 64[compare] 93[compare] · · · 49[pointer] 76[compare] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -1164,7 +1164,7 @@
    },
    {
     "readout": "Step 111 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · · · · · 93[pointer] · · · · 76[pointer] 88[compare] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -1184,7 +1184,7 @@
    },
    {
     "readout": "Step 113 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · · · · · 93[pointer] · · · · · 88[pointer] 99[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -1234,7 +1234,7 @@
    },
    {
     "readout": "Step 118 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 61[compare] 9[compare] 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -1244,7 +1244,7 @@
    },
    {
     "readout": "Step 119 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 61[pointer] 9[pointer] 70 36 84 15 57 28 95 4 67 40 21 80 52",
@@ -1274,7 +1274,7 @@
    },
    {
     "readout": "Step 122 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 61 70[compare] 36[compare] 84 15 57 28 95 4 67 40 21 80 52",
@@ -1284,7 +1284,7 @@
    },
    {
     "readout": "Step 123 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 61 70[pointer] 36[pointer] 84 15 57 28 95 4 67 40 21 80 52",
@@ -1314,7 +1314,7 @@
    },
    {
     "readout": "Step 126 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9[compare] 61[compare] 36[compare] 70[compare] 84 15 57 28 95 4 67 40 21 80 52",
@@ -1344,7 +1344,7 @@
    },
    {
     "readout": "Step 129 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · 61[pointer] 36[pointer] 70[compare] 84 15 57 28 95 4 67 40 21 80 52",
@@ -1394,7 +1394,7 @@
    },
    {
     "readout": "Step 134 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 84[compare] 15[compare] 57 28 95 4 67 40 21 80 52",
@@ -1404,7 +1404,7 @@
    },
    {
     "readout": "Step 135 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 84[pointer] 15[pointer] 57 28 95 4 67 40 21 80 52",
@@ -1434,7 +1434,7 @@
    },
    {
     "readout": "Step 138 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 15 84 57[compare] 28[compare] 95 4 67 40 21 80 52",
@@ -1444,7 +1444,7 @@
    },
    {
     "readout": "Step 139 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 15 84 57[pointer] 28[pointer] 95 4 67 40 21 80 52",
@@ -1474,7 +1474,7 @@
    },
    {
     "readout": "Step 142 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 15[compare] 84[compare] 28[compare] 57[compare] 95 4 67 40 21 80 52",
@@ -1504,7 +1504,7 @@
    },
    {
     "readout": "Step 145 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 · 84[pointer] 28[pointer] 57[compare] 95 4 67 40 21 80 52",
@@ -1524,7 +1524,7 @@
    },
    {
     "readout": "Step 147 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 36 61 70 · 84[pointer] · 57[pointer] 95 4 67 40 21 80 52",
@@ -1554,7 +1554,7 @@
    },
    {
     "readout": "Step 150 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9[compare] 36[compare] 61[compare] 70[compare] 15[compare] 28[compare] 57[compare] 84[compare] 95 4 67 40 21 80 52",
@@ -1584,7 +1584,7 @@
    },
    {
     "readout": "Step 153 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · 36[pointer] 61[compare] 70[compare] 15[pointer] 28[compare] 57[compare] 84[compare] 95 4 67 40 21 80 52",
@@ -1604,7 +1604,7 @@
    },
    {
     "readout": "Step 155 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · 36[pointer] 61[compare] 70[compare] · 28[pointer] 57[compare] 84[compare] 95 4 67 40 21 80 52",
@@ -1644,7 +1644,7 @@
    },
    {
     "readout": "Step 159 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · 61[pointer] 70[compare] · · 57[pointer] 84[compare] 95 4 67 40 21 80 52",
@@ -1714,7 +1714,7 @@
    },
    {
     "readout": "Step 166 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 95[compare] 4[compare] 67 40 21 80 52",
@@ -1724,7 +1724,7 @@
    },
    {
     "readout": "Step 167 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 95[pointer] 4[pointer] 67 40 21 80 52",
@@ -1754,7 +1754,7 @@
    },
    {
     "readout": "Step 170 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 95 67[compare] 40[compare] 21 80 52",
@@ -1764,7 +1764,7 @@
    },
    {
     "readout": "Step 171 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 95 67[pointer] 40[pointer] 21 80 52",
@@ -1794,7 +1794,7 @@
    },
    {
     "readout": "Step 174 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4[compare] 95[compare] 40[compare] 67[compare] 21 80 52",
@@ -1824,7 +1824,7 @@
    },
    {
     "readout": "Step 177 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · 95[pointer] 40[pointer] 67[compare] 21 80 52",
@@ -1844,7 +1844,7 @@
    },
    {
     "readout": "Step 179 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · 95[pointer] · 67[pointer] 21 80 52",
@@ -1874,7 +1874,7 @@
    },
    {
     "readout": "Step 182 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 40 67 95 21[compare] 80[compare] 52",
@@ -1914,7 +1914,7 @@
    },
    {
     "readout": "Step 186 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 40 67 95 21[compare] 80[compare] 52[compare]",
@@ -1944,7 +1944,7 @@
    },
    {
     "readout": "Step 189 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4 40 67 95 · 80[pointer] 52[pointer]",
@@ -1974,7 +1974,7 @@
    },
    {
     "readout": "Step 192 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 4[compare] 40[compare] 67[compare] 95[compare] 21[compare] 52[compare] 80[compare]",
@@ -2004,7 +2004,7 @@
    },
    {
     "readout": "Step 195 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · 40[pointer] 67[compare] 95[compare] 21[pointer] 52[compare] 80[compare]",
@@ -2044,7 +2044,7 @@
    },
    {
     "readout": "Step 199 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · · 67[pointer] 95[compare] · 52[pointer] 80[compare]",
@@ -2084,7 +2084,7 @@
    },
    {
     "readout": "Step 203 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9 15 28 36 57 61 70 84 · · · 95[pointer] · · 80[pointer]",
@@ -2114,7 +2114,7 @@
    },
    {
     "readout": "Step 206 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9[compare] 15[compare] 28[compare] 36[compare] 57[compare] 61[compare] 70[compare] 84[compare] 4[compare] 21[compare] 40[compare] 52[compare] 67[compare] 80[compare] 95[compare]",
@@ -2124,7 +2124,7 @@
    },
    {
     "readout": "Step 207 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 9[pointer] 15[compare] 28[compare] 36[compare] 57[compare] 61[compare] 70[compare] 84[compare] 4[pointer] 21[compare] 40[compare] 52[compare] 67[compare] 80[compare] 95[compare]",
@@ -2184,7 +2184,7 @@
    },
    {
     "readout": "Step 213 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · 28[pointer] 36[compare] 57[compare] 61[compare] 70[compare] 84[compare] · 21[pointer] 40[compare] 52[compare] 67[compare] 80[compare] 95[compare]",
@@ -2244,7 +2244,7 @@
    },
    {
     "readout": "Step 219 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · 57[pointer] 61[compare] 70[compare] 84[compare] · · 40[pointer] 52[compare] 67[compare] 80[compare] 95[compare]",
@@ -2264,7 +2264,7 @@
    },
    {
     "readout": "Step 221 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · 57[pointer] 61[compare] 70[compare] 84[compare] · · · 52[pointer] 67[compare] 80[compare] 95[compare]",
@@ -2324,7 +2324,7 @@
    },
    {
     "readout": "Step 227 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · · · 70[pointer] 84[compare] · · · · 67[pointer] 80[compare] 95[compare]",
@@ -2364,7 +2364,7 @@
    },
    {
     "readout": "Step 231 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "0 3 7 12 18 25 31 42 49 55 64 76 88 93 99 · · · · · · · 84[pointer] · · · · · 80[pointer] 95[compare]",
@@ -2414,7 +2414,7 @@
    },
    {
     "readout": "Step 236 of 296",
-    "line": 1,
+    "line": 10,
     "narration": "Merge sort",
     "drawing": {
      "top": "0[compare] 3[compare] 7[compare] 12[compare] 18[compare] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] 4[compare] 9[compare] 15[compare] 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
@@ -2464,7 +2464,7 @@
    },
    {
     "readout": "Step 241 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · 7[pointer] 12[compare] 18[compare] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] 4[pointer] 9[compare] 15[compare] 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
@@ -2504,7 +2504,7 @@
    },
    {
     "readout": "Step 245 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · 12[pointer] 18[compare] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · 9[pointer] 15[compare] 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
@@ -2544,7 +2544,7 @@
    },
    {
     "readout": "Step 249 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · · 18[pointer] 25[compare] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · 15[pointer] 21[compare] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
@@ -2584,7 +2584,7 @@
    },
    {
     "readout": "Step 253 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · · · 25[pointer] 31[compare] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · 21[pointer] 28[compare] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
@@ -2624,7 +2624,7 @@
    },
    {
     "readout": "Step 257 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · · · · 31[pointer] 42[compare] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · 28[pointer] 36[compare] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
@@ -2664,7 +2664,7 @@
    },
    {
     "readout": "Step 261 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · · · · · 42[pointer] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · 36[pointer] 40[compare] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
@@ -2684,7 +2684,7 @@
    },
    {
     "readout": "Step 263 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · · · · · 42[pointer] 49[compare] 55[compare] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · 40[pointer] 52[compare] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
@@ -2744,7 +2744,7 @@
    },
    {
     "readout": "Step 269 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · · · · · · · 55[pointer] 64[compare] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · · 52[pointer] 57[compare] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
@@ -2784,7 +2784,7 @@
    },
    {
     "readout": "Step 273 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · · · · · · · · 64[pointer] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · · · 57[pointer] 61[compare] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
@@ -2804,7 +2804,7 @@
    },
    {
     "readout": "Step 275 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · · · · · · · · 64[pointer] 76[compare] 88[compare] 93[compare] 99[compare] · · · · · · · · · 61[pointer] 67[compare] 70[compare] 80[compare] 84[compare] 95[compare]",
@@ -2844,7 +2844,7 @@
    },
    {
     "readout": "Step 279 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · · · · · · · · · 76[pointer] 88[compare] 93[compare] 99[compare] · · · · · · · · · · 67[pointer] 70[compare] 80[compare] 84[compare] 95[compare]",
@@ -2864,7 +2864,7 @@
    },
    {
     "readout": "Step 281 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · · · · · · · · · 76[pointer] 88[compare] 93[compare] 99[compare] · · · · · · · · · · · 70[pointer] 80[compare] 84[compare] 95[compare]",
@@ -2904,7 +2904,7 @@
    },
    {
     "readout": "Step 285 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · · · · · · · · · · 88[pointer] 93[compare] 99[compare] · · · · · · · · · · · · 80[pointer] 84[compare] 95[compare]",
@@ -2924,7 +2924,7 @@
    },
    {
     "readout": "Step 287 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · · · · · · · · · · 88[pointer] 93[compare] 99[compare] · · · · · · · · · · · · · 84[pointer] 95[compare]",
@@ -2984,7 +2984,7 @@
    },
    {
     "readout": "Step 293 of 296",
-    "line": 15,
+    "line": 13,
     "narration": "Merge sort",
     "drawing": {
      "top": "· · · · · · · · · · · · · · 99[pointer] · · · · · · · · · · · · · · 95[pointer]",

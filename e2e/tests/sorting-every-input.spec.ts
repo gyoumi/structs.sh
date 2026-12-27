@@ -9,9 +9,8 @@ import { describeRun, SORTS, SortingPage, sortingRecording } from '../support/so
  * against the sort code). The 30-value list is in sorting-long-list.spec.ts, which also checks the work
  * stays on screen.
  *
- * Quirks pinned here, as today's build does them: selection sort on the empty list takes 1 step and quick
- * sort 2, while bubble, insertion and merge sort show "No steps yet"; merge sort on one value shows
- * "No steps yet" while the other four take a step or two.
+ * Every sort of one value or none has one step, on the last line of its code that ran, which the last test
+ * checks the recording says.
  */
 
 const recording = sortingRecording();
@@ -27,24 +26,34 @@ test.describe('sorting on every kind of input', () => {
         const recorded = recording.runs[sort][input];
         const ctx = describeRun(sort, values, ` (${input}) at 5×`);
 
-        test(`on ${input}: ${recorded.lines ? `ends with the recorded values in ${recorded.steps} steps, marking the recorded code line after each` : 'ends with the recorded values and shows "No steps yet"'}`, async ({ page, visualiser }) => {
+        test(`on ${input}: ends with the recorded values in ${recorded.steps} steps, marking the recorded code line after each`, async ({ page, visualiser }) => {
           const sorting = new SortingPage(page, visualiser);
           await sorting.open(values);
           await sorting.runSort(sort, ctx);
           await sorting.expectEnded(
             recorded.steps,
             recorded.end,
-            `${ctx}: the run should play to its end by itself in ${recorded.steps} steps (${recorded.steps === 0 ? '"No steps yet"' : 'Replay offered'}) and leave [${recorded.end.join(', ')}]`,
+            `${ctx}: the run should play to its end by itself in ${recorded.steps} steps (Replay offered) and leave [${recorded.end.join(', ')}]`,
           );
-          const lines = recorded.lines ?? [];
           const steps = await sorting.stepFromTheStart(ctx, { views: false });
           expect(
             steps.map((step) => step.line),
-            `${ctx}, Back to the start, then Next step ${recorded.steps} times: the code line marked after each step (1-based; null is no line; none for a run with no steps)`,
-          ).toEqual(lines);
+            `${ctx}, Back to the start, then Next step ${recorded.steps} times: the code line marked after each step (1-based; null is no line)`,
+          ).toEqual(recorded.lines);
           await sorting.expectEnded(recorded.steps, recorded.end, `${ctx}, Back to the start, then stepped one step at a time to the last step: it should end where playing it did`);
         });
       }
     });
   }
+
+  test('the recording has one step for each sort of one value or none, on the last line that ran', () => {
+    const lastLine = { bubble: [2], insertion: [3], selection: [2], merge: [3], quick: [4] };
+    for (const input of ['one value', 'empty']) {
+      const lines = Object.fromEntries(SORTS.map((sort) => [sort, recording.runs[sort][input].lines]));
+      expect(
+        lines,
+        `e2e/fixtures/sorting-runs/every-input.json, every sort on ${input} [${recording.inputs[input].join(', ')}]: the lines marked, one for the loop or \`if\` that finds nothing to sort`,
+      ).toEqual(lastLine);
+    }
+  });
 });

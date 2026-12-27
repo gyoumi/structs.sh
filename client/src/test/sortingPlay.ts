@@ -1,22 +1,20 @@
 import type { BarTone } from '@/Services/compiler/arraySteps';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
-import type { StepTrace } from '@/visualiser-src/common/AnimationProducer';
+import type VisualiserController from '@/visualiser-src/controller/VisualiserController';
 import type { SortPointer } from '@/visualiser-src/sorting-visualiser/c/sortStep';
 import type GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
 import { boxWidth, textCy } from '@/visualiser-src/sorting-visualiser/util/constants';
 import { getBarHeight, getCx, getX } from '@/visualiser-src/sorting-visualiser/util/helpers';
-import HandWrittenSortList from './handWrittenSorts/HandWrittenSortList';
-import { loadedList, type PageSort, startSort } from './sortStage';
+import { type PageSort, sortOnPage } from './sortStage';
 import type { SettledStep } from './sortStepNotation';
-import { freshStages, STAGE } from './stages';
+import { STAGE } from './stages';
 
-// Plays the hand-written page's sorts on a jsdom stage and reads each "Next
-// step" stop as the SortStep the page is showing. A bar's id is the place its
-// element started in, so equal values are told apart. Needs stubSvgLayout()
-// from ./svgLayout.
+// Plays a sort on the page on a jsdom stage and reads what it draws back as the
+// SortStep it shows. A bar's id is the place its element started in, so equal
+// values are told apart. Needs stubSvgLayout() from ./svgLayout.
 
-/** A stop of the page: its step, and what the sort has counted by then. */
-export type PageStop = { step: SettledStep; counts: Record<string, number> };
+/** What the page shows at a time: its step, and what the sort has counted by then. */
+export type PageMoment = { step: SettledStep; counts: Record<string, number> };
 
 const TOP_BASE = textCy - 10;
 const MERGE_ROW_GAP = 42;
@@ -98,28 +96,42 @@ const readPointers = (): SortPointer[] =>
 /** `comparisons` is a producer's `counter`; bubble sort's two counts are its named ones. */
 const COUNTS_COMPARISONS: PageSort[] = ['insertion', 'merge', 'quick'];
 
-export const playOnPage = (sort: PageSort, data: number[]): PageStop[] => {
-  freshStages();
-  const list = loadedList(HandWrittenSortList, data);
-  // The sort reorders the list's own array.
-  const elements = [...list.elementList];
-  const { controller } = startSort(list, sort);
-  // As mergeSort works it out. No other sort has a second row.
+/** Bars are drawn in the order they were added, which is the order of their ids. */
+const boxIndex = ({ boxTarget }: GraphicalSortsElement) =>
+  [...boxTarget.node.parentNode!.children].indexOf(boxTarget.node);
+
+const countsAt = (sort: PageSort, controller: VisualiserController, time: number) =>
+  COUNTS_COMPARISONS.includes(sort)
+    ? { comparisons: controller.counterAt(time) }
+    : controller.countersAt(time);
+
+/**
+ * Starts `sort` on the page, paused at the start. `readAt` seeks to a time and
+ * reads what is shown, and throws if a bar or pointer is part of the way
+ * between two places, rows or colours. `elements` are the bars by id.
+ */
+export const playOnPage = (sort: PageSort, data: number[]) => {
+  const { list, controller, producer } = sortOnPage(sort, data);
+  const elements = [...list.elementList].sort((a, b) => boxIndex(a) - boxIndex(b));
+  // Section 24: the second row is this far below the first. No other sort has one.
   const belowBase =
     sort === 'merge'
       ? TOP_BASE + Math.ceil(Math.max(0, ...data.map(getBarHeight)) + MERGE_ROW_GAP)
       : null;
-  return controller.stepTimes.map((time) => {
+  const readAt = (time: number): PageMoment => {
     controller.seekTime(time);
     const bars = elements
       .map((element, id) => readBar(element, id, belowBase))
       .sort((a, b) => (a.row === b.row ? a.slot - b.slot : a.row === 'top' ? -1 : 1));
-    const trace: StepTrace | null = controller.traceAt(time);
     return {
-      step: { line: controller.currentLine!, bars, pointers: readPointers(), trace },
-      counts: COUNTS_COMPARISONS.includes(sort)
-        ? { comparisons: controller.counterAt(time) }
-        : controller.countersAt(time),
+      step: {
+        line: controller.currentLine!,
+        bars,
+        pointers: readPointers(),
+        trace: controller.traceAt(time),
+      },
+      counts: countsAt(sort, controller, time),
     };
-  });
+  };
+  return { controller, producer, elements, readAt };
 };

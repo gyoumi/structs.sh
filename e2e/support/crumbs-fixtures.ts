@@ -10,9 +10,7 @@ export type { CrumbResponse } from './crumbs-shapes';
  * each evaluation of `a[i] <= v` in the first while loop (including the check
  * that ends it), each evaluation of `v < a[j]` in the second (including the
  * check that ends it), and `a[i] < v` once after each partition.
- * `elements[j].data.value > v` in quick.ts is only for highlighting, is not in
- * the shown C code, and does not count. Index-only checks (`i < j`, `hi <= lo`)
- * do not count.
+ * Index-only checks (`i < j`, `hi <= lo`) do not count.
  *
  * Goal is Math.round(median + 0.65 * (best - median)) over all permutations of the
  * free slots. The solver's best is recorded here only to document the fixtures;

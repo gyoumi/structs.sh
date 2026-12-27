@@ -86,11 +86,11 @@ const onEmpty: Record<string, EmptyRun[]> = {
   'sorting-algorithms': [
     ran('append', ['60 70'], 'Add values 60 70', null, [60, 70]),
     ran('delete', ['10'], 'Remove values 10', null),
-    ran('bubble', [], 'Bubble sort', null),
-    ran('insertion', [], 'Insertion sort', null),
+    ran('bubble', [], 'Bubble sort', 1),
+    ran('insertion', [], 'Insertion sort', 1),
     ran('selection', [], 'Selection sort', 1),
-    ran('merge', [], 'Merge sort', null),
-    ran('quick', [], 'Quick sort', 2),
+    ran('merge', [], 'Merge sort', 1),
+    ran('quick', [], 'Quick sort', 1),
   ],
 };
 

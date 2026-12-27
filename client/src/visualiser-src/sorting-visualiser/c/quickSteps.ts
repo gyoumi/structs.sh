@@ -41,7 +41,6 @@ export const quickSteps = (run: OperationRun, operation: VisualOperation): SortS
   const focusOn = (lo: number, hi: number) => {
     bars.forEach((bar, slot) => {
       bar.faded = slot < lo || slot > hi;
-      if (bar.faded) bar.label = 'plain';
     });
     pointAt(lo, hi);
   };

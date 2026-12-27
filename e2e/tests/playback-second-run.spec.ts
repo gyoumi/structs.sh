@@ -48,7 +48,7 @@ const cases: {
     topic: 'sorting-algorithms',
     data: [30, 10, 20],
     first: { command: 'bubble', args: [] },
-    second: { command: 'selection', args: [], narration: 'Selection sort', steps: 11 },
+    second: { command: 'selection', args: [], narration: 'Selection sort', steps: 8 },
     afterFirst: [10, 20, 30],
     afterBoth: [10, 20, 30],
   },
