@@ -7,7 +7,8 @@ import { fitView, MIN_READABLE_SCALE, type FitOptions, type View } from './stage
  * docs/structs-compiler.md). A drawing that fits at or above `minScale` is fitted as before. A bigger one is drawn at
  * `minScale` and panned, sideways and up and down, only the ways it doesn't fit. With a focus,
  * the focus stays in view and is centred when it would leave; with no focus and no fitted view
- * yet, the drawing starts from its top-left; it never pans past the drawing's ends.
+ * yet, the drawing starts from its top-left; it never pans past the drawing's ends. A focus outside a drawing that is
+ * panned, such as a node about to appear, moves the end on its side out to it. One outside a drawing that fits changes nothing.
  *
  * The stage here is 1000 × 800 with no insets unless a test says so, so the side padding is
  * min(56, 5% of 1000) = 50 and the top and bottom padding min(56, 8% of 800) = 56.
@@ -76,6 +77,31 @@ describe('fitView: a drawing that fits at or above minScale', () => {
       `fitView(${show(box)}) scale ${show(roundedView(withMin))} should be at least minScale`
     ).toBe(true);
   });
+
+  it.each([
+    {
+      label: 'that would still fit with the focus, but smaller',
+      box: { x: 0, y: 0, width: 400, height: 300 },
+      focus: focusBox(800, 100),
+    },
+    {
+      label: 'that would be too big with the focus to its right',
+      box: { x: 10, y: 20, width: 1600, height: 1000 },
+      focus: focusBox(3000, 100),
+    },
+    {
+      label: 'that would be too big with the focus below it',
+      box: { x: 10, y: 20, width: 1600, height: 1000 },
+      focus: focusBox(20, 3000),
+    },
+  ])('ignores a focus outside a drawing $label', ({ box, focus }) => {
+    const withFocus = fitView(UNFITTED, box, VIEWPORT, options({ focus }));
+    const without = fitView(UNFITTED, box, VIEWPORT, options());
+    expect(
+      roundedView(withFocus),
+      `fitView(unfitted, ${show(box)}, 1000 × 800, minScale 0.5, focus ${show(focus)}): the drawing fits, so the view should be the one with no focus`
+    ).toEqual(roundedView(without));
+  });
 });
 
 describe('fitView: a wide, short drawing pans sideways (as before)', () => {
@@ -112,6 +138,20 @@ describe('fitView: a wide, short drawing pans sideways (as before)', () => {
       prev: UNFITTED,
       focus: focusBox(120, 100),
       want: { x: 0, y: 275 },
+    },
+    {
+      // The right end is now the focus's, 4252: x = 1000 − 50 − 0.5·4252 = −1176.
+      label: 'a focus past the right end: stops at the end of the focus',
+      prev: UNFITTED,
+      focus: focusBox(4200, 100),
+      want: { x: -1176, y: 275 },
+    },
+    {
+      // The left end is now the focus's, −100: x = 50 + 0.5·100 = 100.
+      label: 'a focus before the left end: stops at the start of the focus',
+      prev: UNFITTED,
+      focus: focusBox(-100, 100),
+      want: { x: 100, y: 275 },
     },
     {
       label: 'a focus still in view: stays put',
@@ -169,7 +209,7 @@ describe('fitView: a tall, narrow drawing pans up and down', () => {
     {
       label: 'a focus near the bottom end: stops at the bottom end',
       prev: UNFITTED,
-      focus: focusBox(20, 3000),
+      focus: focusBox(20, 2960),
       want: { x: 40, y: -776 },
     },
     {
@@ -177,6 +217,20 @@ describe('fitView: a tall, narrow drawing pans up and down', () => {
       prev: UNFITTED,
       focus: focusBox(20, 40),
       want: { x: 40, y: 136 },
+    },
+    {
+      // The bottom end is now the focus's, 3152: y = 800 − 56 − 0.5·3152 = −832.
+      label: 'a focus past the bottom end: stops at the end of the focus',
+      prev: UNFITTED,
+      focus: focusBox(20, 3100),
+      want: { x: 40, y: -832 },
+    },
+    {
+      // The top end is now the focus's, −100: y = 100 + 56 + 0.5·100 = 206.
+      label: 'a focus above the top end: stops at the start of the focus',
+      prev: UNFITTED,
+      focus: focusBox(20, -100),
+      want: { x: 40, y: 206 },
     },
     {
       label: 'a focus still in view: stays put',
