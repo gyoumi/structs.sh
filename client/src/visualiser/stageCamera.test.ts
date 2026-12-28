@@ -204,4 +204,62 @@ describe('stageCameraReducer', () => {
       refitted.y + 15
     );
   });
+
+  describe('a drawing panned at its smallest size', () => {
+    // 1200 × 900 at a smallest scale of 0.5 is 600 × 450, on a stage of 300 × 300: it pans both ways.
+    const big = { x: 0, y: 0, width: 1200, height: 900 };
+    const phone = { width: 300, height: 300 };
+    const smallest = { ...alwaysFit, minScale: 0.5 };
+    const farCorner = { x: 1140, y: 840, width: 52, height: 52 };
+    const fitBig = (state: CameraState, type: 'reset-fit' | 'auto-fit', focus?: typeof farCorner) =>
+      stageCameraReducer(state, {
+        type,
+        box: big,
+        viewport: phone,
+        options: { ...smallest, focus },
+      });
+
+    const topLeft = fitBig({ status: 'unfitted' }, 'reset-fit');
+    const panned = fitBig(topLeft, 'auto-fit', farCorner);
+    if (topLeft.status !== 'auto' || panned.status !== 'auto') {
+      throw new Error('Expected a fitted drawing in auto mode');
+    }
+
+    it('follows a focus in its far corner, which the tests below start from', () => {
+      expect(panned.x, `auto-fit to ${JSON.stringify(farCorner)} should pan right`).toBeLessThan(
+        topLeft.x
+      );
+      expect(panned.y, `auto-fit to ${JSON.stringify(farCorner)} should pan down`).toBeLessThan(
+        topLeft.y
+      );
+    });
+
+    it.each<{ from: string; state: CameraState }>([
+      { from: 'panned by a run', state: panned },
+      { from: 'panned by hand', state: { ...panned, status: 'manual' } },
+      {
+        from: 'being dragged',
+        state: {
+          status: 'dragging',
+          returnTo: 'manual',
+          x: panned.x,
+          y: panned.y,
+          scale: panned.scale,
+          pointer: { x: 0, y: 0 },
+        },
+      },
+    ])('starts a new drawing from its top left on reset-fit when $from', ({ from, state }) => {
+      expect(
+        fitBig(state, 'reset-fit'),
+        `reset-fit when the last drawing was ${from}, at (${panned.x}, ${panned.y}): the same view as with no last drawing`
+      ).toEqual(topLeft);
+    });
+
+    it('keeps its place on auto-fit', () => {
+      expect(
+        fitBig(panned, 'auto-fit'),
+        `auto-fit of the same drawing with nothing to focus on, panned to (${panned.x}, ${panned.y}): it stays there`
+      ).toEqual(panned);
+    });
+  });
 });

@@ -83,7 +83,7 @@ export const layoutBox = (el: Element) => {
  * control points' box for curves), and a group's from its children's. svg.js
  * moves a group, such as a list pointer, by its box.
  */
-const layoutBoxWithGroups = (el: Element): ReturnType<typeof layoutBox> => {
+export const layoutBoxWithGroups = (el: Element): ReturnType<typeof layoutBox> => {
   switch (el.tagName.toLowerCase()) {
     case 'path':
       return boxOfPoints(

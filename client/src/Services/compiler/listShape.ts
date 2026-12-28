@@ -26,15 +26,20 @@ export const headOf = (heap: Heap, list: VisualList, root: string | null): strin
   return asKey(fields.find(({ typeName }) => list.pointers.includes(typeName))?.value);
 };
 
-export const readList = (heap: Heap, list: VisualList, root: string | null): ListShape => {
-  const head = headOf(heap, list, root);
+/** The nodes that `first` leads to, in order, each once. */
+export const nodesFrom = (heap: Heap, list: VisualList, first: string | null): ListNode[] => {
   const nodes = new Map<string, ListNode>();
-  let next = head;
+  let next = first;
   while (next !== null && !nodes.has(next)) {
     const node = listNodeAt(heap, list, next);
     if (node === null) break;
     nodes.set(node.key, node);
     next = node.next;
   }
-  return { head, nodes: [...nodes.values()] };
+  return [...nodes.values()];
+};
+
+export const readList = (heap: Heap, list: VisualList, root: string | null): ListShape => {
+  const head = headOf(heap, list, root);
+  return { head, nodes: nodesFrom(heap, list, head) };
 };

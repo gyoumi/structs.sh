@@ -15,6 +15,12 @@ static inline void *counted_malloc(size_t size) {
     return block;
 }
 
+static inline void *counted_calloc(size_t count, size_t size) {
+    void *block = calloc(count, size);
+    if (block != NULL) live_blocks++;
+    return block;
+}
+
 static inline void *counted_realloc(void *block, size_t size) {
     if (block == NULL) live_blocks++;
     return realloc(block, size);
@@ -46,6 +52,7 @@ static inline void print_values(FILE *out, const char *label, const int values[]
 }
 
 #define malloc counted_malloc
+#define calloc counted_calloc
 #define realloc counted_realloc
 #define free counted_free
 #define printf record_printf

@@ -2796,6 +2796,88 @@ came with chaining. This branch zooms out to fit. That is left for 11b and 11d, 
 - **Motion:** recordings of v2's page in `e2e/fixtures/visualiser-motion/hash-tables/`, replayed on this one.
 - The only difference allowed is 10c's: a `delete` that stops at an empty bucket ends on the `printf` line.
 
+#### 11b. Separate chaining
+
+**The C.** `separate_chaining.c` has `insert`, `search` and `delete` as v2 shows them, word for word. The rest is its own:
+
+```c
+//@structs list(struct node, value: key, next: next)
+struct node { int key; struct node *next; };
+
+typedef struct hashTable {
+    struct node *chains[CAPACITY];
+    int size;
+} *HashTable;
+
+//@structs op(push, "Push", ht: root, idx: int, key: int)
+void push(HashTable ht, int idx, int key) { ... }
+```
+
+`push` puts a node at the front of a bucket's chain, and only builds the table an operation starts from, as `set` does
+for the others. `chains` is an array in the struct and not a pointer to one, so each step's `heap` has every chain's
+first node already. The compiler and the session don't change.
+
+**The program.** `c/chainingProgram.ts` has `openChainedTable()`, a `PageProgram<ChainOperation, ChainedTableStep, readonly
+(readonly number[])[]>`. `chains[b]` is bucket `b`'s keys, first node first, kept wherever they are. Any number of
+chains but 11 is a `RangeError`.
+
+**The steps.** `chainSteps(run, operation, list)` in `c/chainSteps.ts` gives a `ChainedTableStep` for each: a `ChainStep`, the
+`line` to mark, and `chains`, the table once the step is done. The types are in `c/chainStep.ts`.
+
+| Step | Line in insert, search, delete |
+|---|---|
+| `computeHash { key, capacity, index }` | 2, 2, 2 |
+| `visit { bucket, position, key }`: `curr` is at a node, which holds `key` | 6, 5, 5 |
+| `alreadyPresent`, `found` `{ key, bucket, position }` | 7, 6, none |
+| `notFound { key, bucket }` | none, 10, 10 |
+| `append { key, bucket, position }`: `position` is the chain's old length | 14 in an empty chain, else 16 |
+| `unlink { key, bucket, position }`: the arrow to the node goes past it | 13 for the first node, else 15 |
+| `free { key, bucket, position }`: `position` is where the node was | 17 |
+
+No other line is a step, and neither is `while` once `curr` is NULL. `push` has none, and a run that didn't return gives
+`[]`. v2's log has these steps, but one `unlink` stood for both of the last two.
+
+**The look** is v2's ([step 1c](hash-table-v2.md#1c-chaining-drawing-and-step-player)), with its layout, motions, marks and
+markup. The operations that end at `found`, `alreadyPresent`, `append` or `notFound` get v2's one extra step on the same line, which
+turns the chain plain. One thing differs: `curr` and `prev` point at the middle of their node, as they do on this
+branch's linked list page. v2's sit a few pixels off, as that page's did then.
+
+**Parts changed a little**, with nothing different on the pages that use them:
+
+- `LinkedListAnimationProducer.setRow(row)`, `GraphicalLinkedListNode.from(value, row?)` and `newHeadArrow(row)` draw a list row anywhere. A
+  `ListRow` is `{ x, y }`, and `DEFAULT_LIST_ROW` is where the linked list page has its row.
+- `LinkedListDeleteAnimationProducer.pointHeadToNext` takes where the arrow starts, for a bucket's edge.
+- `drawBucket` takes where the bucket and its number go.
+
+**State and links**, as v2 has them:
+
+- `ChainedTableState` is `{ strategy: 'chaining', chains }`, in `util/chainedState.ts` with `isChainedTableState`. `GraphicalHashTable`
+  restores, runs, snapshots and redraws it, and `data` is its keys, bucket by bucket. `loadChains(chains)` draws one.
+- Clear and New keep chaining, as they keep the probing strategies.
+- A link is `c`, then the 11 buckets joined by `-`, each its keys as two digits in chain order: `c-1223---------`. An
+  empty table is `c----------`. A link with another number of buckets, a key twice, or a key outside its own bucket is ignored.
+
+**A smallest size for lists and hash tables. Decided on 28 December 2026:** the linked list and hash table pages stop
+shrinking a drawing at `MIN_READABLE_SCALE`, where a node is 24.33 px wide, as v2 does. CRUMBS' long lists already do, with the
+same number. Past that the stage pans, now up and down as well as sideways:
+
+- In a run it keeps the bucket or node being worked on in view, and moves only when that would leave the stage.
+- At rest it starts from the drawing's top left. New, Clear and a link start there too, wherever the last drawing was
+  panned to, and resizing in the middle of a run keeps the step in view. v2 does neither.
+- At a speed above 1× it pans that much faster, as a step lasts less. v2 always takes 420 ms, longer than a step at 5×.
+- It pans only in the directions the drawing is too big for. In the other it stays as it was: centred up and down, or
+  from the left.
+- A drawing that fits at that size or larger looks as it did. v2 also zooms a short list out a little to make room for the
+  node a step is about to add. This doesn't.
+- A node added far along a long list is in view as it appears, and then the stage goes back to the head for the walk, as in v2.
+
+A topic asks for it with `minScale` in `topics.ts`. Trees and sorting can't have it, as their steps don't say what is
+being worked on. Heaps' steps do, but heaps weren't part of the decision, so they still shrink.
+
+**Checked against v2**, as 11a was: its Rust log and marked lines replayed on the C, and motion recordings of its page
+at `9d8e2a086`, on a desktop and a phone. The only differences allowed are `unlink` and `free` being two steps, and where the
+two markers sit. The phone recordings of section 27's linear table are made again, as the stage now pans there.
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST and linked-list visualisers (and the debugger's tree and list

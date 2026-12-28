@@ -1,3 +1,5 @@
+import { HASH_CHAIN_MOTION_CASES } from './hash-chain-motion-cases';
+import { chainLink, describeFilledChains, type FilledChains } from './hash-table-chains';
 import { type FilledBuckets, hashTableLink, type ProbingStrategy, table as describeTable } from './hash-table-checks';
 import { HASH_TABLE_MOTION_CASES } from './hash-table-motion-cases';
 import { heapLink } from './heap-checks';
@@ -9,7 +11,7 @@ import { caseSegment } from './visualiser-recording';
 /**
  * The runs of the binary search tree, AVL tree, linked list, sorting, heap and hash table pages that
  * visualiser-motion.spec.ts reads part of the way through their steps: every one of visualiser-cases.ts' runs of theirs,
- * heap-motion-cases.ts' runs of the heap page and hash-table-motion-cases.ts' of the hash table page, longer sessions of
+ * heap-motion-cases.ts' runs of the heap page, hash-table-motion-cases.ts' and hash-chain-motion-cases.ts' of the hash table page, longer sessions of
  * several operations on one page, in both themes, since an operation starts from whatever the last one left behind, and
  * runs on a phone, where the stage has to zoom to fit what is drawn.
  */
@@ -29,6 +31,8 @@ export interface MotionCase {
   order?: HeapOrder;
   /** Only on a hash table: which bucket each of `data`'s keys is in, and which buckets are DEL. */
   table?: FilledBuckets;
+  /** Only on a hash table that uses separate chaining: each bucket's keys. Its share link opens the same chains. */
+  chains?: FilledChains;
   /** Only on a hash table that doesn't use linear probing: how it probes, which its share link names. */
   strategy?: Exclude<ProbingStrategy, 'linear'>;
   /** Run one after another on the same page. Every one of them is read. */
@@ -163,11 +167,13 @@ export const MOTION_CASES: MotionCase[] = [
   ...[...TREE_SESSIONS, ...AVL_SESSIONS, ...LIST_SESSIONS, ...SORTING_SESSIONS].flatMap((session) => THEMES.map((theme) => ({ ...session, name: `session-${session.name}-${theme}`, theme, screen: 'desktop' as const }))),
   ...HEAP_MOTION_CASES,
   ...HASH_TABLE_MOTION_CASES,
+  ...HASH_CHAIN_MOTION_CASES,
 ];
 
 /** The share link a case opens with, after /visualiser/<topic>/. */
-export const linkOf = ({ topic, data, order, table, strategy }: MotionCase): string => {
+export const linkOf = ({ topic, data, order, table, chains, strategy }: MotionCase): string => {
   if (topic === 'hash-tables') {
+    if (chains) return chainLink(chains);
     if (!table) throw new Error(`a hash table case needs its buckets: [${data.join(', ')}]`);
     return hashTableLink(table, strategy);
   }
@@ -177,8 +183,8 @@ export const linkOf = ({ topic, data, order, table, strategy }: MotionCase): str
 };
 
 /** How a case reads in failure messages. */
-export const describeMotionCase = ({ topic, data, order, table, strategy, theme, screen, operations }: MotionCase): string =>
-  `/visualiser/${topic} ${order ? `${order}-heap ` : ''}${strategy ? `${strategy} ` : ''}[${table ? describeTable(table) : data.join(', ')}] on a ${screen} in the ${theme} theme, then ${operations.map(({ command, args }) => `${command}(${args.join(', ')})`).join(', ')}`;
+export const describeMotionCase = ({ topic, data, order, table, chains, strategy, theme, screen, operations }: MotionCase): string =>
+  `/visualiser/${topic} ${order ? `${order}-heap ` : ''}${strategy ? `${strategy} ` : ''}${chains ? 'chained ' : ''}[${table ? describeTable(table) : chains ? describeFilledChains(chains) : data.join(', ')}] on a ${screen} in the ${theme} theme, then ${operations.map(({ command, args }) => `${command}(${args.join(', ')})`).join(', ')}`;
 
 const SCREENS = {
   desktop: { viewport: { width: 1440, height: 900 } },

@@ -21,6 +21,7 @@ They also need clang. CI runs them in the `sanity-page-c` job.
 | `bst.c`, `avl.c` | Every case | Every insertion order of up to 7 keys, then every delete, traversal and BST rotation |
 | `sorting.c` | Every case | Every array of up to 7 values, ties included, with all five sorts |
 | `linked_list.c` | Every case | Every operation at every index, on up to 12 nodes |
+| `separate_chaining.c` | Every case | Every order of inserting up to 6 of 8 keys from three buckets, then every insert, search and delete of those keys. The same operations on one chain, in ascending order, at every length up to 10 keys, the most a bucket can have |
 
 [CBMC](https://www.cprover.org/cbmc/) works out whether any input can break an
 assertion, read outside an array or overflow. The hash table proof is by
