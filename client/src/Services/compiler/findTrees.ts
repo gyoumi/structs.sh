@@ -3,14 +3,15 @@ import {
   type DebugType,
   resolveType,
   selfLinks,
+  type TreeField,
   type TreeOptions,
 } from '../debugger/wasm/debugSection';
 import { isChar } from '../debugger/wasm/values';
 import type { VisualTree } from '../debugger/wasm/visualSection';
 
-type Struct = Extract<DebugType, { kind: 'struct' }>;
+export type Struct = Extract<DebugType, { kind: 'struct' }>;
 
-type Field = Struct['fields'][number];
+export type Field = Struct['fields'][number];
 
 const isNamedAsPair = (left: string, right: string) => {
   const [from, to] = [left.toLowerCase(), right.toLowerCase()];
@@ -28,11 +29,11 @@ const childLinks = (types: DebugType[], struct: Struct) => {
   })[0];
 };
 
-const isFlag = ({ name }: DebugType) => name === '_Bool' || name.startsWith('enum ');
+export const isFlag = ({ name }: DebugType) => name === '_Bool' || name.startsWith('enum ');
 
-const isNumber = (type: DebugType) => type.kind === 'int' || type.kind === 'float';
+export const isNumber = (type: DebugType) => type.kind === 'int' || type.kind === 'float';
 
-const isText = (types: DebugType[], type: DebugType) =>
+export const isText = (types: DebugType[], type: DebugType) =>
   type.kind === 'array' && isChar(resolveType(types, type.of));
 
 const valueField = (types: DebugType[], struct: Struct) => {
@@ -51,7 +52,7 @@ const inferTree = (types: DebugType[], struct: Struct): VisualTree | null => {
   return { struct: struct.name, value, ...links };
 };
 
-const isUnion = (struct: Struct) => struct.name.startsWith('union ');
+export const isUnion = (struct: Struct) => struct.name.startsWith('union ');
 
 const treeStructs = ({ types }: DebugSection, annotated: VisualTree | null) => {
   const found = new Map<string, { struct: Struct; tree: VisualTree }>();
@@ -67,27 +68,28 @@ const treeStructs = ({ types }: DebugSection, annotated: VisualTree | null) => {
 export const findTrees = (debug: DebugSection, annotated: VisualTree | null): VisualTree[] =>
   [...treeStructs(debug, annotated).values()].map(({ tree }) => tree);
 
-const optionsFor = (types: DebugType[], struct: Struct, tree: VisualTree | null): TreeOptions => {
-  const toTreeField = ({ name, type }: Field) => {
-    const resolved = resolveType(types, type);
-    return {
-      name,
-      typeName: types[type].name,
-      isChar: resolved.kind === 'int' && resolved.name === 'char',
-    };
+export const toTreeField = (types: DebugType[], { name, type }: Field): TreeField => {
+  const resolved = resolveType(types, type);
+  return {
+    name,
+    typeName: types[type].name,
+    isChar: resolved.kind === 'int' && resolved.name === 'char',
   };
+};
+
+const optionsFor = (types: DebugType[], struct: Struct, tree: VisualTree | null): TreeOptions => {
   const links = selfLinks(types, struct);
   const canBeValue = (field: Field) => {
     const type = resolveType(types, field.type);
     return isNumber(type) || isText(types, type) || field.name === tree?.value;
   };
   return {
-    values: struct.fields.filter(canBeValue).map(toTreeField),
+    values: struct.fields.filter(canBeValue).map((field) => toTreeField(types, field)),
     links: struct.fields
       .filter(
         (field) => links.includes(field) || field.name === tree?.left || field.name === tree?.right
       )
-      .map(toTreeField),
+      .map((field) => toTreeField(types, field)),
     found: tree && { value: tree.value, left: tree.left, right: tree.right },
   };
 };

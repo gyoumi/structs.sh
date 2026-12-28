@@ -78,18 +78,6 @@ export const isStructTypeName = (typeName: string): typeName is StructType['type
 export const isPointerType = (typeName: string): typeName is PointerType['typeName'] =>
   typeName.endsWith('*');
 
-export const isArrayType = (typeName: string): typeName is ArrayType['typeName'] =>
-  typeName.endsWith('[]');
-
-export const isNativeTypeName = (typeName: string): typeName is NativeTypeName =>
-  typeName === 'int' ||
-  typeName === 'float' ||
-  typeName === 'double' ||
-  typeName === 'char' ||
-  isStructTypeName(typeName) ||
-  isPointerType(typeName) ||
-  isArrayType(typeName);
-
 export const INITIAL_PROGRAM_STATE: ProgramState = {
   location: {
     fileName: '',

@@ -47,11 +47,21 @@ export type TreeOptions = {
   found: { value: string; left: string; right: string } | null;
 };
 
+/** What a node can show when the struct is drawn as a list. */
+export type ListOptions = {
+  /** Numbers, `char`, enums, `_Bool`, arrays of `char`, pointers and structs. */
+  values: TreeField[];
+  /** The name of the one to show unless the user picks another. */
+  value: string;
+};
+
 export type TypeDeclaration = {
   typeName: string;
   fields: { name: string; typeName: string }[];
   /** The fields that point to the struct or union itself. Only for one that has any. */
   links?: string[];
+  /** Only for a struct that has `links`. */
+  list?: ListOptions;
   /** Only for a struct that could be drawn as a tree. */
   tree?: TreeOptions;
 };

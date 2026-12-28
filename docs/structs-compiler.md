@@ -893,6 +893,14 @@ annotationFor(type: TypeDeclaration, role: StructRole): DataStructureAnnotation 
 
 - The default is a tree when `tree.found` is set, else a list when
   `findLinkedListFieldCandidates` finds one, else nothing. So `prev` and `next` stay a list.
+- **What a list's node shows.** A struct with a pointer to itself has a `list` in its declaration: the fields
+  "Node Data" offers, `values`, and the one it starts on, `value`. Types are seen through typedefs and qualifiers.
+  `values` has every number, `char`, `_Bool`, enum, array of `char`, pointer and struct, in the struct's order. `value` is
+  the first of these there is: a number, a `char` or an array of `char`; a `_Bool` or an enum; any other field that
+  isn't a pointer to the struct itself; the first of `values`. So a node shows an address only when it has nothing
+  better. A `char` behind a typedef is shown as a character. Until 28 December 2026 a type had to be written `int`,
+  `float`, `double`, `char` or as a pointer or a struct, and the first such field was picked. With `Item value` or
+  with `next` first, that was `next`.
 - `StructRole.BinaryTree` is `'Binary Tree Node'`. Its first choice of fields is `tree.found`,
   or else the first value and the first two links.
 - `addTypeDeclaration` adds the declaration and its default annotation in one update, before

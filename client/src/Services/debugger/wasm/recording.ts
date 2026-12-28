@@ -16,6 +16,7 @@ import {
 } from './debugSection';
 import { readVisualSection, type VisualTree } from './visualSection';
 import { treeOptions } from '../../compiler/findTrees';
+import { listOptions } from '../../compiler/listOptions';
 
 export type { HeapEntry } from './heap';
 export type { TypeDeclaration } from './debugSection';
@@ -32,9 +33,11 @@ export type Recording = {
 
 const declareTypes = (debug: DebugSection, annotated: VisualTree | null): TypeDeclaration[] => {
   const trees = treeOptions(debug, annotated);
+  const lists = listOptions(debug);
   return structDeclarations(debug).map((type) => {
     const tree = trees.get(type.typeName);
-    return tree === undefined ? type : { ...type, tree };
+    const list = lists.get(type.typeName);
+    return { ...type, ...(list && { list }), ...(tree && { tree }) };
   });
 };
 
