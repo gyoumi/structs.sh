@@ -10,12 +10,19 @@ import {
   allChainLayoutProblems,
   chainColours,
   drawnChains,
+  drawnNodes,
   markerAt,
   setUpChainingEnvironment,
 } from '@/test/hashChains';
 import { bucketRole } from '@/test/hashTableLook';
 import { del, ins } from '@/test/hashTables';
-import { resetCanvases } from '@/test/hashTableVisualiser';
+import {
+  boxElement,
+  indexElement,
+  normaliseColour,
+  paintOf,
+  resetCanvases,
+} from '@/test/hashTableVisualiser';
 
 /**
  * VisualiserSession with a chained table (11b in section 28 of docs/structs-compiler.md): retheme() redraws it, idle or in
@@ -56,11 +63,35 @@ const shown = (session: VisualiserSession, bucket: number) => {
   };
 };
 
+/** Every bucket's and node's colours as drawn, not by name, so a drawing left in the old theme shows. */
+const paint = () =>
+  START.flatMap((_, b) => [
+    `bucket ${b}: fill ${paintOf(boxElement(b), 'fill')}, stroke ${paintOf(boxElement(b), 'stroke')}, number ${paintOf(indexElement(b), 'fill')}`,
+    ...drawnNodes(b).map(
+      (node) => `node ${node.key}: stroke ${node.stroke}, text ${node.textFill}`
+    ),
+  ]);
+
+/** What paint() gives for START at rest in a theme. */
+const paintAtRest = (theme: { ink: string; nodeFill: string }) => {
+  const ink = normaliseColour(theme.ink);
+  return START.flatMap((keys, b) => [
+    `bucket ${b}: fill ${normaliseColour(theme.nodeFill)}, stroke ${ink}, number ${ink}`,
+    ...keys.map((key) => `node ${key}: stroke ${ink}, text ${ink}`),
+  ]);
+};
+
 describe('VisualiserSession.retheme() of a chained table', () => {
-  it('idle: redraws the same chains in the dark theme', () => {
+  it('idle: redraws the same chains in the dark theme’s colours', () => {
     const session = attach();
+    expect(paint(), 'an idle chained table before retheme(): the light theme’s colours').toEqual(
+      paintAtRest(canvasThemes.light)
+    );
     session.retheme(canvasThemes.dark);
     const what = 'an idle chained table, retheme(dark)';
+    expect(paint(), `${what}: the dark theme’s colours on every bucket and node`).toEqual(
+      paintAtRest(canvasThemes.dark)
+    );
     expect(session.state, `${what}: the table`).toEqual(chained(START));
     expect(drawnChains(), `${what}: the chains drawn`).toEqual(describeChains(START));
     expect(allChainLayoutProblems(), `${what}: where they are drawn`).toEqual([]);

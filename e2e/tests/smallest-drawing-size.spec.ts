@@ -3,6 +3,8 @@ import { chainLink, keysOfChains, type FilledChains } from '../support/hash-tabl
 import { describeBucket0, describeScreenGeometry, workOutOfView } from '../support/hash-table-chaining-page';
 import { LONG_LIST } from '../support/list-runs';
 import { StageGeometry, type PlacedNode } from '../support/stage-geometry';
+import { panDuration, watchFirstStep } from '../support/stage-pan';
+import type { TopicSlug } from '../support/topics';
 
 /**
  * The smallest size a linked list and a hash table are drawn at ("A smallest size for lists and hash tables" in 11b, section
@@ -31,10 +33,9 @@ const RUNS: { command: 'insert' | 'search' | 'delete'; key: number; start: Fille
   { command: 'delete', key: 98, start: WIDE_AND_TALL, at: [...walk(9), '10#7'], what: 'unlinks bucket 10’s ninth node from its eighth' },
 ];
 
-const SCREENS = [
-  { name: 'a 390x844 phone', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
-  { name: 'a 1440x900 laptop', use: { viewport: { width: 1440, height: 900 } } },
-];
+const PHONE = { name: 'a 390x844 phone', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } };
+const LAPTOP = { name: 'a 1440x900 laptop', use: { viewport: { width: 1440, height: 900 } } };
+const SCREENS = [PHONE, LAPTOP];
 
 for (const screen of SCREENS) {
   test.describe(`on ${screen.name}`, () => {
@@ -89,3 +90,79 @@ for (const screen of SCREENS) {
     });
   });
 }
+
+test.describe(`on ${PHONE.name}, after the stage has panned`, () => {
+  test.use(PHONE.use);
+
+  test('Clear shows the empty table from its top left', async ({ visualiser, hashChains }) => {
+    const link = chainLink({ 10: [10] });
+    const ctx = `/visualiser/hash-tables/${link} on ${PHONE.name}, search(10) to its end`;
+    await visualiser.open('hash-tables', link);
+    await visualiser.runToEnd('search', 10);
+    const searched = await hashChains.screenGeometry(ctx);
+    expect(describeBucket0(searched), `${ctx}: the stage should have panned down to bucket 10, past bucket 0, or this test checks nothing`).toContain('out of view');
+
+    await visualiser.clear();
+    const cleared = await hashChains.screenGeometry(`${ctx}, then Clear`);
+    expect(cleared.nodes, `${ctx}, then Clear: the nodes drawn`).toEqual([]);
+    expect(describeBucket0(cleared), `${ctx}, then Clear: the new, empty table should start at its top left, not where the last one was panned to`).toBe('bucket 0 in view');
+  });
+
+  test('at 5×, a node appended to a 40-node list is in view before its step ends', async ({ page, visualiser }) => {
+    const values = Array.from({ length: 40 }, (_, i) => i + 10);
+    const ctx = `/visualiser/linked-lists of ${values.length} nodes on ${PHONE.name}, append(99) at 5×`;
+    await visualiser.open('linked-lists', values);
+    await visualiser.transport.setSpeed(5);
+    const watched = await watchFirstStep(page, 99, () => visualiser.run('append', 99), ctx);
+    expect(watched.frames, `${ctx}: frames seen while the first step played`).toBeGreaterThan(0);
+    expect(
+      watched.framesInside,
+      `${ctx}: frames of the first step with the new node, 99, wholly inside the stage; the stage should finish panning to it before the step ends. Of ${watched.frames} frames, the last had the node and stage from left to right at ${JSON.stringify(watched.last)}`,
+    ).toBeGreaterThan(0);
+  });
+});
+
+test.describe('on a laptop that becomes a phone', () => {
+  test.use(LAPTOP.use);
+
+  for (const { steps, at } of [
+    { steps: 1, at: '10' },
+    { steps: 8, at: '10#6' },
+  ]) {
+    test(`resizing at step ${steps} of a search keeps ${at} in view`, async ({ page, visualiser, hashChains }) => {
+      const ctx = `/visualiser/hash-tables/${LINK} on ${LAPTOP.name}, search(98) paused at step ${steps}`;
+      await visualiser.open('hash-tables', LINK);
+      await visualiser.runToEnd('search', 98);
+      await hashChains.transport.rewind();
+      for (let step = 1; step <= steps; step += 1) await hashChains.nextStep(`${ctx}, Next step ${step}`);
+      expect(workOutOfView(await hashChains.screenGeometry(ctx), at), `${ctx}: what the step works on, ${at}, before resizing; received what is out of view`).toEqual([]);
+
+      await page.setViewportSize(PHONE.use.viewport);
+      const resized = `${ctx}, then resized to ${PHONE.name}`;
+      expect(workOutOfView(await hashChains.screenGeometry(resized), at), `${resized}: what the step works on, ${at}, and curr should be in view; received what is not`).toEqual([]);
+    });
+  }
+});
+
+test.describe('how long the stage takes to pan', () => {
+  test.use(LAPTOP.use);
+
+  const PANS: { topic: TopicSlug; data: number[] | string; speed: number; ms: number }[] = [
+    { topic: 'linked-lists', data: [10, 20, 30], speed: 5, ms: 84 },
+    { topic: 'linked-lists', data: [10, 20, 30], speed: 1, ms: 420 },
+    { topic: 'linked-lists', data: [10, 20, 30], speed: 0.5, ms: 420 },
+    { topic: 'hash-tables', data: LINK, speed: 5, ms: 84 },
+    { topic: 'binary-search-trees', data: [20, 10, 30], speed: 5, ms: 420 },
+  ];
+  for (const { topic, data, speed, ms } of PANS) {
+    test(`${topic} at ${speed}×: ${ms}ms`, async ({ page, visualiser }) => {
+      const ctx = `/visualiser/${topic} at ${speed}×, after Zoom in`;
+      await visualiser.open(topic, data);
+      await visualiser.transport.setSpeed(speed);
+      await new StageGeometry(page).clickZoomIn(ctx);
+      await expect
+        .poll(() => panDuration(page, ctx), { message: `${ctx}: the canvas's transition should take 420ms / speed above 1× on a topic with a smallest size, and 420ms otherwise` })
+        .toBe(ms);
+    });
+  }
+});
