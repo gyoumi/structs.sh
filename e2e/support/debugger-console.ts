@@ -69,3 +69,35 @@ export async function drawnConsole({ console }: DebuggerPage): Promise<DrawnRow[
 export async function consoleSidewaysScroll({ console }: DebuggerPage): Promise<number> {
   return console.evaluate((el) => el.scrollWidth - el.clientWidth);
 }
+
+/** The line being typed with `▮` for the cursor: as the console's `<input>` holds it, and as the console draws it. */
+export type TypingLine = { held: string; drawn: string };
+
+/** How many frames the page may take to draw the cursor where the caret is. */
+const MAX_FRAMES = 30;
+
+/**
+ * The console's line being typed, twice: as its `<input>` really holds it (`▮`
+ * at its caret, one at each end of a selection) and as the console draws it
+ * (see drawnConsole). For a line of its own, not one that goes on after a
+ * program's prompt. Read again on each frame until `isRight`, or MAX_FRAMES.
+ */
+export async function typingLine(
+  debuggerPage: DebuggerPage,
+  isRight: (line: TypingLine) => boolean,
+): Promise<TypingLine> {
+  const input = debuggerPage.console.locator('input');
+  for (let frame = 0; ; frame++) {
+    const held = await input.evaluate((el: HTMLInputElement) => {
+      const { value } = el;
+      const start = el.selectionStart ?? 0;
+      const end = el.selectionEnd ?? start;
+      const selected = end > start ? `${value.slice(start, end)}▮` : '';
+      return `${value.slice(0, start)}▮${selected}${value.slice(end)}`;
+    });
+    const rows = await drawnConsole(debuggerPage);
+    const line = { held, drawn: rows.find((row) => row.text.includes('▮'))!.text };
+    if (isRight(line) || frame === MAX_FRAMES) return line;
+    await input.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  }
+}
