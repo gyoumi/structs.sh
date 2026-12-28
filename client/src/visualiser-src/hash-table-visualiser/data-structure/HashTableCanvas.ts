@@ -1,5 +1,4 @@
 import { G, Marker, Path, Polygon, Rect, SVG, Svg, Text } from '@svgdotjs/svg.js';
-import type { HashSlot } from '@/Services/crumbs/crumbs';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { getCanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import { markerLength, pathD } from '@/visualiser-src/common/constants';
@@ -7,6 +6,7 @@ import { lineStyle, nodeStyle, nodeWidth, textStyle } from '@/visualiser-src/com
 import GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
 import { textAttributes, textCy } from '@/visualiser-src/sorting-visualiser/util/constants';
 import { getCx, getX } from '@/visualiser-src/sorting-visualiser/util/helpers';
+import type { HashSlot } from '../c/hashTableStep';
 import { bucketTop, wrapPath } from '../util/layout';
 
 const TOMBSTONE_DASH = '6 4';

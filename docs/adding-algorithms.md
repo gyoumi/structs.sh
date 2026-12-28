@@ -16,9 +16,9 @@ existing implementations.
 
 The [earlier proposal](https://github.com/gyoumi/structs.sh/blob/318abbbc3ee1e7d415fa276bc377d850a4aca0db/docs/adding-algorithms.md)
 started with a shared Rust crate, generated TypeScript bindings and a
-separate C listing. Pause that extraction. The heap and hash table keep
-their Rust step logs, the compiler keeps its Rust instrumenter, and
-CRUMBS keeps its current scoring code. Revisit each port on its merits.
+separate C listing. Pause that extraction. The heap and hash table
+pages run C in place of their Rust step logs, the compiler keeps its Rust
+instrumenter, and CRUMBS keeps its current scoring code. Revisit each port on its merits.
 
 ## What a contributor writes
 

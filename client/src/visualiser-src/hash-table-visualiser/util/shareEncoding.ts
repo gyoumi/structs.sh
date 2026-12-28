@@ -1,4 +1,4 @@
-import type { HashSlot } from '@/Services/crumbs/crumbs';
+import type { HashSlot } from '../c/hashTableStep';
 
 export const HASH_TABLE_CAPACITY = 11;
 
@@ -13,7 +13,8 @@ const TOMBSTONE_TOKEN = 'xx';
 const TWO_DIGITS = /^[0-9]{2}$/;
 const KEY_LIST = /^(?:[0-9]{2})+$/;
 
-const isShareableKey = (key: number): boolean => Number.isInteger(key) && key >= 0 && key <= 99;
+/** Whether a hash table takes `key`: a whole number from 0 to 99. */
+export const isHashKey = (key: number): boolean => Number.isInteger(key) && key >= 0 && key <= 99;
 
 const emptySlots = (): HashSlot[] =>
   Array.from({ length: HASH_TABLE_CAPACITY }, () => ({ kind: 'empty' }));
@@ -21,7 +22,7 @@ const emptySlots = (): HashSlot[] =>
 const encodeSlot = (slot: HashSlot): string => {
   if (slot.kind === 'empty') return EMPTY_TOKEN;
   if (slot.kind === 'tombstone') return TOMBSTONE_TOKEN;
-  if (!isShareableKey(slot.key)) {
+  if (!isHashKey(slot.key)) {
     throw new Error(`Hash table share encoding needs keys from 0 to 99, got ${String(slot.key)}.`);
   }
   return String(slot.key).padStart(2, '0');

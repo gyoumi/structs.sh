@@ -1,8 +1,7 @@
-import type { HashSlot } from '@/Services/crumbs/crumbs';
 import { type PageProgram, pageProgram } from '../../common/pageProgram';
 import { HASH_TABLE_CAPACITY } from '../util/shareEncoding';
 import { type HashOperation, hashSteps, stateOf } from './hashSteps';
-import type { HashTableStep } from './hashTableStep';
+import type { HashSlot, HashTableStep } from './hashTableStep';
 import linearProbingWasm from './linear_probing.c?session';
 
 export type { HashOperation, HashTableStep };

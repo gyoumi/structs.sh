@@ -1,5 +1,12 @@
 # Hash table visualiser (v2)
 
+> **On `structs-compiler`, since step 10b,** the page runs v1's linear probing
+> from `linear_probing.c` in place of the Rust step log
+> ([section 27](structs-compiler.md#27-the-hash-table-page-in-c-steps-10a-to-10c)).
+> `runHashTableStepLog` and `step_log_wire.rs` are gone. The Rust engine,
+> `hash_table.rs`, stays. The strategies below come over later, each as a C
+> file checked against its Rust log.
+
 v1 shipped one collision strategy: linear probing with
 tombstones, in 11 buckets. v2 adds three more, so the same keys can be watched
 landing in different places:
