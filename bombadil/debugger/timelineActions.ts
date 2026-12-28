@@ -6,17 +6,19 @@
 // step buttons in short runs, also after the end. Moves inside a buffer
 // (step buttons, slider, Play where no second buffer can start, Compile) come
 // from playThenMove (bufferMoves.ts). Now and then they click Play and Compile
-// in one go (playThenCompile). While a single step is fetched, the step
-// buttons recover or the compiler loads they only wait, so the slider never
-// moves during a fetch (B10).
+// in one go (playThenCompile), or Step forward and the slider (stepThenSlide):
+// that move always comes before the new step. While a single step is fetched,
+// the step buttons recover or the compiler loads they only wait: a real move
+// could come before or after the step, and land elsewhere.
 import { actions, registerCustomAction, weighted, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
-import { compileInBuffer, playInBuffer, sliderInBuffer, stepsInBuffer } from './bufferMoves.ts';
+import { compileInBuffer, playInBuffer, pointer, pressKey, sliderInBuffer, stepsInBuffer } from './bufferMoves.ts';
 import { closedFolderClicks, setupActions, theme, toClick } from './debuggerActions.ts';
 import { DEBUGGER_SELECTORS, sessionCell } from './debuggerExtractor.ts';
 import { editorActions, tabClicks } from './editorActions.ts';
 import { CUSTOM_ACTIONS } from './editorExtractor.ts';
-import { isSliderKeyable, sliderClicks, sliderDrags, sliderKeys } from './sliderActions.ts';
+import { isSliderKeyable, sliderClicks, sliderDrags, sliderEndClick, sliderKeys } from './sliderActions.ts';
+import { SLIDER_KEY_CODES, type SliderMove } from './sliderJumps.ts';
 import {
   back,
   compile,
@@ -48,6 +50,19 @@ const stepThenPlay = registerCustomAction(CUSTOM_ACTIONS.stepThenPlay, async (do
   playButton(doc)?.click();
 });
 
+/** Home, Page Down and ArrowLeft leave the latest step, as most presses do; End and ArrowRight stay on it. */
+const MOVES_IN_FETCH: SliderMove[] = [
+  ...(['home', 'pageDown', 'arrowLeft', 'arrowRight', 'end'] as const).map((key) => ({ key: SLIDER_KEY_CODES[key] })),
+  ...[0.05, 0.5, 0.95].map((click) => ({ click })),
+];
+
+/** Clicks Step forward, then moves the slider in the same tick, before the new step can arrive (B10). */
+const stepThenSlide = registerCustomAction(CUSTOM_ACTIONS.stepThenSlide, async (doc: Document, _win: Window, move: SliderMove) => {
+  stepButton(doc, STEP_ICONS.forward)?.click();
+  if ('click' in move) pointer(doc, move.click, move.click);
+  else pressKey(doc, move.key);
+});
+
 /** Microtasks between Play and Compile: the buffer's first fetch starts, and on a recorded session ends, within a few. */
 const COMPILE_AFTER = [1, 2, 3, 4, 6] as const;
 
@@ -61,6 +76,12 @@ const playThenCompile = registerCustomAction(CUSTOM_ACTIONS.playThenCompile, asy
 const canStep = (): boolean => stepTargets.current.forward.length > 0;
 const canPlay = (): boolean => stepTargets.current.play.length > 0;
 const stepThenPlayAction = actions(() => (canStep() ? [stepThenPlay()] : []));
+/** Only where Step forward fetches a step and the slider has another to go to. */
+const stepThenSlideAction = actions(() => {
+  const { watch } = stepCell.current;
+  const fetches = watch.status === 'ready' && watch.steps.length > 1 && watch.index === watch.steps.length - 1;
+  return fetches && canStep() ? MOVES_IN_FETCH.map((move) => stepThenSlide(move)) : [];
+});
 const playThenCompileAction = actions(() => (canPlay() ? COMPILE_AFTER.map((microtasks) => playThenCompile(microtasks)) : []));
 
 /** The slider: clicks, drags and, once its input has focus, mostly keys. */
@@ -98,8 +119,10 @@ const leaving = (times: number): [number, ActionGenerator<ActionTemplate>][] => 
 
 /**
  * A running session: Play (more when it would start a buffer, and then also
- * Play with a move inside the buffer), stepThenPlay, the slider and the step
- * buttons. A program reading input soon waits for it, and Play then loads
+ * Play with a move inside the buffer), stepThenPlay, stepThenSlide, the
+ * slider and the step buttons. Play keeps loading steps ahead, so the slider's
+ * end is clicked to get back to the latest step, where stepThenSlide can fetch
+ * one. A program reading input soon waits for it, and Play then loads
  * nothing, so it is left sooner.
  */
 function readyActions(watch: Stepping): ActionGenerator<ActionTemplate> {
@@ -109,6 +132,8 @@ function readyActions(watch: Stepping): ActionGenerator<ActionTemplate> {
   return weighted([
     [startsBuffer ? (input ? 4 : 10) : 3, play],
     [input ? 1 : 5, stepThenPlayAction],
+    [input ? 5 : 40, stepThenSlideAction],
+    [watch.index < watch.steps.length - 1 ? 8 : 0, sliderEndClick],
     [6 * inBuffer, stepsInBuffer],
     [6 * inBuffer, sliderInBuffer],
     [2 * inBuffer, playInBuffer],
