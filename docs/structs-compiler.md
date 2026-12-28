@@ -2619,7 +2619,7 @@ it returns without printing. It is copied as it is, and 10c can change it.
 **Open question: hash table v2.** [`hash-table-v2.md`](hash-table-v2.md) adds separate chaining, quadratic probing and
 double hashing, all in Rust. On 28 December 2026 all three and the strategy picker are merged into
 `hash-table-v2`, and the animated switch (3c) is on `feat/hash-table-reinsert` with uncommitted edits. Neither is
-in `dev`. That branch merges into `dev` with 11 conflicts, and into `structs-compiler` with 15.
+in `dev`. The second branch has conflicts with `dev` in 12 files, and with `structs-compiler` in 15.
 
 | Order | For | Against |
 |---|---|---|
