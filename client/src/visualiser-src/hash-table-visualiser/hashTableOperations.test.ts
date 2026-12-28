@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HashOp, HashSlot } from '@/Services/crumbs/crumbs';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { canvasThemes } from '@/visualiser/canvasThemes';
@@ -21,7 +20,6 @@ import {
   T,
   table,
   validBox,
-  wasmRun,
   withFrameClock,
 } from '@/test/hashTableVisualiser';
 import {
@@ -33,15 +31,17 @@ import {
   stopProblems,
   wrapStepIndices,
 } from '@/test/hashTableLook';
+import { HASH_TABLE_CODE } from '@/test/hashTableCode';
+import { hashTableAnswer } from '@/test/hashTableModel';
+import { del, find, type HashOp, ins } from '@/test/hashTables';
 import HashTableAnimationProducer from './animation-producer/HashTableAnimationProducer';
+import type { HashSlot } from './c/hashTableStep';
 import GraphicalHashTable from './data-structure/GraphicalHashTable';
-import { deleteCodeSnippet, insertCodeSnippet, searchCodeSnippet } from './util/codeSnippets';
 
 /**
  * GraphicalHashTable operations played through VisualiserController, read from the drawing
  * (docs/hash-table.md, step R): which buckets are lit in which canvasTheme colour, where sorting's
  * pointer sits, the wrap arc and the highlighted C line. There is no step status line any more.
- * Needs `pnpm run crumbs` first.
  */
 
 setUpHashTableEnvironment();
@@ -64,9 +64,6 @@ type Case = {
   wraps: boolean;
 };
 
-const ins = (key: number): HashOp => ({ kind: 'insert', key });
-const find = (key: number): HashOp => ({ kind: 'search', key });
-const del = (key: number): HashOp => ({ kind: 'delete', key });
 const FULL = Array.from({ length: 11 }, (_, i) => K(i));
 
 const CASES: Case[] = [
@@ -149,50 +146,44 @@ const CASES: Case[] = [
   },
 ];
 
-const SNIPPETS = {
-  insert: insertCodeSnippet,
-  search: searchCodeSnippet,
-  delete: deleteCodeSnippet,
-};
-
 const describeOp = ({ kind, key }: HashOp) => `${kind}(${key})`;
 
 const runCase = (c: Case) => {
   const hashTable = new GraphicalHashTable();
   hashTable.loadSlots(c.start);
-  const wasm = wasmRun(c.start, c.op);
-  expect(wasm.steps.at(-1)?.kind, `fixture check: wasm ${c.label} ends with ${c.terminal}`).toBe(
+  const want = hashTableAnswer(c.start, c.op);
+  expect(want.steps.at(-1)?.kind, `fixture check: ${c.label} ends with ${c.terminal}`).toBe(
     c.terminal
   );
   const producer = hashTable[c.op.kind](c.op.key);
-  return { hashTable, wasm, producer };
+  return { hashTable, want, producer };
 };
 
 describe.each(CASES)('$label', (c) => {
   const name = `${pictureOf(c.start)} ${describeOp(c.op)}`;
 
-  it('updates slots to the wasm result and returns a HashTableAnimationProducer', () => {
-    const { hashTable, wasm, producer } = runCase(c);
+  it('updates slots to the right table and returns a HashTableAnimationProducer', () => {
+    const { hashTable, want, producer } = runCase(c);
     expect(
       producer instanceof HashTableAnimationProducer,
       `${name}: returns a HashTableAnimationProducer`
     ).toBe(true);
     expect(
       hashTable.slots,
-      `${name}: slots after the call should be the wasm's ${pictureOf(wasm.slots)}`
-    ).toEqual(wasm.slots);
+      `${name}: slots after the call should be ${pictureOf(want.slots)}`
+    ).toEqual(want.slots);
   });
 
   it('shows the C snippet, valid code lines, and bounds and focus on every step', () => {
-    const { wasm, producer } = runCase(c);
+    const { want, producer } = runCase(c);
     expect(producer.code, `${name}: producer.code should be the ${c.op.kind} snippet`).toBe(
-      SNIPPETS[c.op.kind]
+      HASH_TABLE_CODE[c.op.kind]
     );
     const lineCount = producer.code.split('\n').length;
     const runners = producer.allRunners;
     expect(
-      runners.length >= wasm.steps.length,
-      `${name}: ${runners.length} RunnerInfo steps, want at least one per wasm step (${wasm.steps.length}: ${show(wasm.steps.map((s) => s.kind))})`
+      runners.length >= want.steps.length,
+      `${name}: ${runners.length} RunnerInfo steps, want at least one per step (${want.steps.length}: ${show(want.steps.map((s) => s.kind))})`
     ).toBe(true);
     const lines = runners.map((r) => r.line);
     expect(
@@ -227,13 +218,13 @@ describe.each(CASES)('$label', (c) => {
   });
 
   it('plays on VisualiserController with a live probe count and steps as long as sorting’s motions', () => {
-    const { wasm, producer } = runCase(c);
+    const { want, producer } = runCase(c);
     const controller = play(producer);
     const { duration, stepTimes } = controller;
     expect(duration > 0, `${name}: controller.duration should be > 0, got ${duration}`).toBe(true);
     expect(
-      stepTimes.length >= wasm.steps.length,
-      `${name}: ${stepTimes.length} stepTimes, want at least ${wasm.steps.length} (one per wasm step)`
+      stepTimes.length >= want.steps.length,
+      `${name}: ${stepTimes.length} stepTimes, want at least ${want.steps.length} (one per step)`
     ).toBe(true);
     const gaps = stepTimes.map((t, i) => t - (stepTimes[i - 1] ?? 0));
     expect(
@@ -244,18 +235,18 @@ describe.each(CASES)('$label', (c) => {
     expect(counts[0], `${name}: counterAt(0) before any probe`).toBe(0);
     expect(
       controller.counterAt(duration),
-      `${name}: counterAt(duration) should equal wasm probes`
-    ).toBe(wasm.probes);
+      `${name}: counterAt(duration) should equal the buckets tried`
+    ).toBe(want.probes);
     expect(
       counts.every((n, i) => i === 0 || n >= counts[i - 1]),
       `${name}: probe count should never go down; counts at 0 and each stepTime ${show(counts)}`
     ).toBe(true);
-    const seen = Array.from({ length: wasm.probes }, (_, i) => i + 1).filter(
+    const seen = Array.from({ length: want.probes }, (_, i) => i + 1).filter(
       (n) => !counts.includes(n)
     );
     expect(
       seen,
-      `${name}: the live count should pass through every value 1..${wasm.probes}; missing ${show(seen)} in ${show(counts)}`
+      `${name}: the live count should pass through every value 1..${want.probes}; missing ${show(seen)} in ${show(counts)}`
     ).toEqual([]);
   });
 
@@ -271,18 +262,18 @@ describe.each(CASES)('$label', (c) => {
   });
 
   it('ends showing the result in the buckets, lit as the outcome, and seekTime(0) shows the start again', () => {
-    const { wasm, producer } = runCase(c);
+    const { want, producer } = runCase(c);
     const controller = play(producer);
     controller.finish();
     expect(
       allShownValues(),
-      `${name}: after finish() buckets should show ${pictureOf(wasm.slots)}`
-    ).toEqual(wasm.slots.map(expectedValues));
-    wasm.slots.forEach((slot, i) => {
+      `${name}: after finish() buckets should show ${pictureOf(want.slots)}`
+    ).toEqual(want.slots.map(expectedValues));
+    want.slots.forEach((slot, i) => {
       if (slot.kind === 'tombstone')
         expect(isDashed(i), `${name}: after finish() tombstone slot ${i} dashed`).toBe(true);
     });
-    const last = wasm.steps[wasm.steps.length - 1];
+    const last = want.steps[want.steps.length - 1];
     const isInsert = c.op.kind === 'insert';
     expect(
       litRoles(),
@@ -307,20 +298,20 @@ describe.each(CASES)('$label', (c) => {
     expect(pointerProblem(null), `${name}: after finish() then seekTime(0) the pointer`).toBe('');
   });
 
-  it('each stop pairs with its wasm step: C statement, lit buckets, pointer under the bucket, wrap arc from the 10 → 0 probe', () => {
-    const { wasm, producer } = runCase(c);
+  it('each stop pairs with its step: the line: C statement, lit buckets, pointer under the bucket, wrap arc from the 10 → 0 probe', () => {
+    const { want, producer } = runCase(c);
     expect(
-      wrapStepIndices(wasm.steps).length > 0,
-      `fixture check: wasm ${name} ${c.wraps ? 'probes' : 'never probes'} 10 then 0`
+      wrapStepIndices(want.steps).length > 0,
+      `fixture check: ${name} ${c.wraps ? 'probes' : 'never probes'} 10 then 0`
     ).toBe(c.wraps);
     const controller = play(producer);
     expect(
       controller.stepTimes.length,
-      `${name}: one stepTimes stop per wasm step ${show(wasm.steps.map((s) => s.kind))}; stepTimes ${show(controller.stepTimes)}`
-    ).toBe(wasm.steps.length);
+      `${name}: one stepTimes stop per step ${show(want.steps.map((s) => s.kind))}; stepTimes ${show(controller.stepTimes)}`
+    ).toBe(want.steps.length);
     expect(
-      stopProblems(controller, wasm.steps),
-      `${name}: at each controller.stepTimes[i], what the canvas and code panel show for wasm.steps[i]`
+      stopProblems(controller, want.steps),
+      `${name}: at each controller.stepTimes[i], what the canvas and code panel show for the step it takes there`
     ).toEqual([]);
   });
 });
@@ -334,9 +325,9 @@ it.each([
     role: 'compare',
   },
 ])('a lit tombstone keeps its dashed border ($what)', ({ c, slot, role }) => {
-  const { wasm, producer } = runCase(c);
+  const { want, producer } = runCase(c);
   const controller = play(producer);
-  const stop = wasm.steps.findIndex((s) => s.kind === 'probe' && s.index === slot);
+  const stop = want.steps.findIndex((s) => s.kind === 'probe' && s.index === slot);
   if (c.op.kind === 'delete') controller.finish();
   else controller.seekTime(controller.stepTimes[stop]);
   const name = `${pictureOf(c.start)} ${describeOp(c.op)}`;
@@ -349,8 +340,9 @@ it.each([
 it('insert 25 over DEL at 3: finish() shows 25 solid, stepBackwards() across Place brings DEL and its dashes back', () => {
   const c = CASES[3];
   const name = `${pictureOf(c.start)} ${describeOp(c.op)}`;
-  const { wasm, producer } = runCase(c);
-  expect(wasm.steps.at(-1), `fixture check: wasm ${name} ends placing 25 over DEL at 3`).toEqual({
+  const { want, producer } = runCase(c);
+  expect(want.steps.at(-1), `fixture check: ${name} ends placing 25 over DEL at 3`).toEqual({
+    line: 21,
     kind: 'place',
     key: 25,
     index: 3,

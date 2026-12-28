@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { HashSlot } from '@/Services/crumbs/crumbs';
+import type { HashSlot } from '@/visualiser-src/hash-table-visualiser/c/hashTableStep';
 import { encodeHashTableSlots } from '@/visualiser-src/hash-table-visualiser/util/shareEncoding';
 import {
   findTopic,
@@ -11,9 +11,9 @@ import {
 } from './topics';
 
 /**
- * Step 3a (docs/hash-table.md, checkpoint 3): the hash table is a topic like the others, marked
- * `requiresWasm`, and its links carry the whole 11-bucket table (tombstones included) through
- * `encodeHashTableSlots` / `decodeHashTableShare`. Every other topic keeps its two-digit links.
+ * The hash table is a topic like the others, and its links carry the whole 11-bucket table
+ * (tombstones included) through `encodeHashTableSlots` / `decodeHashTableShare` (docs/hash-table.md,
+ * checkpoint 3). The topics below without a format of their own keep their two-digit links.
  */
 
 const ORIGIN = 'https://structs.sh';
@@ -29,22 +29,21 @@ const TABLE_WITH_TOMBSTONE: HashSlot[] = [E, key(12), key(23), X, E, E, E, E, E,
 const TABLE_SEGMENT = 's--1223xx------------10';
 
 describe('the hash-tables topic', () => {
-  test('is listed with its title, names, operations and requiresWasm', () => {
+  test('is listed with its title, names and operations', () => {
     const topic = topics.find((t) => t.slug === 'hash-tables');
     expect(
       topic,
       `topics should include slug 'hash-tables'; slugs listed: ${show(topics.map((t) => t.slug))}`
     ).toBeDefined();
-    const { slug, title, name, noun, requiresWasm, operations } = topic!;
+    const { slug, title, name, noun, operations } = topic!;
     expect(
-      { slug, title, name, noun, requiresWasm },
-      'topics["hash-tables"]: slug, title, name, noun and requiresWasm'
+      { slug, title, name, noun },
+      'topics["hash-tables"]: slug, title, name and noun'
     ).toEqual({
       slug: 'hash-tables',
       title: 'Hash Tables',
       name: 'Hash table',
       noun: 'hash table',
-      requiresWasm: true,
     });
     expect(
       operations,
@@ -63,14 +62,6 @@ describe('the hash-tables topic', () => {
   test('findTopic finds it by slug, ignoring case as for old links', () => {
     expect(findTopic('hash-tables')?.title, "findTopic('hash-tables')").toBe('Hash Tables');
     expect(findTopic('Hash-Tables')?.title, "findTopic('Hash-Tables')").toBe('Hash Tables');
-  });
-
-  test('only the hash table needs the wasm build: the other topics leave requiresWasm unset or false', () => {
-    const wasm = topics.filter((t) => t.requiresWasm === true).map((t) => t.slug);
-    expect(
-      wasm,
-      `topics marked requiresWasm: true, in topic order; hash-tables runs its operations in crumbs.wasm, every other topic draws without it (all topics: ${show(topics.map((t) => t.slug))})`
-    ).toEqual(['hash-tables']);
   });
 });
 

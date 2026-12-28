@@ -1,6 +1,6 @@
-import type { HashStep } from '@/Services/crumbs/crumbs';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import type VisualiserController from '@/visualiser-src/controller/VisualiserController';
+import type { HashStep } from '@/visualiser-src/hash-table-visualiser/c/hashTableStep';
 import { getCx, getX } from '@/visualiser-src/sorting-visualiser/util/helpers';
 import { boxWidth, textCy } from '@/visualiser-src/sorting-visualiser/util/constants';
 import {
@@ -17,6 +17,7 @@ import {
   valueElement,
   wrapShown,
 } from './hashTableVisualiser';
+import type { LinedStep } from './hashTables';
 
 /**
  * How the hash table looks while an operation plays (docs/hash-table.md, step R): which buckets are
@@ -250,11 +251,11 @@ export const wrapStepIndices = (steps: readonly HashStep[]) =>
 
 /**
  * Seeks to each `controller.stepTimes[i]` and lists where the drawing disagrees with `steps[i]`:
- * the highlighted C statement, which buckets are lit in which canvasTheme colour, the key and
+ * the highlighted line and its C statement, which buckets are lit in which canvasTheme colour, the key and
  * number text colours, the pointer under the step's bucket (hidden when there is none), and the
  * wrap arc hidden before the 10 → 0 probe and shown on it.
  */
-export const stopProblems = (controller: VisualiserController, steps: readonly HashStep[]) => {
+export const stopProblems = (controller: VisualiserController, steps: readonly LinedStep[]) => {
   const codeLines = controller.code.split('\n');
   const isInsert = /void insert\(/.test(controller.code);
   const wrapAt = wrapStepIndices(steps);
@@ -267,6 +268,7 @@ export const stopProblems = (controller: VisualiserController, steps: readonly H
     const lit = show(litRoles());
     const wantLit = show(expectedRoles(step, isInsert));
     const issues = [
+      line === step.line ? '' : `highlights line ${line}, want line ${step.line}`,
       wantStatement.test(statement)
         ? ''
         : `highlights line ${line} "${statement.trim()}", want a line matching ${wantStatement}`,

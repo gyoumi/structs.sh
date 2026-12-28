@@ -4,14 +4,13 @@ import { findTopic } from './topics';
 describe('Graphs share links', () => {
   const topic = findTopic('graphs');
 
-  it('offers all four operations without waiting for wasm', () => {
+  it('offers all four operations', () => {
     expect(topic?.operations, 'Graphs in the picker and header').toEqual({
       insert: 'Insert vertex',
       delete: 'Delete vertex',
       addEdge: 'Add edge',
       deleteEdge: 'Delete edge',
     });
-    expect(topic?.requiresWasm, 'Graph commands run locally').toBeFalsy();
   });
 
   it('distinguishes Clear from opening a new random graph', () => {
