@@ -22,16 +22,18 @@ import { runWasi } from './run';
 // - It lists clang's own variable for a variable-length array's size.
 // - It rounds whole numbers past 2 ** 53, so they're compared once rounded.
 
+// About 30 s in CI, and finding the smallest failure takes longer.
+const TIME_LIMIT_MS = 2 * CLANG_TIMEOUT;
 const SAME_PROGRAMS = {
   numRuns: 100,
   seed: 316,
   // Leaves time to report the smallest failure found so far.
-  interruptAfterTimeLimit: CLANG_TIMEOUT * 0.75,
+  interruptAfterTimeLimit: TIME_LIMIT_MS * 0.75,
   markInterruptAsFailure: true,
 };
 const newPrograms = Number(process.env.RANDOM_PROGRAMS);
 const PROGRAMS = newPrograms > 0 ? { numRuns: newPrograms } : SAME_PROGRAMS;
-const TIMEOUT_MS = newPrograms > 0 ? 0 : CLANG_TIMEOUT;
+const TIMEOUT_MS = newPrograms > 0 ? 0 : TIME_LIMIT_MS;
 
 type Input = { text: string; eof: boolean };
 type Seen = { function: string; look: number; variables: object; heap: object };
