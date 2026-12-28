@@ -1,4 +1,4 @@
-// usage: node scripts/e2e-tested-result.mjs <head sha>
+// usage: node scripts/e2e-tested-result.mjs <head sha> <PR number>
 //
 // Editing a PR's title or description starts an E2E run that tests nothing. GitHub
 // reads the required check `e2e` from the newest run, so without a result there the
@@ -7,18 +7,17 @@
 import { setTimeout } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
-/** The run-name e2e.yml gives to runs for a title or description edit. */
-export const TEXT_EDIT_TITLE = 'E2E (text edit)';
 const POLL_MS = 30_000;
 
 /**
- * The `e2e` job's conclusion in the newest run that tested `sha`, once that run is over.
+ * The `e2e` job's conclusion in the newest run that tested `sha` for this PR, once that run is over.
+ * Another PR can have the same commit but a different base. e2e.yml's run-name tells the runs apart.
  * @returns {Promise<{ url: string, conclusion: string | undefined } | undefined>} undefined when no run tested it
  */
-export async function testedResult({ api, sleep }, sha) {
+export async function testedResult({ api, sleep }, sha, pr) {
   const query = new URLSearchParams({ event: 'pull_request', head_sha: sha, per_page: '100' });
   const { workflow_runs: runs } = await api(`actions/workflows/e2e.yml/runs?${query}`);
-  const [run] = runs.filter((each) => each.display_title !== TEXT_EDIT_TITLE).sort((a, b) => b.run_number - a.run_number);
+  const [run] = runs.filter((each) => each.display_title.startsWith(`E2E ${pr} - `)).sort((a, b) => b.run_number - a.run_number);
   if (!run) return undefined;
   for (let { status } = run; status !== 'completed'; { status } = await api(`actions/runs/${run.id}`)) await sleep(POLL_MS);
   const { jobs } = await api(`actions/runs/${run.id}/jobs?per_page=100`);
@@ -35,9 +34,9 @@ async function api(path) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const sha = process.argv[2];
-  if (!sha) throw new Error('usage: node scripts/e2e-tested-result.mjs <head sha>');
-  const result = await testedResult({ api, sleep: setTimeout }, sha);
+  const [sha, pr] = process.argv.slice(2);
+  if (!sha || !pr) throw new Error('usage: node scripts/e2e-tested-result.mjs <head sha> <PR number>');
+  const result = await testedResult({ api, sleep: setTimeout }, sha, pr);
   if (result?.conclusion === 'success') {
     console.log(`E2E passed for ${sha}: ${result.url}`);
   } else {
