@@ -44,8 +44,8 @@ const startSession = (slug: string, data: number[]) => {
   return session;
 };
 
-/** The drawing long after `command` ran `waitMs` into the fade and was skipped to its end. */
-const drawingAfter = (
+/** The drawing at the end and then the start of `command`, run `waitMs` into the fade. */
+const drawingsAfter = (
   slug: string,
   data: number[],
   [command, ...args]: string[],
@@ -57,9 +57,12 @@ const drawingAfter = (
   if (error) throw new Error(`test setup: ${command} ${args.join(' ')} was refused: ${error}`);
   session.finish();
   vi.advanceTimersByTime(LONG_AFTER_MS);
-  const shapes = drawnShapes();
+  const atEnd = drawnShapes();
+  session.rewind();
+  vi.advanceTimersByTime(LONG_AFTER_MS);
+  const atStart = drawnShapes();
   session.dispose();
-  return shapes;
+  return { atEnd, atStart };
 };
 
 describe('running an operation while new values are still fading in', () => {
@@ -82,11 +85,16 @@ describe('running an operation while new values are still fading in', () => {
     ['sorting-algorithms', [8, 1, 6, 3], ['merge']],
     ['heaps', [1, 2, 3, 4], ['pop']],
     ['hash-tables', [1, 2, 9], ['delete', '1']],
-  ])('%s %j, %j: ends on the same drawing as once the fade is over', (slug, data, run) => {
-    const settled = drawingAfter(slug, data, run, LONG_AFTER_MS);
-    const midFade = drawingAfter(slug, data, run, MID_FADE_MS);
-    expect(midFade, `${run.join(' ')} run ${MID_FADE_MS}ms into the fade`).toEqual(settled);
-  });
+  ])(
+    '%s %j, %j: draws the same at its end and start as once the fade is over',
+    (slug, data, run) => {
+      const settled = drawingsAfter(slug, data, run, LONG_AFTER_MS);
+      const midFade = drawingsAfter(slug, data, run, MID_FADE_MS);
+      const ran = `${run.join(' ')} run ${MID_FADE_MS}ms into the fade`;
+      expect(midFade.atEnd, `${ran}, at its end`).toEqual(settled.atEnd);
+      expect(midFade.atStart, `${ran}, back at its start`).toEqual(settled.atStart);
+    }
+  );
 
   it('an operation that is refused changes nothing: the fade goes on', () => {
     const session = startSession('binary-search-trees', [4, 2, 6]);
@@ -94,6 +102,9 @@ describe('running an operation while new values are still fading in', () => {
     const before = drawnShapes();
     expect(session.run('insert', ['not a number']), 'insert "not a number"').not.toBe('');
     expect(drawnShapes(), 'the drawing just after the refusal').toEqual(before);
+    vi.advanceTimersByTime(LONG_AFTER_MS);
+    const partWay = drawnShapes().filter(({ opacity }) => opacity > 0 && opacity < 1);
+    expect(partWay, 'shapes still part way through the fade long after it').toEqual([]);
     session.dispose();
   });
 });

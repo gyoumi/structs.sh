@@ -38,29 +38,34 @@ const newThenRun = registerCustomAction(
     // React commits what was typed or chosen before the next step reads it.
     const committed = () =>
       new Promise<void>((resolve) => page.requestAnimationFrame(() => page.requestAnimationFrame(() => resolve())));
-    const radio = Array.from(doc.querySelectorAll<HTMLElement>(OPERATION_RADIOS)).find(
-      (candidate) => candidate.textContent?.trim() === operation,
-    );
-    radio?.click();
+    // A missing control would leave the fade untested while every check passes.
+    // Bombadil drops what an action throws, so noConsoleErrors reports it.
+    const found = <T,>(control: T | null | undefined, name: string): T => {
+      if (control) return control;
+      const message = `newThenRun found no ${name}: the page and the spec no longer agree`;
+      page.console.error(message);
+      throw new Error(message);
+    };
+    const radios = Array.from(doc.querySelectorAll<HTMLElement>(OPERATION_RADIOS));
+    found(radios.find((radio) => radio.textContent?.trim() === operation), `${operation} operation`).click();
     await committed();
-    dataActionButtonsOf(doc)[0]?.click();
+    found(dataActionButtonsOf(doc).find((button) => /^New\b/.test(button.textContent?.trim() ?? '')), 'New button').click();
     const loadedAt = page.performance.now();
     await wait(waitMs);
-    const section = doc.querySelector(SELECTORS.operations);
+    const section = found(doc.querySelector(SELECTORS.operations), 'operations panel');
     const values = drawnValues(doc);
     const at = values.length > 0 ? pick % values.length : 0;
     const setValue = Object.getOwnPropertyDescriptor(page.HTMLInputElement.prototype, 'value')?.set;
-    for (const input of section ? operationInputs(section) : []) {
+    for (const input of operationInputs(section)) {
       const kind = classifyVisualiserInputKind(input.getAttribute('inputmode'), labelOf(doc, input));
       setValue?.call(input, kind === 'index' ? String(at) : (values[at] ?? ''));
       input.dispatchEvent(new page.Event('input', { bubbles: true }));
     }
     await committed();
-    section?.querySelector('form')?.requestSubmit();
+    found(section.querySelector('form'), 'operation form').requestSubmit();
     await committed();
-    Array.from(doc.querySelectorAll<HTMLElement>(PLAYBACK_BUTTONS))
-      .find((button) => buttonLabel(doc, button) === 'Skip to the end')
-      ?.click();
+    const playbackButtons = Array.from(doc.querySelectorAll<HTMLElement>(PLAYBACK_BUTTONS));
+    found(playbackButtons.find((button) => buttonLabel(doc, button) === 'Skip to the end'), 'Skip to the end button').click();
     await wait(FADE_OVER_MS - (page.performance.now() - loadedAt));
   },
 );
