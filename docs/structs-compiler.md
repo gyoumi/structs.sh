@@ -2466,7 +2466,7 @@ each order, opened the first time it's asked for. It builds the starting array w
 isn't a heap stays as given. The code of `insert`, `pop` and `rebuild` is the page's snippet of that order.
 
 **`heapSteps(run, operation)`** gives the steps the page plays today, each with the line to mark and the
-array once the step is done:
+array once the step is done. This is the list after 9c:
 
 ```ts
 export type HeapStep = {
@@ -2477,15 +2477,16 @@ export type HeapStep = {
 } & (
   | { kind: 'append'; key: number; index: number }
   | { kind: 'compareParent'; index: number; parent: number }
-  | { kind: 'compareChildren'; index: number; left: number; right: number | null; best: number }
+  | { kind: 'compareChildren'; index: number; left: number; right: number; best: number }
+  | { kind: 'compareChild'; index: number; child: number }
   | { kind: 'swap'; parent: number; child: number }
   | { kind: 'settled' | 'reinserted'; index: number }
-  | { kind: 'takeRoot' | 'moveLastToRoot' | 'poppedLast' | 'startRebuild' | 'rebuilt' | 'empty' | 'heapFull' }
+  | { kind: 'takeRoot' | 'moveLastToRoot' | 'poppedLast' | 'startRebuild' | 'empty' | 'heapFull' }
 );
 ```
 
-These are the Rust log's steps, in its order, without what the page doesn't use (`swap`, `order`, `from`, and
-the key anywhere but on `append`).
+In 9a and 9b these were the Rust log's steps, in its order, without what the page doesn't use (`swap`,
+`order`, `from`, and the key anywhere but on `append`). 9c splits `compareChildren` and drops `rebuilt`.
 
 | Operation | Line | Step |
 |---|---|---|
@@ -2499,14 +2500,14 @@ the key anywhere but on `append`).
 | | 5, `int root = h->a[0];` | `takeRoot`. The root is still in `keys` |
 | | 8, `return root;` | `poppedLast` |
 | | 10, `h->a[0] = h->a[h->size];` | `moveLastToRoot` |
-| | 18, `if (h->a[best] > h->a[i])` | `compareChildren`. `right` is null when `i` has one child |
+| | 15, `if (right < h->size && h->a[right] > h->a[best])` | `compareChildren`, when `i` has two children. `best` is the better one, the left on a tie |
+| | 18, `if (h->a[best] > h->a[i])` | `compareChild`: `child` is `best` |
 | | 19, `swap` | `swap`: `parent` is `i` and `child` is `best` |
 | | 25, `return root;` | `settled` at `i` |
 | `rebuild` | 7, `h->size = 0;` | `startRebuild`. `keys` is empty |
 | | 10, `h->a[i] = old[k];` | `append` |
 | | 13 and 14 | `compareParent` and `swap`, as on `insert`'s lines 9 and 10 |
 | | 17, `break;`, or 11, `while (i > 0)`, when `i` is 0 | `reinserted` at `i` |
-| | 21, the closing brace | `rebuilt` |
 
 No other line is a step. `append` has none, as it only builds arrays. A run that didn't return gives `[]`.
 
@@ -2519,16 +2520,21 @@ these recordings cover each settled step too. The cases are every operation in b
 several operations in both themes and runs on a phone. They include switching the order, a full heap, an
 empty one, one key, and equal keys.
 
-**Special cases.** What the page shows that a step for each line that reads or changes the array wouldn't:
+**Special cases.** What the page showed that a step for each line that reads or changes the array wouldn't.
+They were all matched first, in 9a and 9b. **Decided on 28 December 2026** for 9c:
 
-| | What the page shows |
-|---|---|
-| H1 | In `pop`, choosing the better child (line 15) and comparing it with the key moving down (line 18) are one step on line 18, counted as one comparison |
-| H2 | `rebuild` starts on `h->size = 0;`. Copying the keys to `old` isn't shown |
-| H3 | A key that is in place has a step of its own, which turns it plain, on the line where it stopped: `break;`, `while` or, in `pop`, `return root;` |
-| H4 | `rebuild` ends on its closing brace |
+| | What the page showed | Now |
+|---|---|---|
+| H1 | In `pop`, choosing the better child (line 15) and comparing it with the key moving down (line 18) were one step on line 18, counted as one comparison | **Dropped.** Each is a step on its own line, and each counts |
+| H2 | `rebuild` starts on `h->size = 0;`. Copying the keys to `old` isn't shown | Kept |
+| H3 | A key that is in place has a step of its own, which turns it plain, on the line where it stopped: `break;`, `while` or, in `pop`, `return root;` | Kept |
+| H4 | `rebuild` ended on its closing brace | **Dropped.** It ends as its last key settles. With no keys, `startRebuild` is its only step |
 
-They are all matched first, and 9c is where to choose which to keep.
+**Pop's comparisons (9c).** On line 15 the key moving down is in `accent`, the better child in `compare` and the
+other in `pointer`, as one step showed them before. On line 18 the other child turns plain, which leaves the two
+keys compared. A key with one child has only line 18, as line 15 compares no keys. So `comparisons` goes up by
+two for each level with two children, and by one for a level with one. The Rust engine, `heap.rs`, still counts
+the two as one `compareChildren`: a puzzle that shows a count beside this page has to settle on one of them.
 
 **The page on it (9b).** `GraphicalHeap` opens the program of the heap's order and plays `heapSteps`' steps:
 

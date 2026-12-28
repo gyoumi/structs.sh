@@ -41,7 +41,24 @@ const insertEvent = (stop: CodeStop, keys: readonly number[]): HeapEvent | null 
   }
 };
 
-const popEvent = (stop: CodeStop, keys: readonly number[]): HeapEvent | null => {
+/** Line 15 compares keys only when there is a right child. It takes line 16 next when that one is better. */
+const comparedChildren = (
+  stop: CodeStop,
+  keys: readonly number[],
+  next: CodeStop | undefined
+): HeapEvent | null => {
+  const left = intVar(stop, 'best');
+  const right = intVar(stop, 'right');
+  if (right >= keys.length) return null;
+  const best = next?.line === 16 ? right : left;
+  return { kind: 'compareChildren', index: intVar(stop, 'i'), left, right, best };
+};
+
+const popEvent = (
+  stop: CodeStop,
+  keys: readonly number[],
+  next: CodeStop | undefined
+): HeapEvent | null => {
   switch (stop.line) {
     case 3:
       return { kind: 'empty' };
@@ -51,12 +68,10 @@ const popEvent = (stop: CodeStop, keys: readonly number[]): HeapEvent | null => 
       return { kind: 'poppedLast' };
     case 10:
       return { kind: 'moveLastToRoot' };
-    case 18: {
-      const index = intVar(stop, 'i');
-      const left = 2 * index + 1;
-      const right = left + 1 < keys.length ? left + 1 : null;
-      return { kind: 'compareChildren', index, left, right, best: intVar(stop, 'best') };
-    }
+    case 15:
+      return comparedChildren(stop, keys, next);
+    case 18:
+      return { kind: 'compareChild', index: intVar(stop, 'i'), child: intVar(stop, 'best') };
     case 19:
       return { kind: 'swap', parent: intVar(stop, 'i'), child: intVar(stop, 'best') };
     case 25:
@@ -82,8 +97,6 @@ const rebuildEvent = (stop: CodeStop, keys: readonly number[]): HeapEvent | null
       return swappedWithParent(stop);
     case 17:
       return { kind: 'reinserted', index: intVar(stop, 'i') };
-    case 21:
-      return { kind: 'rebuilt' };
     default:
       return null;
   }
@@ -92,7 +105,8 @@ const rebuildEvent = (stop: CodeStop, keys: readonly number[]): HeapEvent | null
 const eventOf = (
   operation: HeapOperation,
   stop: CodeStop,
-  keys: readonly number[]
+  keys: readonly number[],
+  next: CodeStop | undefined
 ): HeapEvent | null => {
   switch (operation) {
     case 'append':
@@ -100,7 +114,7 @@ const eventOf = (
     case 'insert':
       return insertEvent(stop, keys);
     case 'pop':
-      return popEvent(stop, keys);
+      return popEvent(stop, keys, next);
     case 'rebuild':
       return rebuildEvent(stop, keys);
     default:
@@ -116,8 +130,9 @@ export const heapSteps = (run: OperationRun, operation: VisualOperation): HeapSt
   if (!('returned' in run.end)) return [];
   const stops = codeStops(run, operation);
   return stops.flatMap((stop, index): HeapStep[] => {
-    const keys = stops[index + 1]?.step.array?.values ?? run.array ?? [];
-    const event = eventOf(operation.function as HeapOperation, stop, keys);
+    const next = stops.at(index + 1);
+    const keys = next?.step.array?.values ?? run.array ?? [];
+    const event = eventOf(operation.function as HeapOperation, stop, keys, next);
     return event === null ? [] : [{ ...event, line: stop.line, keys }];
   });
 };

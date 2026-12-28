@@ -1,8 +1,8 @@
 import type { HeapEvent } from '@/visualiser-src/heap-visualiser/c/heapStep';
 import type { HeapOrder } from '@/visualiser-src/heap-visualiser/util/heapState';
 
-// What each operation should do to a heap, worked out from the rules in docs/heap.md (1a) and not
-// from the C the page runs. c/heapSteps.rustRecordings.test.ts checks these answers against what
+// What each operation should do to a heap, worked out from the rules in docs/heap.md (1a), with pop's
+// two comparisons as section 26 of docs/structs-compiler.md has them, and not from the C the page runs. c/heapSteps.rustRecordings.test.ts checks these answers against what
 // the page showed when it played the Rust heap, so other tests can use them on any heap.
 
 export type HeapOp = { kind: 'insert'; key: number } | { kind: 'pop' } | { kind: 'rebuild' };
@@ -43,12 +43,15 @@ const siftDown = (order: HeapOrder, items: number[], index: number): Sifted => {
   const [left, right = null] = [2 * index + 1, 2 * index + 2].filter((i) => i < items.length);
   if (left === undefined) return { items, events: [], index };
   const best = right !== null && beats(order, items[right], items[left]) ? right : left;
-  const compared: HeapEvent = { kind: 'compareChildren', index, left, right, best };
-  if (!beats(order, items[best], items[index])) return { items, events: [compared], index };
+  // An only child has no other to be compared with.
+  const chosen: HeapEvent[] =
+    right === null ? [] : [{ kind: 'compareChildren', index, left, right, best }];
+  const compared: HeapEvent[] = [...chosen, { kind: 'compareChild', index, child: best }];
+  if (!beats(order, items[best], items[index])) return { items, events: compared, index };
   const below = siftDown(order, exchanged(items, index, best), best);
   return {
     ...below,
-    events: [compared, { kind: 'swap', parent: index, child: best }, ...below.events],
+    events: [...compared, { kind: 'swap', parent: index, child: best }, ...below.events],
   };
 };
 
@@ -83,16 +86,14 @@ const popped = (order: HeapOrder, items: readonly number[]) => {
   return { items: sifted.items, events };
 };
 
-const rebuilt = (order: HeapOrder, keys: readonly number[]) => {
-  const refilled = keys.reduce<{ items: number[]; events: HeapEvent[] }>(
+const rebuilt = (order: HeapOrder, keys: readonly number[]) =>
+  keys.reduce<{ items: number[]; events: HeapEvent[] }>(
     ({ items, events }, key) => {
       const next = added(order, items, key, 'reinserted');
       return { items: next.items, events: [...events, ...next.events] };
     },
     { items: [], events: [{ kind: 'startRebuild' }] }
   );
-  return { items: refilled.items, events: [...refilled.events, { kind: 'rebuilt' } as HeapEvent] };
-};
 
 const CAPACITY = 15;
 
@@ -118,7 +119,7 @@ export const heapAnswer = (order: HeapOrder, items: readonly number[], op: HeapO
     done.events.filter(({ kind }) => kinds.includes(kind)).length;
   return {
     ...done,
-    comparisons: count('compareParent', 'compareChildren'),
+    comparisons: count('compareParent', 'compareChildren', 'compareChild'),
     swaps: count('swap'),
   };
 };

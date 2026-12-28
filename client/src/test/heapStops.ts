@@ -98,14 +98,19 @@ export const shownProblems = (items: readonly number[], tones: readonly (Tone | 
   ...toneProblems(tones),
 ];
 
-const stopName = (stop: Stop) =>
+/** A stop of `stopsFor`, or one written out by hand, whose `step` says in words what it is. */
+export type ShownStop = Pick<Stop, 'index' | 'items' | 'tones' | 'line' | 'counters'> & {
+  step: Stop['step'] | string;
+};
+
+const stopName = (stop: ShownStop) =>
   `stop ${stop.index} ${show(stop.step)}, leaving ${show(stop.items)}`;
 
 /**
- * At each controller.stepTimes[i], reached by seeking forward: the C line, the running counts and
+ * At each controller.stepTimes[i], reached by seeking there in the order of `stops`: the C line, the running counts and
  * the drawing (both views and their tones) for step i. Call inside withFrameClock.
  */
-export const stopProblems = (controller: VisualiserController, stops: readonly Stop[]) => {
+export const stopProblems = (controller: VisualiserController, stops: readonly ShownStop[]) => {
   const code = controller.code.split('\n');
   return stops.flatMap((stop) => {
     const t = controller.stepTimes[stop.index];
@@ -138,7 +143,7 @@ export const stopProblems = (controller: VisualiserController, stops: readonly S
 export const walkProblems = (
   controller: VisualiserController,
   start: readonly number[],
-  stops: readonly Stop[]
+  stops: readonly ShownStop[]
 ) => {
   const { stepTimes } = controller;
   const limit = controller.duration / defaultSpeed + 5_000;
