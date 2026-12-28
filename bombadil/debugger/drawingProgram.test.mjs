@@ -62,11 +62,11 @@ describe('DRAWING_SEEDS and the form of every program', () => {
 });
 
 describe('the rules, at every line of every seed', () => {
-  it('1. values are ints and never 0', () => {
+  it('1. values are ints', () => {
     for (const seed of RULE_SEEDS) {
       for (const { line, op } of programOf(seed).read.statements) {
         if (op.kind !== 'value') continue;
-        assert.ok(op.value >= -(2 ** 31) && op.value < 2 ** 31 && op.value !== 0, `${at(seed, line)}rule 1: a value should be an int and not 0 (B34 draws 0 as ??); got ${op.value}`);
+        assert.ok(op.value >= -(2 ** 31) && op.value < 2 ** 31, `${at(seed, line)}rule 1: a value should be an int; got ${op.value}`);
       }
     }
   });
@@ -167,6 +167,7 @@ describe('coverage over seeds 0 to 199: how common each kind of program is', () 
       freesANode: firstFree >= 0,
       valuesOfOver3Digits: kinds.some((op) => op.kind === 'value' && Math.abs(op.value) > 999),
       valuesOfOver8Digits: kinds.some((op) => op.kind === 'value' && Math.abs(op.value) > 99999999),
+      setsAValueTo0: kinds.some((op) => op.kind === 'value' && op.value === 0),
       shortValues: kinds.some((op) => op.kind === 'value' && Math.abs(op.value) <= 999),
       allocatesAfterAFree: firstFree >= 0 && kinds.slice(firstFree).some((op) => op.alloc),
       pointsAtAFreedNode: program.run.states.some((world) => danglingIn(world).length > 0),

@@ -207,11 +207,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `CollapsibleSection.tsx` toggles in its `onKeyDown`, and the button's own click on Enter or Space toggles it back.
   - **Temporary gate:** none needed: the spec presses no key on a section header. Add Enter and Space on a focused header when fixing B33.
 
-- **B34. A value of 0 is drawn as `??`.**
+- **B34. A value of 0 is drawn as `??`.** (Fixed in #291.)
   - **Found by:** `2c.3` probes on `/debugger`.
   - **Repro:** draw a list whose node holds 0 in its Node Data field: the node shows `??`. A `char` shows its number (97 for `a`).
   - **Root cause:** `linkedListEntities.ts:31` writes `node.data ? node.data.toString() : '??'`, so 0 counts as missing.
-  - **Temporary gate:** none needed: `annotate.c` holds no 0 and no `char` in a Node Data field. Add one when fixing B34.
+  - **Fix:** #291 writes 0 as `0`, and `??` only for a value that could not be read. A node just allocated now shows `0` until its value is set, as fresh memory holds 0 and nothing tells the two apart. Generated programs now also set values to 0, and the drawing is compared with 0 as `0`. A `char` still shows its number.
 
 - **B35. A list whose next field uses a typedef cannot be drawn.**
   - **Found by:** `2c.3` probes on `/debugger`.
