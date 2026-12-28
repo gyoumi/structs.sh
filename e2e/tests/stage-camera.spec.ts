@@ -5,11 +5,12 @@ import { LONG_LIST } from '../support/list-runs';
 import { cameraMoves, describeCamera, hiddenParts, nextStageView, probedBucket, probedOutOfView, sameCamera, settledStageView, stageViewsOfRun, watchCamera } from '../support/stage-camera';
 import { StageGeometry } from '../support/stage-geometry';
 import { watchFirstStep } from '../support/stage-pan';
+import { parseStep } from '../support/transport-controls';
 
 /**
  * Where the stage's camera looks on the pages with a smallest drawing size, linked lists and hash tables ("Looks and a
- * tidy", 11d in section 28 of docs/structs-compiler.md): a switch between a row and a column of buckets glides, and a row
- * is drawn full size; a drawing too wide beside a phone's zoom buttons goes under them when it fits there, and stays put;
+ * tidy", 11d in section 28 of docs/structs-compiler.md): a switch between a row and a column of buckets glides, unless the table is
+ * empty, and a row is drawn full size; a drawing too wide beside a phone's zoom buttons goes under them when it fits there, and stays put;
  * and Skip to the end shows what the last step worked on. Panning at the smallest size is in smallest-drawing-size.spec.ts.
  *
  * CHAINED is 0 → 11 → 22 in bucket 0 and 10 → 21 in bucket 10, and ROW is 21 in 0, 12 in 1, 23 in 2, 34 in 4 and 10 in 10.
@@ -110,7 +111,7 @@ for (const { from, to } of [{ from: 'chaining', to: 'linear' }, { from: 'linear'
   test.describe(`on ${DESKTOP.name}`, () => {
     test.use(DESKTOP.use);
 
-    test(`an empty table is glided to when it goes from ${STRATEGY_NAMES[from].toLowerCase()} to ${STRATEGY_NAMES[to].toLowerCase()}`, async ({ page, visualiser }) => {
+    test(`an empty table is fitted at once, with no glide, when it goes from ${STRATEGY_NAMES[from].toLowerCase()} to ${STRATEGY_NAMES[to].toLowerCase()}`, async ({ page, visualiser }) => {
       const ctx = `/visualiser/hash-tables/${EMPTY_LINK[from]} on ${DESKTOP.name}, "${STRATEGY_NAMES[to]}" in the picker`;
       await visualiser.open('hash-tables', EMPTY_LINK[from]);
       const before = await settledStageView(page, `${ctx}, before it`);
@@ -120,7 +121,7 @@ for (const { from, to } of [{ from: 'chaining', to: 'linear' }, { from: 'linear'
         .poll(async () => sameCamera(before, await settledStageView(page, ctx)), { message: `${ctx}: whether the camera is still where it was, ${describeCamera(before)}` })
         .toBe(false);
       const seen = await moves();
-      expect(seen.map(({ how }) => how), `${ctx}: how the stage made each of its moves, which should all glide from where it was: ${JSON.stringify(seen)}`).toEqual(seen.map(() => 'glides'));
+      expect(seen.map(({ how }) => how), `${ctx}: how the stage made each of its moves. There is no run, so the new drawing replaces the old one at once: ${JSON.stringify(seen)}`).toEqual(seen.map(() => 'jumps'));
     });
   });
 }
@@ -278,6 +279,26 @@ for (const screen of [DESKTOP, PHONE]) {
       await page.getByRole('button', { name: 'Fit to screen', exact: true }).click();
       const fitted = await settledStageView(page, `${skipped}, Fit to screen`);
       expect(sameCamera(view, fitted), `${skipped}, Fit to screen: the camera should stay at ${describeCamera(view)}; it is at ${describeCamera(fitted)}`).toBe(true);
+    });
+
+    test('as the last node of a 20-node list is deleted leaves the new last node at the end of the stage', async ({ page, visualiser }) => {
+      const last = LONG_LIST.length - 1;
+      const ctx = `/visualiser/linked-lists of ${LONG_LIST.length} nodes on ${screen.name}, delete(${last}), 93% of the way through`;
+      await visualiser.open('linked-lists', LONG_LIST);
+      await visualiser.runToEnd('delete', last);
+      await visualiser.transport.seek(0.93, ctx);
+      const { step, of } = parseStep(await visualiser.transport.readout()) ?? { step: 0, of: 0 };
+      expect(of - step, `${ctx}: steps left, at step ${step} of ${of}; from one away it is no skip`).toBeGreaterThan(1);
+      const stage = new StageGeometry(page);
+      const before = (await stage.settled(ctx)).nodes.at(-1);
+      expect(before, `${ctx}: the last node, ${LONG_LIST[last]}, should still be there and in view, or this test checks nothing`).toMatchObject({ value: LONG_LIST[last], inside: true });
+
+      const skipped = `${ctx}, Skip to the end`;
+      await visualiser.transport.skipToEnd(skipped);
+      const { nodes } = await stage.settled(skipped);
+      expect(nodes.map(({ value }) => value), `${skipped}: the nodes drawn, left to right`).toEqual(LONG_LIST.slice(0, last));
+      const [was, is] = [before?.x ?? NaN, nodes.at(-1)?.x ?? NaN];
+      expect(Math.abs(is - was), `${skipped}: pixels between the middle of the new last node, ${LONG_LIST[last - 1]}, at x ${is}, and where the deleted one was, at x ${was}; further left leaves empty stage past the end, further right hides the end`).toBeLessThan(3);
     });
 
     test('from step 2 of an append to a chain of 8 shows the new node, and Fit to screen stays there', async ({ page, visualiser, hashChains }) => {

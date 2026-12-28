@@ -8,7 +8,8 @@ import type { VisualiserOperation } from './visualiser-cases';
  * a chain gets its first node and loses its only one. A key k is in bucket k % 11. The table is taller than the stage, so
  * the stage moves to a low bucket, and along a long chain.
  *
- * They were recorded from the page of the hash-table-v2 branch, which this one has to match (section 28 of
+ * All but phone-search-found-at-the-end-of-a-chain-at-the-bottom, made again in 11d as the camera moves there at the end, were
+ * recorded from the page of the hash-table-v2 branch, which this one has to match (section 28 of
  * docs/structs-compiler.md) in all but where `curr` and `prev` sit: see MARKERS_OFF_CENTRE in motion-markers.ts.
  */
 

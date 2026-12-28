@@ -73,7 +73,7 @@ const SESSIONS: Run[] = [
   run('down-to-tombstones-and-up-again', { 4: 15, 5: 26 }, remove(15), remove(26), remove(15), search(26), insert(26), insert(15), insert(4)),
 ];
 
-/** The row of 11 buckets is wider than a phone, so the stage draws it at the smallest size and pans. */
+/** The row of 11 buckets only fits a phone at the smallest size and under the zoom buttons, where the stage keeps it still. */
 const PHONE: Run[] = [
   run('insert-on-past-the-end', ROUND_THE_END, insert(53)),
   run('insert-into-the-first-tombstone', TWO_TOMBSTONES, insert(45)),
