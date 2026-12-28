@@ -135,5 +135,5 @@ export const useOperation = (command: string) => {
     if (run()) revealDrawing();
   };
 
-  return { args, values, setValue, error, invalid, errorRef, run, onSubmit };
+  return { args, values, setValue, error, errorId, invalid, errorRef, run, onSubmit };
 };

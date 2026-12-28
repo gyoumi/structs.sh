@@ -2916,6 +2916,7 @@ else changes: not the run that is playing, the narration, the drawing, the saved
 - `useOperation` reads it from the session. Only an error from its own run marks the boxes. Editing a box or choosing
   another operation clears it.
 - Each new error scrolls the line into view, at once with reduced motion. On a phone that is a long way down from the picker.
+- Screen readers read out each new error, the same one twice too: the line stays in the page while it's empty, and takes no room.
 - The picker's own line under itself goes, as the message would show twice. So a heap whose C can't be opened says so in Operations too.
 
 **The header** puts a picker under the brand at 1279px and below, for heaps too. That was 1120px, where four strategies
