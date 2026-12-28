@@ -8,12 +8,8 @@ import {
   TIME_LIMIT_MS,
 } from './recorder';
 import { runWasi } from './run';
-import {
-  type DebugSection,
-  readDebugSection,
-  structDeclarations,
-  TypeDeclaration,
-} from './debugSection';
+import { type DebugSection, readDebugSection, TypeDeclaration } from './debugSection';
+import { structDeclarations } from './structDeclarations';
 import { readVisualSection, type VisualTree } from './visualSection';
 import { treeOptions } from '../../compiler/findTrees';
 

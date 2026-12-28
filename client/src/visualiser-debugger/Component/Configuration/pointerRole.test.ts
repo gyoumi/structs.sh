@@ -17,7 +17,7 @@ const TREE_AND_LIST: UserAnnotation = {
     'struct list': {
       typeName: 'struct list',
       type: DataStructureType.LinkedList,
-      value: { name: 'value', typeName: 'int' },
+      value: field('value', 'int'),
       next: { name: 'next', typeName: 'struct list *' },
     },
   },

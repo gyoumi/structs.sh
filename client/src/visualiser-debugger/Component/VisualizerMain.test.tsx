@@ -48,7 +48,7 @@ const TREE_AND_LIST: UserAnnotation = {
     'struct lnode': {
       typeName: 'struct lnode',
       type: DataStructureType.LinkedList,
-      value: { name: 'value', typeName: 'int' },
+      value: { name: 'value', typeName: 'int', isChar: false },
       next: { name: 'next', typeName: 'struct lnode *' },
     },
   },
@@ -60,7 +60,7 @@ const LIST_ONLY: UserAnnotation = {
     'struct node': {
       typeName: 'struct node',
       type: DataStructureType.LinkedList,
-      value: { name: 'value', typeName: 'int' },
+      value: { name: 'value', typeName: 'int', isChar: false },
       next: { name: 'next', typeName: 'struct node *' },
     },
   },

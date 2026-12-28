@@ -10,35 +10,18 @@ import {
   StructRole,
   UserAnnotation,
 } from '../../Types/annotationType';
-import {
-  isNativeTypeName,
-  isStructTypeName,
-  MemoryValue,
-  ProgramState,
-} from '../../Types/programState';
+import { isStructTypeName, MemoryValue, ProgramState } from '../../Types/programState';
 
 export const findLinkedListFieldCandidates = (
   type: TypeDeclaration
 ): PossibleLinkedListAnnotation | null => {
-  const { typeName } = type;
-  if (!type.fields || !isStructTypeName(typeName)) return null;
-
-  const possible: PossibleLinkedListAnnotation = {
+  const { typeName, fields, links, list } = type;
+  if (links === undefined || list === undefined || !isStructTypeName(typeName)) return null;
+  return {
     typeName,
-    possibleValues: [],
-    possibleNexts: [],
+    possibleValues: list.values,
+    possibleNexts: fields.filter(({ name }) => links.includes(name)),
   };
-  type.fields.forEach((field) => {
-    if (isNativeTypeName(field.typeName)) {
-      possible.possibleValues.push({ name: field.name, typeName: field.typeName });
-    }
-    if (type.links?.includes(field.name)) {
-      possible.possibleNexts.push({ name: field.name, typeName: field.typeName });
-    }
-  });
-  return possible.possibleValues.length >= 1 && possible.possibleNexts.length >= 1
-    ? possible
-    : null;
 };
 
 const linkedList = (type: TypeDeclaration): LinkedListAnnotation | null => {
@@ -47,7 +30,9 @@ const linkedList = (type: TypeDeclaration): LinkedListAnnotation | null => {
   return {
     typeName: possible.typeName,
     type: DataStructureType.LinkedList,
-    value: possible.possibleValues[0],
+    value:
+      possible.possibleValues.find(({ name }) => name === type.list?.value) ??
+      possible.possibleValues[0],
     next: possible.possibleNexts[0],
   };
 };

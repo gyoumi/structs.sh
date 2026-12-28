@@ -34,7 +34,7 @@ const ALT_NODE_ANNOTATION: UserAnnotation = {
     'struct node': {
       typeName: 'struct node',
       type: DataStructureType.LinkedList,
-      value: { name: 'alt', typeName: 'int' },
+      value: { name: 'alt', typeName: 'int', isChar: false },
       next: { name: 'next', typeName: 'struct node *' },
     },
   },
@@ -48,6 +48,13 @@ const NODE_TYPE_DECL: TypeDeclaration = {
     { name: 'next', typeName: 'struct node *' },
   ],
   links: ['next'],
+  list: {
+    values: [
+      { name: 'value', typeName: 'int', isChar: false },
+      { name: 'next', typeName: 'struct node *', isChar: false },
+    ],
+    value: 'value',
+  },
 };
 
 const nextFrame = () =>

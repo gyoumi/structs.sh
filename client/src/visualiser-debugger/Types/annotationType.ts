@@ -32,10 +32,7 @@ type SelfReferenceField = {
 export interface LinkedListAnnotation extends DataStructureAnnotationBase {
   typeName: StructType['typeName'];
   type: DataStructureType.LinkedList;
-  value: {
-    typeName: NativeTypeName;
-    name: Name;
-  };
+  value: TreeField;
   next: SelfReferenceField;
 }
 
@@ -132,9 +129,6 @@ export enum StackVariableRole {
 
 export type PossibleLinkedListAnnotation = {
   typeName: StructType['typeName'];
-  possibleValues: {
-    name: Name;
-    typeName: NativeTypeName;
-  }[];
+  possibleValues: TreeField[];
   possibleNexts: SelfReferenceField[];
 };

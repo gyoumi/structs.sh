@@ -149,7 +149,7 @@ export const drawLists = (
     const { value: shown } = listsByStruct.get(typeName)!;
     const field = value[shown.name];
     const isSet = field !== undefined && !field.unset;
-    return labelOf(isSet ? field.value : null, shown.typeName === 'char');
+    return labelOf(isSet ? field.value : null, shown.isChar);
   };
   const keys = lists.flatMap(({ rows }) => rows.flatMap((row) => row.keys));
   return {
