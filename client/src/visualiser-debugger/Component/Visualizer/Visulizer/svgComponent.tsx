@@ -222,6 +222,8 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
           dragElastic={0}
           onDrag={(event, info) => handleDrag(event, info)}
           onWheel={(event) => handleWheel(event)}
+          // A label a drag left selected would catch the next drag in place of the drawing.
+          style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
         >
           {children}
         </motion.svg>

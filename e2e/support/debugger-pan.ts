@@ -4,26 +4,28 @@ import type { DebuggerPage } from './debugger-page';
 type Point = { x: number; y: number };
 type Start = 'edge' | 'pointer' | 'label' | 'background';
 
-/** Screen positions in the two-node list. Faded-out groups from earlier steps can still be in the SVG. */
+/** Screen positions in the two-node list. Shapes on their way out can still be in the SVG, see-through. */
 async function positions(debuggerPage: DebuggerPage) {
-  return debuggerPage.visualiser.locator('svg:has(circle)').evaluate((svg) => {
+  return debuggerPage.visualiser.locator('#debugger-lists-canvas').evaluate((list) => {
     const centre = (element: Element) => {
       const { x, y, width, height } = element.getBoundingClientRect();
       return { x: x + width / 2, y: y + height / 2 };
     };
+    const shown = (selector: string) =>
+      [...list.querySelectorAll(selector)].filter((el) => !el.closest('defs') && el.checkVisibility({ opacityProperty: true }));
     const parts: Record<string, Point> = {};
-    for (const group of svg.querySelectorAll('g')) {
-      if (!group.checkVisibility({ opacityProperty: true })) continue;
-      const circle = group.querySelector(':scope > circle');
-      const line = group.querySelector(':scope > line');
-      const text = group.querySelector(':scope > text');
-      if (circle && text) parts[`node ${text.textContent}`] = centre(circle);
-      if (line && !text) parts.edge = centre(line);
-      if (line && text?.textContent === 'list') {
-        parts.pointer = centre(line);
-        parts.label = centre(text);
-        parts.background = { x: text.getBoundingClientRect().left - 6, y: parts.label.y };
-      }
+    const texts = shown('text');
+    for (const circle of shown('circle')) {
+      const at = centre(circle);
+      const label = texts.find((text) => Math.hypot(centre(text).x - at.x, centre(text).y - at.y) < circle.getBoundingClientRect().width / 2);
+      if (label) parts[`node ${label.textContent}`] = at;
+    }
+    for (const arrow of shown('path[marker-end]')) parts.edge = centre(arrow);
+    for (const marker of shown('g[data-pointer-marker="true"]')) parts.pointer = centre(marker);
+    const name = texts.find((text) => text.textContent === 'list');
+    if (name) {
+      parts.label = centre(name);
+      parts.background = { x: name.getBoundingClientRect().left - 6, y: parts.label.y };
     }
     return parts;
   });

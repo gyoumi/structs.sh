@@ -338,20 +338,22 @@ export class Drawing {
     }, IN_TREE_LAYER);
   }
 
-  /** Each fully visible node: its value, and its circle's centre and width on screen, rounded to 0.1px. */
+  /** Each fully visible node of a list: its value, and its circle's centre and width on screen, rounded to 0.1px. */
   private async circles(): Promise<{ text: string; x: number; y: number; width: number }[]> {
-    return this.visualiser.locator('svg g:has(> circle)').evaluateAll((nodes) =>
-      nodes
-        .filter((node) => Number(getComputedStyle(node).opacity) === 1)
-        .map((node) => {
-          const box = node.querySelector('circle')!.getBoundingClientRect();
-          return {
-            text: node.querySelector('text')?.textContent ?? '',
-            x: Math.round((box.x + box.width / 2) * 10) / 10,
-            y: Math.round((box.y + box.height / 2) * 10) / 10,
-            width: Math.round(box.width * 10) / 10,
-          };
-        }),
-    );
+    return this.visualiser.locator('#debugger-lists-canvas').evaluate((list) => {
+      const boxOf = (el: Element) => {
+        const box = el.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width };
+      };
+      const round = (n: number) => Math.round(n * 10) / 10;
+      const texts = [...list.querySelectorAll('text')];
+      return [...list.querySelectorAll('circle')]
+        .filter((circle) => Number(getComputedStyle(circle).opacity) === 1)
+        .map((circle) => {
+          const { x, y, width } = boxOf(circle);
+          const label = texts.find((text) => Math.hypot(boxOf(text).x - x, boxOf(text).y - y) < width / 4);
+          return { text: label?.textContent ?? '', x: round(x), y: round(y), width: round(width) };
+        });
+    });
   }
 }
