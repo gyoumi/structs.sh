@@ -104,6 +104,26 @@ jobs:
       - name: Known failures list
         run: pnpm run check:known-failures
 
+  # Proves or exhaustively checks the C behind the visualiser pages. The .deb is
+  # built for this Ubuntu version, so the runner is pinned to it.
+  sanity-page-c:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install CBMC
+        env:
+          VERSION: 6.11.0
+          SHA256: b3721aa541038384d7801ea3aeabbcddc3e8845ac8f1cbff637cf8dec7481ac8
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/cbmc.deb" \
+            "https://github.com/diffblue/cbmc/releases/download/cbmc-$VERSION/ubuntu-24.04-cbmc-$VERSION-Linux.deb"
+          echo "$SHA256  $RUNNER_TEMP/cbmc.deb" | sha256sum --check
+          sudo apt-get update
+          sudo apt-get install -y "$RUNNER_TEMP/cbmc.deb"
+      - name: Check the C
+        run: node verification/run.mjs
+
   # The PR rules themselves run from the base branch in pr-rules.yml.
   repo-checks:
     runs-on: ubuntu-latest

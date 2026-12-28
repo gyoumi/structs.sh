@@ -114,6 +114,7 @@ Each layer catches a different kind of break:
 | Layer | Catches | State |
 |---|---|---|
 | Vitest and `cargo test` | Logic: parsers, stores, state machines, Rust algorithms | In CI |
+| [Page C checks](../verification/README.md) | A bug in the C a visualiser page runs and shows | In CI on `structs-compiler`, for every page's C |
 | Playwright e2e | A behaviour a user sees changing: each operation, playback, sharing, the debugger's every-step and GDB comparisons, CRUMBS | In CI, with the rewrite's spec (0a to 0g) and its recordings of every visualiser step |
 | Screenshot baselines | A drawing or layout changing: a node in the wrong place, a colour that ignores the theme | Not started |
 | Bombadil | Sequences nobody scripted, such as a second operation mid-run or a theme change during playback | Visualisers, debugger and CRUMBS covered. Runs nightly |
