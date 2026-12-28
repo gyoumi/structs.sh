@@ -17,9 +17,8 @@ const addToTimeline = (state: ProgramState) => {
   useFrontendStateStore.getState().pushStep(state, userAnnotation);
 };
 
-export const useDebugger = () => {
+export const useDebugger = (showConsole: () => void) => {
   const {
-    updateCurrFocusedTab,
     setLatestProgramState,
     addTypeDeclaration,
     clearTypeDeclarations,
@@ -45,7 +44,7 @@ export const useDebugger = () => {
       addToTimeline,
       addTypeDeclaration,
       appendConsoleChunks,
-      updateCurrFocusedTab,
+      showConsole,
       setMessage: setToastMessage,
       setCompilerStatus,
     });
@@ -57,7 +56,7 @@ export const useDebugger = () => {
     setLatestProgramState,
     addTypeDeclaration,
     appendConsoleChunks,
-    updateCurrFocusedTab,
+    showConsole,
     setToastMessage,
     setCompilerStatus,
   ]);

@@ -22,7 +22,7 @@ jobs:
     # The domain and the Cloudflare secrets belong to this fork.
     if: github.repository == 'gyoumi/structs.sh' && github.ref_name == 'dev'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -51,10 +51,27 @@ jobs:
       - name: Build client
         env:
           VITE_CRUMBS_ENABLED: 'false'
+          VITE_PREFETCH_COMPILER: 'true'
         run: pnpm --dir client run build
 
-      - name: Compress files over Cloudflare's size limit
+      # Compressing the compiler at the highest level takes minutes.
+      - name: Restore compressed files
+        id: brotli-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/brotli
+          key: brotli-${{ hashFiles('pnpm-lock.yaml', 'scripts/prepare-staging.mjs', 'client/src/Services/debugger/wasm/compilerFiles.ts') }}
+          restore-keys: brotli-
+
+      - name: Compress the compiler and files over Cloudflare's size limit
         run: node scripts/prepare-staging.mjs
+
+      - name: Save compressed files
+        if: steps.brotli-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/brotli
+          key: ${{ steps.brotli-cache.outputs.cache-primary-key }}
 
       - name: Deploy
         env:

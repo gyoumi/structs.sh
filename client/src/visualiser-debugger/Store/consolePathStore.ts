@@ -51,9 +51,19 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
 
     if (newDirName.includes('/')) {
       appendConsoleChunks(`mkdir: cannot create directory ${newDirName}`);
+      return;
     }
 
-    // First thing -> findNodeByPath
+    if (newDirName === '__proto__') {
+      appendConsoleChunks(`mkdir: cannot create directory ${newDirName}\n`);
+      return;
+    }
+
+    if (!fileSystem.doesDirExists(currWorkingDir)) {
+      appendConsoleChunks(`mkdir: ${newDirName}: No such file or directory\n`);
+      return;
+    }
+
     const newFolder: IFileDirNode = {
       name: newDirName,
       path: `${currWorkingDir}/${newDirName}`,
@@ -93,8 +103,7 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
     }
 
     const newPath = `${currWorkingDir}/${dirPath}`;
-    const getDir = fileSystem.getDirFromPath(newPath);
-    if (getDir && (getDir.type !== 'dir' || getDir.name === '/root')) {
+    if (fileSystem.getFileFromPath(newPath)) {
       appendConsoleChunks(`cd: ${dirPath}: Not a directory\n`);
       return;
     }
@@ -113,15 +122,17 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
     const { appendConsoleChunks } = useGlobalStore.getState();
 
     const filesInCurrDir = fileSystem.getDirFromPath(currWorkingDir)?.children;
-    let filelist = '';
-    if (filesInCurrDir !== undefined) {
-      Object.values(filesInCurrDir).forEach((currFile) => {
-        const fileName = currFile.name.trim();
-        if (fileName.length > 0) {
-          filelist = `${filelist} ${fileName.trim()}`;
-        }
-      });
+    if (filesInCurrDir === undefined) {
+      appendConsoleChunks('ls: .: No such file or directory\n');
+      return;
     }
+    let filelist = '';
+    Object.values(filesInCurrDir).forEach((currFile) => {
+      const fileName = currFile.name.trim();
+      if (fileName.length > 0) {
+        filelist = `${filelist} ${fileName.trim()}`;
+      }
+    });
     filelist = filelist.trim();
     appendConsoleChunks(`${filelist}\n`);
   },
@@ -136,8 +147,16 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
       return;
     }
     // Handle creating multiple files at the same time
-    const files = newFileName.split(/\s+/);
+    const files = newFileName.split(/\s+/).filter(Boolean);
+    if (!fileSystem.doesDirExists(currWorkingDir)) {
+      files.forEach((file) => appendConsoleChunks(`touch: ${file}: No such file or directory\n`));
+      return;
+    }
     files.forEach((file) => {
+      if (file === '__proto__') {
+        appendConsoleChunks(`Unable to create file: '__proto__' is not allowed.\n`);
+        return;
+      }
       const newFile: IFileFileNode = {
         name: file,
         path: `${currWorkingDir}/${file}`,
@@ -150,23 +169,24 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
   },
   removeFile: (fileName: string) => {
     const { currWorkingDir } = get();
-    const { fileSystem } = useUserFsStateStore.getState();
+    const { fileSystem, currFocusFilePath, resetRootPaths } = useUserFsStateStore.getState();
     const { appendConsoleChunks } = useGlobalStore.getState();
 
     const filePath = `${currWorkingDir}/${fileName}`;
     // Check if file exists
     const fileToBeDeleted = fileSystem.getFileFromPath(filePath);
     if (!fileToBeDeleted) {
-      appendConsoleChunks(`rm: ${fileToBeDeleted}: No such file exists\n`);
+      if (fileSystem.getDirFromPath(filePath)) {
+        appendConsoleChunks(`rm: ${fileName}: is not a file\n`);
+      } else {
+        appendConsoleChunks(`rm: ${fileName}: No such file exists\n`);
+      }
       return;
     }
 
-    if (fileToBeDeleted && fileToBeDeleted.type !== 'file') {
-      appendConsoleChunks(`rm: ${fileName}: is not a file\n`);
-      return;
-    }
-
+    const isOpen = fileSystem.getFileFromPath(currFocusFilePath) === fileToBeDeleted;
     fileSystem.deleteFile(fileToBeDeleted);
+    if (isOpen) resetRootPaths();
   },
 }));
 

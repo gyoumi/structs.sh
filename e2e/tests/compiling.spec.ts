@@ -6,6 +6,12 @@ test.describe('compiling', () => {
     await debuggerPage.startSession();
   });
 
+  test('a program using every C header starts a debug session', async ({ debuggerPage }) => {
+    // Guards cutting the compiler's header archive down to what C needs.
+    await debuggerPage.openProgram('all_headers.c');
+    await debuggerPage.startSession();
+  });
+
   test('a compile error is shown in the console', async ({ debuggerPage }) => {
     await debuggerPage.openProgram('compile_error.c');
     await debuggerPage.compileButton.click();

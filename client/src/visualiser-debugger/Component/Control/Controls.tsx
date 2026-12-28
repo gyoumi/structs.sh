@@ -43,8 +43,8 @@ const cancelPlayRequest = (stage: ControlsStage): ControlsStage => {
 const afterStepFetched = (stage: ControlsStage): ControlsStage =>
   stage === 'fetchingStepThenPlay' ? 'playRequested' : 'idle';
 
-const Controls = () => {
-  const { startDebugging, requestSteps, requestNextStep } = useDebugger();
+const Controls = ({ showConsole }: { showConsole: () => void }) => {
+  const { startDebugging, requestSteps, requestNextStep } = useDebugger(showConsole);
   const { states, currentIndex, stepForward, stepBackward, jumpToState, isActive } =
     useFrontendStateStore();
 
@@ -52,6 +52,7 @@ const Controls = () => {
   const isBuffering = stage === 'buffering';
   const isFetchingStep = stage === 'fetchingStep' || stage === 'fetchingStepThenPlay';
   const atLatestState = currentIndex >= states.length - 1;
+  const progress = currentIndex > 0 ? Math.round((100 * currentIndex) / (states.length - 1)) : 0;
 
   const { setToastMessage: setMessage } = useToastStateStore();
   const compilerStatus = useCompilerStatusStore((state) => state.status);
@@ -130,6 +131,7 @@ const Controls = () => {
         onClick={() => setStage(togglePlayRequest)}
         className="Onboarding-playButton"
       >
+        <span className={styles.srOnly}>{isBuffering ? 'Buffering' : 'Play'}</span>
         {isBuffering ? (
           <Fade in={isBuffering} timeout={500}>
             <CircularProgress size={24} />
@@ -147,6 +149,7 @@ const Controls = () => {
           stepBackward();
         }}
       >
+        <span className={styles.srOnly}>Step back</span>
         <UndoIcon />
       </Button>
 
@@ -154,6 +157,7 @@ const Controls = () => {
         disabled={isFetchingStep || (atLatestState && (isBuffering || !isActive))}
         onClick={atLatestState ? fetchNextStep : stepForward}
       >
+        <span className={styles.srOnly}>Step forward</span>
         <RedoIcon />
       </Button>
       <Slider
@@ -166,6 +170,7 @@ const Controls = () => {
         }}
         loading={isBuffering}
       />
+      <span className={styles.progress}>{progress}%</span>
     </div>
   );
 };

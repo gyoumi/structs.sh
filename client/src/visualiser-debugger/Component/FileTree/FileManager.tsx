@@ -1,4 +1,5 @@
-import React, { useState, useReducer } from 'react';
+import React, { useReducer } from 'react';
+import Alert from '@mui/material/Alert';
 import Tooltip from '@mui/material/Tooltip';
 import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
@@ -11,56 +12,65 @@ import DialogTitle from '@mui/material/DialogTitle';
 import CreateNewFolderIcon from '@mui/icons-material/CreateNewFolder';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
-import { handleWorkspaceOpen } from '@/visualiser-debugger/Store/onboardingStore';
 import { useUserFsStateStore } from '@/visualiser-debugger/Store/userFsStateStore';
+import { useSaveStatusStore } from '@/visualiser-debugger/Store/saveStatusStore';
 import Folder from './Folder';
 import './css/WorkspaceSelector.css';
 import { IFileDirNode, IFileFileNode, IFileType } from './FS/IFileSystem';
+import {
+  CLOSED_DIALOG,
+  deleteDialogCopy,
+  resolveDeleteTarget,
+  transitionDialog,
+} from './fileManagerDialog';
 
-type DialogKind = 'closed' | 'create' | 'delete';
-
-const WorkspaceSelector = () => {
-  const { fileSystem, currFocusDirPath, currFocusFilePath } = useUserFsStateStore.getState();
-  let currFocus = currFocusFilePath || currFocusDirPath;
-  const [dialog, setDialog] = useState<DialogKind>('closed');
-  const [createType, setCreateType] = useState<IFileType>('File');
-  const [newItemName, setNewItemName] = useState('');
+const WorkspaceSelector = ({ onOpenFile }: { onOpenFile?: () => void }) => {
+  const { fileSystem, currFocusDirPath, selectedItem, clearDeletedDir, resetRootPaths } =
+    useUserFsStateStore();
+  const saveStatus = useSaveStatusStore((state) => state.status);
+  const [dialog, dispatchDialog] = useReducer(transitionDialog, CLOSED_DIALOG);
   const [, forceRerender] = useReducer((x) => x + 1, 0);
   const fileButtonStyle = {
-    maxWidth: '30px',
-    maxHeight: '30px',
-    minWidth: '30px',
-    minHeight: '30px',
+    width: 'var(--file-action-size, 30px)',
+    height: 'var(--file-action-size, 30px)',
+    minWidth: 0,
   };
 
   const handleClickOpen = (buttonType: IFileType) => {
-    setCreateType(buttonType);
-    setDialog('create');
+    dispatchDialog({ type: 'openCreate', itemType: buttonType });
   };
 
   const handleClose = () => {
-    setDialog('closed');
-    setNewItemName('');
+    dispatchDialog({ type: 'close' });
   };
 
   const handleDeleteOpen = () => {
-    setDialog('delete');
-  };
-
-  const handleDeleteClose = () => {
-    setDialog('closed');
+    dispatchDialog({
+      type: 'openDelete',
+      target: resolveDeleteTarget(fileSystem, selectedItem),
+    });
   };
 
   const handleCreate = () => {
+    if (dialog.status !== 'create') return;
+    const { itemType, name } = dialog;
+    if (name.includes('/')) {
+      alert('Names cannot contain "/".');
+      return;
+    }
+    if (name === '__proto__') {
+      alert('The name "__proto__" is not allowed.');
+      return;
+    }
     const parentDir = fileSystem.getDirFromPath(currFocusDirPath);
     if (!parentDir) {
       alert('No directory selected or directory does not exist.');
       return;
     }
-    const newPath = `${currFocusDirPath}/${newItemName}`;
-    if (dialog === 'create' && createType === 'File') {
+    const newPath = `${currFocusDirPath}/${name}`;
+    if (itemType === 'File') {
       const newFile: IFileFileNode = {
-        name: newItemName,
+        name,
         path: newPath,
         type: 'file',
         data: '',
@@ -69,9 +79,9 @@ const WorkspaceSelector = () => {
       if (!fileSystem.addFile(newFile)) {
         alert('File already exists.');
       }
-    } else if (dialog === 'create' && createType === 'Folder') {
+    } else if (itemType === 'Folder') {
       const newFolder: IFileDirNode = {
-        name: newItemName,
+        name,
         path: newPath,
         type: 'dir',
         children: {},
@@ -87,26 +97,39 @@ const WorkspaceSelector = () => {
   };
 
   const handleDelete = () => {
-    const dirToDelete = fileSystem.getDirFromPath(currFocus);
-    const fileToDelete = fileSystem.getFileFromPath(currFocus);
-    if (!dirToDelete && !fileToDelete) {
-      alert('No folder selected or folder does not exist');
-      return;
+    // The button can still be clicked while the closed dialog fades out.
+    if (dialog.status !== 'delete') return;
+    switch (dialog.target.kind) {
+      case 'root':
+        handleClose();
+        return;
+      case 'missing':
+        alert('No folder selected or folder does not exist');
+        return;
+      case 'node': {
+        const { node } = dialog.target;
+        fileSystem.deleteFile(node);
+        fileSystem.saveChanges();
+        if (node.type === 'dir') {
+          clearDeletedDir(node.path);
+        } else {
+          resetRootPaths();
+        }
+        forceRerender();
+        handleClose();
+        return;
+      }
+      default:
+        dialog.target satisfies never;
     }
-    if (fileToDelete) {
-      fileSystem.deleteFile(fileToDelete);
-    } else if (dirToDelete) {
-      fileSystem.deleteFile(dirToDelete);
-    }
-    fileSystem.saveChanges();
-    forceRerender();
-    currFocus = 'root';
-    handleDeleteClose();
   };
+
+  const deleteCopy =
+    dialog.status === 'delete' ? deleteDialogCopy(dialog.target) : { title: '', description: '' };
 
   return (
     <Box>
-      <Box className="root-container">
+      <Box className="root-container Onboarding-workspace">
         <Box sx={{ flexGrow: 1, flexShrink: 2 }}>Root</Box>
         <Box style={{ display: 'flex' }}>
           <Tooltip title="Create new file">
@@ -138,20 +161,15 @@ const WorkspaceSelector = () => {
           </Tooltip>
         </Box>
       </Box>
-      <div
-        className="rootDirectory"
-        onClick={handleWorkspaceOpen}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            handleWorkspaceOpen();
-          }
-        }}
-      >
+      {saveStatus === 'failed' && (
+        <Alert severity="warning">
+          Couldn’t save your files to this browser. Copy your code somewhere safe before you leave.
+        </Alert>
+      )}
+      <div className="rootDirectory">
         {fileSystem ? (
           <div className="Onboarding-rootContent">
-            <Folder folder={fileSystem.getRootDirectory()} depth={0} />
+            <Folder folder={fileSystem.getRootDirectory()} depth={0} onOpenFile={onOpenFile} />
           </div>
         ) : (
           <div>Loading...</div>
@@ -159,14 +177,16 @@ const WorkspaceSelector = () => {
       </div>
 
       <Dialog
-        open={dialog === 'create'}
+        open={dialog.status === 'create'}
         onClose={handleClose}
         aria-labelledby="alert-dialog-title"
         aria-describedby="alert-dialog-description"
       >
-        <DialogTitle>Create New {createType}</DialogTitle>
+        <DialogTitle>Create New {dialog.status === 'create' ? dialog.itemType : ''}</DialogTitle>
         <DialogContent>
-          <DialogContentText>Please enter the name for the new {createType}:</DialogContentText>
+          <DialogContentText>
+            Please enter the name for the new {dialog.status === 'create' ? dialog.itemType : ''}:
+          </DialogContentText>
           <TextField
             autoFocus
             margin="dense"
@@ -175,8 +195,8 @@ const WorkspaceSelector = () => {
             type="text"
             fullWidth
             variant="outlined"
-            value={newItemName}
-            onChange={(e) => setNewItemName(e.target.value)}
+            value={dialog.status === 'create' ? dialog.name : ''}
+            onChange={(e) => dispatchDialog({ type: 'changeName', name: e.target.value })}
           />
         </DialogContent>
         <DialogActions>
@@ -185,7 +205,7 @@ const WorkspaceSelector = () => {
           </Button>
           <Button
             onClick={handleCreate}
-            disabled={!newItemName.trim()}
+            disabled={dialog.status !== 'create' || !dialog.name.trim()}
             color="primary"
             variant="contained"
           >
@@ -195,20 +215,17 @@ const WorkspaceSelector = () => {
       </Dialog>
 
       <Dialog
-        open={dialog === 'delete'}
-        onClose={handleDeleteClose}
+        open={dialog.status === 'delete'}
+        onClose={handleClose}
         aria-labelledby="alert-dialog-title"
         aria-describedby="alert-dialog-description"
       >
-        <DialogTitle>Are you sure you want to delete this file?</DialogTitle>
+        <DialogTitle>{deleteCopy.title}</DialogTitle>
         <DialogContent>
-          <DialogContentText>
-            Deleting is a permanent action. Once deleted, files cannot be recovered. Are you sure
-            you want to proceed?
-          </DialogContentText>
+          <DialogContentText>{deleteCopy.description}</DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={handleDeleteClose} color="primary">
+          <Button onClick={handleClose} color="primary">
             Cancel
           </Button>
           <Button onClick={handleDelete} color="primary" variant="contained">

@@ -9,7 +9,7 @@ type Operation = 'insert' | 'delete' | 'addEdge' | 'deleteEdge';
 const codeLines = {
   AdjMapSet: 3,
   'while (': 2,
-  GraphRemoveEdge: 3,
+  'GraphRemoveEdge(g, v, firstNeighbour(g, v))': 3,
   AdjMapRemove: 5,
   'nV--': 6,
   doInsertEdge: 3,

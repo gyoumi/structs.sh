@@ -1,10 +1,11 @@
 import { defineConfig } from 'vitest/config';
 import { sessionPlugin } from './src/Services/debugger/wasm/sessionPlugin';
+import { compilerFiles } from './src/Services/debugger/wasm/compilerFiles';
 
 // Kept separate from vite.config.ts so tests don't load the type checker or
 // Pigment plugins.
 export default defineConfig({
-  plugins: [sessionPlugin()],
+  plugins: [sessionPlugin(), compilerFiles()],
   resolve: {
     tsconfigPaths: true,
   },

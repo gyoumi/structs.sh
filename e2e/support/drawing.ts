@@ -29,6 +29,9 @@ export type DrawnPicture = { tree: DrawnTree; list: DrawnListNode[] };
 /** The colours a tree is drawn in, as #RRGGBB. */
 export type TreeColours = { nodeFill: string; nodeStroke: string; label: string; edge: string; arrowhead: string; name: string };
 
+/** The values of the nodes drawn, and the pairs of them drawn on each other. */
+export type DrawnCircles = { nodes: string[]; touching: string[] };
+
 type LabelWithOpacity = { text: string; opacity: number };
 /** `tree` is whether it's in the tree layer; `width` is its box's, on screen. */
 type LabelWithPlace = LabelWithOpacity & { x: number; y: number; width: number; tree: boolean };
@@ -224,6 +227,22 @@ export class Drawing {
   }
 
   /**
+   * The fully visible nodes once the drawing has stopped moving, sorted by
+   * value, and the pairs whose circles touch, as "3 and 8". Check `nodes` too:
+   * a node left faded is in neither.
+   */
+  async settledCircles(stableMs = 500, timeoutMs = 10_000): Promise<DrawnCircles> {
+    const circles = await this.settled(() => this.circles(), stableMs, timeoutMs, 'moving', '');
+    const touching = circles.flatMap((a, i) =>
+      circles
+        .slice(i + 1)
+        .filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < (a.width + b.width) / 2)
+        .map((b) => [a.text, b.text].sort().join(' and ')),
+    );
+    return { nodes: circles.map(({ text }) => text).sort(), touching };
+  }
+
+  /**
    * Reads `read` every `stableMs` until two reads in a row match, and returns
    * that read. Both start unread, so settling takes two real reads.
    */
@@ -317,5 +336,22 @@ export class Drawing {
       const pxPerUnit = circle ? Math.round((circle.getBoundingClientRect().width / 50) * 1000) / 1000 : null;
       return { labels, lines, pxPerUnit };
     }, IN_TREE_LAYER);
+  }
+
+  /** Each fully visible node: its value, and its circle's centre and width on screen, rounded to 0.1px. */
+  private async circles(): Promise<{ text: string; x: number; y: number; width: number }[]> {
+    return this.visualiser.locator('svg g:has(> circle)').evaluateAll((nodes) =>
+      nodes
+        .filter((node) => Number(getComputedStyle(node).opacity) === 1)
+        .map((node) => {
+          const box = node.querySelector('circle')!.getBoundingClientRect();
+          return {
+            text: node.querySelector('text')?.textContent ?? '',
+            x: Math.round((box.x + box.width / 2) * 10) / 10,
+            y: Math.round((box.y + box.height / 2) * 10) / 10,
+            width: Math.round(box.width * 10) / 10,
+          };
+        }),
+    );
   }
 }

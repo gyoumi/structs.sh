@@ -17,7 +17,7 @@ Update this page when work starts, finishes a checkpoint or changes order.
 | [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec 0a to 0g on `dev` (#177), BST and debugger trees on `structs-compiler` | Record debugger drawings before migrating lists |
 | [Hash table v2](#hash-table-v2) | [`hash-table-v2.md`](hash-table-v2.md) | Strategy picker merged into `hash-table-v2` (#157) | 3c (re-insert keys on switch) |
 | [Heap](#heap) | [`heap.md`](heap.md) | v1 merged (#163) | Its follow-ups |
-| [Regression testing](#regression-testing) | This page and `bombadil-roadmap.md` on `bombadil` | Step recordings for five visualiser topics and CRUMBS | Screenshot baselines |
+| [Regression testing](#regression-testing) | This page and [`bombadil-roadmap.md`](bombadil-roadmap.md) | Step recordings for five visualiser topics and CRUMBS | Screenshot baselines |
 | [Debugger tips](#debugger-tips) | To write: `debugger-tips.md` | Not started | Write the plan |
 | [Call stack view](#call-stack-view) | To write: `call-stack.md` | Not started | Write the plan |
 | [Share links](#share-links) | This page | Links open the finished structure, including graphs | Optional replay comes later |
@@ -116,8 +116,8 @@ Each layer catches a different kind of break:
 | Vitest and `cargo test` | Logic: parsers, stores, state machines, Rust algorithms | In CI |
 | Playwright e2e | A behaviour a user sees changing: each operation, playback, sharing, the debugger's every-step and GDB comparisons, CRUMBS | In CI, with the rewrite's spec (0a to 0g) and its recordings of every visualiser step |
 | Screenshot baselines | A drawing or layout changing: a node in the wrong place, a colour that ignores the theme | Not started |
-| Bombadil | Sequences nobody scripted, such as a second operation mid-run or a theme change during playback | Visualisers and debugger covered on `bombadil`. CRUMBS checks in progress |
-| Other browsers and staging | Firefox and Safari differences, and a broken deploy | Not started |
+| Bombadil | Sequences nobody scripted, such as a second operation mid-run or a theme change during playback | Visualisers, debugger and CRUMBS covered. Runs nightly |
+| Other browsers and staging | Firefox and Safari differences, and a broken deploy | [Chromium checks](move-to-upstream.md#where-things-stand) run on staging. Other browsers and automatic checks after deployment still to come |
 
 Playwright stays the spec for exact behaviour. Bombadil doesn't replace it.
 It explores the app at random and shrinks any failure to a short trace, so it
@@ -127,8 +127,8 @@ Steps:
 
 1. **The rewrite's spec steps** 0a to 0g are merged (#177) and protect
    `dev`.
-2. **Graph recordings.** The `bombadil` branch includes heap (#189) and
-   graph (#190) properties. Use [Playwright recordings](graphs.md#before-changing-the-editor)
+2. **Graph recordings.** Bombadil has heap (#189) and graph (#190)
+   properties. Use [Playwright recordings](graphs.md#before-changing-the-editor)
    for exact playback. Extend the properties when graph modes change.
 3. **Screenshot baselines.** Playwright's `toHaveScreenshot` on settled
    states (never mid-animation) for each topic, in both themes, on desktop
@@ -136,15 +136,15 @@ Steps:
    one command to update the baselines when a change is meant.
 4. **Firefox and WebKit** for a small set of e2e tests, nightly. Firefox has
    never been tested.
-5. **Smoke-test staging** after each deploy. Load the landing page, run an
+5. **Automate staging checks** after each deploy. Load the landing page, run an
    operation on each visualiser and step through hello world. Check CRUMBS
    stays hidden until launch, then check that today's puzzle loads.
 6. **A bundle size limit** in CI. A first visit to the debugger downloads
    about 27 MB of compiler.
-7. **Bombadil.** Debugger checks through #206 are on the parent branch.
-   Continue the CRUMBS checks there independently of the game launch.
+7. **Bombadil.** The planned coverage is done. Next, fix the
+   [bugs it found](bombadil-findings.md) and remove each one's temporary gate.
 
-See the [Bombadil roadmap](https://github.com/gyoumi/structs.sh/blob/bombadil/docs/bombadil-roadmap.md)
+See the [Bombadil roadmap](bombadil-roadmap.md)
 for the detailed plan.
 
 ## Debugger tips
@@ -327,7 +327,7 @@ were closed in favour of client-side sharing. Serving the wasm debugger
 in production and removing the GDB server finishes stage 0 of
 [`roadmap.md`](roadmap.md).
 
-Upstream merged #871 after the original import. Follow the
-[integration steps](move-to-upstream.md#1a-graphs) before repeating
-staging. The [readiness checklist](move-to-upstream.md#2-upstream-is-ready)
+The [integration merge](move-to-upstream.md#1a-graphs) preserves the
+final #871 changes and the fork's graph editor. Verify ancestry and
+repeat staging. The [readiness checklist](move-to-upstream.md#2-upstream-is-ready)
 records the settings to copy and the remaining coordination.

@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { ConfigurePanel } from './configure-panel';
 import { DebuggerView } from './debugger-view';
-import { Drawing, nodeValues, type DrawnPicture, type DrawnStep, type DrawnTree, type PointerLabel, type TreeColours } from './drawing';
+import { Drawing, nodeValues, type DrawnCircles, type DrawnPicture, type DrawnStep, type DrawnTree, type PointerLabel, type TreeColours } from './drawing';
 
 export type { Role } from './configure-panel';
 export type { DrawnPicture, DrawnStep, DrawnTree, PointerLabel, TreeColours } from './drawing';
@@ -406,6 +406,11 @@ export class DebuggerPage {
     const toggle = this.page.getByRole('button', { name: on ? 'Turn On Dark Mode' : 'Turn off Dark Mode' });
     if (await toggle.isVisible()) await toggle.click();
     await expect(this.page.getByRole('button', { name: on ? 'Turn off Dark Mode' : 'Turn On Dark Mode' })).toBeVisible();
+  }
+
+  /** The nodes drawn once the drawing has stopped moving, and which of them lie on each other (see Drawing). */
+  async settledCircles(stableMs = 500, timeoutMs = 10_000): Promise<DrawnCircles> {
+    return this.drawing.settledCircles(stableMs, timeoutMs);
   }
 
   /**

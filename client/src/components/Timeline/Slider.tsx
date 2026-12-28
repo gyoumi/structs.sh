@@ -38,6 +38,10 @@ const StyledSlider = styled(Slider)({
     color: 'var(--slate-11)',
     transform: 'translate(-5px, -9px)',
   },
+  // The label overlaps the buttons above the slider on phones, so let taps through.
+  '& .MuiSlider-valueLabel': {
+    pointerEvents: 'none',
+  },
   '&.loading': {
     '& .MuiSlider-track, & .MuiSlider-thumb': {
       filter: 'brightness(0.5)', // Darkens the color slightly
@@ -87,6 +91,7 @@ const SliderComponent = ({
 
   return (
     <StyledSlider
+      aria-label="Debugger timeline"
       value={value}
       onChange={loading ? undefined : onChange}
       step={1}
