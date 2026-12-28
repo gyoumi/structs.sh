@@ -19,7 +19,7 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** Neither `SortsMergeAnimationProducer` nor `SortsQuickAnimationProducer` overrides `stepBounds` (unlike linked list, BST, and hash table), so `Stage.tsx` only refits on step changes from already-visible geometry instead of zooming out ahead of the drop row and `-1`/`len` pointer positions.
   - **Temporary gate:** `bombadil/visualiser/sortingProperties.ts` skips `sortingActiveBarsInView` via `isAffectedByMissingSortStepBounds(codePanelCell.current)` while Merge sort or Quick sort is `playing` or `paused` (Bubble, Insertion, and Selection sort stay strict). Remove that gate when fixing B2.
 
-- **B3. The debugger console prints a `gcc` line for a file that was never compiled.**
+- **B3. The debugger console prints a `gcc` line for a file that was never compiled.** (Fixed in #290.)
   - **Found by:** `2a.1` probe runs on `/debugger`.
   - **Repro:**
     - *Mid-compile:* open one file, click `Compile`, and select another file before the session starts. The console prints `gcc -g <second file> -o a`, although the first file was compiled and is the one being debugged.
@@ -27,7 +27,7 @@ and remove any temporary action-generator workaround recorded below.
     - *Onboarding restart (fixed in #248):* restarting the tour now preserves the file during compilation. The test still requires the session command to appear.
     - *Half-typed line (`2b.3`):* type into the console during a session (or at the prompt after it), then select another file. The half-typed line is cleared from the input.
   - **Root cause:** the effect in `Console.tsx` that prints the `gcc` line depends on `currFocusFilePath` as well as `isSessionActive`, and reads the selected file rather than the file the session was started with. The same effect resets the console's input, so selecting a file also loses a half-typed line.
-  - **Temporary gate:** `sessionCommandMatchesProgram` (`bombadil/debugger/debuggerProperties.ts`) is skipped once another file is selected after clicking `Compile` (`fileSwitched` in `compileWatch.ts`). Remove this gate when fixing B3. The cleared input needs no gate: `consoleWatch.ts` expects it (`fileOpened`); when fixing B3, make `fileOpened` keep the draft.
+  - **Fix:** the page remembers which file was compiled, and prints its `gcc` line once, when the session starts. Selecting a file no longer touches the console. `sessionCommandMatchesProgram`, `fileCompiles` and the typed-line checks now hold after a file switch.
 
 - **B4. Undo in the editor brings back the previous file's code and saves it into the open file.** (Fixed in #257.)
   - **Found by:** `2a.2` probes on `/debugger`. `editorShowsOwnCode` caught the previous file's source.
@@ -55,11 +55,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** the "Opening a file" step advances from an effect on `onboardingCurrFile` (`DevelopmentMode.tsx`), which does not change when the same file is chosen again. After a task, `handleJoyrideCallback` computes the next index from joyride's last `action`, which is still `prev` from the `Back` click.
   - **Resolution:** #248 advances on the file click itself, including after Back. The tour check now counts every file click, including a click on the same file.
 
-- **B8. The highlighted line ignores which file is open.**
+- **B8. The highlighted line ignores which file is open.** (Fixed in #290.)
   - **Found by:** `2b.1` probes on `/debugger`; a temporary, ungated `highlightInOwnFile` property (no highlighted line while a file other than the compiled one is open) failed within 2s of a live `debugger-stepping` run.
   - **Repro:** Compile `linked_list.c` and step to line 10, then select `hello.c` (7 lines). Line 10 stays highlighted in `hello.c`.
   - **Root cause:** `CodeEditor.tsx` builds its `current-line-marker` from the current step's `location.lineNumber` only, whatever file `currFocusFilePath` shows.
-  - **Temporary gate:** none, and no property yet: gated on another file being open, `highlightInOwnFile` would only check that nothing is highlighted without a session, which `debuggerControlsConsistent` and `compilingPageReset` already do. When fixing B8, add `highlightInOwnFile` to `bombadil/debugger/stepProperties.ts` (while the step watch has a session and the editor shows a file other than `watch.program.name`, `highlightedLine` is null) and make `stepExtractor.ts` stop comparing the highlighted line with the remembered step while another file is open.
+  - **Fix:** the line is highlighted only while the compiled file is open. `highlightInOwnFile` checks this in the stepping, timeline and console specs.
 
 - **B9. The Configure tab's Stack Variable list always shows the latest step's variables.**
   - **Found by:** `2b.1` probes on `/debugger`; `steppingConsistent` fails within seconds when the gate is removed.
@@ -85,11 +85,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `useCursor.ts` keeps `cursorOffsetFromEnd` after `clearInput`, and `CustomCaret.tsx` slices the input at `input.length - shifts`, which turns negative once the input is shorter than the offset.
   - **Temporary gate:** `bombadil/debugger/consoleActions.ts` never presses Home, ArrowLeft, ArrowUp or Delete in the console; `consoleInputKept` always requires the mirror to show exactly what the input holds. Remove that gate when fixing B12.
 
-- **B13. A prompt printed without a newline is not shown while the program waits for its input.**
+- **B13. A prompt printed without a newline is not shown while the program waits for its input.** (Fixed in #293.)
   - **Found by:** `2b.3` probes on `/debugger`.
   - **Repro:** Compile `list_length_recursive.c` and step until it waits for the list size (step 3). The console shows only the `gcc` line, not `Enter list size: `. The prompt appears only with the next newline or at the end, after the lines typed in the meantime; a real terminal shows it first.
   - **Root cause:** the program's stdout is line-buffered, and the runner does not show the pending text when the program stops to read stdin.
-  - **Temporary gate:** none. The model expects it: `bombadil/debugger/stdinRun.ts` gives a waiting run no output, and `consoleChecks.ts` shows no program line until the run ends its reading. When fixing B13, make `expectedRun` return a waiting run's output so far (the prompts printed before the read, e.g. `Enter list size: `) and let `consoleChecks.ts` require it before the lines typed in answer.
+  - **Fix:** a read that has to fetch more input now sends line-buffered stdout first, as C11 7.21.3p3 says it should. A small helper linked into each program does it (`clang.ts`). `stdinRun.ts` now returns a waiting run's output so far, and `consoleChecks.ts` requires it.
 
 - **B14. [Fixed in #245] A deleted file or folder stays selected, so the next Delete, Create or edit hits its nearest folder.** (The most serious found so far: work is lost.)
   - **Found by:** `2c.1` probes on `/debugger`; with the gate removed, `treeShown` and `treeStored` fail within seconds of a live `debugger-files` run (a second Delete after deleting `root/lists/linked_list.c` removed `lists`; a double-click on Delete with `root/empty/hello.c` open removed `empty`), and `noEngineFailure` fails for Compile.
@@ -241,19 +241,19 @@ and remove any temporary action-generator workaround recorded below.
   - **Found by:** `2c.4` probes on `/debugger`; with the gate removed (a node freed while another still points at it), `noConsoleErrors` fails in a live `debugger-drawing` run (`This list has no node with a NULL next, so it has no end`), and with that property left out `drawingMatches` fails (expected `161`, `?`, `?<-d`, drawn `?`, `?<-d(161)`).
   - **Repro:** `free(b)` while `a->next` still is `b`, or `malloc` handing out freed memory before its next field is set: the console logs `This list has no node with a NULL next, so it has no end`, and no node, edge or label of any list changes until the pointer is set again.
   - **Root cause:** `linkedListLayout.ts` `buildRootedTree` throws for a group with no NULL next, and `parseState` then returns nothing for the whole step. Same message as B37, but this needs no circle and is common in delete and queue code.
-  - **Fix:** #283 ends a list at a node whose next is no drawn node, whether it points at a freed node or is what malloc left there. Generated programs now free nodes that others still point at, and use malloc after a free. While a live node points at a freed one they allocate nothing, as the new node may take its address, and they set every field of a malloc after a free at once, as nobody can foretell its leftovers (and use calloc instead while two nodes point at one, as a leftover may be a third, B40): the drawing is not compared until they are set, though it must still raise no error.
+  - **Fix:** #283 ends a list at a node whose next is no drawn node, whether it points at a freed node or is what malloc left there. Generated programs now free nodes that others still point at, and use malloc after a free. While a live node points at a freed one they allocate nothing, as the new node may take its address, and they set every field of a malloc after a free at once, as nobody can foretell its leftovers: the drawing is not compared until they are set, though it must still raise no error.
 
-- **B40. Nodes are drawn on top of each other when several point at the same one.**
+- **B40. Nodes are drawn on top of each other when several point at the same one.** (Fixed in #286.)
   - **Found by:** `2c.4` probes on `/debugger`; with only the `overlaps` check removed, `nodesApart` fails in one of two 60s `debugger-drawing` runs (`9 and 284 are 75 apart`, with `436` and `9` both pointing at `731` and `284` alone below).
   - **Repro:** two lists sharing a tail with another list of two or more nodes below: circles overlap by 25. Three nodes sharing a next: the third lies exactly on the next list. From five on they also overlap each other (90 apart, and closer with more).
   - **Root cause:** each group of nodes gets a band 300 below the last, but nodes sharing a next are spread up to 450 below their band's top (`layOutLinkedLists` and `assignPositionsRecursion` in `linkedListLayout.ts`).
-  - **Temporary gate:** `bombadil/debugger/drawingGraph.ts` (`overlaps`) looks only at drawings where no node has two edges coming in, and `drawingProgram.ts` (`canLink`) never puts more than two nodes on one, nor two on more than one node. Remove both when fixing B40.
+  - **Fix:** #286 gives every node nothing points at a row of its own, 300 below the last (room for three names under a node), and puts any other node level with the middle of the nodes pointing at it. Drawings where no two nodes share a next are as they were. Generated programs now put any number of nodes on one, and `nodesApart` looks at every drawing.
 
-- **B41. A value of four or more digits is cut off.**
+- **B41. A value of four or more digits is cut off.** (Fixed in #288.)
   - **Found by:** `2c.4` probes on `/debugger`; with the gate removed (values up to 999999), `valuesFit` fails at once in a live `debugger-drawing` run (`929968` and `430759` wider than their circles).
   - **Repro:** draw a node holding 999999: it shows as 9999 in the light theme. The text is white and wider than the black circle, so its ends vanish.
   - **Root cause:** `drawableNode.tsx` draws text of 38px in a circle of r 50 whatever its length (`1000` is 102 wide, the circle 100).
-  - **Temporary gate:** `bombadil/debugger/drawingProgram.ts` (`valueOf`): generated values are -99 to 999, and `drawingPrograms.ts` (`leftoversIn`): longer numbers that malloc left in a node may be cut off. Allow longer values and drop `leftoversIn` when fixing B41.
+  - **Fix:** #288 writes a longer value in smaller text, so that it fits its circle. An int is always written in full, a decimal of more than 8 characters is rounded, and other long text ends in `…`. Hovering a node whose text is smaller than usual shows its full value. Generated programs now use ints of any length, and `valuesFit` also checks what malloc left in a node.
 
 - **B42. Parts of the drawing that left can stay in the page for good, fully see-through.**
   - **Found by:** `2c.4`, one 60s `debugger-drawing` run (`bst.c`: a hurry of quick steps near the end, then the slider dragged to step 0).
@@ -300,12 +300,13 @@ and remove any temporary action-generator workaround recorded below.
 - **B49. The view's size is measured only once, when the page loads.** (Minor.)
   - **Found by:** `2c.5` probes on `/debugger`: going from 1280x800 to 1900x1300 keeps a viewBox of 1000x1000, but a reload then gives 1598x1200.
   - **Repro:** load `/debugger`, make the window bigger or smaller, and show a step: the drawing stays scaled for the old pane until a reload.
+  - **Also at page load:** in one 60s phone-sized `debugger-view` run while checking #288, the pane went from 638 to 618 high while the page loaded, and the view kept the first size (`viewMatches`: expected the view `-500 -618 1000 1236`, seen `-500 -638 1000 1276`). It is rare: none of 27 more page loads did it.
   - **Root cause:** the `useEffect` in `svgComponent.tsx` that reads the svg's size has no dependencies and no resize listener.
   - **Temporary gate:** the view spec keeps one viewport (no `SetViewport`), and `viewWatch.ts`'s `centredBox` uses the pane read in each state. Resize the window in the view spec when fixing B49.
 
 - **B50. The locked view cuts off long lists.** (Minor.)
   - **Found by:** `2c.5` probes on `/debugger`.
-  - **Repro:** draw a list of 9 nodes at 1280x800 (pane 489x350, about 1400 units across): the locked view shows only 7 of them, and the first and last are out of sight with nothing to say so. With 8, about half of each outer node is cut off. Unlocking and zooming out shows them all.
+  - **Repro:** draw a list of 9 nodes at 1280x800 (pane 489x350, about 1400 units across): the locked view shows only 7 of them, and the first and last are out of sight with nothing to say so. With 8, about half of each outer node is cut off. Unlocking and zooming out shows them all. Tall drawings are cut off too: that pane is 1000 units high, so from about four rows of nodes on, such as three nodes sharing a next above another list. Since #286 spread such nodes out (B40), this takes fewer of them.
   - **Root cause:** locking always goes to 100% (a viewBox of `2*max(pane,500)`), whatever the drawing's size.
   - **Temporary gate:** none: nothing checks that the whole drawing is seen. Add a check when fixing B50.
 
@@ -404,3 +405,15 @@ and remove any temporary action-generator workaround recorded below.
   - **Repro:** on `/crumbs`, let a tab learn of the finished game from `localStorage` alone (its `storage` event, with no `BroadcastChannel` message). The big score, and the phone's strip, say 0; after a reload they show the last try's score. Two ordinary tabs did not show it in Chromium: the second followed each run over the channel and kept its score.
   - **Root cause:** `applySynced` (`client/src/crumbs/useSavedTries.ts`) only draws the last try's values, which drops any run, and the big score is the count of the run on the stages. Coming back to a finished game restores that run (`restored`, `client/src/crumbs/Play.tsx`).
   - **Temporary gate:** once another tab ended the game from storage, `persistWatch.ts` lets the comparisons be 0 or the last try's score (`live`), and nothing else. Drop the 0 when fixing B66.
+
+- **B67. Four or more variable names on one node run into the node below.** (Minor.)
+  - **Found by:** Astra's review of #286, from the generated program of seed 30.
+  - **Repro:** point four variables at a node with another node right below it in the same column, in the same list or a separate one: the fourth name is hidden behind that node's circle.
+  - **Root cause:** rows are 300 apart (`ROW_GAP` in `linkedListLayout.ts`), which is room for three names; each more needs 40 (`drawablePointer.tsx`).
+  - **Temporary gate:** none: nothing checks that names are clear of nodes. Add a check when fixing B67.
+
+- **B68. An answer is typed on the line below its prompt until Enter.** (Fixed in #295.)
+  - **Found by:** screenshots of the B13 fix (#293).
+  - **Repro:** compile `list_length_recursive.c`, step until it waits for the list size, then type. The cursor and the digits are on the line below `Enter list size: ` and jump up to it on Enter.
+  - **Root cause:** `Console.tsx` drew the input in a block of its own below the output, whether or not the last line had ended.
+  - **Fix:** the input is laid out inline after an unfinished last line. Covered by `e2e/tests/input.spec.ts`; no Bombadil rule checks where the cursor is.

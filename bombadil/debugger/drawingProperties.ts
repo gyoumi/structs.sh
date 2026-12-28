@@ -8,9 +8,7 @@
 // the step shown and the field): a new one restarts it. drawingActions.ts
 // waits while one is open, so no move of the spec's cancels it
 // (drawingExtractor.ts counts how often each was met or cancelled, for the
-// trace). Gates for client bugs: B41 in the generated programs' values
-// (drawingProgram.ts) and in what malloc left in their nodes (leftoversIn),
-// B40 in drawingGraph.ts's overlaps, B42 in configPage.ts's seenGroups.
+// trace). Gate for a client bug: B42 in configPage.ts's seenGroups.
 import { always, eventually } from '@antithesishq/bombadil';
 import { drawingCell } from './drawingExtractor.ts';
 
@@ -39,12 +37,12 @@ export const drawingHoldsTogether = always(() => {
   return eventually(() => model().subject !== subject || model().unsettled === null).within(4, 'seconds');
 });
 
-/** No two nodes are drawn less than a circle apart within 4s, unless the subject changes (B40 gated). */
+/** No two nodes are drawn less than a circle apart within 4s, unless the subject changes. */
 export const nodesApart = always(() => {
   const { overlaps, subject } = model();
   if (overlaps.length === 0) return true;
   return eventually(() => model().subject !== subject || model().overlaps.length === 0).within(4, 'seconds');
 });
 
-/** Every value fits its circle, as soon as its node is at full size (B41 gated). */
+/** Every value fits its circle, as soon as its node is at full size. */
 export const valuesFit = always(() => model().cutValues.length === 0);

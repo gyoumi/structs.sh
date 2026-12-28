@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { Drawing, nodeValues, type DrawnStep, type PointerLabel } from './drawing';
+import { Drawing, nodeValues, type DrawnCircles, type DrawnStep, type PointerLabel } from './drawing';
 
 export type { DrawnStep, PointerLabel } from './drawing';
 
@@ -68,6 +68,10 @@ export class DebuggerPage {
 
   get stepBackButton(): Locator {
     return this.page.getByRole('button').filter({ has: this.page.getByTestId('UndoIcon') });
+  }
+
+  private get timelineSlider(): Locator {
+    return this.page.locator('.MuiSlider-root input[type="range"]');
   }
 
   get console(): Locator {
@@ -307,7 +311,36 @@ export class DebuggerPage {
     return this.visitedLines;
   }
 
+  /**
+   * Steps forward until a step doesn't move along the timeline while the session
+   * goes on: the program waits for a line to be typed. Fails if the session
+   * ends or after `maxClicks`.
+   */
+  async stepUntilWaitingForInput(maxClicks = 60): Promise<void> {
+    for (let i = 0; i < maxClicks; i++) {
+      const before = await this.timelinePosition();
+      if (!(await this.stepForward())) {
+        throw new Error(
+          `the session ended before the program waited for input; ` +
+            `lines visited: [${this.visitedLines.join(', ')}]; the console shows: ${await this.consoleForError()}`,
+        );
+      }
+      if ((await this.timelinePosition()) === before) return;
+    }
+    throw new Error(
+      `the program did not wait for input within ${maxClicks} steps; ` +
+        `lines visited: [${this.visitedLines.join(', ')}]; the console shows: ${await this.consoleForError()}`,
+    );
+  }
+
   // ----------------------------------------------------------------- reading
+
+  /** The lines the console shows, with their spaces, without the line being typed. */
+  async consoleLines(): Promise<string[]> {
+    return this.console.evaluate((el) =>
+      Array.from(el.firstElementChild?.children ?? [], (line) => line.textContent ?? ''),
+    );
+  }
 
   /** The line the editor currently highlights, or null if none. */
   async currentLine(): Promise<number | null> {
@@ -363,6 +396,11 @@ export class DebuggerPage {
     return this.drawing.settledPointerLabels(stableMs, timeoutMs);
   }
 
+  /** The nodes drawn once the drawing has stopped moving, which lie on each other and which are cut off (see Drawing). */
+  async settledCircles(stableMs = 500, timeoutMs = 10_000): Promise<DrawnCircles> {
+    return this.drawing.settledCircles(stableMs, timeoutMs);
+  }
+
   /**
    * Errors the page logged with console.error, and exceptions it didn't
    * catch, since it was opened, each with the step it came after, as
@@ -416,6 +454,12 @@ export class DebuggerPage {
   private async consoleForError(): Promise<string> {
     const text = await this.console.innerText({ timeout: 2_000 }).catch(() => null);
     return text === null ? '(the console could not be read)' : JSON.stringify(text.trim());
+  }
+
+  /** The step shown and the last step on the timeline, such as "3 of 5". */
+  private async timelinePosition(): Promise<string> {
+    const slider = this.timelineSlider;
+    return `${await slider.getAttribute('aria-valuenow')} of ${await slider.getAttribute('max')}`;
   }
 
   private recordLine(line: number | null) {

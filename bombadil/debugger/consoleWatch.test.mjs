@@ -43,9 +43,8 @@ const SUBMITTED = { type: 'submitted' };
 const INPUT_ENDED = { type: 'inputEnded' };
 const INTERRUPTED = { type: 'interrupted' };
 const GONE = { type: 'sessionGone' };
-const FILE_OPENED = { type: 'fileOpened' };
 const finished = (requestId) => ({ type: 'finished', requestId });
-const ALL_BUT_STARTED = [typed('5'), ERASED, SUBMITTED, INPUT_ENDED, INTERRUPTED, GONE, FILE_OPENED, finished(1)];
+const ALL_BUT_STARTED = [typed('5'), ERASED, SUBMITTED, INPUT_ENDED, INTERRUPTED, GONE, finished(1)];
 
 describe('PROMPT and NO_CONSOLE_SESSION', () => {
   it('are the measured prompt (with its trailing space) and the noSession state', () => {
@@ -65,7 +64,7 @@ describe('transition from noSession', () => {
 });
 
 describe('transition on sessionStarted and sessionGone', () => {
-  const busy = { requestId: 3, draft: '12', lines: ['5', ''], eof: true, echoed: ['5'] };
+  const busy = { requestId: 3, draft: '12', lines: ['5', ''], eof: true, echoed: ['5', ''] };
   it('a newer requestId starts a fresh open watch from open or closed', () => {
     expectNext(open(busy), started(4), open({ requestId: 4 }), 'a new session: the old draft, input and echoes are dropped');
     expectNext(closed('finished', busy), started(9), open({ requestId: 9 }), 'a new session after the end');
@@ -107,14 +106,14 @@ describe('transition on submitted (Enter)', () => {
     expectNext(open({ draft: '3 4', lines: ['1'], echoed: ['1'] }), SUBMITTED, open({ lines: ['1', '3 4'], echoed: ['1', '3 4'] }), 'a second line');
     expectNext(open({ draft: 'x' }), SUBMITTED, open({ lines: ['x'], echoed: ['x'] }), 'junk reaches the program too');
   });
-  it('in open, an empty draft reaches the program but is not echoed (blank lines are not shown)', () => {
-    expectNext(open(), SUBMITTED, open({ lines: [''] }), 'Enter on an empty draft');
-    expectNext(open({ lines: ['2'], echoed: ['2'] }), SUBMITTED, open({ lines: ['2', ''], echoed: ['2'] }), 'a blank line after a number');
+  it('in open, an empty draft reaches the program and is echoed as a blank line, which ends an unfinished line (B13)', () => {
+    expectNext(open(), SUBMITTED, open({ lines: [''], echoed: [''] }), 'Enter on an empty draft');
+    expectNext(open({ lines: ['2'], echoed: ['2'] }), SUBMITTED, open({ lines: ['2', ''], echoed: ['2', ''] }), 'a blank line after a number');
   });
   it('in open after end of input: echoed only, never reaching the program', () => {
     expectNext(open({ draft: '5', eof: true }), SUBMITTED, open({ eof: true, echoed: ['5'] }), 'lines after Ctrl+D are shown but not sent');
     expectNext(open({ draft: '6', lines: ['1'], eof: true, echoed: ['1'] }), SUBMITTED, open({ lines: ['1'], eof: true, echoed: ['1', '6'] }), 'the input stays as it was at Ctrl+D');
-    expectSame(open({ eof: true, lines: ['1'], echoed: ['1'] }), SUBMITTED, 'an empty draft after Ctrl+D changes nothing');
+    expectNext(open({ eof: true, lines: ['1'], echoed: ['1'] }), SUBMITTED, open({ eof: true, lines: ['1'], echoed: ['1', ''] }), 'an empty draft after Ctrl+D is echoed too, not sent');
   });
   it('in closed: the prompt plus the draft is echoed, never reaching the program', () => {
     expectNext(closed('finished', { draft: '9', lines: ['7'], echoed: ['7'] }), SUBMITTED, closed('finished', { lines: ['7'], echoed: ['7', `${PROMPT}9`] }), 'measured: 9 + Enter after the end shows "structs.sh/root % 9"');
@@ -152,17 +151,6 @@ describe('transition on interrupted (Ctrl+C) and finished', () => {
       expectSame(closed(how, after), finished(2), `finished after the session ${how}`);
       expectSame(closed(how, { ...after, draft: '9' }), INTERRUPTED, `Ctrl+C with a draft at the prompt after ${how}`);
     }
-  });
-});
-
-describe('transition on fileOpened', () => {
-  it('clears the draft (B3: another file selected resets the input)', () => {
-    expectNext(open({ draft: '12', lines: ['3'], echoed: ['3'] }), FILE_OPENED, open({ lines: ['3'], echoed: ['3'] }), 'a half-typed line is lost');
-    expectNext(closed('finished', { draft: '9' }), FILE_OPENED, closed('finished'), 'at the prompt too');
-  });
-  it('changes nothing with an empty draft', () => {
-    expectSame(open({ lines: ['3'] }), FILE_OPENED, 'nothing to clear');
-    expectSame(closed('stopped'), FILE_OPENED, 'nothing to clear at the prompt');
   });
 });
 

@@ -358,10 +358,13 @@ both before fuzzing deeper debugger workflows.
       ends a running session.
     - Pure models: `stdinRun.ts` (how `sum_input.c` and
       `list_length_recursive.c` run on the input so far: they wait for more,
-      or end with these lines and exit code), `consoleWatch.ts` (the draft,
+      or end with an exit code, with the output up to there in the pieces it
+      arrives in, prompts included), `consoleWatch.ts` (the draft,
       the input that reached the program, the echoed lines, and the session
       closed by its end or Ctrl+C) and `consoleChecks.ts` (the console lines
-      must interleave the echoed lines and the program's own, in order). The
+      must be what the echoed lines and the program's own output, each in
+      order, show: a typed line goes on after a prompt, a waiting program has
+      shown its prompt, and text already shown stays first). The
       timeline model gains `waiting` (Step forward or a buffer found the
       program waiting for input; `mayWait` comes from the console), `stopped`
       (Ctrl+C) and the actions `input`, `interrupt`, `inputAndForward` and
@@ -586,10 +589,8 @@ both before fuzzing deeper debugger workflows.
       soon as its node is at full size (`valuesFit`). The three about the
       drawing's shape hold unless the session, the step shown or the field
       changes. The compile and engine defaults still apply.
-    - Gates: B41 in the generated programs (values -99 to 999) and in what
-      malloc left in their nodes (`leftoversIn`), B40 in `drawingGraph.ts`
-      (`overlaps`) and the generator (at most two nodes on one), B42 in
-      `configPage.ts` (`seenGroups`: fully see-through parts are not read).
+    - Gates: B42 in `configPage.ts` (`seenGroups`: fully see-through parts are
+      not read).
     - Run it as a ninth entry in the `bombadil-debugger` matrix.
   - **2c.5. The drawing's view: lock, zoom, panning and dragging. (Done in #206.)**
     - A new spec (`bombadil/specs/debugger-view.ts`) runs the drawing spec's
