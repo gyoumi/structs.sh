@@ -122,7 +122,8 @@ export class HashTableChainingPage {
           return { x: round(q.x), y: round(q.y) };
         });
       };
-      const groups = Array.from(svg.querySelectorAll('[data-hash-slot]'));
+      // A switch fades the old table out and leaves it on the canvas.
+      const groups = Array.from(svg.querySelectorAll('[data-hash-slot]')).filter(shown);
       const buckets = groups
         .map((group) => {
           const rect = group.querySelector('[data-hash-box]');
@@ -378,7 +379,7 @@ export interface ScreenGeometry {
   buckets: { bucket: number; box: ScreenRect }[];
 }
 
-const within = (inner: ScreenRect, outer: ScreenRect) =>
+export const within = (inner: ScreenRect, outer: ScreenRect) =>
   inner.left >= outer.left - 1 && inner.right <= outer.right + 1 && inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1;
 
 /** Reads the stage (role="application") and the chained table's on-screen boxes. */
@@ -416,7 +417,6 @@ export const readScreenGeometry = (page: Page): Promise<ScreenGeometry> =>
       })
       .sort((a, b) => a.bucket - b.bucket || a.box.left - b.box.left);
     const curr = svg?.querySelector('#current') ?? null;
-    const bucket0 = svg?.querySelector('[data-hash-slot="0"] [data-hash-box]') ?? null;
     const buckets = Array.from(svg?.querySelectorAll('[data-hash-slot]') ?? [])
       .filter(shown)
       .flatMap((slot) => {
@@ -424,7 +424,7 @@ export const readScreenGeometry = (page: Page): Promise<ScreenGeometry> =>
         return boxEl ? [{ bucket: Number(slot.getAttribute('data-hash-slot')), box: rect(boxEl) }] : [];
       })
       .sort((a, b) => a.bucket - b.bucket);
-    return { visible, nodes, curr: curr && shown(curr) ? rect(curr) : null, bucket0: bucket0 ? rect(bucket0) : null, buckets };
+    return { visible, nodes, curr: curr && shown(curr) ? rect(curr) : null, bucket0: buckets.find(({ bucket }) => bucket === 0)?.box ?? null, buckets };
   });
 
 /** Waits for the stage's camera and the drawing to stop moving on screen, then returns where things are. */

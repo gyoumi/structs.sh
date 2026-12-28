@@ -1,4 +1,5 @@
 import { HASH_CHAIN_MOTION_CASES } from './hash-chain-motion-cases';
+import { HASH_SWITCH_MOTION_CASES } from './hash-switch-motion-cases';
 import { chainLink, describeFilledChains, type FilledChains } from './hash-table-chains';
 import { type FilledBuckets, hashTableLink, type ProbingStrategy, table as describeTable } from './hash-table-checks';
 import { HASH_TABLE_MOTION_CASES } from './hash-table-motion-cases';
@@ -11,7 +12,8 @@ import { caseSegment } from './visualiser-recording';
 /**
  * The runs of the binary search tree, AVL tree, linked list, sorting, heap and hash table pages that
  * visualiser-motion.spec.ts reads part of the way through their steps: every one of visualiser-cases.ts' runs of theirs,
- * heap-motion-cases.ts' runs of the heap page, hash-table-motion-cases.ts' and hash-chain-motion-cases.ts' of the hash table page, longer sessions of
+ * heap-motion-cases.ts' runs of the heap page, hash-table-motion-cases.ts', hash-chain-motion-cases.ts' and
+ * hash-switch-motion-cases.ts' of the hash table page, longer sessions of
  * several operations on one page, in both themes, since an operation starts from whatever the last one left behind, and
  * runs on a phone, where the stage has to zoom to fit what is drawn.
  */
@@ -168,6 +170,7 @@ export const MOTION_CASES: MotionCase[] = [
   ...HEAP_MOTION_CASES,
   ...HASH_TABLE_MOTION_CASES,
   ...HASH_CHAIN_MOTION_CASES,
+  ...HASH_SWITCH_MOTION_CASES,
 ];
 
 /** The share link a case opens with, after /visualiser/<topic>/. */

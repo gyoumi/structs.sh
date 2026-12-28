@@ -95,6 +95,11 @@ export class DetailedVisualiserPage extends VisualiserPage {
 
   // ---------------------------------------------------------------- scrolling
 
+  /** How much of the Operations panel's height is on screen, from 0 to 1. */
+  async operationsInView(): Promise<number> {
+    return this.fractionInView(this.operationsRegion);
+  }
+
   /** Chooses an operation, fills in its boxes, and scrolls its Run button to the middle of the screen without pressing it. */
   async prepareRun(command: string, ...args: (number | string)[]): Promise<void> {
     await this.page.getByRole('radio', { name: this.label(command), exact: true }).click();
