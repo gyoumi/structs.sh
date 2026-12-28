@@ -31,14 +31,15 @@ export const sessionCacheKey = (id: string, instrumenter: string): string | fals
 export const sessionPlugin = (): Plugin => ({
   name: 'structs-session',
   configureVitest({ defineCacheKeyGenerator }) {
-    // The process keeps the instrumenter it loads. In watch mode, C compiled after a newer one is
-    // built can come from either, so it isn't cached.
-    let first: string | null = null;
+    // The process keeps the instrumenter it loads. Once another is seen in watch mode, or none,
+    // compiled C can come from either, so it isn't cached again.
+    let first: string | false | null = null;
     defineCacheKeyGenerator(({ id }) => {
       const key = sessionCacheKey(id, INSTRUMENTER);
-      if (typeof key !== 'string') return key;
+      if (key === null) return null;
       first ??= key;
-      return key === first ? key : false;
+      if (key !== first) first = false;
+      return first;
     });
   },
   async load(id) {

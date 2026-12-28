@@ -25,9 +25,9 @@ const write = (name: string, text: string) => {
   return path;
 };
 
-describe('sessionCacheKey', () => {
-  const ID = '/src/list.c?session';
+const ID = '/src/list.c?session';
 
+describe('sessionCacheKey', () => {
   it("changes with the instrumenter's bytes", () => {
     const old = sessionCacheKey(ID, write('instrumenter.wasm', 'old'));
     const rebuilt = sessionCacheKey(ID, write('instrumenter.wasm', 'new'));
@@ -104,8 +104,8 @@ describe("sessionPlugin in Vitest's cache", () => {
     copyFileSync(here('./sessionPlugin.ts'), join(folder, 'sessionPlugin.ts'));
   });
 
-  // In watch mode the process goes on compiling with the instrumenter it loaded first.
-  it("doesn't cache C under an instrumenter built since the process started", async () => {
+  /** What a copy of the plugin, with its own instrumenter, gives Vitest for its keys. */
+  const registeredKey = async () => {
     type Hook = { configureVitest: (context: object) => void };
     type Copy = { sessionPlugin: typeof sessionPlugin };
     const copy: Copy = await import(/* @vite-ignore */ join(folder, 'sessionPlugin.ts'));
@@ -115,16 +115,35 @@ describe("sessionPlugin in Vitest's cache", () => {
         keyOf = generator;
       },
     });
+    return keyOf;
+  };
+
+  // In watch mode the process goes on compiling with the instrumenter it loaded first.
+  it("doesn't cache C under an instrumenter built since the process started", async () => {
+    const keyOf = await registeredKey();
     const keyWith = (instrumenter: string) => {
       write('generated/instrumenter.wasm', instrumenter);
-      return keyOf({ id: '/src/list.c?session' });
+      return keyOf({ id: ID });
     };
     const first = keyWith('old');
     expect(first, 'instrumenter "old", the first one seen: a key').toEqual(
       expect.stringMatching(/^[0-9a-f]+$/)
     );
     expect(keyWith('new'), 'then rebuilt as "new": false, so not cached').toBe(false);
-    expect(keyWith('old'), 'then back to "old": its key again').toBe(first);
+    expect(
+      keyWith('old'),
+      'then back to "old": still false, as the process may have loaded "new"'
+    ).toBe(false);
+  });
+
+  it("doesn't cache C once an instrumenter was missing", async () => {
+    const keyOf = await registeredKey();
+    expect(keyOf({ id: ID }), 'no instrumenter: false').toBe(false);
+    write('generated/instrumenter.wasm', 'old');
+    expect(
+      keyOf({ id: ID }),
+      'then built as "old": still false, as Vitest may not ask before every compile'
+    ).toBe(false);
   });
 
   it('compiles C again only after the instrumenter changes', async () => {
