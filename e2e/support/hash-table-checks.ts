@@ -9,9 +9,20 @@ import { describeSlots, keysOf, type DrawnSlot, type HashTableState, type Sortin
 const show = (value: unknown) => JSON.stringify(value);
 
 export const FINISHED = 'Finished. Replay it, step back through it, or run another.';
+
+/** A table's filled buckets: the key in each by its position, or DEL. */
+export type FilledBuckets = Readonly<Record<number, number | 'DEL'>>;
+
 /** The table written as describeSlots writes it: `table({ 1: 12, 2: 'DEL' })` is "0:_ 1:12 2:DEL 3:_ ... 10:_". */
-export const table = (filled: Record<number, number | 'DEL'>): string =>
+export const table = (filled: FilledBuckets): string =>
   Array.from({ length: 11 }, (_, i) => `${i}:${filled[i] ?? '_'}`).join(' ');
+
+/** A share-link segment that opens the table as it stands: `s` and two characters a bucket, `--` empty and `xx` DEL. */
+export const hashTableLink = (filled: FilledBuckets): string => {
+  if (Object.keys(filled).length === 0) return 'empty';
+  const bucket = (held: number | 'DEL' | undefined) => (held === undefined ? '--' : held === 'DEL' ? 'xx' : String(held).padStart(2, '0'));
+  return `s${Array.from({ length: 11 }, (_, i) => bucket(filled[i])).join('')}`;
+};
 
 /** The buckets the pointer sat under across `steps`, in the order the probe visited them. */
 export const probeOrder = (steps: HashTableState[]): number[] =>
