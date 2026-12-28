@@ -1,10 +1,12 @@
 import { graphShare } from '@/visualiser-src/graph-visualiser/util/shareEncoding';
-import type { HashSlot } from '@/visualiser-src/hash-table-visualiser/c/hashTableStep';
+import {
+  isHashSlotList,
+  isProbingTableState,
+} from '@/visualiser-src/hash-table-visualiser/util/probingState';
 import {
   decodeHashTableShare,
   encodeHashTableSlots,
-  HASH_TABLE_CAPACITY,
-  isValidLinearProbingSlots,
+  isValidProbingSlots,
 } from '@/visualiser-src/hash-table-visualiser/util/shareEncoding';
 import { readHeapState } from '@/visualiser-src/heap-visualiser/util/heapState';
 import {
@@ -60,27 +62,26 @@ interface TopicShareCodec {
   decode(segment: string | undefined): SharedInitial | undefined;
 }
 
-const SLOT_KINDS = ['empty', 'tombstone', 'occupied'];
-
-const isHashSlots = (state: unknown): state is HashSlot[] =>
-  Array.isArray(state) &&
-  state.length === HASH_TABLE_CAPACITY &&
-  state.every(
-    (slot: unknown) =>
-      typeof slot === 'object' &&
-      slot !== null &&
-      SLOT_KINDS.includes((slot as { kind?: unknown }).kind as string)
-  );
-
 const hashTableShare: TopicShareCodec = {
-  encode: (state) => (isHashSlots(state) ? encodeHashTableSlots(state) : undefined),
+  encode: (state) => {
+    if (isProbingTableState(state)) return encodeHashTableSlots(state.slots, state.strategy);
+    return isHashSlotList(state) ? encodeHashTableSlots(state) : undefined;
+  },
   decode: (segment) => {
     const share = decodeHashTableShare(segment);
     if (!share) return undefined;
-    if (share.kind === 'slots') {
-      return isValidLinearProbingSlots(share.slots) ? { state: share.slots } : undefined;
+    switch (share.kind) {
+      case 'slots':
+        return isValidProbingSlots(share.slots, 'linear') ? { state: share.slots } : undefined;
+      case 'probing':
+        return isValidProbingSlots(share.slots, share.strategy)
+          ? { state: { strategy: share.strategy, slots: share.slots } }
+          : undefined;
+      case 'keys':
+        return share.keys;
+      default:
+        return share satisfies never;
     }
-    return share.keys;
   },
 };
 

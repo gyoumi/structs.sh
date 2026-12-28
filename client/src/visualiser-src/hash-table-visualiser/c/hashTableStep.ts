@@ -1,3 +1,6 @@
+/** How a key that finds its bucket full goes on to the next one. */
+export type ProbingStrategy = 'linear' | 'quadratic' | 'double';
+
 /** One bucket of the hash table. */
 export type HashSlot =
   | { kind: 'empty' }
@@ -7,6 +10,7 @@ export type HashSlot =
 /** What one step of an operation does. */
 export type HashStep =
   | { kind: 'computeHash'; key: number; capacity: number; index: number }
+  | { kind: 'computeSecondHash'; key: number; step: number }
   | {
       kind: 'probe';
       index: number;

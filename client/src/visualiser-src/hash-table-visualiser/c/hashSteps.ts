@@ -1,12 +1,12 @@
 import { type CodeStop, codeStops, intVar } from '../../../Services/compiler/codeStops';
 import type { OperationRun } from '../../../Services/debugger/wasm/session';
 import type { VisualOperation } from '../../../Services/debugger/wasm/visualSection';
-import type { HashSlot, HashStep, HashTableStep } from './hashTableStep';
+import type { HashSlot, HashStep, HashTableStep, ProbingStrategy } from './hashTableStep';
 
 /** `set` only builds the table an operation starts from. */
 export type HashOperation = 'set' | 'insert' | 'search' | 'delete';
 
-/** `State` in linear_probing.c, whose values the session reads as numbers. */
+/** `State` in the hash table's C, whose values the session reads as numbers. */
 const EMPTY = 0;
 const OCCUPIED = 1;
 const DELETED = 2;
@@ -53,6 +53,14 @@ const computeHash = (
         capacity: slots.length,
         index: intVar(next, 'start'),
       };
+
+/** The line that double_hashing.c has and the others don't, `int step = 7 - (key % 7);`. */
+const SECOND_HASH_LINE = 3;
+
+const computeSecondHash = (stop: CodeStop, next: CodeStop | undefined): HashStep | null =>
+  next === undefined
+    ? null
+    : { kind: 'computeSecondHash', key: intVar(stop, 'key'), step: intVar(next, 'step') };
 
 /** The probe of bucket `idx`, if the bucket is what this line looks for. */
 const probeOf = (
@@ -129,6 +137,7 @@ const scanStep = (
   }
 };
 
+/** `stop.line` is as in linear_probing.c. */
 const stepOf = (
   operation: HashOperation,
   stop: CodeStop,
@@ -149,18 +158,30 @@ const stepOf = (
   }
 };
 
+/** `stepOf`, for C that has the second hash's line above the lines it shares with linear_probing.c. */
+const doubleHashingStepOf: typeof stepOf = (operation, stop, slots, next) => {
+  if (stop.line === SECOND_HASH_LINE) return computeSecondHash(stop, next);
+  const line = stop.line > SECOND_HASH_LINE ? stop.line - 1 : stop.line;
+  return stepOf(operation, { ...stop, line }, slots, next);
+};
+
 /**
- * Turns a run of linear_probing.c into the steps the hash table page shows, as
- * section 27 of docs/structs-compiler.md lists them.
+ * Turns a run of `strategy`'s C into the steps the hash table page shows, as
+ * sections 27 and 28 of docs/structs-compiler.md list them.
  */
-export const hashSteps = (run: OperationRun, operation: VisualOperation): HashTableStep[] => {
+export const hashSteps = (
+  run: OperationRun,
+  operation: VisualOperation,
+  strategy: ProbingStrategy = 'linear'
+): HashTableStep[] => {
   if (!('returned' in run.end)) return [];
   const stops = codeStops(run, operation);
   const after = slotsOf(run.array, run.arrayStates);
+  const stepAt = strategy === 'double' ? doubleHashingStepOf : stepOf;
   return stops.flatMap((stop, index): HashTableStep[] => {
     const { values, states } = stop.step.array ?? {};
     const slots = slotsOf(values, states);
-    const step = stepOf(operation.function as HashOperation, stop, slots, stops.at(index + 1));
+    const step = stepAt(operation.function as HashOperation, stop, slots, stops.at(index + 1));
     if (step === null) return [];
     // An operation changes one bucket, in the lines that `place` and `markTombstone` stand for.
     const changes = step.kind === 'place' || step.kind === 'markTombstone';
