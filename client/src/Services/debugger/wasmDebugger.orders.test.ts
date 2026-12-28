@@ -1,0 +1,103 @@
+import fc from 'fast-check';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runSession, type SessionEvent } from './__tests__/sessionDriver';
+import type { Program } from './__tests__/sessionPrograms';
+
+// Runs a WasmDebugger, with its real standby runner, through random orders of what the user, the
+// compiler and the workers do. sessionHistory.ts has what must hold whatever the order.
+// SESSION_ORDERS=200000 tries that many new orders, instead of the same ones each time.
+
+const SAME_ORDERS = { numRuns: 3_000, seed: 306 };
+const newOrders = Number(process.env.SESSION_ORDERS);
+const ORDERS = newOrders > 0 ? { numRuns: newOrders } : SAME_ORDERS;
+
+const program: fc.Arbitrary<Program> = fc.record({
+  compiles: fc.oneof({ weight: 5, arbitrary: fc.constant(true) }, fc.constant(false)),
+  statements: fc.array(
+    fc.record({
+      prints: fc.constantFrom('', 'a', 'b\n'),
+      reads: fc.constantFrom('nothing', 'a line', 'a line in a call'),
+    }),
+    { minLength: 1, maxLength: 4 }
+  ),
+  end: fc.constantFrom({ exitCode: 0 }, { crashed: 'unreachable' }, { stepLimit: 100_000 }),
+});
+
+const which = fc.nat({ max: 3 });
+
+const oneOfWhich = <T extends SessionEvent['do']>(name: T) =>
+  fc.record({ do: fc.constant(name), which });
+
+const anyEvent: fc.Arbitrary<SessionEvent> = fc.oneof(
+  { weight: 3, arbitrary: fc.record({ do: fc.constant('compile' as const), program }) },
+  { weight: 6, arbitrary: fc.constant({ do: 'step' as const }) },
+  { weight: 3, arbitrary: fc.constant({ do: 'type a line' as const }) },
+  { weight: 1, arbitrary: fc.constant({ do: 'send end-of-file' as const }) },
+  { weight: 1, arbitrary: fc.constant({ do: 'interrupt' as const }) },
+  { weight: 4, arbitrary: oneOfWhich('compiler answers') },
+  { weight: 2, arbitrary: oneOfWhich('worker loads') },
+  { weight: 5, arbitrary: oneOfWhich('worker answers') },
+  { weight: 1, arbitrary: oneOfWhich('worker fails') },
+  { weight: 1, arbitrary: fc.constant({ do: 'time limit passes' as const }) }
+);
+
+const sessionEvent: fc.Arbitrary<SessionEvent> = fc
+  .tuple(anyEvent, fc.oneof({ weight: 4, arbitrary: fc.constant(false) }, fc.constant(true)))
+  .map(([event, atOnce]) => (atOnce ? { ...event, atOnce } : event));
+
+const CLOSE: SessionEvent = { do: 'close' };
+
+/** Most orders start in a session, which random events seldom reach by themselves. */
+const startOfOrder: fc.Arbitrary<SessionEvent[]> = fc.oneof(
+  {
+    weight: 4,
+    arbitrary: program.map((compiled): SessionEvent[] => [
+      { do: 'compile', program: { ...compiled, compiles: true } },
+      { do: 'compiler answers', which: 0 },
+    ]),
+  },
+  { weight: 1, arbitrary: fc.constant<SessionEvent[]>([]) }
+);
+
+const eventsOfLength = (maxLength: number) =>
+  fc
+    .tuple(startOfOrder, fc.array(sessionEvent, { maxLength, size: 'max' }))
+    .map(([start, rest]) => [...start, ...rest]);
+
+/** Nothing the user does follows a close, but what the compiler and workers were doing can. */
+const eventsAroundClose = fc
+  .tuple(
+    eventsOfLength(20),
+    fc.array(fc.oneof(oneOfWhich('compiler answers'), oneOfWhich('worker answers')), {
+      maxLength: 3,
+    })
+  )
+  .map(([before, after]) => [...before, CLOSE, ...after]);
+
+describe('WasmDebugger, whatever order things happen in', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('shows each step of the newest program once, ends each session once, and leaves nothing waiting', async () => {
+    await fc.assert(
+      fc.asyncProperty(eventsOfLength(40), async (events) => {
+        expect(await runSession(events), 'what went wrong in this order of events').toBeNull();
+      }),
+      ORDERS
+    );
+  });
+
+  it('sends nothing and leaves no worker running once closed', async () => {
+    await fc.assert(
+      fc.asyncProperty(eventsAroundClose, async (events) => {
+        expect(await runSession(events), 'what went wrong in this order of events').toBeNull();
+      }),
+      ORDERS
+    );
+  });
+});
