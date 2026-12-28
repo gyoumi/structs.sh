@@ -18,7 +18,10 @@ const CBMC_FLAGS = [
   '--signed-overflow-check', '--no-malloc-may-fail', '--sat-solver', 'cadical',
 ];
 
-/** Runs a command to its end: its exit code (null when stopped at the time limit) and output. */
+/**
+ * Runs a command: its exit code and output when it ended by itself, which includes crashing, or
+ * `code: 'stopped'` and why when it never started, ran out of time or was killed.
+ */
 const run = (command, args) =>
   new Promise((resolve) => {
     const child = spawn(command, args, { cwd: root, timeout: TIME_LIMIT_MS, killSignal: 'SIGKILL' });
@@ -26,8 +29,11 @@ const run = (command, args) =>
     const keep = (chunk) => { output += chunk; };
     child.stdout.on('data', keep);
     child.stderr.on('data', keep);
-    child.on('error', (error) => resolve({ code: null, output: String(error) }));
-    child.on('close', (code) => resolve({ code, output }));
+    child.on('error', (error) => resolve({ code: 'stopped', output: String(error) }));
+    child.on('close', (code, signal) => {
+      if (signal !== 'SIGKILL') resolve({ code: code ?? signal, output });
+      else resolve({ code: 'stopped', output: `killed, or still running after ${TIME_LIMIT_MS / 1000} s` });
+    });
   });
 
 const definesOf = (check, source) => [`-DSOURCE="${source}"`, ...check.defines.map((name) => `-D${name}`)];
@@ -43,7 +49,7 @@ const runCbmc = async (check, source) => {
     const failures = output.split('\n').filter((line) => line.endsWith(': FAILURE'));
     return { status: 'failed', detail: failures.join('\n') };
   }
-  return { status: 'broken', detail: code === null ? `stopped after ${TIME_LIMIT_MS / 1000} s` : output };
+  return { status: 'broken', detail: output };
 };
 
 const runExhaustive = async (check, source, program) => {
@@ -52,6 +58,7 @@ const runExhaustive = async (check, source, program) => {
   ]);
   if (built.code !== 0) return { status: 'broken', detail: built.output };
   const { code, output } = await run(program, []);
+  if (code === 'stopped') return { status: 'broken', detail: output };
   return { status: code === 0 ? 'passed' : 'failed', detail: output.trim() };
 };
 
@@ -96,6 +103,11 @@ const uncheckedSources = () => {
 };
 
 const main = async () => {
+  const unknown = PLANTED_BUGS.filter((bug) => !CHECKS.some(({ name }) => name === bug.check));
+  if (unknown.length) {
+    console.error(`Planted bugs name checks that don't exist: ${unknown.map(({ check }) => check).join(', ')}`);
+    return 1;
+  }
   const filters = process.argv.slice(2).filter((arg) => arg !== '--');
   const checks = CHECKS.filter(({ name }) => !filters.length || filters.some((text) => name.includes(text)));
   if (!checks.length) {

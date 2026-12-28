@@ -1,8 +1,9 @@
 // CBMC proof for the open addressing tables, by induction on the operations.
 //
-// INVARIANT(k): k is in at most one bucket, and search finds it exactly when it
-// is in one. It holds in a new table (START), and each operation keeps it for
-// every key, so it holds after any sequence of inserts and deletes.
+// The table is well formed, and for every key k, invariant(k): k is in at most
+// one bucket, and search finds it exactly when it is in one. Both hold in a new
+// table (START) and each operation keeps them, so they hold after any sequence
+// of inserts and deletes.
 #include SOURCE
 
 int nondet_int(void);
@@ -28,6 +29,15 @@ static int copies(HashTable ht, int key) {
     for (int i = 0; i < CAPACITY; i++)
         if (ht->state[i] == OCCUPIED && ht->keys[i] == key) count++;
     return count;
+}
+
+static int well_formed(HashTable ht) {
+    if (ht->size != CAPACITY) return 0;
+    for (int i = 0; i < CAPACITY; i++) {
+        if (ht->state[i] != EMPTY && ht->state[i] != OCCUPIED && ht->state[i] != DELETED) return 0;
+        if (ht->keys[i] < 0 || ht->keys[i] > 99) return 0;
+    }
+    return 1;
 }
 
 static int invariant(HashTable ht, int key) {
@@ -85,4 +95,5 @@ int main(void) {
     __CPROVER_assert(copies(ht, other) == had_other, "the other keys stay as they were");
     __CPROVER_assert(invariant(ht, other), "search is right about the other keys afterwards");
 #endif
+    __CPROVER_assert(well_formed(ht), "the size, states and keys are ones the table can have");
 }

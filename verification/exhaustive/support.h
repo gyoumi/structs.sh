@@ -10,8 +10,9 @@ static char printed[4096];
 static size_t printed_length;
 
 static inline void *counted_malloc(size_t size) {
-    live_blocks++;
-    return malloc(size);
+    void *block = malloc(size);
+    if (block != NULL) live_blocks++;
+    return block;
 }
 
 static inline void *counted_realloc(void *block, size_t size) {

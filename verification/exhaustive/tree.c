@@ -1,5 +1,6 @@
 // Inserts up to MAX_NODES keys in every order, then runs every other operation
-// on the tree. The trees only compare keys, so these cover any distinct ints.
+// on the tree. The keys are 0, 2, 4 and so on, so deleting an odd key looks for
+// one between two others. The trees only compare keys, so these cover any ints.
 #include "support.h"
 #include SOURCE
 
@@ -30,12 +31,12 @@ static int valid_height(struct node *node, const int expected[], int length, int
     return height;
 }
 
-/** Checks the tree holds 0 to count - 1, apart from `missing`. */
+/** Checks the tree holds the first `count` keys, apart from `missing`. */
 static void check(struct node *tree, int count, int missing, const char *operation, int key) {
     int expected[MAX_NODES];
     int length = 0;
     for (int i = 0; i < count; i++)
-        if (i != missing) expected[length++] = i;
+        if (2 * i != missing) expected[length++] = 2 * i;
     int seen = 0;
     if (valid_height(tree, expected, length, &seen) < 0 || seen != length)
         fail(operation, key, "the keys are wrong or out of order, or the tree is unbalanced");
@@ -113,18 +114,18 @@ static void check_order(void) {
     check_traversal(tree, preorder_traversal, PRE, "preorder_traversal");
     check_traversal(tree, inorder_traversal, IN, "inorder_traversal");
     check_traversal(tree, postorder_traversal, POST, "postorder_traversal");
-    for (int key = 0; key < order_length; key++) {
+    for (int key = 0; key < 2 * order_length; key += 2) {
         tree = insert(tree, key);
         check(tree, order_length, -1, "insert again", key);
     }
     free_tree(tree);
-    for (int key = -1; key <= order_length; key++) {
+    for (int key = -1; key < 2 * order_length; key++) {
         tree = delete(build(), key);
         check(tree, order_length, key, "delete", key);
         free_tree(tree);
     }
 #if !defined(AVL)
-    for (int key = 0; key < order_length; key++) check_rotations(key);
+    for (int key = 0; key < 2 * order_length; key += 2) check_rotations(key);
 #endif
 }
 
@@ -145,7 +146,7 @@ static void check_every_order(int keys[], int from) {
 
 int main(void) {
     int keys[MAX_NODES];
-    for (int i = 0; i < MAX_NODES; i++) keys[i] = i;
+    for (int i = 0; i < MAX_NODES; i++) keys[i] = 2 * i;
     order = keys;
     for (order_length = 0; order_length <= MAX_NODES; order_length++) check_every_order(keys, 0);
     fprintf(stdout, "%ld trees of up to %d nodes\n", cases, MAX_NODES);

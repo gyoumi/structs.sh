@@ -119,6 +119,7 @@ jobs:
           curl -sSfL -o "$RUNNER_TEMP/cbmc.deb" \
             "https://github.com/diffblue/cbmc/releases/download/cbmc-$VERSION/ubuntu-24.04-cbmc-$VERSION-Linux.deb"
           echo "$SHA256  $RUNNER_TEMP/cbmc.deb" | sha256sum --check
+          sudo apt-get update
           sudo apt-get install -y "$RUNNER_TEMP/cbmc.deb"
       - name: Check the C
         run: node verification/run.mjs

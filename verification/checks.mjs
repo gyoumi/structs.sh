@@ -95,5 +95,6 @@ export const PLANTED_BUGS = [
     { check: `${name} insert`, bug: 'insert skips a deleted bucket', find: 'if (target == -1) target = idx;\n            break;', replace: 'target = idx;\n            break;' },
     { check: `${name} insert`, bug: 'insert stops at the first deleted bucket', find: 'target = idx;\n        }', replace: 'target = idx;\n            break;\n        }' },
     { check: `${name} delete`, bug: 'delete empties the bucket', find: 'ht->state[idx] = DELETED;', replace: 'ht->state[idx] = EMPTY;' },
+    { check: `${name} delete`, bug: 'delete sets an unknown state', find: 'ht->state[idx] = DELETED;', replace: 'ht->state[idx] = 3;' },
   ]),
 ];
