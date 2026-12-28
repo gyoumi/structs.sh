@@ -177,7 +177,8 @@ impl VisualSection {
                 if self.array.is_some() {
                     return Err("a second `array`; only one is allowed".to_string());
                 }
-                let parts = [("data", array.data.as_str()), ("size", &array.size)];
+                let mut parts = vec![("data", array.data.as_str()), ("size", &array.size)];
+                parts.extend(array.state.as_deref().map(|state| ("state", state)));
                 let type_name = node_type::check(&array.type_name, &parts, &info.types)?;
                 self.array = Some(annotation::Array { type_name, ..array });
             }

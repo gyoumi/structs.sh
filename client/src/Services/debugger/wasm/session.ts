@@ -33,6 +33,8 @@ export type OperationRun = {
   root: string | null;
   /** Present on sessions with an `array` annotation: the array's elements after the call. */
   array?: number[];
+  /** Present when that annotation has a `state`: the second array's elements after the call. */
+  arrayStates?: number[];
 };
 
 /** The structure as it was: restoring it gives the same recordings, addresses included. */
@@ -104,7 +106,7 @@ export const openSession = (
   const visual = readVisualSection(module);
   if (!visual) throw new Error('The program has no structs.visual section to open a session on.');
   const debug = readDebugSection(module);
-  const arrayLayout = visual.array ? resolveArrayLayout(debug, visual.array) : null;
+  const arrayLayout = visual.array ? resolveArrayLayout(debug, visual.array) : undefined;
   const host = createWasiHost(module);
   const ignoreOutput = { onOutput: () => {} };
 
@@ -155,16 +157,11 @@ export const openSession = (
 
   const rootKey = () => (live.root === 0 ? null : formatAddress(live.root));
 
-  const readLiveArray = (view: DataView = new DataView(live.memory.buffer)) => {
-    if (!arrayLayout) return null;
-    return readArrayFromRoot(
-      arrayLayout,
-      debug.types,
-      view,
-      live.allocations.allocationOf,
-      live.root
-    );
+  const arraySource = arrayLayout && {
+    read: (view: DataView) =>
+      readArrayFromRoot(arrayLayout, debug.types, view, live.allocations.allocationOf, live.root),
   };
+  const readLiveArray = () => arraySource?.read(new DataView(live.memory.buffer)) ?? null;
 
   type Operation = { run: (...params: number[]) => unknown; params: VisualParam[] };
 
@@ -267,18 +264,6 @@ export const openSession = (
     array: () => readLiveArray()?.values ?? null,
     call(operation, ...args) {
       const named = operationNamed(operation, args);
-      const arraySource = arrayLayout
-        ? {
-            read: (view: DataView) =>
-              readArrayFromRoot(
-                arrayLayout,
-                debug.types,
-                view,
-                live.allocations.allocationOf,
-                live.root
-              ),
-          }
-        : undefined;
       const recorder = createRecorder(debug, live.allocations, limits, { arraySource });
       const end = runOperation(named, args, recorder);
       const afterArray = readLiveArray();
@@ -289,6 +274,7 @@ export const openSession = (
         end,
         root: rootKey(),
         ...(afterArray ? { array: afterArray.values } : {}),
+        ...(afterArray?.states ? { arrayStates: afterArray.states } : {}),
       };
     },
     apply(operation, ...args) {

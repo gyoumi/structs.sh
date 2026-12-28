@@ -2559,12 +2559,13 @@ gone: `runHeapStepLog`, `heapTypes.ts` and `binary-heap` in `step_log_wire.rs`. 
 
 ### 27. The hash table page in C (steps 10a to 10c)
 
-**Draft, waiting on the open questions below.** The page works as the heap's did before step 9: a step log
+The page works as the heap's did before step 9: a step log
 from Rust (`game-server/crumbs/src/hash_table.rs`), C that nothing runs in `codeSnippets.ts`, and line numbers
 kept by hand in `stepLines.ts`. It is the last page to wait for `crumbs.wasm`.
 
-**The C.** `linear_probing.c` has the page's `insert`, `search` and `delete` word for word, the struct,
-`create_table`, and a `set` that only builds the starting table, tombstones included.
+**The C.** `linear_probing.c`, in `client/src/visualiser-src/hash-table-visualiser/c/`, has the page's `insert`,
+`search` and `delete` word for word, the struct, `create_table`, which makes an empty table of 11 buckets, and
+a `set` that only builds the starting table, tombstones included:
 
 ```c
 typedef enum { EMPTY, OCCUPIED, DELETED } State;
@@ -2574,30 +2575,89 @@ typedef struct hashTable {
     State *state;
     int size;
 } *HashTable;
+
+//@structs array(struct hashTable, data: keys, size: size, state: state)
+
+//@structs start(create_table)
+HashTable create_table(void) { ... }
+
+//@structs op(set, "Set", ht: root, idx: int, key: int, state: int)
+void set(HashTable ht, int idx, int key, int state) { ... }
 ```
+
+`insert`, `search` and `delete` each take `ht: root, key: int`. Keys are 0 to 99, as the page's form and links
+allow. In C, `key % ht->size` is negative for a negative key, which is no bucket.
 
 Checked on 28 December 2026 with a throwaway file: the three functions compile word for word, `printf`, `bool`
 and the pointer typedef included, and they run on a table with tombstones. An insert past two full buckets
 and a tombstone records 29 stops.
 
-**What the compiler lacks.** `//@structs array(struct hashTable, data: keys, size: size)` gives every key at
-every step, but not whether a bucket is empty, full or deleted. The array annotation gets one more, optional
-field, `state: state`, for an array of the same size beside the data. Reading the state from memory keeps the
-C as the only thing that decides it. Working it out from the lines that ran would be a second copy of the rules.
+**The `state` part.** `//@structs array(struct hashTable, data: keys, size: size)` gives every key at every step,
+but not whether a bucket is empty, full or deleted. Reading that from memory keeps the C as the only thing that
+decides it. Working it out from the lines that ran would be a second copy of the rules. So `array` gets one
+more part, which is optional:
 
-**`hashSteps(run, operation)`** gives today's steps, each with its line and the table once it is done:
+- `state: <field>` names a pointer to a second array, with as many elements as `data` has. Parts can still be in
+  any order. The errors are the ones the other parts have: given twice, a field the struct doesn't have, and an
+  unknown part, which now lists `data, size or state`.
+- In `structs.visual`, `"array"` is `{ "struct", "data", "size", "state" }`, with `"state": null` when it isn't given.
+- `openSession` throws a clear error unless the field is a pointer to an integer type. An enum is one, seen
+  through typedefs and qualifiers, and its elements can be another size than `data`'s.
+- `step.array.states` has the second array's elements at the start of the statement, and `run.arrayStates` has them
+  after the call. Both are there only when the annotation has a `state`. They are `[]` when the array can't be
+  read, such as before it is allocated, whether or not `values` can.
+- `states` is shared between steps that don't change it, as `values` is, and each is shared on its own. `reads` is
+  still only about `data`. A program without a `state` records exactly what it did.
+
+**`PageProgram`** gets a third type parameter, the structure an operation starts from, which is `number[]` unless
+given. The hash table's is `HashSlot[]`.
+
+**`hashTableProgram.ts`** has `openHashTable(): HashTableProgram`, a `PageProgram<HashOperation, HashTableStep,
+readonly HashSlot[]>`, opened the first time it's asked for. `HashOperation` is `'set' | 'insert' | 'search' | 'delete'`. It
+builds the starting table with `set`, so tombstones and keys out of place stay as given, and throws a
+`RangeError` for a table that doesn't have 11 slots. The code of the three operations is the page's snippet.
+
+**`hashSteps(run, operation)`** gives the Rust log's steps, in its order, each with the line to mark, as
+`lineForStep` has it today, and the table once the step is done:
+
+```ts
+export type HashTableStep = {
+  /** The line of the operation's `code` to highlight, from 1. */
+  line: number;
+  /** The table once the step is done. */
+  slots: readonly HashSlot[];
+} & HashStep;
+```
+
+`HashStep` and `HashSlot` are the types in `Services/crumbs/hashTableTypes.ts`, which 10b moves here.
 
 | Operation | Line | Step |
 |---|---|---|
-| All | 2 | `computeHash` |
-| `insert` | 6 | `probe` of a full bucket |
-| | 10, or 9 if one is already remembered | `probe` of a tombstone |
-| | 12 | `probe` of an empty bucket |
-| | 7, 18, 21 | `alreadyPresent`, `tableFull`, `place` |
-| `search`, `delete` | 5 | `probe` of an empty bucket |
-| | 8 | `probe` of any other |
-| | 9 | `found`, or `markTombstone` |
-| | 6, or after every bucket 12 in `search` and 13 in `delete` | `notFound` |
+| All | 2, `int start = key % ht->size;` | `computeHash`: `index` is `start`, and `capacity` is `ht->size` |
+| `insert` | 6, the check for `key` | `probe` of a full bucket, whichever key it holds |
+| | 10, `target = idx;` | `probe` of the first tombstone. `firstTombstone` is this bucket |
+| | 9, the check for a tombstone | `probe` of a tombstone when one is already remembered |
+| | 12, the check for an empty bucket | `probe` of an empty bucket |
+| | 7, `return;` | `alreadyPresent` |
+| | 18, `printf("Table is full\n");` | `tableFull` |
+| | 21, `ht->keys[target] = key;` | `place`. `slots` has the key in place, as after line 22 |
+| `search`, `delete` | 5, the check for an empty bucket | `probe` of an empty bucket |
+| | 8, the check for `key` | `probe` of any other bucket |
+| | 9 | `found` in `search`, `markTombstone` in `delete` |
+| | 6, `return false;` or `return;` | `notFound`, after an empty bucket |
+| | 12 in `search`, 13 in `delete` | `notFound`, after every bucket |
+
+A `probe` has `index`, `slot`, `probeNumber` from 1, and `firstTombstone`, the first tombstone an `insert` has seen so
+far or null, which it always is in `search` and `delete`. `replacedTombstone` says whether the bucket `place`
+fills was one. No other line is a step. `set` has none, as it only builds tables. A run that didn't return
+gives `[]`.
+
+**Recordings.** Hash tables join the motion recordings of
+[section 19](#19-recordings-of-the-pages-motion-step-6a), made from the page before it changes. The cases are
+every operation, ending every way it can: a key in its own bucket, past full buckets, round the end of the
+table, over a first tombstone with others after it, already there, and into a full table; found at once and
+after probing; and not found at an empty bucket and after every bucket. There are sessions of several
+operations in both themes, and runs on a phone.
 
 **Special cases**, all matched first, with 10c to choose which to keep:
 
@@ -2616,17 +2676,13 @@ it returns without printing. It is copied as it is, and 10c can change it.
 | **10b** | The page on that C, with a side-by-side video. `codeSnippets.ts`, `stepLines.ts`, `runHashTableStepLog` and the step log export go, and so does the page's loading screen, as no page waits for `crumbs.wasm` then |
 | **10c** | Choose which of T1 to T3 to keep, and whether to fix the quirk |
 
-**Open question: hash table v2.** [`hash-table-v2.md`](hash-table-v2.md) adds separate chaining, quadratic probing and
+**Hash table v2 comes after.** [`hash-table-v2.md`](hash-table-v2.md) adds separate chaining, quadratic probing and
 double hashing, all in Rust. On 28 December 2026 all three and the strategy picker are merged into
-`hash-table-v2`, and the animated switch (3c) is on `feat/hash-table-reinsert` with uncommitted edits. Neither is
-in `dev`. The second branch has conflicts with `dev` in 12 files, and with `structs-compiler` in 15.
-
-| Order | For | Against |
-|---|---|---|
-| **Port linear probing first**, then bring v2 over with each strategy as a C file | Starts now, in small steps. v2's drawing, share links and picker are used as they are, and its Rust becomes the recordings to check the C against | v2 reaches users later, and 10b's changes to the page are redone in part when v2 arrives |
-| **Finish v2 first**, merge it into `dev` and then here, and port all four at once | The page is ported once. v2 reaches `dev` sooner | Three merges with conflicts first, more work on Rust that then goes, and a port four times the size |
-
-10a is needed either way, and touches no file that v2 changes apart from this plan.
+`hash-table-v2`, and the animated switch (3c) is on `feat/hash-table-reinsert`. Neither is in `dev`. **Decided that
+day:** linear probing is ported first. Then v2 is brought over with each strategy as a C file. Its drawing,
+share links and picker are used as they are, and its Rust gives the recordings to check the C against.
+Finishing v2 in Rust first was the other choice. It meant three merges with conflicts, more Rust that then
+goes, and a port four times the size.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
@@ -2754,3 +2810,4 @@ as the heap's did ([details](#27-the-hash-table-page-in-c-steps-10a-to-10c)).
 | **10a** | `linear_probing.c` and `hashSteps`, a `state` field for the array annotation, and recordings of today's page | The same steps and lines as the Rust table gives. Nothing a user sees changes |
 | **10b** | The hash table page on that C | The same look, motions and counts, and a side-by-side video. No page waits for `crumbs.wasm` |
 | **10c** | Choose the special cases to keep | T1 to T3 and the quirk in `delete`, with the recordings made again where that changes them |
+| **Later** | Hash table v2 on C | Chaining, quadratic probing and double hashing, each as a C file, with v2's drawing, share links and picker |
