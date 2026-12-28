@@ -20,7 +20,9 @@ import { SessionContext } from './useVisualiser';
  * - the boxes are marked invalid (aria-invalid) only for an error from the panel's own run, so a refused switch marks
  *   none;
  * - editing a box or choosing another operation dismisses the error;
- * - each new error scrolls the line into view, at once with reduced motion.
+ * - each new error scrolls the line into view, at once with reduced motion;
+ * - screen readers read out each new error, the same one twice too: the line is there all along, and each error is a new
+ *   element in it.
  *
  * Renders the real Operations panel for the hash table over a real VisualiserSession holding the packed linear table
  * s00112233445566-------- (0, 11, …, 66 in buckets 0 to 6), which can't switch to quadratic probing. The switch is run
@@ -179,6 +181,31 @@ describe('the Operations error line', () => {
       onLine(),
       `${OPENED}, the same switch refused a second time: a new error id, so the line is scrolled into view again (2 calls in all)`
     ).toBe(2);
+  });
+
+  it('the same error twice is a new element in the same line, so a screen reader reads it out again', () => {
+    const line = errorLine();
+    expect(line.childNodes.length, `${OPENED}, before any error: what the line holds`).toBe(0);
+    refuseSwitch();
+    expect(errorLine(), `${OPENED}, a refused switch: the line that was there while empty`).toBe(
+      line
+    );
+    const first = [...line.children];
+    expect(
+      first.map((element) => element.textContent),
+      `${OPENED}, a refused switch: the elements in the line`
+    ).toEqual([REFUSED]);
+    refuseSwitch();
+    const second = [...line.children];
+    expect(errorLine(), `${OPENED}, the same switch refused twice: the same line`).toBe(line);
+    expect(
+      second.map((element) => element.textContent),
+      `${OPENED}, the same switch refused twice: the elements in the line, with the same text`
+    ).toEqual([REFUSED]);
+    expect(
+      second[0] === first[0],
+      `${OPENED}, the same switch refused twice: whether the second error reuses the first one's element, which a screen reader wouldn't read out again`
+    ).toBe(false);
   });
 
   it('choosing another operation clears a refused switch from the line, without scrolling', async () => {

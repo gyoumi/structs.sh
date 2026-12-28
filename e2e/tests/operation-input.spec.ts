@@ -4,7 +4,8 @@ import type { TopicSlug } from '../support/topics';
 /**
  * Input errors for every kind of argument each topic takes: a value, an index, and a list of values.
  * Each bad input is refused with today's message, only its own box is marked invalid, nothing runs and
- * the data stays as it was, and typing in the marked box clears the mark and the message.
+ * the data stays as it was, and typing in the marked box clears the mark and the message. The message's line is there
+ * for a screen reader to watch while it is empty, and takes no room.
  */
 
 const FILL = 'Fill in every box first.';
@@ -112,3 +113,27 @@ test.describe('operation input errors', () => {
     });
   }
 });
+
+for (const { on, viewport } of [
+  { on: 'a desktop', viewport: { width: 1440, height: 900 } },
+  { on: 'a phone', viewport: { width: 390, height: 844 } },
+]) {
+  test.describe(`on ${on}`, () => {
+    test.use({ viewport });
+
+    test('the error line is there for a screen reader while it is empty, and takes no room, before an error and after one', async ({ visualiser }) => {
+      const EMPTY = { inAccessibilityTree: 1, text: '', extraHeight: 0 };
+      const ctx = `/visualiser/linked-lists/102030, append, on ${on}`;
+      const expected = 'one line in the accessibility tree, with no text, and the form as tall as with no line (extraHeight is any gap it leaves under the Run button, in pixels)';
+      await visualiser.open('linked-lists', LIST);
+      await visualiser.prepareRun('append');
+      expect(await visualiser.emptyErrorLine(), `${ctx}, before any error: ${expected}`).toEqual(EMPTY);
+
+      await visualiser.pressRun();
+      await expect.poll(() => visualiser.operationError('append'), { message: `${ctx}, Run with the box empty: the message` }).toBe(FILL);
+      await visualiser.typeInBox('Value', '7');
+      await expect.poll(() => visualiser.operationError('append'), { message: `${ctx}, the message, then 7 typed in the box: no message` }).toBe('');
+      expect(await visualiser.emptyErrorLine(), `${ctx}, once a message is cleared: ${expected}`).toEqual(EMPTY);
+    });
+  });
+}

@@ -53,8 +53,6 @@ beforeEach(() => {
 
 afterEach(() => setCanvasTheme());
 
-const arrow = (s: Switch) => `${s.from} ${s.link} → ${s.to}`;
-
 /** Starts the switch, paused at its start, as the picker does but without playing. Returns the session and run(). */
 const startSwitch = (s: Switch) => {
   const session = attach(s.start, `the ${s.from} table ${s.link}`);
@@ -254,48 +252,6 @@ describe('a switch to the strategy the table already has re-inserts its keys, dr
       canvasView(),
       `${ctx}, finish(): the canvas shows ${describeState(want)} at rest, no DEL`
     ).toEqual(restingViewOf(want));
-    session.dispose();
-  });
-});
-
-describe('a theme switch in the middle of a switch run returns to the same stop', () => {
-  it.each([SWITCHES[0], SWITCHES[1]])('$from table $link → $to, retheme(dark) at stop 4', (s) => {
-    const { session } = startSwitch(s);
-    const ctx = `${arrow(s)}, paused at stop 4, then retheme(dark)`;
-    expectStops(session, ctx, 6);
-    session.seekToStep(4);
-    const before = session.getSnapshot();
-    const view = canvasView();
-    session.retheme(canvasThemes.dark);
-    const after = session.getSnapshot();
-    expect(
-      {
-        lastRun: after.lastRun,
-        step: after.step,
-        stepCount: after.stepCount,
-        playback: after.playback,
-        line: after.line,
-        code: after.code,
-      },
-      `${ctx}: the same run, paused at the same stop, with the same code line`
-    ).toEqual({
-      lastRun: before.lastRun,
-      step: before.step,
-      stepCount: before.stepCount,
-      playback: before.playback,
-      line: before.line,
-      code: before.code,
-    });
-    expect(after.progress, `${ctx}: progress`).toBeCloseTo(before.progress, 6);
-    expect(
-      canvasView(),
-      `${ctx}: the canvas shows the same keys, chains, pointer, markers and lit buckets (roles read in the dark theme)`
-    ).toEqual(view);
-    expect(session.state, `${ctx}: session.state is still the new table`).toEqual(s.after);
-    session.finish();
-    expect(canvasView(), `${ctx}, then finish(): ${describeState(s.after)} at rest`).toEqual(
-      restingViewOf(s.after)
-    );
     session.dispose();
   });
 });

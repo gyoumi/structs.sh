@@ -354,12 +354,13 @@ test.describe('switching the hash table\'s collision strategy', () => {
     });
   }
 
-  test.describe('on a 1280x720 laptop', () => {
-    test.use({ viewport: { width: 1280, height: 720 } });
+  // The Operations panel is taller than the shorter window, and scrolls inside itself.
+  for (const { height, scrolls } of [{ height: 720, scrolls: false }, { height: 580, scrolls: true }]) test.describe(`on a 1280x${height} laptop`, () => {
+    test.use({ viewport: { width: 1280, height } });
 
     test('a switch the keys don\'t fit shows the Operations error line fully on screen', async ({ page, visualiser, hashTable }) => {
       const r = REFUSALS[0];
-      const opened = `/visualiser/hash-tables/${r.link} at 1280x720`;
+      const opened = `/visualiser/hash-tables/${r.link} at 1280x${height}`;
       const ctx = `${opened}, "${STRATEGY_NAMES[r.to]}" in the header's picker`;
       const picker = new HashTableStrategyPicker(page);
       const loggedErrors = watchPageErrors(page);
@@ -373,6 +374,7 @@ test.describe('switching the hash table\'s collision strategy', () => {
       await expect
         .poll(() => visualiser.errorInView(), { message: `${ctx}: how much of the error line's height is on screen. Expected 1 (all of it); received the fraction on screen` })
         .toBe(1);
+      expect((await visualiser.operationsScrollTop()) > 0, `${ctx}: whether the Operations panel scrolled inside itself to show the line, which it only has to when it is too tall for the window`).toBe(scrolls);
       expect(loggedErrors(), `${ctx}: console errors and uncaught page errors`).toEqual([]);
     });
   });
