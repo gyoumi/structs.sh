@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type ElementHandle, type Page } from '@playwright/test';
 import { isRed, readDrawing, type DrawnNode } from './visualiser-drawing';
 import { operationLabels, topicLabels, topicTitles, type TopicSlug } from './topics';
 import { TransportControls } from './transport-controls';
@@ -63,8 +63,8 @@ export class VisualiserPage {
   }
 
   /**
-   * Waits for the drawing to stop moving. An operation started while the
-   * opening animation is still fading nodes in can leave removed nodes visible.
+   * Waits for the drawing to stop moving: the opening animation has faded every
+   * node in and nothing is still sliding, so what a test reads is what stays.
    */
   async waitForDrawingToSettle(): Promise<void> {
     const snapshot = () =>
@@ -214,6 +214,56 @@ export class VisualiserPage {
 
   async createNew(): Promise<void> {
     await this.page.getByRole('button', { name: /^New / }).click();
+  }
+
+  /**
+   * Presses New, then fills in `arg` (a number, or the first value New drew) and presses Run `command` and Skip to
+   * the end, each a frame or two after the last, so all of it happens during New's 400ms fade-in. Returns the
+   * values New drew, in the drawing's order, the value run, and how many shapes were still partly faded in just
+   * before Run.
+   */
+  async runAndSkipRightAfterNew(command: string, arg: number | 'first value drawn'): Promise<{ drawn: number[]; value: number; fading: number }> {
+    const label = this.label(command);
+    await this.page.getByRole('radio', { name: label, exact: true }).click();
+    const ops = this.page.getByRole('region', { name: 'Operations' });
+    const [fresh, input, run, skip] = await Promise.all([
+      this.page.getByRole('button', { name: /^New / }).elementHandle(),
+      ops.getByRole('textbox').first().elementHandle() as Promise<ElementHandle<HTMLInputElement>>,
+      ops.getByRole('button', { name: `Run ${label.toLowerCase()}` }).elementHandle(),
+      this.transport.button('Skip to the end').elementHandle(),
+    ]);
+    return this.page.evaluate(
+      async ({ fresh, input, run, skip, arg }) => {
+        const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        const canvas = document.querySelector('#visualiser-canvas');
+        const shapes = () => Array.from(canvas?.querySelectorAll('circle, line, path, text') ?? []);
+        let start = { drawn: [] as number[], value: 0, fading: 0 };
+        // On a slow machine the fade can end within a few frames, so press New again.
+        for (let tries = 0; tries < 5 && start.fading === 0; tries += 1) {
+          (fresh as HTMLElement).click();
+          await frame();
+          await frame();
+          const drawn = shapes()
+            .filter((shape) => shape.tagName === 'text' && /^\d+$/.test(shape.textContent ?? ''))
+            .map((text) => Number(text.textContent));
+          const value = arg === 'first value drawn' ? drawn[0] : arg;
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, String(value));
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          await frame();
+          const fading = shapes().filter((shape) => {
+            const opacity = Number(getComputedStyle(shape).opacity);
+            return opacity > 0 && opacity < 1;
+          }).length;
+          start = { drawn, value, fading };
+        }
+        (run as HTMLElement).click();
+        await frame();
+        await frame();
+        (skip as HTMLElement).click();
+        return start;
+      },
+      { fresh, input, run, skip, arg },
+    );
   }
 
   async clear(): Promise<void> {
