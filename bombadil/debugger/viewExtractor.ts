@@ -17,7 +17,7 @@ import { drawingSubject } from './drawingExtractor.ts';
 import { readTrees } from './drawingGraph.ts';
 import { readDrawnGraph } from './drawingPage.ts';
 import { clickLabel, CUSTOM_ACTIONS, customActionOf } from './editorExtractor.ts';
-import { controlsDifference, lockButton, percentLabel, readView, VIEW_LABELS, viewSvg } from './viewPage.ts';
+import { controlsDifference, lockButton, percentLabel, readView, VIEW_LABELS, viewSvg, type ReadView } from './viewPage.ts';
 import {
   centredBox, identicalBox, MAX_SCALE, MIN_SCALE, NO_VIEW, observeHome, REST_MS, viewDifference, viewTransition,
   type Box, type HomeSample, type Point, type SeenView, type ViewEvent, type ViewWatch,
@@ -61,8 +61,8 @@ export const isFarZoom = (scale: number): boolean => scale >= 140 || scale <= 50
 
 /** After a pan: when it began, and the box last seen and since when. */
 type Settling = { status: 'idle' } | { status: 'panning'; began: number; box: Box | null; since: number };
-/** Where a pointer could land in the state before: the svg, and the lock button and percent label over or below it. */
-type Places = { svg: Rect; covered: Rect[] };
+/** The state before: the pane's size, and where a pointer could land: the svg, and the lock button and percent label over or below it. */
+type Places = { pane: ReadView['pane']; svg: Rect; covered: Rect[] };
 
 let watch: ViewWatch = NO_VIEW;
 let homeSample: HomeSample = { status: 'moving' };
@@ -159,8 +159,8 @@ function nextModel(state: State): ViewModel {
   // Use the settled nodes for the target, never the observed viewBox.
   if (watch.status === 'unlocking' && stableHome) apply({ type: 'unlocked', box: stableHome });
   if (view && before) {
-    const { svg } = before;
-    if (view.pane.width !== svg.right - svg.left || view.pane.height !== svg.bottom - svg.top) {
+    const { pane } = before;
+    if (view.pane.width !== pane.width || view.pane.height !== pane.height) {
       bump(apply({ type: 'resized', pane: view.pane }));
       did.push(watch.status === 'locked' ? 'resizeLocked' : 'resizeUnlocked');
     }
@@ -193,7 +193,7 @@ function nextModel(state: State): ViewModel {
   const svgRect = svg && rectOf(svg);
   const button = svg && lockButton(svg);
   const label = svg && percentLabel(svg);
-  before = svgRect ? { svg: svgRect, covered: [button, label].flatMap((el) => (el ? [rectOf(el)] : [])) } : null;
+  before = view && svgRect ? { pane: view.pane, svg: svgRect, covered: [button, label].flatMap((el) => (el ? [rectOf(el)] : [])) } : null;
   const checkOpen = check.status === 'open' && now - check.since < MAX_WAIT_MS;
   const panOpen = settling.status === 'panning' && now - settling.began < MAX_WAIT_MS;
   return {

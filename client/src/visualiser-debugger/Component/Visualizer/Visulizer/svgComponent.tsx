@@ -1,5 +1,5 @@
 import { PanInfo, motion } from 'framer-motion';
-import React, { useEffect, useRef, useState, useReducer } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useReducer } from 'react';
 import Tooltip from '@mui/material/Tooltip';
 import IconButton from '@mui/material/IconButton';
 import LockIcon from '@mui/icons-material/Lock';
@@ -38,25 +38,20 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
   const { darkMode } = useTheme();
 
   const [pane, setPane] = useState({ width: 1600, height: 800 });
+  const measurePane = useCallback(() => {
+    if (!svgRef.current) return;
+    const { width, height } = svgRef.current.getBoundingClientRect();
+    setPane((last) => (last.width === width && last.height === height ? last : { width, height }));
+  }, []);
   useEffect(() => {
     // The SVG fills this content box. Observe the HTML pane so rapid layout
     // changes during startup are independent of the animated SVG geometry.
     const container = svgRef.current?.parentElement;
     if (!container) return undefined;
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      setPane({ width, height });
-    });
+    const observer = new ResizeObserver(measurePane);
     observer.observe(container);
     return () => observer.disconnect();
-  }, []);
-  // An observer callback can be lost when the page is paused and captured, as
-  // Bombadil does. Without another resize the drawing would keep the old size.
-  const remeasurePane = () => {
-    if (!svgRef.current) return;
-    const { width, height } = svgRef.current.getBoundingClientRect();
-    setPane((last) => (last.width === width && last.height === height ? last : { width, height }));
-  };
+  }, [measurePane]);
 
   const width = (Math.max(pane.width, 500) * 2) / (scalePercentage / 100);
   const height = (Math.max(pane.height, 500) * 2) / (scalePercentage / 100);
@@ -139,7 +134,9 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
           width="100%"
           animate={{ viewBox, cursor: isLocked ? 'not-allowed' : 'grab' }}
           transition={{ viewBox: { duration: isLocked ? 1.25 : 0 }, cursor: { duration: 0 } }}
-          onAnimationComplete={remeasurePane}
+          // An observer callback can be lost when the page is paused and captured,
+          // as Bombadil does. Without this the drawing would keep the old size.
+          onAnimationComplete={measurePane}
           drag
           dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
           dragMomentum={false}

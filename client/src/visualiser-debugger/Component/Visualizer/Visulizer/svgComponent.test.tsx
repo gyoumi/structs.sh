@@ -35,8 +35,7 @@ function showDrawing(initialHeight: number) {
     resize(next: number, { notify }: { notify: boolean }) {
       height = next;
       if (!notify) return;
-      const entry = { contentRect: new DOMRect(0, 0, WIDTH, next) } as ResizeObserverEntry;
-      act(() => callback([entry], {} as ResizeObserver));
+      act(() => callback([], {} as ResizeObserver));
     },
     viewHeight: () =>
       Number(container.querySelector('svg')?.getAttribute('viewBox')?.split(' ')[3]),
@@ -54,6 +53,15 @@ describe('the debugger drawing in a resized pane', () => {
     drawing.resize(638, { notify: true });
     drawing.resize(618, { notify: true });
     drawing.resize(638, { notify: false });
+    // The glide down from the initial size passes 1276, so first see it go below.
+    await waitFor(
+      () =>
+        expect(
+          drawing.viewHeight(),
+          'the locked view should first glide towards 2 x 618 units, the last reported size'
+        ).toBeLessThan(1250),
+      { timeout: GLIDE_TIMEOUT }
+    );
     await waitFor(
       () =>
         expect(
@@ -62,5 +70,5 @@ describe('the debugger drawing in a resized pane', () => {
         ).toBeCloseTo(1276),
       { timeout: GLIDE_TIMEOUT }
     );
-  }, 10_000);
+  }, 15_000);
 });
