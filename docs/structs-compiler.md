@@ -2681,7 +2681,7 @@ the motions, the marked lines and the probe count stay as they were.
 - Keys to insert in order, from New or a link, are inserted by the C too, one `insert` each. A key that is already
   there or doesn't fit is left out, as it was. A table to draw as it stands, from a link or a saved state, runs no C.
 - `load`, `insert`, `search` and `delete` throw a `RangeError` for a key that isn't a whole number from 0 to 99, and
-  change nothing. The page's form and links never give one. The Rust table took any whole number, but in C a
+  change nothing, also in a browser that can't open the C. The page's form and links never give one. The Rust table took any whole number, but in C a
   negative key has a negative remainder, which is outside the array.
 - `validateOperation(command)` refuses with the other pages' message, "Couldn't load the C code. Try again.", in a
   browser that can't open the C. Keys to insert then leave an empty table, and one drawn as it stands still is.
