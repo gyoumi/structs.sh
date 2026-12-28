@@ -2632,7 +2632,8 @@ export type HashTableStep = {
 } & HashStep;
 ```
 
-`HashStep` and `HashSlot` are the types in `Services/crumbs/hashTableTypes.ts`, which 10b moves here.
+`HashStep` and `HashSlot` are in `c/hashTableStep.ts` too. Until 10b they were the Rust log's types, in
+`Services/crumbs/hashTableTypes.ts`.
 
 | Operation | Line | Step |
 |---|---|---|
@@ -2669,6 +2670,29 @@ operations in both themes, and runs on a phone.
 | T1 | A probe is one step, on the line that settled it. The lines that work out `idx` and the checks that failed aren't shown |
 | T2 | On an empty bucket, `insert` shows line 12, and not line 13 choosing it as the target |
 | T3 | Placing a key is one step on line 21. Line 22, which marks the bucket full, isn't shown |
+
+**The page on it (10b).** `GraphicalHashTable` runs `linear_probing.c` and plays `hashSteps`' steps. The look,
+the motions, the marked lines and the probe count stay as they were.
+
+- `new HashTableAnimationProducer(view, slots)` plays them on a drawn table. `playSteps(steps)` marks each step's
+  own `line`. `GraphicalHashTable` gives it the code to show, with `renderCode`.
+- The table an operation leaves is the last step's `slots`. The hidden pointer starts under the bucket that
+  `computeHash` gives.
+- Keys to insert in order, from New or a link, are inserted by the C too, one `insert` each. A key that is already
+  there or doesn't fit is left out, as it was. A table to draw as it stands, from a link or a saved state, runs no C.
+- `load`, `insert`, `search` and `delete` throw a `RangeError` for a key that isn't a whole number from 0 to 99, and
+  change nothing. The page's form and links never give one. The Rust table took any whole number, but in C a
+  negative key has a negative remainder, which is outside the array.
+- `validateOperation(command)` refuses with the other pages' message, "Couldn't load the C code. Try again.", in a
+  browser that can't open the C. Keys to insert then leave an empty table, and one drawn as it stands still is.
+- **No page waits for `crumbs.wasm`.** The hash table opens without "Loading hash table…", and works without that
+  file. So `requiresWasm` in `topics.ts`, `wasmLoadState.ts`, and the loading and Retry notices of
+  `VisualiserProvider` go, and `VisualiserProvider` only makes the session. CRUMBS still loads the file itself.
+- `lastProbed` goes from `visualState.ts`, as only the search for a line used it.
+- `codeSnippets.ts`, `stepLines.ts`, `hashTableTypes.ts`, `runHashTableStepLog` and `isCrumbsLoaded` go, and so does
+  the `step_log` export of `crumbs.wasm` with `step_log_wire.rs`. The engine, `hash_table.rs`, stays: v2's
+  strategies are built on it, and its log is what their C will be checked against. What it answered for linear
+  probing is kept in `e2e/fixtures/hash-table-runs/rust-hash-table.json`, which a test replays on the C.
 
 **A quirk of the C.** `delete` prints "Not found" only after trying every bucket. When it stops at an empty one,
 it returns without printing. It is copied as it is, and 10c can change it.
