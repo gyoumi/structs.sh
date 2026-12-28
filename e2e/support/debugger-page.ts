@@ -312,20 +312,20 @@ export class DebuggerPage {
   }
 
   /**
-   * Steps forward until a step adds nothing to the timeline while the session
+   * Steps forward until a step doesn't move along the timeline while the session
    * goes on: the program waits for a line to be typed. Fails if the session
    * ends or after `maxClicks`.
    */
   async stepUntilWaitingForInput(maxClicks = 60): Promise<void> {
     for (let i = 0; i < maxClicks; i++) {
-      const before = await this.latestStep();
+      const before = await this.timelinePosition();
       if (!(await this.stepForward())) {
         throw new Error(
           `the session ended before the program waited for input; ` +
             `lines visited: [${this.visitedLines.join(', ')}]; the console shows: ${await this.consoleForError()}`,
         );
       }
-      if ((await this.latestStep()) === before) return;
+      if ((await this.timelinePosition()) === before) return;
     }
     throw new Error(
       `the program did not wait for input within ${maxClicks} steps; ` +
@@ -456,9 +456,10 @@ export class DebuggerPage {
     return text === null ? '(the console could not be read)' : JSON.stringify(text.trim());
   }
 
-  /** The number of the last step on the timeline, counted from 0, or -1 before the first. */
-  private async latestStep(): Promise<number> {
-    return Number(await this.timelineSlider.getAttribute('max'));
+  /** The step shown and the last step on the timeline, such as "3 of 5". */
+  private async timelinePosition(): Promise<string> {
+    const slider = this.timelineSlider;
+    return `${await slider.getAttribute('aria-valuenow')} of ${await slider.getAttribute('max')}`;
   }
 
   private recordLine(line: number | null) {

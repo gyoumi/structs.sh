@@ -44,29 +44,37 @@ size_t __wrap___stdio_read(FILE *stream, unsigned char *buffer, size_t length) {
   return __real___stdio_read(stream, buffer, length);
 }
 `;
-const FLUSH_BEFORE_READ = 'structs-flush-before-read.o';
+const FLUSH_BEFORE_READ = 'flush-before-read.o';
 
 let flushBeforeReadCompile: Promise<Uint8Array> | null = null;
 
-/** Compiled once, without -g, so the debugger doesn't take it for part of the program. */
+/**
+ * Compiled once, without -g, so the debugger doesn't take it for part of the
+ * program. A failed compile can be tried again.
+ */
 const compileFlushBeforeRead = () => {
   flushBeforeReadCompile ??= Promise.resolve(
     commands.clang(['-O2', '-c', '-o', FLUSH_BEFORE_READ, '-x', 'c', 'flush.c'], {
       'flush.c': FLUSH_BEFORE_READ_SOURCE,
     })
-  ).then(
-    (files) => files?.[FLUSH_BEFORE_READ] as Uint8Array,
-    (error) => {
+  )
+    .then((files) => {
+      const object = files?.[FLUSH_BEFORE_READ];
+      if (!(object instanceof Uint8Array)) throw new Error('clang left no object file');
+      return object;
+    })
+    .catch((error) => {
       flushBeforeReadCompile = null;
       throw new Error(`The input helper could not be compiled: ${error}`);
-    }
-  );
+    });
   return flushBeforeReadCompile;
 };
 
 export const compileC = async (fileName: string, source: string): Promise<CompileResult> => {
   await loadClang();
   const flushBeforeRead = await compileFlushBeforeRead();
+  // Longer than the program's own name, so it can't be the same.
+  const helperPath = `flush-before-read-${fileName}.o`;
   const decoder = new TextDecoder();
   let errors = '';
 
@@ -77,9 +85,9 @@ export const compileC = async (fileName: string, source: string): Promise<Compil
       [
         ...['-g', '-O0', '-fno-color-diagnostics', '-o', OUTPUT],
         ...['-Wl,--wrap=__stdio_read', '-x', 'c', inputPath(fileName)],
-        ...['-x', 'none', FLUSH_BEFORE_READ],
+        ...['-x', 'none', helperPath],
       ],
-      { [fileName]: source, [FLUSH_BEFORE_READ]: flushBeforeRead },
+      { [fileName]: source, [helperPath]: flushBeforeRead },
       {
         stderr: (bytes) => {
           errors += decoder.decode(bytes ?? undefined, { stream: bytes !== null });
