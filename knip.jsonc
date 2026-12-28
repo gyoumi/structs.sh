@@ -11,7 +11,7 @@
         "e2e/support/progress-reporter.ts",
         "bombadil/specs/*.ts"
       ],
-      "project": ["scripts/**/*.mjs", "e2e/**/*.ts", "bombadil/**/*.{ts,mjs}"]
+      "project": ["scripts/**/*.mjs", "verification/*.mjs", "e2e/**/*.ts", "bombadil/**/*.{ts,mjs}"]
     },
     "client": {}
   },

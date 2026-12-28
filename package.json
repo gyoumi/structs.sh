@@ -26,6 +26,7 @@
     "lint:css": "node scripts/lint-css.mjs",
     "check:workflows": "node scripts/check-workflows.mjs",
     "report:comments": "node scripts/report-new-comments.mjs",
+    "verify:c": "node verification/run.mjs",
     "test:scripts": "node --test scripts/*.test.mjs",
     "e2e:lint": "eslint e2e",
     "bombadil:typecheck": "tsc -p bombadil",
