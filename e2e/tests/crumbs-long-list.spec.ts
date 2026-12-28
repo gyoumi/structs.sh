@@ -18,7 +18,7 @@ import { WIDE } from '../support/stage-playback';
  * 2. While a run plays, the stage keeps the node being walked in view (it pans along the list); when the run
  *    ends or is skipped it keeps the last node it showed in view.
  * 3. The player can drag the stage to see the rest of the list.
- * 4. The list stays one row, and only the crumbs stage changes: the visualiser's linked-list page is unchanged.
+ * 4. The list stays one row. The visualiser's own linked list page does the same since 11b: smallest-drawing-size.spec.ts.
  *
  * A node's size is the on-screen width of its circle; "in view" means its circle lies inside the stage's box.
  * LONG_DRIFT is worked in crumbs-long-list-fixtures.ts. A later `serve` answers /api/crumbs in place of an earlier one.
@@ -199,37 +199,6 @@ test.describe('crumbs long linked lists', () => {
           drawnAsBeforeProblems(await stage.settled(`${ctx}, Run then Skip`), drift26),
           `${ctx}, Run then Skip: every node should be ${drift26}px wide (±1) and inside the stage, as before 3f`,
         ).toEqual([]);
-      });
-    });
-  }
-});
-
-/**
- * The visualiser's own linked-list page keeps shrinking a long list to fit its stage. Measured on d6d399f7:
- * a 20-node list drew 6.6px nodes on a 390x844 phone and 15.8px nodes at 1440x900, every node inside the stage.
- */
-test.describe('visualiser linked list layout', () => {
-  const TWENTY = Array.from({ length: 20 }, (_, i) => 10 + i * 3);
-  for (const { device, use, width } of [
-    { device: '390x844 phone', use: PHONE, width: 6.6 },
-    { device: '1440x900 desktop', use: DESKTOP, width: 15.8 },
-  ]) {
-    test.describe(`on a ${device}`, () => {
-      test.use(use);
-
-      test('a 20-node list still fits the stage, and stays fitted after an append', async ({ page, visualiser }) => {
-        const stage = new StageGeometry(page);
-        const ctx = `/visualiser/linked-lists with 20 nodes [${TWENTY.join(', ')}] on a ${device}`;
-        await visualiser.open('linked-lists', TWENTY);
-        const open = await stage.settled(ctx);
-        expect(open.nodes.map((node) => node.value), `${ctx}: the drawing should show the 20 nodes`).toEqual(TWENTY);
-        expect(drawnAsBeforeProblems(open, width), `${ctx}: every node should be ${width}px wide (±1) and inside the stage, as before 3f`).toEqual([]);
-
-        const appended = `${ctx}, append(90) then Skip to the end`;
-        await visualiser.runToEnd('append', 90);
-        const end = await stage.settled(appended);
-        expect(end.nodes.map((node) => node.value), `${appended}: the drawing should show the 21 nodes`).toEqual([...TWENTY, 90]);
-        expect(end.nodes.filter((node) => !node.inside).map((node) => node.value), `${appended}: every node should still be inside the stage`).toEqual([]);
       });
     });
   }
