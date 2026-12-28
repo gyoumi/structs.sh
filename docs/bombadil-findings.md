@@ -141,25 +141,25 @@ and remove any temporary action-generator workaround recorded below.
   - **Found by:** `2c.2` probes on `/debugger`; with the gate removed, `treeStored` and `consoleShown` fail at once in a live `debugger-shell` run (`rm nope/main` removed `root/main` and printed nothing; `rm ../counter.c` removed `counter.c` from the working folder).
   - **Fix:** #245 made `LocalStorageFS.findNodeByPath` exact (no skipped segments) and fixed `rm` on missing paths to print `rm: <name>: No such file exists`. Removed the `throughFolders` and `misnamedByCd` gates in `shellCommands.ts`.
 
-- **B23. Commands are recognised by their first letters, and a missing or oddly spaced name is taken literally.** (Fixed in #PR.)
+- **B23. Commands are recognised by their first letters, and a missing or oddly spaced name is taken literally.** (Fixed in #301.)
   - **Found by:** `2c.2` probes on `/debugger`; with the gate removed, a live `debugger-shell` run fails at once: `mkdir` alone (`consoleShown`: expected `mkdir: missing operand`, and `treeStored`: a folder called `mkdir`), `touch  a` (`treeStored`: a file with an empty name) and `rmdir x` (`consoleShown`: `rm: rmdir x: is not a file` shown).
   - **Repro:** at the prompt, `mkdir` and `touch` alone create an item called `mkdir` or `touch` (so `mkdir: missing operand` can never show); `touchy` creates `touchy`; `lsfoo` lists; `rmdir work` answers `rm: rmdir work: is not a file`; `rm` and `cd` alone answer about `rm` and `cd`; `touch  a.c` (two spaces) also creates a file with an empty name; `mkdir  d` creates ` d`; `ls work` lists the working folder, not `work`.
   - **Root cause:** `Console.tsx` tests `command.startsWith('ls')` (and `mkdir`, `cd`, `touch`, `rm`) and takes the argument as `command.replace('mkdir ', '')`, so the verb need not be a whole word and a line without the space keeps the verb as its argument; `listFiles` takes no argument.
   - **Fix:** a command is the whole first word of the line, and its argument what follows it, without the spaces around it. `mkdir`, `touch` and `rm` alone say `missing operand`, `cd` alone goes to `root`, and `ls PATH` lists a folder or names a file. `shellCommands.ts` types such lines: oddly spaced, without an argument, words that only start with a command, `ls` with a path or options.
 
-- **B24. `mkdir` error messages lack a trailing newline (folder creation on `mkdir a/b` fixed in #245).** (Fixed in #PR.)
+- **B24. `mkdir` error messages lack a trailing newline (folder creation on `mkdir a/b` fixed in #245).** (Fixed in #301.)
   - **Found by:** `2c.2` probes on `/debugger`.
   - **Repro:** neither `mkdir` error message (`mkdir: cannot create directory ...`, `failed to create a new directory, directory exists`) ends its line, so the next prompt runs on in the same line (`...directory existsstructs.sh/root % pwd`). (#245 added the missing `return`, so `mkdir a/b` no longer creates `a/b`.)
   - **Root cause:** `consolePathStore.createNewDir` omits `\n` on both error messages.
   - **Fix:** every message ends its line. `shellRun.ts` expects it, and `shellCommands.ts` types `mkdir a/b`.
 
-- **B25. The file pane is one command behind the console.** (Fixed in #PR.)
+- **B25. The file pane is one command behind the console.** (Fixed in #301.)
   - **Found by:** `2c.2` probes on `/debugger`.
   - **Repro:** at the prompt, `touch a.c`: the pane lacks `a.c` until it redraws; after `rm a.c` it still shows `a.c`. It redraws when the console gets more text (any further line entered, even an empty one, or the output of the same command), when a file row is clicked, a folder expanded, a dialog opened or closed, the theme toggled, or Compile clicked; collapsing a folder may not redraw the rest. Only the last command that changed the tree and printed nothing can be missing. Clicking the row of a file just removed opens nothing, and typing then is saved as its folder's `data` (as B18 does to `root`).
   - **Root cause:** `Console.tsx` runs the command in an effect after the render that shows its echo, and `consolePathStore` changes `LocalStorageFS` in place without updating any store, so nothing redraws the pane after the command.
   - **Fix:** the pane follows every item added or deleted through `LocalStorageFS`. `treeLag.ts` is gone: `treeShown` requires the pane to match the tree right after each command.
 
-- **B26. `cd` keeps slashes as typed.** (Fixed in #PR.)
+- **B26. `cd` keeps slashes as typed.** (Fixed in #301.)
   - **Found by:** `2c.2` probes on `/debugger`; with the gate removed, `consoleShown` fails at once in a live `debugger-shell` run (`cd <b>x/` in `root/work`: expected the prompt `structs.sh/root/work/<b>x % `, shown `structs.sh/root/work/<b>x/ % `).
   - **Repro:** `cd work/`, `cd //work`, `cd /` and `cd work//sub` give prompts like `structs.sh/root///work/ % `; items made there are stored with paths like `root///work//t`, and `cd ..` only drops a slash.
   - **Root cause:** `consolePathStore.changeDir` checks the path with `findNodeByPath` and `doesDirExists`, which drop empty segments, but keeps `${currWorkingDir}/${dirPath}` as typed.
@@ -171,7 +171,7 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `Console.tsx` ignores unknown commands; `createNewFile` splits its argument at spaces and `createNewDir` does not.
   - **Temporary gate:** none. `shellRun.ts` expects it. When fixing B27, change `shellRun.ts` and its tests to the new messages.
 
-- **B28. A command after a leading space does nothing.** (Fixed in #PR.)
+- **B28. A command after a leading space does nothing.** (Fixed in #301.)
   - **Found by:** `2c.2` implementation, by a probe on the production build; with the gate removed, `consoleShown` fails in a live `debugger-shell` run (` pwd`: expected `/root`, shown nothing).
   - **Repro:** at the prompt type ` ls`, `  pwd` or ` mkdir sp` and Enter: the line is echoed and nothing else happens; without the space each works.
   - **Root cause:** `Console.tsx` trims the whole console chunk (prompt and line) and then removes the prompt with its trailing space, so the line keeps its leading spaces and no `startsWith` matches.
