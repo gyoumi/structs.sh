@@ -2941,10 +2941,11 @@ At rest all four strategies match the other pages, on a desktop and a phone, in 
 camera looks. The rules below are the stage's, so they hold on every page that has a smallest scale (`minScale`): linked lists and
 hash tables.
 
-**A switch between a row and a column.** 11c copied v2, which jumps to the new place at once, and then plays a row made from a
-column at the column's small scale until the run ends.
+**A switch between a row and a column.** 11c copied v2, which plays a row made from a column at the column's small scale until the
+run ends, and jumps to the new place at the start when the whole of the new layout fits.
 
-- The stage moves smoothly to where the run starts, instead of jumping. A page that opens, Clear and New still fit at once.
+- The stage moves smoothly to where the run starts, instead of jumping. A page that opens, Clear and New still fit at once, and so
+  does a switch on an empty table, which has no run: the new drawing replaces the old one at once.
 - As soon as the drawing that is left fits at a bigger scale than the smallest one, the stage zooms in to it. A column's row is
   full size from step 1 on, and going back to the clear step zooms out again.
 - Neither happens to a stage the user has zoomed or dragged since the switch, as before.
@@ -2953,7 +2954,8 @@ column at the column's small scale until the run ends.
 
 **A row on a phone.** The buttons that zoom take 58px on the right, but only down to 151px from the top. A drawing that is too wide
 beside them is no longer panned when all of it fits under them, in the stage's whole width at the smallest scale. It is centred in the
-whole width, at the height it had before, or lower if it would come within 9px or so of the buttons. It stays there for the whole run.
+whole width, at the height it had before, or lower if it would come within 9px or so of the buttons. No step moves it. Once
+the run ends it is centred again, a few pixels off if the pointer is still there, as on every page.
 
 - A hash table's row with its wrap arc is 328px wide, so it fits a phone from 360px wide up, and no step moves it.
 - A list of 6 nodes fits a 390px phone this way too. It was panned before.
@@ -2965,7 +2967,9 @@ middle of the view where it is.
 
 **The description** in the structure picker covers all four strategies.
 
-**Checked against 11c:** the motion recordings are made again only where the camera moves, and nothing but `camera` differs in them.
+**Checked against 11c:** the motion recordings are made again only where the camera moves, and nothing but `camera` differs in them. The
+recordings of switches were of v2's page, with two differences listed in `e2e/support/motion-switches.ts`. The ones made again show
+this page, so those differences are in them and the list goes.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 

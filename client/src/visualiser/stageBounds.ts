@@ -156,6 +156,8 @@ export const fitView = (
     MIN_FIT_SCALE,
     1.25
   );
+  // A node about to appear is the focus before the drawing reaches that far.
+  const drawing = unionBounds(box, focus ?? null) ?? box;
   /** Where the whole width is free, under what `insetRight` keeps clear of. */
   const under: Region | null =
     insetRightUntil === undefined
@@ -175,13 +177,12 @@ export const fitView = (
       bottom: height - edgeMarginY,
     };
     const inside =
-      isInside(prev, box, beside) || (atSmallest && under !== null && isInside(prev, box, under));
+      isInside(prev, box, beside) ||
+      (atSmallest && under !== null && isInside(prev, drawing, under));
     if (inside && !(atSmallest && scale > minScale)) return prev;
   }
   const smooth = transition === 'smooth' && prev.status === 'fitted' ? 'smooth' : 'instant';
   if (scale < minScale) {
-    // A node about to appear is the focus before the drawing reaches that far.
-    const drawing = unionBounds(box, focus ?? null) ?? box;
     const middleY = insetTop + availableHeight / 2 - minScale * (drawing.y + drawing.height / 2);
     if (under) {
       const highest = under.top + edgeMarginY - minScale * drawing.y;
