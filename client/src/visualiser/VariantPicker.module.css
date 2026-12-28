@@ -43,17 +43,6 @@
   color: var(--white);
 }
 
-.refusal {
-  margin: 0;
-  color: var(--error-ink);
-  font-size: 13px;
-  font-weight: 650;
-}
-
-.refusal:empty {
-  display: none;
-}
-
 @media (max-width: 560px) {
   .picker {
     gap: 6px;

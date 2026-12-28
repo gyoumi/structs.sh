@@ -49,8 +49,13 @@ export default class SortsAnimationProducer extends AnimationProducer {
   }
 
   public movePointer(pointer: Polygon | Svg, index: number) {
-    this.addSequenceAnimation(pointer.animate(300).x(getX(index) + +boxWidth / 2 - 5));
+    this.placePointer(pointer, index);
     this.addSequenceAnimation(pointer.animate(300).attr({ opacity: 1 }));
+  }
+
+  /** Moves `pointer` under `index` without showing it, as `movePointer` moves it. */
+  public placePointer(pointer: Polygon | Svg, index: number) {
+    this.addSequenceAnimation(pointer.animate(300).x(getX(index) + +boxWidth / 2 - 5));
   }
 
   public highlightPointer(pointer: Polygon | Svg, colour: string) {

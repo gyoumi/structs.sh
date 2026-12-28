@@ -3,11 +3,12 @@ import { useSearchParams } from 'react-router-dom';
 import { Radio, RadioGroup } from '@ui-sdk/react/radio';
 import Keypad from './Keypad';
 import { maxIndexFor } from './useOperation';
-import { useSnapshot } from './useVisualiser';
+import { useSession, useSnapshot } from './useVisualiser';
 import { operationLabel, Topic } from './topics';
 import styles from './Operations.module.css';
 
 const Operations = ({ topic }: { topic: Topic }) => {
+  const session = useSession();
   const documentation = useSnapshot((s) => s.documentation);
   const size = useSnapshot((s) => s.size);
   const commands = Object.keys(documentation).filter(
@@ -19,6 +20,12 @@ const Operations = ({ topic }: { topic: Topic }) => {
   const fallback = requested && commands.includes(requested) ? requested : commands[0];
   const command = chosen ?? fallback;
 
+  const choose = (next: string | null) => {
+    if (!next) return;
+    setChosen(next);
+    session.dismissOperationError();
+  };
+
   return (
     <section className={styles.ops} aria-labelledby="ops-title">
       <h2 id="ops-title" className={styles.panelTitle}>
@@ -28,7 +35,7 @@ const Operations = ({ topic }: { topic: Topic }) => {
         className={styles.opList}
         aria-labelledby="ops-title"
         value={command ?? null}
-        onValueChange={(next: string | null) => next && setChosen(next)}
+        onValueChange={choose}
       >
         {commands.map((name) => (
           <Radio

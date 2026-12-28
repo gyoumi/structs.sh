@@ -16,6 +16,7 @@ import {
   encodeHeapShare,
 } from '@/visualiser-src/heap-visualiser/util/shareEncoding';
 import { MIN_READABLE_SCALE } from './stageBounds';
+import { hashTableStrategies, heapOrders, type TopicVariants } from './topicVariants';
 
 export type TopicSlug =
   | 'linked-lists'
@@ -44,21 +45,6 @@ export interface Topic {
   share?: TopicShareCodec;
   /** Versions of the structure that the header's picker switches between. */
   variants?: TopicVariants;
-}
-
-/** One version of a structure: its name in the picker, and the command that switches to it. */
-export interface TopicVariant {
-  value: string;
-  label: string;
-  command: string;
-}
-
-export interface TopicVariants {
-  /** The picker's accessible name. */
-  label: string;
-  options: TopicVariant[];
-  /** The option the structure is in, from its `snapshotState`, or undefined when it can't tell. */
-  current(state: unknown): string | undefined;
 }
 
 /** What a link starts the structure on: values to load, or a whole state to restore. */
@@ -105,15 +91,6 @@ const heapShare: TopicShareCodec = {
     const share = decodeHeapShare(segment);
     return share && { state: share };
   },
-};
-
-const heapOrders: TopicVariants = {
-  label: 'Heap order',
-  options: [
-    { value: 'max', label: 'Max-heap', command: 'switchToMax' },
-    { value: 'min', label: 'Min-heap', command: 'switchToMin' },
-  ],
-  current: (state) => readHeapState(state)?.order,
 };
 
 export const topics: Topic[] = [
@@ -191,10 +168,15 @@ export const topics: Topic[] = [
       'Eleven buckets where each key goes to bucket key % 11, probing to the next bucket past collisions and leaving a DEL tombstone behind when a key is deleted.',
     minScale: MIN_READABLE_SCALE,
     share: hashTableShare,
+    variants: hashTableStrategies,
     operations: {
       insert: 'Insert',
       search: 'Search',
       delete: 'Delete',
+      switchToLinear: 'Switch to linear probing',
+      switchToQuadratic: 'Switch to quadratic probing',
+      switchToDouble: 'Switch to double hashing',
+      switchToChaining: 'Switch to separate chaining',
     },
   },
   {

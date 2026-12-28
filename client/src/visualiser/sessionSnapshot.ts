@@ -3,6 +3,11 @@ import type { Documentation } from '@/visualiser-src/common/typedefs';
 import type VisualiserController from '@/visualiser-src/controller/VisualiserController';
 import type { PlaybackStage } from '@/visualiser-src/controller/VisualiserController';
 
+/** The last error a command returned, whoever ran it, so the Operations panel can show it. */
+export type OperationError =
+  | { status: 'none' }
+  | { status: 'shown'; id: number; command: string; message: string };
+
 interface LastRun {
   id: number;
   command: string;
@@ -21,6 +26,7 @@ export interface VisualiserSnapshot {
   line: number | null;
   code: string[];
   lastRun: LastRun | null;
+  operationError: OperationError;
   speed: number;
   layoutVersion: number;
   /** The running count of the sort being shown (quicksort's comparisons) at the current step. */
@@ -50,6 +56,7 @@ export const initialSnapshot: VisualiserSnapshot = {
   code: [],
   size: 0,
   lastRun: null,
+  operationError: { status: 'none' },
   speed: 1,
   layoutVersion: 0,
   comparisons: 0,
@@ -68,10 +75,6 @@ export type InitialContent =
   | { kind: 'state'; state: unknown };
 
 export type RunStart = { status: 'none' } | { status: 'captured'; state: unknown };
-
-export type TickerState =
-  | { status: 'sleeping' }
-  | { status: 'running'; frame: number; idleFrames: number };
 
 export const normalizeInitial = (initial?: InitialContent | number[]): InitialContent => {
   if (initial === undefined) return { kind: 'random' };
