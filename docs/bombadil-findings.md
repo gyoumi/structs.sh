@@ -207,11 +207,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `CollapsibleSection.tsx` toggles in its `onKeyDown`, and the button's own click on Enter or Space toggles it back.
   - **Temporary gate:** none needed: the spec presses no key on a section header. Add Enter and Space on a focused header when fixing B33.
 
-- **B34. A value of 0 is drawn as `??`.**
+- **B34. A value of 0 is drawn as `??`.** (Fixed in #299.)
   - **Found by:** `2c.3` probes on `/debugger`.
   - **Repro:** draw a list whose node holds 0 in its Node Data field: the node shows `??`. A `char` shows its number (97 for `a`).
   - **Root cause:** `linkedListEntities.ts:31` writes `node.data ? node.data.toString() : '??'`, so 0 counts as missing.
-  - **Temporary gate:** none needed: `annotate.c` holds no 0 and no `char` in a Node Data field. Add one when fixing B34.
+  - **Fix:** #299 writes 0 as `0`, and `??` only for a value that could not be read. A node in fresh memory now shows `0` until its value is set, as that memory holds 0 and nothing tells the two apart. In memory used again after a `free` it shows what was left there, as before. Generated programs now also set values to 0, and the drawing is compared with 0 as `0`. A `char` still shows its number.
 
 - **B35. A list whose next field uses a typedef cannot be drawn.**
   - **Found by:** `2c.3` probes on `/debugger`.
@@ -261,11 +261,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** not traced further than `AnimatePresence` in `linkedListVisualizer.tsx`: it keeps every leaving part until all have finished leaving, and one whose animation was cut short seems never to finish.
   - **Temporary gate:** `bombadil/debugger/configPage.ts` (`seenGroups`): the drawing is read without its fully see-through parts, as a user sees it. Count them again when fixing B42.
 
-- **B43. Locking after a pan does not go back to the drawing's centre.**
+- **B43. Locking after a pan does not go back to the drawing's centre.** (Fixed.)
   - **Found by:** `2c.5` probes on `/debugger`; with the check of a lock after a pan made as strict as any other lock, `viewMatches` fails in 3 of 3 60s `debugger-view` runs (expected the view `-233.3 -337.5 1000 1000`, seen it settle at `-258.2 -380.1 1000 1000`).
   - **Repro:** unlock the view, drag the drawing, and lock it again with no new step shown since unlocking: the view glides back to a place off the drawing's centre by the drag's first move. Each more round of unlock, drag and lock adds to it (three rounds of a drag of 80px in 2 moves: x -166.7, -236.7, -306.7, -376.7), until another step is shown. With a step shown between unlocking and dragging, locking goes back to the centre.
   - **Root cause:** `handleDrag` in `svgComponent.tsx` changes `centerCoord` in place (`centerCoord.x -= ...`). Right after unlocking that is the same object as the `centerCoord` prop, which locking goes back to.
-  - **Temporary gate:** `bombadil/debugger/viewWatch.ts`: after a pan the view's home is `shifted` until the next step, and a lock then only checks the view's size (`lockedDifference`). Treat `shifted` like `drawing` when fixing B43.
+  - **Fix:** Panning updates only the unlocked view. Locking discards the pan and zoom, then centres the drawing at 100%. Bombadil checks both position and size after every lock.
 
 - **B44. Every wheel event over the drawing logs a console error.** (Minor.)
   - **Found by:** `2c.5` probes on `/debugger`, also while locked: `Unable to preventDefault inside passive event listener invocation.`. Chrome logs it through its Log domain, not through `console.error`, and Bombadil 0.8 reads only `console` calls, so no run sees it: `debugger-view` runs pass with wheel actions in every one, and no state holds a console error.
@@ -279,11 +279,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `drag` on the `motion.g` in `drawableEdge.tsx` and `drawablePointer.tsx`.
   - **Fix:** Only the diagram handles drags. Locked arrows and labels stay in place. When unlocked, dragging either pans the diagram. Bombadil now accepts drag and wheel targets anywhere on the drawing.
 
-- **B46. Zooming or panning just after unlocking can be undone by the glide.**
+- **B46. Zooming or panning just after unlocking can be undone by the glide.** (Fixed.)
   - **Found by:** `2c.5`; the first 60s `debugger-view` run, which unlocked as soon as the view matched, failed `viewMatches` (a drag of -98,30px just after unlocking did not move the view). With the gate removed, 1 of 2 runs fails the same way.
   - **Repro:** while locked, show a new step (or lock, or load the page) and within 1.25s unlock and zoom or pan: the glide wins, so the label says 105% and the view stays at 100%, or a pan does nothing, until the next zoom or pan. A step starts a glide of 1.25s also when the view does not move, so nothing on screen tells it is running.
   - **Root cause:** `handlePosSimulation` in `svgComponent.tsx` calls `controls.set` while the `controls.start` of the glide still runs, and the glide's later frames overwrite it.
-  - **Temporary gate:** `bombadil/debugger/viewActions.ts` unlocks only once the view is `still` (`viewExtractor.ts`: locked, and no step, lock, load or move of the drawing or view for 1.5s); it waits for that, at most 4s. Unlock at any time when fixing B46.
+  - **Fix:** Once unlocked, the first pan or zoom interrupts any remaining centring animation. Bombadil no longer waits an extra 1.5 seconds before unlocking.
 
 - **B47. Scrolling sideways over the unlocked drawing zooms in.** (Minor.)
   - **Found by:** `2c.5`, reading `svgComponent.tsx`, and a probe: a wheel event of `deltaX` 100 and `deltaY` 0 takes the view from 100% to 105%.
@@ -411,6 +411,12 @@ and remove any temporary action-generator workaround recorded below.
   - **Repro:** point four variables at a node with another node right below it in the same column, in the same list or a separate one: the fourth name is hidden behind that node's circle.
   - **Root cause:** rows are 300 apart (`ROW_GAP` in `linkedListLayout.ts`), which is room for three names; each more needs 40 (`drawablePointer.tsx`).
   - **Temporary gate:** none: nothing checks that names are clear of nodes. Add a check when fixing B67.
+
+- **B69. A struct or an empty array as Node Data is not drawn as its value.** (Minor.)
+  - **Found by:** Astra's review of the fix of B34, by reading the code.
+  - **Repro:** give a node a struct field, such as `struct point at;`, and choose it as Node Data: the node shows `[object Object]`. An empty array shows no text at all. A struct with a field called `toString` makes the drawing throw.
+  - **Root cause:** `linkedListEntities.ts` writes any value with `toString()`.
+  - **Temporary gate:** none: no program of the spec has such a field. Add one when fixing B69.
 
 - **B68. An answer is typed on the line below its prompt until Enter.** (Fixed in #295.)
   - **Found by:** screenshots of the B13 fix (#293).
