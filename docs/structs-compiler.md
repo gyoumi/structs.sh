@@ -2946,8 +2946,8 @@ run ends, and jumps to the new place at the start when the whole of the new layo
 
 - The stage moves smoothly to where the run starts, instead of jumping. A page that opens, Clear and New still fit at once, and so
   does a switch on an empty table, which has no run: the new drawing replaces the old one at once.
-- Each step of such a run is fitted again, so a column's row is full size from step 1 on, whatever size the column had. Going back to
-  the clear step zooms out again.
+- The stage fits again when the clear step ends, so a column's row is full size from step 1 on, whatever size the column had. Going
+  back to the clear step zooms out again.
 - Neither happens to a stage the user has zoomed or dragged since the switch, as before.
 - A switch that keeps the row keeps the view too, as an insert does. It used to nudge the row at the start. So the four switches are no
   longer `noTimeline`: a structure names its `layout` (`'row'` or `'column'`), and the stage fits again when a run changes it.

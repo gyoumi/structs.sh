@@ -74,7 +74,7 @@ const Stage = ({
     : { status: 'running', bounds: targetBounds, focus };
   const latestRef = useRef({ run: now, runId });
   latestRef.current = { run: now, runId };
-  /** The run that last changed the layout. Its old layout goes on the way, so every step fits again. */
+  /** The run that last changed the layout. Its old layout is only drawn in its first step. */
   const relaidRunRef = useRef<number | null>(null);
   const prevStep = useRef(step);
 
@@ -146,9 +146,11 @@ const Stage = ({
 
   useLayoutEffect(() => {
     const jumped = Math.abs(step - prevStep.current) > 1;
+    const passedFirst = (step === 0) !== (prevStep.current === 0);
     prevStep.current = step;
     if (camera.status === 'manual' || camera.status === 'dragging') return;
-    const relaid = runId !== null && runId === relaidRunRef.current;
+    const { runId: id } = latestRef.current;
+    const relaid = passedFirst && id !== null && id === relaidRunRef.current;
     dispatchFit(
       'auto-fit',
       complete || relaid ? 'always' : 'if-overflowing',
@@ -157,7 +159,7 @@ const Stage = ({
         ? { status: 'finished', focus: jumped && followsSkip ? focus : null }
         : { status: 'running', bounds: targetBounds, focus }
     );
-  }, [step, complete, targetBounds, focus, runId, camera.status, followsSkip, dispatchFit]);
+  }, [step, complete, targetBounds, focus, camera.status, followsSkip, dispatchFit]);
 
   useEffect(() => {
     const container = containerRef.current;
