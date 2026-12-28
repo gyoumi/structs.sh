@@ -1,6 +1,7 @@
 // Checkpoint 2c.5 properties for the drawing's view: it shows what the
-// view's reducer says (viewWatch.ts) within 4s of each change, and the lock
-// icon, the button's label and the cursor agree. The first holds for one
+// view's reducer says (viewWatch.ts) within 4s of each change, the lock
+// icon, the button's label and the cursor agree, and the locked view shows
+// the whole drawing (B50). The first holds for one
 // subject (the drawing's subject and the view's version): a new one
 // restarts it. viewActions.ts waits while it is open. Neither can judge a
 // view that cannot be read, or moves that cannot be made, so viewReadable
@@ -40,3 +41,6 @@ export const drawingTextUnselected = always(() => !model().selected);
 
 /** The lock icon, the button's label and the svg's cursor say the same within 4s. */
 export const viewControlsAgree = always(() => model().controls === null || eventually(() => model().controls === null).within(4, 'seconds'));
+
+/** Whenever part of the locked drawing at rest is outside the svg, the whole drawing is in view within 4s. */
+export const wholeDrawingSeen = always(() => model().cutOff.length === 0 || eventually(() => model().cutOff.length === 0).within(4, 'seconds'));
