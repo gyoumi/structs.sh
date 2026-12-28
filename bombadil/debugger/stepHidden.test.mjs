@@ -78,6 +78,8 @@ describe('the session\'s own file open again', () => {
     const moving = { backDisabled: true, forwardDisabled: true };
     table([
       [ready(COUNTER, L3_UNSEEN, 3), 'forward', view(COUNTER_LINES.slice(0, 5), 3, moving), fetching(COUNTER, L3_UNSEEN, 3), 'step 4 was added, step 3 still shown'],
+      [ready(COUNTER, L3_UNSEEN, 3), 'forward', view(COUNTER_LINES.slice(0, 5), 3, { ...moving, line: null }), BROKEN, 'step 3 is still shown, so it has a line'],
+      [ready(COUNTER, L3_UNSEEN, 3), 'forward', view(COUNTER_LINES.slice(0, 5), 3, { ...moving, line: COUNTER.lineCount + 1 }), BROKEN, 'counter.c has 7 lines'],
     ]);
   });
 });

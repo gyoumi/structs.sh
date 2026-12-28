@@ -86,10 +86,13 @@ function movingStatus(state: Live, action: StepAction, page: StepPage): 'fetchin
         ? 'fetchingThenPlay'
         : null;
   if (status === null || page.max !== latest + 1 || page.buffering) return null;
-  // The latest step's line may not have been seen yet.
-  const lineBefore = latest === -1 ? null : (state.steps[latest].line ?? page.line);
-  const shownBefore =
-    (latest === -1 ? page.index <= 0 : page.index === latest) && (page.line === 'hidden' || page.line === lineBefore);
+  const lineBefore = latest === -1 ? null : state.steps[latest].line;
+  // The latest step's line may not have been seen yet: then any line of the program will do.
+  const isLineBefore =
+    latest >= 0 && lineBefore === null && page.line !== 'hidden'
+      ? isLineOf(page.line, state.program.lineCount)
+      : page.line === 'hidden' || page.line === lineBefore;
+  const shownBefore = (latest === -1 ? page.index <= 0 : page.index === latest) && isLineBefore;
   return shownBefore && page.active && page.backDisabled && page.forwardDisabled ? status : null;
 }
 
