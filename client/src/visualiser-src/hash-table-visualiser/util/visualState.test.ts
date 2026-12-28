@@ -23,9 +23,10 @@ const TOMB: HashSlot = { kind: 'tombstone' };
 const occ = (key: number): HashSlot => ({ kind: 'occupied', key });
 
 describe('visualState helpers', () => {
-  test('pointerForStep maps all 8 HashStep variants', () => {
+  test('pointerForStep maps all 9 HashStep variants', () => {
     const cases: [HashStep, ReturnType<typeof pointerForStep>][] = [
       [{ kind: 'computeHash', key: 21, capacity: 11, index: 10 }, { status: 'hidden' }],
+      [{ kind: 'computeSecondHash', key: 21, step: 7 }, { status: 'hidden' }],
       [{ kind: 'notFound', key: 21 }, { status: 'hidden' }],
       [{ kind: 'tableFull', key: 21 }, { status: 'hidden' }],
       [

@@ -20,6 +20,7 @@ import { createRng } from '@/test/sortingParity';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { CODE_CANVAS, VISUALISER_CANVAS } from '@/visualiser-src/common/constants';
 import { canvasThemes } from '@/visualiser/canvasThemes';
+import type { HashSlot } from '../c/hashTableStep';
 import GraphicalHashTable from './GraphicalHashTable';
 
 // GraphicalHashTable on linear_probing.c ("The page on it (10b)" in section 27 of docs/structs-compiler.md): the table
@@ -194,7 +195,7 @@ describe('a call that throws while it draws', () => {
   const kept = (hashTable: GraphicalHashTable) => ({
     slots: pictureOf(hashTable.slots),
     data: hashTable.data,
-    snapshot: pictureOf(hashTable.snapshotState()),
+    snapshot: pictureOf(hashTable.snapshotState() as HashSlot[]),
   });
 
   // The table is drawn in one canvas, and the code of the animation in the other.

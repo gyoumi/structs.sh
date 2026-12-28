@@ -192,6 +192,7 @@ export const pointerProblem = (index: number | null): string => {
 /** A C statement each non-probe step may highlight, matched against `codeLines[line - 1]`. */
 const STATEMENT: Record<Exclude<HashStep['kind'], 'probe'>, RegExp> = {
   computeHash: /key % ht->size/,
+  computeSecondHash: /step = 7 - \(key % 7\)/,
   place: /ht->(keys|state)\[target\]/,
   alreadyPresent: /^\s*return;/,
   tableFull: /Table is full/,
@@ -200,22 +201,28 @@ const STATEMENT: Record<Exclude<HashStep['kind'], 'probe'>, RegExp> = {
   notFound: /return false;|Not found/,
 };
 
-const statementFor = (step: HashStep, isInsert: boolean): RegExp => {
+/**
+ * In an insert, `target = idx;` runs only for the first DEL. Once `target` is set, any DEL, that one again included,
+ * stops at the `== DELETED && target == -1` test.
+ */
+const statementFor = (step: HashStep, isInsert: boolean, hadTombstone: boolean): RegExp => {
   if (step.kind !== 'probe') return STATEMENT[step.kind];
   if (step.slot.kind === 'empty') return /state\[idx\]\s*==\s*EMPTY/;
   if (step.slot.kind === 'tombstone' && isInsert) {
-    return step.firstTombstone === step.index
+    return !hadTombstone && step.firstTombstone === step.index
       ? /^\s*target = idx;$/
       : /state\[idx\]\s*==\s*DELETED/;
   }
   return /state\[idx\]\s*==\s*OCCUPIED/;
 };
 
-/** The bucket the pointer sits under at a step: none for computeHash, notFound and tableFull. */
+/** Whether a probe before `steps[i]` found a DEL. */
+const tombstoneSeenBefore = (steps: readonly HashStep[], i: number) =>
+  steps.slice(0, i).some((step) => step.kind === 'probe' && step.firstTombstone !== null);
+
+/** The bucket the pointer sits under at a step: none for either hash, notFound and tableFull. */
 export const pointerIndexOf = (step: HashStep): number | null =>
-  step.kind === 'computeHash' || step.kind === 'notFound' || step.kind === 'tableFull'
-    ? null
-    : step.index;
+  'index' in step && step.kind !== 'computeHash' ? step.index : null;
 
 /**
  * The buckets lit at a step, as { index: role }: the probed bucket in compare (plus, in an insert,
@@ -241,30 +248,31 @@ export const expectedRoles = (step: HashStep, isInsert: boolean): Record<number,
   }
 };
 
-/** Indices of the steps that probe bucket 0 straight after probing bucket 10. */
+/**
+ * Indices of the probes of a bucket to the left of the one before: linear probing's 10 → 0, and for example quadratic
+ * probing's 9 → 5. The wrap arc shows at exactly these.
+ */
 export const wrapStepIndices = (steps: readonly HashStep[]) =>
   steps.flatMap((step, i) => {
     const prev = steps[i - 1];
-    const wraps = step.kind === 'probe' && step.index === 0 && prev?.kind === 'probe';
-    return wraps && prev.index === 10 ? [i] : [];
+    return step.kind === 'probe' && prev?.kind === 'probe' && step.index < prev.index ? [i] : [];
   });
 
 /**
  * Seeks to each `controller.stepTimes[i]` and lists where the drawing disagrees with `steps[i]`:
  * the highlighted line and its C statement, which buckets are lit in which canvasTheme colour, the key and
  * number text colours, the pointer under the step's bucket (hidden when there is none), and the
- * wrap arc hidden before the 10 → 0 probe and shown on it.
+ * wrap arc, shown at the wrapStepIndices steps and hidden at every other.
  */
 export const stopProblems = (controller: VisualiserController, steps: readonly LinedStep[]) => {
   const codeLines = controller.code.split('\n');
   const isInsert = /void insert\(/.test(controller.code);
   const wrapAt = wrapStepIndices(steps);
-  const firstWrap = wrapAt[0] ?? Infinity;
   return steps.flatMap((step, i) => {
     controller.seekTime(controller.stepTimes[i]);
     const line = controller.currentLine;
     const statement = line === null ? '<no line>' : (codeLines[line - 1] ?? '<past the end>');
-    const wantStatement = statementFor(step, isInsert);
+    const wantStatement = statementFor(step, isInsert, tombstoneSeenBefore(steps, i));
     const lit = show(litRoles());
     const wantLit = show(expectedRoles(step, isInsert));
     const issues = [
@@ -275,12 +283,9 @@ export const stopProblems = (controller: VisualiserController, steps: readonly L
       lit === wantLit ? '' : `lit buckets (index: role) ${lit}, want ${wantLit}`,
       ...textPaintProblems(),
       pointerProblem(pointerIndexOf(step)),
-      i < firstWrap && wrapShown()
-        ? `[data-hash-wrap] shown before any 10 → 0 probe (the wrap is at step ${show(wrapAt)})`
-        : '',
-      wrapAt.includes(i) && !wrapShown()
-        ? '10 → 0 probe: [data-hash-wrap] should be shown (opacity 1)'
-        : '',
+      wrapShown() === wrapAt.includes(i)
+        ? ''
+        : `[data-hash-wrap] is ${wrapShown() ? 'shown' : 'hidden'}, want it shown only on a probe to the left of the one before (steps ${show(wrapAt)})`,
     ].filter(Boolean);
     return issues.length ? [`stop ${i} ${show(step)}: ${issues.join('; ')}`] : [];
   });
