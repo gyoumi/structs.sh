@@ -75,7 +75,7 @@ void delete(HashTable ht, int key) {
     for (int i = 0; i < ht->size; i++) {
         int idx = (start + i) % ht->size;
         if (ht->state[idx] == EMPTY) {
-            return;
+            break;
         }
         if (ht->state[idx] == OCCUPIED && ht->keys[idx] == key) {
             ht->state[idx] = DELETED;
