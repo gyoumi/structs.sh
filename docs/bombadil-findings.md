@@ -225,7 +225,7 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `LinkedListNodeAnnotation.tsx` picks next fields with `field.typeName.includes(typeDecl.typeName)`, and `struct node_box *` includes `struct node`.
   - **Temporary gate:** none: no program of the spec has such a field. Add one when fixing B36.
 
-- **B37. A circular list freezes the drawing.** (Fixed in #313.)
+- **B37. A circular list freezes the drawing.** (Fixed in #314.)
   - **Found by:** `2c.3` probes on `/debugger`.
   - **Repro:** make a list whose last node points back to the first: the console logs `This list has no node with a NULL next, so it has no end`, and the drawing stays at the step before.
   - **Root cause:** `linkedListLayout.ts:13` throws when no node has a NULL next.
