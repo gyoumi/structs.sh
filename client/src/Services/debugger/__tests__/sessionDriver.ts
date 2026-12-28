@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import type { FakeRunnerWorker } from '../wasm/__tests__/runnerTestKit';
 import type { CompileResult, Compiler } from '../wasm/compilerTypes';
 import { WasmDebugger } from '../wasmDebugger';
-import { createSessionHistory, hasMoreToShow } from './sessionHistory';
+import { createSessionHistory, hasMoreToDo } from './sessionHistory';
 import { type Program, recordingOf } from './sessionPrograms';
 import { RUN_TIME_LIMIT_MS, standbyRecorder } from './wasmDebuggerTestKit';
 
@@ -123,8 +123,8 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
     wasm.step().then((result) => {
       pending.result = result;
       history.note(`step() ${number} gave ${result}`);
-      if (!result && run && run === history.running() && hasMoreToShow(run))
-        stepProblem = `step() ${number} gave up with more to show or print`;
+      if (!result && run && run === history.running() && hasMoreToDo(run))
+        stepProblem = `step() ${number} gave up with more to do`;
     });
   };
 

@@ -24,9 +24,8 @@ const TYPES: Recording['types'] = [{ typeName: 'struct node', fields: [] }];
 const CALLED_LINES_FROM = 100;
 
 const stepAt = (line: number, output = ''): Step => ({
-  function: 'main',
+  ...(line < CALLED_LINES_FROM ? { function: 'main', depth: 0 } : { function: 'called', depth: 1 }),
   line,
-  depth: 0,
   output,
   variables: {},
   heap: {},

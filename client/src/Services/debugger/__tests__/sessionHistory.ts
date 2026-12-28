@@ -110,10 +110,11 @@ const wrongEnd = (run: Run): string | null => {
     : `ended after ${run.steps} of ${steps.length} steps, having printed ${show(printed)}`;
 };
 
-/** Whether stepping should show or print something, with the input typed so far. */
-export const hasMoreToShow = (run: Run) => {
-  const { steps } = recordingFor(run);
+/** Whether stepping should show, print or end something, with the input typed so far. */
+export const hasMoreToDo = (run: Run) => {
+  const { steps, end } = recordingFor(run);
   return (
+    !('waitingForInput' in end) ||
     run.steps < steps.length ||
     (pauseOf(run) !== undefined && !pauseShown(run)) ||
     run.outputs.join('') !== outputOf(run, steps.length)
