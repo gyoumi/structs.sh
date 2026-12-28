@@ -2848,6 +2848,7 @@ different agent writes the tests from the spec than writes the implementation.
 | Layer | Command | What it checks |
 |---|---|---|
 | Rust instrumenter | `cd instrumenter && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` | Read hooks on `Instr::Load`, no hooks in libc, `structs.visual` round-trip, existing DWARF/null/alloc tests |
+| Page C checks | `pnpm run verify:c` | The algorithms in the pages' C, for every input up to a size ([what each covers](../verification/README.md)) |
 | Client unit tests | `pnpm run instrumenter && cd client && pnpm test` | `openSession` multi-op state & snapshots, `treeSteps` on the real `bst.c` against the page's recordings, `TreeStep` → `BSTAnimationProducer` playback, schema inference (step 4) |
 | Client types, lint, build | `cd client && pnpm run tsc && pnpm run lint && pnpm run build` | Type safety, explicit state machines, bundle build |
 | Playwright e2e | `pnpm run e2e:typecheck && pnpm run e2e` | All existing BST visualiser behaviours (insert, delete, rotations, traversals, stepping, share links) + new debugger BST stepping & no-vanishing-node checks |

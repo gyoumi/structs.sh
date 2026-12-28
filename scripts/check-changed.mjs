@@ -34,6 +34,7 @@ const e2e = under('e2e/');
 const instrumenter = changed.filter((p) => p.startsWith('instrumenter/') || p === 'rust-toolchain.toml');
 const crumbs = changed.filter((p) => p.startsWith('game-server/') || p === 'rust-toolchain.toml');
 const scripts = under('scripts/');
+const pageC = changed.filter((p) => p.startsWith('verification/') || /^client\/src\/visualiser-src\/[^/]+\/c\/[^/]+\.c$/.test(p));
 const workflows = changed.filter((p) => p.startsWith('.github/workflows/') || p === 'scripts/check-workflows.mjs');
 const cssFiles = changed.filter((p) => p.endsWith('.css') || p === 'scripts/lint-css.mjs');
 const codeFiles = changed.filter((p) => inScope(p));
@@ -124,6 +125,10 @@ if (checkClient || instrumenter.length || crumbs.length) {
     if (toBuild.length && !cargo) skipped.push(`${toBuild.join(' and ')}: build (cargo is not installed; the unit tests use the old build)`);
     add('client: unit tests', bin('client', 'vitest'), ['run'], join(root, 'client'));
   }
+}
+if (pageC.length) {
+  if (onPath('cbmc') && onPath('clang')) add('page C checks', process.execPath, [join(root, 'verification/run.mjs')]);
+  else skipped.push('page C checks (cbmc or clang is not installed; see verification/README.md)');
 }
 if (prose.length) {
   if (onPath('vale')) add('docs: vale', 'vale', prose);

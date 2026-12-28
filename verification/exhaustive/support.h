@@ -1,0 +1,50 @@
+// Counts the program's live allocations, so a check can tell a leak, and
+// records what it prints. Include before SOURCE.
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static long live_blocks;
+static char printed[4096];
+static size_t printed_length;
+
+static inline void *counted_malloc(size_t size) {
+    live_blocks++;
+    return malloc(size);
+}
+
+static inline void *counted_realloc(void *block, size_t size) {
+    if (block == NULL) live_blocks++;
+    return realloc(block, size);
+}
+
+static inline void counted_free(void *block) {
+    if (block != NULL) live_blocks--;
+    free(block);
+}
+
+static inline int record_printf(const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    int length = vsnprintf(printed + printed_length, sizeof(printed) - printed_length, format, args);
+    va_end(args);
+    printed_length += (size_t)length;
+    return length;
+}
+
+static inline void clear_printed(void) {
+    printed_length = 0;
+    printed[0] = '\0';
+}
+
+static inline void print_values(FILE *out, const char *label, const int values[], int count) {
+    fprintf(out, "%s [", label);
+    for (int i = 0; i < count; i++) fprintf(out, "%s%d", i ? ", " : "", values[i]);
+    fprintf(out, "]\n");
+}
+
+#define malloc counted_malloc
+#define realloc counted_realloc
+#define free counted_free
+#define printf record_printf
