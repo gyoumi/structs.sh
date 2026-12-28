@@ -35,11 +35,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `CodeEditor.tsx` passes the file's text to react-ace as `value`; react-ace loads it with `editor.setValue` (`react-ace/lib/ace.js`, `componentDidUpdate`), which Ace records in the same undo history as typing. Undoing it fires a normal change, which `handleSetCode` saves into the file now open.
   - **Fix:** #257 resets Ace's undo history when the open file changes. Bombadil now tries Undo even before the first edit and leaves grouping to Ace. Until an edit or typing, `filesKept` requires Undo to leave every stored file unchanged, including when switching back to a previously edited file.
 
-- **B5. A compile error leaves no inspector tab selected.**
+- **B5. A compile error leaves no inspector tab selected.** (Fixed in #248.)
   - **Found by:** `2a.2` probes on `/debugger`; `inspectorTabSelected` and `viewSettingsKept` fail when the gate is removed.
   - **Repro:** Open `compile_error.c` (or any file with a syntax error) and click `Compile`. Neither `Configure` nor `Inspect` is selected (`aria-selected="false"` on both) and the inspector pane is blank until a tab is clicked.
   - **Root cause:** the `compileError` handler in `client/src/Services/debugger/buildDebuggerEvents.ts` calls `updateCurrFocusedTab('2')`, but the inspector in `DevelopmentMode.tsx` only has tabs `0` (Configure) and `1` (Inspect).
-  - **Temporary gate:** `isTabSelected` and `areViewSettingsKept` (`bombadil/debugger/editorChecks.ts`) accept no selected tab while `tabBlankedByError` is set: since the last tab click or reload, a compile was rejected, or a compile that could fail was superseded before it settled, so its error may still land (`debuggerExtractor.ts`). Remove that gate when fixing B5.
+  - **Fix:** #248 stopped the handler from choosing a tab, so the one selected stays. Its gate in `editorChecks.ts` and `debuggerExtractor.ts` stayed until #304: now some tab must always be selected, also after a rejected compile.
 
 - **B6. The onboarding tour's X button does not end the tour, except on the last step.** (Minor.)
   - **Found by:** `2a.2` probes on `/debugger`.
@@ -61,11 +61,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `CodeEditor.tsx` builds its `current-line-marker` from the current step's `location.lineNumber` only, whatever file `currFocusFilePath` shows.
   - **Fix:** the line is highlighted only while the compiled file is open. `highlightInOwnFile` checks this in the stepping, timeline and console specs.
 
-- **B9. The Configure tab's Stack Variable list always shows the latest step's variables.**
+- **B9. The Configure tab's Stack Variable list always shows the latest step's variables.** (Fixed in #304.)
   - **Found by:** `2b.1` probes on `/debugger`; `steppingConsistent` fails within seconds when the gate is removed.
   - **Repro:** Compile `linked_list.c`, step forward to index 7 (inside `prepend`), then step back to index 1. The list still shows `head`, `value` and `n`; at index 1 it had shown `list` and `done`.
   - **Root cause:** `Configuration.tsx` lists `latestProgramState.variables` rather than the current step's.
-  - **Temporary gate:** `withVariables` in `bombadil/debugger/stepWatch.ts` compares the variable list only at the latest step. Remove that gate when fixing B9, so every step's list is compared with the one first seen.
+  - **Fix:** the list shows the variables of the step shown, and none while no step is shown (after Compile, or after Play on a fresh session, B11). `stepWatch.ts` compares every step's list with the one first seen there.
 
 - **B10. A step that arrives after the slider moved lands on the wrong step.** (Fixed in #303.)
   - **Found by:** `2b.1` probes on `/debugger`; in `2b.2` a temporary `stepThenSlide` action (`Step forward`, then `Home` on the slider in the same tick) made `steppingConsistent` fail within 42s of a live `debugger-timeline` run (`expected step 30 of 30, shown step 1 of 30`).
@@ -183,11 +183,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `TypeAnnotation.tsx` only calls its own `setSelectedRole`; nothing removes the type's annotation from the store, so the parser still draws it.
   - **Temporary gate:** `bombadil/debugger/configDrawing.ts` (`expectedDrawing`): no drawing is compared while a type that can be drawn is Not Visualized; its row still is. Remove that line when fixing B29.
 
-- **B30. Type settings are lost when Types closes or Inspect is visited.**
+- **B30. Type settings are lost when Types closes or Inspect is visited.** (Sections fixed in #304; type settings still open.)
   - **Found by:** `2c.3` probes on `/debugger`; with the gate removed, `configRolesImmediate` fails in a live `debugger-configure` run (after Inspect and back, `struct pair` shows Not Visualized, its default role).
-  - **Repro:** compile `annotate.c`, step once, set `struct item`'s Node Data to `weight` or a type to Not Visualized. Close Types for longer than its fade, or open Inspect and come back: every type is back to its default (Linked List Node, the first Node Data and Next Node) and the drawing changes with it. Stack settings are kept. A closed section also opens again after a visit to Inspect.
-  - **Root cause:** `TypeAnnotation.tsx` and `ConfigurationSelect` keep the choice in `useState`, and `LinkedListNodeAnnotation.tsx` registers the defaults again when it mounts. `CollapsibleSection.tsx` starts with `useState(true)`. Radix Tabs unmount the hidden tab, and a closed section unmounts its rows.
-  - **Temporary gate:** `bombadil/debugger/configActions.ts` (`canCloseTypes`, `canLeaveConfigure`): Types is closed and Configure left only while every type has its default settings, and Configure is left only with both sections open. Make both return true when fixing B30.
+  - **Repro:** compile `annotate.c`, step once, set `struct item`'s Node Data to `weight` or a type to Not Visualized. Close Types for longer than its fade, or open Inspect and come back: every type is back to its default (Linked List Node, the first Node Data and Next Node) and the drawing changes with it. Stack settings are kept. A closed section also opened again after a visit to Inspect.
+  - **Root cause:** `TypeAnnotation.tsx` and `ConfigurationSelect` keep the choice in `useState`, and `LinkedListNodeAnnotation.tsx` registers the defaults again when it mounts. `CollapsibleSection.tsx` started with `useState(true)`; since #304 the sections are kept in `configSectionsStore.ts`. Radix Tabs unmount the hidden tab, and a closed section unmounts its rows.
+  - **Temporary gate:** `bombadil/debugger/configActions.ts` (`canCloseTypes`, `canLeaveConfigure`): Types is closed and Configure left only while every type has its default settings. Make both return true when fixing B30.
 
 - **B31. Nothing is drawn for steps that arrive while the type rows are not on the page.**
   - **Found by:** `2c.3` probes on `/debugger`; with the gate removed, `drawingShown` fails in a live `debugger-configure` run (first step made in Inspect after a recompile, then stepped to line 37: expected `10<-list`, `20`, `30<-last` and `4<-solo`, drawn nothing).
@@ -201,11 +201,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `Controls.tsx` parses only `latestProgramState`, and `pushOrReplaceLatestStep` (`frontendStateStore.ts`) replaces only the last entry; earlier steps keep the drawing they were parsed with.
   - **Temporary gate:** `bombadil/debugger/configExtractor.ts` (`fresh`): a step is compared only if no setting changed after a later step had arrived. Compare every step when fixing B32.
 
-- **B33. The Configure section headers cannot be used with the keyboard.** (Minor.)
+- **B33. The Configure section headers cannot be used with the keyboard.** (Minor.) (Fixed in #304.)
   - **Found by:** `2c.3` probes on `/debugger`.
   - **Repro:** focus the Types or Stack Variable header and press Enter or Space: nothing happens.
   - **Root cause:** `CollapsibleSection.tsx` toggles in its `onKeyDown`, and the button's own click on Enter or Space toggles it back.
-  - **Temporary gate:** none needed: the spec presses no key on a section header. Add Enter and Space on a focused header when fixing B33.
+  - **Fix:** the header is left to the button's own click, and says whether its section is open (`aria-expanded`). `configActions.ts` presses Enter and Space on a focused header.
 
 - **B34. A value of 0 is drawn as `??`.** (Fixed in #299.)
   - **Found by:** `2c.3` probes on `/debugger`.
@@ -297,12 +297,13 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `handleDrag` in `svgComponent.tsx` moves the view by 175/scale units per px, which does not depend on the pane's size (the viewBox is `2*max(pane,500)*100/scale` wide).
   - **Temporary gate:** none. `viewWatch.ts` expects 175/scale (`PAN_UNITS`). When fixing B48, expect the larger of the viewBox's width over the svg's width and its height over the svg's height instead.
 
-- **B49. The view's size is measured only once, when the page loads.** (Minor.)
+- **B49. The view's size is measured only once, when the page loads.** (Fixed.)
   - **Found by:** `2c.5` probes on `/debugger`: going from 1280x800 to 1900x1300 keeps a viewBox of 1000x1000, but a reload then gives 1598x1200.
   - **Repro:** load `/debugger`, make the window bigger or smaller, and show a step: the drawing stays scaled for the old pane until a reload.
   - **Also at page load:** in one 60s phone-sized `debugger-view` run while checking #288, the pane went from 638 to 618 high while the page loaded, and the view kept the first size (`viewMatches`: expected the view `-500 -618 1000 1236`, seen `-500 -638 1000 1276`). The next 27 page loads passed. The same 638 to 618 change recurred while checking B44 and B47, before any wheel input.
   - **Root cause:** the `useEffect` in `svgComponent.tsx` that reads the svg's size has no dependencies and no resize listener.
-  - **Temporary gate:** the view spec keeps one viewport (no `SetViewport`), and `viewWatch.ts`'s `centredBox` uses the pane read in each state. Resize the window in the view spec when fixing B49.
+  - **Fix:** A resize observer tracks the drawing pane, including changes during page load. Resizing keeps the view's centre and zoom. Bombadil changes the viewport while locked and unlocked and checks the view against the measured pane.
+  - **Lost observer callback:** on a phone the compiler's progress row makes the pane go 638, 618, 638 while loading. In a page that a debugger pauses and captures, as Bombadil does, the last change sometimes never reached the observer and the view stayed at 618. It was not seen in Chromium without that. The pane is therefore measured again when the view's animation ends.
 
 - **B50. The locked view cuts off long lists.** (Minor.)
   - **Found by:** `2c.5` probes on `/debugger`.
