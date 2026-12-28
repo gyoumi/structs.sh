@@ -60,8 +60,8 @@ const Stage = ({
   const speed = useSnapshot((s) => s.speed);
   const aheadRef = useRef<Ahead>({ bounds: targetBounds, focus });
   aheadRef.current = { bounds: targetBounds, focus };
-  const focusRef = useRef(focus);
-  focusRef.current = complete ? null : focus;
+  const resizeAheadRef = useRef<Ahead | null>(null);
+  resizeAheadRef.current = minScale === undefined || complete ? null : aheadRef.current;
   const prevStep = useRef(step);
 
   const zoomFromCentre = useCallback((factor: number) => {
@@ -139,7 +139,7 @@ const Stage = ({
     const container = containerRef.current;
     if (!container) return undefined;
     const observer = new ResizeObserver(() =>
-      dispatchFit('auto-fit', 'always', 'instant', { bounds: null, focus: focusRef.current })
+      dispatchFit('auto-fit', 'always', 'instant', resizeAheadRef.current)
     );
     observer.observe(container);
     return () => observer.disconnect();
