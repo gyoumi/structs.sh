@@ -79,25 +79,21 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
       args: [],
       description: 'Switch to linear probing',
       menu: 'hidden',
-      noTimeline: true,
     },
     switchToQuadratic: {
       args: [],
       description: 'Switch to quadratic probing',
       menu: 'hidden',
-      noTimeline: true,
     },
     switchToDouble: {
       args: [],
       description: 'Switch to double hashing',
       menu: 'hidden',
-      noTimeline: true,
     },
     switchToChaining: {
       args: [],
       description: 'Switch to separate chaining',
       menu: 'hidden',
-      noTimeline: true,
     },
   });
 
@@ -110,6 +106,11 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
 
   public get documentation(): Documentation {
     return GraphicalHashTable.documentation;
+  }
+
+  /** Chains need a column of buckets, and probing a row. */
+  public get layout(): 'row' | 'column' {
+    return this.table.strategy === 'chaining' ? 'column' : 'row';
   }
 
   /** A probed table's buckets. They are all empty while the table is chained. */

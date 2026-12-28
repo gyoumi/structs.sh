@@ -2885,8 +2885,8 @@ keys inserted by the C. The shared picker came with the heap, so only the hash t
 
 **The picker** is named "Collision strategy", with "Linear probing", "Quadratic probing", "Double hashing" and "Separate
 chaining" in that order. They run `switchToLinear`, `switchToQuadratic`, `switchToDouble` and `switchToChaining`, narrated as
-"Switch to quadratic probing" and so on. These take no arguments, are hidden from the Operations menu, and are `noTimeline`,
-so the stage fits the new layout. `current` reads the strategy from any state `snapshotState` gives, and is `undefined` for
+"Switch to quadratic probing" and so on. These take no arguments, are hidden from the Operations menu, and were `noTimeline`,
+so the stage fits the new layout ([changed in 11d](#11d-looks-and-a-tidy)). `current` reads the strategy from any state `snapshotState` gives, and is `undefined` for
 anything else. The options are in `visualiser/topicVariants.ts`, and the heap's move there too.
 
 **A switch on an empty table** draws the new strategy's empty table. It has no steps and no code.
@@ -2948,6 +2948,8 @@ column at the column's small scale until the run ends.
 - As soon as the drawing that is left fits at a bigger scale than the smallest one, the stage zooms in to it. A column's row is
   full size from step 1 on, and going back to the clear step zooms out again.
 - Neither happens to a stage the user has zoomed or dragged since the switch, as before.
+- A switch that keeps the row keeps the view too, as an insert does. It used to nudge the row at the start. So the four switches are no
+  longer `noTimeline`: a structure names its `layout` (`'row'` or `'column'`), and the stage fits again when a run changes it.
 
 **A row on a phone.** The buttons that zoom take 58px on the right, but only down to 151px from the top. A drawing that is too wide
 beside them is no longer panned when all of it fits under them, in the stage's whole width at the smallest scale. It is centred in the

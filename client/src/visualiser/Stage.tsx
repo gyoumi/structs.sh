@@ -10,7 +10,7 @@ import {
   useRef,
 } from 'react';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
-import { unionBounds } from '@/visualiser-src/common/bounds';
+import { overlapOf, unionBounds } from '@/visualiser-src/common/bounds';
 import { CanvasTarget, DEFAULT_CANVAS_TARGET } from '@/visualiser-src/common/canvasTarget';
 import { FitMode, insetOf, ViewTransition, visibleBounds } from './stageBounds';
 import { stageCameraReducer } from './stageCamera';
@@ -35,8 +35,14 @@ interface StageProps {
   minScale?: number;
 }
 
-/** Where a run is heading: the drawing's upcoming bounds and the part the step works on. */
+/**
+ * Where a run is heading: the drawing's upcoming bounds and the part the step works on. Without bounds
+ * nothing more is to come, and only what is left of that part counts.
+ */
 type Ahead = { bounds: DrawingBounds | null; focus: DrawingBounds | null };
+
+/** A new layout that a run is changing to is moved to smoothly. One that replaces the drawing isn't. */
+const layoutTransition = ({ bounds }: Ahead): ViewTransition => (bounds ? 'smooth' : 'instant');
 
 const idOf = (selector: string) => selector.replace(/^#/, '');
 
@@ -86,7 +92,10 @@ const Stage = ({
       const svg = svgRef.current;
       const container = containerRef.current;
       if (!svg || !container) return;
-      const box = unionBounds(visibleBounds(svg), ahead?.bounds ?? null);
+      const visible = visibleBounds(svg);
+      const bounds = ahead?.bounds ?? null;
+      const box = unionBounds(visible, bounds);
+      const worked = ahead?.focus ?? null;
       const { width, height } = container.getBoundingClientRect();
       dispatchCamera({
         type,
@@ -95,10 +104,11 @@ const Stage = ({
         options: {
           mode,
           transition,
-          insetTop: insetOf(container, 'top'),
-          insetRight: insetOf(container, 'right'),
+          insetTop: insetOf(container, 'top') ?? 0,
+          insetRight: insetOf(container, 'right') ?? 0,
+          insetRightUntil: insetOf(container, 'right-until'),
           minScale,
-          focus: ahead?.focus,
+          focus: bounds ? worked : overlapOf(worked, visible),
         },
       });
     },
@@ -107,14 +117,14 @@ const Stage = ({
 
   useLayoutEffect(() => {
     prevStep.current = 0;
-    dispatchFit('reset-fit', 'always', 'instant', aheadRef.current);
+    dispatchFit('reset-fit', 'always', layoutTransition(aheadRef.current), aheadRef.current);
   }, [layoutVersion, dispatchFit]);
 
   useEffect(() => {
     let second = 0;
     const first = requestAnimationFrame(() => {
       second = requestAnimationFrame(() =>
-        dispatchFit('auto-fit', 'always', 'instant', aheadRef.current)
+        dispatchFit('auto-fit', 'always', layoutTransition(aheadRef.current), aheadRef.current)
       );
     });
     return () => {
@@ -131,7 +141,7 @@ const Stage = ({
       'auto-fit',
       complete ? 'always' : 'if-overflowing',
       jumped ? 'instant' : 'smooth',
-      complete ? null : { bounds: targetBounds, focus }
+      complete ? { bounds: null, focus: jumped ? focus : null } : { bounds: targetBounds, focus }
     );
   }, [step, complete, targetBounds, focus, camera.status, dispatchFit]);
 
