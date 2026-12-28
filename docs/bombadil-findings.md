@@ -412,7 +412,7 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** rows are 300 apart (`ROW_GAP` in `linkedListLayout.ts`), which is room for three names; each more needs 40 (`drawablePointer.tsx`).
   - **Temporary gate:** none: nothing checks that names are clear of nodes. Add a check when fixing B67.
 
-- **B68. An answer is typed on the line below its prompt until Enter.** (Fixed in #PRNUM.)
+- **B68. An answer is typed on the line below its prompt until Enter.** (Fixed in #295.)
   - **Found by:** screenshots of the B13 fix (#293).
   - **Repro:** compile `list_length_recursive.c`, step until it waits for the list size, then type. The cursor and the digits are on the line below `Enter list size: ` and jump up to it on Enter.
   - **Root cause:** `Console.tsx` drew the input in a block of its own below the output, whether or not the last line had ended.
