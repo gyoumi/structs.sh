@@ -4,7 +4,12 @@ import { CLANG_TIMEOUT } from '@/Services/debugger/wasm/__tests__/recordingTestK
 import type { TypeDeclaration } from '@/Services/debugger/wasm/debugSection';
 import type { ProgramState } from '@/visualiser-debugger/Types/programState';
 import { drawLists } from '../Visualizer/Lists/drawLists';
-import { recorded, type Recorded, stepAt } from '../Visualizer/Lists/__tests__/listsTestKit';
+import {
+  drawSteps,
+  recorded,
+  type Recorded,
+  stepAt,
+} from '../Visualizer/Lists/__tests__/listsTestKit';
 import { DataStructureType } from '../../Types/annotationType';
 import { defaultAnnotation } from './structRoles';
 import { declaredTypes } from './__tests__/declaredTypes';
@@ -280,6 +285,55 @@ describe('value_forms.c: what each kind of node shows', () => {
       `${input}: what it’s drawn as by default, and the field its nodes show`
     ).toEqual([DataStructureType.BinaryTree, 'value']);
   });
+});
+
+// ---- One name, two structs ----
+
+describe('two functions that each have their own struct node', () => {
+  const twice = (first: string, second: string) => `#include <stdlib.h>
+void one(void) {
+    struct node { ${first} };
+    struct node *n = calloc(1, sizeof(struct node));
+    free(n);
+}
+void two(void) {
+    struct node { ${second} };
+    struct node *n = calloc(1, sizeof(struct node));
+    free(n);
+}
+int main(void) { one(); two(); return 0; }
+`;
+
+  const LINKED = 'struct node *next; int key;';
+  const OTHER = '_Bool seen; struct node *after;';
+  const UNLINKED = 'int size;';
+  const LINKED_LIST = 'offers [struct node * next, int key], starts on key';
+  const OTHER_LIST = 'offers [_Bool seen, struct node * after], starts on seen';
+
+  it.each([
+    [LINKED, UNLINKED, [LINKED_LIST, '(no list)']],
+    [UNLINKED, LINKED, ['(no list)', LINKED_LIST]],
+    [LINKED, OTHER, [LINKED_LIST, OTHER_LIST]],
+  ])(
+    '{ %s } and { %s }: each has the list of its own fields, and every step is drawn',
+    async (first, second, lists) => {
+      const program = await recorded('twice.c', twice(first, second));
+      const types = program.recording.types.filter(({ typeName }) => typeName === 'struct node');
+      expect(types.map(showList), `struct node { ${first} } and { ${second} }`).toEqual(lists);
+      const links = types.map((type) => defaultAnnotation(type)).filter((each) => each !== null);
+      expect(
+        links.every(
+          (each) => each.type === DataStructureType.LinkedList && each.next !== undefined
+        ),
+        `struct node { ${first} } and { ${second} }: each one drawn as a list has a next`
+      ).toBe(true);
+      expect(
+        () => drawSteps(program),
+        `struct node { ${first} } and { ${second} }: drawing every step`
+      ).not.toThrow();
+    },
+    CLANG_TIMEOUT
+  );
 });
 
 // ---- Every order ----

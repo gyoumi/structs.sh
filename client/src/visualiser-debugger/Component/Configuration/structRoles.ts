@@ -15,8 +15,8 @@ import { isStructTypeName, MemoryValue, ProgramState } from '../../Types/program
 export const findLinkedListFieldCandidates = (
   type: TypeDeclaration
 ): PossibleLinkedListAnnotation | null => {
-  const { typeName, fields, links = [], list } = type;
-  if (list === undefined || !isStructTypeName(typeName)) return null;
+  const { typeName, fields, links, list } = type;
+  if (links === undefined || list === undefined || !isStructTypeName(typeName)) return null;
   return {
     typeName,
     possibleValues: list.values,

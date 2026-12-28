@@ -3,9 +3,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   type DebugSection,
   readDebugSection,
-  structDeclarations,
   type TypeDeclaration,
 } from '../debugger/wasm/debugSection';
+import { structDeclarations } from '../debugger/wasm/structDeclarations';
 import { compileAndInstrument } from '../debugger/wasm/instrumenter';
 import { recordRun } from '../debugger/wasm/recording';
 import { CLANG_TIMEOUT } from '../debugger/wasm/__tests__/recordingTestKit';
