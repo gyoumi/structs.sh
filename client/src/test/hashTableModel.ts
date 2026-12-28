@@ -3,7 +3,8 @@ import { CAPACITY, type HashOp, K, type LinedStep, ins, T, table } from './hashT
 
 // What each operation should do to a table, worked out from the rules in docs/hash-table.md (1a) and the lines in
 // section 27 of docs/structs-compiler.md, and not from the C the page runs. c/hashSteps.rustRecordings.test.ts checks
-// these answers against what the page showed when it played the Rust table, so other tests can use them on any table.
+// these answers against what the page showed when it played the Rust table, but for the one line that 10c changed, so
+// other tests can use them on any table.
 
 /** What an operation did, in order, with the line marked at each step, and the table it left. */
 export type HashAnswer = { steps: LinedStep[]; slots: HashSlot[]; probes: number };
@@ -28,8 +29,9 @@ const lastStep = ({ kind, key }: HashOp, stop: Stop, firstTombstone: number | nu
   }
   if (stop.why === 'key')
     return { line: 9, kind: kind === 'search' ? 'found' : 'markTombstone', key, index: stop.index };
-  if (stop.why === 'empty') return { line: 6, kind: 'notFound', key };
-  return { line: kind === 'search' ? 12 : 13, kind: 'notFound', key };
+  // A delete gets to its printf on line 13 either way. A search returns from line 6 or line 12.
+  if (kind === 'delete') return { line: 13, kind: 'notFound', key };
+  return { line: stop.why === 'empty' ? 6 : 12, kind: 'notFound', key };
 };
 
 /** The right answer for `op` on a table holding `start`, wherever its keys are. */

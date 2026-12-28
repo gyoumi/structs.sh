@@ -1,4 +1,4 @@
-{"about":{"client":"The production build of client/ as it is at 9b6868a3 (last changed in 9b6868a3 (\"feat(structs-compiler): linear probing in C, and a second array of states for //@structs array\")), served by vite preview.","recorded":"2026-12-28","method":"e2e/record/visualiser-motion.spec.ts (pnpm run e2e:record-visualiser) opened the case at Speed 0.25x and ran its operations one after another. As soon as each had started, it moved the progress slider from 0 to 100, back to 0 and to the end, and read at each place the readout, the code line marked and every visible shape (e2e/support/motion-view.ts). Two takes were the same; this is the first. A sample holds what changed since the one before."},
+{"about":{"client":"The production build of client/ as it is at b9e4054d (last changed in b9e4054d (\"feat(structs-compiler): always print Not found when a hash table delete finds nothing (10c)\")), served by vite preview.","recorded":"2026-12-28","method":"e2e/record/visualiser-motion.spec.ts (pnpm run e2e:record-visualiser) opened the case at Speed 0.25x and ran its operations one after another. As soon as each had started, it moved the progress slider from 0 to 100, back to 0 and to the end, and read at each place the readout, the code line marked and every visible shape (e2e/support/motion-view.ts). Two takes were the same; this is the first. A sample holds what changed since the one before."},
 "case":{"topic":"hash-tables","name":"session-deleted-then-searched-for-and-inserted-again-light","data":[12,23,34],"table":{"1":12,"2":23,"3":34},"operations":[{"command":"delete","args":[23]},{"command":"search","args":[23]},{"command":"insert","args":[23]},{"command":"search","args":[23]},{"command":"delete","args":[23]},{"command":"delete","args":[23]}],"theme":"light","screen":"desktop"},
 "runs":[
 {"steps":4,"narration":"Delete 23","samples":[
@@ -204,13 +204,13 @@
 {"at":70.8,"readout":"Step 4 of 6","line":5,"changed":{"(no label)'s polygon":{"points0":328.4,"points2":338.4,"points4":333.4}}},
 {"at":75,"readout":"Step 4 of 6","line":5,"changed":{"34's rect":{"fill":"#ffffff","stroke":"#23225e"},"34's text":{"fill":"#23225e"},"(empty)'s rect 2":{"fill":"#946629","stroke":"#946629"},"(empty)'s text 2":{"fill":"#ffffff"},"(no label)'s polygon":{"points0":330,"points2":340,"points4":335}}},
 {"at":79.2,"readout":"Step 4 of 6","line":5,"changed":{}},
-{"at":83.3,"readout":"Step 5 of 6","line":6,"changed":{"(no label)'s polygon":{"opacity":0.86}}},
-{"at":87.5,"readout":"Step 5 of 6","line":6,"changed":{"(no label)'s polygon":{"opacity":0.13}}},
-{"at":91.7,"readout":"Step 5 of 6","line":6,"changed":{"(empty)'s rect 2":{"fill":"#ffffff","stroke":"#23225e"},"(empty)'s text 2":{"fill":"#23225e"},"(no label)'s polygon":null}},
-{"at":95.8,"readout":"Step 5 of 6","line":6,"changed":{}},
-{"at":100,"readout":"Step 6 of 6","line":6,"changed":{"camera":{"y":185}}},
-{"at":91.7,"readout":"Step 5 of 6","line":6,"changed":{}},
-{"at":83.3,"readout":"Step 5 of 6","line":6,"changed":{"(empty)'s rect 2":{"fill":"#946629","stroke":"#946629"},"(empty)'s text 2":{"fill":"#ffffff"},"(no label)'s polygon":{"opacity":0.86,"fill":"#946629","stroke":"none","stroke-width":1,"points":"","points0":330,"points1":260,"points2":340,"points3":260,"points4":335,"points5":245}}},
+{"at":83.3,"readout":"Step 5 of 6","line":13,"changed":{"(no label)'s polygon":{"opacity":0.86}}},
+{"at":87.5,"readout":"Step 5 of 6","line":13,"changed":{"(no label)'s polygon":{"opacity":0.13}}},
+{"at":91.7,"readout":"Step 5 of 6","line":13,"changed":{"(empty)'s rect 2":{"fill":"#ffffff","stroke":"#23225e"},"(empty)'s text 2":{"fill":"#23225e"},"(no label)'s polygon":null}},
+{"at":95.8,"readout":"Step 5 of 6","line":13,"changed":{}},
+{"at":100,"readout":"Step 6 of 6","line":13,"changed":{"camera":{"y":185}}},
+{"at":91.7,"readout":"Step 5 of 6","line":13,"changed":{}},
+{"at":83.3,"readout":"Step 5 of 6","line":13,"changed":{"(empty)'s rect 2":{"fill":"#946629","stroke":"#946629"},"(empty)'s text 2":{"fill":"#ffffff"},"(no label)'s polygon":{"opacity":0.86,"fill":"#946629","stroke":"none","stroke-width":1,"points":"","points0":330,"points1":260,"points2":340,"points3":260,"points4":335,"points5":245}}},
 {"at":75,"readout":"Step 4 of 6","line":5,"changed":{"(no label)'s polygon":{"opacity":1}}},
 {"at":66.7,"readout":"Step 4 of 6","line":5,"changed":{"34's rect":{"fill":"#946629","stroke":"#946629"},"34's text":{"fill":"#ffffff"},"(empty)'s rect 2":{"fill":"#ffffff","stroke":"#23225e"},"(empty)'s text 2":{"fill":"#23225e"},"(no label)'s polygon":{"points0":295.8,"points2":305.8,"points4":300.8}}},
 {"at":58.3,"readout":"Step 3 of 6","line":8,"changed":{"(no label)'s polygon":{"points0":270,"points2":280,"points4":275}}},
@@ -221,6 +221,6 @@
 {"at":16.7,"readout":"Step 1 of 6","line":8,"changed":{"12's rect":{"fill":"#ffffff","stroke":"#23225e"},"12's text":{"fill":"#23225e"},"(no label)'s polygon":{"opacity":0.96}}},
 {"at":8.3,"readout":"Step 0 of 6","line":2,"changed":{"(no label)'s polygon":null}},
 {"at":0,"readout":"Step 0 of 6","line":null,"changed":{}},
-{"at":100,"readout":"Step 6 of 6","line":6,"changed":{}}
+{"at":100,"readout":"Step 6 of 6","line":13,"changed":{}}
 ]}
 ]}

@@ -202,7 +202,11 @@ const scans = (kind: 'search' | 'delete'): Case[] => {
     key,
     index,
   });
-  const atEmpty = (key: number): LinedStep => ({ line: 6, kind: 'notFound', key });
+  const atEmpty = (key: number): LinedStep => ({
+    line: kind === 'search' ? 6 : 13,
+    kind: 'notFound',
+    key,
+  });
   const afterAll = (key: number): LinedStep => ({
     line: kind === 'search' ? 12 : 13,
     kind: 'notFound',
@@ -311,7 +315,7 @@ describe('several operations on one table', () => {
     const has14 = table({ 3: K(14) });
     const deleted = table({ 3: T });
     const both = [probe(8, 1, 3, T), probe(5, 2, 4, E)];
-    const notFound: LinedStep = { line: 6, kind: 'notFound', key: 14 };
+    const notFound = (line: number): LinedStep => ({ line, kind: 'notFound', key: 14 });
     const wanted: [HashOperation, ReturnType<typeof withSlots>][] = [
       ['insert', withSlots([hash(14, 3), probe(12, 1, 3, E), place(14, 3, false)], table(), has14)],
       [
@@ -326,8 +330,8 @@ describe('several operations on one table', () => {
           deleted
         ),
       ],
-      ['search', withSlots([hash(14, 3), ...both, notFound], deleted, deleted)],
-      ['delete', withSlots([hash(14, 3), ...both, notFound], deleted, deleted)],
+      ['search', withSlots([hash(14, 3), ...both, notFound(6)], deleted, deleted)],
+      ['delete', withSlots([hash(14, 3), ...both, notFound(13)], deleted, deleted)],
       [
         'insert',
         withSlots(
