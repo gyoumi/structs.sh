@@ -2629,8 +2629,9 @@ readonly HashSlot[]>`, opened the first time it's asked for. `HashOperation` is 
 builds the starting table with `set`, so tombstones and keys out of place stay as given, and throws a
 `RangeError` for a table that doesn't have 11 slots. The code of the three operations is the page's snippet.
 
-**`hashSteps(run, operation)`** gives the Rust log's steps, in its order, each with the line to mark, as
-`lineForStep` has it today, and the table once the step is done:
+**`hashSteps(run, operation)`** gives the Rust log's steps, in its order, each with the line to mark and the table
+once the step is done. The lines were the old page's `lineForStep`'s, until 10c moved the end of a `delete` that stops at
+an empty bucket:
 
 ```ts
 export type HashTableStep = {
