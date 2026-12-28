@@ -2,7 +2,7 @@ import {
   type DebugSection,
   type DebugType,
   resolveType,
-  resolveTypeIndex,
+  selfLinks,
   type TreeOptions,
 } from '../debugger/wasm/debugSection';
 import { isChar } from '../debugger/wasm/values';
@@ -18,16 +18,6 @@ const isNamedAsPair = (left: string, right: string) => {
     (from.includes('left') && from.replace('left', 'right') === to) ||
     (from.startsWith('l') && `r${from.slice(1)}` === to)
   );
-};
-
-const selfLinks = (types: DebugType[], struct: Struct) => {
-  const index = types.indexOf(struct);
-  return struct.fields.filter((field) => {
-    const type = resolveType(types, field.type);
-    return (
-      type.kind === 'pointer' && type.to !== null && resolveTypeIndex(types, type.to) === index
-    );
-  });
 };
 
 const childLinks = (types: DebugType[], struct: Struct) => {

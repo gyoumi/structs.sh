@@ -50,6 +50,8 @@ export type TreeOptions = {
 export type TypeDeclaration = {
   typeName: string;
   fields: { name: string; typeName: string }[];
+  /** The names of the fields that point to the struct itself. Only for a struct that has any. */
+  links?: string[];
   /** Only for a struct that could be drawn as a tree. */
   tree?: TreeOptions;
 };
@@ -81,6 +83,19 @@ export const unqualifiedType = (types: DebugType[], index: number): DebugType =>
   return type.kind === 'qualified' && type.to !== null ? unqualifiedType(types, type.to) : type;
 };
 
+type Struct = Extract<DebugType, { kind: 'struct' }>;
+
+/** The fields that point to the struct itself, seen through typedefs and qualifiers. */
+export const selfLinks = (types: DebugType[], struct: Struct): Struct['fields'] => {
+  const index = types.indexOf(struct);
+  return struct.fields.filter((field) => {
+    const type = resolveType(types, field.type);
+    return (
+      type.kind === 'pointer' && type.to !== null && resolveTypeIndex(types, type.to) === index
+    );
+  });
+};
+
 const structOf = (types: DebugType[], index: number | null): DebugType | null => {
   const type = index === null ? null : types[index];
   if (type?.kind === 'typedef' || type?.kind === 'qualified') return structOf(types, type.to);
@@ -102,12 +117,14 @@ export const structDeclarations = (debug: DebugSection): TypeDeclaration[] => {
     const struct = structOf(types, index);
     const named = type.kind === 'typedef' || (type.kind === 'struct' && !isAnonymousStruct(type));
     if (struct?.kind === 'struct' && named) {
+      const links = selfLinks(types, struct).map(({ name }) => name);
       declarations.push({
         typeName: type.name,
         fields: struct.fields.map((field) => ({
           name: field.name,
           typeName: types[field.type].name,
         })),
+        ...(links.length > 0 ? { links } : {}),
       });
     }
     if (type.kind === 'pointer' || type.kind === 'typedef' || type.kind === 'qualified') {

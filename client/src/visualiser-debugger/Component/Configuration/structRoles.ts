@@ -12,7 +12,6 @@ import {
 } from '../../Types/annotationType';
 import {
   isNativeTypeName,
-  isPointerType,
   isStructTypeName,
   MemoryValue,
   ProgramState,
@@ -33,11 +32,7 @@ export const findLinkedListFieldCandidates = (
     if (isNativeTypeName(field.typeName)) {
       possible.possibleValues.push({ name: field.name, typeName: field.typeName });
     }
-    if (
-      isPointerType(field.typeName) &&
-      isStructTypeName(field.typeName.slice(0, -1)) &&
-      field.typeName.includes(typeName)
-    ) {
+    if (type.links?.includes(field.name)) {
       possible.possibleNexts.push({ name: field.name, typeName: field.typeName });
     }
   });
