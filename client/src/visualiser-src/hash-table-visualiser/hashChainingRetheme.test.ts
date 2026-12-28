@@ -63,9 +63,11 @@ const shown = (session: VisualiserSession, bucket: number) => {
   };
 };
 
-/** Every bucket's and node's colours as drawn, not by name, so a drawing left in the old theme shows. */
-const paint = () =>
-  START.flatMap((_, b) => [
+const EVERY_BUCKET = START.map((_, b) => b);
+
+/** Each bucket's and its nodes' colours as drawn, not by name, so a drawing left in the old theme shows. */
+const paint = (buckets = EVERY_BUCKET) =>
+  buckets.flatMap((b) => [
     `bucket ${b}: fill ${paintOf(boxElement(b), 'fill')}, stroke ${paintOf(boxElement(b), 'stroke')}, number ${paintOf(indexElement(b), 'fill')}`,
     ...drawnNodes(b).map(
       (node) => `node ${node.key}: stroke ${node.stroke}, text ${node.textFill}`
@@ -73,11 +75,11 @@ const paint = () =>
   ]);
 
 /** What paint() gives for START at rest in a theme. */
-const paintAtRest = (theme: { ink: string; nodeFill: string }) => {
+const paintAtRest = (theme: { ink: string; nodeFill: string }, buckets = EVERY_BUCKET) => {
   const ink = normaliseColour(theme.ink);
-  return START.flatMap((keys, b) => [
+  return buckets.flatMap((b) => [
     `bucket ${b}: fill ${normaliseColour(theme.nodeFill)}, stroke ${ink}, number ${ink}`,
-    ...keys.map((key) => `node ${key}: stroke ${ink}, text ${ink}`),
+    ...START[b].map((key) => `node ${key}: stroke ${ink}, text ${ink}`),
   ]);
 };
 
@@ -121,6 +123,11 @@ describe('VisualiserSession.retheme() of a chained table', () => {
         shown(session, bucket),
         `${call}, retheme(dark) at stop ${stop}: what the page shows, as in the light theme`
       ).toEqual(before);
+      const untouched = EVERY_BUCKET.filter((b) => b !== bucket);
+      expect(
+        paint(untouched),
+        `${call}, retheme(dark) at stop ${stop}: the dark theme’s colours on the buckets the run doesn’t touch, all but ${bucket}`
+      ).toEqual(paintAtRest(canvasThemes.dark, untouched));
 
       session.finish();
       expect(session.state, `${call}, retheme(dark), then the end: the table`).toEqual(

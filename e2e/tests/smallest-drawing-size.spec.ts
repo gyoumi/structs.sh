@@ -3,7 +3,7 @@ import { chainLink, keysOfChains, type FilledChains } from '../support/hash-tabl
 import { describeBucket0, describeScreenGeometry, workOutOfView } from '../support/hash-table-chaining-page';
 import { LONG_LIST } from '../support/list-runs';
 import { StageGeometry, type PlacedNode } from '../support/stage-geometry';
-import { panDuration, watchFirstStep } from '../support/stage-pan';
+import { panDuration, placesDuringPan, watchFirstStep } from '../support/stage-pan';
 import type { TopicSlug } from '../support/topics';
 
 /**
@@ -108,7 +108,7 @@ test.describe(`on ${PHONE.name}, after the stage has panned`, () => {
     expect(describeBucket0(cleared), `${ctx}, then Clear: the new, empty table should start at its top left, not where the last one was panned to`).toBe('bucket 0 in view');
   });
 
-  test('at 5×, a node appended to a 40-node list is in view before its step ends', async ({ page, visualiser }) => {
+  test('at 5×, a node appended to a 40-node list is panned to smoothly, and in view before its step ends', async ({ page, visualiser }) => {
     const values = Array.from({ length: 40 }, (_, i) => i + 10);
     const ctx = `/visualiser/linked-lists of ${values.length} nodes on ${PHONE.name}, append(99) at 5×`;
     await visualiser.open('linked-lists', values);
@@ -117,7 +117,11 @@ test.describe(`on ${PHONE.name}, after the stage has panned`, () => {
     expect(watched.frames, `${ctx}: frames seen while the first step played`).toBeGreaterThan(0);
     expect(
       watched.framesInside,
-      `${ctx}: frames of the first step with the new node, 99, wholly inside the stage; the stage should finish panning to it before the step ends. Of ${watched.frames} frames, the last had the node and stage from left to right at ${JSON.stringify(watched.last)}`,
+      `${ctx}: frames of the first step with the new node, 99, painted (at least half faded in) and wholly inside the stage; the stage should finish panning to it before the step ends. Of ${watched.frames} frames, the last had the node and stage from left to right at ${JSON.stringify(watched.last)}`,
+    ).toBeGreaterThan(0);
+    expect(
+      placesDuringPan(watched).length,
+      `${ctx}: frames of the first step with the stage part of the way there; it should glide, not jump. The drawing's left edge was ${watched.panFrom}px from the stage's before the run, then ${watched.panned.join(', ')}`,
     ).toBeGreaterThan(0);
   });
 });
@@ -142,6 +146,30 @@ test.describe('on a laptop that becomes a phone', () => {
       expect(workOutOfView(await hashChains.screenGeometry(resized), at), `${resized}: what the step works on, ${at}, and curr should be in view; received what is not`).toEqual([]);
     });
   }
+});
+
+test.describe('on a laptop resized to 1260x1300', () => {
+  test.use(LAPTOP.use);
+
+  test('resizing before an insert adds a tenth node leaves room for it', async ({ page, visualiser, hashChains }) => {
+    const nine = [0, 11, 22, 33, 44, 55, 66, 77, 88];
+    const link = chainLink({ 0: nine });
+    const ctx = `/visualiser/hash-tables/${link} on ${LAPTOP.name}, insert(99) paused on 88, the ninth node`;
+    await visualiser.open('hash-tables', link);
+    await visualiser.runToEnd('insert', 99);
+    await hashChains.transport.rewind();
+    // The bucket, then its nine nodes.
+    for (let step = 1; step <= 1 + nine.length; step += 1) await hashChains.nextStep(`${ctx}, Next step ${step}`);
+
+    await page.setViewportSize({ width: 1260, height: 1300 });
+    const resized = `${ctx}, then resized to 1260x1300`;
+    const { nodes, visible, curr } = await hashChains.screenGeometry(resized);
+    expect(nodes.map((node) => Number(node.key)), `${resized}: the nodes shown, 99 not being one yet`).toEqual(nine);
+    const [eighth, ninth] = nodes.slice(-2);
+    expect(curr && Math.abs((curr.left + curr.right) / 2 - (ninth.box.left + ninth.box.right) / 2) < ninth.width / 2, `${resized}: whether curr is under 88`).toBe(true);
+    const tenthRight = Math.round(ninth.box.right + ninth.box.left - eighth.box.left);
+    expect(tenthRight, `${resized}: the right edge of the tenth node's place, one node on from 88, should be inside the stage's visible area ${JSON.stringify(visible)}`).toBeLessThanOrEqual(visible.right + 1);
+  });
 });
 
 test.describe('how long the stage takes to pan', () => {
