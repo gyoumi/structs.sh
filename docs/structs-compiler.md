@@ -2862,7 +2862,9 @@ shrinking a drawing at `MIN_READABLE_SCALE`, where a node is 24.33 px wide, as v
 same number. Past that the stage pans, now up and down as well as sideways:
 
 - In a run it keeps the bucket or node being worked on in view, and moves only when that would leave the stage.
-- At rest it starts from the drawing's top left.
+- At rest it starts from the drawing's top left. New, Clear and a link start there too, wherever the last drawing was
+  panned to, and resizing in the middle of a run keeps the step in view. v2 does neither.
+- At a speed above 1× it pans that much faster, as a step lasts less. v2 always takes 420 ms, longer than a step at 5×.
 - It pans only in the directions the drawing is too big for. In the other it stays as it was: centred up and down, or
   from the left.
 - A drawing that fits at that size or larger looks as it did. v2 also zooms a short list out a little to make room for the

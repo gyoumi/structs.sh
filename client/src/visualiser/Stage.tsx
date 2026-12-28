@@ -35,7 +35,7 @@ interface StageProps {
   minScale?: number;
 }
 
-/** Where a playing run is heading: the drawing's upcoming bounds and the part the step works on. */
+/** Where a run is heading: the drawing's upcoming bounds and the part the step works on. */
 type Ahead = { bounds: DrawingBounds | null; focus: DrawingBounds | null };
 
 const idOf = (selector: string) => selector.replace(/^#/, '');
@@ -57,8 +57,11 @@ const Stage = ({
   const step = useSnapshot((s) => s.step);
   const targetBounds = useSnapshot((s) => s.bounds);
   const focus = useSnapshot((s) => s.focus);
+  const speed = useSnapshot((s) => s.speed);
   const aheadRef = useRef<Ahead>({ bounds: targetBounds, focus });
   aheadRef.current = { bounds: targetBounds, focus };
+  const focusRef = useRef(focus);
+  focusRef.current = complete ? null : focus;
   const prevStep = useRef(step);
 
   const zoomFromCentre = useCallback((factor: number) => {
@@ -135,7 +138,9 @@ const Stage = ({
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
-    const observer = new ResizeObserver(() => dispatchFit('auto-fit', 'always', 'instant'));
+    const observer = new ResizeObserver(() =>
+      dispatchFit('auto-fit', 'always', 'instant', { bounds: null, focus: focusRef.current })
+    );
     observer.observe(container);
     return () => observer.disconnect();
   }, [dispatchFit]);
@@ -198,6 +203,9 @@ const Stage = ({
     scale: camera.status === 'unfitted' ? 1 : camera.scale,
   };
 
+  /** Steps last less at a higher speed, and a pan has to arrive before its step is over. */
+  const panSpeed = minScale === undefined ? 1 : Math.max(1, speed);
+
   const smooth =
     (camera.status === 'auto' || camera.status === 'manual') && camera.transition === 'smooth';
 
@@ -228,7 +236,10 @@ const Stage = ({
           style={
             camera.status === 'unfitted'
               ? { opacity: 0 }
-              : { transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})` }
+              : ({
+                  transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`,
+                  '--pan-speed': panSpeed,
+                } as CSSProperties)
           }
         />
       </div>
