@@ -327,10 +327,12 @@ describe('recordRun: variables', () => {
 
       expect(
         recording.types,
-        "variables.c: the struct types listed, which should include GDB's (array types aside)"
+        "variables.c: the struct types listed, which should include GDB's (array types aside), each exactly as GDB gives it but for `links`, which GDB doesn't give: both struct node and its typedef Node point to themselves through next"
       ).toEqual(
         expect.arrayContaining(
-          gdb.typeDeclarations.filter(({ typeName }) => !typeName.endsWith(']'))
+          gdb.typeDeclarations
+            .filter(({ typeName }) => !typeName.endsWith(']'))
+            .map((declaration) => ({ ...declaration, links: ['next'] }))
         )
       );
     },

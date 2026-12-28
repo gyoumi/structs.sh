@@ -19,7 +19,8 @@ export interface DataStructureAnnotationBase {
 }
 
 type SelfReferenceField = {
-  typeName: PointerType['typeName'];
+  /** As the program writes it, which can be a typedef such as `Link`. */
+  typeName: string;
   name: Name;
 };
 
@@ -135,8 +136,5 @@ export type PossibleLinkedListAnnotation = {
     name: Name;
     typeName: NativeTypeName;
   }[];
-  possibleNexts: {
-    name: Name;
-    typeName: PointerType['typeName'];
-  }[];
+  possibleNexts: SelfReferenceField[];
 };

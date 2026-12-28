@@ -1,5 +1,6 @@
 import { test, expect } from '../support/test';
 import { DebuggerPage, type PointerLabel } from '../support/debugger-page';
+import { DebuggerPictures } from '../support/debugger-pictures';
 
 // Line numbers refer to e2e/programs/linked_list.c.
 
@@ -102,6 +103,28 @@ test.describe('linked list visualisation', () => {
         `at the new node 3; pointer labels and the node each is beside ` +
         `(labels drawn: [${(await debuggerPage.settledVisibleLabels()).join(', ')}])`,
     ).toBe('[n beside node 3]');
+  });
+
+  // Line numbers refer to e2e/programs/typedef_next.c. What the user saw: a
+  // struct whose next is a `Node *` wasn't drawn, and one with a `struct
+  // node_box *` was drawn as a list through that.
+  test('a list whose next is a typedef is drawn, not one through a pointer to another struct', async ({ debuggerPage }) => {
+    await debuggerPage.openProgram('typedef_next.c');
+    await debuggerPage.startSession();
+    await debuggerPage.stepUntilLine(34); // the list built: 1 -> 2 -> 3, each box pointing at the same node_box
+
+    const { drawn } = await new DebuggerPictures(debuggerPage, 1).settled('typedef_next.c line 34');
+    const at = 'typedef_next.c line 34, struct node { int value; struct node_box *box; Node *next; }, the list built as 1 -> 2 -> 3';
+    expect
+      .soft(drawn, `${at}: everything drawn. The struct node_box of size 9 isn't a node, and the variable box has no name`)
+      .toEqual({ list: { nodes: ['1', '2', '3'], arrows: ['1 -> 2', '2 -> 3'], names: ['list: 1'] } });
+    expect
+      .soft(await debuggerPage.configure.roleOf('struct node'), `${at}: the role the Configure panel reads for struct node`)
+      .toBe('Linked List Node');
+    expect
+      .soft(await debuggerPage.configure.fieldShown('struct node', 'Next Node'), `${at}: the field Next Node shows`)
+      .toBe('next');
+    expect(debuggerPage.consoleErrors(), 'typedef_next.c stepped to line 34: errors the page logged or threw').toEqual([]);
   });
 
   // Line numbers refer to e2e/programs/freed_next.c. What the user saw: from

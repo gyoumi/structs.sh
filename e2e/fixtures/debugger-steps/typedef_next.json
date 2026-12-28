@@ -1,0 +1,33 @@
+{
+ "about": {
+   "program": "e2e/programs/typedef_next.c",
+   "client": "The production build of client/ as it is at a84e68c4 (last changed in a84e68c4 (\"fix(debugger): find a list's next by its type, not its name\")), served by vite preview.",
+   "recorded": "2026-12-28",
+   "method": "e2e/record-debugger/debugger-steps.spec.ts (pnpm run e2e:record-debugger) opened the program in /debugger in a fresh light-theme browser, compiled it and pressed step forward until the session ended, typing the input (if any) when its line was first highlighted. After each step it read the line highlighted and the canvas once nothing moved (e2e/support/debugger-pictures.ts), and wrote what is drawn and where (e2e/support/debugger-picture.ts). It took the program twice, at 1440x900 with the page's clocks 40 times faster and at 1280x800 in real time, and the two were the same.",
+   "checked": "Checked by hand on 2026-12-28 (fixing B35 and B36), all 22 steps against the C: each step's line is the next line the program runs; the nodes are the struct nodes reachable from a variable in scope, with the values set so far (?? before line 21 sets it); each arrow is a next, declared `Node *`, that points at a node drawn, so it shows from line 24, after line 23 sets it; each name sits on the node its pointer holds. The struct node_box is never drawn, line 22 setting a node's box changes nothing, and the variables named box have no name drawn, as they point at no list node."
+ },
+ "steps": [
+  {"line":28,"drawn":{},"places":{}},
+  {"line":29,"drawn":"as before","places":"as before"},
+  {"line":30,"drawn":"as before","places":"as before"},
+  {"line":20,"drawn":"as before","places":"as before"},
+  {"line":21,"drawn":{"list":{"nodes":["??"],"arrows":[],"names":["n: ??"]}},"places":{"list":{"??":[200,50]}}},
+  {"line":22,"drawn":{"list":{"nodes":["3"],"arrows":[],"names":["n: 3"]}},"places":{"list":{"3":[200,50]}}},
+  {"line":23,"drawn":"as before","places":"as before"},
+  {"line":24,"drawn":"as before","places":"as before"},
+  {"line":31,"drawn":{"list":{"nodes":["3"],"arrows":[],"names":["list: 3"]}},"places":"as before"},
+  {"line":20,"drawn":{"list":{"nodes":["3"],"arrows":[],"names":["head: 3"]}},"places":"as before"},
+  {"line":21,"drawn":{"list":{"nodes":["3","??"],"arrows":[],"names":["head: 3","n: ??"]}},"places":{"list":{"3":[200,50],"??":[200,414]}}},
+  {"line":22,"drawn":{"list":{"nodes":["2","3"],"arrows":[],"names":["head: 3","n: 2"]}},"places":{"list":{"2":[200,414],"3":[200,50]}}},
+  {"line":23,"drawn":"as before","places":"as before"},
+  {"line":24,"drawn":{"list":{"nodes":["2","3"],"arrows":["2 -> 3"],"names":["head: 3","n: 2"]}},"places":{"list":{"2":[200,50],"3":[404,50]}}},
+  {"line":32,"drawn":{"list":{"nodes":["2","3"],"arrows":["2 -> 3"],"names":["list: 2"]}},"places":"as before"},
+  {"line":20,"drawn":{"list":{"nodes":["2","3"],"arrows":["2 -> 3"],"names":["head: 2"]}},"places":"as before"},
+  {"line":21,"drawn":{"list":{"nodes":["2","3","??"],"arrows":["2 -> 3"],"names":["head: 2","n: ??"]}},"places":{"list":{"2":[200,50],"3":[404,50],"??":[200,414]}}},
+  {"line":22,"drawn":{"list":{"nodes":["1","2","3"],"arrows":["2 -> 3"],"names":["head: 2","n: 1"]}},"places":{"list":{"1":[200,414],"2":[200,50],"3":[404,50]}}},
+  {"line":23,"drawn":"as before","places":"as before"},
+  {"line":24,"drawn":{"list":{"nodes":["1","2","3"],"arrows":["1 -> 2","2 -> 3"],"names":["head: 2","n: 1"]}},"places":{"list":{"1":[200,50],"2":[404,50],"3":[608,50]}}},
+  {"line":33,"drawn":{"list":{"nodes":["1","2","3"],"arrows":["1 -> 2","2 -> 3"],"names":["list: 1"]}},"places":"as before"},
+  {"line":34,"drawn":"as before","places":"as before"}
+ ]
+}

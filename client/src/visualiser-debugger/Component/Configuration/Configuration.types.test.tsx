@@ -121,15 +121,33 @@ describe('roles', () => {
       `${ROLES_PROGRAM}, struct list switched to Binary Tree Node: parsing the @state step draws no list node (the list node is ${LIST_NODE})`
     ).toEqual([]);
 
+    await pickRole(user, 'struct point', 'Linked List Node');
+    expect(
+      [roleOf('struct point'), storedRole('struct point')],
+      `${ROLES_PROGRAM}, struct point (no links) switched to Linked List Node: the role reads it, and the store has no annotation for it`
+    ).toEqual(['Linked List Node', 'not drawn']);
+    expect(
+      rowText('struct point'),
+      `${ROLES_PROGRAM}, struct point switched to Linked List Node: its row explains`
+    ).toContain('No possible linked list annotation can be made');
+  });
+
+  it('a tree whose links are typed Tree can be drawn as a list instead', async () => {
+    loadProgram();
+    const user = await renderPanel();
     await pickRole(user, 'struct node', 'Linked List Node');
     expect(
       [storedRole('struct node'), drawnNow().treeNodes.join(', ') || '(none)'],
-      `${ROLES_PROGRAM}, struct node (links typed Tree) switched to Linked List Node: no annotation, and no tree node drawn`
-    ).toEqual(['not drawn', '(none)']);
+      `${ROLES_PROGRAM}, struct node (Tree left, right, where Tree is struct node *) switched to Linked List Node: a list through its first link, and no tree node drawn`
+    ).toEqual(['list: value height, next left', '(none)']);
     expect(
-      rowText('struct node'),
-      `${ROLES_PROGRAM}, struct node switched to Linked List Node: its row explains`
-    ).toContain('No possible linked list annotation can be made');
+      drawnNow().listNodes,
+      `${ROLES_PROGRAM}, struct node switched to Linked List Node: the @state step’s list nodes, which now include struct node ${TREE_NODE} (height 1)`
+    ).toContain(`${TREE_NODE}:1`);
+    expect(
+      await offeredFields(user, 'struct node', 'Next Node'),
+      `${ROLES_PROGRAM}, struct node switched to Linked List Node: the fields Next Node offers`
+    ).toEqual(['left', 'right']);
   });
 });
 

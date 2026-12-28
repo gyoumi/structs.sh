@@ -6,48 +6,27 @@ import {
   StructRole,
 } from '../../Types/annotationType';
 import { annotationFor, defaultAnnotation } from './structRoles';
+import { declaredTypes } from './__tests__/declaredTypes';
 import { TYPES, typeNamed } from './__tests__/rolesProgram';
 
 // structRoles.ts (docs/structs-compiler.md, section 11, "Which structs are
 // drawn, and as what"): what a struct is drawn as by default, and with its
 // first choice of fields for a role. TYPES is what the recorder gives for
-// ./__tests__/roles_program.c; the two below are hand-written in the same shape.
+// ./__tests__/roles_program.c; the two below are recorded here. Which fields can
+// be a list's next is in structRoles.links.test.tsx.
 
-const DLIST: TypeDeclaration = {
-  typeName: 'struct dlist',
-  fields: [
-    { name: 'value', typeName: 'int' },
-    { name: 'prev', typeName: 'struct dlist *' },
-    { name: 'next', typeName: 'struct dlist *' },
-  ],
-  tree: {
-    values: [{ name: 'value', typeName: 'int', isChar: false }],
-    links: [
-      { name: 'prev', typeName: 'struct dlist *', isChar: false },
-      { name: 'next', typeName: 'struct dlist *', isChar: false },
-    ],
-    found: null,
-  },
-};
-
-const PARENTED: TypeDeclaration = {
-  typeName: 'struct parented',
-  fields: [
-    { name: 'parent', typeName: 'struct parented *' },
-    { name: 'left', typeName: 'struct parented *' },
-    { name: 'right', typeName: 'struct parented *' },
-    { name: 'value', typeName: 'int' },
-  ],
-  tree: {
-    values: [{ name: 'value', typeName: 'int', isChar: false }],
-    links: [
-      { name: 'parent', typeName: 'struct parented *', isChar: false },
-      { name: 'left', typeName: 'struct parented *', isChar: false },
-      { name: 'right', typeName: 'struct parented *', isChar: false },
-    ],
-    found: { value: 'value', left: 'left', right: 'right' },
-  },
-};
+const [DLIST, PARENTED] = await declaredTypes(
+  'dlist_and_parented.c',
+  `#include <stddef.h>
+struct dlist { int value; struct dlist *prev; struct dlist *next; };
+struct parented { struct parented *parent; struct parented *left; struct parented *right; int value; };
+int main(void) {
+    struct dlist *dlist = NULL;
+    struct parented *parented = NULL;
+    return 0;
+}
+`
+);
 
 const describeType = ({ typeName, fields, tree }: TypeDeclaration) =>
   `${typeName} { ${fields.map((f) => `${f.typeName} ${f.name};`).join(' ')} }${
@@ -158,8 +137,8 @@ describe('annotationFor: the struct drawn as a role, with its first choice of fi
     [
       'struct node',
       StructRole.LinkedList,
-      'links typed `Tree` aren’t found as a list’s next, as today',
-      'null',
+      'its first link, though typed `Tree` (typedef struct node *Tree)',
+      list('struct node', 'height', 'left'),
     ],
     [
       'struct pair',

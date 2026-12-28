@@ -16,8 +16,7 @@ Bombadil's debugger specs still read the old drawing.
 | B39, B40, B45, B62 | Gone. Each has a test: `linked-list.spec.ts`, `drawLists.small.test.ts` and `debugger-pan.spec.ts` |
 | B42 | Not seen. Its cause, `AnimatePresence`, isn't used, and the next step removes whatever a step left behind |
 | B30 | Half gone: the settings are kept, but by its code a closed section still opens again after a visit to Inspect |
-| B35 | Still there: a list whose next is a `Node *` is not drawn |
-| B36 | Still there: `struct node_box *box` is picked as the next of a `struct node` |
+| B35, B36 | Fixed after the merge. A next is now a field whose type, seen through typedefs, points to the struct itself (`links` in `TypeDeclaration`) |
 | B33, B38, B46 to B50 | Not run. The code they name works as before |
 
 - **B1. In-flight `createTree`/`load` fade-in resurrects hidden edges/nodes.**

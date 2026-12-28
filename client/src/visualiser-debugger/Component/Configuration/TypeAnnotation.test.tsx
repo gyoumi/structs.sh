@@ -2,17 +2,12 @@
 import { act, render, screen } from '@testing-library/react';
 import { fireEvent } from '@testing-library/dom';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { TypeDeclaration } from '@/Services/debugger/wasm/debugSection';
 import { useGlobalStore } from '../../Store/globalStateStore';
 import Configuration from './Configuration';
+import { typeNamed } from './__tests__/rolesProgram';
 
-const LIST: TypeDeclaration = {
-  typeName: 'struct list',
-  fields: [
-    { name: 'value', typeName: 'int' },
-    { name: 'next', typeName: 'struct list *' },
-  ],
-};
+/** struct list { int value; struct list *next; }, as recorded from roles_program.c. */
+const LIST = typeNamed('struct list');
 
 /** The row's own button comes before its menu's. */
 const shownRole = () => screen.getAllByRole('button', { name: /Node$/ })[0].textContent;

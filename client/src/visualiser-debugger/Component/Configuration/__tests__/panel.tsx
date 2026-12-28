@@ -126,8 +126,8 @@ export const shownField = (label: string, field: string) => {
   return textOf(select).split(' ').at(-1) ?? '';
 };
 
-/** The field names the select beside `field` offers, in order, leaving it closed. */
-export const offeredFields = async (
+/** What the select beside `field` offers (`int height`), in order, leaving it closed. */
+export const offeredOptions = async (
   user: ReturnType<typeof userEvent.setup>,
   label: string,
   field: string
@@ -135,12 +135,17 @@ export const offeredFields = async (
   const select = selectIn(label, field);
   if (!select) throw new Error(`\`${label}\`'s row has no select beside "${field}"`);
   await user.click(select);
-  const offered = screen
-    .getAllByRole('option')
-    .map((option) => textOf(option).split(' ').at(-1) ?? '');
+  const offered = screen.getAllByRole('option').map(textOf);
   await user.keyboard('{Escape}');
   return offered;
 };
+
+/** The field names the select beside `field` offers, in order, leaving it closed. */
+export const offeredFields = async (
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+  field: string
+) => (await offeredOptions(user, label, field)).map((option) => option.split(' ').at(-1) ?? '');
 
 /** Picks the field named `name` in the select beside `field`. */
 export const pickField = async (

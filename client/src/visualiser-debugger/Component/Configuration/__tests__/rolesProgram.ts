@@ -6,7 +6,7 @@ import type { ProgramState } from '@/visualiser-debugger/Types/programState';
 // section 11), for the Configure panel's tests. TYPES is recordRun's `types`
 // for it and STATE the step on the line marked @state, as toProgramState makes
 // it. Both were recorded from the file; treeOptions.test.ts records it again
-// and checks they still match, `tree` included.
+// and checks they still match, `links` and `tree` included.
 
 export const SOURCE_NAME = 'roles_program.c';
 
@@ -47,14 +47,15 @@ export const PAIR_TREE: NonNullable<TypeDeclaration['tree']> = {
 };
 
 export const TYPES: TypeDeclaration[] = [
-  { typeName: 'struct node', fields: NODE_FIELDS, tree: NODE_TREE },
-  { typeName: 'Node', fields: NODE_FIELDS },
+  { typeName: 'struct node', fields: NODE_FIELDS, links: ['left', 'right'], tree: NODE_TREE },
+  { typeName: 'Node', fields: NODE_FIELDS, links: ['left', 'right'] },
   {
     typeName: 'struct list',
     fields: [
       { name: 'value', typeName: 'int' },
       { name: 'next', typeName: 'struct list *' },
     ],
+    links: ['next'],
   },
   {
     typeName: 'struct pair',
@@ -64,6 +65,7 @@ export const TYPES: TypeDeclaration[] = [
       { name: 'a', typeName: 'struct pair *' },
       { name: 'b', typeName: 'struct pair *' },
     ],
+    links: ['a', 'b'],
     tree: PAIR_TREE,
   },
   {
