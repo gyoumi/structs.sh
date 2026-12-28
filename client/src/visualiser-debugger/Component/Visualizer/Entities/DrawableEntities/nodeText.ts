@@ -18,17 +18,22 @@ function roundToFit(label: string): string | undefined {
   const value = Number(label);
   if (!Number.isFinite(value)) return undefined;
   for (let digits = 17; digits > 0; digits -= 1) {
-    const rounded = Number(value.toPrecision(digits));
-    const text = [String(rounded), rounded.toExponential()].find(fits);
+    const plain = String(Number(value.toPrecision(digits)));
+    // Not made from the rounded number, as the largest doubles round up to Infinity.
+    const withExponent = value.toExponential(digits - 1).replace(/\.?0+e/, 'e');
+    const text = [plain, withExponent].find(
+      (option) => !option.includes('Infinity') && fits(option)
+    );
     if (text !== undefined) return text;
   }
   return undefined;
 }
 
+/** The start of a text too long to fit. Looks at no more than could fit, as an array's text can be huge. */
 function cutToFit(text: string): string {
-  let length = text.length - 1;
-  while (length > 0 && !fits(`${text.slice(0, length)}…`)) length -= 1;
-  return `${text.slice(0, length)}…`;
+  const chars = [...text.slice(0, 16)];
+  while (chars.length > 0 && !fits(`${chars.join('')}…`)) chars.pop();
+  return `${chars.join('')}…`;
 }
 
 function shorten(label: string): string {
@@ -48,5 +53,5 @@ export function fitNodeText(
 ): { text: string; fontSize: number; onHover: string | null } {
   const text = shorten(label);
   const fontSize = Math.min(FULL_SIZE, (2 * radius * FILL) / widthOf(text));
-  return { text, fontSize, onHover: fontSize < FULL_SIZE ? label : null };
+  return { text, fontSize, onHover: fontSize < FULL_SIZE || text !== label ? label : null };
 }

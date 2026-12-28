@@ -57,6 +57,8 @@ describe('fitNodeText', () => {
     ['a large double keeps its exponent', '1.2345678901234567e+100', '1.2e+100'],
     ['a tiny one too', '-1.2345678901234567e-7', '-1.23e-7'],
     ['a whole one longer than any int', '123456789012345', '1.23e+14'],
+    ['the largest double', '1.7976931348623157e+308', '1.8e+308'],
+    ['the lowest double', '-1.7976931348623157e+308', '-2e+308'],
   ])('rounds a long decimal to 8 characters: %s', (_, label, text) => {
     expect(textOf(label), `text for ${label}`).toBe(text);
   });
@@ -73,6 +75,15 @@ describe('fitNodeText', () => {
     );
   });
 
+  it('is quick for a very long text, such as that of a struct cell[30][30]', () => {
+    const label = Array(30 * 30)
+      .fill('[object Object]')
+      .join(',');
+    const start = performance.now();
+    expect(textOf(label), 'text for 900 objects').toBe('[objec…');
+    expect(performance.now() - start, 'ms to shorten 900 objects').toBeLessThan(500);
+  }, 20_000);
+
   it('writes no text smaller than that of the longest int', () => {
     ['"WWWWWWWWWWWWW"', '0.10000000149011612', '1,2,3,4,5,6,7,8,9,10,11,12'].forEach((label) => {
       expect(sizeOf(label), `font size for ${label}`).toBeGreaterThan(sizeOf('-2147483648'));
@@ -80,7 +91,14 @@ describe('fitNodeText', () => {
   });
 
   it('gives the full value for hovering when the text is shortened or smaller than usual', () => {
-    ['1000', '-2147483648', '0.3333333333333333', '"hello, world, it is me"'].forEach((label) => {
+    [
+      '1000',
+      '-2147483648',
+      '0.3333333333333333',
+      '"hello, world, it is me"',
+      '0.9999999999', // written as 1, in text of the usual size
+      '0.10000000149011612',
+    ].forEach((label) => {
       expect(fitNodeText(label, RADIUS).onHover, `full value for ${label}`).toBe(label);
     });
   });

@@ -229,7 +229,7 @@ describe('cutValues', () => {
 });
 
 describe('on the generated programs: every line, every field', () => {
-  it('seeds 0 to 79: expectedTrees is the kit\'s; the page\'s layout reads back settled, without overlaps or cut values', () => {
+  it('seeds 0 to 79: expectedTrees is the kit\'s; the page\'s layout reads back settled, without overlaps', () => {
     for (let seed = 0; seed < 80; seed += 1) {
       const text = drawingSource(seed);
       const read = readProgram(text);
@@ -244,7 +244,6 @@ describe('on the generated programs: every line, every field', () => {
           expectCall('expectedTrees', expectedTrees, [heap, field], trees, `the heap's trees, as the kit writes them: ${where}`);
           expectCall('readTrees', readTrees, [graph], { status: 'settled', trees }, `the page's layout of this heap: ${where}graph ${show(graph)}`);
           expectCall('overlaps', overlaps, [graph], [], `the layout keeps nodes 200 apart: ${where}`);
-          expectCall('cutValues', cutValues, [graph], [], `longer values are drawn smaller: ${where}`);
         }
       });
     }

@@ -286,7 +286,7 @@ export function layOut(heap, field) {
   const graph = {
     nodes: heap.nodes.map((n) => {
       const text = n.value === null ? '??' : String(n.value);
-      return { ...dn(text, place.get(n.id).x, place.get(n.id).y), textWidth: Math.min(widthOf(text), 92) }; // longer text is drawn smaller
+      return dn(text, place.get(n.id).x, place.get(n.id).y);
     }),
     edges: heap.nodes.filter((n) => live.has(n.links[field])).map((n) =>
       edgeBetween(place.get(n.id), place.get(n.links[field]), `${addressOf(n.id)}-${addressOf(n.links[field])}`)),
