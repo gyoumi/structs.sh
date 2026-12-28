@@ -148,6 +148,7 @@ export const viewActions: ActionGenerator<ActionTemplate> = actions(() => {
     case 'unlocked':
       return unlockedMoves(canToggle, canStart, watch.panned, isFarZoom(watch.scale)).generate();
     case 'absent':
+    case 'unlocking':
     case 'panning':
       return tree;
     default:

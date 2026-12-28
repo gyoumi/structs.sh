@@ -7,6 +7,19 @@
 
 export type Point = { x: number; y: number };
 export type Box = { x: number; y: number; width: number; height: number };
+export type HomeSample = { status: 'moving' } | { status: 'measuring' | 'stable'; box: Box; since: number };
+export const REST_MS = 300;
+
+/** A structurally valid drawing may still be sliding into place. */
+export function observeHome(state: HomeSample, box: Box | null, now: number): HomeSample {
+  if (!box) return { status: 'moving' };
+  if (state.status === 'moving' || !identicalBox(state.box, box)) return { status: 'measuring', box, since: now };
+  return state.status === 'measuring' && now - state.since >= REST_MS ? { ...state, status: 'stable' } : state;
+}
+
+export const identicalBox = (a: Box | null, b: Box): boolean =>
+  a !== null && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+
 /** What the page shows. */
 export type SeenView = { box: Box; percent: number | null; locked: boolean };
 
@@ -14,6 +27,8 @@ export type ViewWatch =
   // No view on the page.
   | { status: 'absent' }
   | { status: 'locked' }
+  // Unlocked while the new step's nodes were still moving into place.
+  | { status: 'unlocking' }
   | { status: 'unlocked'; panned: boolean; box: Box; scale: number }
   // A drag was made; the view must have moved against it.
   | { status: 'panning'; from: Box; scale: number; by: Point };
@@ -23,7 +38,7 @@ export type ViewEvent =
   | { type: 'seen' }
   | { type: 'stepped' }
   | { type: 'resized'; pane: { width: number; height: number } }
-  | { type: 'unlocked'; box: Box }
+  | { type: 'unlocked'; box: Box | null }
   | { type: 'locked' }
   // notches > 0 zoom in, < 0 out.
   | { type: 'zoomed'; notches: number }
@@ -81,7 +96,7 @@ export function viewTransition(state: ViewWatch, event: ViewEvent): ViewWatch {
     case 'stepped':
       return state.status === 'unlocked' && state.panned ? { ...state, panned: false } : state;
     case 'resized': {
-      if (state.status === 'absent' || state.status === 'locked') return state;
+      if (state.status !== 'unlocked' && state.status !== 'panning') return state;
       const home = centredBox([], event.pane);
       const width = home.width * 100 / state.scale;
       const height = home.height * 100 / state.scale;
@@ -90,9 +105,11 @@ export function viewTransition(state: ViewWatch, event: ViewEvent): ViewWatch {
         : { ...state, box: resized(state.box, width, height) };
     }
     case 'unlocked':
-      return state.status === 'locked' ? { status: 'unlocked', panned: false, box: event.box, scale: 100 } : state;
+      if (state.status !== 'locked' && state.status !== 'unlocking') return state;
+      if (!event.box) return state.status === 'unlocking' ? state : { status: 'unlocking' };
+      return { status: 'unlocked', panned: false, box: event.box, scale: 100 };
     case 'locked':
-      return state.status === 'unlocked' || state.status === 'panning' ? { status: 'locked' } : state;
+      return state.status === 'absent' || state.status === 'locked' ? state : { status: 'locked' };
     case 'zoomed': {
       if (state.status !== 'unlocked') return state;
       const scale = zoomedScale(state.scale, event.notches);
@@ -151,6 +168,8 @@ export function viewDifference(watch: ViewWatch, seen: SeenView, home: Box | nul
       return null;
     case 'locked':
       return lockedDifference(seen, home);
+    case 'unlocking':
+      return 'waiting for the drawing to settle to check the unlocked centre';
     case 'unlocked': {
       const unlocked = unlockedDifference(watch.scale, seen);
       if (unlocked !== null) return unlocked;

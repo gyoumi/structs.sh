@@ -39,13 +39,15 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
 
   const [pane, setPane] = useState({ width: 1600, height: 800 });
   useEffect(() => {
-    const svg = svgRef.current;
-    if (!svg) return undefined;
+    // The SVG fills this content box. Observe the HTML pane so rapid layout
+    // changes during startup are independent of the animated SVG geometry.
+    const container = svgRef.current?.parentElement;
+    if (!container) return undefined;
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       setPane({ width, height });
     });
-    observer.observe(svg);
+    observer.observe(container);
     return () => observer.disconnect();
   }, []);
 

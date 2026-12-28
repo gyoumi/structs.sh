@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { deepFreeze, expectCall, expectProblem, expectSameFirst, load, show } from './configTestKit.mjs';
 
-const { NO_VIEW, MIN_SCALE, MAX_SCALE, viewTransition, centredBox, zoomedScale, viewDifference } = await load('./viewWatch.ts');
+const { NO_VIEW, MIN_SCALE, MAX_SCALE, viewTransition, centredBox, observeHome, zoomedScale, viewDifference } = await load('./viewWatch.ts');
 
 // Boxes, states, events ---------------------------------------------------------
 const box = (x, y, width, height) => ({ x, y, width, height });
@@ -23,6 +23,7 @@ const PLAIN = box(-500, -500, 1000, 1000);
 
 const ABSENT = { status: 'absent' };
 const locked = () => ({ status: 'locked' });
+const UNLOCKING = { status: 'unlocking' };
 const unlocked = (shown = START, scale = 100, hasPanned = false) => ({ status: 'unlocked', box: shown, scale, panned: hasPanned });
 const panning = (from = START, by = { x: 60, y: 40 }, scale = 100) => ({ status: 'panning', from, scale, by });
 
@@ -40,12 +41,13 @@ const rested = (shown = DRAGGED) => ({ type: 'rested', box: shown });
 const STATES = {
   absent: ABSENT,
   locked: locked(),
+  unlocking: UNLOCKING,
   unlocked: unlocked(),
   afterPan: unlocked(DRAGGED, 125, true),
   panning: panning(),
 };
 const EVENTS = {
-  GONE, SEEN, STEPPED, unlocked: unlockedAt(PLAIN), LOCKED, zoomedIn: zoomed(5),
+  GONE, SEEN, STEPPED, unlockInMotion: unlockedAt(null), unlocked: unlockedAt(PLAIN), LOCKED, zoomedIn: zoomed(5),
   panned: panned(60, 40), rested: rested(), resized: paneResized(799, 600),
 };
 
@@ -96,7 +98,8 @@ describe('viewTransition: every event in every status', () => {
   // For each status the expected result of each event; `undefined` means the same object.
   const TABLE = {
     absent: { SEEN: locked() },
-    locked: { GONE: ABSENT, unlocked: unlocked(PLAIN) },
+    locked: { GONE: ABSENT, unlockInMotion: UNLOCKING, unlocked: unlocked(PLAIN) },
+    unlocking: { GONE: ABSENT, LOCKED: locked(), unlocked: unlocked(PLAIN) },
     unlocked: {
       GONE: ABSENT, LOCKED: locked(), zoomedIn: unlocked(resized(START, 100, stepwise(100, 5)), stepwise(100, 5)),
       panned: panning(), resized: unlocked(large),
@@ -136,7 +139,7 @@ describe('viewTransition: one event at a time', () => {
   it('unlocked starts at the current box at 100% with no pan recorded', () => {
     next(locked(), unlockedAt(START), unlocked(START), 'the view stays where it is at 100%');
     next(locked(), unlockedAt(DRAGGED), unlocked(DRAGGED), 'the watch records the box supplied by the unlock event');
-    for (const state of [NO_VIEW, unlocked(), panning()]) same(state, unlockedAt(PLAIN), 'only a locked view can be unlocked');
+    for (const state of [NO_VIEW, unlocked(), panning()]) same(state, unlockedAt(PLAIN), 'there is no unlock to start or complete');
   });
   it('locked discards the unlocked box, scale and pan history', () => {
     next(unlocked(), LOCKED, locked(), 'locking returns to the drawing');
@@ -270,6 +273,29 @@ describe('centredBox', () => {
   });
 });
 
+describe('observeHome', () => {
+  const moving = { status: 'moving' };
+  const measuring = (box, since) => ({ status: 'measuring', box, since });
+  const stable = (box, since) => ({ status: 'stable', box, since });
+  const sample = (state, home, now, expected, why) => expectCall('observeHome', observeHome, [state, home, now], expected, why);
+
+  it('requires 300ms at the same box even when an intermediate drawing has valid nodes', () => {
+    const middle = moved(START, 30, 0);
+    const first = sample(moving, middle, 100, measuring(middle, 100), 'a valid drawing can still be in motion');
+    const changed = sample(first, START, 399, measuring(START, 399), 'a new centre restarts the interval at 299ms');
+    const early = sample(changed, { ...START }, 400, measuring(START, 399), 'only the old centre has had 300ms');
+    const waiting = sample(early, { ...START }, 698, measuring(START, 399), 'the current centre has held for 299ms');
+    const settled = sample(waiting, { ...START }, 699, stable(START, 399), '300ms at the same centre preserves the start time');
+    sample(settled, { ...START }, 800, stable(START, 399), 'an unchanged drawing remains stable');
+    sample(settled, middle, 900, measuring(middle, 900), 'a settled drawing can move again');
+  });
+  it('a missing drawing clears the box and its start time at any stage', () => {
+    for (const state of [moving, measuring(START, 100), stable(START, 100)]) {
+      sample(state, null, 500, moving, 'a missing drawing breaks the interval');
+    }
+  });
+});
+
 describe('viewDifference', () => {
   const seenAs = (shown, percent = 100, isLocked = true) => ({ box: shown, percent, locked: isLocked });
   const matches = (watch, seen, home, why) => expectCall('viewDifference', viewDifference, [watch, seen, home], null, why);
@@ -304,6 +330,19 @@ describe('viewDifference', () => {
       differs(watch, seenAs(START, 100, false), START, 'the button says unlocked after the pan');
       differs(watch, seenAs(START, 101), START, 'a locked view returns to 100% after the pan', ['101', '100']);
     }
+  });
+  it('unlocking cannot match the visible box while the nodes are moving', () => {
+    differs(UNLOCKING, seenAs(START, 100, false), null, 'the button has changed but the drawing has no settled centre yet');
+  });
+  it('an unlock during motion uses the settled drawing after a resize and step', () => {
+    const pending = next(locked(), unlockedAt(null), UNLOCKING, 'moving nodes have no reliable centre');
+    same(pending, paneResized(700, 350), 'resizing gives the pane size but no settled centre');
+    same(pending, STEPPED, 'stepping can move the nodes again');
+    const home = centredBox(deepFreeze([{ x: 200, y: 100 }]), deepFreeze({ width: 700, height: 350 }));
+    const watch = next(pending, unlockedAt(home), unlocked(box(-500, -400, 1400, 1000)),
+      'at 100% the resized pane is centred on the settled node at (200, 100)');
+    matches(watch, seenAs(home, 100, false), null, 'the unlocked view keeps its centre when the nodes move again');
+    differs(watch, seenAs(moved(home, 100, 0), 100, false), null, 'a transient centre 100 units away must fail the check');
   });
   it('unlocked: unlocked, the rounded scale, and the watched box within 1.5', () => {
     for (const home of [null, PLAIN, DRAGGED]) matches(unlocked(START), seenAs(START, 100, false), home, 'the home box is not used once unlocked');
