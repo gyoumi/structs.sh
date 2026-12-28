@@ -28,6 +28,7 @@ export function transition(state: ViewState, event: ViewEvent): ViewState {
       if (state.status === 'locked') return state;
       const { pane, delta } = event;
       if (pane.width === 0 || pane.height === 0) return state;
+      if (delta.x === 0 && delta.y === 0) return state;
       const view = viewSize(pane, state.scale);
       // xMidYMid meet: the axis with more units per px sets the scale for both.
       const units = Math.max(view.width / pane.width, view.height / pane.height);

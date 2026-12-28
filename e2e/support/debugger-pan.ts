@@ -13,6 +13,18 @@ export type DragRoute = 'straight' | 'outside' | 'lastMove';
 const twoFrames = (page: DebuggerPage['page']) =>
   page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 
+/** The end of a drag reaches the viewBox over a few frames, so wait until it has kept still for three. */
+const viewSettled = ({ visualiser }: DebuggerPage) =>
+  visualiser.locator('svg:has(circle)').evaluate(async (svg) => {
+    let last = svg.getAttribute('viewBox');
+    for (let still = 0; still < 3;) {
+      await new Promise(requestAnimationFrame);
+      const now = svg.getAttribute('viewBox');
+      still = now === last ? still + 1 : 0;
+      last = now;
+    }
+  });
+
 async function moveAndReleaseAt({ visualiser }: DebuggerPage, to: Point) {
   await visualiser.locator('svg:has(circle)').evaluate((svg, { x, y }) => {
     const target = svg.ownerDocument.elementFromPoint(x, y) ?? svg;
@@ -137,8 +149,7 @@ export async function dragDrawing(
     await page.mouse.move(x + dx, y + dy, { steps: 8 });
   }
   await page.mouse.up();
-  // Let the browser paint the final pointer movement before checking for a stationary drawing.
-  await twoFrames(page);
+  await viewSettled(debuggerPage);
 
   const after = await positions(debuggerPage);
   expect(Object.keys(after).sort(), `${context} should leave every part visible`).toEqual(Object.keys(before).sort());

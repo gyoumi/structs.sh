@@ -193,6 +193,14 @@ describe('debugger drawing view', () => {
     ).toBe(state);
   });
 
+  it('a pan by nothing changes nothing', () => {
+    const state = unlockedAt(100);
+    expect(
+      transition(state, panBy(0, 0)),
+      'holding the pointer still sends a (0, 0) pan each frame, so the view should be the same object'
+    ).toBe(state);
+  });
+
   it('reads its frozen inputs only', () => {
     const state = unlockedAt(150);
     const event = panBy(-7, 9, { width: 799, height: 600 });
