@@ -184,7 +184,7 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
     const stage = history.stage();
     if (history.problem()) return history.problem();
     if (gaveUp) return 'a step() gave up with more to show';
-    if (what === 'interrupt' && stage === 'in a session') return 'interrupt left the session going';
+    if (history.running()?.cutShort.size) return `${what} left the session going`;
     if (busy().length > (stage === 'in a session' ? 1 : 0))
       return `${busy().length} workers were running programs while ${stage}`;
     if (alive().length > MOST_WORKERS) return `${alive().length} workers were alive`;
