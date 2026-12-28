@@ -36,8 +36,7 @@ COPY --from=instrumenter /app/instrumenter/target/wasm32-unknown-unknown/release
 COPY --from=crumbs /app/game-server/target/wasm32-unknown-unknown/release/crumbs.wasm \
      client/src/Services/crumbs/generated/crumbs.wasm
 
-# Release images hide the game until its server is deployed. The hash
-# table still needs the shared engine copied above.
+# Release images hide the game until its server is deployed.
 ARG VITE_CRUMBS_ENABLED=false
 RUN pnpm --dir client run build
 

@@ -1,8 +1,7 @@
-import type { HashSlot, HashStep } from '@/Services/crumbs/crumbs';
 import { type CodeStop, codeStops, intVar } from '../../../Services/compiler/codeStops';
 import type { OperationRun } from '../../../Services/debugger/wasm/session';
 import type { VisualOperation } from '../../../Services/debugger/wasm/visualSection';
-import type { HashTableStep } from './hashTableStep';
+import type { HashSlot, HashStep, HashTableStep } from './hashTableStep';
 
 /** `set` only builds the table an operation starts from. */
 export type HashOperation = 'set' | 'insert' | 'search' | 'delete';

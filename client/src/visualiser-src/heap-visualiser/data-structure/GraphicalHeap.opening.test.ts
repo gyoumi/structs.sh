@@ -300,7 +300,7 @@ it('plain values that aren’t a max-heap need max_heap.c, and those that are do
 
 it('the page works without the crumbs wasm: nothing fetches or loads it', async () => {
   const page = await freshPage();
-  const { isCrumbsLoaded } = await import('@/Services/crumbs/crumbs');
+  const instantiated = vi.spyOn(WebAssembly, 'instantiate');
   const fetched = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network'));
   page.withFrameClock(() => {
     const session = page.open();
@@ -312,6 +312,9 @@ it('the page works without the crumbs wasm: nothing fetches or loads it', async 
       expectRuns(page, session, run, crumbless)
     );
   });
-  expect(isCrumbsLoaded(), 'after New, inserts, pops and switches: crumbs.wasm loaded').toBe(false);
+  expect(
+    instantiated,
+    'after New, inserts, pops and switches: WebAssembly.instantiate, which only crumbs.ts calls'
+  ).not.toHaveBeenCalled();
   expect(fetched, 'after New, inserts, pops and switches: files fetched').not.toHaveBeenCalled();
 });

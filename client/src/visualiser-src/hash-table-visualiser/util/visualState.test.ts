@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { HashSlot, HashStep } from '@/Services/crumbs/crumbs';
+import type { HashSlot, HashStep } from '../c/hashTableStep';
 import {
   INITIAL_VISUAL_STATE,
   advanceVisualState,
@@ -168,10 +168,6 @@ describe('advanceVisualState sequences', () => {
       probe1.slotChanges,
       `insert(45) on [-, 12, DEL, 34, …] (hash 1, probe 1, 2, 3, 4, place in 2): probe1.slotChanges`
     ).toEqual([{ index: 1, prev: { kind: 'idle' }, next: { kind: 'active', role: 'probe' } }]);
-    expect(
-      probe1.next.lastProbed,
-      `insert(45) on [-, 12, DEL, 34, …] (hash 1, probe 1, 2, 3, 4, place in 2): probe1.next.lastProbed`
-    ).toEqual({ status: 'probed', slot: occ(12) });
     state = probe1.next;
 
     const probe2 = advanceVisualState(state, {
@@ -331,7 +327,7 @@ describe('advanceVisualState sequences', () => {
     ]);
   });
 
-  test('notFound preserves lastProbed from the final probe and hides pointer', () => {
+  test('notFound hides the pointer and unlights the bucket of the final probe', () => {
     let state = advanceVisualState(INITIAL_VISUAL_STATE, {
       kind: 'computeHash',
       key: 99,
@@ -351,10 +347,6 @@ describe('advanceVisualState sequences', () => {
       miss.pointerTransition,
       `search(99) on an empty bucket 0 (hash 0, probe 0, not found): miss.pointerTransition`
     ).toEqual({ kind: 'hide' });
-    expect(
-      miss.next.lastProbed,
-      `search(99) on an empty bucket 0 (hash 0, probe 0, not found): miss.next.lastProbed`
-    ).toEqual({ status: 'probed', slot: EMPTY });
     expect(
       miss.slotChanges,
       `search(99) on an empty bucket 0 (hash 0, probe 0, not found): miss.slotChanges`

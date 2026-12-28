@@ -1,14 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { HashOp, HashSlot } from '@/Services/crumbs/crumbs';
 import { openSession } from '@/Services/debugger/wasm/session';
-import { callText, describeHashSteps, E, K, pictureOf, runOp, T, table } from '@/test/hashTables';
+import { HASH_TABLE_CODE } from '@/test/hashTableCode';
+import {
+  callText,
+  describeHashSteps,
+  E,
+  find,
+  type HashOp,
+  K,
+  pictureOf,
+  runOp,
+  T,
+  table,
+} from '@/test/hashTables';
 import { openHashTable } from './hashTableProgram';
+import type { HashSlot } from './hashTableStep';
 import linearProbing from './linear_probing.c?session';
 
 // c/hashTableProgram.ts and linear_probing.c (step 10a, section 27 of docs/structs-compiler.md): the C's operations,
 // opened once, and runs that start from exactly the table they are given.
-
-const search = (key: number): HashOp => ({ kind: 'search', key });
 
 const OUT_OF_PLACE = table({ 0: K(5), 1: T, 4: K(99), 7: T, 9: K(0), 10: K(5) });
 
@@ -48,6 +58,18 @@ describe('linear_probing.c', () => {
   });
 });
 
+describe('openHashTable().code', () => {
+  it.each(['insert', 'search', 'delete'] as const)(
+    'is what the page has always shown for %s',
+    (operation) => {
+      expect(
+        openHashTable().code(operation),
+        `openHashTable().code('${operation}'), against the C in test/hashTableCode.ts`
+      ).toBe(HASH_TABLE_CODE[operation]);
+    }
+  );
+});
+
 describe('openHashTable().run', () => {
   it.each([
     { what: 'an empty table', start: table() },
@@ -59,12 +81,12 @@ describe('openHashTable().run', () => {
       start: table({ 0: K(0), 1: T, 9: T, 10: K(10) }),
     },
   ])('starts from the table as given: $what', ({ start }) => {
-    const steps = runOp(search(50), start);
+    const steps = runOp(find(50), start);
     expect(
       steps.map(({ slots }) => pictureOf(slots)),
-      `${callText(search(50), start)}: the table at every step, unchanged from the one given`
+      `${callText(find(50), start)}: the table at every step, unchanged from the one given`
     ).toEqual(steps.map(() => pictureOf(start)));
-    expect(steps[0], `${callText(search(50), start)}: its first step`).toEqual({
+    expect(steps[0], `${callText(find(50), start)}: its first step`).toEqual({
       line: 2,
       kind: 'computeHash',
       key: 50,

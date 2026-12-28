@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { HashSlot } from '@/Services/crumbs/crumbs';
 import { canvasTheme, setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import type VisualiserController from '@/visualiser-src/controller/VisualiserController';
 import { canvasThemes } from '@/visualiser/canvasThemes';
@@ -20,7 +19,6 @@ import {
   T,
   table,
   valueElement,
-  wasmRun,
 } from '@/test/hashTableVisualiser';
 import {
   bucketRole,
@@ -33,13 +31,15 @@ import {
   valueOpacity,
   wrapOpacity,
 } from '@/test/hashTableLook';
+import { hashTableAnswer } from '@/test/hashTableModel';
+import type { HashSlot } from './c/hashTableStep';
 import GraphicalHashTable from './data-structure/GraphicalHashTable';
 
 /**
  * GraphicalHashTable's highlights and probe pointer, drawn with sorting's parts
  * (docs/hash-table.md, step R): whole buckets lit in canvasTheme colours at once, sorting's pointer
  * under the probed bucket moving in sorting's 300 ms straight moves, and keys fading in over svg.js's
- * default 400 ms. Needs `pnpm run crumbs` first.
+ * default 400 ms.
  */
 
 setUpHashTableEnvironment();
@@ -59,7 +59,7 @@ describe('Sorting’s highlights and pointer', () => {
   const run = (start: HashSlot[], op: 'insert' | 'search' | 'delete', key: number) => {
     const hashTable = new GraphicalHashTable();
     hashTable.loadSlots(start);
-    const { steps } = wasmRun(start, { kind: op, key });
+    const { steps } = hashTableAnswer(start, { kind: op, key });
     return { controller: play(hashTable[op](key)), steps };
   };
 
@@ -74,7 +74,7 @@ describe('Sorting’s highlights and pointer', () => {
     const name = `search(34) on ${CHAIN}`;
     expect(
       steps.map((s) => s.kind),
-      `fixture check: wasm ${name} steps`
+      `fixture check: ${name} steps`
     ).toEqual(['computeHash', 'probe', 'probe', 'probe', 'found']);
 
     at(controller, 0);
@@ -212,7 +212,7 @@ describe('Sorting’s highlights and pointer', () => {
       steps.map((s) =>
         s.kind === 'probe' || s.kind === 'place' ? `${s.kind}@${s.index}` : s.kind
       ),
-      `fixture check: wasm ${name} steps`
+      `fixture check: ${name} steps`
     ).toEqual(['computeHash', 'probe@1', 'probe@2', 'probe@3', 'probe@4', 'place@2']);
     at(controller, 2);
     expect(litRoles(), `${name}, stop 2 (probe the DEL in bucket 2): lit buckets`).toEqual({
@@ -245,7 +245,7 @@ describe('Sorting’s highlights and pointer', () => {
   it(`insert(34) on ${CHAIN}: Already present lights bucket 3 in accent and forgets the remembered DEL`, () => {
     const { controller, steps } = run(CHAIN_WITH_DEL, 'insert', 34);
     const name = `insert(34) on ${CHAIN}`;
-    expect(steps.at(-1)?.kind, `fixture check: wasm ${name} ends`).toBe('alreadyPresent');
+    expect(steps.at(-1)?.kind, `fixture check: ${name} ends`).toBe('alreadyPresent');
     controller.finish();
     expect(litRoles(), `${name}, after finish(): lit buckets`).toEqual({ 3: 'accent' });
     expect(isDashed(2), `${name}, after finish(): bucket 2 is still a dashed DEL`).toBe(true);
@@ -267,7 +267,7 @@ describe('Sorting’s highlights and pointer', () => {
   it('search(23) on [-, 12, …]: a miss ends with no bucket lit and the pointer hidden', () => {
     const { controller, steps } = run(table({ 1: K(12) }), 'search', 23);
     const name = `search(23) on ${pictureOf(table({ 1: K(12) }))}`;
-    expect(steps.at(-1)?.kind, `fixture check: wasm ${name} ends`).toBe('notFound');
+    expect(steps.at(-1)?.kind, `fixture check: ${name} ends`).toBe('notFound');
     controller.finish();
     expect(litRoles(), `${name}, after finish(): lit buckets`).toEqual({});
     expect(pointerProblem(null), `${name}, after finish(): pointer`).toBe('');
@@ -319,7 +319,7 @@ describe('Sorting’s highlights and pointer', () => {
       steps.map((s) =>
         s.kind === 'probe' || s.kind === 'place' ? `${s.kind}@${s.index}` : s.kind
       ),
-      `fixture check: wasm ${name} steps`
+      `fixture check: ${name} steps`
     ).toEqual(['computeHash', 'probe@10', 'probe@0', 'place@0']);
     return { name, controller, stepTimes: controller.stepTimes };
   };

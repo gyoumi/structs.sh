@@ -1,4 +1,9 @@
-export const insertCodeSnippet = `void insert(HashTable ht, int key) {
+import type { HashOp } from './hashTables';
+
+// The code the hash table page shows for each operation, written out here so that a change to
+// linear_probing.c that a user would see has to be made here too.
+
+const insertCode = `void insert(HashTable ht, int key) {
     int start = key % ht->size;
     int target = -1;
     for (int i = 0; i < ht->size; i++) {
@@ -22,7 +27,7 @@ export const insertCodeSnippet = `void insert(HashTable ht, int key) {
     ht->state[target] = OCCUPIED;
 }`;
 
-export const searchCodeSnippet = `bool search(HashTable ht, int key) {
+const searchCode = `bool search(HashTable ht, int key) {
     int start = key % ht->size;
     for (int i = 0; i < ht->size; i++) {
         int idx = (start + i) % ht->size;
@@ -36,7 +41,7 @@ export const searchCodeSnippet = `bool search(HashTable ht, int key) {
     return false;
 }`;
 
-export const deleteCodeSnippet = `void delete(HashTable ht, int key) {
+const deleteCode = `void delete(HashTable ht, int key) {
     int start = key % ht->size;
     for (int i = 0; i < ht->size; i++) {
         int idx = (start + i) % ht->size;
@@ -50,3 +55,9 @@ export const deleteCodeSnippet = `void delete(HashTable ht, int key) {
     }
     printf("Not found\\n");
 }`;
+
+export const HASH_TABLE_CODE: Record<HashOp['kind'], string> = {
+  insert: insertCode,
+  search: searchCode,
+  delete: deleteCode,
+};

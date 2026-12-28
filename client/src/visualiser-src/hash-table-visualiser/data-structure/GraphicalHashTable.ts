@@ -1,11 +1,12 @@
-import { runHashTableStepLog } from '@/Services/crumbs/crumbs';
-import type { HashOp, HashSlot } from '@/Services/crumbs/crumbs';
 import GraphicalDataStructure from '@/visualiser-src/common/GraphicalDataStructure';
 import { injectIds } from '@/visualiser-src/common/helpers';
+import { refusalToOpen } from '@/visualiser-src/common/pageProgram';
 import { Documentation } from '@/visualiser-src/common/typedefs';
 import HashTableAnimationProducer from '../animation-producer/HashTableAnimationProducer';
+import { type HashOperation, type HashTableStep, openHashTable } from '../c/hashTableProgram';
+import type { HashSlot } from '../c/hashTableStep';
 import { generateCollidingKeys } from '../util/generateKeys';
-import { HASH_TABLE_CAPACITY } from '../util/shareEncoding';
+import { HASH_TABLE_CAPACITY, isHashKey } from '../util/shareEncoding';
 import { drawHashTable } from './HashTableCanvas';
 
 const SLOT_KINDS = ['empty', 'tombstone', 'occupied'];
@@ -25,7 +26,25 @@ const isSlotList = (state: unknown): state is HashSlot[] =>
       SLOT_KINDS.includes((slot as { kind?: unknown }).kind as string)
   );
 
-/** A linear-probing hash table of 11 buckets whose operations run in crumbs.wasm. */
+const assertKey = (key: number): void => {
+  if (!isHashKey(key)) {
+    throw new RangeError(
+      `A hash table key must be a whole number from 0 to 99, got ${String(key)}`
+    );
+  }
+};
+
+/** The table once `steps` have run on `slots`. */
+const slotsAfter = (
+  steps: readonly HashTableStep[],
+  slots: readonly HashSlot[]
+): readonly HashSlot[] => steps.at(-1)?.slots ?? slots;
+
+/** The bucket the key hashes to, which the pointer starts under. */
+const homeOf = ([first]: readonly HashTableStep[]): number =>
+  first?.kind === 'computeHash' ? first.index : 0;
+
+/** A linear-probing hash table of 11 buckets, running linear_probing.c for every operation. */
 export default class GraphicalHashTable extends GraphicalDataStructure {
   private static documentation: Documentation = injectIds({
     insert: {
@@ -61,18 +80,23 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
     return this._slots.flatMap((slot) => (slot.kind === 'occupied' ? [slot.key] : []));
   }
 
-  /** Inserts `values` in order into an empty table and draws the result. */
+  /**
+   * Inserts `values` in order into an empty table and draws the result. The C does the inserting,
+   * so the table is left empty in a browser that can't open it.
+   */
   public load(values: number[]): void {
-    let slots = emptySlots();
-    values.forEach((key) => {
-      slots = runHashTableStepLog({
-        capacity: HASH_TABLE_CAPACITY,
-        slots,
-        op: { kind: 'insert', key },
-      }).slots;
-    });
-    this._slots = slots;
-    drawHashTable(this._slots);
+    values.forEach(assertKey);
+    if (refusalToOpen(openHashTable) !== '') {
+      this.loadSlots(emptySlots());
+      return;
+    }
+    const table = openHashTable();
+    this.loadSlots(
+      values.reduce<readonly HashSlot[]>(
+        (slots, key) => slotsAfter(table.run('insert', slots, key), slots),
+        emptySlots()
+      )
+    );
   }
 
   /** Draws exactly `slots`, keeping tombstones. */
@@ -80,8 +104,8 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
     if (slots.length !== HASH_TABLE_CAPACITY) {
       throw new Error(`A hash table has ${HASH_TABLE_CAPACITY} slots, got ${slots.length}.`);
     }
+    drawHashTable(slots);
     this._slots = copySlots(slots);
-    drawHashTable(this._slots);
   }
 
   public snapshotState(): HashSlot[] {
@@ -100,29 +124,33 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
     this.load(generateCollidingKeys());
   }
 
+  /** Every operation runs the page's C, so none can run in a browser that can't open it. */
+  public validateOperation(): string {
+    return refusalToOpen(openHashTable);
+  }
+
   public insert(value: number): HashTableAnimationProducer {
-    return this.run({ kind: 'insert', key: value });
+    return this.run('insert', value);
   }
 
   public search(value: number): HashTableAnimationProducer {
-    return this.run({ kind: 'search', key: value });
+    return this.run('search', value);
   }
 
   public delete(value: number): HashTableAnimationProducer {
-    return this.run({ kind: 'delete', key: value });
+    return this.run('delete', value);
   }
 
-  private run(op: HashOp): HashTableAnimationProducer {
-    const beforeSlots = this.slots;
-    const result = runHashTableStepLog({ capacity: HASH_TABLE_CAPACITY, slots: beforeSlots, op });
-    this._slots = copySlots(result.slots);
-    const home = ((op.key % HASH_TABLE_CAPACITY) + HASH_TABLE_CAPACITY) % HASH_TABLE_CAPACITY;
-    const producer = new HashTableAnimationProducer(
-      drawHashTable(beforeSlots, home),
-      op,
-      beforeSlots
-    );
-    producer.playSteps(result.steps);
+  /** Runs `operation` in the C, and plays it on the table, which only changes if that works. */
+  private run(operation: HashOperation, key: number): HashTableAnimationProducer {
+    assertKey(key);
+    const table = openHashTable();
+    const before = this.slots;
+    const steps = table.run(operation, before, key);
+    const producer = new HashTableAnimationProducer(drawHashTable(before, homeOf(steps)), before);
+    producer.renderCode(table.code(operation));
+    producer.playSteps(steps);
+    this._slots = copySlots(slotsAfter(steps, before));
     return producer;
   }
 }

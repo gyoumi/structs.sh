@@ -1,10 +1,18 @@
-import type { HashOp, HashSlot, HashStep } from '@/Services/crumbs/crumbs';
-import {
-  type HashTableStep,
-  openHashTable,
-} from '@/visualiser-src/hash-table-visualiser/c/hashTableProgram';
+import { openHashTable } from '@/visualiser-src/hash-table-visualiser/c/hashTableProgram';
+import type {
+  HashSlot,
+  HashStep,
+  HashTableStep,
+} from '@/visualiser-src/hash-table-visualiser/c/hashTableStep';
 
 export const CAPACITY = 11;
+
+/** One operation of the page, as tests write it. */
+export type HashOp = { kind: 'insert' | 'search' | 'delete'; key: number };
+
+export const ins = (key: number): HashOp => ({ kind: 'insert', key });
+export const find = (key: number): HashOp => ({ kind: 'search', key });
+export const del = (key: number): HashOp => ({ kind: 'delete', key });
 
 export const E: HashSlot = { kind: 'empty' };
 export const T: HashSlot = { kind: 'tombstone' };

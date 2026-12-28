@@ -76,8 +76,8 @@ then follow with Dijkstra and CRUMBS puzzles.
 
 The [contributor roadmap](adding-algorithms.md) explains how to run
 the displayed C and turn the recording into animation steps. The
-earlier Rust crate extraction is paused. The heap and hash table keep
-their existing Rust implementations. CRUMBS scoring stays unchanged
+earlier Rust crate extraction is paused. The heap and hash table pages
+run C in place of their Rust step logs. CRUMBS scoring stays unchanged
 until after the move upstream.
 
 ## Visualiser rewrite

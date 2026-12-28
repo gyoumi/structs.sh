@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { hashTableAnswer } from '@/test/hashTableModel';
 import { HASH_TABLE_RECORDINGS, readHashTableRecordings } from '@/test/hashTableRecordings';
 import { callText, describeHashSteps, pictureOf, runOp, withSlots } from '@/test/hashTables';
 import { openHashTable } from './hashTableProgram';
 
 // What the page showed for 111 operations when it played the Rust hash table's log
 // (game-server/crumbs/src/hash_table.rs): each step and the line marked at it. Recorded on 28 December 2026, before the
-// page's link to that table goes in step 10b (section 27 of docs/structs-compiler.md), so that it can still be replayed
-// through linear_probing.c after that.
+// page's link to that table went in step 10b (section 27 of docs/structs-compiler.md). They are replayed through
+// linear_probing.c, and check test/hashTableModel.ts, the reference of the other hash table tests.
 
 const { code, runs: RUNS } = readHashTableRecordings();
 const OPERATIONS = ['insert', 'search', 'delete'] as const;
@@ -88,5 +89,19 @@ describe('the C does what the page showed for the Rust hash table', () => {
       got,
       `Run ${call}, which leaves ${pictureOf(end)}: each step's line, kind, places and the table after it.\nRecorded:\n${describeHashSteps(want)}\nActual:\n${describeHashSteps(got)}`
     ).toStrictEqual(want);
+  });
+});
+
+describe('test/hashTableModel.ts gives what the page showed for the Rust hash table', () => {
+  it.each(CASES)('$call', ({ op, start, end, steps, call }) => {
+    const { steps: got, slots, probes } = hashTableAnswer(start, op);
+    expect(
+      describeHashSteps(withSlots(got, start, slots)),
+      `The model's answer for run ${call}, with the table after it on the last step`
+    ).toBe(describeHashSteps(withSlots(steps, start, end)));
+    expect(got, `The model's steps for run ${call}`).toStrictEqual(steps);
+    expect(probes, `The model's probe count for run ${call}`).toBe(
+      steps.filter(({ kind }) => kind === 'probe').length
+    );
   });
 });

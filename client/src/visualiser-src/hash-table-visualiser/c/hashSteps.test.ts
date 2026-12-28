@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { HashOp, HashSlot } from '@/Services/crumbs/crumbs';
 import { openSession, type Session } from '@/Services/debugger/wasm/session';
 import {
   callText,
   CAPACITY,
   describeHashSteps,
+  del,
   E,
+  find,
+  type HashOp,
+  ins,
   K,
   type LinedStep,
   runOp,
@@ -14,11 +17,12 @@ import {
   withSlots,
 } from '@/test/hashTables';
 import { type HashOperation, hashSteps } from './hashSteps';
+import type { HashSlot } from './hashTableStep';
 import linearProbing from './linear_probing.c?session';
 
 // Every step of short runs of linear_probing.c, worked by hand from the C and the table in section 27 of
 // docs/structs-compiler.md. The runs reach every row of that table. A key's own bucket is key % 11.
-// hashSteps.rustRecordings.test.ts checks many more tables.
+// hashSteps.rustRecordings.test.ts and hashSteps.random.test.ts check many more tables.
 
 const hash = (key: number, index: number): LinedStep => ({
   line: 2,
@@ -45,10 +49,6 @@ const place = (key: number, index: number, replacedTombstone: boolean): LinedSte
   replacedTombstone,
 });
 
-const insert = (key: number): HashOp => ({ kind: 'insert', key });
-const search = (key: number): HashOp => ({ kind: 'search', key });
-const remove = (key: number): HashOp => ({ kind: 'delete', key });
-
 /** Bucket i holds i, and `other` is what the buckets it names hold instead. */
 const full = (other: Record<number, HashSlot> = {}) =>
   Array.from({ length: CAPACITY }, (_, i) => other[i] ?? K(i));
@@ -70,21 +70,21 @@ type Case = {
 const INSERTS: Case[] = [
   {
     name: 'into its own bucket',
-    op: insert(14),
+    op: ins(14),
     start: table(),
     steps: [hash(14, 3), probe(12, 1, 3, E), place(14, 3, false)],
     end: table({ 3: K(14) }),
   },
   {
     name: 'of 0, which an empty bucket’s memory also holds',
-    op: insert(0),
+    op: ins(0),
     start: table(),
     steps: [hash(0, 0), probe(12, 1, 0, E), place(0, 0, false)],
     end: table({ 0: K(0) }),
   },
   {
     name: 'past two full buckets',
-    op: insert(25),
+    op: ins(25),
     start: table({ 3: K(3), 4: K(15) }),
     steps: [
       hash(25, 3),
@@ -97,7 +97,7 @@ const INSERTS: Case[] = [
   },
   {
     name: 'round the end of the table',
-    op: insert(21),
+    op: ins(21),
     start: table({ 10: K(10), 0: K(32) }),
     steps: [
       hash(21, 10),
@@ -110,7 +110,7 @@ const INSERTS: Case[] = [
   },
   {
     name: 'over the first tombstone, with another after it',
-    op: insert(3),
+    op: ins(3),
     start: table({ 3: K(14), 4: T, 5: K(16), 6: T }),
     steps: [
       hash(3, 3),
@@ -125,7 +125,7 @@ const INSERTS: Case[] = [
   },
   {
     name: 'over a tombstone in bucket 0, reached round the end',
-    op: insert(98),
+    op: ins(98),
     start: table({ 10: K(10), 0: T }),
     steps: [
       hash(98, 10),
@@ -138,7 +138,7 @@ const INSERTS: Case[] = [
   },
   {
     name: 'of a key that is in its own bucket',
-    op: insert(14),
+    op: ins(14),
     start: table({ 3: K(14) }),
     steps: [
       hash(14, 3),
@@ -148,7 +148,7 @@ const INSERTS: Case[] = [
   },
   {
     name: 'of a key that is past a tombstone, which stays',
-    op: insert(14),
+    op: ins(14),
     start: table({ 3: T, 4: K(14) }),
     steps: [
       hash(14, 3),
@@ -159,7 +159,7 @@ const INSERTS: Case[] = [
   },
   {
     name: 'into a full table',
-    op: insert(14),
+    op: ins(14),
     start: full(),
     steps: [
       hash(14, 3),
@@ -169,7 +169,7 @@ const INSERTS: Case[] = [
   },
   {
     name: 'into the last bucket tried, a tombstone with no empty bucket after it',
-    op: insert(14),
+    op: ins(14),
     start: full({ 2: T }),
     steps: [
       hash(14, 3),
@@ -181,7 +181,7 @@ const INSERTS: Case[] = [
   },
   {
     name: 'into a table of only tombstones',
-    op: insert(14),
+    op: ins(14),
     start: DELETED_ALL,
     steps: [
       hash(14, 3),
@@ -195,7 +195,7 @@ const INSERTS: Case[] = [
 
 /** A search and a delete try the same buckets on the same lines, and differ in how they end. */
 const scans = (kind: 'search' | 'delete'): Case[] => {
-  const op = kind === 'search' ? search : remove;
+  const op = kind === 'search' ? find : del;
   const hit = (key: number, index: number): LinedStep => ({
     line: 9,
     kind: kind === 'search' ? 'found' : 'markTombstone',

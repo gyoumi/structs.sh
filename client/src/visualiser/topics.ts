@@ -1,5 +1,5 @@
-import type { HashSlot } from '@/Services/crumbs/crumbs';
 import { graphShare } from '@/visualiser-src/graph-visualiser/util/shareEncoding';
+import type { HashSlot } from '@/visualiser-src/hash-table-visualiser/c/hashTableStep';
 import {
   decodeHashTableShare,
   encodeHashTableSlots,
@@ -30,8 +30,6 @@ export interface Topic {
   description: string;
   /** The label for each of the engine's commands. */
   operations: Record<string, string>;
-  /** Whether the topic runs its operations in the crumbs wasm, which must load before drawing. */
-  requiresWasm?: boolean;
   /** How a share link writes and reads the structure, when not as two-digit values. */
   share?: TopicShareCodec;
   /** Versions of the structure that the header's picker switches between. */
@@ -178,7 +176,6 @@ export const topics: Topic[] = [
     noun: 'hash table',
     description:
       'Eleven buckets where each key goes to bucket key % 11, probing to the next bucket past collisions and leaving a DEL tombstone behind when a key is deleted.',
-    requiresWasm: true,
     share: hashTableShare,
     operations: {
       insert: 'Insert',

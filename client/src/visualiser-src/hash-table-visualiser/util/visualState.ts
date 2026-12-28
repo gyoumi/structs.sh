@@ -1,4 +1,4 @@
-import type { HashSlot, HashStep } from '@/Services/crumbs/crumbs';
+import type { HashStep } from '../c/hashTableStep';
 
 export type HighlightRole = 'probe' | 'success' | 'danger';
 
@@ -9,8 +9,6 @@ export type PointerState =
 export type TargetState = { status: 'none' } | { status: 'remembered'; index: number };
 
 export type WrapState = 'hidden' | 'shown';
-
-export type LastProbedState = { status: 'none' } | { status: 'probed'; slot: HashSlot };
 
 export type SlotVisualRole =
   | { kind: 'idle' }
@@ -31,7 +29,6 @@ export interface TableVisualState {
   readonly pointer: PointerState;
   readonly target: TargetState;
   readonly wrap: WrapState;
-  readonly lastProbed: LastProbedState;
 }
 
 export interface SlotRoleChange {
@@ -52,7 +49,6 @@ export const INITIAL_VISUAL_STATE: TableVisualState = {
   pointer: { status: 'hidden' },
   target: { status: 'none' },
   wrap: 'hidden',
-  lastProbed: { status: 'none' },
 };
 
 /** Pointer visibility, slot, and semantic role for one hash-table step. */
@@ -146,12 +142,10 @@ export const advanceVisualState = (
   step: HashStep
 ): VisualStepTransition => {
   const probes = step.kind === 'probe' ? step.probeNumber : prev.probes;
-  const lastProbed: LastProbedState =
-    step.kind === 'probe' ? { status: 'probed', slot: step.slot } : prev.lastProbed;
   const pointer = pointerForStep(step);
   const target = targetForStep(step);
   const wrap: WrapState = isWrapProbe(step) ? 'shown' : 'hidden';
-  const next: TableVisualState = { probes, pointer, target, wrap, lastProbed };
+  const next: TableVisualState = { probes, pointer, target, wrap };
 
   const affected = new Set<number>();
   if (prev.pointer.status === 'shown') affected.add(prev.pointer.index);

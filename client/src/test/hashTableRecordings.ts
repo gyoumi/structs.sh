@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import type { HashOp, HashSlot } from '@/Services/crumbs/crumbs';
-import { E, K, type LinedStep, T } from './hashTables';
+import type { HashSlot } from '@/visualiser-src/hash-table-visualiser/c/hashTableStep';
+import { E, type HashOp, K, type LinedStep, T } from './hashTables';
 
 /** What the hash table page showed when it played the Rust table's log. The file's `about` says how it was made. */
 export const HASH_TABLE_RECORDINGS = 'e2e/fixtures/hash-table-runs/rust-hash-table.json';
