@@ -27,6 +27,7 @@ describe('openSession with a state it can’t use', () => {
     { what: 'a pointer to a pointer', field: 'int **flags;' },
     { what: 'a pointer to void', field: 'void *flags;' },
     { what: 'a pointer to a typedef of float', field: 'Weight *flags;' },
+    { what: 'a pointer to a 16-byte integer', field: '__int128 *flags;' },
   ])(
     'throws when it is $what',
     async ({ what, field }) => {
@@ -58,10 +59,20 @@ describe('openSession with a state it can’t use', () => {
         }
       };
       const errors = await Promise.all(
-        ['double *keys; int size; int *flags;', 'int *keys; double size; int *flags;'].map(errorOf)
+        [
+          'double *keys; int size; int *flags;',
+          '__int128 *keys; int size; int *flags;',
+          'int *keys; double size; int *flags;',
+          'int *keys; __int128 size; int *flags;',
+        ].map(errorOf)
       );
-      expect(errors, 'keys as double * with an int * state, then size as double').toEqual([
+      expect(
+        errors,
+        'with an int * state: keys as double *, then __int128 *, then size as double, then __int128'
+      ).toEqual([
         expect.stringContaining('struct table.keys'),
+        expect.stringContaining('struct table.keys'),
+        expect.stringContaining('struct table.size'),
         expect.stringContaining('struct table.size'),
       ]);
     },

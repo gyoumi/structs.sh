@@ -25,6 +25,10 @@ const inAllocation = (
   return allocation !== null && address + size <= allocation.start + allocation.size;
 };
 
+/** Whether `readValue` can read it. An `__int128` is an integer too, but too wide. */
+const isReadableInteger = (type: DebugType) =>
+  type.kind === 'int' && [1, 2, 4, 8].includes(type.size);
+
 type StructType = Extract<DebugType, { kind: 'struct' }>;
 
 const fieldNamed = (struct: StructType, name: string, part: string) => {
@@ -48,9 +52,9 @@ const elementsLayout = (
     );
   }
   const element = resolveType(types, pointer.to);
-  if (element.kind !== 'int' || element.size <= 0) {
+  if (!isReadableInteger(element)) {
     throw new Error(
-      `${struct.name}.${name} points to ${types[pointer.to].name}, not an integer type.`
+      `${struct.name}.${name} points to ${types[pointer.to].name}, not an integer of 1, 2, 4 or 8 bytes.`
     );
   }
   return { offset: field.offset, elemType: pointer.to, elemSize: element.size };
@@ -69,9 +73,9 @@ export const resolveArrayLayout = (debug: DebugSection, array: VisualArray): Arr
   const state = array.state === null ? null : elementsLayout(types, struct, array.state, 'state');
   const sizeField = fieldNamed(struct, array.size, 'size');
   const sizeType = resolveType(types, sizeField.type);
-  if (sizeType.kind !== 'int' || sizeType.size <= 0) {
+  if (!isReadableInteger(sizeType)) {
     throw new Error(
-      `${array.struct}.${array.size} has type ${types[sizeField.type].name}, not an integer type.`
+      `${array.struct}.${array.size} has type ${types[sizeField.type].name}, not an integer of 1, 2, 4 or 8 bytes.`
     );
   }
   return {

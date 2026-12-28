@@ -2604,7 +2604,8 @@ more part, which is optional:
 - In `structs.visual`, `"array"` is `{ "struct", "data", "size", "state" }`, with `"state": null` when it isn't given.
 - `openSession` throws a clear error unless the field is a pointer to an integer type. An enum is one, seen
   through typedefs and qualifiers, and so are `char` and `bool`, as they are for `data`. Its elements can be another
-  size than `data`'s.
+  size than `data`'s. An `__int128` is refused, for `data` and `size` too. A 64-bit value past 2^53 is rounded, as it is
+  everywhere in the debugger.
 - `step.array.states` has the second array's elements at the start of the statement, and `run.arrayStates` has them
   after the call. Both are there only when the annotation has a `state`. They are `[]` when the array can't be
   read, such as before it is allocated, whether or not `values` can.

@@ -24,6 +24,8 @@ const KINDS = [
     flag: 2,
   },
   { name: 'an enum with no typedef', element: 'enum state', declares: 'enum state { OFF, ON };' },
+  { name: 'char', element: 'char', flag: 100 },
+  { name: 'bool', element: 'bool', declares: '#include <stdbool.h>' },
   { name: 'signed char, a quarter of a key’s size', element: 'signed char', flag: -100 },
   { name: 'unsigned char', element: 'unsigned char', flag: 200 },
   { name: 'short', element: 'short', flag: -30_000 },
@@ -31,7 +33,7 @@ const KINDS = [
 ].map((kind) => ({ flag: 1, ...kind }));
 
 const ENUM = KINDS[0];
-const CHAR = KINDS[2];
+const CHAR = KINDS[4];
 
 const programs = new Map<string, Uint8Array<ArrayBuffer>>();
 let withoutState: Uint8Array<ArrayBuffer>;
