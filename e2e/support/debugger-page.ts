@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { Drawing, nodeValues, type DrawnStep, type PointerLabel } from './drawing';
+import { Drawing, nodeValues, type DrawnCircles, type DrawnStep, type PointerLabel } from './drawing';
 
 export type { DrawnStep, PointerLabel } from './drawing';
 
@@ -363,9 +363,9 @@ export class DebuggerPage {
     return this.drawing.settledPointerLabels(stableMs, timeoutMs);
   }
 
-  /** Pairs of nodes drawn on each other once the drawing has stopped moving, as "3 and 8" (see Drawing). */
-  async settledTouchingNodes(stableMs = 500, timeoutMs = 10_000): Promise<string[]> {
-    return this.drawing.settledTouchingNodes(stableMs, timeoutMs);
+  /** The nodes drawn once the drawing has stopped moving, and which of them lie on each other (see Drawing). */
+  async settledCircles(stableMs = 500, timeoutMs = 10_000): Promise<DrawnCircles> {
+    return this.drawing.settledCircles(stableMs, timeoutMs);
   }
 
   /**

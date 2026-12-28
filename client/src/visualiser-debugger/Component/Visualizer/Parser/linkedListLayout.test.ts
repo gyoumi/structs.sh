@@ -102,6 +102,18 @@ describe('layOutLinkedLists', () => {
     });
   });
 
+  it('puts a node at the mean of the nodes pointing at it, not midway between the outer two', () => {
+    // Rows from the top: 2, then 0 and 1, which lead to 3, then 4 and 5.
+    const places = placesOf([3, 3, 6, 6, 6, 6, null]);
+    const rows = [0, 1, 2, 3, 4, 5, 6].map((i) => places[i].y);
+    const mean = (rows[2] + rows[3] + rows[4] + rows[5]) / 4;
+    const midway = (Math.min(...rows.slice(2, 6)) + Math.max(...rows.slice(2, 6))) / 2;
+    expect(mean, `rows ${rows}: test setup, the mean and the midpoint should differ`).not.toBe(
+      midway
+    );
+    expect(rows[6], `rows ${rows}: y of node 6, which 2, 3, 4 and 5 point at`).toBeCloseTo(mean);
+  });
+
   it('draws separate lists 300 below each other, however long, as before', () => {
     const rows = placesOf([1, 2, null, null, 5, null]).map(({ y }) => y);
     expect(rows, '0 -> 1 -> 2, then 3, then 4 -> 5: y of each node').toEqual([

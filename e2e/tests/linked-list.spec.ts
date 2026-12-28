@@ -145,12 +145,10 @@ test.describe('linked list visualisation', () => {
     ];
     for (const [line, nodes, what] of steps) {
       await debuggerPage.stepUntilLine(line);
-      expect(
-        DebuggerPage.nodeValues(await debuggerPage.settledVisibleLabels()).sort(),
-        `shared_next.c line ${line} (${what}): nodes drawn`,
-      ).toEqual(nodes);
+      const drawn = await debuggerPage.settledCircles();
+      expect(drawn.nodes, `shared_next.c line ${line} (${what}): nodes drawn`).toEqual(nodes);
       expect
-        .soft(await debuggerPage.settledTouchingNodes(), `shared_next.c line ${line} (${what}): nodes drawn on each other`)
+        .soft(drawn.touching, `shared_next.c line ${line} (${what}): nodes drawn on each other`)
         .toEqual([]);
     }
   });
