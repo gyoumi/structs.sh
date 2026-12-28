@@ -42,5 +42,9 @@ export const drawingTextUnselected = always(() => !model().selected);
 /** The lock icon, the button's label and the svg's cursor say the same within 4s. */
 export const viewControlsAgree = always(() => model().controls === null || eventually(() => model().controls === null).within(4, 'seconds'));
 
-/** Whenever part of the locked drawing at rest is outside the svg, the whole drawing is in view within 4s. */
-export const wholeDrawingSeen = always(() => model().cutOff.length === 0 || eventually(() => model().cutOff.length === 0).within(4, 'seconds'));
+/**
+ * No part of the locked drawing is outside the svg. cutOff is only filled once
+ * the drawing and the view are at rest, so there is nothing to wait for, and
+ * waiting would let the next step or unlock hide a drawing that is cut off.
+ */
+export const wholeDrawingSeen = always(() => model().cutOff.length === 0);

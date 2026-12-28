@@ -62,6 +62,8 @@ const MAX_DRAG_STARTS = 12;
 const GRID = 5;
 /** A pointer's label is drawn this far below its node. */
 const LABEL_BELOW = 90;
+/** Places closer than this are the same, as in drawingGraph.ts, so a settled drawing's names are never left out. */
+const NEAR = 2;
 /** Whether a drag at this scale shows if a pan minds the scale: nearer 100% it moves almost as far either way. */
 export const isFarZoom = (scale: number): boolean => scale >= 140 || scale <= 50;
 
@@ -89,7 +91,7 @@ const onSvg = (places: Places, p: Point): boolean => inside(places.svg, p, 1) &&
 
 /** Each node's place and the names of the labels drawn under it. */
 function namedNodes(graph: DrawnGraph): NamedNode[] {
-  const under = (node: Point, label: Point): boolean => Math.abs(label.x - node.x) <= 1 && Math.abs(label.y - node.y - LABEL_BELOW) <= 1;
+  const under = (node: Point, label: Point): boolean => Math.abs(label.x - node.x) <= NEAR && Math.abs(label.y - node.y - LABEL_BELOW) <= NEAR;
   return graph.nodes.map(({ x, y }) => ({
     x,
     y,
