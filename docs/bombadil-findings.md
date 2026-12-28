@@ -5,6 +5,19 @@ Fix these in a dedicated follow-up phase after Bombadil coverage finishes. Each
 fix must include before/after verification videos proving reproduction and fix,
 and remove any temporary action-generator workaround recorded below.
 
+**On `structs-compiler`,** the debugger's drawing is new, and it was checked against these findings on
+28 December 2026, when `dev` up to #286 was merged in, by running each repro on it. They stay open below because `dev`
+still has them, and Bombadil's debugger specs still read the old drawing.
+
+| Finding | On the new drawing |
+|---|---|
+| B29, B31, B32, B34, B37, B41, B67 | Gone |
+| B39, B40, B45, B62 | Gone. Each has a test: `linked-list.spec.ts`, `drawLists.small.test.ts` and `debugger-pan.spec.ts` |
+| B42 | Not seen. Its cause, `AnimatePresence`, isn't used, and the next step removes whatever a step left behind |
+| B35 | Still there: a list whose next is a `Node *` is not drawn |
+| B36 | Still there: `struct node_box *box` is picked as the next of a `struct node` |
+| B33, B38, B43, B44, B46 to B50 | Not run. The code they name works as before |
+
 - **B1. In-flight `createTree`/`load` fade-in resurrects hidden edges/nodes.**
   - **Found by:** `bstSettledTreeValid` (`1c.1`, 2/3 live runs on `/visualiser/binary-search-trees` and `/-1-2-3`).
   - **Repro:** Click `New binary search tree` (or load a tree), then within 400ms run `Rotate right`/`Rotate left`/`Delete` on a node with a child and skip/finish playback before the 400ms fade ends. A permanent `opacity: 1` stub edge (`DEFAULT_STUB_X = 32`, `lineDiffY = 75`) reappears pointing at empty space. The same `load()` 400ms fade-in race also occurs on `/visualiser/linked-lists` (reloading and running `Delete at index 6` → `Skip to end` before `GraphicalLinkedList.load()`'s fade finishes resurrects the deleted node at `opacity: 1` on top of its successor, observed in PR #267 CI).
