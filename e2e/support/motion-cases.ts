@@ -1,4 +1,4 @@
-import { type FilledBuckets, hashTableLink, table as describeTable } from './hash-table-checks';
+import { type FilledBuckets, hashTableLink, type ProbingStrategy, table as describeTable } from './hash-table-checks';
 import { HASH_TABLE_MOTION_CASES } from './hash-table-motion-cases';
 import { heapLink } from './heap-checks';
 import { HEAP_MOTION_CASES } from './heap-motion-cases';
@@ -29,6 +29,8 @@ export interface MotionCase {
   order?: HeapOrder;
   /** Only on a hash table: which bucket each of `data`'s keys is in, and which buckets are DEL. */
   table?: FilledBuckets;
+  /** Only on a hash table that doesn't use linear probing: how it probes, which its share link names. */
+  strategy?: Exclude<ProbingStrategy, 'linear'>;
   /** Run one after another on the same page. Every one of them is read. */
   operations: VisualiserOperation[];
 }
@@ -164,10 +166,10 @@ export const MOTION_CASES: MotionCase[] = [
 ];
 
 /** The share link a case opens with, after /visualiser/<topic>/. */
-export const linkOf = ({ topic, data, order, table }: MotionCase): string => {
+export const linkOf = ({ topic, data, order, table, strategy }: MotionCase): string => {
   if (topic === 'hash-tables') {
     if (!table) throw new Error(`a hash table case needs its buckets: [${data.join(', ')}]`);
-    return hashTableLink(table);
+    return hashTableLink(table, strategy);
   }
   if (topic !== 'heaps') return caseSegment({ topic, data });
   if (!order) throw new Error(`a heap case needs its order: [${data.join(', ')}]`);
@@ -175,8 +177,8 @@ export const linkOf = ({ topic, data, order, table }: MotionCase): string => {
 };
 
 /** How a case reads in failure messages. */
-export const describeMotionCase = ({ topic, data, order, table, theme, screen, operations }: MotionCase): string =>
-  `/visualiser/${topic} ${order ? `${order}-heap ` : ''}[${table ? describeTable(table) : data.join(', ')}] on a ${screen} in the ${theme} theme, then ${operations.map(({ command, args }) => `${command}(${args.join(', ')})`).join(', ')}`;
+export const describeMotionCase = ({ topic, data, order, table, strategy, theme, screen, operations }: MotionCase): string =>
+  `/visualiser/${topic} ${order ? `${order}-heap ` : ''}${strategy ? `${strategy} ` : ''}[${table ? describeTable(table) : data.join(', ')}] on a ${screen} in the ${theme} theme, then ${operations.map(({ command, args }) => `${command}(${args.join(', ')})`).join(', ')}`;
 
 const SCREENS = {
   desktop: { viewport: { width: 1440, height: 900 } },

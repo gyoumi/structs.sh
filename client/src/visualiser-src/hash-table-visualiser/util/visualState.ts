@@ -55,6 +55,7 @@ export const INITIAL_VISUAL_STATE: TableVisualState = {
 export const pointerForStep = (step: HashStep): PointerState => {
   switch (step.kind) {
     case 'computeHash':
+    case 'computeSecondHash':
     case 'notFound':
     case 'tableFull':
       return { status: 'hidden' };
@@ -127,9 +128,9 @@ export const transitionPointer = (prev: PointerState, next: PointerState): Point
   }
 };
 
-/** Whether this probe moved from the last bucket back to bucket 0. */
-const isWrapProbe = (step: HashStep): boolean =>
-  step.kind === 'probe' && step.index === 0 && step.probeNumber > 1;
+/** Whether this probe went past the last bucket, and so moved left. */
+const isWrapProbe = (prev: PointerState, step: HashStep): boolean =>
+  step.kind === 'probe' && prev.status === 'shown' && step.index < prev.index;
 
 const transitionWrap = (prev: WrapState, next: WrapState): WrapTransition => {
   if (prev === next) return 'unchanged';
@@ -144,7 +145,7 @@ export const advanceVisualState = (
   const probes = step.kind === 'probe' ? step.probeNumber : prev.probes;
   const pointer = pointerForStep(step);
   const target = targetForStep(step);
-  const wrap: WrapState = isWrapProbe(step) ? 'shown' : 'hidden';
+  const wrap: WrapState = isWrapProbe(prev.pointer, step) ? 'shown' : 'hidden';
   const next: TableVisualState = { probes, pointer, target, wrap };
 
   const affected = new Set<number>();

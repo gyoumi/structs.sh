@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HASH_TABLE_CODE } from '@/test/hashTableCode';
+import { HASH_TABLE_CODE, hashTableCode } from '@/test/hashTableCode';
 import { hashTableAnswer, tableFrom } from '@/test/hashTableModel';
 import { callText, del, find, type HashOp, ins, K, pictureOf, T, table } from '@/test/hashTables';
 import { setUpHashTableEnvironment, show } from '@/test/hashTableVisualiser';
@@ -189,6 +189,53 @@ describe('a browser that can’t open the C', () => {
     session.clear();
     expectTable(page, session, table(), `${what}, then Clear`);
     expect(console.error, `${what}: errors logged`).not.toHaveBeenCalled();
+  });
+});
+
+describe('a browser that can open one strategy’s C and not another’s', () => {
+  const linearTable = holding(START);
+  const saved = (strategy: 'quadratic' | 'double') =>
+    ({ kind: 'state', state: { strategy, slots: START } }) satisfies InitialContent;
+
+  it.each(['quadratic', 'double'] as const)(
+    '%s: refuses an operation and leaves New empty, keeping the strategy, while linear probing runs',
+    async (strategy) => {
+      const page = await freshPage();
+      const linear = page.open(linearTable);
+      expectRuns(page, linear, ins(45), 'before the browser refuses');
+      const compile = page.watchCompiling({ refuse: true });
+
+      const session = page.open(saved(strategy));
+      const what = `a ${strategy} table ${pictureOf(START)} whose C can’t compile`;
+      expect(run(session, ins(45)), `${what}, insert(45): the message`).toBe(FAILED);
+      expect(session.state, `${what}, insert(45): the table, as it was`).toEqual({
+        strategy,
+        slots: START,
+      });
+      session.generate();
+      expect(session.state, `${what}, New: an empty table of the same strategy`).toEqual({
+        strategy,
+        slots: table(),
+      });
+
+      const again = page.open(linearTable);
+      expectRuns(page, again, find(34), `${strategy} probing refused, linear probing already open`);
+      compile.mockRestore();
+      expect(run(session, ins(45)), `${what}, insert(45) once it can compile again`).toBe('');
+      expect(session.getSnapshot().code.join('\n'), `${what}, then: the code shown`).toBe(
+        hashTableCode('insert', strategy)
+      );
+    }
+  );
+
+  it('compiles only the C of the strategy a table has', async () => {
+    const page = await freshPage();
+    const compile = page.watchCompiling({ refuse: false });
+    const session = page.open(saved('quadratic'));
+    expect(compile, 'opening a quadratic table').toHaveBeenCalledTimes(0);
+    expect(run(session, ins(45)), 'insert(45) on it: no message').toBe('');
+    session.generate();
+    expect(compile, 'then insert(45) and New: quadratic_probing.c only').toHaveBeenCalledTimes(1);
   });
 });
 

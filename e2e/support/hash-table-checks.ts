@@ -17,11 +17,16 @@ export type FilledBuckets = Readonly<Record<number, number | 'DEL'>>;
 export const table = (filled: FilledBuckets): string =>
   Array.from({ length: 11 }, (_, i) => `${i}:${filled[i] ?? '_'}`).join(' ');
 
-/** A share-link segment that opens the table as it stands: `s` and two characters a bucket, `--` empty and `xx` DEL. */
-export const hashTableLink = (filled: FilledBuckets): string => {
-  if (Object.keys(filled).length === 0) return 'empty';
+/** How a table finds a bucket for a key. Its share link says which: `s…` or `empty`, `q…` or `d…`. */
+export type ProbingStrategy = 'linear' | 'quadratic' | 'double';
+
+const LINK_LETTER = { linear: 's', quadratic: 'q', double: 'd' } as const satisfies Record<ProbingStrategy, string>;
+
+/** A share-link segment that opens the table as it stands: its strategy's letter and two characters a bucket, `--` empty and `xx` DEL. */
+export const hashTableLink = (filled: FilledBuckets, strategy: ProbingStrategy = 'linear'): string => {
+  if (strategy === 'linear' && Object.keys(filled).length === 0) return 'empty';
   const bucket = (held: number | 'DEL' | undefined) => (held === undefined ? '--' : held === 'DEL' ? 'xx' : String(held).padStart(2, '0'));
-  return `s${Array.from({ length: 11 }, (_, i) => bucket(filled[i])).join('')}`;
+  return `${LINK_LETTER[strategy]}${Array.from({ length: 11 }, (_, i) => bucket(filled[i])).join('')}`;
 };
 
 /** The buckets the pointer sat under across `steps`, in the order the probe visited them. */
@@ -100,18 +105,27 @@ export const pointerPlacement = (state: HashTableState, index: number) => {
     : { missing: `pointer ${show(pointer)}, bucket ${index} ${show(bucket)}` };
 };
 
-/** Checks a drawn table is one linear probing could build: every key sits at or after its home bucket with no gap. */
-export const expectReachable = (slots: DrawnSlot[], context: string) => {
+/** How far from a key's own bucket each strategy's probe `i` looks, from 0. */
+const PROBE_OFFSET: Record<ProbingStrategy, (key: number, i: number) => number> = {
+  linear: (_key, i) => i,
+  quadratic: (_key, i) => i * i,
+  double: (key, i) => i * (7 - (key % 7)),
+};
+
+/** Checks a drawn table is one `strategy` could build: it gets to every key's bucket without an empty one on the way. */
+export const expectReachable = (slots: DrawnSlot[], context: string, strategy: ProbingStrategy = 'linear') => {
   for (const slot of slots.filter((s) => s.kind === 'occupied')) {
     const key = Number(slot.value);
-    for (let i = key % 11; i !== slot.index; i = (i + 1) % 11) {
+    const probed = Array.from({ length: 11 }, (_, i) => (key + PROBE_OFFSET[strategy](key, i)) % 11);
+    expect(probed, `${context}: the buckets ${strategy} probing tries for key ${key}, which is in bucket ${slot.index} (${describeSlots(slots)})`).toContain(slot.index);
+    for (const i of probed.slice(0, probed.indexOf(slot.index))) {
       expect(slots[i].kind, `${context}: key ${key} in bucket ${slot.index} was probed past bucket ${i}, which should be full (${describeSlots(slots)})`).not.toBe('empty');
     }
   }
 };
 
 /** Checks a generated table: 5 or 6 distinct keys from 0 to 99, at least two sharing a home bucket, no tombstones. */
-export const expectGeneratedTable = (slots: DrawnSlot[], context: string) => {
+export const expectGeneratedTable = (slots: DrawnSlot[], context: string, strategy: ProbingStrategy = 'linear') => {
   const keys = keysOf(slots);
   const drawn = describeSlots(slots);
   expect(keys.length, `${context}: number of keys stored (${drawn})`).toBeGreaterThanOrEqual(5);
@@ -121,5 +135,5 @@ export const expectGeneratedTable = (slots: DrawnSlot[], context: string) => {
   const homes = keys.map((key) => key % 11);
   expect(new Set(homes).size, `${context}: at least two keys should share a home bucket k % 11 (homes ${show(homes)}, table ${drawn})`).toBeLessThan(keys.length);
   expect(slots.filter((s) => s.kind === 'tombstone').map((s) => s.index), `${context}: DEL buckets in a new table (${drawn})`).toEqual([]);
-  expectReachable(slots, context);
+  expectReachable(slots, context, strategy);
 };

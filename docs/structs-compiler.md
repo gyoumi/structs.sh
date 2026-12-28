@@ -2722,6 +2722,80 @@ share links and picker are used as they are, and its Rust gives the recordings t
 Finishing v2 in Rust first was the other choice. It meant three merges with conflicts, more Rust that then
 goes, and a port four times the size.
 
+### 28. Hash table v2 in C (steps 11a to 11d)
+
+[`hash-table-v2.md`](hash-table-v2.md) says what the three new strategies do. This says how they are brought over
+to C. **Decided on 28 December 2026:**
+
+- **Order:** quadratic probing and double hashing first, then chaining, then the picker with the animated switch.
+- **v2's code:** each step copies what it needs from `hash-table-v2`. The branch isn't merged, so its Rust stays
+  behind and `game-server/` doesn't change. v2 gets to `dev` through `structs-compiler`.
+- **The animated switch:** 11c reuses the behaviour and tests committed on `feat/hash-table-reinsert`, with the keys
+  inserted by the C.
+
+| Step | Scope |
+|---|---|
+| **11a** | `quadratic_probing.c` and `double_hashing.c`, opened by `q…` and `d…` links |
+| **11b** | Separate chaining, opened by `c…` links |
+| **11c** | The strategy picker, and the switch that re-inserts the keys |
+| **11d** | Looks on desktop and phone in both themes, and a tidy |
+
+#### 11a. Quadratic probing and double hashing
+
+**The C.** Each file is `linear_probing.c` with only its probing changed, in all three operations. Everything else,
+the annotations included, is the same text, 10c's `break;` in `delete` too:
+
+| File | Change |
+|---|---|
+| `quadratic_probing.c` | `int idx = (start + i * i) % ht->size;` |
+| `double_hashing.c` | A new line 3, `int step = 7 - (key % 7);`, and `int idx = (start + i * step) % ht->size;` |
+
+This is the code v2 shows, apart from that `break;`.
+
+**The program.** `ProbingStrategy` is `'linear' | 'quadratic' | 'double'`, in `c/hashTableStep.ts`. `openHashTable(strategy = 'linear')`
+opens that strategy's C the first time it's asked for. Each strategy has its own program, and an error about what
+the C does or lacks names its file.
+
+**The steps.** `hashSteps(run, operation, strategy = 'linear')` gives section 27's steps, with two differences:
+
+- **Double hashing** has one more step right after `computeHash`, on line 3: `{ kind: 'computeSecondHash', key, step }`,
+  where `step` is what the C worked out, 1 to 7. Every later step is one line further down than in section 27. v2's log
+  also has a `modulus`, always 7, which nothing shows, so it isn't carried over. `set` still has no steps.
+- **Quadratic probing** can come back to a bucket. A tombstone seen again is a `probe` on line 9, not line 10, as
+  `firstTombstone` stays the first one the insert came to, whether that is this bucket or another.
+
+A quadratic insert can be `tableFull` with empty buckets left, after 11 probes.
+
+**The look** is linear probing's: the same buckets, pointer, `DEL`, colours, motions and probe count. `computeSecondHash` moves
+nothing and shows no pointer. The wrap arc shows on a probe whose bucket is to the left of the one before it, and
+hides on every other step. For linear probing that is still only `10 → 0`.
+
+**State and links**, as v2 has them:
+
+- `ProbingTableState` is `{ strategy: 'quadratic' | 'double', slots }`, in `util/probingState.ts` with `isHashSlotList` and
+  `isProbingTableState`. A linear table's saved state is still its bare slots.
+- `GraphicalHashTable` keeps the table's strategy. `loadSlots(slots, strategy = 'linear')` draws one. `snapshotState()`
+  and `restoreState(state)` keep it, and so do operations, stepping and a change of theme. `load(keys)` makes a linear table.
+- **Clear and New keep the strategy.** `emptyVariantState()` is an empty table of it, and `generate()` inserts New's keys
+  with it. v2 did this with its picker. Without it, New on a `q…` link would quietly go back to linear probing.
+- `validateOperation` refuses only if the table's own C can't be opened.
+- A `q` or `d` link is that letter and `s`'s 11 tokens, in either case: `q----------------------` when empty. The
+  bare `empty` stays linear. `encodeHashTableSlots(slots, strategy = 'linear')` writes one, and `decodeHashTableShare` reads it as
+  `{ kind: 'probing', strategy, slots }`.
+- `isValidProbingSlots(slots, strategy)` replaces `isValidLinearProbingSlots`: 11 slots, no key twice, and each key on its own
+  probe sequence with no empty bucket before it. A link that fails this is ignored, as an `s` link is.
+
+Nothing on the page leads to the new strategies until 11c's picker. Links are the only way in.
+
+**Checked against v2.** Its page was built from `9d8e2a086` on 28 December 2026, and section 27's 39 motion
+recordings were replayed on it. On a desktop, 26 of 34 were the same and the other 8 differed only by 10c's line.
+The 5 phone ones differed in the stage's zoom: v2 keeps the row readable on a phone and pans along it, which
+came with chaining. This branch zooms out to fit. That is left for 11b and 11d, so v2 is the reference on desktops only.
+
+- **Steps:** v2's Rust log and marked lines, for both strategies, in `e2e/fixtures/hash-table-runs/`, replayed on the C.
+- **Motion:** recordings of v2's page in `e2e/fixtures/visualiser-motion/hash-tables/`, replayed on this one.
+- The only difference allowed is 10c's: a `delete` that stops at an empty bucket ends on the `printf` line.
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST and linked-list visualisers (and the debugger's tree and list
@@ -2848,4 +2922,12 @@ as the heap's did ([details](#27-the-hash-table-page-in-c-steps-10a-to-10c)).
 | **10a** | `linear_probing.c` and `hashSteps`, a `state` field for the array annotation, and recordings of today's page | The same steps and lines as the Rust table gives. Nothing a user sees changes |
 | **10b** | The hash table page on that C | The same look, motions and counts, and a side-by-side video. No page waits for `crumbs.wasm` |
 | **10c** | Choose the special cases to keep | T1 to T3 stay. `delete` always prints "Not found" for a key that isn't there, with the recordings made again where that changes them |
-| **Later** | Hash table v2 on C | Chaining, quadratic probing and double hashing, each as a C file, with v2's drawing, share links and picker |
+
+Hash table v2 follows ([details](#28-hash-table-v2-in-c-steps-11a-to-11d)):
+
+| Step | Scope | Deliverable |
+|---|---|---|
+| **11a** | `quadratic_probing.c` and `double_hashing.c` | `q…` and `d…` links open and play as they do on `hash-table-v2` |
+| **11b** | Separate chaining in C | `c…` links open the column of buckets with their chains |
+| **11c** | The strategy picker and the animated switch | Keys are re-inserted one by one, and a switch they don't fit changes nothing |
+| **11d** | Looks and a tidy | All four strategies checked on desktop and phone, in both themes |

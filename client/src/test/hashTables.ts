@@ -3,9 +3,19 @@ import type {
   HashSlot,
   HashStep,
   HashTableStep,
+  ProbingStrategy,
 } from '@/visualiser-src/hash-table-visualiser/c/hashTableStep';
 
 export const CAPACITY = 11;
+
+export const STRATEGIES = ['linear', 'quadratic', 'double'] as const satisfies ProbingStrategy[];
+
+/** The C file each strategy runs, in c/. */
+export const C_FILE: Record<ProbingStrategy, string> = {
+  linear: 'linear_probing.c',
+  quadratic: 'quadratic_probing.c',
+  double: 'double_hashing.c',
+};
 
 /** One operation of the page, as tests write it. */
 export type HashOp = { kind: 'insert' | 'search' | 'delete'; key: number };
@@ -26,13 +36,19 @@ export const table = (filled: Record<number, HashSlot> = {}): HashSlot[] =>
 export const pictureOf = (slots: readonly HashSlot[]) =>
   `[${slots.map((s) => (s.kind === 'empty' ? '-' : s.kind === 'tombstone' ? 'DEL' : s.key)).join(', ')}]`;
 
-/** The operation as failures show it: `insert(25) on [-, -, -, 3, ...]`. */
-export const callText = ({ kind, key }: HashOp, start: readonly HashSlot[]) =>
-  `${kind}(${key}) on ${pictureOf(start)}`;
+/** The operation as failures show it: `insert(25) on [-, -, -, 3, ...]`, after its strategy unless that's linear. */
+export const callText = (
+  { kind, key }: HashOp,
+  start: readonly HashSlot[],
+  strategy: ProbingStrategy = 'linear'
+) => `${strategy === 'linear' ? '' : `${strategy} `}${kind}(${key}) on ${pictureOf(start)}`;
 
-/** The steps linear_probing.c gives for `op` on `start`. */
-export const runOp = ({ kind, key }: HashOp, start: readonly HashSlot[]) =>
-  openHashTable().run(kind, start, key);
+/** The steps the strategy's C gives for `op` on `start`. */
+export const runOp = (
+  { kind, key }: HashOp,
+  start: readonly HashSlot[],
+  strategy: ProbingStrategy = 'linear'
+) => openHashTable(strategy).run(kind, start, key);
 
 /** What a step does and its line, before the table after it is added. */
 export type LinedStep = { line: number } & HashStep;
