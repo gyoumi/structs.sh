@@ -63,6 +63,20 @@ describe('the hash-tables topic', () => {
     ).toBeGreaterThan(0);
   });
 
+  test.each([
+    ['linear probing', /\blinear\b/i],
+    ['quadratic probing', /\bquadratic\b/i],
+    ['double hashing', /\bdouble hashing\b/i],
+    ['separate chaining', /\bchain(s|ed|ing)?\b/i],
+    ['what the first three have in common', /\bprob(e|es|ing)\b/i],
+  ])('its description covers %s', (_, words) => {
+    const description = findTopic('hash-tables')?.description;
+    expect(
+      description,
+      `topics["hash-tables"].description, which the structure picker shows, should cover all four strategies ("The description" in 11d, section 28 of docs/structs-compiler.md)`
+    ).toMatch(words);
+  });
+
   test('findTopic finds it by slug, ignoring case as for old links', () => {
     expect(findTopic('hash-tables')?.title, "findTopic('hash-tables')").toBe('Hash Tables');
     expect(findTopic('Hash-Tables')?.title, "findTopic('Hash-Tables')").toBe('Hash Tables');

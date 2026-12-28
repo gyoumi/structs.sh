@@ -255,6 +255,51 @@ describe('stageCameraReducer', () => {
       ).toEqual(topLeft);
     });
 
+    const dragged: CameraState = {
+      status: 'dragging',
+      returnTo: 'manual',
+      x: panned.x,
+      y: panned.y,
+      scale: panned.scale,
+      pointer: { x: 0, y: 0 },
+    };
+    const views: { from: string; state: CameraState }[] = [
+      { from: 'fitted', state: panned },
+      { from: 'zoomed or panned by hand', state: { ...panned, status: 'manual' } },
+      { from: 'being dragged', state: dragged },
+    ];
+    const resetFrom = (state: CameraState, transition: 'smooth' | 'instant') =>
+      stageCameraReducer(state, {
+        type: 'reset-fit',
+        box: big,
+        viewport: phone,
+        options: { ...smallest, transition },
+      });
+
+    it.each(views)(
+      'glides to the top left of a new drawing on a smooth reset-fit when $from',
+      ({ from, state }) => {
+        expect(
+          resetFrom(state, 'smooth'),
+          `smooth reset-fit when the last drawing was ${from}, at (${panned.x}, ${panned.y}): auto, where a first fit puts it, and smooth`
+        ).toEqual({ ...topLeft, transition: 'smooth' });
+      }
+    );
+
+    it('goes there at once on a smooth reset-fit with no last drawing', () => {
+      expect(
+        resetFrom({ status: 'unfitted' }, 'smooth'),
+        'smooth reset-fit of an unfitted camera: there is nowhere to glide from'
+      ).toEqual({ ...topLeft, transition: 'instant' });
+    });
+
+    it.each(views)('goes there at once on an instant reset-fit when $from', ({ from, state }) => {
+      expect(
+        resetFrom(state, 'instant'),
+        `instant reset-fit when the last drawing was ${from}, at (${panned.x}, ${panned.y}): auto, where a first fit puts it, and instant`
+      ).toEqual({ ...topLeft, transition: 'instant' });
+    });
+
     it('keeps its place on auto-fit', () => {
       expect(
         fitBig(panned, 'auto-fit'),

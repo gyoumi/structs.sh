@@ -24,7 +24,7 @@ import GraphicalHashTable from './data-structure/GraphicalHashTable';
  * The commands the hash table's strategy picker runs (11c in section 28 of docs/structs-compiler.md), a switch on a
  * table with no keys, and what comes after a switch: an insert, Clear, New and the share link all use the new strategy.
  * A switch on a table with keys is in hashTableReinsert.test.ts, and one that is refused in hashTableRefusal.test.ts.
- * Everything runs through VisualiserSession, as the page does.
+ * Which switches fit the stage again is in session.layout.test.ts. Everything runs through VisualiserSession, as the page does.
  */
 
 setUpChainingEnvironment();
@@ -38,7 +38,7 @@ afterEach(() => setCanvasTheme());
 
 const PAIRS = STRATEGIES.flatMap((from) => STRATEGIES.map((to) => ({ from, to })));
 
-it('documentation: the four switches take no arguments, are hidden from the menu and refit the stage', () => {
+it('documentation: the four switches take no arguments, are hidden from the menu and play as a run does', () => {
   const { documentation } = new GraphicalHashTable();
   const seen = Object.fromEntries(
     Object.entries(documentation).map(([command, { args, menu, noTimeline }]) => [
@@ -47,7 +47,7 @@ it('documentation: the four switches take no arguments, are hidden from the menu
     ])
   );
   const operation = { args: ['value'], menu: 'shown', noTimeline: false };
-  const change = { args: [], menu: 'hidden', noTimeline: true };
+  const change = { args: [], menu: 'hidden', noTimeline: false };
   expect(seen, 'GraphicalHashTable.documentation, by command').toEqual({
     insert: operation,
     search: operation,
