@@ -44,7 +44,8 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
   const loaded = new Set<FakeRunnerWorker>();
   const answered = new Map<FakeRunnerWorker, number>();
   let linesTyped = 0;
-  let gaveUp = false;
+  let compilerDisposed = false;
+  let stepProblem: string | null = null;
   const steps: { result: boolean | 'waiting' }[] = [];
 
   const compiler: Compiler = {
@@ -54,6 +55,7 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
       }),
     preload: (onStatus) => onStatus({ state: 'ready' }),
     dispose: () => {
+      compilerDisposed = true;
       compiles.forEach(({ answer }) => answer({ ok: false, errors: 'The compiler was stopped.' }));
       compiles = [];
     },
@@ -77,21 +79,21 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
   const busy = () => alive().filter((worker) => unanswered(worker) > 0);
   const pick = <T>(from: T[], which: number): T | undefined => from[which % from.length];
 
-  const load = (worker: FakeRunnerWorker | undefined) => {
-    if (!worker || loaded.has(worker)) return;
+  /** Gives whether it only loaded now, as a worker's messages each come in a tick of their own. */
+  const load = (worker: FakeRunnerWorker | undefined): boolean => {
+    if (!worker || loaded.has(worker)) return false;
     loaded.add(worker);
     worker.sendReady();
+    return true;
   };
   const reportError = (worker: FakeRunnerWorker | undefined) => {
-    if (!worker) return;
-    load(worker);
+    if (!worker || load(worker)) return;
     answered.set(worker, (answered.get(worker) ?? 0) + 1);
     history.add({ type: 'runner failed' });
     worker.send({ type: 'error', message: 'the program could not be recorded' });
   };
   const answer = (worker: FakeRunnerWorker | undefined) => {
-    if (!worker) return;
-    load(worker);
+    if (!worker || load(worker)) return;
     const request = worker.received[answered.get(worker) ?? 0];
     answered.set(worker, (answered.get(worker) ?? 0) + 1);
     const { text = '', eof = false } = request.input ?? {};
@@ -107,6 +109,7 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
     if (!compile) return;
     compiles = compiles.filter((other) => other !== compile);
     const { program } = compile;
+    history.add({ type: 'compiler answered', file: `${programs.indexOf(program)}.c` });
     compile.answer(
       program.compiles
         ? { ok: true, wasm: wasmOf(programs.indexOf(program)) }
@@ -120,7 +123,8 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
     wasm.step().then((result) => {
       pending.result = result;
       history.note(`step() ${number} gave ${result}`);
-      if (!result && run && run === history.running() && hasMoreToShow(run)) gaveUp = true;
+      if (!result && run && run === history.running() && hasMoreToShow(run))
+        stepProblem = `step() ${number} gave up with more to show or print`;
     });
   };
 
@@ -183,12 +187,13 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
   const problemAfter = (what: string): string | null => {
     const stage = history.stage();
     if (history.problem()) return history.problem();
-    if (gaveUp) return 'a step() gave up with more to show';
-    if (history.running()?.cutShort.size) return `${what} left the session going`;
+    if (stepProblem) return stepProblem;
+    if (stage === 'cut short') return `${what} left the session going`;
     if (busy().length > (stage === 'in a session' ? 1 : 0))
       return `${busy().length} workers were running programs while ${stage}`;
     if (alive().length > MOST_WORKERS) return `${alive().length} workers were alive`;
     if (alive().some((worker) => unanswered(worker) > 1)) return 'a busy worker was sent a program';
+    if (stage === 'closed' && !compilerDisposed) return 'close() left the compiler running';
     if (stage === 'closed' && alive().length > 0)
       return `${alive().length} workers outlived close()`;
     return null;
@@ -200,6 +205,11 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
     return problemAfter(event.do);
   };
 
+  const unfinishedStep = (): string | null => {
+    const index = steps.findIndex(({ result }) => result === 'waiting');
+    return index < 0 ? null : `step() ${index + 1} never finished`;
+  };
+
   /** Answers everything outstanding, as the compiler and workers do in the end. */
   const settle = async (): Promise<string | null> => {
     await vi.advanceTimersByTimeAsync(0);
@@ -209,7 +219,7 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
       const problem = await performAndCheck({ do: what, which: 0 });
       if (problem) return problem;
     }
-    return steps.some(({ result }) => result === 'waiting') ? 'a step() never finished' : null;
+    return unfinishedStep();
   };
 
   /** Settles, then steps any session left to its end, with no more input, and closes. */
@@ -218,13 +228,13 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
     if (!problem && history.stage() === 'compiling') return 'a compile was answered with nothing';
     if (!problem && history.stage() !== 'closed') {
       problem = (await performAndCheck({ do: 'send end-of-file' })) ?? (await settle());
-      const mostSteps = Math.max(0, ...programs.map(({ statements }) => statements.length)) + 1;
+      const mostSteps = 2 * Math.max(0, ...programs.map(({ statements }) => statements.length)) + 1;
       for (let i = 0; i < mostSteps && !problem; i += 1) {
         // eslint-disable-next-line no-await-in-loop
         problem = await performAndCheck({ do: 'step' });
       }
       if (!problem && history.stage() === 'in a session') return 'stepping never ended the session';
-      problem ??= await performAndCheck({ do: 'close' });
+      problem ??= (await performAndCheck({ do: 'close' })) ?? unfinishedStep();
     }
     if (problem) return problem;
     const statesPromised = steps.filter(({ result }) => result === true).length;

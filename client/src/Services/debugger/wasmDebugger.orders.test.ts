@@ -19,7 +19,7 @@ const program: fc.Arbitrary<Program> = fc.record({
     fc.record({
       prints: fc.constantFrom('', 'a', 'b\n'),
       reads: fc.constantFrom(0, 0, 1, 2),
-      inCall: fc.boolean(),
+      afterCall: fc.boolean(),
     }),
     { minLength: 1, maxLength: 4 }
   ),
@@ -49,11 +49,10 @@ const otherEvent: fc.Arbitrary<SessionEvent> = fc.oneof(
 );
 
 /** Calls the page makes in one tick. Messages and timers each come in a tick of their own. */
-const callsAtOnce = fc
-  .array(userEvent, { minLength: 2, maxLength: 3 })
-  .map((calls) =>
-    calls.map((call, i): SessionEvent => (i < calls.length - 1 ? { ...call, atOnce: true } : call))
-  );
+const atOnce = (calls: SessionEvent[]) =>
+  calls.map((call, i): SessionEvent => (i < calls.length - 1 ? { ...call, atOnce: true } : call));
+
+const callsAtOnce = fc.array(userEvent, { minLength: 2, maxLength: 3 }).map(atOnce);
 
 const sessionEvents: fc.Arbitrary<SessionEvent[]> = fc.oneof(
   { weight: 4, arbitrary: userEvent.map((event) => [event]) },
@@ -80,15 +79,10 @@ const eventsOfLength = (maxLength: number) =>
     .tuple(startOfOrder, fc.array(sessionEvents, { maxLength, size: 'max' }))
     .map(([start, rest]) => [...start, ...rest.flat()]);
 
-/** Nothing the user does follows a close, but what the compiler and workers were doing can. */
-const eventsAroundClose = fc
-  .tuple(
-    eventsOfLength(20),
-    fc.array(fc.oneof(oneOfWhich('compiler answers'), oneOfWhich('worker answers')), {
-      maxLength: 3,
-    })
-  )
-  .map(([before, after]) => [...before, CLOSE, ...after]);
+/** Nothing follows a close, but calls made just before it may still be waiting on promises. */
+const eventsUpToClose = fc
+  .tuple(eventsOfLength(20), fc.array(userEvent, { maxLength: 2 }))
+  .map(([before, calls]) => [...before, ...atOnce([...calls, CLOSE])]);
 
 describe('WasmDebugger, whatever order things happen in', () => {
   beforeEach(() => {
@@ -117,7 +111,7 @@ describe('WasmDebugger, whatever order things happen in', () => {
     'sends nothing and leaves no worker running once closed',
     async () => {
       await fc.assert(
-        fc.asyncProperty(eventsAroundClose, async (events) => {
+        fc.asyncProperty(eventsUpToClose, async (events) => {
           const problem = await runSession(events);
           expect(problem, problem ?? '').toBeNull();
         }),

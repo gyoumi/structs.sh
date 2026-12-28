@@ -1,11 +1,5 @@
 import { describeEnd, describeFailure } from '../formatRecording';
-import {
-  describeProgram,
-  isPausedLine,
-  type Program,
-  recordingOf,
-  type TypedInput,
-} from './sessionPrograms';
+import { describeProgram, type Program, recordingOf, type TypedInput } from './sessionPrograms';
 
 // What the page was sent in one order of wasmDebugger.orders.test.ts, and what was wrong with it.
 
@@ -16,6 +10,7 @@ type Entry =
   | { type: 'endOfFile' }
   | { type: 'interrupt' }
   | { type: 'close' }
+  | { type: 'compiler answered'; file: string }
   /** What happened to the worker running the program. */
   | { type: 'runner failed' }
   | { type: 'ran out of time' }
@@ -40,27 +35,27 @@ type Run = {
   steps: number;
   /** How many lines had been typed each time the place it's paused was shown. */
   pausesShownAt: number[];
-  cutShort: Set<CutShort>;
 };
 
 type Stage =
   | { stage: 'nothing running' }
-  | { stage: 'compiling'; run: Run }
+  | { stage: 'compiling'; run: Run; answered: boolean }
   | { stage: 'in a session'; run: Run; typesSent: number }
+  | { stage: 'cut short'; run: Run; reason: CutShort }
   | { stage: 'closed' };
 
 /** How the message of a session cut short starts. */
-const CUT_SHORT_MESSAGES: [CutShort, string][] = [
-  ['interrupted', describeFailure({ stopped: true })],
-  ['runner failed', describeFailure({ error: '' }).trimEnd()],
-  ['ran out of time', describeFailure({ timedOut: true })],
-];
+const CUT_SHORT_MESSAGES: Record<CutShort, string> = {
+  interrupted: describeFailure({ stopped: true }),
+  'runner failed': describeFailure({ error: '' }).trimEnd(),
+  'ran out of time': describeFailure({ timedOut: true }),
+};
 
 const show = (value: unknown) => JSON.stringify(value);
 
 const recordingFor = (run: Run) => recordingOf(run.program, run.input);
 
-/** What the program prints before its step number `steps + 1`. */
+/** What the program prints in its first `steps` steps, and before them. */
 const outputOf = (run: Run, steps: number) => {
   const recording = recordingFor(run);
   const outputs = recording.steps.slice(0, steps).map(({ output }) => output);
@@ -76,42 +71,54 @@ const pauseShown = (run: Run) => run.pausesShownAt.includes(run.input.lines.leng
 
 const wrongState = (run: Run, line: number): string | null => {
   const { steps } = recordingFor(run);
-  if (isPausedLine(line)) {
-    if (run.steps !== steps.length) return `paused after ${run.steps} of ${steps.length} steps`;
-    if (line !== pauseOf(run)) return `paused on ${line}, but the program waits on ${pauseOf(run)}`;
-    if (pauseShown(run)) return `showed the pause on ${line} twice`;
-  } else if (line !== run.steps + 1) return `showed step ${line} after step ${run.steps}`;
-  else if (line > steps.length) return `showed step ${line}, but there are only ${steps.length}`;
-  const expected = outputOf(run, isPausedLine(line) ? steps.length : line - 1);
+  const paused = run.steps === steps.length;
+  const expectedLine = paused ? pauseOf(run) : steps[run.steps].line;
+  const after = `after ${run.steps} of ${steps.length} steps`;
+  if (expectedLine === undefined) return `showed line ${line} ${after}, with nothing left to show`;
+  if (line !== expectedLine) return `showed line ${line} ${after}, not line ${expectedLine}`;
+  if (paused && pauseShown(run)) return `showed the pause on line ${line} twice`;
+  const expected = outputOf(run, run.steps);
   const printed = run.outputs.join('');
   return printed === expected
     ? null
     : `on line ${line} the console had ${show(printed)}, expected ${show(expected)}`;
 };
 
+/** What was printed before the message saying why the session ended, and that message. */
+const lastWords = (run: Run) => ({
+  message: run.outputs.at(-1) ?? '',
+  printed: run.outputs.slice(0, -1).join(''),
+});
+
+const wrongCutShort = (run: Run, reason: CutShort): string | null => {
+  const { message, printed } = lastWords(run);
+  if (!message.startsWith(CUT_SHORT_MESSAGES[reason]))
+    return `ended with ${show(message)} after it was cut short: ${reason}`;
+  const shown = outputOf(run, run.steps);
+  return shown.startsWith(printed)
+    ? null
+    : `printed ${show(printed)}, but its ${run.steps} steps print ${show(shown)}`;
+};
+
 const wrongEnd = (run: Run): string | null => {
-  const message = run.outputs.at(-1) ?? '';
-  const printed = run.outputs.slice(0, -1).join('');
-  const reason = CUT_SHORT_MESSAGES.find(([, start]) => message.startsWith(start))?.[0];
-  if (reason) {
-    if (!run.cutShort.has(reason)) return `ended as if ${reason}, which never happened`;
-    const shown = outputOf(run, run.steps);
-    return shown.startsWith(printed)
-      ? null
-      : `printed ${show(printed)}, but its ${run.steps} steps print ${show(shown)}`;
-  }
+  const { message, printed } = lastWords(run);
   const { steps, end } = recordingFor(run);
   if ('waitingForInput' in end) return `ended with ${show(message)} while waiting for input`;
   if (message !== describeEnd(end)) return `ended with ${show(message)}, not ${show(end)}`;
-  const all = outputOf(run, steps.length);
-  return run.steps === steps.length && printed === all
+  return run.steps === steps.length && printed === outputOf(run, steps.length)
     ? null
     : `ended after ${run.steps} of ${steps.length} steps, having printed ${show(printed)}`;
 };
 
-/** Whether stepping should show something, with the input typed so far. */
-export const hasMoreToShow = (run: Run) =>
-  run.steps < recordingFor(run).steps.length || (pauseOf(run) !== undefined && !pauseShown(run));
+/** Whether stepping should show or print something, with the input typed so far. */
+export const hasMoreToShow = (run: Run) => {
+  const { steps } = recordingFor(run);
+  return (
+    run.steps < steps.length ||
+    (pauseOf(run) !== undefined && !pauseShown(run)) ||
+    run.outputs.join('') !== outputOf(run, steps.length)
+  );
+};
 
 /** Follows what the page is sent, against what the programs do, and notes the first thing wrong. */
 export const createSessionHistory = () => {
@@ -125,15 +132,13 @@ export const createSessionHistory = () => {
       case 'compile': {
         const { file, program } = entry;
         const input = { lines: [], eof: false };
-        const nothingShown = {
-          outputs: [],
-          steps: 0,
-          pausesShownAt: [],
-          cutShort: new Set<never>(),
-        };
-        stage = { stage: 'compiling', run: { file, program, input, ...nothingShown } };
+        const run: Run = { file, program, input, outputs: [], steps: 0, pausesShownAt: [] };
+        stage = { stage: 'compiling', run, answered: false };
         return null;
       }
+      case 'compiler answered':
+        if (stage.stage === 'compiling' && stage.run.file === entry.file) stage.answered = true;
+        return null;
       case 'input':
         if (stage.stage === 'in a session' && !stage.run.input.eof)
           stage.run.input.lines.push(entry.line);
@@ -143,11 +148,13 @@ export const createSessionHistory = () => {
         return null;
       case 'interrupt':
         if (stage.stage === 'compiling') stage = { stage: 'nothing running' };
-        if (stage.stage === 'in a session') stage.run.cutShort.add('interrupted');
+        if (stage.stage === 'in a session')
+          stage = { stage: 'cut short', run: stage.run, reason: 'interrupted' };
         return null;
       case 'runner failed':
       case 'ran out of time':
-        if (stage.stage === 'in a session') stage.run.cutShort.add(entry.type);
+        if (stage.stage === 'in a session')
+          stage = { stage: 'cut short', run: stage.run, reason: entry.type };
         return null;
       case 'close':
         stage = { stage: 'closed' };
@@ -156,11 +163,13 @@ export const createSessionHistory = () => {
         return stage.stage === 'closed' ? 'a compiler status arrived while closed' : null;
       case 'sessionStarted':
         if (stage.stage !== 'compiling') return `a session started while ${stage.stage}`;
+        if (!stage.answered) return `a session started before ${stage.run.file} compiled`;
         if (!stage.run.program.compiles) return `${stage.run.file} started, but doesn't compile`;
         stage = { stage: 'in a session', run: stage.run, typesSent: 0 };
         return null;
       case 'compileError':
         if (stage.stage !== 'compiling') return `a compile error arrived while ${stage.stage}`;
+        if (!stage.answered) return `an error arrived before ${stage.run.file} was compiled`;
         if (stage.run.program.compiles) return `${stage.run.file} compiles, but gave an error`;
         stage = { stage: 'nothing running' };
         return null;
@@ -175,19 +184,23 @@ export const createSessionHistory = () => {
         if (entry.file !== run.file) return `a state of ${entry.file} arrived during ${run.file}`;
         if (stage.typesSent !== 1) return 'a state arrived before the types';
         const wrong = wrongState(run, entry.line);
-        if (isPausedLine(entry.line)) run.pausesShownAt.push(run.input.lines.length);
-        else run.steps += 1;
+        if (run.steps < recordingFor(run).steps.length) run.steps += 1;
+        else run.pausesShownAt.push(run.input.lines.length);
         return wrong;
       }
       case 'output':
-        if (stage.stage !== 'in a session') return `output arrived while ${stage.stage}`;
+        if (stage.stage !== 'in a session' && stage.stage !== 'cut short')
+          return `output arrived while ${stage.stage}`;
         stage.run.outputs.push(entry.text);
         return null;
       case 'sessionEnded': {
-        if (stage.stage !== 'in a session') return `a session ended while ${stage.stage}`;
-        const { run } = stage;
+        const ended = stage;
+        if (ended.stage !== 'in a session' && ended.stage !== 'cut short')
+          return `a session ended while ${ended.stage}`;
         stage = { stage: 'nothing running' };
-        return wrongEnd(run);
+        return ended.stage === 'cut short'
+          ? wrongCutShort(ended.run, ended.reason)
+          : wrongEnd(ended.run);
       }
       default:
         return entry satisfies never;
