@@ -12,6 +12,7 @@ import {
   resetDebuggerAroundEachTest,
   startSession,
 } from '@/test/debuggerSession';
+import { storedItems } from '@/visualiser-debugger/Component/FileTree/FS/testTrees';
 import useConsolePathStore from '@/visualiser-debugger/Store/consolePathStore';
 import Console from './Console';
 
@@ -165,4 +166,139 @@ describe('the console input', () => {
       'structs.sh/root/work % '
     );
   });
+});
+
+const WORK = 'structs.sh/root/work % ';
+const ITEMS = ['root/a.c', 'root/b.c', 'root/work/', 'root/work/main.c'];
+
+/** The lines the console shows, without the one being typed. */
+const shownLines = () => {
+  const output = input().closest('[role="button"]')?.firstElementChild;
+  if (!output) throw new Error('test setup: the console has no output');
+  return Array.from(output.children, (line) => line.textContent);
+};
+/** Enters `lines` in a console in root with ITEMS stored and nothing open, and reads what came of them. */
+const enterLines = (...lines: string[]) => {
+  renderWithFiles(
+    { 'a.c': 'A', 'b.c': 'B', work: { 'main.c': 'M' } },
+    <Console scrollToBottom={() => {}} />
+  );
+  lines.forEach((line) => {
+    type(line);
+    pressEnter();
+  });
+  const entered = lines.map((line) => `"${line}"`).join(', then ');
+  return {
+    what: `in root (a.c, b.c, work/main.c), entered ${entered}: console lines, prompt and stored items`,
+    result: { shown: shownLines(), prompt: input().value, items: storedItems() },
+  };
+};
+/** What enterLines should give: by default the prompt stays in root and nothing is stored or deleted. */
+const outcome = (shown: string[], { prompt = PROMPT, items = ITEMS } = {}) => ({
+  shown,
+  prompt,
+  items,
+});
+
+describe('a command counts only as a whole word', () => {
+  test.each([
+    'lsfoo',
+    'touchy a.c',
+    'touchy',
+    'rmdir work',
+    'rmx a.c',
+    'mkdirx',
+    'mkdirx d',
+    'cdwork',
+    'cdx work',
+    'pwdx',
+    'pwd x',
+    'clear x',
+    'LS',
+  ])('"%s" does nothing and prints nothing', (line) => {
+    const { what, result } = enterLines(line);
+    expect(result, what).toEqual(outcome([`${PROMPT}${line}`]));
+  });
+});
+
+describe('spaces around a command and its argument do not count', () => {
+  test.each([
+    { line: ' ls', out: ['a.c b.c work'] },
+    { line: 'ls  ', out: ['a.c b.c work'] },
+    { line: '  pwd', out: ['/root'] },
+    { line: 'ls  work', out: ['main.c'] },
+    { line: ' mkdir sp', items: [...ITEMS, 'root/sp/'] },
+    { line: 'mkdir  d', items: [...ITEMS, 'root/d/'] },
+    { line: '  mkdir   b c  ', items: [...ITEMS, 'root/b c/'] },
+    { line: 'touch  c.c', items: [...ITEMS, 'root/c.c'] },
+    { line: ' touch  c.c   d.c ', items: [...ITEMS, 'root/c.c', 'root/d.c'] },
+    { line: 'rm  a.c', items: ITEMS.slice(1) },
+    { line: ' rm a.c', items: ITEMS.slice(1) },
+    { line: 'cd  work', prompt: WORK },
+    { line: '  cd work ', prompt: WORK },
+  ])('"$line"', ({ line, out = [], items, prompt }) => {
+    const { what, result } = enterLines(line);
+    expect(result, what).toEqual(outcome([`${PROMPT}${line}`, ...out], { items, prompt }));
+  });
+
+  test('" clear " empties the console', () => {
+    const { what, result } = enterLines('pwd', ' clear ');
+    expect(result, what).toEqual(outcome([]));
+  });
+});
+
+describe('a command without an argument', () => {
+  test.each([
+    { line: 'mkdir', out: ['mkdir: missing operand'] },
+    { line: 'mkdir  ', out: ['mkdir: missing operand'] },
+    { line: 'touch', out: ['touch: missing operand'] },
+    { line: 'touch ', out: ['touch: missing operand'] },
+    { line: 'rm', out: ['rm: missing operand'] },
+    { line: ' rm ', out: ['rm: missing operand'] },
+    { line: 'ls', out: ['a.c b.c work'] },
+  ])('"$line"', ({ line, out }) => {
+    const { what, result } = enterLines(line);
+    expect(result, what).toEqual(outcome([`${PROMPT}${line}`, ...out]));
+  });
+
+  test.each(['cd', 'cd  '])('"%s" goes back to root', (line) => {
+    const { what, result } = enterLines('cd work', line);
+    expect(result, what).toEqual(outcome([`${PROMPT}cd work`, `${WORK}${line}`]));
+  });
+});
+
+describe('ls ignores leading options', () => {
+  test.each([
+    { line: 'ls -la', out: 'a.c b.c work' },
+    { line: 'ls -l -a', out: 'a.c b.c work' },
+    { line: 'ls -l work', out: 'main.c' },
+    { line: 'ls  -l  -a  work', out: 'main.c' },
+    { line: 'ls -l nope', out: 'ls: nope: No such file or directory' },
+  ])('"$line"', ({ line, out }) => {
+    const { what, result } = enterLines(line);
+    expect(result, what).toEqual(outcome([`${PROMPT}${line}`, out]));
+  });
+});
+
+describe('each command and its message is on its own line', () => {
+  test.each([
+    { line: 'mkdir a/b', out: 'mkdir: cannot create directory a/b' },
+    { line: 'mkdir work', out: 'failed to create a new directory, directory exists' },
+    { line: 'mkdir a.c', out: 'failed to create a new directory, directory exists' },
+    { line: 'touch a/b', out: "Unable to create file: '/' cannot exists in a file name." },
+    { line: 'rm /', out: 'rm: /: is not a file' },
+    { line: 'cd nope/', out: 'cd: nope/: No such file or directory' },
+  ])('"$line", then pwd', ({ line, out }) => {
+    const { what, result } = enterLines(line, 'pwd');
+    expect(result, what).toEqual(outcome([`${PROMPT}${line}`, out, `${PROMPT}pwd`, '/root']));
+  });
+});
+
+test('after cd work/ the prompt and pwd have no extra slash, and cd .. goes to root', () => {
+  const { what, result } = enterLines('cd work/', 'pwd', 'touch t.c', 'cd ..');
+  expect(result, what).toEqual(
+    outcome([`${PROMPT}cd work/`, `${WORK}pwd`, '/root/work', `${WORK}touch t.c`, `${WORK}cd ..`], {
+      items: [...ITEMS, 'root/work/t.c'],
+    })
+  );
 });
