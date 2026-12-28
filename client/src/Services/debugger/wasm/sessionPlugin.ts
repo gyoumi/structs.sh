@@ -1,10 +1,27 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
-import type { Plugin } from 'vite';
+import { fileURLToPath } from 'node:url';
+import type { Plugin } from 'vitest/config';
 
 const QUERY = '?session';
 
+const INSTRUMENTER = fileURLToPath(new URL('./generated/instrumenter.wasm', import.meta.url));
+
+const isSession = (id: string) => id.endsWith(`.c${QUERY}`);
+
 const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');
+
+/**
+ * What Vitest adds to a module's key in its cache, which it keeps between runs. Compiled C
+ * depends on the instrumenter, which Vitest can't see. False: don't cache the module.
+ */
+export const sessionCacheKey = (id: string, instrumenter: string): string | false | null => {
+  if (!isSession(id)) return null;
+  if (!existsSync(instrumenter)) return false;
+  return createHash('sha256').update(readFileSync(instrumenter)).digest('hex');
+};
 
 /**
  * Compiles a C file imported as `file.c?session` with compileSession, and
@@ -13,8 +30,11 @@ const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');
  */
 export const sessionPlugin = (): Plugin => ({
   name: 'structs-session',
+  configureVitest({ defineCacheKeyGenerator }) {
+    defineCacheKeyGenerator(({ id }) => sessionCacheKey(id, INSTRUMENTER));
+  },
   async load(id) {
-    if (!id.endsWith(`.c${QUERY}`)) return null;
+    if (!isSession(id)) return null;
     const file = id.slice(0, -QUERY.length);
     this.addWatchFile(file);
     const source = await readFile(file, 'utf8');
