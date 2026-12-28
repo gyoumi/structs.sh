@@ -22,6 +22,7 @@ export type ViewEvent =
   | { type: 'gone' }
   | { type: 'seen' }
   | { type: 'stepped' }
+  | { type: 'resized'; pane: { width: number; height: number } }
   | { type: 'unlocked'; box: Box }
   | { type: 'locked' }
   // notches > 0 zoom in, < 0 out.
@@ -66,10 +67,8 @@ export function centredBox(nodes: readonly Point[], pane: { width: number; heigh
   return { x: x - width / 2, y: y - height / 2, width, height };
 }
 
-/** The box with the same centre, its size times `factor`. */
-function resized(box: Box, factor: number): Box {
-  const width = box.width * factor;
-  const height = box.height * factor;
+/** Change the dimensions without moving the centre. */
+function resized(box: Box, width: number, height: number): Box {
   return { x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2, width, height };
 }
 
@@ -81,6 +80,15 @@ export function viewTransition(state: ViewWatch, event: ViewEvent): ViewWatch {
       return state.status === 'absent' ? { status: 'locked' } : state;
     case 'stepped':
       return state.status === 'unlocked' && state.panned ? { ...state, panned: false } : state;
+    case 'resized': {
+      if (state.status === 'absent' || state.status === 'locked') return state;
+      const home = centredBox([], event.pane);
+      const width = home.width * 100 / state.scale;
+      const height = home.height * 100 / state.scale;
+      return state.status === 'panning'
+        ? { ...state, from: resized(state.from, width, height) }
+        : { ...state, box: resized(state.box, width, height) };
+    }
     case 'unlocked':
       return state.status === 'locked' ? { status: 'unlocked', panned: false, box: event.box, scale: 100 } : state;
     case 'locked':
@@ -88,7 +96,8 @@ export function viewTransition(state: ViewWatch, event: ViewEvent): ViewWatch {
     case 'zoomed': {
       if (state.status !== 'unlocked') return state;
       const scale = zoomedScale(state.scale, event.notches);
-      return scale === state.scale ? state : { ...state, box: resized(state.box, state.scale / scale), scale };
+      const factor = state.scale / scale;
+      return scale === state.scale ? state : { ...state, box: resized(state.box, state.box.width * factor, state.box.height * factor), scale };
     }
     case 'panned':
       if (state.status !== 'unlocked' || Math.hypot(event.by.x, event.by.y) < DRAG_START) return state;

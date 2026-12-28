@@ -37,18 +37,20 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
 
   const { darkMode } = useTheme();
 
-  const [viewBoxWidth, setViewBoxWidth] = useState(1600); // Default width
-  const [viewBoxHeight, setViewBoxHeight] = useState(800); // Default height
+  const [pane, setPane] = useState({ width: 1600, height: 800 });
   useEffect(() => {
-    if (svgRef.current) {
-      const { width, height } = svgRef.current.getBoundingClientRect();
-      setViewBoxWidth(width);
-      setViewBoxHeight(height);
-    }
+    const svg = svgRef.current;
+    if (!svg) return undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setPane({ width, height });
+    });
+    observer.observe(svg);
+    return () => observer.disconnect();
   }, []);
 
-  const width = (Math.max(viewBoxWidth, 500) * 2) / (scalePercentage / 100);
-  const height = (Math.max(viewBoxHeight, 500) * 2) / (scalePercentage / 100);
+  const width = (Math.max(pane.width, 500) * 2) / (scalePercentage / 100);
+  const height = (Math.max(pane.height, 500) * 2) / (scalePercentage / 100);
   const viewBox = [centerCoord.x - width / 2, centerCoord.y - height / 2, width, height].join(' ');
 
   const isSvgInteractive = (event: MouseEvent | TouchEvent | PointerEvent) => {

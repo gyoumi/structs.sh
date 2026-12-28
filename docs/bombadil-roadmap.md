@@ -653,7 +653,10 @@ both before fuzzing deeper debugger workflows.
       engine defaults still apply.
     - Drags must leave the drawing text unselected (`drawingTextUnselected`).
     - Locking after a pan must restore the full centred view. The generator
-      can unlock during a glide. B49 still limits each run to one viewport.
+      can unlock during a glide. It changes the viewport while locked and
+      unlocked, alternating between 1280×800 and 1900×1300 on desktop and
+      between 390×844 and 390×720 on phones. When the pane changes size,
+      the view must keep its centre and zoom and use the new dimensions.
       Playwright checks for passive listener errors in Chromium (B44). The
       model still expects B48, and B50 is not checked.
     - Run it as a tenth entry in the `bombadil-debugger` matrix.

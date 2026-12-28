@@ -32,6 +32,7 @@ const STEPPED = { type: 'stepped' };
 const LOCKED = { type: 'locked' };
 const unlockedAt = (shown = START) => ({ type: 'unlocked', box: shown });
 const zoomed = (notches) => ({ type: 'zoomed', notches });
+const paneResized = (width, height) => ({ type: 'resized', pane: { width, height } });
 const panned = (x, y) => ({ type: 'panned', by: { x, y } });
 const rested = (shown = DRAGGED) => ({ type: 'rested', box: shown });
 
@@ -43,7 +44,10 @@ const STATES = {
   afterPan: unlocked(DRAGGED, 125, true),
   panning: panning(),
 };
-const EVENTS = { GONE, SEEN, STEPPED, unlocked: unlockedAt(PLAIN), LOCKED, zoomedIn: zoomed(5), panned: panned(60, 40), rested: rested() };
+const EVENTS = {
+  GONE, SEEN, STEPPED, unlocked: unlockedAt(PLAIN), LOCKED, zoomedIn: zoomed(5),
+  panned: panned(60, 40), rested: rested(), resized: paneResized(799, 600),
+};
 
 // Assertions --------------------------------------------------------------------
 const next = (state, event, expected, why) => expectCall('viewTransition', viewTransition, [state, event], expected, why);
@@ -88,16 +92,21 @@ describe('the constants', () => {
 });
 
 describe('viewTransition: every event in every status', () => {
+  const large = box(-465.7, -350, 1598, 1200);
   // For each status the expected result of each event; `undefined` means the same object.
   const TABLE = {
     absent: { SEEN: locked() },
     locked: { GONE: ABSENT, unlocked: unlocked(PLAIN) },
-    unlocked: { GONE: ABSENT, LOCKED: locked(), zoomedIn: unlocked(resized(START, 100, stepwise(100, 5)), stepwise(100, 5)), panned: panning() },
+    unlocked: {
+      GONE: ABSENT, LOCKED: locked(), zoomedIn: unlocked(resized(START, 100, stepwise(100, 5)), stepwise(100, 5)),
+      panned: panning(), resized: unlocked(large),
+    },
     afterPan: {
       GONE: ABSENT, STEPPED: unlocked(DRAGGED, 125), LOCKED: locked(),
       zoomedIn: unlocked(resized(DRAGGED, 125, stepwise(125, 5)), stepwise(125, 5), true), panned: panning(DRAGGED, { x: 60, y: 40 }, 125),
+      resized: unlocked(box(-410.9, -300, 1278.4, 960), 125, true),
     },
-    panning: { GONE: ABSENT, LOCKED: locked(), rested: unlocked(DRAGGED, 100, true) },
+    panning: { GONE: ABSENT, LOCKED: locked(), rested: unlocked(DRAGGED, 100, true), resized: panning(large) },
   };
   for (const [status, state] of Object.entries(STATES)) {
     it(`in ${status}`, () => {
@@ -140,6 +149,19 @@ describe('viewTransition: one event at a time', () => {
       for (const notches of [1, -1, 12, -40]) same(state, zoomed(notches), 'a locked view ignores the wheel, and the generator never zooms while panning');
     }
     same(unlocked(), zoomed(0), 'no notch, no change');
+  });
+  it('resized keeps the settled pan and exact wheel scale on a narrow phone', () => {
+    const scale = 100 * 1.045;
+    const before = unlocked(resized(DRAGGED, 100, scale), scale, true);
+    const phone = box(-271.7, -438, 1000, 1236);
+    closeCall('viewTransition', viewTransition, [before, paneResized(390, 618)], unlocked(resized(phone, 100, scale), scale, true),
+      'a 390x618 pane uses the 500px minimum only for width and keeps the centre (228.3, 180) at 104.5%');
+  });
+  it('resized keeps the pending drag relative to the new pane at the same scale', () => {
+    const by = { x: -30, y: 45 };
+    const before = panning(box(0, -100, 500, 500), by, 200);
+    next(before, paneResized(700, 350), panning(box(-100, -100, 700, 500), by, 200),
+      'at 200% the drag starts from a 700x500 box centred at (250, 150), with the same pixel offset');
   });
   it('panned starts panning from the shown box and scale', () => {
     next(unlocked(), panned(60, 40), panning(), 'the measured drag at 100%');

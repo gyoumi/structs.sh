@@ -35,6 +35,7 @@ export type ViewModel = {
   difference: string | null;
   /** What differs between the lock icon, the button's label and the cursor, or null. */
   controls: string | null;
+  viewport: { width: number; height: number };
   svg: Rect | null;
   lock: ClickTarget | null;
   /** Uncovered points on the drawing where a drag or wheel event can start. */
@@ -157,6 +158,11 @@ function nextModel(state: State): ViewModel {
   };
   bump(apply(view ? { type: 'seen' } : { type: 'gone' }));
   if (view && before) {
+    const { svg } = before;
+    if (view.pane.width !== svg.right - svg.left || view.pane.height !== svg.bottom - svg.top) {
+      bump(apply({ type: 'resized', pane: view.pane }));
+      did.push(watch.status === 'locked' ? 'resizeLocked' : 'resizeUnlocked');
+    }
     const { events, words } = actionEvents(state.lastAction, before, home);
     did.push(...words);
     for (const event of events) bump(apply(event));
@@ -198,6 +204,7 @@ function nextModel(state: State): ViewModel {
     subject,
     difference,
     controls: view && controlsDifference(view),
+    viewport: { width: state.window.innerWidth, height: state.window.innerHeight },
     svg: svgRect,
     lock: button ? clickTarget(doc, state.window, button) : null,
     dragStarts: svg && svgRect ? dragStartsOf(doc, svg, svgRect) : [],
