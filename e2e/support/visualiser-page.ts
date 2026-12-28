@@ -218,7 +218,7 @@ export class VisualiserPage {
 
   /**
    * Presses New, then fills in `arg` (a number, or the first value New drew) and presses Run `command` and Skip to
-   * the end, each a frame or two after the last, so all of it happens during New's 400ms fade-in. Returns the
+   * the end within a few frames, so all of it happens during New's 400ms fade-in. Returns the
    * values New drew, in the drawing's order, the value run, and how many shapes were still partly faded in just
    * before Run.
    */
@@ -240,21 +240,23 @@ export class VisualiserPage {
         let start = { drawn: [] as number[], value: 0, fading: 0 };
         // On a slow machine the fade can end within a few frames, so press New again.
         for (let tries = 0; tries < 5 && start.fading === 0; tries += 1) {
+          // The new drawing is in the page as soon as the click returns.
           (fresh as HTMLElement).click();
-          await frame();
-          await frame();
           const drawn = shapes()
             .filter((shape) => shape.tagName === 'text' && /^\d+$/.test(shape.textContent ?? ''))
             .map((text) => Number(text.textContent));
           const value = arg === 'first value drawn' ? drawn[0] : arg;
           Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, String(value));
           input.dispatchEvent(new Event('input', { bubbles: true }));
-          await frame();
-          const fading = shapes().filter((shape) => {
-            const opacity = Number(getComputedStyle(shape).opacity);
-            return opacity > 0 && opacity < 1;
-          }).length;
-          start = { drawn, value, fading };
+          start = { drawn, value, fading: 0 };
+          // The first frame can still show every new shape at opacity 0.
+          for (let frames = 0; frames < 2 && start.fading === 0; frames += 1) {
+            await frame();
+            start.fading = shapes().filter((shape) => {
+              const opacity = Number(getComputedStyle(shape).opacity);
+              return opacity > 0 && opacity < 1;
+            }).length;
+          }
         }
         (run as HTMLElement).click();
         await frame();

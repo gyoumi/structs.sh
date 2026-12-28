@@ -122,7 +122,7 @@ export class VisualiserSession {
   run(command: string, args: string[], autoPlay = true): string {
     const start = this.controller.snapshotState();
     // A fade-in still playing on the elements' own timelines would later overwrite the run.
-    finishDrawing(this.target);
+    this.draw(() => finishDrawing(this.target));
     const error = this.draw(() => this.controller.doOperation(command, () => {}, ...args));
     if (error) return error;
     this.runStart = { status: 'captured', state: start };
