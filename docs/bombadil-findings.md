@@ -241,13 +241,13 @@ and remove any temporary action-generator workaround recorded below.
   - **Found by:** `2c.4` probes on `/debugger`; with the gate removed (a node freed while another still points at it), `noConsoleErrors` fails in a live `debugger-drawing` run (`This list has no node with a NULL next, so it has no end`), and with that property left out `drawingMatches` fails (expected `161`, `?`, `?<-d`, drawn `?`, `?<-d(161)`).
   - **Repro:** `free(b)` while `a->next` still is `b`, or `malloc` handing out freed memory before its next field is set: the console logs `This list has no node with a NULL next, so it has no end`, and no node, edge or label of any list changes until the pointer is set again.
   - **Root cause:** `linkedListLayout.ts` `buildRootedTree` throws for a group with no NULL next, and `parseState` then returns nothing for the whole step. Same message as B37, but this needs no circle and is common in delete and queue code.
-  - **Fix:** #283 ends a list at a node whose next is no drawn node, whether it points at a freed node or is what malloc left there. Generated programs now free nodes that others still point at, and use malloc after a free. While a live node points at a freed one they allocate nothing, as the new node may take its address, and they set every field of a malloc after a free at once, as nobody can foretell its leftovers (and use calloc instead while two nodes point at one, as a leftover may be a third, B40): the drawing is not compared until they are set, though it must still raise no error.
+  - **Fix:** #283 ends a list at a node whose next is no drawn node, whether it points at a freed node or is what malloc left there. Generated programs now free nodes that others still point at, and use malloc after a free. While a live node points at a freed one they allocate nothing, as the new node may take its address, and they set every field of a malloc after a free at once, as nobody can foretell its leftovers: the drawing is not compared until they are set, though it must still raise no error.
 
-- **B40. Nodes are drawn on top of each other when several point at the same one.**
+- **B40. Nodes are drawn on top of each other when several point at the same one.** (Fixed in #285.)
   - **Found by:** `2c.4` probes on `/debugger`; with only the `overlaps` check removed, `nodesApart` fails in one of two 60s `debugger-drawing` runs (`9 and 284 are 75 apart`, with `436` and `9` both pointing at `731` and `284` alone below).
   - **Repro:** two lists sharing a tail with another list of two or more nodes below: circles overlap by 25. Three nodes sharing a next: the third lies exactly on the next list. From five on they also overlap each other (90 apart, and closer with more).
   - **Root cause:** each group of nodes gets a band 300 below the last, but nodes sharing a next are spread up to 450 below their band's top (`layOutLinkedLists` and `assignPositionsRecursion` in `linkedListLayout.ts`).
-  - **Temporary gate:** `bombadil/debugger/drawingGraph.ts` (`overlaps`) looks only at drawings where no node has two edges coming in, and `drawingProgram.ts` (`canLink`) never puts more than two nodes on one, nor two on more than one node. Remove both when fixing B40.
+  - **Fix:** #285 gives every node nothing points at a row of its own, 300 below the last (room for three names under a node), and puts any other node level with the middle of the nodes pointing at it. Lists that share no node are drawn where they were. Generated programs now put any number of nodes on one, and `nodesApart` looks at every drawing.
 
 - **B41. A value of four or more digits is cut off.**
   - **Found by:** `2c.4` probes on `/debugger`; with the gate removed (values up to 999999), `valuesFit` fails at once in a live `debugger-drawing` run (`929968` and `430759` wider than their circles).
@@ -305,7 +305,7 @@ and remove any temporary action-generator workaround recorded below.
 
 - **B50. The locked view cuts off long lists.** (Minor.)
   - **Found by:** `2c.5` probes on `/debugger`.
-  - **Repro:** draw a list of 9 nodes at 1280x800 (pane 489x350, about 1400 units across): the locked view shows only 7 of them, and the first and last are out of sight with nothing to say so. With 8, about half of each outer node is cut off. Unlocking and zooming out shows them all.
+  - **Repro:** draw a list of 9 nodes at 1280x800 (pane 489x350, about 1400 units across): the locked view shows only 7 of them, and the first and last are out of sight with nothing to say so. With 8, about half of each outer node is cut off. Unlocking and zooming out shows them all. Tall drawings are cut off too: that pane is 1000 units high, so from about four rows of nodes on, such as three nodes sharing a next above another list. Since #285 spread such nodes out (B40), this takes fewer of them.
   - **Root cause:** locking always goes to 100% (a viewBox of `2*max(pane,500)`), whatever the drawing's size.
   - **Temporary gate:** none: nothing checks that the whole drawing is seen. Add a check when fixing B50.
 
