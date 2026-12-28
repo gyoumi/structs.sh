@@ -4,12 +4,15 @@ import type { Recording, RunEnd, Step } from '../wasm/recording';
 
 type Statement = {
   prints: string;
-  /** Reads a line, then prints it. 'in a call' pauses at a place that isn't a step. */
-  reads: 'nothing' | 'a line' | 'a line in a call';
+  /** How many lines it reads, printing each one. */
+  reads: 0 | 1 | 2;
+  /** Whether it reads in a call, so waiting there pauses at a place that isn't a step. */
+  inCall: boolean;
 };
 
 export type Program = {
   compiles: boolean;
+  printsBeforeFirstStep: string;
   statements: Statement[];
   end: Extract<RunEnd, { exitCode: number } | { crashed: string } | { stepLimit: number }>;
 };
@@ -37,18 +40,34 @@ export const recordingOf = (program: Program, input: TypedInput): Recording => {
   const lines = [...input.lines];
   const steps: Step[] = [];
   let { end }: { end: RunEnd } = program;
-  program.statements.every(({ prints, reads }, index) => {
+  program.statements.every(({ prints, reads, inCall }, index) => {
     const step = stepAt(index + 1, prints);
     steps.push(step);
-    if (reads === 'nothing') return true;
-    const typed = lines.shift();
-    if (typed === undefined && !input.eof) {
-      const at = stepAt(PAUSED_IN_CALL + step.line);
-      end = reads === 'a line' ? { waitingForInput: true } : { waitingForInput: true, at };
-      return false;
+    const read = lines.splice(0, reads);
+    step.output += read.map((line) => `read ${line}\n`).join('');
+    if (read.length === reads) return true;
+    if (input.eof) {
+      step.output += 'read nothing\n';
+      return true;
     }
-    step.output += `read ${typed ?? 'nothing'}\n`;
-    return true;
+    end = inCall
+      ? { waitingForInput: true, at: stepAt(PAUSED_IN_CALL + step.line) }
+      : { waitingForInput: true };
+    return false;
   });
-  return { steps, outputBeforeFirstStep: '', end, types: TYPES };
+  return { steps, outputBeforeFirstStep: program.printsBeforeFirstStep, end, types: TYPES };
+};
+
+/** The program in a few words, such as `prints "a"; reads 1; then {"exitCode":0}`. */
+export const describeProgram = (program: Program) => {
+  if (!program.compiles) return "doesn't compile";
+  const { printsBeforeFirstStep: first, statements, end } = program;
+  return [
+    ...(first ? [`first prints ${JSON.stringify(first)}`] : []),
+    ...statements.map(({ prints, reads, inCall }, i) => {
+      const reading = reads ? `, reads ${reads}${inCall ? ' in a call' : ''}` : '';
+      return `line ${i + 1} prints ${JSON.stringify(prints)}${reading}`;
+    }),
+    `then ${JSON.stringify(end)}`,
+  ].join('; ');
 };

@@ -4,13 +4,13 @@ import type { CompileResult, Compiler } from '../wasm/compilerTypes';
 import { WasmDebugger } from '../wasmDebugger';
 import { createSessionHistory, hasMoreToShow } from './sessionHistory';
 import { type Program, recordingOf } from './sessionPrograms';
-import { standbyRecorder } from './wasmDebuggerTestKit';
+import { RUN_TIME_LIMIT_MS, standbyRecorder } from './wasmDebuggerTestKit';
 
 // Drives a WasmDebugger through the events of wasmDebugger.orders.test.ts.
 
 /**
- * `which` picks one of the compiles or workers it could happen to. After an event `atOnce`, the
- * next one happens before any promise settles.
+ * `which` picks one of the compiles or workers it could happen to. The page makes a call `atOnce`
+ * in the same tick as the next one, so no promise settles in between.
  */
 export type SessionEvent = { atOnce?: boolean } & (
   | { do: 'compile'; program: Program }
@@ -22,13 +22,12 @@ export type SessionEvent = { atOnce?: boolean } & (
   | { do: 'compiler answers'; which: number }
   | { do: 'worker loads'; which: number }
   | { do: 'worker answers'; which: number }
+  | { do: 'worker reports an error'; which: number }
   | { do: 'worker fails'; which: number }
   | { do: 'time limit passes' }
 );
 
 type Compile = { program: Program; answer: (result: CompileResult) => void };
-
-const TIME_LIMIT_MS = 60_000;
 
 /** One is running a program and one is ready for the next run. */
 const MOST_WORKERS = 2;
@@ -44,6 +43,7 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
   let compiles: Compile[] = [];
   const loaded = new Set<FakeRunnerWorker>();
   const answered = new Map<FakeRunnerWorker, number>();
+  let linesTyped = 0;
   let gaveUp = false;
   const steps: { result: boolean | 'waiting' }[] = [];
 
@@ -82,6 +82,13 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
     loaded.add(worker);
     worker.sendReady();
   };
+  const reportError = (worker: FakeRunnerWorker | undefined) => {
+    if (!worker) return;
+    load(worker);
+    answered.set(worker, (answered.get(worker) ?? 0) + 1);
+    history.add({ type: 'runner failed' });
+    worker.send({ type: 'error', message: 'the program could not be recorded' });
+  };
   const answer = (worker: FakeRunnerWorker | undefined) => {
     if (!worker) return;
     load(worker);
@@ -108,15 +115,17 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
   };
   const step = () => {
     const pending: (typeof steps)[number] = { result: 'waiting' };
-    steps.push(pending);
+    const number = steps.push(pending);
     const run = history.running();
     wasm.step().then((result) => {
       pending.result = result;
+      history.note(`step() ${number} gave ${result}`);
       if (!result && run && run === history.running() && hasMoreToShow(run)) gaveUp = true;
     });
   };
 
   const perform = (event: SessionEvent) => {
+    history.note(`${event.do}${event.atOnce ? ', and at once' : ''}`);
     switch (event.do) {
       case 'compile': {
         const index = programs.push({ ...event.program }) - 1;
@@ -129,7 +138,8 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
         step();
         return;
       case 'type a line': {
-        const line = `line ${history.linesTyped()}`;
+        const line = `line ${linesTyped}`;
+        linesTyped += 1;
         history.add({ type: 'input', line });
         wasm.sendStdin(line);
         return;
@@ -155,12 +165,15 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
       case 'worker answers':
         answer(pick(busy(), event.which));
         return;
+      case 'worker reports an error':
+        reportError(pick(busy(), event.which));
+        return;
       case 'worker fails':
         fail(pick(alive(), event.which));
         return;
       case 'time limit passes':
         if (busy().length > 0) history.add({ type: 'ran out of time' });
-        vi.advanceTimersByTime(TIME_LIMIT_MS);
+        vi.advanceTimersByTime(RUN_TIME_LIMIT_MS);
         return;
       default:
         event satisfies never;
@@ -172,6 +185,8 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
     if (history.problem()) return history.problem();
     if (gaveUp) return 'a step() gave up with more to show';
     if (what === 'interrupt' && stage === 'in a session') return 'interrupt left the session going';
+    if (busy().length > (stage === 'in a session' ? 1 : 0))
+      return `${busy().length} workers were running programs while ${stage}`;
     if (alive().length > MOST_WORKERS) return `${alive().length} workers were alive`;
     if (alive().some((worker) => unanswered(worker) > 1)) return 'a busy worker was sent a program';
     if (stage === 'closed' && alive().length > 0)
@@ -197,22 +212,25 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
     return steps.some(({ result }) => result === 'waiting') ? 'a step() never finished' : null;
   };
 
-  /** Settles, then steps any session left to its end, with no more input. */
+  /** Settles, then steps any session left to its end, with no more input, and closes. */
   const finish = async (): Promise<string | null> => {
-    let problem =
-      (await settle()) ?? (await performAndCheck({ do: 'send end-of-file' })) ?? (await settle());
-    const mostSteps = Math.max(0, ...programs.map(({ statements }) => statements.length)) + 1;
-    for (let i = 0; i < mostSteps && !problem; i += 1) {
-      // eslint-disable-next-line no-await-in-loop
-      problem = await performAndCheck({ do: 'step' });
+    let problem = await settle();
+    if (!problem && history.stage() === 'compiling') return 'a compile was answered with nothing';
+    if (!problem && history.stage() !== 'closed') {
+      problem = (await performAndCheck({ do: 'send end-of-file' })) ?? (await settle());
+      const mostSteps = Math.max(0, ...programs.map(({ statements }) => statements.length)) + 1;
+      for (let i = 0; i < mostSteps && !problem; i += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        problem = await performAndCheck({ do: 'step' });
+      }
+      if (!problem && history.stage() === 'in a session') return 'stepping never ended the session';
+      problem ??= await performAndCheck({ do: 'close' });
     }
     if (problem) return problem;
-    if (history.stage() === 'in a session') return 'stepping to the end never ended the session';
     const statesPromised = steps.filter(({ result }) => result === true).length;
     if (statesPromised !== history.statesShown())
       return `step() said ${statesPromised} states arrived, but ${history.statesShown()} did`;
-    if (history.stage() !== 'closed') problem = await performAndCheck({ do: 'close' });
-    return problem ?? (vi.getTimerCount() > 0 ? 'a timer was left running after close()' : null);
+    return vi.getTimerCount() > 0 ? 'a timer was left running after close()' : null;
   };
 
   let problem: string | null = null;
@@ -224,5 +242,5 @@ export const runSession = async (events: SessionEvent[]): Promise<string | null>
     problem = problemAfter(events[i].do);
   }
   problem ??= await finish();
-  return problem && `${problem}\nWhat happened, in order:\n${history.describe()}`;
+  return problem && `${problem}\nWhat happened, in order:\n${history.trace()}`;
 };
