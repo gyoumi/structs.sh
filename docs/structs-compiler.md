@@ -2968,9 +2968,9 @@ middle of the view where it is. CRUMBS doesn't do this: a skip there keeps the n
 **The description** in the structure picker covers all four strategies.
 
 **Checked against 11c:** the motion recordings are made again where the camera moves. Leaving `camera` out, every sample of the new
-ones matches the old within the tolerance the motion tests have. The recordings of switches were of v2's page, with two differences
-listed in `e2e/support/motion-switches.ts`. They are all made again together, moved camera or not, so those differences are in them and
-the list goes.
+ones matches, within the tolerance the motion tests have, what 11c expected: the old recording with 11b's and 11c's known differences
+from v2 put in. The ones in switches were listed in `e2e/support/motion-switches.ts`. All the recordings of switches are made again
+together, moved camera or not, so those differences are in them and the list goes.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 

@@ -76,6 +76,8 @@ const Stage = ({
   latestRef.current = { run: now, runId };
   /** The run that last changed the layout. Its old layout is only drawn in its first step. */
   const relaidRunRef = useRef<number | null>(null);
+  /** Whether the stage was last fitted in that step, to the old layout and the new one together. */
+  const fitsBothRef = useRef(false);
   const prevStep = useRef(step);
 
   const zoomFromCentre = useCallback((factor: number) => {
@@ -127,6 +129,7 @@ const Stage = ({
     const { run, runId: id } = latestRef.current;
     const transition = layoutTransition(run);
     relaidRunRef.current = transition === 'smooth' ? id : null;
+    fitsBothRef.current = relaidRunRef.current !== null;
     dispatchFit('reset-fit', 'always', transition, run);
   }, [layoutVersion, dispatchFit]);
 
@@ -145,12 +148,15 @@ const Stage = ({
   }, [layoutVersion, dispatchFit]);
 
   useLayoutEffect(() => {
+    // A press that doesn't drag leaves the stage in auto, and what it missed is caught up with then.
+    if (camera.status === 'dragging') return;
     const jumped = Math.abs(step - prevStep.current) > 1;
-    const passedFirst = (step === 0) !== (prevStep.current === 0);
     prevStep.current = step;
-    if (camera.status === 'manual' || camera.status === 'dragging') return;
     const { runId: id } = latestRef.current;
-    const relaid = passedFirst && id !== null && id === relaidRunRef.current;
+    const showsBoth = step === 0 && id !== null && id === relaidRunRef.current;
+    const relaid = showsBoth !== fitsBothRef.current;
+    fitsBothRef.current = showsBoth;
+    if (camera.status === 'manual') return;
     dispatchFit(
       'auto-fit',
       complete || relaid ? 'always' : 'if-overflowing',
