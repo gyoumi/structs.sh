@@ -2557,7 +2557,7 @@ the two as one `compareChildren`: a puzzle that shows a count beside this page h
   heap or a link that is already a heap is drawn as it stands.
 - `validateOperation(command)` refuses with the other pages' message, "Couldn't load the C code. Try again.",
   in a browser that can't open the program the command needs: the heap's own order's, or the one a switch goes
-  to. The order picker shows the message below itself until a switch runs. Keys to insert then leave an empty
+  to. It shows in Operations, whoever asked ([since 11c](#11c-the-strategy-picker-and-the-animated-switch)). Keys to insert then leave an empty
   heap of that order, and one that is drawn as it stands still is.
 - The page no longer waits for the crumbs wasm, so it opens without "Loading heap…", and works without that file.
 - `HeapOrder` moves to `util/heapState.ts`.
@@ -2877,6 +2877,63 @@ being worked on. Heaps' steps do, but heaps weren't part of the decision, so the
 **Checked against v2**, as 11a was: its Rust log and marked lines replayed on the C, and motion recordings of its page
 at `9d8e2a086`, on a desktop and a phone. The only differences allowed are `unlink` and `free` being two steps, and where the
 two markers sit. The phone recordings of section 27's linear table are made again, as the stage now pans there.
+
+#### 11c. The strategy picker and the animated switch
+
+This is v2's picker (step 3b) and the switch committed on `feat/hash-table-reinsert` at `25ee0c161` (step 3c), with the
+keys inserted by the C. The shared picker came with the heap, so only the hash table's options are new.
+
+**The picker** is named "Collision strategy", with "Linear probing", "Quadratic probing", "Double hashing" and "Separate
+chaining" in that order. They run `switchToLinear`, `switchToQuadratic`, `switchToDouble` and `switchToChaining`, narrated as
+"Switch to quadratic probing" and so on. These take no arguments, are hidden from the Operations menu, and are `noTimeline`,
+so the stage fits the new layout. `current` reads the strategy from any state `snapshotState` gives, and is `undefined` for
+anything else. The options are in `visualiser/topicVariants.ts`, and the heap's move there too.
+
+**A switch on an empty table** draws the new strategy's empty table. It has no steps and no code.
+
+**A switch on a table with keys** is one run, and shows the new strategy's `insert`. `snapshotState` gives the new table as soon as
+it starts. The keys go in bucket order, and for chaining each chain goes from its first node. `DEL` marks don't come along. Its steps:
+
+1. **Clear.** The old keys, `DEL` marks and chain nodes fade out. If a row becomes a column, or a column a row, the old buckets fade out as
+   the new ones fade in. Otherwise the buckets stay. No line of code is marked.
+2. **Each key's insert.** The steps, motions and lines are the ones `insert` has for that key on the table so far, run by the C.
+   Between two keys the pointer, the wrap arc and the lit bucket go back to rest, without a step. A probed key's pointer fades in under its home bucket.
+3. **Settle.** Everything goes back to rest. The last insert's line stays marked.
+
+Switching to the strategy the table already has does the same, which drops its `DEL` marks. The picker never asks for it.
+
+**A switch that would lose a key is refused.** Seven keys that hash to 0 fit linear probing but not quadratic, and a chained
+table can hold more than 11. `validateOperation` runs all the inserts first, and if one ends in `tableFull` it answers
+`66 doesn't fit under quadratic probing, so the table stays on linear probing.`, naming the first key that doesn't fit. In a
+browser that can't open the new strategy's C it answers "Couldn't load the C code. Try again.", on an empty table too. Nothing
+else changes: not the run that is playing, the narration, the drawing, the saved state, the link or the picker.
+
+**Where a refusal shows, on every page.** The error line in Operations shows the last error, whoever ran the command:
+
+- `VisualiserSnapshot.operationError` is `{ status: 'none' } | { status: 'shown'; id; command; message }`. A `run` that returns an error shows
+  it, with a higher `id` each time, and one that succeeds clears it. `showOperationError(command, message)` and
+  `dismissOperationError()` do the same by hand. Clear, New, loading data and attaching clear it. A change of theme doesn't.
+- `useOperation` reads it from the session. Only an error from its own run marks the boxes. Editing a box or choosing
+  another operation clears it.
+- Each new error scrolls the line into view, at once with reduced motion. On a phone that is a long way down from the picker.
+- Screen readers read out each new error, the same one twice too: the line stays in the page while it's empty, and takes no room.
+- The picker's own line under itself goes, as the message would show twice. So a heap whose C can't be opened says so in Operations too.
+
+**The header** puts a picker under the brand at 1279px and below, for heaps too. That was 1120px, where four strategies
+overlapped the page's other buttons from 1250px down.
+
+**In the code:** `util/tableState.ts` has the table's types, and `rebuildUnder(strategy, keys)`, which gives `{ status: 'refused', key }` or the new
+table with each key's steps. `animation-producer/playRebuild.ts` plays it with the two producers that play an operation. The session's
+frame loop moves to `sessionTicker.ts`, unchanged, to keep `session.ts` under 300 lines.
+
+**Checked against v2**, as 11a and 11b were: motion recordings of switches on the page built from `25ee0c161`, replayed on this one, between
+every two layouts and in both themes. Three differences are allowed:
+
+- `curr` and `prev` sit in the middle of their node, as in 11b.
+- From the second key on, v2's pointer fades in with some of the last key's colour. Here it is the probe colour from the
+  start, as in an insert. v2's own test for that was never met.
+- On a phone, a switch from a row to a column starts from the column's top left, as 11b decided. v2 starts where the row was
+  panned to. From a column to a row, both start with the row centred.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 

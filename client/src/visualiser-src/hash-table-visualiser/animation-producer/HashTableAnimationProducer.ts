@@ -79,6 +79,31 @@ export default class HashTableAnimationProducer extends SortsAnimationProducer {
     steps.forEach((step) => this.playStep(step));
   }
 
+  /** Fades every key and `DEL` out of the buckets, without ending the step. */
+  public emptyBuckets(): void {
+    this.slots.forEach((slot, index) => {
+      if (slot.kind !== 'empty') this.changeKey(index, { kind: 'empty' });
+    });
+  }
+
+  /** Puts the pointer, the wrap arc and the lit buckets back at rest, as a step if `timestamped`. */
+  public rest(timestamped: boolean): void {
+    const { pointer, target, wrap } = this.visual;
+    this.visual = INITIAL_VISUAL_STATE;
+    this.focusBox = tableBounds();
+    if (pointer.status === 'shown') this.hidePointers(this.view.pointer);
+    if (wrap === 'shown') this.fadeWrap('hide');
+    if (pointer.status === 'shown') this.highlightBucket(pointer.index, { kind: 'idle' });
+    if (target.status === 'remembered') this.highlightBucket(target.index, { kind: 'idle' });
+    this.finishSequence(timestamped);
+  }
+
+  /** Moves the hidden pointer under bucket `index`, in the colour the next key's pointer fades in with. */
+  public parkPointer(index: number): void {
+    this.placePointer(this.view.pointer, index);
+    this.highlightPointer(this.view.pointer, colorForRole('probe'));
+  }
+
   private playStep(step: HashTableStep): void {
     const { next, pointerTransition, wrapTransition, slotChanges } = advanceVisualState(
       this.visual,

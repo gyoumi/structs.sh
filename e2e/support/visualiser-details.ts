@@ -95,6 +95,35 @@ export class DetailedVisualiserPage extends VisualiserPage {
 
   // ---------------------------------------------------------------- scrolling
 
+  /** How much of the Operations panel's height is on screen, from 0 to 1. */
+  async operationsInView(): Promise<number> {
+    return this.fractionInView(this.operationsRegion);
+  }
+
+  /** How far down the Operations panel has scrolled inside itself, as it does on a desktop too short for it. */
+  async operationsScrollTop(): Promise<number> {
+    return this.operationsRegion.evaluate((panel) => panel.scrollTop);
+  }
+
+  /**
+   * The error line while it has no message: how many a screen reader can find, its text, and how much taller it makes the
+   * form than it is with no line at all.
+   */
+  async emptyErrorLine(): Promise<{ inAccessibilityTree: number; text: string; extraHeight: number }> {
+    const line = this.operationsRegion.getByRole('status', { includeHidden: true });
+    const { text, extraHeight } = await line.evaluate((element: HTMLElement) => {
+      const form = element.closest('form');
+      if (!form) throw new Error('the error line should be in the operation form');
+      const height = () => form.getBoundingClientRect().height;
+      const withLine = height();
+      element.style.display = 'none';
+      const without = height();
+      element.style.display = '';
+      return { text: element.textContent ?? '', extraHeight: withLine - without };
+    });
+    return { inAccessibilityTree: await this.operationsRegion.getByRole('status').count(), text, extraHeight };
+  }
+
   /** Chooses an operation, fills in its boxes, and scrolls its Run button to the middle of the screen without pressing it. */
   async prepareRun(command: string, ...args: (number | string)[]): Promise<void> {
     await this.page.getByRole('radio', { name: this.label(command), exact: true }).click();
@@ -161,12 +190,21 @@ export class DetailedVisualiserPage extends VisualiserPage {
     return this.fractionInView(this.operationsRegion.getByRole('status'));
   }
 
+  /**
+   * How much of an element's height shows, cut by the window and by any panel around it that scrolls. Less than a pixel
+   * hidden counts as none, as the browser may leave that much when it scrolls something into view.
+   */
   private async fractionInView(target: Locator): Promise<number> {
-    const fraction = await target.evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const visible = Math.max(0, Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 0));
-      return box.height > 0 ? visible / box.height : 0;
-    });
+    const fraction = await target.evaluate(
+      (element) =>
+        new Promise<number>((resolve) => {
+          new IntersectionObserver(([{ boundingClientRect: box, intersectionRect: seen }], observer) => {
+            observer.disconnect();
+            if (box.height === 0) resolve(0);
+            else resolve(box.height - seen.height < 1 ? 1 : seen.height / box.height);
+          }).observe(element);
+        }),
+    );
     return Math.round(fraction * 100) / 100;
   }
 }

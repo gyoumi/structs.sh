@@ -36,9 +36,9 @@ const drawChain = (keys: readonly number[], bucket: number): GraphicalLinkedList
   return nodes;
 };
 
-export const drawChainedTable = (chains: readonly (readonly number[])[]): ChainedTableView => {
+/** Draws `chains` as a still chained table over what the canvas holds. */
+export const addChainedTable = (chains: readonly (readonly number[])[]): ChainedTableView => {
   const canvas = SVG(getCanvasTarget().canvas) as Svg;
-  canvas.clear();
   const buckets = chains.map((_, bucket) =>
     drawBucket(canvas, { kind: 'empty' }, bucket, chainedBucketLayout(bucket))
   );
@@ -50,4 +50,9 @@ export const drawChainedTable = (chains: readonly (readonly number[])[]): Chaine
   const drawnChains = chains.map((chain, bucket) => drawChain(chain, bucket));
   drawPointerMarkers();
   return { buckets, bucketArrows, chains: drawnChains };
+};
+
+export const drawChainedTable = (chains: readonly (readonly number[])[]): ChainedTableView => {
+  (SVG(getCanvasTarget().canvas) as Svg).clear();
+  return addChainedTable(chains);
 };

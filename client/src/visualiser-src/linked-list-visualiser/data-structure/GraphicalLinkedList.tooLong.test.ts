@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { CODE_CANVAS, CODE_CONTAINER, VISUALISER_CANVAS } from '@/visualiser-src/common/constants';
 import { stubSvgLayout } from '@/test/svgLayout';
+import { shownError, snapshotWithoutError } from '@/test/operationError';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import { VisualiserSession } from '@/visualiser/session';
 import { findTopic } from '@/visualiser/topics';
@@ -97,9 +98,9 @@ const openList = (values: number[]) => {
   return session;
 };
 
-/** Everything the page shows: its snapshot (playback, progress, step, code, last run), the values and both canvases. */
+/** Everything the page shows, but for the error: its snapshot (playback, progress, step, code, last run), the values and both canvases. */
 const shown = (session: VisualiserSession) => ({
-  snapshot: session.getSnapshot(),
+  snapshot: snapshotWithoutError(session.getSnapshot()),
   data: session.data,
   drawing: document.querySelector(VISUALISER_CANVAS)!.innerHTML,
   code: document.querySelector(CODE_CANVAS)!.innerHTML,
@@ -170,6 +171,9 @@ describe('an operation whose recording reaches a limit', () => {
       after.snapshot,
       `${what}: the page's state (still playing, the same progress, step, code and last run, search(${THIRD}))`
     ).toEqual(before.snapshot);
+    expect(session.getSnapshot().operationError, `${what}: the error the page shows`).toEqual(
+      shownError('delete', TOO_LONG)
+    );
     expect(after.data, `${what}: the values`).toEqual(LONG);
     expect(after.drawing === before.drawing, `${what}: the drawing, unchanged`).toBe(true);
     expect(after.code, `${what}: the code panel's code canvas`).toBe(before.code);
@@ -188,6 +192,10 @@ describe('an operation whose recording reaches a limit', () => {
       session.run('prepend', ['5']),
       `${what}, then prepend(5) on the same 800 values: it records a few steps, so no message`
     ).toBe('');
+    expect(
+      session.getSnapshot().operationError,
+      `${what}, then prepend(5), which runs: no error left showing`
+    ).toEqual({ status: 'none' });
     session.finish();
     expect(session.data, 'the values after prepend(5)').toEqual([5, ...LONG]);
     session.dispose();

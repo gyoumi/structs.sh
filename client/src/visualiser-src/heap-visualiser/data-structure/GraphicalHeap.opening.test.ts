@@ -4,6 +4,7 @@ import { HEAP_CODE } from '@/test/heapCode';
 import { type HeapOp, heapAnswer, heapFrom, ins, otherOrder, POP, REBUILD } from '@/test/heapModel';
 import { keyProblems } from '@/test/heapRun';
 import { setUpHeapEnvironment, show } from '@/test/heapScene';
+import { shownError, snapshotWithoutError } from '@/test/operationError';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import type { InitialContent } from '@/visualiser/sessionSnapshot';
 import type { HeapOrder, HeapState } from '../util/heapState';
@@ -70,11 +71,11 @@ type Session = ReturnType<Page['open']>;
 
 const holding = (state: HeapState): InitialContent => ({ kind: 'state', state });
 
-/** Everything the page shows and keeps: the heap, the drawing, and the last run with where it is. */
+/** Everything the page shows and keeps, but for the error: the heap, the drawing, and the last run with where it is. */
 const everything = (page: Page, session: Session) => ({
   state: session.state,
   data: session.data,
-  snapshot: session.getSnapshot(),
+  snapshot: snapshotWithoutError(session.getSnapshot()),
   drawing: page.canvasMarkup(),
 });
 
@@ -90,6 +91,9 @@ const expectRefused = (page: Page, session: Session, run: Command, when: string)
     before.snapshot
   );
   expect(after.drawing === before.drawing, `${what}: the drawing's markup is unchanged`).toBe(true);
+  expect(session.getSnapshot().operationError, `${what}: the error the page shows`).toEqual(
+    shownError(run.command, FAILED)
+  );
   expect(console.error, `${what}: the reason, logged for whoever looks`).toHaveBeenLastCalledWith(
     expect.objectContaining({ message: REFUSED })
   );
@@ -103,6 +107,9 @@ const expectRuns = (page: Page, session: Session, run: Command, when: string) =>
   const { items } = heapAnswer(after, before.items, run.op);
   const what = `${when}: ${callOf(run)} on ${show(before)}`;
   expect(session.run(run.command, run.args), `${what}: no message, as it runs`).toBe('');
+  expect(session.getSnapshot().operationError, `${what}: no error left showing`).toEqual({
+    status: 'none',
+  });
   session.finish();
   page.settle();
   expect(session.state, `${what}: the heap after it`).toEqual({ order: after, items });

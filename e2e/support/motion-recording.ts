@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { HashTableStrategyPicker, type Strategy } from './hash-table-strategy';
 import { type HeapOrder, HeapPage } from './heap-page';
 import { linkOf, type MotionCase } from './motion-cases';
 import { readMotion, type MotionView } from './motion-view';
@@ -105,10 +106,15 @@ const stateOf = async (visualiser: DetailedVisualiserPage) => {
 /** A heap's operations that its header's Heap order picker runs, and the order each picks. */
 const ORDER_PICKED: Partial<Record<string, HeapOrder>> = { switchToMin: 'min', switchToMax: 'max' };
 
-/** Runs an operation the way the page offers it: from the Operations menu, or by picking a heap's other order. */
+/** A hash table's operations that its header's Collision strategy picker runs, and the strategy each picks. */
+const STRATEGY_PICKED: Partial<Record<string, Strategy>> = { switchToLinear: 'linear', switchToQuadratic: 'quadratic', switchToDouble: 'double', switchToChaining: 'chaining' };
+
+/** Runs an operation the way the page offers it: from the Operations menu, or with the header's picker. */
 const press = async (visualiser: DetailedVisualiserPage, { command, args }: VisualiserOperation, context: string): Promise<void> => {
   const order = ORDER_PICKED[command];
+  const strategy = STRATEGY_PICKED[command];
   if (order) await new HeapPage(visualiser.page).chooseOrder(order, context);
+  else if (strategy) await new HashTableStrategyPicker(visualiser.page).choose(strategy, context);
   else await visualiser.run(command, ...args);
 };
 

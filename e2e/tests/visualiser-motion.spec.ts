@@ -11,7 +11,8 @@ import { playMotion } from '../support/motion-recording';
  * with the progress slider, forwards and back, about four places to a step, and everything visible is compared with
  * e2e/fixtures/visualiser-motion/. Some cases are several operations on one page, in both themes, and some are on a phone. The slider is a
  * share of the whole run, so a run that is slower by the same factor throughout is not noticed. The recordings of separate
- * chaining are of another page, whose `curr` and `prev` sit a little to the right: motion-markers.ts says how far.
+ * chaining, and of a switch of strategy, are of other pages, which differ in the few ways motion-markers.ts and
+ * motion-switches.ts give.
  */
 
 test.describe('every case moves as recorded', () => {

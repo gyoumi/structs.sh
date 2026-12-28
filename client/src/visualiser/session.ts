@@ -14,15 +14,14 @@ import {
   type InitialContent,
   type InitialDataSource,
   type RunStart,
-  type TickerState,
   type VisualiserSnapshot,
 } from './sessionSnapshot';
 import { finishDrawing, positionOf, returnTo } from './runPosition';
+import { FrameTicker } from './sessionTicker';
 
 export type { StepComparison, StepTrace } from '@/visualiser-src/common/AnimationProducer';
 export type { InitialContent, InitialDataSource, VisualiserSnapshot } from './sessionSnapshot';
-
-const IDLE_FRAMES_BEFORE_SLEEP = 20;
+export type { OperationError } from './sessionSnapshot';
 
 export class VisualiserSession {
   private controller = new VisualiserController();
@@ -31,9 +30,14 @@ export class VisualiserSession {
 
   private listeners = new Set<() => void>();
 
-  private ticker: TickerState = { status: 'sleeping' };
+  private readonly ticker = new FrameTicker(
+    () => this.syncFromController(),
+    () => this.snapshot.playback === 'playing'
+  );
 
   private runCounter = 0;
+
+  private errorCounter = 0;
 
   private getInitialData?: InitialDataSource;
 
@@ -55,7 +59,7 @@ export class VisualiserSession {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
-      if (this.listeners.size === 0) this.sleep();
+      if (this.listeners.size === 0) this.ticker.sleep();
     };
   };
 
@@ -116,13 +120,16 @@ export class VisualiserSession {
     const { stepTimes, duration } = controller;
     const sample = sampleOf(controller, duration, stepTimes);
     this.update({ stepTimes, stepCount: stepTimes.length, duration, ...sample });
-    this.wake();
+    this.ticker.wake();
   }
 
   run(command: string, args: string[], autoPlay = true): string {
     const start = this.controller.snapshotState();
     const error = this.draw(() => this.controller.doOperation(command, () => {}, ...args));
-    if (error) return error;
+    if (error) {
+      this.showOperationError(command, error);
+      return error;
+    }
     this.runStart = { status: 'captured', state: start };
     if (!autoPlay) {
       this.controller.pause();
@@ -134,6 +141,7 @@ export class VisualiserSession {
     this.update({
       lastRun: { id: this.runCounter, command, args },
       documentation: this.controller.documentation,
+      operationError: { status: 'none' },
       stepTimes,
       stepCount: stepTimes.length,
       duration: this.controller.duration,
@@ -141,9 +149,20 @@ export class VisualiserSession {
       layoutVersion: noTimeline ? this.snapshot.layoutVersion + 1 : this.snapshot.layoutVersion,
       ...sampleOf(this.controller, this.controller.duration, stepTimes),
     });
-    if (autoPlay) this.wake();
+    if (autoPlay) this.ticker.wake();
     return '';
   }
+
+  /** Shows `message` as the error from `command` on the Operations error line. */
+  showOperationError = (command: string, message: string): void => {
+    this.errorCounter += 1;
+    this.update({ operationError: { status: 'shown', id: this.errorCounter, command, message } });
+  };
+
+  dismissOperationError = (): void => {
+    if (this.snapshot.operationError.status === 'none') return;
+    this.update({ operationError: { status: 'none' } });
+  };
 
   play = (): void => {
     if (this.snapshot.playback === 'complete') this.controller.seekPercent(0);
@@ -199,7 +218,7 @@ export class VisualiserSession {
 
   private syncAndWake(): void {
     this.syncFromController(true);
-    this.wake();
+    this.ticker.wake();
   }
 
   seekToStep = (step: number): void => {
@@ -238,7 +257,7 @@ export class VisualiserSession {
   };
 
   dispose(): void {
-    this.sleep();
+    this.ticker.sleep();
     this.controller.finish();
   }
 
@@ -260,21 +279,6 @@ export class VisualiserSession {
     this.listeners.forEach((listener) => listener());
   }
 
-  private wake(): void {
-    if (this.ticker.status === 'sleeping') {
-      this.ticker = { status: 'running', frame: requestAnimationFrame(this.tick), idleFrames: 0 };
-    } else {
-      this.ticker.idleFrames = 0;
-    }
-  }
-
-  private sleep(): void {
-    if (this.ticker.status === 'running') {
-      cancelAnimationFrame(this.ticker.frame);
-      this.ticker = { status: 'sleeping' };
-    }
-  }
-
   private syncFromController(exact = false): boolean {
     const { snapshot } = this;
     const sample = sampleOf(this.controller, snapshot.duration, snapshot.stepTimes);
@@ -282,16 +286,4 @@ export class VisualiserSession {
     if (changed) this.update(sample);
     return changed;
   }
-
-  private tick = (): void => {
-    const changed = this.syncFromController();
-    const prevIdle = this.ticker.status === 'running' ? this.ticker.idleFrames : 0;
-    const idleFrames = changed ? 0 : prevIdle + 1;
-
-    if (this.snapshot.playback === 'playing' || idleFrames < IDLE_FRAMES_BEFORE_SLEEP) {
-      this.ticker = { status: 'running', frame: requestAnimationFrame(this.tick), idleFrames };
-    } else {
-      this.ticker = { status: 'sleeping' };
-    }
-  };
 }

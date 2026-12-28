@@ -83,6 +83,9 @@ for (const screen of SCREENS) {
 
       const appended = `${ctx}, then append(40) to its end`;
       await visualiser.runToEnd('append', 40);
+      // The end keeps the place Skip was pressed at. Paused at the start, that is the new node's, however slowly the page runs.
+      await visualiser.transport.rewind();
+      await visualiser.transport.skipToEnd(appended);
       const end = (await stage.settled(appended)).nodes;
       expect(end.map((node) => node.value), `${appended}: the nodes drawn, left to right`).toEqual([...LONG_LIST, 40]);
       expect(tooNarrow(end), `${appended}: nodes narrower than ${MIN_NODE_WIDTH}px`).toEqual([]);
@@ -111,17 +114,22 @@ test.describe(`on ${PHONE.name}, after the stage has panned`, () => {
   test('at 5×, a node appended to a 40-node list is panned to smoothly, and in view before its step ends', async ({ page, visualiser }) => {
     const values = Array.from({ length: 40 }, (_, i) => i + 10);
     const ctx = `/visualiser/linked-lists of ${values.length} nodes on ${PHONE.name}, append(99) at 5×`;
+    await page.clock.install();
     await visualiser.open('linked-lists', values);
     await visualiser.transport.setSpeed(5);
     const watched = await watchFirstStep(page, 99, () => visualiser.run('append', 99), ctx);
-    expect(watched.frames, `${ctx}: frames seen while the first step played`).toBeGreaterThan(0);
-    expect(
-      watched.framesInside,
-      `${ctx}: frames of the first step with the new node, 99, painted (at least half faded in) and wholly inside the stage; the stage should finish panning to it before the step ends. Of ${watched.frames} frames, the last had the node and stage from left to right at ${JSON.stringify(watched.last)}`,
-    ).toBeGreaterThan(0);
+    const { pans, stepEndsAt } = watched;
     expect(
       placesDuringPan(watched).length,
       `${ctx}: frames of the first step with the stage part of the way there; it should glide, not jump. The drawing's left edge was ${watched.panFrom}px from the stage's before the run, then ${watched.panned.join(', ')}`,
+    ).toBeGreaterThan(0);
+    expect(
+      pans.filter((pan) => pan.endsAt >= stepEndsAt),
+      `${ctx}: the stage's pans that were not over before the first step was, ${stepEndsAt}ms after Run (received each one's start and end in ms after Run, and its two places). All its pans: ${JSON.stringify(pans)}`,
+    ).toEqual([]);
+    expect(
+      watched.framesInside,
+      `${ctx}: frames of the first step with the new node, 99, painted (at least half faded in) and wholly inside the stage. Of ${watched.panned.length} frames, the last had the node and stage from left to right at ${JSON.stringify(watched.last)}`,
     ).toBeGreaterThan(0);
   });
 });

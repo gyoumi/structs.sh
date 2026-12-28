@@ -8,20 +8,37 @@ import { bucketArrowStart, bucketCentre, chainedTableBounds, chainRow } from '..
 
 type Operation = { operation: ChainOperation; key: number };
 
+type LitBucket = { status: 'none' } | { status: 'lit'; bucket: number };
+
 /** Plays one operation's steps over a drawn table, its chains with the linked list page's motions. */
 export default class ChainingAnimationProducer extends LinkedListDeleteAnimationProducer {
+  private lit: LitBucket = { status: 'none' };
+
   public constructor(
     private readonly view: ChainedTableView,
-    private readonly running: Operation,
+    private running: Operation,
     maxChainLength: number
   ) {
     super();
     this.setTargetBounds(chainedTableBounds(maxChainLength));
   }
 
-  /** Adds one timestamped step per entry in `steps`, and one that turns the chain plain at the end. */
-  public playSteps(steps: readonly ChainedTableStep[]): void {
+  /**
+   * Adds one timestamped step per entry in `steps`, and one that turns the chain plain at the end.
+   * They are the steps of `running`, by default the producer's own operation.
+   */
+  public playSteps(steps: readonly ChainedTableStep[], running: Operation = this.running): void {
+    this.running = running;
     steps.forEach((step) => this.playStep(step));
+  }
+
+  /** Puts the bucket the last operation lit back at rest, as a step if `timestamped`. */
+  public rest(timestamped: boolean): void {
+    if (this.lit.status === 'lit') {
+      this.colourBucket(this.lit.bucket, canvasTheme.nodeFill, canvasTheme.ink, canvasTheme.ink);
+    }
+    this.lit = { status: 'none' };
+    this.finishSequence(timestamped);
   }
 
   private playStep(step: ChainedTableStep): void {
@@ -72,8 +89,13 @@ export default class ChainingAnimationProducer extends LinkedListDeleteAnimation
   }
 
   private highlightBucket(bucket: number, colour: string): void {
-    highlightItemRunners(this.view.buckets[bucket], colour, canvasTheme.onAccent).forEach(
-      (runner) => this.addSequenceAnimation(runner)
+    this.colourBucket(bucket, colour, canvasTheme.onAccent);
+    this.lit = { status: 'lit', bucket };
+  }
+
+  private colourBucket(bucket: number, ...colours: [fill: string, text: string, ink?: string]) {
+    highlightItemRunners(this.view.buckets[bucket], ...colours).forEach((runner) =>
+      this.addSequenceAnimation(runner)
     );
   }
 

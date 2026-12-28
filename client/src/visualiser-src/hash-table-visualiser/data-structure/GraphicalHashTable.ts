@@ -1,21 +1,35 @@
+import type AnimationProducer from '@/visualiser-src/common/AnimationProducer';
 import GraphicalDataStructure from '@/visualiser-src/common/GraphicalDataStructure';
 import { injectIds } from '@/visualiser-src/common/helpers';
 import { refusalToOpen } from '@/visualiser-src/common/pageProgram';
 import { Documentation } from '@/visualiser-src/common/typedefs';
+import SortsAnimationProducer from '@/visualiser-src/sorting-visualiser/animation-producer/SortsAnimationProducer';
 import ChainingAnimationProducer from '../animation-producer/ChainingAnimationProducer';
 import HashTableAnimationProducer from '../animation-producer/HashTableAnimationProducer';
-import { type ChainedTableStep, openChainedTable } from '../c/chainingProgram';
-import { type HashTableStep, openHashTable } from '../c/hashTableProgram';
+import { playRebuild } from '../animation-producer/playRebuild';
+import { openChainedTable } from '../c/chainingProgram';
+import { openHashTable } from '../c/hashTableProgram';
 import type { HashSlot, ProbingStrategy } from '../c/hashTableStep';
-import {
-  type ChainedTableState,
-  copyChains,
-  emptyChains,
-  isChainedTableState,
-} from '../util/chainedState';
+import { copyChains, isChainedTableState } from '../util/chainedState';
 import { generateCollidingKeys } from '../util/generateKeys';
-import { isHashSlotList, isProbingTableState, type ProbingTableState } from '../util/probingState';
+import { isHashSlotList, isProbingTableState } from '../util/probingState';
 import { HASH_TABLE_CAPACITY, isHashKey } from '../util/shareEncoding';
+import {
+  chainsAfter,
+  copySlots,
+  emptySlots,
+  emptyTable,
+  type HashStrategy,
+  homeOf,
+  longestChain,
+  openTable,
+  rebuildUnder,
+  type SavedState,
+  savedStateOf,
+  slotsAfter,
+  type TableState,
+  withKeyInserted,
+} from '../util/tableState';
 import { drawChainedTable } from './ChainedTableCanvas';
 import { drawHashTable } from './HashTableCanvas';
 
@@ -23,39 +37,20 @@ type KeyOperation = 'insert' | 'search' | 'delete';
 
 type HashTableProducer = HashTableAnimationProducer | ChainingAnimationProducer;
 
-const emptySlots = (): HashSlot[] =>
-  Array.from({ length: HASH_TABLE_CAPACITY }, () => ({ kind: 'empty' }));
-
-const copySlots = (slots: readonly HashSlot[]): HashSlot[] => slots.map((slot) => ({ ...slot }));
-
-/** The drawn table: a probed one's buckets, or a chained one's chains. */
-type TableState = { strategy: ProbingStrategy; slots: HashSlot[] } | ChainedTableState;
-
-type HashStrategy = TableState['strategy'];
-
-/** What is saved of a table: a linear one is its bare slots, and the others name their strategy. */
-type SavedState = HashSlot[] | ProbingTableState | ChainedTableState;
-
-const savedStateOf = (table: TableState): SavedState => {
-  switch (table.strategy) {
-    case 'linear':
-      return copySlots(table.slots);
-    case 'quadratic':
-    case 'double':
-      return { strategy: table.strategy, slots: copySlots(table.slots) };
-    case 'chaining':
-      return { strategy: 'chaining', chains: copyChains(table.chains) };
-    default:
-      return table satisfies never;
-  }
+/** The commands that change a table's strategy, and the strategy they leave it with. */
+const SWITCHES: Partial<Record<string, HashStrategy>> = {
+  switchToLinear: 'linear',
+  switchToQuadratic: 'quadratic',
+  switchToDouble: 'double',
+  switchToChaining: 'chaining',
 };
 
-const emptyTable = (strategy: HashStrategy): TableState =>
-  strategy === 'chaining' ? { strategy, chains: emptyChains() } : { strategy, slots: emptySlots() };
-
-/** Opens the C that `strategy`'s operations run. Throws if the browser can't. */
-const openTable = (strategy: HashStrategy): unknown =>
-  strategy === 'chaining' ? openChainedTable() : openHashTable(strategy);
+const STRATEGY_NAMES: Record<HashStrategy, string> = {
+  linear: 'linear probing',
+  quadratic: 'quadratic probing',
+  double: 'double hashing',
+  chaining: 'separate chaining',
+};
 
 const assertKey = (key: number): void => {
   if (!isHashKey(key)) {
@@ -64,33 +59,6 @@ const assertKey = (key: number): void => {
     );
   }
 };
-
-/** The buckets once `steps` have run on `slots`. */
-const slotsAfter = (steps: readonly HashTableStep[], slots: readonly HashSlot[]): HashSlot[] =>
-  copySlots(steps.at(-1)?.slots ?? slots);
-
-/** The chains once `steps` have run on `chains`. */
-const chainsAfter = (
-  steps: readonly ChainedTableStep[],
-  chains: readonly (readonly number[])[]
-): number[][] => copyChains(steps.at(-1)?.chains ?? chains);
-
-/** `table` once the C has inserted `key`. */
-const withKeyInserted = (table: TableState, key: number): TableState => {
-  if (table.strategy === 'chaining') {
-    const { strategy, chains } = table;
-    return { strategy, chains: chainsAfter(openChainedTable().run('insert', chains, key), chains) };
-  }
-  const { strategy, slots } = table;
-  return { strategy, slots: slotsAfter(openHashTable(strategy).run('insert', slots, key), slots) };
-};
-
-const longestChain = (chains: readonly (readonly number[])[]): number =>
-  Math.max(...chains.map((chain) => chain.length));
-
-/** The bucket the key hashes to, which the pointer starts under. */
-const homeOf = ([first]: readonly HashTableStep[]): number =>
-  first?.kind === 'computeHash' ? first.index : 0;
 
 /** A hash table of 11 buckets, running its strategy's C for every operation. */
 export default class GraphicalHashTable extends GraphicalDataStructure {
@@ -106,6 +74,30 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
     delete: {
       args: ['value'],
       description: 'Delete a key, leaving a DEL tombstone',
+    },
+    switchToLinear: {
+      args: [],
+      description: 'Switch to linear probing',
+      menu: 'hidden',
+      noTimeline: true,
+    },
+    switchToQuadratic: {
+      args: [],
+      description: 'Switch to quadratic probing',
+      menu: 'hidden',
+      noTimeline: true,
+    },
+    switchToDouble: {
+      args: [],
+      description: 'Switch to double hashing',
+      menu: 'hidden',
+      noTimeline: true,
+    },
+    switchToChaining: {
+      args: [],
+      description: 'Switch to separate chaining',
+      menu: 'hidden',
+      noTimeline: true,
     },
   });
 
@@ -195,9 +187,18 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
     this.loadKeys(generateCollidingKeys(), this.table.strategy);
   }
 
-  /** Every operation runs the page's C, so none can run in a browser that can't open it. */
-  public validateOperation(): string {
-    return refusalToOpen(() => openTable(this.table.strategy));
+  /**
+   * Every operation runs the page's C, so none can run in a browser that can't open it. A switch is
+   * also refused when a key doesn't fit under the new strategy.
+   */
+  public validateOperation(command: string): string {
+    const next = SWITCHES[command];
+    const cannotOpen = refusalToOpen(() => openTable(next ?? this.table.strategy));
+    if (cannotOpen !== '' || next === undefined) return cannotOpen;
+    const rebuild = rebuildUnder(next, this.data);
+    if (rebuild.status !== 'refused') return '';
+    const now = STRATEGY_NAMES[this.table.strategy];
+    return `${rebuild.key} doesn't fit under ${STRATEGY_NAMES[next]}, so the table stays on ${now}.`;
   }
 
   public insert(value: number): HashTableProducer {
@@ -210,6 +211,38 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
 
   public delete(value: number): HashTableProducer {
     return this.run('delete', value);
+  }
+
+  public switchToLinear(): AnimationProducer {
+    return this.switchTo('linear');
+  }
+
+  public switchToQuadratic(): AnimationProducer {
+    return this.switchTo('quadratic');
+  }
+
+  public switchToDouble(): AnimationProducer {
+    return this.switchTo('double');
+  }
+
+  public switchToChaining(): AnimationProducer {
+    return this.switchTo('chaining');
+  }
+
+  /**
+   * Inserts the keys again in bucket order under `strategy`, as one run. An empty table is only drawn
+   * again. Keys that don't all fit change nothing, though `validateOperation` refuses them first.
+   */
+  private switchTo(strategy: HashStrategy): AnimationProducer {
+    const rebuild = rebuildUnder(strategy, this.data);
+    if (rebuild.status === 'refused') return new SortsAnimationProducer();
+    if (rebuild.inserts.length === 0) {
+      this.show(rebuild.table);
+      return new SortsAnimationProducer();
+    }
+    const producer = playRebuild(this.table, rebuild);
+    this.table = rebuild.table;
+    return producer;
   }
 
   /** Runs `operation` in the C, and plays it on the table, which only changes if that works. */

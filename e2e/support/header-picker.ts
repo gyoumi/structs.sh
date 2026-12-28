@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { type HeaderCrowding, readHeaderCrowding } from './header-crowding';
 
 /** How the page header fits the viewport, from `HeaderVariantPicker.layout`. */
 export interface HeaderPickerLayout {
@@ -80,6 +81,34 @@ export class HeaderVariantPicker {
     const radio = this.radio(name);
     await expect(radio, `${context}: the "${this.pickerName}" picker should offer a radio named "${name}"`).toBeVisible();
     await radio.click();
+  }
+
+  /** Presses `key` on whatever has focus, and waits for the option named `name` to be checked and focused. */
+  async moveByKey(key: string, name: string, context: string): Promise<void> {
+    await this.page.keyboard.press(key);
+    const radio = this.radio(name);
+    await expect(radio, `${context}, ${key}: "${name}" should be the radio checked in "${this.pickerName}"`).toBeChecked();
+    await expect(radio, `${context}, ${key}: "${name}" should have focus`).toBeFocused();
+  }
+
+  /** Whether the header's controls overlap or are cut off, once they stop moving: the structure nav measures its links after fonts load. */
+  async crowding(context: string): Promise<HeaderCrowding> {
+    await this.expectPicker(context);
+    let previous = '';
+    let reading: HeaderCrowding | undefined;
+    await expect
+      .poll(
+        async () => {
+          reading = await readHeaderCrowding(this.header);
+          const now = JSON.stringify(reading);
+          const still = now === previous;
+          previous = now;
+          return still;
+        },
+        { intervals: [250], message: `${context}: the page header's controls should stop moving` },
+      )
+      .toBe(true);
+    return reading!;
   }
 
   /**

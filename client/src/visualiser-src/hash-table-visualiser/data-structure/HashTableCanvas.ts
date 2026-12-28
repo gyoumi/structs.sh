@@ -119,10 +119,9 @@ const drawWrap = (canvas: Svg): G => {
   return wrap;
 };
 
-/** Clears the canvas and draws `slots` as a still table, with the hidden pointer under `pointerAt`. */
-export const drawHashTable = (slots: readonly HashSlot[], pointerAt = 0): HashTableView => {
+/** Draws `slots` as a still table over what the canvas holds, with the hidden pointer under `pointerAt`. */
+export const addHashTable = (slots: readonly HashSlot[], pointerAt = 0): HashTableView => {
   const canvas = SVG(getCanvasTarget().canvas) as Svg;
-  canvas.clear();
   const buckets = slots.map((slot, index) => drawBucket(canvas, slot, index));
   const wrap = drawWrap(canvas);
   const pointer = GraphicalSortsElement.pointer(pointerAt, canvasTheme.compare).attr(
@@ -130,4 +129,10 @@ export const drawHashTable = (slots: readonly HashSlot[], pointerAt = 0): HashTa
     ''
   );
   return { buckets, wrap, pointer };
+};
+
+/** Clears the canvas and draws `slots` as a still table, with the hidden pointer under `pointerAt`. */
+export const drawHashTable = (slots: readonly HashSlot[], pointerAt = 0): HashTableView => {
+  (SVG(getCanvasTarget().canvas) as Svg).clear();
+  return addHashTable(slots, pointerAt);
 };

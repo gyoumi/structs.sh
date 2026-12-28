@@ -147,7 +147,9 @@ export class HashTablePage {
         const box = boxOf(el);
         return box ? { x: round(box.x + box.width / 2), y: round(box.y + box.height / 2) } : null;
       };
+      // A switch fades the old table out and leaves it on the canvas.
       const slots = Array.from(svg.querySelectorAll('[data-hash-slot]'))
+        .filter((group) => opacity(group) > 0)
         .map((group) => {
           const rect = group.querySelector('[data-hash-box]');
           const style = rect ? getComputedStyle(rect) : null;
