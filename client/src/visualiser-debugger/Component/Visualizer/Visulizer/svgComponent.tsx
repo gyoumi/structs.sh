@@ -50,6 +50,13 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
     observer.observe(container);
     return () => observer.disconnect();
   }, []);
+  // An observer callback can be lost when the page is paused and captured, as
+  // Bombadil does. Without another resize the drawing would keep the old size.
+  const remeasurePane = () => {
+    if (!svgRef.current) return;
+    const { width, height } = svgRef.current.getBoundingClientRect();
+    setPane((last) => (last.width === width && last.height === height ? last : { width, height }));
+  };
 
   const width = (Math.max(pane.width, 500) * 2) / (scalePercentage / 100);
   const height = (Math.max(pane.height, 500) * 2) / (scalePercentage / 100);
@@ -132,6 +139,7 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
           width="100%"
           animate={{ viewBox, cursor: isLocked ? 'not-allowed' : 'grab' }}
           transition={{ viewBox: { duration: isLocked ? 1.25 : 0 }, cursor: { duration: 0 } }}
+          onAnimationComplete={remeasurePane}
           drag
           dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
           dragMomentum={false}

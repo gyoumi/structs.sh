@@ -303,6 +303,7 @@ and remove any temporary action-generator workaround recorded below.
   - **Also at page load:** in one 60s phone-sized `debugger-view` run while checking #288, the pane went from 638 to 618 high while the page loaded, and the view kept the first size (`viewMatches`: expected the view `-500 -618 1000 1236`, seen `-500 -638 1000 1276`). The next 27 page loads passed. The same 638 to 618 change recurred while checking B44 and B47, before any wheel input.
   - **Root cause:** the `useEffect` in `svgComponent.tsx` that reads the svg's size has no dependencies and no resize listener.
   - **Fix:** A resize observer tracks the drawing pane, including changes during page load. Resizing keeps the view's centre and zoom. Bombadil changes the viewport while locked and unlocked and checks the view against the measured pane.
+  - **Lost observer callback:** on a phone the compiler's progress row makes the pane go 638, 618, 638 while loading. In a page that a debugger pauses and captures, as Bombadil does, the last change sometimes never reached the observer and the view stayed at 618. It was not seen in Chromium without that. The pane is therefore measured again when the view's animation ends.
 
 - **B50. The locked view cuts off long lists.** (Minor.)
   - **Found by:** `2c.5` probes on `/debugger`.
