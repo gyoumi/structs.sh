@@ -363,6 +363,11 @@ export class DebuggerPage {
     return this.drawing.settledPointerLabels(stableMs, timeoutMs);
   }
 
+  /** Pairs of nodes drawn on each other once the drawing has stopped moving, as "3 and 8" (see Drawing). */
+  async settledTouchingNodes(stableMs = 500, timeoutMs = 10_000): Promise<string[]> {
+    return this.drawing.settledTouchingNodes(stableMs, timeoutMs);
+  }
+
   /**
    * Errors the page logged with console.error, and exceptions it didn't
    * catch, since it was opened, each with the step it came after, as

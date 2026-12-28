@@ -71,6 +71,20 @@ export class Drawing {
   }
 
   /**
+   * Pairs of nodes whose circles touch once the drawing has stopped moving, as
+   * "3 and 8". Circles still fading in or out are left out.
+   */
+  async settledTouchingNodes(stableMs = 500, timeoutMs = 10_000): Promise<string[]> {
+    const nodes = await this.settled(() => this.circles(), stableMs, timeoutMs, 'moving', '');
+    return nodes.flatMap((a, i) =>
+      nodes
+        .slice(i + 1)
+        .filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < (a.width + b.width) / 2)
+        .map((b) => [a.text, b.text].sort().join(' and ')),
+    );
+  }
+
+  /**
    * Reads `read` every `stableMs` until two reads in a row match, and returns
    * that read. Both start unread, so settling takes two real reads.
    */
@@ -134,6 +148,23 @@ export class Drawing {
           y: Math.round(box.y + box.height / 2),
         };
       }),
+    );
+  }
+
+  /** Each fully visible node: its value, and its circle's centre and width on screen, rounded to 1px. */
+  private async circles(): Promise<{ text: string; x: number; y: number; width: number }[]> {
+    return this.visualiser.locator('svg g:has(> circle)').evaluateAll((nodes) =>
+      nodes
+        .filter((node) => Number(getComputedStyle(node).opacity) === 1)
+        .map((node) => {
+          const box = node.querySelector('circle')!.getBoundingClientRect();
+          return {
+            text: node.querySelector('text')?.textContent ?? '',
+            x: Math.round(box.x + box.width / 2),
+            y: Math.round(box.y + box.height / 2),
+            width: Math.round(box.width),
+          };
+        }),
     );
   }
 }
