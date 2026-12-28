@@ -18,6 +18,7 @@ import {
 } from '@/test/hashTableVisualiser';
 import { createRng } from '@/test/sortingParity';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
+import { CODE_CANVAS, VISUALISER_CANVAS } from '@/visualiser-src/common/constants';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import GraphicalHashTable from './GraphicalHashTable';
 
@@ -169,6 +170,57 @@ describe('a key that isn’t a whole number from 0 to 99', () => {
         pictureOf(hashTableAnswer(MIXED, op).slots)
       );
     });
+  });
+});
+
+describe('a call that throws while it draws', () => {
+  const LOADED = table({ 2: K(35), 6: T });
+  const insert = {
+    call: 'insert(45)',
+    draw: (hashTable: GraphicalHashTable) => hashTable.insert(45),
+    leaves: hashTableAnswer(MIXED, { kind: 'insert', key: 45 }).slots,
+  };
+  const remove = {
+    call: 'delete(14)',
+    draw: (hashTable: GraphicalHashTable) => hashTable.delete(14),
+    leaves: hashTableAnswer(MIXED, { kind: 'delete', key: 14 }).slots,
+  };
+  const loadSlots = {
+    call: `loadSlots(${pictureOf(LOADED)})`,
+    draw: (hashTable: GraphicalHashTable) => hashTable.loadSlots(LOADED),
+    leaves: LOADED,
+  };
+
+  const kept = (hashTable: GraphicalHashTable) => ({
+    slots: pictureOf(hashTable.slots),
+    data: hashTable.data,
+    snapshot: pictureOf(hashTable.snapshotState()),
+  });
+
+  // The table is drawn in one canvas, and the code of the animation in the other.
+  it.each([
+    { missing: VISUALISER_CANVAS, ...insert },
+    { missing: VISUALISER_CANVAS, ...remove },
+    { missing: VISUALISER_CANVAS, ...loadSlots },
+    { missing: CODE_CANVAS, ...insert },
+    { missing: CODE_CANVAS, ...remove },
+  ])('changes nothing: $call without $missing', ({ missing, call, draw, leaves }) => {
+    const hashTable = new GraphicalHashTable();
+    hashTable.loadSlots(MIXED);
+    const before = kept(hashTable);
+    const what = `${call} on ${pictureOf(MIXED)}`;
+    document.querySelector(missing)?.remove();
+    expect(() => draw(hashTable), `${what} without ${missing}: it throws`).toThrow();
+    expect(
+      kept(hashTable),
+      `${what}, which threw without ${missing}: the table, as it was before the call`
+    ).toEqual(before);
+    resetCanvases();
+    draw(hashTable);
+    expect(
+      pictureOf(hashTable.slots),
+      `${what}, tried again with ${missing} back: the table it leaves`
+    ).toBe(pictureOf(leaves));
   });
 });
 

@@ -46,6 +46,7 @@ const freshPage = async () => {
 
 type Page = Awaited<ReturnType<typeof freshPage>>;
 type Session = ReturnType<Page['open']>;
+type HashTable = InstanceType<Page['GraphicalHashTable']>;
 
 const holding = (slots: readonly HashSlot[]): InitialContent => ({ kind: 'state', state: slots });
 
@@ -156,15 +157,24 @@ describe('a browser that can’t open the C', () => {
     });
   });
 
-  it('still refuses a key that isn’t from 0 to 99 with a RangeError, and keeps the table', async () => {
+  it.each([
+    { call: 'load([5, -1])', refused: (hashTable: HashTable) => hashTable.load([5, -1]) },
+    { call: 'insert(100)', refused: (hashTable: HashTable) => hashTable.insert(100) },
+    { call: 'search(-1)', refused: (hashTable: HashTable) => hashTable.search(-1) },
+    { call: 'delete(1.5)', refused: (hashTable: HashTable) => hashTable.delete(1.5) },
+  ])('still refuses the key in $call with a RangeError, and keeps the table', async (bad) => {
     const page = await freshPage();
     page.watchCompiling({ refuse: true });
     const hashTable = new page.GraphicalHashTable();
     hashTable.loadSlots(START);
-    expect(() => hashTable.load([5, -1]), `${CANT}: load([5, -1])`).toThrow(
+    const what = `${CANT}: ${bad.call} on ${pictureOf(START)}`;
+    expect(
+      () => bad.refused(hashTable),
+      `${what}: a RangeError about the key, not the compile error "${REFUSED}"`
+    ).toThrow(
       expect.objectContaining({ name: 'RangeError', message: expect.not.stringContaining(REFUSED) })
     );
-    expect(hashTable.slots, `${CANT}: the table after load([5, -1])`).toEqual(START);
+    expect(hashTable.slots, `${what}: the table, as it was`).toEqual(START);
   });
 
   it('still draws, clears and rethemes a table that is drawn as it stands', async () => {

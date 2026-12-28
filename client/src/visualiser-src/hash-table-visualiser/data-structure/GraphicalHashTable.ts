@@ -104,8 +104,8 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
     if (slots.length !== HASH_TABLE_CAPACITY) {
       throw new Error(`A hash table has ${HASH_TABLE_CAPACITY} slots, got ${slots.length}.`);
     }
+    drawHashTable(slots);
     this._slots = copySlots(slots);
-    drawHashTable(this._slots);
   }
 
   public snapshotState(): HashSlot[] {
@@ -141,16 +141,16 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
     return this.run('delete', value);
   }
 
-  /** Runs `operation` in the C, and plays it on the table. */
+  /** Runs `operation` in the C, and plays it on the table, which only changes if that works. */
   private run(operation: HashOperation, key: number): HashTableAnimationProducer {
     assertKey(key);
     const table = openHashTable();
     const before = this.slots;
     const steps = table.run(operation, before, key);
-    this._slots = copySlots(slotsAfter(steps, before));
     const producer = new HashTableAnimationProducer(drawHashTable(before, homeOf(steps)), before);
     producer.renderCode(table.code(operation));
     producer.playSteps(steps);
+    this._slots = copySlots(slotsAfter(steps, before));
     return producer;
   }
 }
