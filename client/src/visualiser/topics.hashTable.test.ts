@@ -52,6 +52,10 @@ describe('the hash-tables topic', () => {
       insert: 'Insert',
       search: 'Search',
       delete: 'Delete',
+      switchToLinear: 'Switch to linear probing',
+      switchToQuadratic: 'Switch to quadratic probing',
+      switchToDouble: 'Switch to double hashing',
+      switchToChaining: 'Switch to separate chaining',
     });
     expect(
       topic!.description.trim().length,

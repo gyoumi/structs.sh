@@ -4,6 +4,7 @@ import { HASH_TABLE_CODE, hashTableCode } from '@/test/hashTableCode';
 import { hashTableAnswer, tableFrom } from '@/test/hashTableModel';
 import { callText, del, find, type HashOp, ins, K, pictureOf, T, table } from '@/test/hashTables';
 import { setUpHashTableEnvironment, show } from '@/test/hashTableVisualiser';
+import { shownError, snapshotWithoutError } from '@/test/operationError';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import type { InitialContent } from '@/visualiser/sessionSnapshot';
 import type { HashSlot } from '../c/hashTableStep';
@@ -50,11 +51,11 @@ type HashTable = InstanceType<Page['GraphicalHashTable']>;
 
 const holding = (slots: readonly HashSlot[]): InitialContent => ({ kind: 'state', state: slots });
 
-/** Everything the page shows and keeps: the table, the drawing, and the last run with where it is. */
+/** Everything the page shows and keeps, but for the error: the table, the drawing, and the last run with where it is. */
 const everything = (page: Page, session: Session) => ({
   state: session.state,
   data: session.data,
-  snapshot: session.getSnapshot(),
+  snapshot: snapshotWithoutError(session.getSnapshot()),
   drawing: page.canvasMarkup(),
 });
 
@@ -72,6 +73,9 @@ const expectRefused = (page: Page, session: Session, op: HashOp, when: string) =
   expect(everything(page, session), `${what}: the table, its drawing and the last run`).toEqual(
     before
   );
+  expect(session.getSnapshot().operationError, `${what}: the error the page shows`).toEqual(
+    shownError(op.kind, FAILED)
+  );
   expect(console.error, `${what}: the reason, logged for whoever looks`).toHaveBeenLastCalledWith(
     expect.objectContaining({ message: REFUSED })
   );
@@ -82,6 +86,9 @@ const expectRuns = (page: Page, session: Session, op: HashOp, when: string) => {
   const before = session.state as HashSlot[];
   const what = `${when}: ${callText(op, before)}`;
   expect(run(session, op), `${what}: no message, as it runs`).toBe('');
+  expect(session.getSnapshot().operationError, `${what}: no error left showing`).toEqual({
+    status: 'none',
+  });
   session.finish();
   expectTable(page, session, hashTableAnswer(before, op).slots, `${what}, finished`);
   expect(session.getSnapshot().code.join('\n'), `${what}: the code shown`).toBe(
