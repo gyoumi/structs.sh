@@ -352,16 +352,21 @@ both before fuzzing deeper debugger workflows.
       input, and waiting inside the page until the buffer is over) or `Compile` (`enterThenCompile`), and Ctrl+C after
       `Step forward` (`stepThenInterrupt`) or `Compile`
       (`compileThenInterrupt`) (`bombadil/debugger/consoleActions.ts`,
-      `consoleKeys.ts`). It never presses Home, ArrowLeft, ArrowUp or Delete
-      in the console (B12), and never clicks Compile with a line half-typed
-      at the prompt after the end: Compile resets the input only when it
-      ends a running session.
+      `consoleKeys.ts`). A half-typed line is now and then edited with
+      ArrowLeft, ArrowRight, Delete, Backspace or a digit at the caret, and
+      entered from there (B12). It never presses Home, End, ArrowUp or
+      ArrowDown, which move the caret differently on macOS and Linux
+      (`e2e/tests/input.spec.ts` compares those with the real caret), never
+      moves the caret into the prompt, and never clicks Compile with a line
+      half-typed at the prompt after the end: Compile resets the input only
+      when it ends a running session.
     - Pure models: `stdinRun.ts` (how `sum_input.c` and
       `list_length_recursive.c` run on the input so far: they wait for more,
       or end with an exit code, with the output up to there in the pieces it
-      arrives in, prompts included), `consoleWatch.ts` (the draft,
-      the input that reached the program, the echoed lines, and the session
-      closed by its end or Ctrl+C) and `consoleChecks.ts` (the console lines
+      arrives in, prompts included), `draftLine.ts` (the half-typed line and
+      its caret, shared with 2c.2), `consoleWatch.ts` (the draft, the input
+      that reached the program, the echoed lines, and the session closed by
+      its end or Ctrl+C) and `consoleChecks.ts` (the console lines
       must be what the echoed lines and the program's own output, each in
       order, show: a typed line goes on after a prompt, a waiting program has
       shown its prompt, and text already shown stays first). The
@@ -376,7 +381,9 @@ both before fuzzing deeper debugger workflows.
     - Properties: the console shows the typed lines and the program's output
       for that input, in order, with its end line exactly when it ended
       (`consoleShowsRun`); the console's input holds the prompt, the draft or
-      both, and its mirror shows exactly that (`consoleInputKept`, B12);
+      both, and its mirror shows exactly that (`consoleInputKept`, B12); the
+      cursor is drawn at the input's caret, which is where the keys typed put
+      it, at most one state late (`consoleCaretDrawn`, B12);
       the input may lag one state, as the page resets it just after a session
       starts or ends.
       Every stepping, timeline, compile and editor property still applies:
@@ -457,7 +464,11 @@ both before fuzzing deeper debugger workflows.
       the working folder, files and folders in it or below (also through a
       folder path, and the open file), folders for `rm`, files for `cd`,
       missing names, `cd ..` and `cd root`, `ls`, `pwd`, `clear`, unknown
-      words (`foo`, `cat hello.c`, `CD work`) and blank lines. A command is
+      words (`foo`, `cat hello.c`, `CD work`) and blank lines. They also come
+      oddly spaced or after a space (B23, B28), without an argument, as words
+      that only start with a command (`lsfoo`), and with empty path parts
+      (`cd work/`, B26); `ls` also takes a folder, a file, a missing item or
+      options, and `mkdir` a name with `/` (B24). A command is
       typed whole, in two texts, or with a stray letter erased by Backspace,
       and Enter waits until it is whole. In between it clicks folder and file
       rows, creates and deletes in the pane (so items made in one place show
@@ -465,18 +476,18 @@ both before fuzzing deeper debugger workflows.
       it and stops the session with Ctrl+C, reloads, opens another file over a
       half-typed line and toggles the theme. While compiling it only waits; in
       a session only Ctrl+C, a reload or a wait, and after Ctrl+C it waits for
-      the prompt, as a reload would hide a lost one. It never presses Home,
-      ArrowLeft, ArrowUp or Delete in the console (B12).
+      the prompt, as a reload would hide a lost one. Now and then it moves
+      the caret with ArrowLeft and ArrowRight or erases a character with
+      Delete, and presses Enter from the middle of the line (B12).
     - Pure models: `shellRun.ts` (what a line should do to the tree and the
-      working folder, and what it prints; where a client bug makes the page
-      wrong it says what is right), `shellWatch.ts` (`prompt`, `compiling`,
-      `running`, `stopping`: the working folder, the draft and the console's lines, a
-      last line without a newline continued by the next text) and
-      `treeLag.ts` (the pane one command behind until it redraws, B25);
+      working folder, and what it prints) and `shellWatch.ts` (`prompt`,
+      `compiling`, `running`, `stopping`: the working folder, the draft and
+      the console's lines, a last line without a newline continued by the
+      next text);
       `shellChecks.ts` compares the console's input, mirror and lines, and a
       session's gcc line. `filesWatch.ts` gains `shellRan` (the tree
       replaced; `rm` of the open file leaves it selected, as Delete does,
-      B14). `shellExtractor.ts` keeps the shell watch and the lag, and
+      B14). `shellExtractor.ts` keeps the shell watch, and
       `filesExtractor.ts` calls it after the pane's events, so commands and
       the pane change one model of the tree.
     - Properties (`bombadil/debugger/shellProperties.ts`): at the prompt and
@@ -484,15 +495,15 @@ both before fuzzing deeper debugger workflows.
       draft, and its lines the model's, after a session its gcc line and
       `The program was stopped.` (`consoleShown`); a session at once shows its
       one prompt-led gcc line, naming the file compiled after the prompt of
-      the working folder (`sessionLineShown`); after Ctrl+C the prompt is
+      the working folder (`sessionLineShown`); the cursor is drawn at the
+      input's caret, at the prompt where the keys typed put it
+      (`consoleCaretShown`, B12); after Ctrl+C the prompt is
       back within 2s (`promptReturns`).
-      Every file manager property applies; `treeShown` accepts the pane one
-      command behind until it redraws, so it also covers the pane catching
-      up.
+      Every file manager property applies; `treeShown` requires the pane to
+      show what a command did at once (B25).
     - `touch` and `mkdir` exercise object property names and reject `__proto__`.
-      Gates in the generator only (`shellCommands.ts`): B23,
-      B24, B26 and B28; it never clicks a row the pane still shows after `rm`
-      (B25). B27 and the missing newlines of B24 are expected by the model.
+      The generator (`shellCommands.ts`) never makes an item with a
+      digits-only name, because of key ordering. The model expects B27.
     - Run it as a seventh entry in the `bombadil-debugger` matrix.
   - **2c.3. `Configure` annotations. (Done in #202.)**
     - The client has only two roles, Linked List Node and Not Visualized:
