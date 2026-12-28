@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { useDebuggerStore } from '@/Services/debugger/debuggerStore';
 import { useFrontendStateStore } from '@/visualiser-debugger/Store/frontendStateStore';
 import { useGlobalStore } from '@/visualiser-debugger/Store/globalStateStore';
@@ -21,15 +21,19 @@ function useCursor(
   const [isBlinkPaused, setIsBlinkPaused] = useState(true);
 
   // The browser moves the input's caret, so read it instead of working it out
-  // from the keys: when the text changes here, and when only the caret moves
-  // in handleSelect.
+  // from the keys: as soon as the text changes, and whenever the caret moves.
   useLayoutEffect(() => {
     if (inputRef.current) setCursorPosition(caretOf(inputRef.current));
   }, [content, inputRef]);
 
-  function handleSelect(event: React.SyntheticEvent<HTMLInputElement>) {
-    setCursorPosition(caretOf(event.currentTarget));
-  }
+  // Not React's onSelect, which hears of a held key only once it is released.
+  useEffect(() => {
+    const followCaret = () => {
+      if (inputRef.current) setCursorPosition(caretOf(inputRef.current));
+    };
+    document.addEventListener('selectionchange', followCaret);
+    return () => document.removeEventListener('selectionchange', followCaret);
+  }, [inputRef]);
 
   let timeoutRef: NodeJS.Timeout;
 
@@ -84,7 +88,6 @@ function useCursor(
     handleOnFocus,
     handleOnBlur,
     handleKeyDown,
-    handleSelect,
     cursorPosition,
     paused: isBlinkPaused,
   };

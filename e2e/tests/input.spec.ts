@@ -38,20 +38,24 @@ const followCursor = ({ debuggerPage, page }: { debuggerPage: DebuggerPage; page
     const isRight = ({ held, drawn }: TypingLine) => drawn === held && (expected === null || held === expected);
     const line = await typingLine(debuggerPage, isRight);
     const wanted = expected === null ? 'wherever the input has its caret' : `"${expected}"`;
-    const text = `${what}: expected ${wanted}; the input holds "${line.held}", the console draws "${line.drawn}"`;
+    const selection = line.selection && ` (${line.selection})`;
+    const text = `${what}: expected ${wanted}; the input holds "${line.held}"${selection}, the console draws "${line.drawn}"`;
     steps.push({ wrong: !isRight(line), text });
   };
   return {
     after,
     type: (text: string, expected: string) => after(`typed ${text}`, () => page.keyboard.type(text), expected),
     press: (key: string, expected: string | null) => after(`pressed ${key}`, () => page.keyboard.press(key), expected),
+    /** Holds the key down, or repeats it if it is held already. Release it afterwards. */
+    hold: (key: string, expected: string) => after(`held ${key} down, not released`, () => page.keyboard.down(key), expected),
+    release: (key: string, expected: string) => after(`released ${key}`, () => page.keyboard.up(key), expected),
     expectFollowed: () => {
       const wrong = steps.filter((step) => step.wrong);
       expect
         .soft(
           wrong.map((step) => step.text),
           `${context}: after every step the input should hold the expected line, and the console should draw the same text ` +
-            `with its cursor (▮) at the input's caret (selectionStart); ${wrong.length} of ${steps.length} steps are wrong (✗):\n` +
+            `with its cursor (▮) at the input's caret (the moving end of a selection); ${wrong.length} of ${steps.length} steps are wrong (✗):\n` +
             steps.map((step) => `  ${step.wrong ? '✗' : '✓'} ${step.text}\n`).join(''),
         )
         .toEqual([]);
@@ -262,11 +266,19 @@ test.describe('input', () => {
 
     const cursor = followCursor({ debuggerPage, page }, 'sum_input.c waiting on line 6');
     await cursor.type('1234', '1234▮');
-    await cursor.press('ArrowLeft', '123▮4');
+    await cursor.hold('ArrowLeft', '123▮4');
+    await cursor.hold('ArrowLeft', '12▮34');
+    await cursor.release('ArrowLeft', '12▮34');
+    await cursor.press('ArrowRight', '123▮4');
     await cursor.press('Enter', '▮');
     await cursor.type('5', '5▮');
     await cursor.type('6', '56▮');
     await cursor.type('7', '567▮');
+    // The same text selected backward, then forward: only the moving end changes.
+    await cursor.press('Shift+ArrowLeft', '56▮7');
+    await cursor.press('Shift+ArrowLeft', '5▮67');
+    await cursor.press('Shift+ArrowLeft', '▮567');
+    await cursor.press('ControlOrMeta+a', '567▮');
     for (const key of ['Home', 'ArrowRight', 'End', 'ArrowLeft', 'ArrowUp', 'ArrowDown']) {
       await cursor.press(key, UP_TO_BROWSER);
     }
@@ -327,7 +339,11 @@ test.describe('input', () => {
     await cursor.press('Enter', `${prompt}▮`);
     await cursor.press('ArrowLeft', 'structs.sh/root %▮ ');
     await cursor.press('Enter', `${prompt}▮`);
-    await cursor.press('Backspace', UP_TO_BROWSER); // would change the prompt, so the page refuses it
+    // The page refuses an edit that would change the prompt, and the browser then moves the caret to the end.
+    await cursor.press('ArrowLeft', 'structs.sh/root %▮ ');
+    await cursor.after('inserted x with no key event, refused', () => page.keyboard.insertText('x'), `${prompt}▮`);
+    await cursor.press('ArrowLeft', 'structs.sh/root %▮ ');
+    await cursor.press('Backspace', `${prompt}▮`);
     cursor.expectFollowed();
 
     const shown = await debuggerPage.consoleLines();
