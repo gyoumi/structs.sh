@@ -33,6 +33,8 @@ interface StageProps {
   target?: CanvasTarget;
   /** The smallest scale fitting draws at: a bigger drawing is panned to follow the step's focus. */
   minScale?: number;
+  /** Whether a panned drawing shows what the last step worked on after a skip to the end, or stays where it is. */
+  followsSkip?: boolean;
 }
 
 /** Where a run is heading: the drawing's upcoming bounds and the part the step works on. */
@@ -54,6 +56,7 @@ const Stage = ({
   children,
   target = DEFAULT_CANVAS_TARGET,
   minScale,
+  followsSkip = false,
 }: StageProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -151,10 +154,10 @@ const Stage = ({
       complete || relaid ? 'always' : 'if-overflowing',
       jumped ? 'instant' : 'smooth',
       complete
-        ? { status: 'finished', focus: jumped ? focus : null }
+        ? { status: 'finished', focus: jumped && followsSkip ? focus : null }
         : { status: 'running', bounds: targetBounds, focus }
     );
-  }, [step, complete, targetBounds, focus, runId, camera.status, dispatchFit]);
+  }, [step, complete, targetBounds, focus, runId, camera.status, followsSkip, dispatchFit]);
 
   useEffect(() => {
     const container = containerRef.current;

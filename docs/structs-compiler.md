@@ -2963,7 +2963,7 @@ the run ends it is centred again, a few pixels off if the pointer is still there
 
 **Skip to the end.** Going to the end of a run from more than one step away shows what the last step worked on, if any of it is left in the
 drawing. So the node an append adds to a long list is in view, as it is when the run plays to its end. Pressing Fit later still keeps the
-middle of the view where it is.
+middle of the view where it is. CRUMBS doesn't do this: a skip there keeps the node `curr` was on in view, as decided in #90.
 
 **The description** in the structure picker covers all four strategies.
 
