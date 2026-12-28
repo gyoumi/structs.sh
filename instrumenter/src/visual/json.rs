@@ -21,10 +21,11 @@ pub(super) fn write(section: &VisualSection) -> String {
     });
     let array = section.array.as_ref().map(|array| {
         format!(
-            "{{\"struct\":{},\"data\":{},\"size\":{}}}",
+            "{{\"struct\":{},\"data\":{},\"size\":{},\"state\":{}}}",
             json_string(&array.type_name),
             json_string(&array.data),
-            json_string(&array.size)
+            json_string(&array.size),
+            or_null(array.state.as_deref().map(json_string))
         )
     });
     let root = section.root.as_deref().map(json_string);

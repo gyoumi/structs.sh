@@ -1,5 +1,7 @@
 use super::tokens::{Token, tokenize};
 
+mod parts;
+
 pub(super) enum Annotation {
     Tree(Tree),
     List(List),
@@ -32,6 +34,8 @@ pub(super) struct Array {
     pub type_name: String,
     pub data: String,
     pub size: String,
+    /// The pointer to a second array, with as many elements as `data` has.
+    pub state: Option<String>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -97,8 +101,6 @@ pub(super) fn parse(text: &str) -> Result<Annotation, String> {
     }
 }
 
-const NODE_STRUCT: &str = "the node's struct, such as `struct node`";
-
 struct Parser {
     tokens: std::iter::Peekable<std::vec::IntoIter<Token>>,
 }
@@ -149,73 +151,6 @@ impl Parser {
 
     fn comma_follows(&mut self) -> bool {
         self.tokens.next_if_eq(&Token::Punct(',')).is_some()
-    }
-
-    fn tree(&mut self) -> Result<Tree, String> {
-        let type_name = self.struct_name(NODE_STRUCT)?;
-        let [value, left, right] =
-            self.parts("tree", ["value", "left", "right"], "value, left or right")?;
-        Ok(Tree {
-            type_name,
-            value,
-            left,
-            right,
-        })
-    }
-
-    fn list(&mut self) -> Result<List, String> {
-        let type_name = self.struct_name(NODE_STRUCT)?;
-        let [value, next] = self.parts("list", ["value", "next"], "value or next")?;
-        Ok(List {
-            type_name,
-            value,
-            next,
-        })
-    }
-
-    fn array(&mut self) -> Result<Array, String> {
-        let type_name = self.struct_name("the array's struct, such as `struct array`")?;
-        let [data, size] = self.parts("array", ["data", "size"], "data or size")?;
-        Ok(Array {
-            type_name,
-            data,
-            size,
-        })
-    }
-
-    fn struct_name(&mut self, expected: &str) -> Result<String, String> {
-        let mut type_words = vec![self.word(expected)?];
-        while let Some(Token::Word(word)) = self.tokens.peek() {
-            type_words.push(word.clone());
-            self.tokens.next();
-        }
-        Ok(type_words.join(" "))
-    }
-
-    /// The field given for each of `names`, which can be written in any order.
-    fn parts<const N: usize>(
-        &mut self,
-        kind: &str,
-        names: [&str; N],
-        choices: &str,
-    ) -> Result<[String; N], String> {
-        let mut fields = [const { None }; N];
-        while self.comma_follows() {
-            let part = self.word(&format!("a part: {choices}"))?;
-            self.punct(':', &format!("after `{part}`"))?;
-            let field = self.word(&format!("the field for `{part}`"))?;
-            let slot = names
-                .iter()
-                .position(|name| *name == part)
-                .ok_or_else(|| format!("unknown part `{part}`, expected {choices}"))?;
-            if fields[slot].replace(field).is_some() {
-                return Err(format!("`{part}` is given twice"));
-            }
-        }
-        if let Some(missing) = fields.iter().position(Option::is_none) {
-            return Err(format!("`{kind}` is missing its `{}` part", names[missing]));
-        }
-        Ok(fields.map(Option::unwrap_or_default))
     }
 
     fn op(&mut self) -> Result<Op, String> {

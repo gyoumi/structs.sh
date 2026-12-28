@@ -89,7 +89,7 @@ fn an_array_with_start_and_data_size_ops_gets_the_section_the_spec_shows() {
         json!({
             "tree": null,
             "list": null,
-            "array": { "struct": "struct node", "data": "next", "size": "value" },
+            "array": { "struct": "struct node", "data": "next", "size": "value", "state": null },
             "root": null,
             "start": "create_new_list",
             "operations": [
@@ -119,7 +119,7 @@ fn an_array_with_start_and_data_size_ops_gets_the_section_the_spec_shows() {
 
 #[test]
 fn array_parts_can_be_in_any_order_and_name_a_typedef() {
-    let array = |struct_name: &str, data: &str, size: &str| json!({ "struct": struct_name, "data": data, "size": size });
+    let array = |struct_name: &str, data: &str, size: &str| json!({ "struct": struct_name, "data": data, "size": size, "state": null });
     let rows = [
         (
             "spaces between the parts",
@@ -269,7 +269,7 @@ fn an_op_using_data_or_size_can_appear_before_array_in_the_file() {
     let section = section_of(LINKED_LIST, &source, what);
     assert_eq!(
         section["array"],
-        json!({ "struct": "struct node", "data": "next", "size": "value" }),
+        json!({ "struct": "struct node", "data": "next", "size": "value", "state": null }),
         "{what}: array"
     );
     assert_eq!(
@@ -299,7 +299,7 @@ fn a_program_can_combine_tree_list_and_array() {
         (
             &json!({ "struct": "struct tnode", "value": "key", "left": "left", "right": "right" }),
             &json!({ "struct": "struct lnode", "value": "value", "next": "next" }),
-            &json!({ "struct": "struct lnode", "data": "next", "size": "value" }),
+            &json!({ "struct": "struct lnode", "data": "next", "size": "value", "state": null }),
         ),
         "{what}: structs.visual should keep tree, list and array together"
     );

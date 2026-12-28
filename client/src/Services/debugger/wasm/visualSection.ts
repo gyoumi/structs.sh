@@ -23,6 +23,8 @@ export type VisualArray = {
   struct: string;
   data: string;
   size: string;
+  /** The field that points to a second array, with as many elements as `data` has. */
+  state: string | null;
 };
 
 /** How each Wasm parameter of an operation is supplied when `openSession` calls it. */

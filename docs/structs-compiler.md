@@ -1911,17 +1911,18 @@ twice, and a list pointer that moves slower.
 **What is recorded.** `visualiser-motion.spec.ts` opens a case, presses Run at the slowest speed, and takes over with the progress slider
 during the first step. It reads the page at about four places to a step, forwards and then back, and compares
 each with `e2e/fixtures/visualiser-motion/<topic>/<case>.json`: the readout, the code line marked, every visible
-shape's place, outline, colours and opacity, and the stage's pan and zoom. It compares the narration at the end of
+shape's place, outline, colours, dashed border and opacity, and the stage's pan and zoom. It compares the narration at the end of
 each operation too, and what an operation that plays nothing leaves on the page.
 
 - **Cases:** the pages' 90 runs in `visualiser-cases.ts`, 8 sessions of 3 to 9 operations on one page, each in both
   themes, since an operation starts from whatever the last one left behind, and 6 runs on a phone, where the stage is zoomed
   to fit what is drawn. A tree zooms out before a new node appears, and a list after.
-  The AVL, sorting and heap pages joined later, in steps 7b, 8c and 9a.
+  The AVL, sorting, heap and hash table pages joined later, in steps 7b, 8c, 9a and 10a.
 - **Tolerances:** labels and the stage may be 1 px off, since they are placed by measuring text. A label may be 2.5 px
   off in height: one drawn as the page opens may be measured before its font has loaded, and keeps that place until it
   moves. Everything else may be off by its rounding, and a colour by 3 in 255.
-- **Not noticed:** a run that is slower by the same factor throughout, since the slider is a share of the run. And
+- **Not noticed:** a run that is slower by the same factor throughout, since the slider is a share of the run. A
+  count the page keeps but doesn't show, such as a hash table's probes, which unit tests check. And
   anything only another program would show, such as pointing `head` away and back: `linked_list.c` never does, so
   `LinkedListStepAnimationProducer`'s own tests on `odd_lists.c` and `two_lists.c` cover those, and stay.
 
@@ -2557,6 +2558,135 @@ puzzles in `docs/puzzle-ideas.md` need one that can score answers. Its way into 
 gone: `runHeapStepLog`, `heapTypes.ts` and `binary-heap` in `step_log_wire.rs`. What it answered is kept in
 `e2e/fixtures/heap-runs/rust-heap.json`, which a test replays on the C.
 
+### 27. The hash table page in C (steps 10a to 10c)
+
+The page works as the heap's did before step 9: a step log
+from Rust (`game-server/crumbs/src/hash_table.rs`), C that nothing runs in `codeSnippets.ts`, and line numbers
+kept by hand in `stepLines.ts`. It is the last page to wait for `crumbs.wasm`.
+
+**The C.** `linear_probing.c`, in `client/src/visualiser-src/hash-table-visualiser/c/`, has the page's `insert`,
+`search` and `delete` word for word, the struct, `create_table`, which makes an empty table of 11 buckets, and
+a `set` that only builds the starting table, tombstones included:
+
+```c
+typedef enum { EMPTY, OCCUPIED, DELETED } State;
+
+typedef struct hashTable {
+    int *keys;
+    State *state;
+    int size;
+} *HashTable;
+
+//@structs array(struct hashTable, data: keys, size: size, state: state)
+
+//@structs start(create_table)
+HashTable create_table(void) { ... }
+
+//@structs op(set, "Set", ht: root, idx: int, key: int, state: int)
+void set(HashTable ht, int idx, int key, int state) { ... }
+```
+
+`insert`, `search` and `delete` each take `ht: root, key: int`. Keys are 0 to 99, as the page's form and links
+allow. In C, `key % ht->size` is negative for a negative key, which is no bucket.
+
+Checked on 28 December 2026 with a throwaway file: the three functions compile word for word, `printf`, `bool`
+and the pointer typedef included, and they run on a table with tombstones. An insert past two full buckets
+and a tombstone records 29 stops.
+
+**The `state` part.** `//@structs array(struct hashTable, data: keys, size: size)` gives every key at every step,
+but not whether a bucket is empty, full or deleted. Reading that from memory keeps the C as the only thing that
+decides it. Working it out from the lines that ran would be a second copy of the rules. So `array` gets one
+more part, which is optional:
+
+- `state: <field>` names a pointer to a second array, with as many elements as `data` has. Parts can still be in
+  any order. The errors are the ones the other parts have: given twice, a field the struct doesn't have, and an
+  unknown part, which now lists `data, size or state`.
+- In `structs.visual`, `"array"` is `{ "struct", "data", "size", "state" }`, with `"state": null` when it isn't given.
+- `openSession` throws a clear error unless the field is a pointer to an integer type. An enum is one, seen
+  through typedefs and qualifiers, and so are `char` and `bool`, as they are for `data`. Its elements can be another
+  size than `data`'s. An `__int128` is refused, for `data` and `size` too. A 64-bit value past 2^53 is rounded, as it is
+  everywhere in the debugger.
+- `step.array.states` has the second array's elements at the start of the statement, and `run.arrayStates` has them
+  after the call. Both are there only when the annotation has a `state`. They are `[]` when the array can't be
+  read, such as before it is allocated, whether or not `values` can.
+- `states` is shared between steps that don't change it, as `values` is, and each is shared on its own. `reads` is
+  still only about `data`. A program without a `state` records exactly what it did.
+
+**`PageProgram`** gets a third type parameter, the structure an operation starts from, which is `number[]` unless
+given. The hash table's is `HashSlot[]`.
+
+**`hashTableProgram.ts`** has `openHashTable(): HashTableProgram`, a `PageProgram<HashOperation, HashTableStep,
+readonly HashSlot[]>`, opened the first time it's asked for. `HashOperation` is `'set' | 'insert' | 'search' | 'delete'`. It
+builds the starting table with `set`, so tombstones and keys out of place stay as given, and throws a
+`RangeError` for a table that doesn't have 11 slots. The code of the three operations is the page's snippet.
+
+**`hashSteps(run, operation)`** gives the Rust log's steps, in its order, each with the line to mark, as
+`lineForStep` has it today, and the table once the step is done:
+
+```ts
+export type HashTableStep = {
+  /** The line of the operation's `code` to highlight, from 1. */
+  line: number;
+  /** The table once the step is done. */
+  slots: readonly HashSlot[];
+} & HashStep;
+```
+
+`HashStep` and `HashSlot` are the types in `Services/crumbs/hashTableTypes.ts`, which 10b moves here.
+
+| Operation | Line | Step |
+|---|---|---|
+| All | 2, `int start = key % ht->size;` | `computeHash`: `index` is `start`, and `capacity` is `ht->size` |
+| `insert` | 6, the check for `key` | `probe` of a full bucket, whichever key it holds |
+| | 10, `target = idx;` | `probe` of the first tombstone. `firstTombstone` is this bucket |
+| | 9, the check for a tombstone | `probe` of a tombstone when one is already remembered |
+| | 12, the check for an empty bucket | `probe` of an empty bucket |
+| | 7, `return;` | `alreadyPresent` |
+| | 18, `printf("Table is full\n");` | `tableFull` |
+| | 21, `ht->keys[target] = key;` | `place`. `slots` has the key in place, as after line 22 |
+| `search`, `delete` | 5, the check for an empty bucket | `probe` of an empty bucket |
+| | 8, the check for `key` | `probe` of any other bucket |
+| | 9 | `found` in `search`, `markTombstone` in `delete` |
+| | 6, `return false;` or `return;` | `notFound`, after an empty bucket |
+| | 12 in `search`, 13 in `delete` | `notFound`, after every bucket |
+
+A `probe` has `index`, `slot`, `probeNumber` from 1, and `firstTombstone`, the first tombstone an `insert` has seen so
+far or null, which it always is in `search` and `delete`. `replacedTombstone` says whether the bucket `place`
+fills was one. No other line is a step. `set` has none, as it only builds tables. A run that didn't return
+gives `[]`.
+
+**Recordings.** Hash tables join the motion recordings of
+[section 19](#19-recordings-of-the-pages-motion-step-6a), made from the page before it changes. The cases are
+every operation, ending every way it can: a key in its own bucket, past full buckets, round the end of the
+table, over a first tombstone with others after it, already there, and into a full table; found at once and
+after probing; and not found at an empty bucket and after every bucket. There are sessions of several
+operations in both themes, and runs on a phone.
+
+**Special cases**, all matched first, with 10c to choose which to keep:
+
+| | What the page shows |
+|---|---|
+| T1 | A probe is one step, on the line that settled it. The lines that work out `idx` and the checks that failed aren't shown |
+| T2 | On an empty bucket, `insert` shows line 12, and not line 13 choosing it as the target |
+| T3 | Placing a key is one step on line 21. Line 22, which marks the bucket full, isn't shown |
+
+**A quirk of the C.** `delete` prints "Not found" only after trying every bucket. When it stops at an empty one,
+it returns without printing. It is copied as it is, and 10c can change it.
+
+| Step | Scope |
+|---|---|
+| **10a** | The `state` field, `linear_probing.c`, `hashSteps`, and motion recordings of today's page. Nothing a user sees changes |
+| **10b** | The page on that C, with a side-by-side video. `codeSnippets.ts`, `stepLines.ts`, `runHashTableStepLog` and the step log export go, and so does the page's loading screen, as no page waits for `crumbs.wasm` then |
+| **10c** | Choose which of T1 to T3 to keep, and whether to fix the quirk |
+
+**Hash table v2 comes after.** [`hash-table-v2.md`](hash-table-v2.md) adds separate chaining, quadratic probing and
+double hashing, all in Rust. On 28 December 2026 all three and the strategy picker are merged into
+`hash-table-v2`, and the animated switch (3c) is on `feat/hash-table-reinsert`. Neither is in `dev`. **Decided that
+day:** linear probing is ported first. Then v2 is brought over with each strategy as a C file. Its drawing,
+share links and picker are used as they are, and its Rust gives the recordings to check the C against.
+Finishing v2 in Rust first was the other choice. It meant three merges with conflicts, more Rust that then
+goes, and a port four times the size.
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST and linked-list visualisers (and the debugger's tree and list
@@ -2672,3 +2802,15 @@ the sorting page's bars ([details](#26-the-heap-page-in-c-steps-9a-to-9c)).
 | **9a** | `max_heap.c`, `min_heap.c` and `heapSteps`, and recordings of today's page | The same steps and lines as the Rust heap gives, for every operation on every small heap and on random ones of up to 15 keys. Motion recordings of the page, made before it changes. Nothing a user sees changes |
 | **9b** | The heap page on that C | The same look, motions and counts, checked against the recordings, and a side-by-side video. The text snippets, `stepLines.ts` and the page's way into the Rust heap go |
 | **9c** | Choose the special cases to keep | H1 to H4, dropped or kept, with the recordings made again where that changes them |
+
+## Then: hash tables
+
+**Decided on 28 December 2026:** hash tables are next. The page plays a Rust step log and shows its C as text,
+as the heap's did ([details](#27-the-hash-table-page-in-c-steps-10a-to-10c)).
+
+| Step | Scope | Deliverable |
+|---|---|---|
+| **10a** | `linear_probing.c` and `hashSteps`, a `state` field for the array annotation, and recordings of today's page | The same steps and lines as the Rust table gives. Nothing a user sees changes |
+| **10b** | The hash table page on that C | The same look, motions and counts, and a side-by-side video. No page waits for `crumbs.wasm` |
+| **10c** | Choose the special cases to keep | T1 to T3 and the quirk in `delete`, with the recordings made again where that changes them |
+| **Later** | Hash table v2 on C | Chaining, quadratic probing and double hashing, each as a C file, with v2's drawing, share links and picker |

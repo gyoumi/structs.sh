@@ -12,7 +12,8 @@ export type MotionView = Record<string, ShapeLook>;
 
 /**
  * Runs inside the page. A shape is named after the text drawn with it, the next one in the drawing (`head` comes
- * before its arrow instead), and numbered when that name is taken. One that is hidden or has no paint is left out.
+ * before its arrow instead), or `(empty)` when that text says nothing, and numbered when that name is taken. One that is
+ * hidden or has no paint is left out.
  */
 export function readMotion(svg: SVGSVGElement): MotionView {
   const view: MotionView = {};
@@ -47,7 +48,7 @@ export function readMotion(svg: SVGSVGElement): MotionView {
     const kind = shape.tagName.toLowerCase();
     const before = shapes[index - 1];
     const label = kind === 'path' && before?.textContent === 'head' ? before : shapes.slice(index).find((later) => later.tagName.toLowerCase() === 'text');
-    const base = `${label?.textContent ?? '(no label)'}'s ${kind}`;
+    const base = `${label ? label.textContent || '(empty)' : '(no label)'}'s ${kind}`;
     const count = (taken.get(base) ?? 0) + 1;
     taken.set(base, count);
     if (opacity <= 0) return;
@@ -57,6 +58,7 @@ export function readMotion(svg: SVGSVGElement): MotionView {
     }
     const style = getComputedStyle(shape);
     look['stroke-width'] = round(parseFloat(style.strokeWidth), 1);
+    if (style.strokeDasharray !== 'none') look['stroke-dasharray'] = style.strokeDasharray;
     if (kind === 'text') look['font-size'] = round(parseFloat(style.fontSize), 1);
     if (Number(style.fillOpacity) < 1) look['fill-opacity'] = round(Number(style.fillOpacity), 2);
     if (Number(style.strokeOpacity) < 1) look['stroke-opacity'] = round(Number(style.strokeOpacity), 2);
