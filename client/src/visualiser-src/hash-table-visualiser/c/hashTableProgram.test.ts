@@ -72,7 +72,8 @@ describe.each(STRATEGIES)('the C file of %s probing', (strategy) => {
 it.each(['quadratic', 'double'] as const)(
   'the C file of %s probing is linear_probing.c with only its probing changed',
   (strategy) => {
-    const textOf = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
+    const textOf = (file: string) =>
+      readFileSync(new URL(file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
     const want = asStrategy(textOf('./linear_probing.c'), strategy);
     expect(
       want.split('\n').length - textOf('./linear_probing.c').split('\n').length,
