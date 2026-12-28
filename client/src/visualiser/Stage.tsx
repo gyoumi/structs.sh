@@ -35,11 +35,11 @@ interface StageProps {
   minScale?: number;
 }
 
-/**
- * Where a run is heading: the drawing's upcoming bounds and the part the step works on. Without bounds
- * nothing more is to come, and only what is left of that part counts.
- */
-type Ahead = { bounds: DrawingBounds | null; focus: DrawingBounds | null };
+/** Where a run is heading: the drawing's upcoming bounds and the part the step works on. */
+type Ahead = { status: 'running'; bounds: DrawingBounds | null; focus: DrawingBounds | null };
+
+/** A finished run, and the part its last step worked on, which may be gone from the drawing. */
+type Finished = { status: 'finished'; focus: DrawingBounds | null };
 
 /** A new layout that a run is changing to is moved to smoothly. One that replaces the drawing isn't. */
 const layoutTransition = ({ bounds }: Ahead): ViewTransition => (bounds ? 'smooth' : 'instant');
@@ -64,8 +64,8 @@ const Stage = ({
   const targetBounds = useSnapshot((s) => s.bounds);
   const focus = useSnapshot((s) => s.focus);
   const speed = useSnapshot((s) => s.speed);
-  const aheadRef = useRef<Ahead>({ bounds: targetBounds, focus });
-  aheadRef.current = { bounds: targetBounds, focus };
+  const aheadRef = useRef<Ahead>({ status: 'running', bounds: targetBounds, focus });
+  aheadRef.current = { status: 'running', bounds: targetBounds, focus };
   const resizeAheadRef = useRef<Ahead | null>(null);
   resizeAheadRef.current = minScale === undefined || complete ? null : aheadRef.current;
   const prevStep = useRef(step);
@@ -87,15 +87,14 @@ const Stage = ({
       type: 'reset-fit' | 'auto-fit' | 'manual-fit',
       mode: FitMode = 'always',
       transition: ViewTransition = 'smooth',
-      ahead: Ahead | null = null
+      run: Ahead | Finished | null = null
     ) => {
       const svg = svgRef.current;
       const container = containerRef.current;
       if (!svg || !container) return;
       const visible = visibleBounds(svg);
-      const bounds = ahead?.bounds ?? null;
-      const box = unionBounds(visible, bounds);
-      const worked = ahead?.focus ?? null;
+      const box = run?.status === 'running' ? unionBounds(visible, run.bounds) : visible;
+      const worked = run?.focus ?? null;
       const { width, height } = container.getBoundingClientRect();
       dispatchCamera({
         type,
@@ -108,7 +107,7 @@ const Stage = ({
           insetRight: insetOf(container, 'right') ?? 0,
           insetRightUntil: insetOf(container, 'right-until'),
           minScale,
-          focus: bounds ? worked : overlapOf(worked, visible),
+          focus: run?.status === 'finished' ? overlapOf(worked, visible) : worked,
         },
       });
     },
@@ -141,7 +140,9 @@ const Stage = ({
       'auto-fit',
       complete ? 'always' : 'if-overflowing',
       jumped ? 'instant' : 'smooth',
-      complete ? { bounds: null, focus: jumped ? focus : null } : { bounds: targetBounds, focus }
+      complete
+        ? { status: 'finished', focus: jumped ? focus : null }
+        : { status: 'running', bounds: targetBounds, focus }
     );
   }, [step, complete, targetBounds, focus, camera.status, dispatchFit]);
 
