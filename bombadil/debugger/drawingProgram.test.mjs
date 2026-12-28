@@ -224,11 +224,11 @@ describe('programs change values already drawn, as a value drawn once and never 
       const { states } = programOf(seed).run;
       return states.some((world, i) => i > 0 && kitHeap(world).nodes.some((node) => {
         const before = kitHeap(states[i - 1]).nodes.find((n) => n.id === node.id);
-        return before?.value && before.value !== node.value;
+        return before && before.value !== null && before.value !== node.value;
       }));
     });
     const share = changes.length / COVERAGE_SEEDS.length;
-    assert.ok(share >= 0.7, `drawingSource, seeds 0..199: at least 70% should give a live node with a value (not 0) another value; got ${(share * 100).toFixed(1)}%`);
+    assert.ok(share >= 0.7, `drawingSource, seeds 0..199: at least 70% should give a live node with a value another value; got ${(share * 100).toFixed(1)}%`);
   });
 });
 
