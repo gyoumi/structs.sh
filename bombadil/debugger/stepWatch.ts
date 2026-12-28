@@ -6,7 +6,7 @@
 // A program reading console input may wait at a step (2b.3, inputWatch.ts).
 // Contradictions end in `broken`, which steppingConsistent forbids.
 import { earlyStopOf, fetchedThenPlay, inBuffer, jumped, playFrom } from './bufferWatch.ts';
-import { fetched, hasLeft, movingStatus, withSliderInFetch } from './fetchWatch.ts';
+import { fetched, movingStatus, withSliderInFetch } from './fetchWatch.ts';
 import { forwardWhileWaiting, interrupted, playThenInput, playWhileWaiting } from './inputWatch.ts';
 import {
   broken,
@@ -153,24 +153,22 @@ function expectedButtons(state: Live, page: StepPage): { backDisabled: boolean; 
     case 'waiting':
     case 'finished':
     case 'stopped':
-      // Both are disabled for a moment after a step or the end arrives (stepControlsRecover bounds it).
-      if (page.backDisabled && page.forwardDisabled && state.index === latest) return null;
+      // Both are disabled for a moment after a step or the end arrives, also below the latest step if the slider moved (stepControlsRecover bounds it).
+      if (page.backDisabled && page.forwardDisabled && (state.index >= 0 || latest === -1)) return null;
       return { backDisabled: state.index <= 0, forwardDisabled: isEnded(state) && state.index === latest };
     default:
       return state satisfies never;
   }
 }
 
-function buttonProblem(state: Live, page: StepPage, justFetched: boolean): string | null {
-  // The end came while the slider was elsewhere: both are disabled for a moment, as they are at the latest step.
-  if (justFetched && isEnded(state) && hasLeft(state) && page.backDisabled && page.forwardDisabled) return null;
+function buttonProblem(state: Live, page: StepPage): string | null {
   const want = expectedButtons(state, page);
   if (want === null || (page.backDisabled === want.backDisabled && page.forwardDisabled === want.forwardDisabled)) return null;
   return `expected ${describeButtons(want)} at step ${state.index} of ${latestOf(state)} (${state.status}), shown ${describeButtons(page)}`;
 }
 
 /** What the page shows that this state rules out, or null. Variables are checked apart. */
-function pageProblem(state: Live, page: StepPage, justFetched = false): string | null {
+function pageProblem(state: Live, page: StepPage): string | null {
   const latest = latestOf(state);
   // Before the first step is shown the slider says 0 once there are steps (B11).
   const unshown = state.index === -1 && latest >= 0 && page.index === 0 && (page.line === null || page.line === 'hidden');
@@ -189,7 +187,7 @@ function pageProblem(state: Live, page: StepPage, justFetched = false): string |
   if (page.line !== 'hidden' && page.line !== line) {
     return `expected line ${line} at step ${state.index}, shown line ${page.line}`;
   }
-  return buttonProblem(state, page, justFetched);
+  return buttonProblem(state, page);
 }
 
 const sameList = (a: readonly string[], b: readonly string[]): boolean =>
@@ -234,6 +232,6 @@ export function observe(state: StepWatch, session: StepSession, action: StepActi
   if (advanced.status === 'broken') return advanced;
   const next = withShownLine(advanced, page);
   if (next.status === 'broken') return next;
-  const problem = pageProblem(next, page, from.status === 'fetching');
+  const problem = pageProblem(next, page);
   return problem === null ? withVariables(next, page) : broken(state.requestId, problem);
 }

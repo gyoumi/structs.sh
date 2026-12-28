@@ -18,7 +18,7 @@ import { DEBUGGER_SELECTORS, sessionCell } from './debuggerExtractor.ts';
 import { editorActions, tabClicks } from './editorActions.ts';
 import { CUSTOM_ACTIONS } from './editorExtractor.ts';
 import { isSliderKeyable, sliderClicks, sliderDrags, sliderEndClick, sliderKeys } from './sliderActions.ts';
-import { SLIDER_KEY_CODES, type SliderMove } from './sliderJumps.ts';
+import { pressOnStep, SLIDER_KEY_CODES, type SliderMove } from './sliderJumps.ts';
 import {
   back,
   compile,
@@ -50,11 +50,10 @@ const stepThenPlay = registerCustomAction(CUSTOM_ACTIONS.stepThenPlay, async (do
   playButton(doc)?.click();
 });
 
-/** Home, Page Down and ArrowLeft leave the latest step, as most presses do; End and ArrowRight stay on it. */
-const MOVES_IN_FETCH: SliderMove[] = [
-  ...(['home', 'pageDown', 'arrowLeft', 'arrowRight', 'end'] as const).map((key) => ({ key: SLIDER_KEY_CODES[key] })),
-  ...[0.05, 0.5, 0.95].map((click) => ({ click })),
-];
+/** Home, Page Down and ArrowLeft leave the latest step; End and ArrowRight stay on it. */
+const KEYS_IN_FETCH: SliderMove[] = (['home', 'pageDown', 'arrowLeft', 'arrowRight', 'end'] as const).map((key) => ({ key: SLIDER_KEY_CODES[key] }));
+/** Those keys, and presses on the first, middle and latest step: each on one step, as with two allowed the page could move from one to the other (B10). */
+const movesInFetch = (latest: number): SliderMove[] => [...KEYS_IN_FETCH, ...[0, Math.round(latest / 2), latest].map((step) => pressOnStep(step, latest))];
 
 /** Clicks Step forward, then moves the slider in the same tick, before the new step can arrive (B10). */
 const stepThenSlide = registerCustomAction(CUSTOM_ACTIONS.stepThenSlide, async (doc: Document, _win: Window, move: SliderMove) => {
@@ -79,8 +78,9 @@ const stepThenPlayAction = actions(() => (canStep() ? [stepThenPlay()] : []));
 /** Only where Step forward fetches a step and the slider has another to go to. */
 const stepThenSlideAction = actions(() => {
   const { watch } = stepCell.current;
-  const fetches = watch.status === 'ready' && watch.steps.length > 1 && watch.index === watch.steps.length - 1;
-  return fetches && canStep() ? MOVES_IN_FETCH.map((move) => stepThenSlide(move)) : [];
+  if (watch.status !== 'ready' || !canStep()) return [];
+  const latest = watch.steps.length - 1;
+  return latest > 0 && watch.index === latest ? movesInFetch(latest).map((move) => stepThenSlide(move)) : [];
 });
 const playThenCompileAction = actions(() => (canPlay() ? COMPILE_AFTER.map((microtasks) => playThenCompile(microtasks)) : []));
 

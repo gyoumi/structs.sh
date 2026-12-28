@@ -26,12 +26,10 @@ describe('observe Step forward and a slider jump in one tick at the latest step'
       [ready(LONG, known(LONG_LINES, 9, 3), 8), { stepThenJumpTo: [5] }, view(LONG_LINES.slice(0, 10), 5), ready(LONG, known(LONG_LINES, 10, [0, 1, 2, 5]), 5), 'onto a step a buffer loaded, shown for the first time'],
     ]);
   });
-  it('is fetching at the step chosen until the new step has arrived and the buttons are back', () => {
+  it('is fetching at the step chosen until the new step has arrived', () => {
     table([
       [R, HOME, busy(L3, 0), fetching(COUNTER, L3, 0), 'nothing yet'],
-      [R, HOME, view(L4, 0, off), fetching(COUNTER, L3, 0), 'the step was added, the buttons still disabled'],
       [fetching(COUNTER, L3, 0), 'other', busy(L3, 0), SAME, 'still nothing'],
-      [fetching(COUNTER, L3, 1), 'other', view(L4, 1, off), SAME, 'the step was added, the buttons still disabled'],
       [fetching(COUNTER, L3, 0), 'other', view(L4, 0), ready(COUNTER, L4_UNSEEN, 0), 'the step arrived'],
     ]);
   });
@@ -47,11 +45,27 @@ describe('observe Step forward and a slider jump in one tick at the latest step'
   it('stays on the step chosen when the program ended, was stopped or waits for input instead', () => {
     table([
       [ready(HELLO, HELLO_LINES, 1), HOME, ended(HELLO_LINES, 0), finished(HELLO, HELLO_LINES, 0), 'hello.c ended'],
-      [ready(HELLO, HELLO_LINES, 1), HOME, { ...ended(HELLO_LINES, 0), ...off }, finished(HELLO, HELLO_LINES, 0), 'hello.c ended, the buttons not back yet'],
-      [finished(HELLO, HELLO_LINES, 0), 'other', ended(HELLO_LINES, 0), SAME, 'then the buttons are back'],
       [fetching(COUNTER, L3, 0), 'interrupt', ended(L3, 0), stopped(COUNTER, L3, 0), 'Ctrl+C'],
       [ready(SUM, SUM_LINES, 1), HOME, view(SUM_LINES, 0), waiting(SUM, SUM_LINES, 0), 'sum_input.c waits'],
       [waiting(SUM, SUM_LINES, 1), HOME, view(SUM_LINES, 0), waiting(SUM, SUM_LINES, 0), 'sum_input.c still waits'],
+    ]);
+  });
+  it('takes the step or the end at once, and gives the buttons time to come back (stepControlsRecover limits it)', () => {
+    const walk = (state, rows) => rows.reduce((s, [action, page, expected, why]) => expectObserve(s, action, page, expected, why), state);
+    const arrived = ready(COUNTER, L4_UNSEEN, 0);
+    const added = walk(R, [
+      [HOME, view(L4, 0, off), arrived, 'the step was added, the buttons still disabled'],
+      ['other', view(L4, 0, off), SAME, 'still disabled'],
+    ]);
+    expectObserve(added, 'other', view(L4, 0), SAME, 'the buttons are back');
+    expectObserve(added, 'other', view(L3, 0), BROKEN, 'the step that had arrived is gone');
+    expectObserve(added, 'other', view(L4, 1), BROKEN, 'B10, once the buttons are back');
+    const unseen = expectObserve(ready(LONG, known(LONG_LINES, 9, [8]), 8), HOME, view(LONG_LINES.slice(0, 10), 0, off), ready(LONG, known(LONG_LINES, 10, [0, 8]), 0), 'step 0 shown for the first time, the buttons still disabled');
+    expectObserve(unseen, 'other', view(LONG_LINES.slice(0, 10), 0, { line: 4 }), BROKEN, `step 0 was first shown on line ${LONG_LINES[0]}`);
+    walk(ready(HELLO, HELLO_LINES, 1), [
+      [HOME, { ...ended(HELLO_LINES, 0), ...off }, finished(HELLO, HELLO_LINES, 0), 'hello.c ended, the buttons still disabled'],
+      ['other', { ...ended(HELLO_LINES, 0), ...off }, SAME, 'still disabled'],
+      ['other', ended(HELLO_LINES, 0), SAME, 'the buttons are back'],
     ]);
   });
   it('breaks when the page ends anywhere else', () => {

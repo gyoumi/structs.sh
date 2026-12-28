@@ -67,7 +67,7 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `Configuration.tsx` lists `latestProgramState.variables` rather than the current step's.
   - **Temporary gate:** `withVariables` in `bombadil/debugger/stepWatch.ts` compares the variable list only at the latest step. Remove that gate when fixing B9, so every step's list is compared with the one first seen.
 
-- **B10. A step that arrives after the slider moved lands on the wrong step.** (Fixed in #302.)
+- **B10. A step that arrives after the slider moved lands on the wrong step.** (Fixed in #303.)
   - **Found by:** `2b.1` probes on `/debugger`; in `2b.2` a temporary `stepThenSlide` action (`Step forward`, then `Home` on the slider in the same tick) made `steppingConsistent` fail within 42s of a live `debugger-timeline` run (`expected step 30 of 30, shown step 1 of 30`).
   - **Repro:** Click `Step forward` at the latest step and move the timeline slider to step 1 before the new step arrives (it takes 4-20ms). The page ends on step 2: neither the step chosen nor the new one.
   - **Root cause:** `fetchNextStep` in `Controls.tsx` calls `stepForward()` once the step arrives, which moves on from wherever the index is by then instead of jumping to the new step.

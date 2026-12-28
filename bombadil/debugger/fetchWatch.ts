@@ -20,7 +20,7 @@ import {
 } from './stepTimeline.ts';
 
 /** Whether the slider has left the latest step, where a fetch always starts. */
-export const hasLeft = (state: Live): boolean => state.index < latestOf(state);
+const hasLeft = (state: Live): boolean => state.index < latestOf(state);
 
 /**
  * Where a slider move during a fetch leaves the page: one of the steps in
@@ -85,9 +85,9 @@ export function fetched(state: Plain, page: StepPage, mayWait: boolean): Live | 
 /**
  * The page adds a fetched step, then moves to it: for a moment it still shows
  * the step before, with both buttons disabled and the new step's variables.
- * With no step before, the slider shows index 0 but no line yet. If the slider
- * has left the latest step, it goes on showing the step chosen, and only the
- * buttons are still to come. Returns the fetching status this is, or null.
+ * With no step before, the slider shows index 0 but no line yet. Once the
+ * slider has left the latest step the page moves nowhere, so `fetched` takes the
+ * new step at once. Returns the fetching status this is, or null.
  */
 export function movingStatus(state: Live, action: WatchedAction, page: StepPage): 'fetching' | 'fetchingThenPlay' | null {
   const latest = latestOf(state);
@@ -103,14 +103,13 @@ export function movingStatus(state: Live, action: WatchedAction, page: StepPage)
       : state.status === 'fetchingThenPlay' || (atLatest && state.status === 'ready' && action === 'stepThenPlay')
         ? 'fetchingThenPlay'
         : null;
-  if (status === null || page.max !== latest + 1 || page.buffering) return null;
-  const { index } = state;
-  const lineBefore = index === -1 ? null : state.steps[index].line;
-  // The step's line may not have been seen yet: then any line of the program will do.
+  if (status === null || hasLeft(state) || page.max !== latest + 1 || page.buffering) return null;
+  const lineBefore = latest === -1 ? null : state.steps[latest].line;
+  // The latest step's line may not have been seen yet: then any line of the program will do.
   const isLineBefore =
-    index >= 0 && lineBefore === null && page.line !== 'hidden'
+    latest >= 0 && lineBefore === null && page.line !== 'hidden'
       ? isLineOf(page.line, state.program.lineCount)
       : page.line === 'hidden' || page.line === lineBefore;
-  const shownBefore = (index === -1 ? page.index <= 0 : page.index === index) && isLineBefore;
+  const shownBefore = (latest === -1 ? page.index <= 0 : page.index === latest) && isLineBefore;
   return shownBefore && page.active && page.backDisabled && page.forwardDisabled ? status : null;
 }
