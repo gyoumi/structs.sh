@@ -225,11 +225,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `LinkedListNodeAnnotation.tsx` picks next fields with `field.typeName.includes(typeDecl.typeName)`, and `struct node_box *` includes `struct node`.
   - **Temporary gate:** none: no program of the spec has such a field. Add one when fixing B36.
 
-- **B37. A circular list freezes the drawing.** (Minor.)
+- **B37. A circular list freezes the drawing.** (Fixed in #313.)
   - **Found by:** `2c.3` probes on `/debugger`.
   - **Repro:** make a list whose last node points back to the first: the console logs `This list has no node with a NULL next, so it has no end`, and the drawing stays at the step before.
   - **Root cause:** `linkedListLayout.ts:13` throws when no node has a NULL next.
-  - **Temporary gate:** none: no program of the spec makes a cycle. Add one when fixing B37.
+  - **Fix:** a circle is laid out as a row like any other list, cut at the link where its nodes' addresses turn round (`linkedListCircles.ts`), and that link is drawn as an arrow going back over the row (`edgeRoute.ts`). The cut does not depend on the variables, so the list stays put while they walk along it. The spec's programs now make circles.
 
 - **B38. A stack variable's setting goes by its name only.** (Minor.)
   - **Found by:** `2c.3` probes on `/debugger`.
@@ -426,3 +426,9 @@ and remove any temporary action-generator workaround recorded below.
   - **Repro:** compile `list_length_recursive.c`, step until it waits for the list size, then type. The cursor and the digits are on the line below `Enter list size: ` and jump up to it on Enter.
   - **Root cause:** `Console.tsx` drew the input in a block of its own below the output, whether or not the last line had ended.
   - **Fix:** the input is laid out inline after an unfinished last line. Covered by `e2e/tests/input.spec.ts`; no Bombadil rule checks where the cursor is.
+
+- **B70. Lists swap rows when a variable changes.** (Minor.)
+  - **Found by:** the before/after videos for B37.
+  - **Repro:** build `1 -> 2 -> 3` with `list` on 1 and a lone node 8, then run `struct node *curr = list->next;`: the list moves from the second row to the first and 8 the other way, though the heap did not change. They swap back once `curr` points at 1.
+  - **Root cause:** `linkedListLayout.ts` gives lists their rows in the order the heap lists their nodes, which is the order the recording reaches them in from the variables, innermost and newest first.
+  - **Temporary gate:** none: `drawingGraph.ts` does not check which list is in which row.
