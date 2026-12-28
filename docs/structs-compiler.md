@@ -2935,6 +2935,36 @@ every two layouts and in both themes. Three differences are allowed:
 - On a phone, a switch from a row to a column starts from the column's top left, as 11b decided. v2 starts where the row was
   panned to. From a column to a row, both start with the row centred.
 
+#### 11d. Looks and a tidy
+
+At rest all four strategies match the other pages, on a desktop and a phone, in both themes. What is left is where the stage's
+camera looks. The rules below are the stage's, so they hold on every page that has a smallest scale (`minScale`): linked lists and
+hash tables.
+
+**A switch between a row and a column.** 11c copied v2, which jumps to the new place at once, and then plays a row made from a
+column at the column's small scale until the run ends.
+
+- The stage moves smoothly to where the run starts, instead of jumping. A page that opens, Clear and New still fit at once.
+- As soon as the drawing that is left fits at a bigger scale than the smallest one, the stage zooms in to it. A column's row is
+  full size from step 1 on, and going back to the clear step zooms out again.
+- Neither happens to a stage the user has zoomed or dragged since the switch, as before.
+
+**A row on a phone.** The buttons that zoom take 58px on the right, but only down to 151px from the top. A drawing that is too wide
+beside them is no longer panned when all of it fits under them, in the stage's whole width at the smallest scale. It is centred in the
+whole width, at the height it had before, or lower if it would come within 9px or so of the buttons. It stays there for the whole run.
+
+- A hash table's row with its wrap arc is 328px wide, so it fits a phone from 360px wide up, and no step moves it.
+- A list of 6 nodes fits a 390px phone this way too. It was panned before.
+- On a narrower phone the row is still panned from bucket to bucket, and the wrap arc is cut off.
+
+**Skip to the end.** Going to the end of a run from more than one step away shows what the last step worked on, if any of it is left in the
+drawing. So the node an append adds to a long list is in view, as it is when the run plays to its end. Pressing Fit later still keeps the
+middle of the view where it is.
+
+**The description** in the structure picker covers all four strategies.
+
+**Checked against 11c:** the motion recordings are made again only where the camera moves, and nothing but `camera` differs in them.
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST and linked-list visualisers (and the debugger's tree and list
