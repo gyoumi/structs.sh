@@ -1,192 +1,19 @@
-import type {
-  Expression,
-  NumberType,
-  Operator,
-  ProgramFunction,
-  RandomProgram,
-  Statement,
-} from './randomPrograms';
+import {
+  as,
+  numberCalled,
+  pick,
+  type Scope,
+  type Value,
+  withStruct,
+  write,
+} from './expressionSource';
+import { PRELUDE } from './programPrelude';
+import type { NumberType, ProgramFunction, RandomProgram, Statement } from './randomPrograms';
 
 // Writes the programs of randomPrograms.ts as C. They always compile, and end: loops share `fuel`,
 // and only `climb` calls itself. They set every local before it's read, and never go through NULL,
-// as those are the two things the instrumenter means to change.
-
-const PRELUDE = `#include <stdarg.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-struct inner { short s; float f; };
-struct pair { signed char c; double d; long long l; struct inner in; int a[3]; struct pair *next; };
-int fuel = 40;
-int counter = 3;
-double ratio = 0.5;
-long long table[4] = {1, -2, 3000000000LL, 4};
-struct pair *list = NULL;
-struct pair make_pair(double x) {
-  struct pair made = {.c = 1, .d = x, .l = 5, .in = {2, 0.25f}, .a = {1, 2, 3}, .next = NULL};
-  return made;
-}
-long long whole(double x) { return x; }
-long long total = 0;
-void note(double x) {
-  long long part;
-  memcpy(&part, &x, sizeof part);
-  total = total * 31 + (x != x ? 7 : part);
-}
-double shown(double x) { return x != x ? 0 : x; }
-long long climb(int n, long long x) {
-  if (n <= 0) return x;
-  return climb(n - 1, x * 3 + n) - n;
-}
-double sum(int count, ...) {
-  va_list values;
-  double added = 0;
-  va_start(values, count);
-  for (int i = 0; i < count; i++) added += va_arg(values, double);
-  va_end(values);
-  return added;
-}
-void push(double x) {
-  struct pair *node = malloc(sizeof *node);
-  *node = make_pair(x);
-  node->next = list;
-  list = node;
-}
-double pop(void) {
-  if (list == NULL) return -1;
-  struct pair *first = list;
-  double x = first->d;
-  list = first->next;
-  free(first);
-  return x;
-}
-`;
-
-/** A piece of C with a number's value, and whether it's a float or double. */
-type Value = { c: string; decimal: boolean };
-
-/** What a piece of C can use where it is. */
-type Scope = {
-  /** Numbers it can read and change. */
-  numbers: Value[];
-  arrays: { name: string; size: number }[];
-  structs: string[];
-  callable: { name: string; signature: ProgramFunction }[];
-  inLoop: boolean;
-  leave: { returning: (value: Value) => string; label: string };
-};
-
-const isDecimal = (type: NumberType) => type === 'float' || type === 'double';
-
-const numberCalled = (c: string, type: NumberType): Value => ({ c, decimal: isDecimal(type) });
-
-/**
- * Converts a value to `type`. A decimal becomes a whole number in a call, as clang leaves a constant
- * that doesn't fit, such as (signed char)(double)128, uninitialised.
- */
-const as = (type: NumberType, { c, decimal }: Value) =>
-  decimal && !isDecimal(type) ? `(${type})whole(${c})` : `(${type})(${c})`;
-
-const pick = <T>(from: T[], which: number): T => from[which % from.length];
-
-const withStruct = (scope: Scope, struct: string): Scope => ({
-  ...scope,
-  numbers: [
-    ...['c', 'l', 'in.s', 'a[2]'].map((field) => ({ c: `(${struct}).${field}`, decimal: false })),
-    ...['d', 'in.f'].map((field) => ({ c: `(${struct}).${field}`, decimal: true })),
-    ...scope.numbers,
-  ],
-  arrays: [{ name: `(${struct}).a`, size: 3 }, ...scope.arrays],
-  structs: [struct, ...scope.structs],
-});
-
-const callOf = (scope: Scope, which: number, byPointer: boolean, given: Value[]): Value => {
-  const argument = (index: number) => pick(given, index);
-  const helpers: Value[] = [
-    { c: `climb(${as('int', argument(0))} & 7, ${as('long long', argument(1))})`, decimal: false },
-    {
-      c: `sum(${given.length}, ${given.map((value) => as('double', value)).join(', ')})`,
-      decimal: true,
-    },
-    { c: 'pop()', decimal: true },
-  ];
-  const index = which % (scope.callable.length * 3 + helpers.length);
-  if (index >= scope.callable.length * 3) return helpers[index - scope.callable.length * 3];
-  const { name, signature } = pick(scope.callable, index);
-  const values = signature.parameters.map((type, i) =>
-    type === 'struct' ? `make_pair(${argument(i).c})` : as(type, argument(i))
-  );
-  const call = `${name}${byPointer ? '_pointer' : ''}(${values.join(', ')})`;
-  if (signature.returns === 'struct') return { c: `${call}.d`, decimal: true };
-  if (signature.returns === 'void') return { c: `(${call}, 0)`, decimal: false };
-  return numberCalled(call, signature.returns);
-};
-
-const writeBinary = (operator: Operator, left: Value, right: Value): Value => {
-  const [leftInt, rightInt] = [as('int', left), as('int', right)];
-  switch (operator) {
-    case '+':
-    case '-':
-    case '*':
-      return { c: `(${left.c} ${operator} ${right.c})`, decimal: left.decimal || right.decimal };
-    case ',':
-      return { c: `(${left.c}, ${right.c})`, decimal: right.decimal };
-    case '/':
-    case '%':
-      return { c: `(${leftInt} ${operator} ((${rightInt} & 63) + 1))`, decimal: false };
-    case '&':
-    case '^':
-    case '<<':
-    case '>>':
-      return { c: `(${leftInt} ${operator} (${rightInt} & 31))`, decimal: false };
-    case '<':
-    case '==':
-    case '&&':
-    case '||':
-      return { c: `(${left.c} ${operator} ${right.c})`, decimal: false };
-    default:
-      return operator satisfies never;
-  }
-};
-
-const write = (value: Expression, scope: Scope): Value => {
-  const inner = (part: Expression) => write(part, scope);
-  switch (value.is) {
-    case 'number':
-      return { c: value.value < 0 ? `(${value.value})` : `${value.value}`, decimal: false };
-    case 'variable':
-      return pick(scope.numbers, value.which);
-    case 'element': {
-      const { name, size } = pick(scope.arrays, value.which);
-      return { c: `${name}[${as('unsigned', inner(value.index))} % ${size}]`, decimal: false };
-    }
-    case 'binary':
-      return writeBinary(value.operator, inner(value.left), inner(value.right));
-    case 'choice': {
-      const [yes, no] = [inner(value.yes), inner(value.no)];
-      return {
-        c: `(${inner(value.test).c} ? ${yes.c} : ${no.c})`,
-        decimal: yes.decimal || no.decimal,
-      };
-    }
-    case 'cast':
-      return numberCalled(as(value.to, inner(value.of)), value.to);
-    case 'assignment': {
-      const { c, decimal } = pick(scope.numbers, value.which);
-      const given = inner(value.value);
-      const fitting = decimal ? given.c : as('long long', given);
-      return { c: `(${c} ${value.operator} ${fitting})`, decimal };
-    }
-    case 'increment': {
-      const { c, decimal } = pick(scope.numbers, value.which);
-      return { c: `(${c}++)`, decimal };
-    }
-    case 'call':
-      return callOf(scope, value.which, value.byPointer, value.given.map(inner));
-    default:
-      return value satisfies never;
-  }
-};
+// as those are the two things the instrumenter means to change. They may change a variable twice in
+// one expression: C leaves the order open, but both runs are of the same compiled program.
 
 const PRINTS = {
   integer: (value: Value) => `printf("%lld\\n", ${as('long long', value)});`,
@@ -440,7 +267,7 @@ export const sourceOf = ({ functions, main, exitCode }: RandomProgram): string =
     ...createWriter().block(main, mainScope),
     '}',
     'out:',
-    'printf("%d %.9g %lld %lld", counter, shown(ratio), table[1], total);',
+    'printf("%d %.9g %lld %llu", counter, shown(ratio), table[1], total);',
     mainScope.leave.returning(write(exitCode, mainScope)),
     '}',
     '',
