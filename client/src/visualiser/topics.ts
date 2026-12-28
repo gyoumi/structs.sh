@@ -1,10 +1,12 @@
 import { graphShare } from '@/visualiser-src/graph-visualiser/util/shareEncoding';
+import { isChainedTableState } from '@/visualiser-src/hash-table-visualiser/util/chainedState';
 import {
   isHashSlotList,
   isProbingTableState,
 } from '@/visualiser-src/hash-table-visualiser/util/probingState';
 import {
   decodeHashTableShare,
+  encodeHashTableChains,
   encodeHashTableSlots,
   isValidProbingSlots,
 } from '@/visualiser-src/hash-table-visualiser/util/shareEncoding';
@@ -13,6 +15,7 @@ import {
   decodeHeapShare,
   encodeHeapShare,
 } from '@/visualiser-src/heap-visualiser/util/shareEncoding';
+import { MIN_READABLE_SCALE } from './stageBounds';
 
 export type TopicSlug =
   | 'linked-lists'
@@ -32,6 +35,11 @@ export interface Topic {
   description: string;
   /** The label for each of the engine's commands. */
   operations: Record<string, string>;
+  /**
+   * The smallest scale the stage draws at, panning to follow a run past it. Only a topic whose steps
+   * say what they work on can have it. The rest shrink to fit.
+   */
+  minScale?: number;
   /** How a share link writes and reads the structure, when not as two-digit values. */
   share?: TopicShareCodec;
   /** Versions of the structure that the header's picker switches between. */
@@ -64,6 +72,7 @@ interface TopicShareCodec {
 
 const hashTableShare: TopicShareCodec = {
   encode: (state) => {
+    if (isChainedTableState(state)) return encodeHashTableChains(state.chains);
     if (isProbingTableState(state)) return encodeHashTableSlots(state.slots, state.strategy);
     return isHashSlotList(state) ? encodeHashTableSlots(state) : undefined;
   },
@@ -77,6 +86,8 @@ const hashTableShare: TopicShareCodec = {
         return isValidProbingSlots(share.slots, share.strategy)
           ? { state: { strategy: share.strategy, slots: share.slots } }
           : undefined;
+      case 'chains':
+        return { state: { strategy: 'chaining', chains: share.chains } };
       case 'keys':
         return share.keys;
       default:
@@ -113,6 +124,7 @@ export const topics: Topic[] = [
     noun: 'linked list',
     description:
       'A chain of nodes where each one points to the next. Every insert, search and delete starts at the head and follows the pointers one node at a time.',
+    minScale: MIN_READABLE_SCALE,
     operations: {
       append: 'Append',
       prepend: 'Prepend',
@@ -177,6 +189,7 @@ export const topics: Topic[] = [
     noun: 'hash table',
     description:
       'Eleven buckets where each key goes to bucket key % 11, probing to the next bucket past collisions and leaving a DEL tombstone behind when a key is deleted.',
+    minScale: MIN_READABLE_SCALE,
     share: hashTableShare,
     operations: {
       insert: 'Insert',

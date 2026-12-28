@@ -2,10 +2,11 @@ import type { HashSlot, ProbingStrategy } from '../c/hashTableStep';
 
 export const HASH_TABLE_CAPACITY = 11;
 
-/** A shared hash table: either every bucket as it stands, or keys to insert in order. */
+/** A shared hash table: every bucket as it stands, or keys to insert in order. */
 export type ParsedHashTableShare =
   | { kind: 'slots'; slots: HashSlot[] }
   | { kind: 'probing'; strategy: Exclude<ProbingStrategy, 'linear'>; slots: HashSlot[] }
+  | { kind: 'chains'; chains: number[][] }
   | { kind: 'keys'; keys: number[] };
 
 const EMPTY_SEGMENT = 'empty';
@@ -13,6 +14,9 @@ const EMPTY_TOKEN = '--';
 const TOMBSTONE_TOKEN = 'xx';
 const TWO_DIGITS = /^[0-9]{2}$/;
 const KEY_LIST = /^(?:[0-9]{2})+$/;
+const CHAIN_KEYS = /^(?:[0-9]{2})*$/;
+const CHAINS_PREFIX = 'c';
+const CHAIN_SEPARATOR = '-';
 
 const SLOTS_PREFIX: Record<ProbingStrategy, string> = { linear: 's', quadratic: 'q', double: 'd' };
 
@@ -22,13 +26,17 @@ export const isHashKey = (key: number): boolean => Number.isInteger(key) && key 
 const emptySlots = (): HashSlot[] =>
   Array.from({ length: HASH_TABLE_CAPACITY }, () => ({ kind: 'empty' }));
 
+const encodeKey = (key: number): string => {
+  if (!isHashKey(key)) {
+    throw new Error(`Hash table share encoding needs keys from 0 to 99, got ${String(key)}.`);
+  }
+  return String(key).padStart(2, '0');
+};
+
 const encodeSlot = (slot: HashSlot): string => {
   if (slot.kind === 'empty') return EMPTY_TOKEN;
   if (slot.kind === 'tombstone') return TOMBSTONE_TOKEN;
-  if (!isHashKey(slot.key)) {
-    throw new Error(`Hash table share encoding needs keys from 0 to 99, got ${String(slot.key)}.`);
-  }
-  return String(slot.key).padStart(2, '0');
+  return encodeKey(slot.key);
 };
 
 /**
@@ -65,6 +73,31 @@ const decodeSlots = (segment: string): HashSlot[] | undefined => {
   return slots.every((slot): slot is HashSlot => slot !== undefined) ? slots : undefined;
 };
 
+/** Encodes a chained table as `c`, then each bucket's keys as two digits in chain order, buckets joined by `-`. */
+export const encodeHashTableChains = (chains: readonly (readonly number[])[]): string => {
+  if (chains.length !== HASH_TABLE_CAPACITY) {
+    throw new Error(
+      `Hash table share encoding requires ${HASH_TABLE_CAPACITY} chains, got ${chains.length}.`
+    );
+  }
+  const buckets = chains.map((chain) => chain.map(encodeKey).join(''));
+  return `${CHAINS_PREFIX}${buckets.join(CHAIN_SEPARATOR)}`;
+};
+
+/** The chains in a link, or undefined unless there are 11, with each key once and in its own bucket. */
+const decodeChains = (segment: string): number[][] | undefined => {
+  const buckets = segment.slice(1).split(CHAIN_SEPARATOR);
+  if (buckets.length !== HASH_TABLE_CAPACITY) return undefined;
+  if (!buckets.every((bucket) => CHAIN_KEYS.test(bucket))) return undefined;
+  const chains = buckets.map((bucket) => chunksOf(bucket).map(Number));
+  const keys = chains.flat();
+  if (new Set(keys).size !== keys.length) return undefined;
+  const allAtHome = chains.every((chain, bucket) =>
+    chain.every((key) => key % HASH_TABLE_CAPACITY === bucket)
+  );
+  return allAtHome ? chains : undefined;
+};
+
 /** Reads a shared URL segment back, or undefined when it is missing or malformed. */
 export const decodeHashTableShare = (
   segment: string | undefined
@@ -79,6 +112,10 @@ export const decodeHashTableShare = (
       return slots && { kind: 'probing', strategy: 'quadratic', slots };
     case SLOTS_PREFIX.double:
       return slots && { kind: 'probing', strategy: 'double', slots };
+    case CHAINS_PREFIX: {
+      const chains = decodeChains(segment);
+      return chains && { kind: 'chains', chains };
+    }
     default:
       return KEY_LIST.test(segment)
         ? { kind: 'keys', keys: chunksOf(segment).map(Number) }

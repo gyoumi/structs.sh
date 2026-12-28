@@ -3,10 +3,11 @@ import {
   shapeAttributes,
   textAttributes,
   pathAttributes,
-  topOffset,
   nodePathWidth,
   LIST_ENVELOPE_TOP,
   LIST_ENVELOPE_BOTTOM,
+  DEFAULT_LIST_ROW,
+  type ListRow,
 } from '../util/constants';
 import { getPointerPath, listNodeFontSize } from '../util/util';
 import { actualNodeDiameter, markerLength, pathD } from '../../common/constants';
@@ -66,22 +67,20 @@ export default class GraphicalLinkedListNode {
       .opacity(1)
       .attr({ 'font-size': 16, 'font-family': canvasTheme.fontFamily })
       .addTo(canvas);
-    const headPointer = SVG()
+    return GraphicalLinkedListNode.newHeadArrow(DEFAULT_LIST_ROW);
+  }
+
+  /** The hidden arrow to the first node of a list on `row`. */
+  public static newHeadArrow(row: ListRow): Path {
+    const x = row.x + actualNodeDiameter / 2;
+    const arrow = SVG()
       .path()
       .attr(pathAttributes)
       .opacity(0)
-      .plot(
-        getPointerPath(
-          actualNodeDiameter / 2,
-          topOffset,
-          actualNodeDiameter / 2 + nodePathWidth,
-          topOffset
-        )
-      )
-      .addTo(canvas);
-
-    headPointer.marker('end', markerLength, markerLength, addMarker);
-    return headPointer;
+      .plot(getPointerPath(x, row.y, x + nodePathWidth, row.y))
+      .addTo(getCanvasTarget().canvas);
+    arrow.marker('end', markerLength, markerLength, addMarker);
+    return arrow;
   }
 
   /** A hidden node with its circle, label, outgoing path, and arrowhead marker. */
@@ -102,9 +101,9 @@ export default class GraphicalLinkedListNode {
     return { boxTarget, numberTarget, pointerTarget, arrowTarget, x: 0, y: 0 };
   }
 
-  public static from(input: number) {
+  public static from(input: number, row: ListRow = DEFAULT_LIST_ROW) {
     const { boxTarget, numberTarget, pointerTarget } = GraphicalLinkedListNode.drawing(input);
-    pointerTarget.plot(getPointerPath(0, topOffset, nodePathWidth, topOffset));
+    pointerTarget.plot(getPointerPath(row.x, row.y, row.x + nodePathWidth, row.y));
     return new GraphicalLinkedListNode({
       value: input,
       svgData: {

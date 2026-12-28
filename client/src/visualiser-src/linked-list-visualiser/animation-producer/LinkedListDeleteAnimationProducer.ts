@@ -2,7 +2,6 @@ import { Path } from '@svgdotjs/svg.js';
 import LinkedListAnimationProducer from './LinkedListAnimationProducer';
 import GraphicalLinkedListNode from '../data-structure/GraphicalLinkedListNode';
 import { Style, getPointerPath } from '../util/util';
-import { topOffset } from '../util/constants';
 import { canvasTheme } from '../../common/canvasTheme';
 
 // Class that produces SVG.Runners animating linked list operations specific to deleting
@@ -30,10 +29,15 @@ export default class LinkedListDeleteAnimationProducer extends LinkedListAnimati
     this.addSequenceAnimation(node.boxTarget.animate().attr({ opacity: 0 }));
   }
 
-  public pointHeadToNext(headPointer: Path, next: GraphicalLinkedListNode) {
-    this.addSequenceAnimation(
-      headPointer.animate().plot(getPointerPath(0, topOffset, next.x, next.y, Style.CURVED) as any)
-    );
+  /** Curves the head arrow over to `next`, from where the row starts or from `start`. */
+  public pointHeadToNext(
+    headPointer: Path,
+    next: GraphicalLinkedListNode,
+    start?: [number, number]
+  ) {
+    const arc = getPointerPath(this.row.x, this.row.y, next.x, next.y, Style.CURVED);
+    const path = start ? arc.replace(/^M [^ ]+/, `M ${start[0]},${start[1]}`) : arc;
+    this.addSequenceAnimation(headPointer.animate().plot(path as any));
   }
 
   public movePointerToNextAndHighlightRight(
