@@ -18,15 +18,15 @@ function widthOf(text: Element | null): number {
   }
 }
 
-/** Where a g's line, or the path of an edge going back, ends from where it starts; null when it has neither. */
-function endOf(g: SVGGElement): { x: number; y: number } | null {
+/** Where a g's line or path ends from where it starts, and how high a path goes from there; null when it has neither. */
+function shapeOf(g: SVGGElement): { dx: number; dy: number; top: number | null } | null {
   const line = g.querySelector(':scope > line');
-  if (line) return { x: numberOf(line, 'x2') - numberOf(line, 'x1'), y: numberOf(line, 'y2') - numberOf(line, 'y1') };
+  if (line) return { dx: numberOf(line, 'x2') - numberOf(line, 'x1'), dy: numberOf(line, 'y2') - numberOf(line, 'y1'), top: null };
   const path = g.querySelector<SVGPathElement>(':scope > path');
   if (!path) return null;
   const start = path.getPointAtLength(0);
   const end = path.getPointAtLength(path.getTotalLength());
-  return { x: end.x - start.x, y: end.y - start.y };
+  return { dx: end.x - start.x, dy: end.y - start.y, top: path.getBBox().y - start.y };
 }
 
 /** Whether a g is see-through or not at full size, as while it comes in or goes out. */
@@ -58,10 +58,10 @@ export function readDrawnGraph(doc: Document): DrawnGraph {
     });
   const edges = groups.flatMap((g) => {
     const id = EDGE_MARKER.exec(g.querySelector('marker')?.id ?? '')?.[1];
-    const end = endOf(g);
-    if (!id || !end || g.querySelector(':scope > text')) return [];
+    const shape = shapeOf(g);
+    if (!id || !shape || g.querySelector(':scope > text')) return [];
     noteFaded(g, `edge ${id}`);
-    return [{ id, ...translateOf(g), dx: end.x, dy: end.y }];
+    return [{ id, ...translateOf(g), ...shape }];
   });
   const labels = groups
     .filter((g) => g.querySelector(':scope > line') && g.querySelector(':scope > text'))

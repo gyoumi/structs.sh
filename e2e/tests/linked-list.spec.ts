@@ -158,14 +158,14 @@ test.describe('linked list visualisation', () => {
   test('a circular list keeps being drawn while a pointer goes round it', async ({ debuggerPage }) => {
     await debuggerPage.openProgram('circular_list.c');
     await debuggerPage.startSession();
-    const steps: [line: number, curr: string | null, what: string][] = [
-      [21, null, '1 -> 2 -> 3 not closed yet, beside 8'],
-      [23, '2', '1 -> 2 -> 3 -> 1, curr on 2'],
-      [24, '3', 'curr on 3'],
-      [25, '1', 'curr back on 1'],
-      [26, '1', '8 pointing at itself'],
+    const steps: [line: number, curr: string | null, arrowsBack: number, what: string][] = [
+      [21, null, 0, '1 -> 2 -> 3 not closed yet, beside 8'],
+      [23, '2', 1, '1 -> 2 -> 3 -> 1, curr on 2'],
+      [24, '3', 1, 'curr on 3'],
+      [25, '1', 1, 'curr back on 1'],
+      [26, '1', 2, '8 pointing at itself'],
     ];
-    for (const [line, curr, what] of steps) {
+    for (const [line, curr, arrowsBack, what] of steps) {
       await debuggerPage.stepUntilLine(line);
       const where = `circular_list.c line ${line} (${what})`;
       const labels = await debuggerPage.settledPointerLabels();
@@ -173,6 +173,7 @@ test.describe('linked list visualisation', () => {
       const drawn = await debuggerPage.settledCircles();
       expect(drawn.nodes, `${where}: nodes drawn`).toEqual(['1', '2', '3', '8']);
       expect.soft(drawn.touching, `${where}: nodes drawn on each other`).toEqual([]);
+      expect(await debuggerPage.settledArrowsBack(), `${where}: arrows going back over a list`).toBe(arrowsBack);
     }
     expect(debuggerPage.consoleErrors(), 'circular_list.c: errors logged').toEqual([]);
   });

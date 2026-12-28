@@ -13,8 +13,8 @@ import type { PointerField } from './drawingProgram.ts';
 export type DrawnGraph = {
   /** textWidth: NaN while the node is not at full size. */
   nodes: readonly { text: string; x: number; y: number; textWidth: number }[];
-  /** id `0x..-0x..`; x,y the g's place; dx,dy where its line or path ends from there. */
-  edges: readonly { id: string; x: number; y: number; dx: number; dy: number }[];
+  /** id `0x..-0x..`; x,y the g's place; dx,dy where it ends from there; top how high a path goes from there (negative is up), null for a line. */
+  edges: readonly { id: string; x: number; y: number; dx: number; dy: number; top: number | null }[];
   labels: readonly { names: readonly string[]; x: number; y: number }[];
   /** The nodes, edges and labels not fully visible: see-through or not at full size. */
   faded: readonly string[];
@@ -29,6 +29,8 @@ const NODE_GAP = 200;
 /** An edge starts this far from its node, towards the next, and ends this far before the next. */
 const EDGE_START = 64;
 const EDGE_END = 80;
+/** An edge going back passes this far above the node it ends at. */
+const BACK_ABOVE = 130;
 /** A label sits this far below its node. */
 const LABEL_BELOW = 90;
 /** The circle's width: wider text is cut off. */
@@ -97,9 +99,10 @@ function runs(start: Point, d: Point, a: Point, b: Point): boolean {
   return near(start.x, a.x + EDGE_START * u.x) && near(start.y, a.y + EDGE_START * u.y) && near(end.x, b.x - EDGE_END * u.x) && near(end.y, b.y - EDGE_END * u.y);
 }
 
-/** Whether an edge drawn at `start` with vector `d` leaves node `a` on its right and comes down onto node `b`, no further right: a circle's last edge. */
-function runsBack(start: Point, d: Point, a: Point, b: Point): boolean {
-  return b.x <= a.x + NEAR && near(start.x, a.x + EDGE_START) && near(start.y, a.y) && near(start.x + d.x, b.x) && near(start.y + d.y, b.y - EDGE_END);
+/** Whether `edge` leaves node `a` on its right, goes over the list and comes down onto node `b`, no further right: a circle's last edge. */
+function runsBack(edge: DrawnGraph['edges'][number], a: Point, b: Point): boolean {
+  const { x, y, dx, dy, top } = edge;
+  return top !== null && near(y + top, b.y - BACK_ABOVE) && b.x <= a.x + NEAR && near(x, a.x + EDGE_START) && near(y, a.y) && near(x + dx, b.x) && near(y + dy, b.y - EDGE_END);
 }
 
 /** Why the edges going back, given by the nodes they start at, are not the last edge of one circle each; else null. */
@@ -130,10 +133,10 @@ function linksOf(graph: DrawnGraph): { next: (number | null)[] } | { why: string
     const ids = EDGE_ID.exec(edge.id);
     if (!ids) return { why: `edge ${edge.id} has no addresses` };
     const d = { x: edge.dx, y: edge.dy };
-    const pairs = nodes.flatMap((a, i) => nodes.flatMap((b, j) => ((i !== j && runs(edge, d, a, b)) || runsBack(edge, d, a, b) ? [[i, j]] : [])));
+    const pairs = nodes.flatMap((a, i) => nodes.flatMap((b, j) => ((i !== j && edge.top === null && runs(edge, d, a, b)) || runsBack(edge, a, b) ? [[i, j]] : [])));
     if (pairs.length !== 1) return { why: `edge ${edge.id} does not run from one node to another` };
     const [from, to] = pairs[0];
-    if (runsBack(edge, d, nodes[from], nodes[to])) back.add(from);
+    if (runsBack(edge, nodes[from], nodes[to])) back.add(from);
     else if (!near(nodes[to].x - nodes[from].x, NODE_GAP)) return { why: `edge ${edge.id} ends at a node not ${NODE_GAP} right of its start` };
     if (next[from] !== null) return { why: `node ${nodes[from].text} has two edges going out` };
     next[from] = to;
@@ -147,7 +150,7 @@ function linksOf(graph: DrawnGraph): { next: (number | null)[] } | { why: string
 /** The drawing as trees once it has settled. */
 export function readTrees(graph: DrawnGraph): Drawn {
   const { nodes, edges, labels, faded } = graph;
-  const numbers = [...nodes.flatMap((n) => [n.x, n.y]), ...edges.flatMap((e) => [e.x, e.y, e.dx, e.dy]), ...labels.flatMap((l) => [l.x, l.y])];
+  const numbers = [...nodes.flatMap((n) => [n.x, n.y]), ...edges.flatMap((e) => [e.x, e.y, e.dx, e.dy, e.top ?? 0]), ...labels.flatMap((l) => [l.x, l.y])];
   if (!finite(...numbers)) return { status: 'unsettled', why: 'a coordinate is not finite' };
   if (faded.length > 0) return { status: 'unsettled', why: `${faded[0]} is not fully visible` };
   const same = nodes.findIndex((a, i) => nodes.some((b, j) => j > i && near(a.x, b.x) && near(a.y, b.y)));

@@ -56,11 +56,11 @@ export function edgeBetween(a, b, id) {
   const uy = (b.y - a.y) / length;
   const x = a.x + 64 * ux;
   const y = a.y + 64 * uy;
-  return { id, x, y, dx: b.x - 80 * ux - x, dy: b.y - 80 * uy - y };
+  return { id, x, y, dx: b.x - 80 * ux - x, dy: b.y - 80 * uy - y, top: null };
 }
 
-/** The edge `id` going back from the node at `a` over the list to the node at `b`: right of a, down onto b. */
-export const edgeBack = (a, b, id) => ({ id, x: a.x + 64, y: a.y, dx: b.x - a.x - 64, dy: b.y - 80 - a.y });
+/** The edge `id` going back from the node at `a` over the list to the node at `b`: right of a, 130 above b, down onto b. */
+export const edgeBack = (a, b, id) => ({ id, x: a.x + 64, y: a.y, dx: b.x - a.x - 64, dy: b.y - 80 - a.y, top: b.y - 130 - a.y });
 
 /**
  * `heap` drawn along `field` as the page lays it out: a node 200 left of the

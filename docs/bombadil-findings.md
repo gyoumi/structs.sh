@@ -411,7 +411,7 @@ and remove any temporary action-generator workaround recorded below.
 
 - **B67. Four or more variable names on one node run into the node below.** (Minor.)
   - **Found by:** Astra's review of #286, from the generated program of seed 30.
-  - **Repro:** point four variables at a node with another node right below it in the same column, in the same list or a separate one: the fourth name is hidden behind that node's circle.
+  - **Repro:** point four variables at a node with another node right below it in the same column, in the same list or a separate one: the fourth name is hidden behind that node's circle. Above a circular list, the arrow going back runs through the fourth name instead (seed 73, line 31, along `left`; found by Astra's review of B37's fix).
   - **Root cause:** rows are 300 apart (`ROW_GAP` in `linkedListLayout.ts`), which is room for three names; each more needs 40 (`drawablePointer.tsx`).
   - **Temporary gate:** none: nothing checks that names are clear of nodes. Add a check when fixing B67.
 
