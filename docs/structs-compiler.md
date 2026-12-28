@@ -1911,17 +1911,18 @@ twice, and a list pointer that moves slower.
 **What is recorded.** `visualiser-motion.spec.ts` opens a case, presses Run at the slowest speed, and takes over with the progress slider
 during the first step. It reads the page at about four places to a step, forwards and then back, and compares
 each with `e2e/fixtures/visualiser-motion/<topic>/<case>.json`: the readout, the code line marked, every visible
-shape's place, outline, colours and opacity, and the stage's pan and zoom. It compares the narration at the end of
+shape's place, outline, colours, dashed border and opacity, and the stage's pan and zoom. It compares the narration at the end of
 each operation too, and what an operation that plays nothing leaves on the page.
 
 - **Cases:** the pages' 90 runs in `visualiser-cases.ts`, 8 sessions of 3 to 9 operations on one page, each in both
   themes, since an operation starts from whatever the last one left behind, and 6 runs on a phone, where the stage is zoomed
   to fit what is drawn. A tree zooms out before a new node appears, and a list after.
-  The AVL, sorting and heap pages joined later, in steps 7b, 8c and 9a.
+  The AVL, sorting, heap and hash table pages joined later, in steps 7b, 8c, 9a and 10a.
 - **Tolerances:** labels and the stage may be 1 px off, since they are placed by measuring text. A label may be 2.5 px
   off in height: one drawn as the page opens may be measured before its font has loaded, and keeps that place until it
   moves. Everything else may be off by its rounding, and a colour by 3 in 255.
-- **Not noticed:** a run that is slower by the same factor throughout, since the slider is a share of the run. And
+- **Not noticed:** a run that is slower by the same factor throughout, since the slider is a share of the run. A
+  count the page keeps but doesn't show, such as a hash table's probes, which unit tests check. And
   anything only another program would show, such as pointing `head` away and back: `linked_list.c` never does, so
   `LinkedListStepAnimationProducer`'s own tests on `odd_lists.c` and `two_lists.c` cover those, and stay.
 
@@ -2602,7 +2603,8 @@ more part, which is optional:
   unknown part, which now lists `data, size or state`.
 - In `structs.visual`, `"array"` is `{ "struct", "data", "size", "state" }`, with `"state": null` when it isn't given.
 - `openSession` throws a clear error unless the field is a pointer to an integer type. An enum is one, seen
-  through typedefs and qualifiers, and its elements can be another size than `data`'s.
+  through typedefs and qualifiers, and so are `char` and `bool`, as they are for `data`. Its elements can be another
+  size than `data`'s.
 - `step.array.states` has the second array's elements at the start of the statement, and `run.arrayStates` has them
   after the call. Both are there only when the annotation has a `state`. They are `[]` when the array can't be
   read, such as before it is allocated, whether or not `values` can.
