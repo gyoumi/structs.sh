@@ -2926,7 +2926,12 @@ table with each key's steps. `animation-producer/playRebuild.ts` plays it with t
 frame loop moves to `sessionTicker.ts`, unchanged, to keep `session.ts` under 300 lines.
 
 **Checked against v2**, as 11a and 11b were: motion recordings of switches on the page built from `25ee0c161`, replayed on this one, between
-every two layouts and in both themes. The only difference allowed is where `curr` sits, as in 11b.
+every two layouts and in both themes. Three differences are allowed:
+
+- `curr` and `prev` sit in the middle of their node, as in 11b.
+- From the second key on, v2's pointer fades in with some of the last key's colour. Here it is the probe colour from the
+  start, as in an insert. v2's own test for that was never met.
+- On a phone, a switch to a new layout starts from its top left, as 11b decided. v2 starts where the last one was panned to.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 

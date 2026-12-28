@@ -98,10 +98,10 @@ export default class HashTableAnimationProducer extends SortsAnimationProducer {
     this.finishSequence(timestamped);
   }
 
-  /** Moves the hidden pointer under bucket `index`, where the next key's pointer fades in. */
+  /** Moves the hidden pointer under bucket `index`, in the colour the next key's pointer fades in with. */
   public parkPointer(index: number): void {
     this.placePointer(this.view.pointer, index);
-    this.finishSequence(false);
+    this.highlightPointer(this.view.pointer, colorForRole('probe'));
   }
 
   private playStep(step: HashTableStep): void {
