@@ -160,7 +160,7 @@ const stepOf = (
 
 /** `stepOf`, for C that has the second hash's line above the lines it shares with linear_probing.c. */
 const doubleHashingStepOf: typeof stepOf = (operation, stop, slots, next) => {
-  if (stop.line === SECOND_HASH_LINE) return computeSecondHash(stop, next);
+  if (operation !== 'set' && stop.line === SECOND_HASH_LINE) return computeSecondHash(stop, next);
   const line = stop.line > SECOND_HASH_LINE ? stop.line - 1 : stop.line;
   return stepOf(operation, { ...stop, line }, slots, next);
 };

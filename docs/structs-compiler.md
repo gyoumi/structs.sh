@@ -2759,7 +2759,7 @@ opens that strategy's C the first time it's asked for. Each strategy has its own
 
 - **Double hashing** has one more step right after `computeHash`, on line 3: `{ kind: 'computeSecondHash', key, step }`,
   where `step` is what the C worked out, 1 to 7. Every later step is one line further down than in section 27. v2's log
-  also has a `modulus`, always 7, which nothing shows, so it isn't carried over.
+  also has a `modulus`, always 7, which nothing shows, so it isn't carried over. `set` still has no steps.
 - **Quadratic probing** can come back to a bucket. A tombstone seen again is a `probe` on line 9, not line 10, as it
   is already remembered: its `firstTombstone` is the bucket itself.
 
