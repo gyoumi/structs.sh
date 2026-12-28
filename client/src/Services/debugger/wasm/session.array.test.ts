@@ -129,6 +129,7 @@ describe('readVisualSection for an array session', () => {
       struct: 'struct array',
       data: 'data',
       size: 'size',
+      state: null,
     });
     expect(
       section?.operations.map((op) => ({

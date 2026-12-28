@@ -45,6 +45,7 @@ describe('max_heap.c and min_heap.c', () => {
       struct: 'struct heap',
       data: 'a',
       size: 'size',
+      state: null,
     });
     expect(visual.start, `${file}: the function that makes an empty heap`).toBe('create_heap');
     expect(

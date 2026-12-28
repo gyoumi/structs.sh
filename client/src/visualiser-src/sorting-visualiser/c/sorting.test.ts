@@ -56,6 +56,7 @@ describe('sorting.c metadata and displayed code', () => {
       struct: 'struct array',
       data: 'data',
       size: 'size',
+      state: null,
     });
     expect(session.visual.start, 'sorting.c: visual.start').toBe('create_array');
     SORTS.forEach(({ fn, label }) => {

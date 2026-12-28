@@ -21,6 +21,7 @@ import type AnimationProducer from '@/visualiser-src/common/AnimationProducer';
 import VisualiserController from '@/visualiser-src/controller/VisualiserController';
 import { getX } from '@/visualiser-src/sorting-visualiser/util/helpers';
 import { textCy } from '@/visualiser-src/sorting-visualiser/util/constants';
+import { CAPACITY, E, K, pictureOf, T, table } from './hashTables';
 import { setUpParityEnvironment } from './sortingParity';
 import { stubSvgLayout } from './svgLayout';
 
@@ -32,7 +33,7 @@ import { stubSvgLayout } from './svgLayout';
  * and `[data-hash-wrap]` for the 10 → 0 wrap arc. Colours are read against `canvasTheme`.
  */
 
-export const CAPACITY = 11;
+export { CAPACITY, E, K, pictureOf, T, table };
 
 export const show = (value: unknown) => JSON.stringify(value);
 
@@ -50,18 +51,6 @@ export const resetCanvases = () => {
   const codeId = CODE_CANVAS.replace(/^#/, '');
   document.body.innerHTML = `<svg id="${visualiserId}"></svg><svg id="${codeId}"></svg><div id="${CODE_CONTAINER}"></div>`;
 };
-
-export const E: HashSlot = { kind: 'empty' };
-export const T: HashSlot = { kind: 'tombstone' };
-export const K = (key: number): HashSlot => ({ kind: 'occupied', key });
-
-/** An 11-slot table, empty except for `filled` (index → slot). */
-export const table = (filled: Record<number, HashSlot> = {}): HashSlot[] =>
-  Array.from({ length: CAPACITY }, (_, i) => filled[i] ?? E);
-
-/** Short text for a table: `[-, DEL, 14, ...]`. */
-export const pictureOf = (slots: readonly HashSlot[]) =>
-  `[${slots.map((s) => (s.kind === 'empty' ? '-' : s.kind === 'tombstone' ? 'DEL' : s.key)).join(', ')}]`;
 
 /** The wasm's answer for one operation on `slots`: the reference every visualiser check uses. */
 export const wasmRun = (slots: readonly HashSlot[], op: HashOp): HashRunResult =>
