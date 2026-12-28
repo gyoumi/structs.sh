@@ -60,7 +60,7 @@ describe('linear_probing.c', () => {
 
 describe('openHashTable().code', () => {
   it.each(['insert', 'search', 'delete'] as const)(
-    'is what the page has always shown for %s',
+    'is what the page should show for %s',
     (operation) => {
       expect(
         openHashTable().code(operation),

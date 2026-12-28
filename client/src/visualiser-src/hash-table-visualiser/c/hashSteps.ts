@@ -111,9 +111,10 @@ const scanStep = (
   stop: CodeStop,
   slots: readonly HashSlot[],
   next: CodeStop | undefined,
-  { hit, afterEveryBucket }: { hit: 'found' | 'markTombstone'; afterEveryBucket: number }
+  { hit, misses }: { hit: 'found' | 'markTombstone'; misses: readonly number[] }
 ): HashStep | null => {
   const key = intVar(stop, 'key');
+  if (misses.includes(stop.line)) return { kind: 'notFound', key };
   switch (stop.line) {
     case 2:
       return computeHash(stop, slots, next);
@@ -123,9 +124,6 @@ const scanStep = (
       return probeOf(stop, slots, ['occupied', 'tombstone'], null);
     case 9:
       return { kind: hit, key, index: intVar(stop, 'idx') };
-    case 6:
-    case afterEveryBucket:
-      return { kind: 'notFound', key };
     default:
       return null;
   }
@@ -143,9 +141,9 @@ const stepOf = (
     case 'insert':
       return insertStep(stop, slots, next);
     case 'search':
-      return scanStep(stop, slots, next, { hit: 'found', afterEveryBucket: 12 });
+      return scanStep(stop, slots, next, { hit: 'found', misses: [6, 12] });
     case 'delete':
-      return scanStep(stop, slots, next, { hit: 'markTombstone', afterEveryBucket: 13 });
+      return scanStep(stop, slots, next, { hit: 'markTombstone', misses: [13] });
     default:
       throw new Error(`The hash table's C has no steps for ${operation satisfies never}.`);
   }

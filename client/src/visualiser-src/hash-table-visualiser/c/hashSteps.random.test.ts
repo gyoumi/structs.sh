@@ -58,18 +58,24 @@ describe.each(OPERATIONS)('linear_probing.c, %s', (kind) => {
     const runs = Array.from({ length: TABLES }, (_, i) => randomRun(kind, 20261228 + i));
     const endings = new Set(
       runs.map(({ op, start }) => {
-        const last = hashTableAnswer(start, op).steps.at(-1);
-        return `${last?.kind} ${last?.line}`;
+        const [before, last] = hashTableAnswer(start, op).steps.slice(-2);
+        const ending = `${last.kind} ${last.line}`;
+        if (last.kind !== 'notFound' || before.kind !== 'probe') return ending;
+        return `${ending} ${before.slot.kind === 'empty' ? 'at an empty bucket' : 'after every bucket'}`;
       })
     );
     expect(
       [...endings].sort(),
-      `test setup: how ${kind} should end on the ${TABLES} random tables, as "step line"`
+      `test setup: how ${kind} should end on the ${TABLES} random tables, as "step line", and where a miss stopped looking`
     ).toEqual(
       {
         insert: ['alreadyPresent 7', 'place 21', 'tableFull 18'],
-        search: ['found 9', 'notFound 12', 'notFound 6'],
-        delete: ['markTombstone 9', 'notFound 13', 'notFound 6'],
+        search: ['found 9', 'notFound 12 after every bucket', 'notFound 6 at an empty bucket'],
+        delete: [
+          'markTombstone 9',
+          'notFound 13 after every bucket',
+          'notFound 13 at an empty bucket',
+        ],
       }[kind]
     );
     const problems = runs.flatMap(problemOf);

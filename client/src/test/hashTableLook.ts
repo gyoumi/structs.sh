@@ -197,7 +197,7 @@ const STATEMENT: Record<Exclude<HashStep['kind'], 'probe'>, RegExp> = {
   tableFull: /Table is full/,
   found: /return true;/,
   markTombstone: /= DELETED;/,
-  notFound: /return false;|^\s*return;|Not found/,
+  notFound: /return false;|Not found/,
 };
 
 const statementFor = (step: HashStep, isInsert: boolean): RegExp => {

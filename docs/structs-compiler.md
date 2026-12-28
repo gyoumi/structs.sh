@@ -2629,8 +2629,9 @@ readonly HashSlot[]>`, opened the first time it's asked for. `HashOperation` is 
 builds the starting table with `set`, so tombstones and keys out of place stay as given, and throws a
 `RangeError` for a table that doesn't have 11 slots. The code of the three operations is the page's snippet.
 
-**`hashSteps(run, operation)`** gives the Rust log's steps, in its order, each with the line to mark, as
-`lineForStep` has it today, and the table once the step is done:
+**`hashSteps(run, operation)`** gives the Rust log's steps, in its order, each with the line to mark and the table
+once the step is done. The lines were the old page's `lineForStep`'s, until 10c moved the end of a `delete` that stops at
+an empty bucket:
 
 ```ts
 export type HashTableStep = {
@@ -2657,8 +2658,8 @@ export type HashTableStep = {
 | `search`, `delete` | 5, the check for an empty bucket | `probe` of an empty bucket |
 | | 8, the check for `key` | `probe` of any other bucket |
 | | 9 | `found` in `search`, `markTombstone` in `delete` |
-| | 6, `return false;` or `return;` | `notFound`, after an empty bucket |
-| | 12 in `search`, 13 in `delete` | `notFound`, after every bucket |
+| `search` | 6 and 12, `return false;` | `notFound`, after an empty bucket or after every bucket |
+| `delete` | 13, `printf("Not found\n");` | `notFound`, after either |
 
 A `probe` has `index`, `slot`, `probeNumber` from 1, and `firstTombstone`, the first tombstone an `insert` has seen so
 far or null, which it always is in `search` and `delete`. `replacedTombstone` says whether the bucket `place`
@@ -2672,7 +2673,7 @@ table, over a first tombstone with others after it, already there, and into a fu
 after probing; and not found at an empty bucket and after every bucket. There are sessions of several
 operations in both themes, and runs on a phone.
 
-**Special cases**, all matched first, with 10c to choose which to keep:
+**Special cases**, all matched first, and all three kept. **Decided on 28 December 2026** for 10c:
 
 | | What the page shows |
 |---|---|
@@ -2703,14 +2704,15 @@ the motions, the marked lines and the probe count stay as they were.
   strategies are built on it, and its log is what their C will be checked against. What it answered for linear
   probing is kept in `e2e/fixtures/hash-table-runs/rust-hash-table.json`, which a test replays on the C.
 
-**A quirk of the C.** `delete` prints "Not found" only after trying every bucket. When it stops at an empty one,
-it returns without printing. It is copied as it is, and 10c can change it.
+**A quirk of the C, fixed in 10c.** `delete` printed "Not found" only after trying every bucket. When it stopped at an
+empty one, on line 6, it returned without printing. That line is now `break;`, as in `insert`, so it always gets to
+the `printf`. The last step of such a delete is on line 13 and not on line 6. The drawing is the same.
 
 | Step | Scope |
 |---|---|
 | **10a** | The `state` field, `linear_probing.c`, `hashSteps`, and motion recordings of today's page. Nothing a user sees changes |
 | **10b** | The page on that C, with a side-by-side video. `codeSnippets.ts`, `stepLines.ts`, `runHashTableStepLog` and the step log export go, and so does the page's loading screen, as no page waits for `crumbs.wasm` then |
-| **10c** | Choose which of T1 to T3 to keep, and whether to fix the quirk |
+| **10c** | T1 to T3 stay, and the quirk is fixed |
 
 **Hash table v2 comes after.** [`hash-table-v2.md`](hash-table-v2.md) adds separate chaining, quadratic probing and
 double hashing, all in Rust. On 28 December 2026 all three and the strategy picker are merged into
@@ -2845,5 +2847,5 @@ as the heap's did ([details](#27-the-hash-table-page-in-c-steps-10a-to-10c)).
 |---|---|---|
 | **10a** | `linear_probing.c` and `hashSteps`, a `state` field for the array annotation, and recordings of today's page | The same steps and lines as the Rust table gives. Nothing a user sees changes |
 | **10b** | The hash table page on that C | The same look, motions and counts, and a side-by-side video. No page waits for `crumbs.wasm` |
-| **10c** | Choose the special cases to keep | T1 to T3 and the quirk in `delete`, with the recordings made again where that changes them |
+| **10c** | Choose the special cases to keep | T1 to T3 stay. `delete` always prints "Not found" for a key that isn't there, with the recordings made again where that changes them |
 | **Later** | Hash table v2 on C | Chaining, quadratic probing and double hashing, each as a C file, with v2's drawing, share links and picker |
