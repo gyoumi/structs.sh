@@ -70,6 +70,10 @@ export class DebuggerPage {
     return this.page.getByRole('button').filter({ has: this.page.getByTestId('UndoIcon') });
   }
 
+  private get timelineSlider(): Locator {
+    return this.page.locator('.MuiSlider-root input[type="range"]');
+  }
+
   get console(): Locator {
     return this.page.locator('.Onboarding-codeEditor [role="button"][tabindex="0"]');
   }
@@ -307,7 +311,36 @@ export class DebuggerPage {
     return this.visitedLines;
   }
 
+  /**
+   * Steps forward until a step adds nothing to the timeline while the session
+   * goes on: the program waits for a line to be typed. Fails if the session
+   * ends or after `maxClicks`.
+   */
+  async stepUntilWaitingForInput(maxClicks = 60): Promise<void> {
+    for (let i = 0; i < maxClicks; i++) {
+      const before = await this.latestStep();
+      if (!(await this.stepForward())) {
+        throw new Error(
+          `the session ended before the program waited for input; ` +
+            `lines visited: [${this.visitedLines.join(', ')}]; the console shows: ${await this.consoleForError()}`,
+        );
+      }
+      if ((await this.latestStep()) === before) return;
+    }
+    throw new Error(
+      `the program did not wait for input within ${maxClicks} steps; ` +
+        `lines visited: [${this.visitedLines.join(', ')}]; the console shows: ${await this.consoleForError()}`,
+    );
+  }
+
   // ----------------------------------------------------------------- reading
+
+  /** The lines the console shows, with their spaces, without the line being typed. */
+  async consoleLines(): Promise<string[]> {
+    return this.console.evaluate((el) =>
+      Array.from(el.firstElementChild?.children ?? [], (line) => line.textContent ?? ''),
+    );
+  }
 
   /** The line the editor currently highlights, or null if none. */
   async currentLine(): Promise<number | null> {
@@ -421,6 +454,11 @@ export class DebuggerPage {
   private async consoleForError(): Promise<string> {
     const text = await this.console.innerText({ timeout: 2_000 }).catch(() => null);
     return text === null ? '(the console could not be read)' : JSON.stringify(text.trim());
+  }
+
+  /** The number of the last step on the timeline, counted from 0, or -1 before the first. */
+  private async latestStep(): Promise<number> {
+    return Number(await this.timelineSlider.getAttribute('max'));
   }
 
   private recordLine(line: number | null) {
