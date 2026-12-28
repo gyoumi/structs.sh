@@ -1,4 +1,5 @@
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
+import { unionBounds } from '@/visualiser-src/common/bounds';
 import { nodeDiameter } from '@/visualiser-src/common/constants';
 
 /**
@@ -153,25 +154,27 @@ export const fitView = (
   );
   const smooth = transition === 'smooth' && prev.status === 'fitted' ? 'smooth' : 'instant';
   if (scale < minScale) {
+    // A node about to appear is the focus before the drawing reaches that far.
+    const drawing = unionBounds(box, focus ?? null) ?? box;
     const x = panAlong({
       prev: prev.status === 'fitted' ? { ...prev, offset: prev.x } : prev,
       scale: minScale,
       padding: paddingX,
       stage: { start: 0, length: availableWidth },
-      drawing: { start: box.x, length: box.width },
+      drawing: { start: drawing.x, length: drawing.width },
       focus: focus ? { start: focus.x, length: focus.width } : null,
     });
     const y =
-      minScale * box.height > availableHeight - 2 * paddingY
+      minScale * drawing.height > availableHeight - 2 * paddingY
         ? panAlong({
             prev: prev.status === 'fitted' ? { ...prev, offset: prev.y } : prev,
             scale: minScale,
             padding: paddingY,
             stage: { start: insetTop, length: availableHeight },
-            drawing: { start: box.y, length: box.height },
+            drawing: { start: drawing.y, length: drawing.height },
             focus: focus ? { start: focus.y, length: focus.height } : null,
           })
-        : insetTop + availableHeight / 2 - minScale * (box.y + box.height / 2);
+        : insetTop + availableHeight / 2 - minScale * (drawing.y + drawing.height / 2);
     return { status: 'fitted', scale: minScale, x, y, transition: smooth };
   }
   return {

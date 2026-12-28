@@ -2865,7 +2865,9 @@ same number. Past that the stage pans, now up and down as well as sideways:
 - At rest it starts from the drawing's top left.
 - It pans only in the directions the drawing is too big for. In the other it stays as it was: centred up and down, or
   from the left.
-- A drawing that fits at that size or larger looks as it did.
+- A drawing that fits at that size or larger looks as it did. v2 also zooms a short list out a little to make room for the
+  node a step is about to add. This doesn't.
+- A node added far along a long list is in view as it appears, and then the stage goes back to the head for the walk, as in v2.
 
 A topic asks for it with `minScale` in `topics.ts`. Trees and sorting can't have it, as their steps don't say what is
 being worked on. Heaps' steps do, but heaps weren't part of the decision, so they still shrink.
