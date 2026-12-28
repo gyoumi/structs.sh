@@ -22,6 +22,7 @@ export const DEBUGGER_PROGRAMS: DebuggerProgram[] = [
   { file: 'tree_and_list.c' },
   { file: 'tree_names.c' },
   { file: 'typedef_names.c' },
+  { file: 'typedef_next.c' },
   { file: 'list_middle.c' },
   { file: 'two_lists.c' },
   { file: 'shared_next.c' },

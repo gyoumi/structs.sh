@@ -47,6 +47,7 @@ const NODE_TYPE_DECL: TypeDeclaration = {
     { name: 'value', typeName: 'int' },
     { name: 'next', typeName: 'struct node *' },
   ],
+  links: ['next'],
 };
 
 const nextFrame = () =>
