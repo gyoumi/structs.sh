@@ -8,7 +8,7 @@ const SOURCE = 'int main(void) { return 0; }\n';
 const freshCompileC = async () => (await import('./clang')).compileC;
 
 /** Makes the next compile of the helper end in `outcome`; everything else goes to the real clang. */
-const breakHelperOnce = (outcome: () => Promise<undefined>) => {
+const breakHelperOnce = (outcome: () => Promise<Record<string, never>>) => {
   const realClang = commands.clang;
   let broken = false;
   vi.spyOn(commands, 'clang').mockImplementation((args, files, options) => {
@@ -26,7 +26,7 @@ describe('compileC and its input helper', () => {
 
   it.each([
     ['fails', () => Promise.reject(new Error('out of memory'))],
-    ['leaves no file', () => Promise.resolve(undefined)],
+    ['leaves no file', () => Promise.resolve({})],
   ])(
     'tries the helper again after a compile of it that %s',
     async (how, outcome) => {

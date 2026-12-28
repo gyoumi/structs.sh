@@ -85,7 +85,7 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `useCursor.ts` keeps `cursorOffsetFromEnd` after `clearInput`, and `CustomCaret.tsx` slices the input at `input.length - shifts`, which turns negative once the input is shorter than the offset.
   - **Temporary gate:** `bombadil/debugger/consoleActions.ts` never presses Home, ArrowLeft, ArrowUp or Delete in the console; `consoleInputKept` always requires the mirror to show exactly what the input holds. Remove that gate when fixing B12.
 
-- **B13. A prompt printed without a newline is not shown while the program waits for its input.** (Fixed in #PRNUM.)
+- **B13. A prompt printed without a newline is not shown while the program waits for its input.** (Fixed in #293.)
   - **Found by:** `2b.3` probes on `/debugger`.
   - **Repro:** Compile `list_length_recursive.c` and step until it waits for the list size (step 3). The console shows only the `gcc` line, not `Enter list size: `. The prompt appears only with the next newline or at the end, after the lines typed in the meantime; a real terminal shows it first.
   - **Root cause:** the program's stdout is line-buffered, and the runner does not show the pending text when the program stops to read stdin.
