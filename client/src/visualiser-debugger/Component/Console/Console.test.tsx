@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@/test/setup';
 import { describe, expect, test } from 'vitest';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import {
   clickCompile,
   compiledFiles,
@@ -14,6 +14,7 @@ import {
 } from '@/test/debuggerSession';
 import { storedItems } from '@/visualiser-debugger/Component/FileTree/FS/testTrees';
 import useConsolePathStore from '@/visualiser-debugger/Store/consolePathStore';
+import { useUserFsStateStore } from '@/visualiser-debugger/Store/userFsStateStore';
 import Console from './Console';
 
 const PROMPT = 'structs.sh/root % ';
@@ -301,4 +302,109 @@ test('after cd work/ the prompt and pwd have no extra slash, and cd .. goes to r
       items: [...ITEMS, 'root/work/t.c'],
     })
   );
+});
+
+const enter = (line: string) => {
+  type(line);
+  pressEnter();
+};
+const files = () => useUserFsStateStore.getState().fileSystem;
+const addFileToRoot = (name: string) =>
+  act(() => {
+    const file = { name, path: `root/${name}`, data: 'NEW', parentPath: 'root' };
+    if (!files().addFile({ ...file, type: 'file' })) {
+      throw new Error(`test setup: could not make root/${name}`);
+    }
+  });
+const showConsole = () =>
+  renderWithFiles(
+    { 'a.c': 'A', work: {}, 'structs.sh': { 'root % rm a.c': '', 'root % mkdir d': '' } },
+    <Console scrollToBottom={() => {}} />
+  );
+const SHOWN = ['root/a.c', 'root/work/', 'root/structs.sh/'].concat(
+  ['rm a.c', 'mkdir d'].map((command) => `root/structs.sh/root % ${command}`)
+);
+
+test('ls, ls -la, rm / and cd .. where a file took the place of the working folder', () => {
+  showConsole();
+  enter('cd work');
+  act(() => {
+    files().deleteFile(files().getDirFromPath('root/work')!);
+  });
+  addFileToRoot('work');
+  ['ls', 'ls -la', 'rm /', 'cd ..'].forEach(enter);
+  const where = 'in root/work, now a file, entered ls, ls -la, rm / and cd ..';
+  expect(shownLines(), `${where}: lines the console shows`).toEqual([
+    `${PROMPT}cd work`,
+    `${WORK}ls`,
+    'ls: .: No such file or directory',
+    `${WORK}ls -la`,
+    'ls: .: No such file or directory',
+    `${WORK}rm /`,
+    'rm: /: is not a file',
+    `${WORK}cd ..`,
+  ]);
+  expect(input().value, `${where}: the prompt`).toBe(PROMPT);
+  expect(files().getFileFromPath('root/work')?.data, `${where}: the text of the file work`).toBe(
+    'NEW'
+  );
+});
+
+describe('a command runs once, when Enter is pressed at the prompt', () => {
+  test.each([
+    {
+      line: 'mkdir d',
+      then: 'nothing else',
+      change: () => {},
+      items: [...SHOWN, 'root/d/'],
+    },
+    {
+      line: 'rm a.c',
+      then: 'a.c made again',
+      change: () => addFileToRoot('a.c'),
+      items: [...SHOWN.slice(1), 'root/a.c'],
+    },
+  ])('not again when the console is shown again: $line, $then', ({ line, then, change, items }) => {
+    const { unmount } = showConsole();
+    enter(line);
+    change();
+    const where = `in root, entered "${line}", ${then}`;
+    expect(storedItems(), `${where}: stored items`).toEqual(items);
+    unmount();
+    render(<Console scrollToBottom={() => {}} />);
+    const again = `${where}, then the console was hidden and shown again`;
+    expect(shownLines(), `${again}: lines the console shows`).toEqual([`${PROMPT}${line}`]);
+    expect(storedItems(), `${again}: stored items`).toEqual(items);
+  });
+
+  test.each(['rm a.c', 'mkdir d'])(
+    'not when ls prints a line that reads like one: %s',
+    (command) => {
+      showConsole();
+      const line = `ls structs.sh/root % ${command}`;
+      enter(line);
+      const where = `in root, with a file of that name, entered "${line}"`;
+      expect(storedItems(), `${where}: stored items`).toEqual(SHOWN);
+      expect(shownLines(), `${where}: lines the console shows`).toEqual([
+        `${PROMPT}${line}`,
+        `${PROMPT}${command}`,
+      ]);
+    }
+  );
+
+  test.each([
+    {
+      what: 'the program printed',
+      act: (text: string) => fire((events) => events.output(`${text}\n`)),
+    },
+    { what: 'the user typed for the program', act: enter },
+  ])('not when it is text $what during a session', ({ what, act: send }) => {
+    showConsole();
+    openFile('root/a.c');
+    startSession();
+    send(`${PROMPT}mkdir d`);
+    const where = `session of root/a.c, "${PROMPT}mkdir d" is text ${what}`;
+    expect(storedItems(), `${where}: stored items`).toEqual(SHOWN);
+    expect(shownLines(), `${where}: lines the console shows`).toEqual([GCC_A, `${PROMPT}mkdir d`]);
+  });
 });

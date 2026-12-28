@@ -97,6 +97,12 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
     const { appendConsoleChunks } = useGlobalStore.getState();
 
     const newPath = resolvePath(currWorkingDir, dirPath);
+    // Going up always works, so that a deleted working folder can be left.
+    if (currWorkingDir.startsWith(`${newPath}/`)) {
+      updatePrefixPath(newPath);
+      return;
+    }
+
     if (fileSystem.getFileFromPath(newPath)) {
       appendConsoleChunks(`cd: ${dirPath}: Not a directory\n`);
       return;
@@ -116,7 +122,7 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
     const { appendConsoleChunks } = useGlobalStore.getState();
 
     const target = path === '' ? currWorkingDir : resolvePath(currWorkingDir, path);
-    if (fileSystem.getFileFromPath(target)) {
+    if (path !== '' && fileSystem.getFileFromPath(target)) {
       appendConsoleChunks(`${path}\n`);
       return;
     }
@@ -182,7 +188,8 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
       return;
     }
 
-    const filePath = `${currWorkingDir}/${fileName}`;
+    const target = withoutEmptyParts(fileName);
+    const filePath = target === '' ? 'root' : `${currWorkingDir}/${target}`;
     // Check if file exists
     const fileToBeDeleted = fileSystem.getFileFromPath(filePath);
     if (!fileToBeDeleted) {

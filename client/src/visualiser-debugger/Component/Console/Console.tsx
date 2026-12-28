@@ -24,12 +24,6 @@ const Console = ({ scrollToBottom }: ConsoleProp) => {
     setInput(isSessionActive ? '' : prefix);
   }, [isSessionActive, prefix]);
 
-  // Every time when user add input to console, check the corresponding command
-  useEffect(() => {
-    const chunk = consoleChunks.at(-1);
-    if (chunk?.startsWith(prefix)) runCommand(chunk.slice(prefix.length));
-  }, [consoleChunks, prefix]);
-
   const handleInput = async (currInput: string) => {
     if (isSessionActive) {
       setInput(currInput);
@@ -42,13 +36,15 @@ const Console = ({ scrollToBottom }: ConsoleProp) => {
     }
   };
 
-  const clearInput = () => {
+  const handleEnter = () => {
     if (isSessionActive) {
       setInput('');
       return;
     }
 
-    setInput(prefix);
+    runCommand(input.slice(prefix.length));
+    // The command may have changed the working folder.
+    setInput(useConsolePathStore.getState().prefix);
   };
 
   const focus = () => {
@@ -82,7 +78,7 @@ const Console = ({ scrollToBottom }: ConsoleProp) => {
         <CustomCaret
           input={input}
           handleInput={handleInput}
-          clearInput={clearInput}
+          onEnter={handleEnter}
           scrollToBottom={scrollToBottom}
           inputRef={inputElement}
         />

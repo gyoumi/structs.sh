@@ -319,8 +319,6 @@ describe('a working folder deleted in the pane (B14 fixed)', () => {
   });
   it('ls, touch and mkdir print not-found messages and change nothing', () => {
     expectRun(DEAD, 'root/work', 'ls', result(DEAD, 'root/work', { output: 'ls: .: No such file or directory\n' }), 'ls in a dead folder');
-    const replaced = withChild(DEAD, 'root', file('work'));
-    expectRun(replaced, 'root/work', 'ls', result(replaced, 'root/work', { output: 'ls: .: No such file or directory\n' }), 'a file has taken the place of the dead folder');
     expectRun(DEAD, 'root/work', 'touch a.c', result(DEAD, 'root/work', { output: 'touch: a.c: No such file or directory\n' }), 'touch in a dead folder');
     expectRun(DEAD, 'root/work', 'touch a.c b.c', result(DEAD, 'root/work', { output: 'touch: a.c: No such file or directory\ntouch: b.c: No such file or directory\n' }), 'touch multiple in a dead folder');
     expectRun(DEAD, 'root/work', 'touch a/b', result(DEAD, 'root/work', { output: SLASH_IN_FILE }), 'slash check comes before dead-folder check');
@@ -332,6 +330,21 @@ describe('a working folder deleted in the pane (B14 fixed)', () => {
     for (const line of ['ls ..', 'ls /', 'ls root']) expectRun(DEAD, 'root/work', line, result(DEAD, 'root/work', { output: names }), 'root is there');
     expectRun(DEAD, DEEP, 'ls ..', result(DEAD, DEEP, { output: NOT_LISTED('..') }), 'the parent is deleted too');
     expectRun(DEAD, 'root/work', 'ls sub', result(DEAD, 'root/work', { output: NOT_LISTED('sub') }), 'nothing exists in a dead folder');
+  });
+  it('rm of the root folder, cd .. and ls do not care whether a file took its place', () => {
+    const replaced = withChild(DEAD, 'root', file('work', 'W'));
+    for (const [tree, what] of [[DEAD, 'root/work is deleted'], [replaced, 'a file called work took its place']]) {
+      for (const path of ['/', '///']) {
+        for (const cwd of ['root/work', DEEP]) expectRun(tree, cwd, `rm ${path}`, result(tree, cwd, { output: NOT_A_FILE(path) }), `${path} is always the root folder; ${what}`);
+      }
+      for (const line of ['cd ..', 'cd ../']) {
+        expectRun(tree, DEEP, line, result(tree, 'root/work'), `up one folder; ${what}`);
+        expectRun(tree, 'root/work', line, result(tree, 'root'), `up to root; ${what}`);
+      }
+      for (const line of ['ls', 'ls -la']) {
+        for (const cwd of ['root/work', DEEP]) expectRun(tree, cwd, line, result(tree, cwd, { output: NOT_LISTED('.') }), `the working folder is gone; ${what}`);
+      }
+    }
   });
   it('a missing operand is said first', () => {
     for (const verb of ['mkdir', 'touch', 'rm']) expectRun(DEAD, 'root/work', verb, result(DEAD, 'root/work', { output: MISSING(verb) }), 'nothing was named');
