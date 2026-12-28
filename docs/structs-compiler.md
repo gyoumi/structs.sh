@@ -2557,6 +2557,77 @@ puzzles in `docs/puzzle-ideas.md` need one that can score answers. Its way into 
 gone: `runHeapStepLog`, `heapTypes.ts` and `binary-heap` in `step_log_wire.rs`. What it answered is kept in
 `e2e/fixtures/heap-runs/rust-heap.json`, which a test replays on the C.
 
+### 27. The hash table page in C (steps 10a to 10c)
+
+**Draft, waiting on the open questions below.** The page works as the heap's did before step 9: a step log
+from Rust (`game-server/crumbs/src/hash_table.rs`), C that nothing runs in `codeSnippets.ts`, and line numbers
+kept by hand in `stepLines.ts`. It is the last page to wait for `crumbs.wasm`.
+
+**The C.** `linear_probing.c` has the page's `insert`, `search` and `delete` word for word, the struct,
+`create_table`, and a `set` that only builds the starting table, tombstones included.
+
+```c
+typedef enum { EMPTY, OCCUPIED, DELETED } State;
+
+typedef struct hashTable {
+    int *keys;
+    State *state;
+    int size;
+} *HashTable;
+```
+
+Checked on 28 December 2026 with a throwaway file: the three functions compile word for word, `printf`, `bool`
+and the pointer typedef included, and they run on a table with tombstones. An insert past two full buckets
+and a tombstone records 29 stops.
+
+**What the compiler lacks.** `//@structs array(struct hashTable, data: keys, size: size)` gives every key at
+every step, but not whether a bucket is empty, full or deleted. The array annotation gets one more, optional
+field, `state: state`, for an array of the same size beside the data. Reading the state from memory keeps the
+C as the only thing that decides it. Working it out from the lines that ran would be a second copy of the rules.
+
+**`hashSteps(run, operation)`** gives today's steps, each with its line and the table once it is done:
+
+| Operation | Line | Step |
+|---|---|---|
+| All | 2 | `computeHash` |
+| `insert` | 6 | `probe` of a full bucket |
+| | 10, or 9 if one is already remembered | `probe` of a tombstone |
+| | 12 | `probe` of an empty bucket |
+| | 7, 18, 21 | `alreadyPresent`, `tableFull`, `place` |
+| `search`, `delete` | 5 | `probe` of an empty bucket |
+| | 8 | `probe` of any other |
+| | 9 | `found`, or `markTombstone` |
+| | 6, or after every bucket 12 in `search` and 13 in `delete` | `notFound` |
+
+**Special cases**, all matched first, with 10c to choose which to keep:
+
+| | What the page shows |
+|---|---|
+| T1 | A probe is one step, on the line that settled it. The lines that work out `idx` and the checks that failed aren't shown |
+| T2 | On an empty bucket, `insert` shows line 12, and not line 13 choosing it as the target |
+| T3 | Placing a key is one step on line 21. Line 22, which marks the bucket full, isn't shown |
+
+**A quirk of the C.** `delete` prints "Not found" only after trying every bucket. When it stops at an empty one,
+it returns without printing. It is copied as it is, and 10c can change it.
+
+| Step | Scope |
+|---|---|
+| **10a** | The `state` field, `linear_probing.c`, `hashSteps`, and motion recordings of today's page. Nothing a user sees changes |
+| **10b** | The page on that C, with a side-by-side video. `codeSnippets.ts`, `stepLines.ts`, `runHashTableStepLog` and the step log export go, and so does the page's loading screen, as no page waits for `crumbs.wasm` then |
+| **10c** | Choose which of T1 to T3 to keep, and whether to fix the quirk |
+
+**Open question: hash table v2.** [`hash-table-v2.md`](hash-table-v2.md) adds separate chaining, quadratic probing and
+double hashing, all in Rust. On 28 December 2026 all three and the strategy picker are merged into
+`hash-table-v2`, and the animated switch (3c) is on `feat/hash-table-reinsert` with uncommitted edits. Neither is
+in `dev`. That branch merges into `dev` with 11 conflicts, and into `structs-compiler` with 15.
+
+| Order | For | Against |
+|---|---|---|
+| **Port linear probing first**, then bring v2 over with each strategy as a C file | Starts now, in small steps. v2's drawing, share links and picker are used as they are, and its Rust becomes the recordings to check the C against | v2 reaches users later, and 10b's changes to the page are redone in part when v2 arrives |
+| **Finish v2 first**, merge it into `dev` and then here, and port all four at once | The page is ported once. v2 reaches `dev` sooner | Three merges with conflicts first, more work on Rust that then goes, and a port four times the size |
+
+10a is needed either way, and touches no file that v2 changes apart from this plan.
+
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
 Every element and motion in the compiled BST and linked-list visualisers (and the debugger's tree and list
@@ -2672,3 +2743,14 @@ the sorting page's bars ([details](#26-the-heap-page-in-c-steps-9a-to-9c)).
 | **9a** | `max_heap.c`, `min_heap.c` and `heapSteps`, and recordings of today's page | The same steps and lines as the Rust heap gives, for every operation on every small heap and on random ones of up to 15 keys. Motion recordings of the page, made before it changes. Nothing a user sees changes |
 | **9b** | The heap page on that C | The same look, motions and counts, checked against the recordings, and a side-by-side video. The text snippets, `stepLines.ts` and the page's way into the Rust heap go |
 | **9c** | Choose the special cases to keep | H1 to H4, dropped or kept, with the recordings made again where that changes them |
+
+## Then: hash tables
+
+**Decided on 28 December 2026:** hash tables are next. The page plays a Rust step log and shows its C as text,
+as the heap's did ([details](#27-the-hash-table-page-in-c-steps-10a-to-10c)).
+
+| Step | Scope | Deliverable |
+|---|---|---|
+| **10a** | `linear_probing.c` and `hashSteps`, a `state` field for the array annotation, and recordings of today's page | The same steps and lines as the Rust table gives. Nothing a user sees changes |
+| **10b** | The hash table page on that C | The same look, motions and counts, and a side-by-side video. No page waits for `crumbs.wasm` |
+| **10c** | Choose the special cases to keep | T1 to T3 and the quirk in `delete`, with the recordings made again where that changes them |
