@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { sessionCacheKey } from './sessionPlugin';
+import { sessionCacheKey, type sessionPlugin } from './sessionPlugin';
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -91,13 +91,43 @@ describe("sessionPlugin in Vitest's cache", () => {
     const vitest = here('../../../../node_modules/vitest/vitest.mjs');
     // The default reporters would add these runs to the job summary on GitHub.
     const options = ['run', '--root', folder, '--reporter=dot'];
-    await promisify(execFile)(process.execPath, [vitest, ...options], { cwd: folder });
+    await promisify(execFile)(process.execPath, [vitest, ...options], { cwd: folder }).catch(
+      ({ message, stdout }) => {
+        throw new Error(`${message}\n${stdout}`);
+      }
+    );
     return readFileSync(join(folder, 'imported'), 'utf8');
   };
 
-  it('compiles C again only after the instrumenter changes', async () => {
+  beforeEach(() => {
     mkdirSync(join(folder, 'generated'));
     copyFileSync(here('./sessionPlugin.ts'), join(folder, 'sessionPlugin.ts'));
+  });
+
+  // In watch mode the process goes on compiling with the instrumenter it loaded first.
+  it("doesn't cache C under an instrumenter built since the process started", async () => {
+    type Hook = { configureVitest: (context: object) => void };
+    type Copy = { sessionPlugin: typeof sessionPlugin };
+    const copy: Copy = await import(/* @vite-ignore */ join(folder, 'sessionPlugin.ts'));
+    let keyOf: (module: { id: string }) => unknown = () => 'not registered';
+    (copy.sessionPlugin() as unknown as Hook).configureVitest({
+      defineCacheKeyGenerator: (generator: typeof keyOf) => {
+        keyOf = generator;
+      },
+    });
+    const keyWith = (instrumenter: string) => {
+      write('generated/instrumenter.wasm', instrumenter);
+      return keyOf({ id: '/src/list.c?session' });
+    };
+    const first = keyWith('old');
+    expect(first, 'instrumenter "old", the first one seen: a key').toEqual(
+      expect.stringMatching(/^[0-9a-f]+$/)
+    );
+    expect(keyWith('new'), 'then rebuilt as "new": false, so not cached').toBe(false);
+    expect(keyWith('old'), 'then back to "old": its key again').toBe(first);
+  });
+
+  it('compiles C again only after the instrumenter changes', async () => {
     write('instrumenter.ts', COMPILER);
     write('vitest.config.ts', CONFIG);
     write('list.test.ts', TEST);
