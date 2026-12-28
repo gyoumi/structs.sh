@@ -197,7 +197,7 @@ describe('states made by hand', () => {
         'struct letter': {
           typeName: 'struct letter',
           type: DataStructureType.LinkedList,
-          value: { name: 'c', typeName: 'char' },
+          value: { name: 'c', typeName: 'char', isChar: true },
           next: { name: 'next', typeName: 'struct letter *' },
         },
       },
@@ -265,7 +265,7 @@ int main(void) {
         'struct node': {
           typeName: 'struct node',
           type: DataStructureType.LinkedList,
-          value: { name: 'value', typeName: 'struct pair' },
+          value: field('value', 'struct pair'),
           next: { name: 'next', typeName: 'struct node *' },
         },
       },

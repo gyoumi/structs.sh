@@ -33,7 +33,7 @@ const LIST_ANN_A: UserAnnotation = freeze({
     'struct node': freeze({
       typeName: 'struct node',
       type: DataStructureType.LinkedList,
-      value: { name: 'value', typeName: 'int' },
+      value: { name: 'value', typeName: 'int', isChar: false },
       next: { name: 'next', typeName: 'struct node *' },
     }),
   }),
@@ -45,7 +45,7 @@ const LIST_ANN_B: UserAnnotation = freeze({
     'struct node': freeze({
       typeName: 'struct node',
       type: DataStructureType.LinkedList,
-      value: { name: 'other', typeName: 'int' },
+      value: { name: 'other', typeName: 'int', isChar: false },
       next: { name: 'next', typeName: 'struct node *' },
     }),
   }),

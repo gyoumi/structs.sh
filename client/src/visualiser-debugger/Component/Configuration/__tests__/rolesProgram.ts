@@ -6,7 +6,7 @@ import type { ProgramState } from '@/visualiser-debugger/Types/programState';
 // section 11), for the Configure panel's tests. TYPES is recordRun's `types`
 // for it and STATE the step on the line marked @state, as toProgramState makes
 // it. Both were recorded from the file; treeOptions.test.ts records it again
-// and checks they still match, `links` and `tree` included.
+// and checks they still match, `links`, `list` and `tree` included.
 
 export const SOURCE_NAME = 'roles_program.c';
 
@@ -46,8 +46,24 @@ export const PAIR_TREE: NonNullable<TypeDeclaration['tree']> = {
   found: null,
 };
 
+/** What a list's node can show, by struct: every field here, and the first number or `char` to start on. */
+const NODE_LIST: NonNullable<TypeDeclaration['list']> = {
+  values: [...NODE_TREE.values, ...NODE_TREE.links],
+  value: 'height',
+};
+const PAIR_LIST: NonNullable<TypeDeclaration['list']> = {
+  values: [...PAIR_TREE.values, ...PAIR_TREE.links],
+  value: 'tag',
+};
+
 export const TYPES: TypeDeclaration[] = [
-  { typeName: 'struct node', fields: NODE_FIELDS, links: ['left', 'right'], tree: NODE_TREE },
+  {
+    typeName: 'struct node',
+    fields: NODE_FIELDS,
+    links: ['left', 'right'],
+    list: NODE_LIST,
+    tree: NODE_TREE,
+  },
   { typeName: 'Node', fields: NODE_FIELDS, links: ['left', 'right'] },
   {
     typeName: 'struct list',
@@ -56,6 +72,13 @@ export const TYPES: TypeDeclaration[] = [
       { name: 'next', typeName: 'struct list *' },
     ],
     links: ['next'],
+    list: {
+      values: [
+        { name: 'value', typeName: 'int', isChar: false },
+        { name: 'next', typeName: 'struct list *', isChar: false },
+      ],
+      value: 'value',
+    },
   },
   {
     typeName: 'struct pair',
@@ -66,6 +89,7 @@ export const TYPES: TypeDeclaration[] = [
       { name: 'b', typeName: 'struct pair *' },
     ],
     links: ['a', 'b'],
+    list: PAIR_LIST,
     tree: PAIR_TREE,
   },
   {

@@ -127,6 +127,25 @@ test.describe('linked list visualisation', () => {
     expect(debuggerPage.consoleErrors(), 'typedef_next.c stepped to line 34: errors the page logged or threw').toEqual([]);
   });
 
+  // Line numbers refer to e2e/programs/typedef_value.c. What the user saw: a
+  // node showed the address in its next, not its value, when the value's type
+  // was a typedef or next was declared first.
+  test('a node shows its value when a typedef hides the type and next is declared first', async ({ debuggerPage }) => {
+    await debuggerPage.openProgram('typedef_value.c');
+    await debuggerPage.startSession();
+    await debuggerPage.stepUntilLine(25); // the list built: 1 -> 2 -> 3
+
+    const { drawn } = await new DebuggerPictures(debuggerPage, 1).settled('typedef_value.c line 25');
+    const at = 'typedef_value.c line 25, typedef int Item; struct node { struct node *next; Item value; }, the list built as 1 -> 2 -> 3';
+    expect
+      .soft(drawn, `${at}: everything drawn. Each node shows its value, not the address in its next`)
+      .toEqual({ list: { nodes: ['1', '2', '3'], arrows: ['1 -> 2', '2 -> 3'], names: ['list: 1'] } });
+    expect
+      .soft(await debuggerPage.configure.fieldShown('struct node', 'Node Data'), `${at}: the field Node Data shows`)
+      .toBe('value');
+    expect(debuggerPage.consoleErrors(), 'typedef_value.c stepped to line 25: errors the page logged or threw').toEqual([]);
+  });
+
   // Line numbers refer to e2e/programs/freed_next.c. What the user saw: from
   // free(gone) on, nothing in the drawing changed until the last node pointing
   // at the freed one was set again, with an error in the console at each step.
