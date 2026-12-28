@@ -15,7 +15,7 @@ export type Scope = {
   callable: { name: string; signature: ProgramFunction }[];
   /** Its function's variables that are declared so far, by name. */
   locals: Record<string, Local>;
-  /** The names each block it's in declares, innermost first. More are added as they're written. */
+  /** The names each block it's in declares, innermost first, which grow as they're written. */
   blocks: string[][];
   inLoop: boolean;
   leave: { returning: (value: Value) => string; label: string };

@@ -37,7 +37,7 @@ double sum(int count, ...) {
 struct pair *live[4096];
 int lives = 0;
 struct pair *new_pair(void) {
-  struct pair *made = malloc(sizeof *made);
+  struct pair *made = calloc(1, sizeof *made);
   if (lives == 4096) exit(9);
   live[lives++] = made;
   return made;

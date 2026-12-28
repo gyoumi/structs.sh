@@ -51,7 +51,7 @@ export type Expression =
 export type Statement =
   | { does: 'evaluate'; value: Expression }
   | { does: 'print'; as: 'integer' | 'decimal' | 'characters' | 'error'; value: Expression }
-  /** It may take the name of a number in an outer block, and so hide it. */
+  /** It may take the name of another number, and hide it until the end of the block. */
   | { does: 'declare'; type: NumberType; hides: number | null; value: Expression }
   | { does: 'declare text'; size: number; value: Expression }
   | {

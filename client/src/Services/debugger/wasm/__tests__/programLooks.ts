@@ -2,25 +2,17 @@
 export type Look = {
   function: string;
   /**
-   * Every variable the debugger should show there, and whether it's set by then. Call it once the
-   * program is written, as the debugger also shows the ones that are declared further down.
+   * The variables that are only declared further down, which the debugger may show already, as
+   * garbage. Call it once the program is written.
    */
-  isSet: () => Record<string, boolean>;
+  notYetDeclared: () => Set<string>;
 };
 
+/** `blocks` has the names each block the look is in declares, which grow as they're written. */
 export const lookAt = (functionName: string, blocks: string[][]): Look => {
-  const declaredSoFar = blocks.map((names) => names.length);
+  const declared = new Set(blocks.flat());
   return {
     function: functionName,
-    isSet: () => {
-      const isSet: Record<string, boolean> = {};
-      // An inner variable hides an outer one, even before it's declared.
-      blocks.forEach((names, block) =>
-        names.forEach((name, i) => {
-          isSet[name] ??= i < declaredSoFar[block];
-        })
-      );
-      return isSet;
-    },
+    notYetDeclared: () => new Set(blocks.flat().filter((name) => !declared.has(name))),
   };
 };

@@ -46,9 +46,9 @@ const writeLeave = (
   return `if (${write(test, scope).c}) ${how}`;
 };
 
-/** The numbers of outer blocks and its function's parameters. */
-const numbersToHide = ({ blocks: [innermost, ...outer], numbers }: Scope) =>
-  outer.flat().filter((name) => !innermost.includes(name) && numbers.some(({ c }) => c === name));
+/** Its function's numbers, not the globals or the fields of structs. */
+const localNumbers = ({ locals, numbers }: Scope) =>
+  numbers.map(({ c }) => c).filter((c) => c in locals);
 
 /**
  * Writes the statements of one function. With `looks`, it prints the variables before each statement
@@ -82,7 +82,7 @@ export const createWriter = (functionName: string, looks: Look[] | null) => {
           `${name}[1] = 5;`,
           `void *after_${name} = malloc(8);`,
           `${name} = realloc(${name}, ${size + 30} * sizeof(int));`,
-          `free(after_${name});`,
+          `free(after_${name}); after_${name} = NULL;`,
           `note(${name}[0] + ${name}[1]);`,
         ],
       }[on];
@@ -134,14 +134,22 @@ export const createWriter = (functionName: string, looks: Look[] | null) => {
           return same(PRINTS[statement.as](write(statement.value, scope)));
         case 'declare': {
           const { type, hides, value } = statement;
-          const hideable = numbersToHide(scope);
-          const name =
-            hides === null || hideable.length === 0 ? nextName('n') : pick(hideable, hides);
+          const hideable = localNumbers(scope);
+          if (hides === null || hideable.length === 0) {
+            const name = nextName('n');
+            return {
+              lines: [`${type} ${name} = ${as(type, write(value, scope))};`],
+              scope: declareNumber(scope, name, type),
+            };
+          }
+          const name = pick(hideable, hides);
           const numbers = scope.numbers.filter(({ c }) => c !== name);
-          const known = { ...scope, numbers };
+          const inside = { ...scope, numbers, blocks: [[], ...scope.blocks] };
+          // In a block of its own, as the debugger shows it from the start of its block.
           return {
-            lines: [`${type} ${name} = ${as(type, write(value, known))};`],
-            scope: declareNumber(known, name, type),
+            lines: ['{', `${type} ${name} = ${as(type, write(value, inside))};`],
+            scope: declareNumber(inside, name, type),
+            ends: '}',
           };
         }
         case 'declare text': {

@@ -15,9 +15,10 @@ import { runWasi } from './run';
 // debugger, and compares what it prints with what the debugger shows on the same lines.
 // RANDOM_PROGRAMS=5000 tries that many new programs, instead of the same ones each time.
 //
-// The debugger gets these wrong so far, so they aren't checked. Fixing one makes this fail: then add
-// it to what the programs print, in statementSource.ts or programSource.ts.
-// - It doesn't list a struct passed by value, or a variable-length array.
+// The debugger gets these wrong so far, so they aren't checked:
+// - It doesn't list a struct passed by value, or a variable-length array. Once it does, this fails:
+//   then declare them in programSource.ts and statementSource.ts, so that the programs print them.
+// - It doesn't list static locals, which the programs don't have.
 // - It lists clang's own variable for a variable-length array's size.
 // - It rounds whole numbers past 2 ** 53, so they're compared once rounded.
 
@@ -58,22 +59,21 @@ const shownBy = async (
   const noLimits = { statementLimit: Infinity, timeLimitMs: Infinity, sizeLimit: Infinity };
   const { steps } = await recordRun(await instrumentProgram(wasm), { input, ...noLimits });
   const lookOn = source.split('\n').map((line) => /\\n@(\d+) /.exec(line)?.[1]);
-  return steps.flatMap(({ line, ...step }) => {
+  return steps.flatMap(({ function: name, line, variables, heap }) => {
     const look = lookOn[line - 1];
-    return look === undefined ? [] : [{ ...step, look: Number(look) }];
+    return look === undefined ? [] : [{ function: name, look: Number(look), variables, heap }];
   });
 };
 
 /** Clang's own variable for the size of a variable-length array, which the debugger lists. */
 const isFromClang = (name: string) => name.startsWith('__vla_expr');
 
-/** Without the variables that are only declared further down: they may be shown, as garbage. */
-const comparable = ({ function: name, look, variables, heap }: Seen, looks: Look[]) => {
-  const isSet = looks[look].isSet();
+const withoutGarbage = ({ variables, ...seen }: Seen, looks: Look[]): Seen => {
+  const garbage = looks[seen.look].notYetDeclared();
   const kept = Object.entries(variables).filter(
-    ([variable]) => isSet[variable] !== false && !isFromClang(variable)
+    ([name]) => !garbage.has(name) && !isFromClang(name)
   );
-  return { function: name, look, variables: Object.fromEntries(kept), heap };
+  return { ...seen, variables: Object.fromEntries(kept) };
 };
 
 describe('a recorded step', () => {
@@ -90,11 +90,15 @@ describe('a recorded step', () => {
             await shownBy(compiled.wasm, input, source),
           ];
           const given = `given ${JSON.stringify(input)}`;
+          expect(
+            printed.length,
+            `${given}, times it printed its variables:\n${source}`
+          ).toBeGreaterThan(0);
           shown.slice(0, printed.length).forEach((seen, i) => {
             expect(
-              comparable(seen, looks),
+              withoutGarbage(seen, looks),
               `${given}, shown against printed at the line with @${seen.look} of:\n${source}`
-            ).toEqual(comparable(printed[i], looks));
+            ).toEqual(printed[i]);
           });
           expect(shown.length, `${given}, times its variables were shown, of:\n${source}`).toBe(
             printed.length
