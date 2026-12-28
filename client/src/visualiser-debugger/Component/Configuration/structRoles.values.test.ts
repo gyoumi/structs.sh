@@ -188,6 +188,20 @@ const CHOICES: Case[] = [
     'letter',
     "'E'",
   ],
+  [
+    'wide_first',
+    'a `long double`, which can’t be read, before a number that can',
+    ['struct wide_first * next', 'long double wide', 'int count'],
+    'count',
+    '21',
+  ],
+  [
+    'only_wide',
+    'only a `long double`, which can’t be read',
+    ['struct only_wide * next', 'long double wide'],
+    'wide',
+    '??',
+  ],
 ];
 
 describe('value_forms.c: what each kind of node shows', () => {

@@ -898,7 +898,8 @@ annotationFor(type: TypeDeclaration, role: StructRole): DataStructureAnnotation 
   `values` has every number, `char`, `_Bool`, enum, array of `char`, pointer and struct, in the struct's order. `value` is
   the first of these there is: a number, a `char` or an array of `char`; a `_Bool` or an enum; any other field that
   isn't a pointer to the struct itself; the first of `values`. So a node shows an address only when it has nothing
-  better. A `char` behind a typedef is shown as a character. Until 28 December 2026 a type had to be written `int`,
+  better. A number of 16 bytes, such as a `long double`, can't be read, so it counts as any other field. A `char`
+  behind a typedef is shown as a character. Until 28 December 2026 a type had to be written `int`,
   `float`, `double`, `char` or as a pointer or a struct, and the first such field was picked. With `Item value` or
   with `next` first, that was `next`.
 - `StructRole.BinaryTree` is `'Binary Tree Node'`. Its first choice of fields is `tree.found`,

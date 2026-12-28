@@ -15,6 +15,9 @@ import {
   toTreeField,
 } from './findTrees';
 
+/** The debugger can't read a longer number, such as a `long double`: see readNumber in values.ts. */
+const LONGEST_NUMBER = 8;
+
 const optionsFor = (types: DebugType[], struct: Struct): ListOptions | null => {
   const links = selfLinks(types, struct);
   if (links.length === 0) return null;
@@ -26,9 +29,11 @@ const optionsFor = (types: DebugType[], struct: Struct): ListOptions | null => {
       isPlainValue(type) || type.kind === 'pointer' || (type.kind === 'struct' && !isUnion(type))
     );
   });
+  const isReadable = (type: DebugType) =>
+    isPlainValue(type) && (type.kind === 'array' || type.size <= LONGEST_NUMBER);
   // An address says little about a node, so a pointer is only shown when there's nothing else.
   const value =
-    values.find((field) => isPlainValue(typeOf(field)) && !isFlag(typeOf(field))) ??
+    values.find((field) => isReadable(typeOf(field)) && !isFlag(typeOf(field))) ??
     values.find((field) => isFlag(typeOf(field))) ??
     values.find((field) => !links.includes(field)) ??
     values[0];

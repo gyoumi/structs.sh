@@ -63,6 +63,8 @@ struct pair_then_word { struct pair_then_word *next; struct pair pair; char *wor
 struct name_then_id { struct name_then_id *next; char name[20]; int id; };
 struct id_then_name { struct id_then_name *next; int id; char name[20]; };
 struct letter_then_id { struct letter_then_id *next; Letter letter; int id; };
+struct wide_first { struct wide_first *next; long double wide; int count; };
+struct only_wide { struct only_wide *next; long double wide; };
 
 // Every kind at once, for picking each in the Configure panel.
 struct mixed {
@@ -130,6 +132,8 @@ int main(void) {
     MAKE(name_then_id); name_then_id->name[0] = 'c'; name_then_id->id = 16;
     MAKE(id_then_name); id_then_name->name[0] = 'd'; id_then_name->id = 17;
     MAKE(letter_then_id); letter_then_id->letter = 'E'; letter_then_id->id = 18;
+    MAKE(wide_first); wide_first->wide = 1; wide_first->count = 21;
+    MAKE(only_wide); only_wide->wide = 1;
     MAKE(mixed);
     mixed->next = mixed;
     mixed->seen = 1;
