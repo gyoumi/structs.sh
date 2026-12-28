@@ -13,7 +13,7 @@ import { TYPES, typeNamed } from './__tests__/rolesProgram';
 // drawn, and as what"): what a struct is drawn as by default, and with its
 // first choice of fields for a role. TYPES is what the recorder gives for
 // ./__tests__/roles_program.c; the two below are recorded here. Which fields can
-// be a list's next is in structRoles.links.test.ts.
+// be a list's next is in structRoles.links.test.tsx.
 
 const [DLIST, PARENTED] = await declaredTypes(
   'dlist_and_parented.c',

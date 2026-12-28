@@ -50,7 +50,7 @@ export type TreeOptions = {
 export type TypeDeclaration = {
   typeName: string;
   fields: { name: string; typeName: string }[];
-  /** The names of the fields that point to the struct itself. Only for a struct that has any. */
+  /** The fields that point to the struct or union itself. Only for one that has any. */
   links?: string[];
   /** Only for a struct that could be drawn as a tree. */
   tree?: TreeOptions;
