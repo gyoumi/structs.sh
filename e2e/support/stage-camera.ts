@@ -93,6 +93,19 @@ export const settledStageView = async (page: Page, context: string): Promise<Sta
   return view!;
 };
 
+/**
+ * Does `action`, which can be several clicks, before the page runs its next animation frame: its clock, which runs them, is stopped
+ * meanwhile. Then lets a few frames run, for what the page put off to them. Call `page.clock.install()` before opening the page.
+ */
+export const beforeNextFrame = async (page: Page, action: () => Promise<void>): Promise<void> => {
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000);
+  await action();
+  await page.clock.resume();
+  await page.evaluate(async () => {
+    for (let frame = 0; frame < 4; frame += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
+};
+
 /** Presses Next step, and returns what the stage shows once the step is over. */
 export const nextStageView = async (page: Page, context: string): Promise<StageView> => {
   const transport = new TransportControls(page);
@@ -134,6 +147,13 @@ export const sameCamera = (a: StageView, b: StageView): boolean =>
 /** The views whose camera isn't where the first one's is, by name. */
 export const cameraMoves = (views: { at: string; view: StageView }[]): string[] =>
   views.filter(({ view }) => !sameCamera(view, views[0].view)).map(({ at, view }) => `${at}: ${describeCamera(view)}, not ${describeCamera(views[0].view)}`);
+
+/** Which of the moves `watchCamera` noted went somewhere other than where `view` has the camera, to the pixel `sameCamera` allows. */
+export const movesAwayFrom = (view: StageView, moves: CameraMove[]): string[] =>
+  moves.flatMap(({ how, from, to }) => {
+    const [x, y, scale] = (to.match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number);
+    return sameCamera(view, { ...view, camera: { x, y, scale } }) ? [] : [`${how} from ${from} to ${to}`];
+  });
 
 /**
  * From now on, notes each time the page moves the camera, and returns a reader of the moves so far. A move glides when a

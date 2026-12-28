@@ -2,7 +2,7 @@ import { test, expect } from '../support/visualiser-test';
 import { chainLink } from '../support/hash-table-chains';
 import { EMPTY_LINK, HashTableStrategyPicker, STRATEGY_NAMES, type Strategy } from '../support/hash-table-strategy';
 import { LONG_LIST } from '../support/list-runs';
-import { cameraMoves, describeCamera, hiddenParts, nextStageView, probedBucket, probedOutOfView, sameCamera, settledStageView, stageViewsOfRun, watchCamera } from '../support/stage-camera';
+import { beforeNextFrame, cameraMoves, describeCamera, hiddenParts, movesAwayFrom, nextStageView, probedBucket, probedOutOfView, sameCamera, settledStageView, stageViewsOfRun, watchCamera } from '../support/stage-camera';
 import { StageGeometry } from '../support/stage-geometry';
 import { watchFirstStep } from '../support/stage-pan';
 import { parseStep } from '../support/transport-controls';
@@ -24,42 +24,70 @@ const phone = (width: number, height: number) => ({ name: `a ${width}x${height} 
 const PHONE = phone(390, 844);
 /** Tall enough for a whole column of buckets. */
 const TALL = { name: 'a 1440x1700 desktop', use: { viewport: { width: 1440, height: 1700 } } };
+/** Tall enough to draw a column above the smallest size, at about 0.59, and still well below a row's size, about 1.06. */
+const TALLISH = { name: 'a 1500x1150 desktop', use: { viewport: { width: 1500, height: 1150 } } };
 
 const namesOf = (parts: { name: string }[]) => parts.map(({ name }) => name);
 const BUCKETS = Array.from({ length: 11 }, (_, b) => `bucket ${b}`);
 
-test.describe(`switching between a row and a column on ${DESKTOP.name}`, () => {
+for (const screen of [DESKTOP, TALLISH]) {
+  test.describe(`on ${screen.name}`, () => {
+    test.use(screen.use);
+
+    test('a column that becomes a row is drawn bigger from step 1 to the end, all of it in view, and smaller again back at the clear step', async ({ page, visualiser }) => {
+      const ctx = `/visualiser/hash-tables/${CHAINED} on ${screen.name}, "${STRATEGY_NAMES.linear}" in the picker`;
+      await visualiser.open('hash-tables', CHAINED);
+      await visualiser.transport.setSpeed(5);
+      const column = (await settledStageView(page, `${ctx}, before it`)).camera.scale;
+      await new HashTableStrategyPicker(page).choose('linear', ctx);
+      await visualiser.transport.skipToEnd(ctx);
+      const [end, start, ...steps] = await stageViewsOfRun(page, ctx);
+      expect(start.view.camera.scale, `${ctx}, Back to the start: the scale of the column, as before the switch`).toBeCloseTo(column, 2);
+      expect(end.view.camera.scale, `${ctx}, at the end: the row's scale should be well above the column's, ${column}`).toBeGreaterThan(column * 1.4);
+      expect(
+        steps.filter(({ view }) => Math.abs(view.camera.scale - end.view.camera.scale) > 0.05).map(({ at, view }) => `${at}: ${describeCamera(view)}`),
+        `${ctx}: the steps at which the row isn't drawn at about the scale it has at the end, ${end.view.camera.scale}`,
+      ).toEqual([]);
+      expect(
+        steps.flatMap(({ at, view }) => [
+          ...(BUCKETS.every((bucket) => namesOf(view.table).includes(bucket)) ? [] : [`${at}: only ${namesOf(view.table).join(', ')} drawn`]),
+          ...hiddenParts(view, view.table).map((problem) => `${at}: ${problem}`),
+        ]),
+        `${ctx}: at every step, all 11 buckets, and the arc and pointer when shown, should be in view`,
+      ).toEqual([]);
+
+      const back = `${ctx}, Back to the start, Next step, Previous step`;
+      await visualiser.transport.rewind();
+      const zoomedIn = await nextStageView(page, back);
+      expect(zoomedIn.camera.scale, `${back}: step 1, before Previous step, should have the row's scale`).toBeGreaterThan(column * 1.4);
+      await visualiser.transport.stepBack();
+      await expect.poll(() => visualiser.transport.readout(), { message: `${back}: the readout` }).toMatch(/^Step 0 of /);
+      expect((await settledStageView(page, back)).camera.scale, `${back}: the clear step shows the column, so it should have the column's scale again`).toBeCloseTo(column, 2);
+    });
+  });
+}
+
+test.describe(`a switch from a column to a row on ${DESKTOP.name}`, () => {
   test.use(DESKTOP.use);
 
-  test('a column that becomes a row is drawn bigger from step 1 to the end, all of it in view, and smaller again back at the clear step', async ({ page, visualiser }) => {
+  test('skipped to its end before the page draws a frame leaves the view a switch played to its end does', async ({ page, visualiser }) => {
     const ctx = `/visualiser/hash-tables/${CHAINED} on ${DESKTOP.name}, "${STRATEGY_NAMES.linear}" in the picker`;
+    await page.clock.install();
     await visualiser.open('hash-tables', CHAINED);
     await visualiser.transport.setSpeed(5);
-    const column = (await settledStageView(page, `${ctx}, before it`)).camera.scale;
     await new HashTableStrategyPicker(page).choose('linear', ctx);
-    await visualiser.transport.skipToEnd(ctx);
-    const [end, start, ...steps] = await stageViewsOfRun(page, ctx);
-    expect(start.view.camera.scale, `${ctx}, Back to the start: the scale of the column, as before the switch`).toBeCloseTo(column, 2);
-    expect(end.view.camera.scale, `${ctx}, at the end: the row's scale should be well above the column's, ${column}`).toBeGreaterThan(column * 1.4);
-    expect(
-      steps.filter(({ view }) => Math.abs(view.camera.scale - end.view.camera.scale) > 0.05).map(({ at, view }) => `${at}: ${describeCamera(view)}`),
-      `${ctx}: the steps at which the row isn't drawn at about the scale it has at the end, ${end.view.camera.scale}`,
-    ).toEqual([]);
-    expect(
-      steps.flatMap(({ at, view }) => [
-        ...(BUCKETS.every((bucket) => namesOf(view.table).includes(bucket)) ? [] : [`${at}: only ${namesOf(view.table).join(', ')} drawn`]),
-        ...hiddenParts(view, view.table).map((problem) => `${at}: ${problem}`),
-      ]),
-      `${ctx}: at every step, all 11 buckets, and the arc and pointer when shown, should be in view`,
-    ).toEqual([]);
+    await expect.poll(() => visualiser.transport.roundedProgress(ctx), { message: `${ctx}: the run should play to its end, 100` }).toBe(100);
+    const played = await settledStageView(page, `${ctx}, played to its end`);
 
-    const back = `${ctx}, Back to the start, Next step, Previous step`;
-    await visualiser.transport.rewind();
-    const zoomedIn = await nextStageView(page, back);
-    expect(zoomedIn.camera.scale, `${back}: step 1, before Previous step, should have the row's scale`).toBeGreaterThan(column * 1.4);
-    await visualiser.transport.stepBack();
-    await expect.poll(() => visualiser.transport.readout(), { message: `${back}: the readout` }).toMatch(/^Step 0 of /);
-    expect((await settledStageView(page, back)).camera.scale, `${back}: the clear step shows the column, so it should have the column's scale again`).toBeCloseTo(column, 2);
+    const skipped = `${ctx}, then Skip to the end with no frame drawn in between`;
+    await visualiser.open('hash-tables', CHAINED);
+    await settledStageView(page, `${skipped}, before it`);
+    await beforeNextFrame(page, async () => {
+      await new HashTableStrategyPicker(page).choose('linear', skipped);
+      await visualiser.transport.skipToEnd(skipped);
+    });
+    const view = await settledStageView(page, skipped);
+    expect(sameCamera(view, played), `${skipped}: the camera should be where a run played to its end leaves it, ${describeCamera(played)}; it is at ${describeCamera(view)}`).toBe(true);
   });
 
   test('a stage zoomed by hand since the switch keeps its view when the column has gone', async ({ page, visualiser }) => {
@@ -139,7 +167,8 @@ for (const screen of [DESKTOP, PHONE]) {
       await new HashTableStrategyPicker(page).choose('quadratic', ctx);
       await visualiser.transport.skipToEnd(ctx);
       const views = await stageViewsOfRun(page, ctx);
-      expect(cameraMoves([before, ...views]), `${ctx}: where the camera isn't where it was before the switch. All it did: ${JSON.stringify(await moves())}`).toEqual([]);
+      expect(cameraMoves([before, ...views]), `${ctx}: where the camera isn't where it was before the switch`).toEqual([]);
+      expect(movesAwayFrom(before.view, await moves()), `${ctx}: the moves the camera made away from ${describeCamera(before.view)}, where it was before the switch, though it may have come back`).toEqual([]);
     });
 
     test('a switch that keeps the row keeps a view zoomed by hand', async ({ page, visualiser }) => {

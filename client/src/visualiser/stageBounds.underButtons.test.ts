@@ -237,36 +237,6 @@ describe("fitView 'if-overflowing': a view that has the drawing under the button
   });
 });
 
-describe("fitView 'if-overflowing': zooming in once the drawing left is smaller", () => {
-  // No insets and 1000 × 800, as in stageBounds.test.ts: the padding is 50 at the sides and 56 up and down.
-  const wide = { width: 1000, height: 800 };
-  const plain = { mode: 'if-overflowing', insetTop: 0, insetRight: 0 } as const;
-  const desktop = options({ ...plain, insetRightUntil: undefined, transition: 'smooth' });
-
-  it('refits a drawing at minScale that now fits at a bigger scale, though it is all in view', () => {
-    const box = boxOf(1000, 100);
-    const prev = viewWith(box, 100, 100);
-    const view = fitView(prev, box, wide, desktop);
-    expect(
-      [placed(view, box), view.status === 'fitted' && view.transition],
-      `fitView(${show(prev)}, ${show(box)}, 1000 × 800, no insets, minScale 0.5, if-overflowing, smooth): it fits at 900 / 1000`
-    ).toEqual([{ left: 50, right: 950, top: 355, bottom: 445, scale: 0.9 }, 'smooth']);
-  });
-
-  it.each([
-    { label: 'minScale is the biggest scale it fits at', width: 1800, scale: 0.5, minScale: 0.5 },
-    { label: 'its scale is above minScale already', width: 1000, scale: 0.6, minScale: 0.5 },
-    { label: 'there is no minScale', width: 1000, scale: 0.5, minScale: undefined },
-  ])('keeps the view when $label', ({ width, scale, minScale }) => {
-    const box = boxOf(width, 100);
-    const prev = viewWith(box, 50, 100, scale);
-    expect(
-      fitView(prev, box, wide, { ...desktop, minScale }),
-      `fitView(${show(prev)}, ${show(box)}, 1000 × 800, no insets, minScale ${minScale}, if-overflowing): the drawing is all in view, so the same view should come back`
-    ).toBe(prev);
-  });
-});
-
 describe("a hash table's row with its wrap arc on phones", () => {
   // The stage's real sizes: the phone's width less 28, and what 42svh comes to.
   const phone = {
