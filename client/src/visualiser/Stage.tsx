@@ -42,7 +42,8 @@ type Ahead = { status: 'running'; bounds: DrawingBounds | null; focus: DrawingBo
 type Finished = { status: 'finished'; focus: DrawingBounds | null };
 
 /** A new layout that a run is changing to is moved to smoothly. One that replaces the drawing isn't. */
-const layoutTransition = ({ bounds }: Ahead): ViewTransition => (bounds ? 'smooth' : 'instant');
+const layoutTransition = (run: Ahead | Finished): ViewTransition =>
+  run.status === 'running' && run.bounds ? 'smooth' : 'instant';
 
 const idOf = (selector: string) => selector.replace(/^#/, '');
 
@@ -64,10 +65,14 @@ const Stage = ({
   const targetBounds = useSnapshot((s) => s.bounds);
   const focus = useSnapshot((s) => s.focus);
   const speed = useSnapshot((s) => s.speed);
-  const aheadRef = useRef<Ahead>({ status: 'running', bounds: targetBounds, focus });
-  aheadRef.current = { status: 'running', bounds: targetBounds, focus };
-  const resizeAheadRef = useRef<Ahead | null>(null);
-  resizeAheadRef.current = minScale === undefined || complete ? null : aheadRef.current;
+  const runId = useSnapshot((s) => s.lastRun?.id ?? null);
+  const now: Ahead | Finished = complete
+    ? { status: 'finished', focus: null }
+    : { status: 'running', bounds: targetBounds, focus };
+  const latestRef = useRef({ run: now, runId });
+  latestRef.current = { run: now, runId };
+  /** The run that last changed the layout. Its old layout goes on the way, so every step fits again. */
+  const relaidRunRef = useRef<number | null>(null);
   const prevStep = useRef(step);
 
   const zoomFromCentre = useCallback((factor: number) => {
@@ -116,15 +121,19 @@ const Stage = ({
 
   useLayoutEffect(() => {
     prevStep.current = 0;
-    dispatchFit('reset-fit', 'always', layoutTransition(aheadRef.current), aheadRef.current);
+    const { run, runId: id } = latestRef.current;
+    const transition = layoutTransition(run);
+    relaidRunRef.current = transition === 'smooth' ? id : null;
+    dispatchFit('reset-fit', 'always', transition, run);
   }, [layoutVersion, dispatchFit]);
 
   useEffect(() => {
     let second = 0;
     const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() =>
-        dispatchFit('auto-fit', 'always', layoutTransition(aheadRef.current), aheadRef.current)
-      );
+      second = requestAnimationFrame(() => {
+        const { run } = latestRef.current;
+        dispatchFit('auto-fit', 'always', layoutTransition(run), run);
+      });
     });
     return () => {
       cancelAnimationFrame(first);
@@ -136,25 +145,31 @@ const Stage = ({
     const jumped = Math.abs(step - prevStep.current) > 1;
     prevStep.current = step;
     if (camera.status === 'manual' || camera.status === 'dragging') return;
+    const relaid = runId !== null && runId === relaidRunRef.current;
     dispatchFit(
       'auto-fit',
-      complete ? 'always' : 'if-overflowing',
+      complete || relaid ? 'always' : 'if-overflowing',
       jumped ? 'instant' : 'smooth',
       complete
         ? { status: 'finished', focus: jumped ? focus : null }
         : { status: 'running', bounds: targetBounds, focus }
     );
-  }, [step, complete, targetBounds, focus, camera.status, dispatchFit]);
+  }, [step, complete, targetBounds, focus, runId, camera.status, dispatchFit]);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
     const observer = new ResizeObserver(() =>
-      dispatchFit('auto-fit', 'always', 'instant', resizeAheadRef.current)
+      dispatchFit(
+        'auto-fit',
+        'always',
+        'instant',
+        minScale === undefined ? null : latestRef.current.run
+      )
     );
     observer.observe(container);
     return () => observer.disconnect();
-  }, [dispatchFit]);
+  }, [dispatchFit, minScale]);
 
   useEffect(() => {
     const container = containerRef.current;

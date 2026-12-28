@@ -169,17 +169,14 @@ export const fitView = (
           bottom: height - edgeMarginY,
         };
   if (mode === 'if-overflowing' && prev.status === 'fitted') {
-    const atSmallest = prev.scale === minScale;
     const beside: Region = {
       left: edgeMarginX,
       right: availableWidth - edgeMarginX,
       top: insetTop + edgeMarginY,
       bottom: height - edgeMarginY,
     };
-    const inside =
-      isInside(prev, box, beside) ||
-      (atSmallest && under !== null && isInside(prev, drawing, under));
-    if (inside && !(atSmallest && scale > minScale)) return prev;
+    const wholeUnder = under !== null && prev.scale === minScale && isInside(prev, drawing, under);
+    if (wholeUnder || isInside(prev, box, beside)) return prev;
   }
   const smooth = transition === 'smooth' && prev.status === 'fitted' ? 'smooth' : 'instant';
   if (scale < minScale) {

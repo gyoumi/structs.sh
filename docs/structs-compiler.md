@@ -2946,8 +2946,8 @@ run ends, and jumps to the new place at the start when the whole of the new layo
 
 - The stage moves smoothly to where the run starts, instead of jumping. A page that opens, Clear and New still fit at once, and so
   does a switch on an empty table, which has no run: the new drawing replaces the old one at once.
-- As soon as the drawing that is left fits at a bigger scale than the smallest one, the stage zooms in to it. A column's row is
-  full size from step 1 on, and going back to the clear step zooms out again.
+- Each step of such a run is fitted again, so a column's row is full size from step 1 on, whatever size the column had. Going back to
+  the clear step zooms out again.
 - Neither happens to a stage the user has zoomed or dragged since the switch, as before.
 - A switch that keeps the row keeps the view too, as an insert does. It used to nudge the row at the start. So the four switches are no
   longer `noTimeline`: a structure names its `layout` (`'row'` or `'column'`), and the stage fits again when a run changes it.
@@ -2967,9 +2967,10 @@ middle of the view where it is.
 
 **The description** in the structure picker covers all four strategies.
 
-**Checked against 11c:** the motion recordings are made again only where the camera moves, and nothing but `camera` differs in them. The
-recordings of switches were of v2's page, with two differences listed in `e2e/support/motion-switches.ts`. The ones made again show
-this page, so those differences are in them and the list goes.
+**Checked against 11c:** the motion recordings are made again where the camera moves. Leaving `camera` out, every sample of the new
+ones matches the old within the tolerance the motion tests have. The recordings of switches were of v2's page, with two differences
+listed in `e2e/support/motion-switches.ts`. They are all made again together, moved camera or not, so those differences are in them and
+the list goes.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 
