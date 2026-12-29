@@ -102,6 +102,11 @@ export class TransportControls {
     await this.clickWhenReady(this.button('Next step'), 'Next step button in Playback toolbar', 'stepping forward');
   }
 
+  /** Presses `Next step` from the keyboard, which leaves the mouse where it is, held or not. */
+  async stepForwardByKey(): Promise<void> {
+    await this.button('Next step').press('Enter');
+  }
+
   async stepBack(): Promise<void> {
     await this.clickWhenReady(this.button('Previous step'), 'Previous step button in Playback toolbar', 'stepping back');
   }

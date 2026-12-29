@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from '../support/visualiser-test';
 import { chainLink } from '../support/hash-table-chains';
 import { EMPTY_LINK, HashTableStrategyPicker, STRATEGY_NAMES, type Strategy } from '../support/hash-table-strategy';
@@ -6,6 +7,7 @@ import { beforeNextFrame, cameraMoves, describeCamera, hiddenParts, movesAwayFro
 import { StageGeometry } from '../support/stage-geometry';
 import { watchFirstStep } from '../support/stage-pan';
 import { parseStep } from '../support/transport-controls';
+import type { VisualiserPage } from '../support/visualiser-page';
 
 /**
  * Where the stage's camera looks on the pages with a smallest drawing size, linked lists and hash tables ("Looks and a
@@ -88,6 +90,62 @@ test.describe(`a switch from a column to a row on ${DESKTOP.name}`, () => {
     });
     const view = await settledStageView(page, skipped);
     expect(sameCamera(view, played), `${skipped}: the camera should be where a run played to its end leaves it, ${describeCamera(played)}; it is at ${describeCamera(view)}`).toBe(true);
+  });
+
+  test('gone back to its clear step, then switched to another row, draws the row full size from step 0', async ({ page, visualiser }) => {
+    const ctx = `/visualiser/hash-tables/${CHAINED} on ${DESKTOP.name}, "${STRATEGY_NAMES.linear}" in the picker, Back to the start, "${STRATEGY_NAMES.quadratic}" at 0.25×, paused`;
+    await visualiser.open('hash-tables', CHAINED);
+    const column = (await settledStageView(page, `${ctx}, before it`)).camera.scale;
+    await new HashTableStrategyPicker(page).choose('linear', ctx);
+    await visualiser.transport.skipToEnd(ctx);
+    await visualiser.transport.rewind();
+    expect((await settledStageView(page, ctx)).camera.scale, `${ctx}: before "${STRATEGY_NAMES.quadratic}", the clear step should have the column's scale, or this test checks nothing`).toBeCloseTo(column, 2);
+    // At this speed step 0 lasts long enough to be paused in.
+    await visualiser.transport.setSpeed(0.25);
+    await new HashTableStrategyPicker(page).choose('quadratic', ctx);
+    await visualiser.transport.pause();
+    const views = [{ at: 'step 0', view: await settledStageView(page, ctx) }];
+    expect(await visualiser.transport.readout(), `${ctx}: the readout where it was paused`).toMatch(/^Step 0 of /);
+    views.push({ at: 'step 1', view: await nextStageView(page, `${ctx}, Next step`) });
+    expect(
+      views.filter(({ view }) => view.camera.scale < column * 1.4).map(({ at, view }) => `${at}: ${describeCamera(view)}`),
+      `${ctx}: the steps at which the row isn't drawn well above the column's scale, ${column}`,
+    ).toEqual([]);
+    expect(
+      views.flatMap(({ at, view }) => [
+        ...(BUCKETS.every((bucket) => namesOf(view.table).includes(bucket)) ? [] : [`${at}: only ${namesOf(view.table).join(', ')} drawn`]),
+        ...hiddenParts(view, view.table).map((problem) => `${at}: ${problem}`),
+      ]),
+      `${ctx}: all 11 buckets should be in view`,
+    ).toEqual([]);
+  });
+
+  /** Switches to a row, goes back to the clear step, and takes Next step with the mouse held on the stage, moved by `by`. */
+  const heldAsTheColumnGoes = async (page: Page, visualiser: VisualiserPage, by: [number, number]) => {
+    const ctx = `/visualiser/hash-tables/${CHAINED} on ${DESKTOP.name}, "${STRATEGY_NAMES.linear}" in the picker, Back to the start, the stage pressed and moved by (${by.join(', ')}), Next step, let go`;
+    await visualiser.open('hash-tables', CHAINED);
+    await new HashTableStrategyPicker(page).choose('linear', ctx);
+    await visualiser.transport.skipToEnd(ctx);
+    await visualiser.transport.rewind();
+    const before = await settledStageView(page, `${ctx}, before the press`);
+    await new StageGeometry(page).hold(...by, async () => {
+      await visualiser.transport.stepForwardByKey();
+      await expect.poll(() => visualiser.transport.readout(), { message: `${ctx}: the readout while the stage is held` }).not.toMatch(/^Step 0 of /);
+      await settledStageView(page, `${ctx}, while it is held`);
+    });
+    return { ctx, before, after: await settledStageView(page, ctx) };
+  };
+
+  test('a stage pressed but not dragged as the column goes is fitted to the row', async ({ page, visualiser }) => {
+    const { ctx, before, after } = await heldAsTheColumnGoes(page, visualiser, [0, 0]);
+    expect(after.camera.scale, `${ctx}: the row's scale should be well above the column's, ${before.camera.scale}`).toBeGreaterThan(before.camera.scale * 1.4);
+    expect(hiddenParts(after, after.table), `${ctx}: every bucket should be in view`).toEqual([]);
+  });
+
+  test('a stage dragged as the column goes stays where it was dragged to', async ({ page, visualiser }) => {
+    const { ctx, before, after } = await heldAsTheColumnGoes(page, visualiser, [60, 40]);
+    const want = { ...before, camera: { ...before.camera, x: before.camera.x + 60, y: before.camera.y + 40 } };
+    expect(sameCamera(after, want), `${ctx}: the camera should stay where it was dragged to, ${describeCamera(want)}; it is at ${describeCamera(after)}`).toBe(true);
   });
 
   test('a stage zoomed by hand since the switch keeps its view when the column has gone', async ({ page, visualiser }) => {
