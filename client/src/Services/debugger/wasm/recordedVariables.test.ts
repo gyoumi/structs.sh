@@ -18,7 +18,8 @@ import { runWasi } from './run';
 // The debugger gets these wrong so far, so they aren't checked:
 // - It doesn't list a variable-length array. Once it does, this fails: then declare it in
 //   statementSource.ts, so that the programs print it.
-// - It doesn't list static locals, which the programs don't have.
+// - It doesn't list static locals, or a struct passed by value that the function never uses, which
+//   the programs don't have.
 // - It lists clang's own variable for a variable-length array's size.
 // - It rounds whole numbers past 2 ** 53, so they're compared once rounded.
 

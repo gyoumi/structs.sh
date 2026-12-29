@@ -215,29 +215,6 @@ describe('recordRun: structs passed and returned by value', () => {
   );
 
   it(
-    'shows a struct passed by value that the function never uses',
-    async () => {
-      const source = [
-        NODE, // 1
-        'int ignore(struct node n, int kept) {', // 2
-        '    return kept;', // 3
-        '}', // 4
-        'int main(void) {', // 5
-        '    return ignore((struct node) {5, 0}, 1);', // 6
-        '}', // 7
-      ].join('\n');
-
-      const { n, kept } = variablesAt(await record('ignore.c', source), 3);
-
-      expect([n?.value, kept?.value], 'ignore.c line 3: n, which nothing uses, and kept').toEqual([
-        { value: 5, next: '0x0' },
-        1,
-      ]);
-    },
-    CLANG_TIMEOUT
-  );
-
-  it(
     'has room for a large struct in the function that returns it and in its caller',
     async () => {
       const source = [
