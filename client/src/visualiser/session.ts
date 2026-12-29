@@ -125,6 +125,7 @@ export class VisualiserSession {
 
   run(command: string, args: string[], autoPlay = true): string {
     const start = this.controller.snapshotState();
+    const { layout } = this.controller;
     const error = this.draw(() => this.controller.doOperation(command, () => {}, ...args));
     if (error) {
       this.showOperationError(command, error);
@@ -137,7 +138,8 @@ export class VisualiserSession {
     }
     this.runCounter += 1;
     const { stepTimes } = this.controller;
-    const noTimeline = this.snapshot.documentation[command]?.noTimeline ?? false;
+    const relaidOut =
+      this.controller.layout !== layout || this.snapshot.documentation[command]?.noTimeline;
     this.update({
       lastRun: { id: this.runCounter, command, args },
       documentation: this.controller.documentation,
@@ -146,7 +148,7 @@ export class VisualiserSession {
       stepCount: stepTimes.length,
       duration: this.controller.duration,
       code: this.controller.code ? this.controller.code.split('\n') : [],
-      layoutVersion: noTimeline ? this.snapshot.layoutVersion + 1 : this.snapshot.layoutVersion,
+      layoutVersion: relaidOut ? this.snapshot.layoutVersion + 1 : this.snapshot.layoutVersion,
       ...sampleOf(this.controller, this.controller.duration, stepTimes),
     });
     if (autoPlay) this.ticker.wake();

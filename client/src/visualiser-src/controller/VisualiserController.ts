@@ -47,6 +47,10 @@ class VisualiserController {
     return this.dataStructure?.data || [];
   }
 
+  public get layout(): string | null {
+    return this.dataStructure?.layout ?? null;
+  }
+
   public get topic(): string | null {
     return this.topicTitle || null;
   }

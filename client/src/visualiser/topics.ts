@@ -165,7 +165,7 @@ export const topics: Topic[] = [
     name: 'Hash table',
     noun: 'hash table',
     description:
-      'Eleven buckets where each key goes to bucket key % 11, probing to the next bucket past collisions and leaving a DEL tombstone behind when a key is deleted.',
+      'Eleven buckets where each key goes to bucket key % 11. When that one is taken, linear probing, quadratic probing and double hashing each look for another bucket their own way, and separate chaining keeps both in a list.',
     minScale: MIN_READABLE_SCALE,
     share: hashTableShare,
     variants: hashTableStrategies,

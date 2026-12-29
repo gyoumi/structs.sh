@@ -54,8 +54,11 @@ export const visibleBounds = (svg: SVGSVGElement) => {
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 };
 
-export const insetOf = (element: Element, side: 'top' | 'right') =>
-  parseFloat(getComputedStyle(element).getPropertyValue(`--fit-inset-${side}`)) || 0;
+/** The stage's `--fit-inset-…` length for `side`, or undefined when its styles don't set one. */
+export const insetOf = (element: Element, side: 'top' | 'right' | 'right-until') => {
+  const inset = parseFloat(getComputedStyle(element).getPropertyValue(`--fit-inset-${side}`));
+  return Number.isNaN(inset) ? undefined : inset;
+};
 
 export type FitMode = 'always' | 'if-overflowing';
 export type ViewTransition = 'instant' | 'smooth';
@@ -66,6 +69,8 @@ export type View =
 
 const MIN_FIT_SCALE = 0.05;
 const FIT_PADDING = 56;
+/** The least room left at each side of a drawing that uses the stage's whole width. */
+const WHOLE_WIDTH_MARGIN = 2;
 
 export const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
@@ -75,6 +80,8 @@ export interface FitOptions {
   transition: ViewTransition;
   insetTop: number;
   insetRight: number;
+  /** How far down the stage `insetRight` applies. All the way by default. */
+  insetRightUntil?: number;
   /** The smallest scale to draw at. A drawing too big for the stage at it is panned instead of shrunk. */
   minScale?: number;
   /** The part of the drawing to keep in view when the drawing is panned. */
@@ -118,12 +125,21 @@ const panAlong = ({ prev, scale, padding, stage, drawing, focus }: Pan) => {
   return clamp(inView ? prev.offset : centred, atEnd, atStart);
 };
 
+/** A region of the stage, by its edges. */
+type Region = { left: number; right: number; top: number; bottom: number };
+
+const isInside = (view: { x: number; y: number; scale: number }, box: DrawingBounds, to: Region) =>
+  view.x + box.x * view.scale >= to.left &&
+  view.y + box.y * view.scale >= to.top &&
+  view.x + (box.x + box.width) * view.scale <= to.right &&
+  view.y + (box.y + box.height) * view.scale <= to.bottom;
+
 /** Computes the transform that fits `box` inside a `width`×`height` viewport. */
 export const fitView = (
   prev: View,
   box: DrawingBounds,
   viewport: { width: number; height: number },
-  { mode, transition, insetTop, insetRight, minScale = 0, focus }: FitOptions
+  { mode, transition, insetTop, insetRight, insetRightUntil, minScale = 0, focus }: FitOptions
 ): View => {
   const { width, height } = viewport;
   const availableWidth = width - insetRight;
@@ -132,18 +148,6 @@ export const fitView = (
   const paddingY = Math.min(FIT_PADDING, availableHeight * 0.08);
   const edgeMarginX = Math.min(12, paddingX * 0.5);
   const edgeMarginY = Math.min(12, paddingY * 0.5);
-  if (mode === 'if-overflowing' && prev.status === 'fitted') {
-    const left = prev.x + box.x * prev.scale;
-    const top = prev.y + box.y * prev.scale;
-    const right = left + box.width * prev.scale;
-    const bottom = top + box.height * prev.scale;
-    const inside =
-      left >= edgeMarginX &&
-      top >= insetTop + edgeMarginY &&
-      right <= width - insetRight - edgeMarginX &&
-      bottom <= height - edgeMarginY;
-    if (inside) return prev;
-  }
   const scale = clamp(
     Math.min(
       (availableWidth - paddingX * 2) / box.width,
@@ -152,10 +156,42 @@ export const fitView = (
     MIN_FIT_SCALE,
     1.25
   );
+  // A node about to appear is the focus before the drawing reaches that far.
+  const drawing = unionBounds(box, focus ?? null) ?? box;
+  /** Where the whole width is free, under what `insetRight` keeps clear of. */
+  const under: Region | null =
+    insetRightUntil === undefined
+      ? null
+      : {
+          left: WHOLE_WIDTH_MARGIN,
+          right: width - WHOLE_WIDTH_MARGIN,
+          top: insetRightUntil,
+          bottom: height - edgeMarginY,
+        };
+  if (mode === 'if-overflowing' && prev.status === 'fitted') {
+    const beside: Region = {
+      left: edgeMarginX,
+      right: availableWidth - edgeMarginX,
+      top: insetTop + edgeMarginY,
+      bottom: height - edgeMarginY,
+    };
+    const wholeUnder = under !== null && prev.scale === minScale && isInside(prev, drawing, under);
+    if (wholeUnder || isInside(prev, box, beside)) return prev;
+  }
   const smooth = transition === 'smooth' && prev.status === 'fitted' ? 'smooth' : 'instant';
   if (scale < minScale) {
-    // A node about to appear is the focus before the drawing reaches that far.
-    const drawing = unionBounds(box, focus ?? null) ?? box;
+    const middleY = insetTop + availableHeight / 2 - minScale * (drawing.y + drawing.height / 2);
+    if (under) {
+      const highest = under.top + edgeMarginY - minScale * drawing.y;
+      const whole = {
+        scale: minScale,
+        x: width / 2 - minScale * (drawing.x + drawing.width / 2),
+        y: Math.max(middleY, highest),
+      };
+      if (isInside(whole, drawing, under)) {
+        return { status: 'fitted', ...whole, transition: smooth };
+      }
+    }
     const x = panAlong({
       prev: prev.status === 'fitted' ? { ...prev, offset: prev.x } : prev,
       scale: minScale,
@@ -174,7 +210,7 @@ export const fitView = (
             drawing: { start: drawing.y, length: drawing.height },
             focus: focus ? { start: focus.y, length: focus.height } : null,
           })
-        : insetTop + availableHeight / 2 - minScale * (drawing.y + drawing.height / 2);
+        : middleY;
     return { status: 'fitted', scale: minScale, x, y, transition: smooth };
   }
   return {

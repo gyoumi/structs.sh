@@ -159,6 +159,8 @@
   .stage {
     --zoom-column-clearance: 58;
     --fit-inset-right: var(--zoom-column-clearance);
+    --zoom-column-bottom: 151;
+    --fit-inset-right-until: var(--zoom-column-bottom);
 
     height: 42svh;
     min-height: 280px;

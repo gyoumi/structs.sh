@@ -2885,8 +2885,8 @@ keys inserted by the C. The shared picker came with the heap, so only the hash t
 
 **The picker** is named "Collision strategy", with "Linear probing", "Quadratic probing", "Double hashing" and "Separate
 chaining" in that order. They run `switchToLinear`, `switchToQuadratic`, `switchToDouble` and `switchToChaining`, narrated as
-"Switch to quadratic probing" and so on. These take no arguments, are hidden from the Operations menu, and are `noTimeline`,
-so the stage fits the new layout. `current` reads the strategy from any state `snapshotState` gives, and is `undefined` for
+"Switch to quadratic probing" and so on. These take no arguments, are hidden from the Operations menu, and were `noTimeline`,
+so the stage fits the new layout ([changed in 11d](#11d-looks-and-a-tidy)). `current` reads the strategy from any state `snapshotState` gives, and is `undefined` for
 anything else. The options are in `visualiser/topicVariants.ts`, and the heap's move there too.
 
 **A switch on an empty table** draws the new strategy's empty table. It has no steps and no code.
@@ -2934,6 +2934,43 @@ every two layouts and in both themes. Three differences are allowed:
   start, as in an insert. v2's own test for that was never met.
 - On a phone, a switch from a row to a column starts from the column's top left, as 11b decided. v2 starts where the row was
   panned to. From a column to a row, both start with the row centred.
+
+#### 11d. Looks and a tidy
+
+At rest all four strategies match the other pages, on a desktop and a phone, in both themes. What is left is where the stage's
+camera looks. The rules below are the stage's, so they hold on every page that has a smallest scale (`minScale`): linked lists and
+hash tables.
+
+**A switch between a row and a column.** 11c copied v2, which plays a row made from a column at the column's small scale until the
+run ends, and jumps to the new place at the start when the whole of the new layout fits.
+
+- The stage moves smoothly to where the run starts, instead of jumping. A page that opens, Clear and New still fit at once, and so
+  does a switch on an empty table, which has no run: the new drawing replaces the old one at once.
+- The stage fits again when the clear step ends, so a column's row is full size from step 1 on, whatever size the column had. Going
+  back to the clear step zooms out again.
+- Neither happens to a stage the user has zoomed or dragged since the switch, as before.
+- A switch that keeps the row keeps the view too, as an insert does. It used to nudge the row at the start. So the four switches are no
+  longer `noTimeline`: a structure names its `layout` (`'row'` or `'column'`), and the stage fits again when a run changes it.
+
+**A row on a phone.** The buttons that zoom take 58px on the right, but only down to 151px from the top. A drawing that is too wide
+beside them is no longer panned when all of it fits under them, in the stage's whole width at the smallest scale. It is centred in the
+whole width, at the height it had before, or lower if it would come within 9px or so of the buttons. No step moves it. Once
+the run ends it is centred again, a few pixels off if the pointer is still there, as on every page.
+
+- A hash table's row with its wrap arc is 328px wide, so it fits a phone from 360px wide up, and no step moves it.
+- A list of 6 nodes fits a 390px phone this way too. It was panned before.
+- On a narrower phone the row is still panned from bucket to bucket, and the wrap arc is cut off.
+
+**Skip to the end.** Going to the end of a run from more than one step away shows what the last step worked on, if any of it is left in the
+drawing. So the node an append adds to a long list is in view, as it is when the run plays to its end. Pressing Fit later still keeps the
+middle of the view where it is. CRUMBS doesn't do this: a skip there keeps the node `curr` was on in view, as decided in #90.
+
+**The description** in the structure picker covers all four strategies.
+
+**Checked against 11c:** the motion recordings are made again where the camera moves. Leaving `camera` out, every sample of the new
+ones matches, within the tolerance the motion tests have, what 11c expected: the old recording with 11b's and 11c's known differences
+from v2 put in. The ones in switches were listed in `e2e/support/motion-switches.ts`. All the recordings of switches are made again
+together, moved camera or not, so those differences are in them and the list goes.
 
 ## Drawn elements and motions (`.claude/rules/visualisers.md`)
 

@@ -57,12 +57,19 @@ export const writeMotion = (about: Record<string, string>, c: MotionCase, runs: 
   writeFileSync(fileOf(c), `{"about":${JSON.stringify(about)},\n"case":${JSON.stringify(c)},\n"runs":[\n${written.join(',\n')}\n]}\n`);
 };
 
+/** A recording as it was made: `about` says of which page and how, and `case` is the case as it was then. */
+export interface Recording {
+  about: Record<string, string>;
+  case: MotionCase;
+  runs: MotionRun[];
+}
+
 /** The recording of a case, and the case as it was recorded. One with none is an error that says how to make it. */
-export const motionOf = (c: MotionCase, context: string): { case: MotionCase; runs: MotionRun[] } => {
+export const motionOf = (c: MotionCase, context: string): Recording => {
   const file = fileOf(c);
   if (!existsSync(file)) throw new Error(`${context}: e2e/fixtures/visualiser-motion/${c.topic}/${c.name}.json should hold this case's recording, and there is none (pnpm run e2e:record-visualiser writes it)`);
   const motion = JSON.parse(readFileSync(file, 'utf8')) as SavedMotion;
-  return { case: motion.case, runs: motion.runs.map((run) => ({ ...run, samples: restored(run.samples) })) };
+  return { about: motion.about, case: motion.case, runs: motion.runs.map((run) => ({ ...run, samples: restored(run.samples) })) };
 };
 
 /** Every recording on disk, as `<topic>/<case>`. */

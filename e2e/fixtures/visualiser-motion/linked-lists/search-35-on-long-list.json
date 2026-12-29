@@ -1,4 +1,4 @@
-{"about":{"client":"The production build of client/ as it is at b1635911 (last changed in b1635911 (\"feat(hash-table): separate chaining in compiled C, and a smallest size for lists and hash tables (11b)\")), served by vite preview.","recorded":"2026-12-28","method":"e2e/record/visualiser-motion.spec.ts (pnpm run e2e:record-visualiser) opened the case at Speed 0.25x and ran its operations one after another. As soon as each had started, it moved the progress slider from 0 to 100, back to 0 and to the end, and read at each place the readout, the code line marked and every visible shape (e2e/support/motion-view.ts). Two takes were the same; this is the first. A sample holds what changed since the one before."},
+{"about":{"client":"The production build of client/ as it is at 09e25dc0 (last changed in 09e25dc0 (\"fix(visualiser): pan to a node that is about to appear beside a list which just fits a phone\")), served by vite preview.","recorded":"2026-12-28","method":"e2e/record/visualiser-motion.spec.ts (pnpm run e2e:record-visualiser) opened the case at Speed 0.25x and ran its operations one after another. As soon as each had started, it moved the progress slider from 0 to 100, back to 0 and to the end, and read at each place the readout, the code line marked and every visible shape (e2e/support/motion-view.ts). Two takes were the same; this is the first. A sample holds what changed since the one before."},
 "case":{"topic":"linked-lists","name":"search-35-on-long-list","theme":"light","screen":"desktop","data":[42,17,88,5,63,29,71,34,96,50,13,77,8,59,24,91,46,3,68,35],"operations":[{"command":"search","args":[35]}]},
 "runs":[
 {"steps":41,"narration":"Search 35","samples":[
@@ -249,6 +249,6 @@
 {"at":2.4,"readout":"Step 0 of 41","line":2,"changed":{"42's circle":{"stroke":"#23225e"},"42's text":{"fill":"#23225e"}}},
 {"at":1.2,"readout":"Step 0 of 41","line":2,"changed":{"curr's path":{"opacity":0.66},"curr's text":{"opacity":0.66}}},
 {"at":0,"readout":"Step 0 of 41","line":null,"changed":{"curr's path":null,"curr's text":null}},
-{"at":100,"readout":"Step 41 of 41","line":6,"changed":{}}
+{"at":100,"readout":"Step 41 of 41","line":6,"changed":{"camera":{"x":-322.1}}}
 ]}
 ]}

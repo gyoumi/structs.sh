@@ -15,7 +15,7 @@ Update this page when work starts, finishes a checkpoint or changes order.
 | [Graphs](#graphs) | [`graphs.md`](graphs.md) | Editor on `dev` (#170) with step recordings | Verify on staging before adding weights and direction |
 | [Adding algorithms and visualisers](#adding-algorithms-and-visualisers) | [`adding-algorithms.md`](adding-algorithms.md) | Compiled C works for BST on the compiler branch | Try the workflow on linked lists, then prototype BFS and DFS |
 | [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec 0a to 0g on `dev` (#177), BST and debugger trees on `structs-compiler` | Record debugger drawings before migrating lists |
-| [Hash table v2](#hash-table-v2) | [`hash-table-v2.md`](hash-table-v2.md) | Strategy picker merged into `hash-table-v2` (#157) | 3c (re-insert keys on switch) |
+| [Hash table v2](#hash-table-v2) | [`hash-table-v2.md`](hash-table-v2.md) | All four strategies, the picker and the animated switch are in C on `structs-compiler` (steps 11a to 11d) | Reaches `dev` with `structs-compiler` |
 | [Heap](#heap) | [`heap.md`](heap.md) | v1 merged (#163) | Its follow-ups |
 | [Regression testing](#regression-testing) | This page and [`bombadil-roadmap.md`](bombadil-roadmap.md) | Step recordings for five visualiser topics and CRUMBS | Screenshot baselines |
 | [Debugger tips](#debugger-tips) | To write: `debugger-tips.md` | Not started | Write the plan |

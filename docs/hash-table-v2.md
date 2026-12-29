@@ -4,8 +4,11 @@
 > from `linear_probing.c` in place of the Rust step log
 > ([section 27](structs-compiler.md#27-the-hash-table-page-in-c-steps-10a-to-10c)).
 > `runHashTableStepLog` and `step_log_wire.rs` are gone. The Rust engine,
-> `hash_table.rs`, stays. The strategies below come over later, each as a C
-> file checked against its Rust log.
+> `hash_table.rs`, stays. Steps 11a to 11d bring all of v2 over in C
+> ([section 28](structs-compiler.md#28-hash-table-v2-in-c-steps-11a-to-11d)):
+> the three strategies, the picker and the animated switch. So v2 reaches `dev`
+> with `structs-compiler`, not from the `hash-table-v2` branch, and what this
+> plan says about branches, Rust and the picker is history.
 
 v1 shipped one collision strategy: linear probing with
 tombstones, in 11 buckets. v2 adds three more, so the same keys can be watched

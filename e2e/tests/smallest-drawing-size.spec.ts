@@ -83,7 +83,7 @@ for (const screen of SCREENS) {
 
       const appended = `${ctx}, then append(40) to its end`;
       await visualiser.runToEnd('append', 40);
-      // The end keeps the place Skip was pressed at. Paused at the start, that is the new node's, however slowly the page runs.
+      // Paused at the start, the stage is at the new node already. A skip from later on is in stage-camera.spec.ts.
       await visualiser.transport.rewind();
       await visualiser.transport.skipToEnd(appended);
       const end = (await stage.settled(appended)).nodes;

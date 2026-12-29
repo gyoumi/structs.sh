@@ -10,9 +10,9 @@ import type { VisualiserOperation } from './visualiser-cases';
  * marks go, a probe wraps round the end, an empty table changes at once, and an insert and a second switch start from what
  * a switch left on the canvas.
  *
- * They were recorded from the page built from 25ee0c161, which this one has to match (11c in section 28 of
- * docs/structs-compiler.md) in all but where `curr` and `prev` sit (motion-markers.ts), and the two differences in
- * motion-switches.ts. None of the sessions has a delete that stops at an empty bucket, for the reason hash-table-motion-cases.ts gives.
+ * They are recorded from this page. Before 11d they were of the page built from 25ee0c161, which this one had to match, and
+ * nothing but the camera changed when they were made again, past the differences 11c allows (section 28 of
+ * docs/structs-compiler.md). None of the sessions has a delete that stops at an empty bucket, for the reason hash-table-motion-cases.ts gives.
  */
 
 type Run = Pick<MotionCase, 'name' | 'data' | 'table' | 'chains' | 'strategy' | 'operations'>;
