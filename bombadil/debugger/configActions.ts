@@ -13,8 +13,7 @@
 // Escape; while a role menu is open only its choices or its button.
 // While a check is still open (configExtractor.ts, waitFor) they only wait,
 // so no fast action can hide a wrong panel or drawing.
-// Gates for client bugs (docs/bombadil-findings.md) are marked B30 and B31;
-// B29 and B32 are gated in the comparisons (configDrawing.ts, configExtractor.ts).
+// Gates for client bugs (docs/bombadil-findings.md) are marked B30 and B31.
 import { actions, weighted, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import { reload } from '@antithesishq/bombadil/browser/defaults/actions';
 import type { ActionGenerator } from '@antithesishq/bombadil';
@@ -86,17 +85,15 @@ const selectsOf = (program: string | null, watch: ConfigWatch): [number, ActionG
     ? [
         [isFieldChanged(watch, 'struct item', 'next') ? untried(9, 'dataKeepsOther') : 6, selectClicks('struct item', 'data')],
         [isFieldChanged(watch, 'struct item', 'data') ? untried(9, 'nextKeepsOther') : 8, selectClicks('struct item', 'next')],
+        [4, selectClicks('struct item', 'left')],
+        [4, selectClicks('struct item', 'right')],
         [2, selectClicks('struct node', 'data')],
         [1, selectClicks('struct node', 'next')],
       ]
     : [[4, pick((t) => t.selects.map((s) => s.target))]];
 const selectScrolls = actions(() => configTargets.current.selects.filter((s) => s.target === null).map((s) => scrollRow('types', s.row)));
 
-/**
- * Many steps in one go: to line 37, to the end of annotate.c, or a few
- * more. Steps after a change are fresh (B32), so from line 37 on the
- * settings are changed with steps still to come.
- */
+/** Many steps in one go: to line 37, to the end of annotate.c, or a few more. */
 const stepRun = (model: ConfigModel): ActionGenerator<ActionTemplate> => {
   const { latest } = model;
   // Only while Step forward can be clicked: after the end it stays disabled.
@@ -147,7 +144,8 @@ const selectActions = (targets: ConfigTargets) =>
 /** In an open role menu: a role, or the menu's button again, which closes it. A menu below the panel's view is scrolled to. */
 function menuActions(targets: ConfigTargets): ActionGenerator<ActionTemplate> {
   const open = targets.roles.filter((r) => r.menuOpen);
-  const hidden = targets.menuOptions.length < 2;
+  const expectedCount = open.some((r) => r.section === 'types') ? 3 : 2;
+  const hidden = targets.menuOptions.length < expectedCount;
   return weighted([
     [8, choices(targets.menuOptions, false)],
     [hidden ? 0 : 1, choices(targets.menuOptions, true)],
@@ -212,18 +210,17 @@ function sessionActions(model: ConfigModel, watch: ConfigWatch): ActionGenerator
     if (model.labelOff) return tab('inspect');
     return weighted([[6, labelledClicks], [1, scrolls], [view.stackOpen ? 0 : 6, header('stack')]]);
   }
-  // From line 37 on a step back or forward is a cheap new comparison, also of a step made before a change (B32).
+  // From line 37 on a step back or forward is a cheap new comparison.
   const inSettled = annotate && index >= SETTLED_INDEX;
   const done = model.work >= (annotate ? WORK_IN_ANNOTATE : WORK_ELSEWHERE);
   const atEnd = configTargets.current.forward.length === 0 || (annotate && latest >= LAST_INDEX);
   return weighted([
     [latest >= LAST_INDEX ? 0 : settled ? 2 : 10, stepRun(model)],
-    // A setting must hold for the steps that arrive after it.
-    // At an earlier step a change is not compared (B32): go on to the latest.
+    // A setting must hold for earlier and newly arriving steps alike.
     [index < latest ? 30 : inSettled && latest < LAST_INDEX ? (stackChanged ? untried(6, 'stepWithOff') : 3) : 1, forward],
     [index > 0 ? (index === latest ? 3 : 8) : 0, back],
     [typesAlone ? 0 : settled ? untried(3, 'typeRole', 'impossible') : 3, roleClicks('types')],
-    // B29 leaves no drawing to compare while a type that can be drawn is off: turning it back on is likely.
+    // Keep turning off types back on often so both hidden and visible states are exercised.
     [offTypes(watch).length > 0 ? 8 : 0, pick((t) => t.roles.filter((r) => offTypes(watch).includes(r.row)).map((r) => r.target))],
     [untried(2, 'nonPointerOn'), roleClicks('stack')],
     [annotate ? untried(5, 'stackRole') : 0, labelledClicks],
@@ -279,7 +276,8 @@ export const configActions: ActionGenerator<ActionTemplate> = actions(() => {
   if (model.waitFor !== null || compileWatch.status === 'compiling' || isCompilerLoading()) return ['Wait'];
   const targets = configTargets.current;
   // An open menu's choices keep their place while it grows; other clicks aimed while the rows move can land on another one.
-  const menuReady = targets.menuOptions.length === 2;
+  const openRole = targets.roles.find((r) => r.menuOpen);
+  const menuReady = openRole !== undefined && targets.menuOptions.length === (openRole.section === 'types' ? 3 : 2);
   if (targets.moving && !menuReady) return ['Wait'];
   if (model.menus.select) return selectActions(targets).generate();
   if (targets.roles.some((r) => r.menuOpen)) return menuActions(targets).generate();

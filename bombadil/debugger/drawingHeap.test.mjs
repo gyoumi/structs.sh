@@ -1,10 +1,11 @@
 // drawingHeap.ts: the heap just before a line of main of a straight-line
 // program of the contract's statements runs. Ids count allocations from 1; a
-// fresh node (malloc or calloc) has value null and every field null; nodes are
-// the live ones by id; pointers are the variables on a live node, in the order
-// declared. Hand-written programs with heaps worked out by hand first, then the
-// generated programs compared at every line with the kit's own reader of the C
-// text (drawingTestKit.mjs), which does not use drawingHeap.ts.
+// fresh malloc node has value null (unset -> ??) and calloc has value 0; every
+// link starts null; nodes are the live ones by id; pointers are the variables
+// on a live node, in the order declared. Hand-written programs with heaps
+// worked out by hand first, then the generated programs compared at every line
+// with the kit's own reader of the C text (drawingTestKit.mjs), which does not
+// use drawingHeap.ts.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
@@ -52,13 +53,13 @@ describe('heapAt: hand-written lists', () => {
       [0, EMPTY, 'empty: nothing has run'],
       [1, heapOf([hn(1, null, next(null))], [['a', 1]]), 'node 1 from malloc: value never set, next NULL'],
       [2, heapOf([hn(1, 7, next(null))], [['a', 1]]), 'node 1 with value 7'],
-      [3, heapOf([hn(1, 7, next(null)), hn(2, null, next(null))], [['a', 1], ['b', 2]]), 'node 2 from calloc, b on it'],
+      [3, heapOf([hn(1, 7, next(null)), hn(2, 0, next(null))], [['a', 1], ['b', 2]]), 'node 2 from calloc starts with value 0, b on it'],
       [5, heapOf([n1, n2], [['a', 1], ['b', 2]]), '1 -> 2'],
-      [6, heapOf([n1, n2, hn(3, null, next(null))], [['a', 1], ['b', 2], ['c', 3]]), 'c on a third node'],
-      [7, heapOf([n1, n2, hn(3, null, next(null))], [['a', 1], ['b', 2], ['c', 1]]), 'c and a both on node 1; node 3 is live with no variable on it'],
-      [8, heapOf([n1, n2, hn(3, null, next(null))], [['b', 2], ['c', 1]]), 'a is NULL, so not listed'],
-      [9, heapOf([n1, n2, hn(3, null, next(null)), hn(4, null, next(null))], [['a', 4], ['b', 2], ['c', 1]]), 'a on node 4, still listed first as it was declared first'],
-      [10, heapOf([n1, n2, hn(3, null, next(null)), hn(4, 999, next(null))], [['a', 4], ['b', 2], ['c', 1]]), 'at the return: node 4 has value 999'],
+      [6, heapOf([n1, n2, hn(3, 0, next(null))], [['a', 1], ['b', 2], ['c', 3]]), 'c on a third calloc node'],
+      [7, heapOf([n1, n2, hn(3, 0, next(null))], [['a', 1], ['b', 2], ['c', 1]]), 'c and a both on node 1; node 3 is live with no variable on it'],
+      [8, heapOf([n1, n2, hn(3, 0, next(null))], [['b', 2], ['c', 1]]), 'a is NULL, so not listed'],
+      [9, heapOf([n1, n2, hn(3, 0, next(null)), hn(4, 0, next(null))], [['a', 4], ['b', 2], ['c', 1]]), 'a on node 4 from calloc, still listed first as it was declared first'],
+      [10, heapOf([n1, n2, hn(3, 0, next(null)), hn(4, 999, next(null))], [['a', 4], ['b', 2], ['c', 1]]), 'at the return: node 4 has value 999'],
     ]);
   });
   it('a freed node and its variables', () => {
@@ -76,13 +77,13 @@ describe('heapAt: hand-written lists', () => {
       'b = calloc(1, sizeof(struct node));', // 10: node 4
       'b->next = a;', // 11
     ];
-    const n3 = hn(3, null, next(null));
+    const n3 = hn(3, 0, next(null));
     expectHeaps(LIST_FIELDS, body, [
-      [7, heapOf([hn(1, null, next(null)), hn(2, 4, next(null)), n3], [['a', 1], ['b', 2], ['c', 2]]), 'a->next set back to NULL; b and c on node 2'],
-      [8, heapOf([hn(1, null, next(null)), n3], [['a', 1]]), 'node 2 freed: gone, and b and c, which point at it, not listed'],
-      [10, heapOf([hn(1, null, next(null)), n3], [['a', 1]]), 'b and c NULL'],
-      [11, heapOf([hn(1, null, next(null)), n3, hn(4, null, next(null))], [['a', 1], ['b', 4]]), 'ids count allocations, so the new node is 4 even after a free'],
-      [12, heapOf([hn(1, null, next(null)), n3, hn(4, null, next(1))], [['a', 1], ['b', 4]]), 'at the return: 4 -> 1'],
+      [7, heapOf([hn(1, 0, next(null)), hn(2, 4, next(null)), n3], [['a', 1], ['b', 2], ['c', 2]]), 'a->next set back to NULL; b and c on node 2'],
+      [8, heapOf([hn(1, 0, next(null)), n3], [['a', 1]]), 'node 2 freed: gone, and b and c, which point at it, not listed'],
+      [10, heapOf([hn(1, 0, next(null)), n3], [['a', 1]]), 'b and c NULL'],
+      [11, heapOf([hn(1, 0, next(null)), n3, hn(4, 0, next(null))], [['a', 1], ['b', 4]]), 'ids count allocations, so the new node is 4 even after a free'],
+      [12, heapOf([hn(1, 0, next(null)), n3, hn(4, 0, next(1))], [['a', 1], ['b', 4]]), 'at the return: 4 -> 1'],
     ]);
   });
   it('a live node still pointing at a freed one', () => {
@@ -116,7 +117,7 @@ describe('heapAt: hand-written lists', () => {
       [7, heapOf([hn(2, 5, lr(null, null))], [['b', 2]]), 'node 2, all of it set, in any order'],
     ]);
     expectHeaps(LIST_FIELDS, [...free, 'a = calloc(1, sizeof(struct node));'], [
-      [4, heapOf([hn(2, null, next(null))], [['a', 2]]), 'known at once: calloc clears the memory'],
+      [4, heapOf([hn(2, 0, next(null))], [['a', 2]]), 'known at once: calloc clears the memory to 0'],
     ]);
     expectHeaps(LIST_FIELDS, [...free, 'a = malloc(sizeof(struct node));', 'free(a);'], [
       [5, EMPTY, 'empty: the node with leftovers is freed too'],
@@ -161,10 +162,10 @@ describe('heapAt: hand-written trees', () => {
     ];
     expectHeaps(TREE_FIELDS, body, [
       [1, heapOf([hn(1, null, lr(null, null))], [['a', 1]]), 'a fresh tree node has both fields NULL'],
-      [6, heapOf([hn(1, 10, lr(2, 3)), hn(2, null, lr(null, null)), hn(3, null, lr(null, null))], [['a', 1], ['b', 2], ['c', 3]]), 'a->left is b, a->right is c'],
-      [8, heapOf([hn(1, 10, lr(2, 3)), hn(2, 5, lr(null, null)), hn(3, null, lr(null, 2))], [['a', 1], ['b', 2], ['c', 3]]), 'node 2 is a->left and c->right'],
-      [10, heapOf([hn(1, 10, lr(null, 3)), hn(2, 5, lr(null, null)), hn(3, null, lr(1, 2))], [['a', 1], ['b', 2], ['c', 3]]), 'a->right is c and c->left is a: a circle through both fields'],
-      [11, heapOf([hn(1, 10, lr(null, 3)), hn(2, 5, lr(null, null)), hn(3, null, lr(1, 2))], [['a', 1], ['c', 3]]), 'at the return: b NULL, node 2 still live through c->right'],
+      [6, heapOf([hn(1, 10, lr(2, 3)), hn(2, 0, lr(null, null)), hn(3, 0, lr(null, null))], [['a', 1], ['b', 2], ['c', 3]]), 'a->left is b, a->right is c'],
+      [8, heapOf([hn(1, 10, lr(2, 3)), hn(2, 5, lr(null, null)), hn(3, 0, lr(null, 2))], [['a', 1], ['b', 2], ['c', 3]]), 'node 2 is a->left and c->right'],
+      [10, heapOf([hn(1, 10, lr(null, 3)), hn(2, 5, lr(null, null)), hn(3, 0, lr(1, 2))], [['a', 1], ['b', 2], ['c', 3]]), 'a->right is c and c->left is a: a circle through both fields'],
+      [11, heapOf([hn(1, 10, lr(null, 3)), hn(2, 5, lr(null, null)), hn(3, 0, lr(1, 2))], [['a', 1], ['c', 3]]), 'at the return: b NULL, node 2 still live through c->right'],
     ]);
   });
 });
@@ -180,7 +181,7 @@ describe('heapAt: null', () => {
   });
   it('but not for main\'s statements and its return', () => {
     expectCall('heapAt', heapAt, [text, first], EMPTY, `line ${first} is the first statement: the heap is empty\n${text}`);
-    expectCall('heapAt', heapAt, [text, returnLine], heapOf([hn(1, 1, next(null)), hn(2, null, next(null))], [['a', 1], ['b', 2]]), `the return (line ${returnLine}) is a statement line\n${text}`);
+    expectCall('heapAt', heapAt, [text, returnLine], heapOf([hn(1, 1, next(null)), hn(2, 0, next(null))], [['a', 1], ['b', 2]]), `the return (line ${returnLine}) is a statement line\n${text}`);
   });
   it('for a line after a statement it does not know, but not before it', () => {
     const unknown = [

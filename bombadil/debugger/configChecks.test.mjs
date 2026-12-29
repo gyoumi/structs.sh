@@ -8,14 +8,16 @@
 // at once. optionsDifference checks which fields an open select offers.
 import { describe, it } from 'node:test';
 import {
-  ANNOTATE_ROWS, empty, expectCall, expectProblem, IMPOSSIBLE, listed, listNode, load, NOT_VISUALIZED, settingsWith, view,
+  ANNOTATE_ROWS, empty, expectCall, expectProblem, IMPOSSIBLE, IMPOSSIBLE_TREE, listed, listNode, load, NOT_VISUALIZED, settingsWith, treeNode, view,
 } from './configTestKit.mjs';
 
 const { configDifference, optionsDifference, rolesDifference } = await load('./configChecks.ts');
 
 const LLN = 'Linked List Node';
+const BTN = 'Binary Tree Node';
 const NVZ = 'Not Visualized';
 const TYPE_ERROR = 'Error: No possible linked list annotation can be made.';
+const TREE_ERROR = 'Error: No possible binary tree annotation can be made.';
 const STACK_ERROR = 'Error: Local Variable is not a pointer linked list annotation can be made.';
 const row = (text, role, selects = [], error = null) => ({ text, role, selects, error });
 const shown = ({ tab = 'configure', types = TYPE_ROWS, stack = STACK_ROWS } = {}) => ({ tab, types, stack });
@@ -100,6 +102,16 @@ describe('configDifference: type rows', () => {
     differs(listed(), shown({ types: replaced(TYPE_ROWS, 0, row('struct item', LLN, ['int id', 'struct item * next'], TYPE_ERROR)) }), [TYPE_ERROR], 'an error on a list');
     differs(listed({ settings }), shown({ types: replaced(TYPE_ROWS, 1, row('struct pair', LLN, [], 'Error: something else')) }), [TYPE_ERROR, 'Error: something else'], 'another error text');
   });
+  it('binary tree role: three selects and binary tree impossible error', () => {
+    const settings = settingsWith({ 'struct item': treeNode('int id', 'struct item * next', 'struct item * prev'), 'struct pair': IMPOSSIBLE_TREE });
+    const types = [
+      row('struct item', BTN, ['int id', 'struct item * next', 'struct item * prev']),
+      row('struct pair', BTN, [], TREE_ERROR),
+      NODE_ROW,
+    ];
+    const stack = ANNOTATE_ROWS.map((text) => row(text, text.startsWith('struct item *') ? BTN : text.includes('*') ? LLN : NVZ));
+    none(listed({ settings }), shown({ types, stack }), 'struct item as Binary Tree Node and struct pair impossible tree');
+  });
 });
 
 describe('configDifference: stack rows', () => {
@@ -115,8 +127,8 @@ describe('configDifference: stack rows', () => {
   });
   it('the error of a non-pointer turned on, and no error elsewhere', () => {
     const stack = replaced(STACK_ROWS, 0, row('int count', LLN, [], STACK_ERROR));
-    none(listed({ stack: { count: 'linkedList' } }), shown({ stack }), 'measured: the error shows');
-    differs(listed({ stack: { count: 'linkedList' } }), shown({ stack: replaced(STACK_ROWS, 0, row('int count', LLN)) }), [STACK_ERROR], 'the error is missing');
+    none(listed({ stack: { count: 'labelled' } }), shown({ stack }), 'measured: the error shows');
+    differs(listed({ stack: { count: 'labelled' } }), shown({ stack: replaced(STACK_ROWS, 0, row('int count', LLN)) }), [STACK_ERROR], 'the error is missing');
     differs(listed(), shown({ stack: replaced(STACK_ROWS, 2, row('struct item * list', LLN, [], STACK_ERROR)) }), [STACK_ERROR], 'a pointer has no error');
     differs(listed(), shown({ stack: replaced(STACK_ROWS, 1, row('struct pair p', NVZ, [], STACK_ERROR)) }), [STACK_ERROR], 'no error while off');
   });
@@ -151,7 +163,7 @@ describe('rolesDifference: role buttons and the tab, at once', () => {
   });
   it('a stack role', () => {
     differs(listed({ stack: { list: 'notVisualized' } }), shown(), ['struct item * list', NVZ, LLN], 'list was turned off');
-    differs(listed({ stack: { count: 'linkedList' } }), shown(), ['int count', LLN, NVZ], 'count was turned on');
+    differs(listed({ stack: { count: 'labelled' } }), shown(), ['int count', LLN, NVZ], 'count was turned on');
   });
   it('rows the model does not list, an empty model and absent sections are skipped', () => {
     none(listed({ types: [] }), shown(), 'type rows left over from the session before');

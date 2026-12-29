@@ -11,10 +11,11 @@ import { extract, type Action, type State } from '@antithesishq/bombadil/browser
 import { ANNOTATE_PROGRAMS, SETTLED_LINE } from './annotatePrograms.ts';
 import { configDifference, optionsDifference, rolesDifference, type ShownConfig } from './configChecks.ts';
 import { drawingDifference, expectedDrawing, wrongLabels, type Expected } from './configDrawing.ts';
-import { areaAt, focusedSection, menusShown, readAreas, readDrawing, readOpenSelect, readShownConfig, type Area, type AreaWhat, type Section } from './configPage.ts';
+import { areaAt, focusedSection, menusShown, readAreas, readOpenSelect, readShownConfig, type Area, type AreaWhat, type Section } from './configPage.ts';
 import { NEW_SESSION, NO_CHECK, checkEvent, checkTransition, checkWords, sessionTransition, workOf, type Check, type CheckEvent, type Session } from './configProgress.ts';
 import { areTypesDefault, FRESH_CONFIG, isFieldChanged, transition, type ConfigEvent, type ConfigWatch } from './configWatch.ts';
 import { compiledSession, readDebugger } from './debuggerExtractor.ts';
+import { readDrawnGraph } from './drawingPage.ts';
 import { clickLabel } from './editorExtractor.ts';
 
 /** The same type with mutable arrays, as Bombadil's JSON cells need. */
@@ -43,9 +44,9 @@ type Model = {
   rolesDifference: string | null;
   /** The open select offers other fields than its type has. */
   optionsDifference: string | null;
-  /** annotate.c from SETTLED_LINE on, at a fresh step (B32), while B29 does not apply. */
+  /** annotate.c from SETTLED_LINE on, at any step. */
   drawing: { subject: string; expected: Expected; difference: string | null } | null;
-  /** A fresh step whose variables were once seen as rows. */
+  /** Any step whose variables were once seen as rows. */
   labels: { subject: string; wrong: string[] } | null;
   /** `afterChoice`: this state's action chose a role or a field. */
   menus: { afterChoice: boolean; closed: boolean; select: boolean };
@@ -127,13 +128,15 @@ function clickWords(what: AreaWhat, before: ConfigWatch, after: ConfigWatch): st
     case 'menuOption': {
       if (!changed) return ['choice', 'sameChoice'];
       const impossible = after.status === 'listed' && Object.hasOwn(after.settings, what.row) && after.settings[what.row].status === 'impossible';
-      const nonPointer = what.section === 'stack' && what.role === 'linkedList' && !what.row.includes('*');
+      const nonPointer = what.section === 'stack' && what.role !== 'notVisualized' && !what.row.includes('*');
       return ['choice', what.section === 'types' ? 'typeRole' : 'stackRole', ...(impossible ? ['impossible'] : []), ...(nonPointer ? ['nonPointerOn'] : [])];
     }
-    case 'option':
+    case 'option': {
       if (!changed) return ['choice', 'sameChoice'];
       // One select's choice must keep the other's: seen once that one is not the first.
-      return ['choice', 'field', `${what.field}=${what.choice}`, ...(isFieldChanged(after, what.row, what.field === 'data' ? 'next' : 'data') ? [`${what.field}KeepsOther`] : [])];
+      const other = what.field === 'data' ? 'next' : 'data';
+      return ['choice', 'field', `${what.field}=${what.choice}`, ...(isFieldChanged(after, what.row, other) ? [`${what.field}KeepsOther`] : [])];
+    }
     case 'role':
       return ['menuToggled'];
     case 'select':
@@ -221,16 +224,14 @@ function nextModel(state: State): Model {
   const compile = compiledSession().watch;
   const program = compile.status === 'started' ? compile.program.name : null;
   const shown = readShownConfig(doc);
-  const drawn = readDrawing(doc);
-  // B32: a step made before the last change keeps its old drawing, so only fresh steps are compared.
-  const fresh = watch.status === 'listed' && index >= watch.changedAt;
+  const drawn = readDrawnGraph(doc);
   // Before a step is shown the slider says 0 too, with no line and no rows (B11).
   if (watch.status === 'listed' && line !== null && shown.stack !== null) rowsByStep[`${program}:${index}`] = shown.stack.map((row) => row.text);
   // Only the session's own file highlights a line, so while another is open nothing is expected.
-  const expected = watch.status === 'listed' && program === 'annotate.c' && line !== null && line >= SETTLED_LINE && fresh ? expectedDrawing(watch) : null;
+  const expected = watch.status === 'listed' && program === 'annotate.c' && line !== null && line >= SETTLED_LINE ? expectedDrawing(watch) : null;
   const drawing = expected && { subject: `${subject}:${index}`, expected, difference: drawingDifference(expected, drawn) };
   const rows = rowsByStep[`${program}:${index}`] ?? null;
-  const labels = fresh && rows ? { subject: `${subject}:${index}`, wrong: wrongLabels(watch, rows, drawn) } : null;
+  const labels = watch.status === 'listed' && rows ? { subject: `${subject}:${index}`, wrong: wrongLabels(watch, rows, drawn) } : null;
   const shownMenus = menusShown(doc);
   const closed = shownMenus.menus === 0 && !shownMenus.select && !shownMenus.bodyBlocked;
   if (chose) {

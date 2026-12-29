@@ -1,150 +1,154 @@
-// The drawing annotate.c must show from SETTLED_LINE on (2c.3), and the
-// drawing the page shows, both as chains of nodes left to right with the
-// names labelled below them, plus the edges. Pure, so it is unit tested in
-// Node.
+// What annotate.c must draw from SETTLED_LINE on (2c.3) on the new SVG.js
+// canvas (`#debugger-lists-canvas` and `#debugger-trees-canvas`), and how to
+// compare a DrawnGraph against it. B29 is fixed on structs-compiler, so
+// Not Visualized hides that type's nodes; unset fields (`10->prev`,
+// `solo->next`) draw as `??`. Pure, unit tested in Node.
 import type { FieldName } from './annotatePrograms.ts';
 import { stackRoleOf, type ConfigWatch, type TypeSetting } from './configWatch.ts';
+import { readTrees, type DrawnGraph } from './drawingGraph.ts';
+import { sameBinaryGraph, type BinaryEdge, type BinaryGraph } from './drawingNames.ts';
 
-export type Drawing = {
-  nodes: readonly { text: string; x: number; y: number }[];
-  /** Edge markers' ids without `arrow-`, such as `0x102d0-0x102b0`. */
-  edges: readonly string[];
-  labels: readonly { names: readonly string[]; x: number; y: number }[];
-};
-
-/** Chains of `text<-names`, left to right, chains sorted, and the edges sorted. */
-export type Expected = { chains: readonly (readonly string[])[]; edges: readonly string[] };
+/** Expected drawing of annotate.c: sorted list trees plus optional binary tree graph. */
+export type Expected = { listTrees: readonly string[]; treeGraph: BinaryGraph };
 
 type Listed = Extract<ConfigWatch, { status: 'listed' }>;
+type LinkField = 'struct item * next' | 'struct item * prev';
 
-/** Positions closer than this are the same. */
-const NEAR = 2;
-/** The client draws the nodes of a list this far apart. */
-const NODE_GAP = 200;
+const NON_NULL_HEX = /^0x[1-9a-f][0-9a-f]*$/i;
+/** Non-null heap addresses in Node Data are normalized to `@addr` so tests don't depend on allocator offsets. */
+export const ADDR = '@addr';
 
-type HeapNode = { address: string; fields: Readonly<Record<FieldName, string>> };
-
-const item = (address: string, id: number, next: string, prev: string): HeapNode => ({
-  address,
-  fields: {
-    'int id': String(id),
-    'double weight': String(id + 0.5),
-    'struct item * next': next,
-    'struct item * prev': prev,
-  },
-});
-
-/** annotate.c's struct item nodes from SETTLED_LINE on, in the order `next` links them. */
-const ITEMS: readonly HeapNode[] = [
-  item('0x102d0', 10, '0x102b0', '0x0'),
-  item('0x102b0', 20, '0x10290', '0x102d0'),
-  item('0x10290', 30, '0x0', '0x102b0'),
-];
-
-/** Its one struct node; its address is never needed, as it has no edge. */
-const SOLO: HeapNode = { address: 'solo', fields: { 'int value': '4', 'struct node * next': '0x0' } };
-
-/** Stack pointers from SETTLED_LINE on: row as shown and the node it points at. */
-const POINTERS: readonly { row: string; at: string }[] = [
-  { row: 'struct item * list', at: '0x102d0' },
-  { row: 'struct item * last', at: '0x10290' },
-  { row: 'struct node * solo', at: 'solo' },
-];
-
-/** One chain, laid out as the client does: the node whose next is NULL ends it on the right. */
-function chainOf(nodes: readonly HeapNode[], setting: Extract<TypeSetting, { status: 'linkedList' }>, watch: Listed) {
-  const ordered: HeapNode[] = [];
-  let at: HeapNode | undefined = nodes.find((n) => n.fields[setting.next] === '0x0');
-  while (at && !ordered.includes(at)) {
-    ordered.unshift(at);
-    const address = at.address;
-    at = nodes.find((n) => n.fields[setting.next] === address);
-  }
-  const labelOf = (address: string) =>
-    POINTERS.filter((p) => p.at === address && stackRoleOf(watch, p.row) === 'linkedList').map((p) => p.row.split(' ').at(-1));
-  const chain = ordered.map((n) => {
-    const names = labelOf(n.address);
-    return names.length > 0 ? `${n.fields[setting.data]}<-${names.join(',')}` : n.fields[setting.data];
-  });
-  const edges = nodes.flatMap((n) => (n.fields[setting.next] === '0x0' ? [] : [`${n.address}-${n.fields[setting.next]}`]));
-  return { chain, edges };
-}
-
-/** What annotate.c must draw from SETTLED_LINE on with these settings; null while B29 applies. */
-export function expectedDrawing(watch: Listed): Expected | null {
-  const settingOf = (name: string) => (Object.hasOwn(watch.settings, name) ? watch.settings[name] : null);
-  const lists = [
-    { setting: settingOf('struct item'), nodes: ITEMS },
-    { setting: settingOf('struct node'), nodes: [SOLO] },
-  ];
-  // B29: a type set to Not Visualized is still drawn, so there is nothing right to compare.
-  if (lists.some(({ setting }) => setting?.status === 'notVisualized')) return null;
-  const drawn = lists.flatMap(({ setting, nodes }) => (setting?.status === 'linkedList' ? [chainOf(nodes, setting, watch)] : []));
-  return { chains: drawn.map((list) => list.chain).sort(), edges: drawn.flatMap((list) => list.edges).sort() };
-}
-
-const near = (a: number, b: number): boolean => Math.abs(a - b) <= NEAR;
-
-type Node = Drawing['nodes'][number];
-type Label = Drawing['labels'][number];
-
-/** The node a label belongs to: the nearest above it with its x. */
-function nodeOfLabel(nodes: readonly Node[], label: Label): Node | null {
-  const above = nodes.filter((n) => near(n.x, label.x) && n.y < label.y);
-  return above.reduce<Node | null>((best, n) => (best === null || n.y > best.y ? n : best), null);
-}
+type ItemNode = {
+  id: number;
+  fields: Readonly<Record<FieldName, string>>;
+  links: Readonly<Record<LinkField, number | null>>;
+};
 
 /**
- * Nodes in rows of the same y, each row left to right. Null unless each row
- * is level (all its nodes within 2px) and spaced as the client lays it out.
+ * annotate.c's struct item nodes from SETTLED_LINE on:
+ * - 10: id 10, weight 10.5, next -> 20, prev unset (`??`)
+ * - 20: id 20, weight 20.5, next -> 30, prev -> 10
+ * - 30: id 30, weight 30.5, next NULL (`0x0`), prev -> 20
  */
-function rowsOf(nodes: readonly Node[]): Node[][] | null {
-  if (nodes.some((n) => !Number.isFinite(n.x) || !Number.isFinite(n.y))) return null;
-  const rows: Node[][] = [];
-  for (const node of [...nodes].sort((a, b) => a.y - b.y)) {
-    const row = rows.at(-1);
-    if (row && near(row[row.length - 1].y, node.y)) row.push(node);
-    else rows.push([node]);
+const ITEMS: readonly ItemNode[] = [
+  {
+    id: 1,
+    fields: { 'int id': '10', 'double weight': '10.5', 'struct item * next': ADDR, 'struct item * prev': '??' },
+    links: { 'struct item * next': 2, 'struct item * prev': null },
+  },
+  {
+    id: 2,
+    fields: { 'int id': '20', 'double weight': '20.5', 'struct item * next': ADDR, 'struct item * prev': ADDR },
+    links: { 'struct item * next': 3, 'struct item * prev': 1 },
+  },
+  {
+    id: 3,
+    fields: { 'int id': '30', 'double weight': '30.5', 'struct item * next': '0x0', 'struct item * prev': ADDR },
+    links: { 'struct item * next': null, 'struct item * prev': 2 },
+  },
+];
+
+const SOLO: { fields: Readonly<Record<FieldName, string>> } = {
+  fields: { 'int value': '4', 'struct node * next': '??' },
+};
+
+const ITEM_POINTERS: readonly { row: string; at: number }[] = [
+  { row: 'struct item * list', at: 1 },
+  { row: 'struct item * last', at: 3 },
+];
+
+const EMPTY_TREE: BinaryGraph = { nodes: [], edges: [] };
+
+const isLabelled = (watch: Listed, row: string): boolean => stackRoleOf(watch, row) !== 'notVisualized';
+
+const itemNames = (watch: Listed, id: number): string[] =>
+  ITEM_POINTERS.filter((p) => p.at === id && isLabelled(watch, p.row))
+    .map((p) => p.row.split(' ').at(-1) as string)
+    .sort();
+
+/** Canonical list tree string for `struct item` along `setting.next`. */
+function itemListTree(setting: Extract<TypeSetting, { status: 'linkedList' }>, watch: Listed): string {
+  const link = setting.next as LinkField;
+  const ordered: ItemNode[] = [];
+  let at: ItemNode | undefined = ITEMS.find((n) => n.links[link] === null);
+  while (at && !ordered.includes(at)) {
+    ordered.unshift(at);
+    const id = at.id;
+    at = ITEMS.find((n) => n.links[link] === id);
   }
-  const level = rows.every((row) => near(row[0].y, row[row.length - 1].y));
-  for (const row of rows) row.sort((a, b) => a.x - b.x);
-  const spaced = rows.every((row) => row.every((n, i) => i === 0 || near(n.x - row[i - 1].x, NODE_GAP)));
-  return level && spaced ? rows : null;
+  const writeNode = (node: ItemNode): string => {
+    const names = itemNames(watch, node.id);
+    const text = node.fields[setting.data];
+    return names.length > 0 ? `${text}<-${names.join(',')}` : text;
+  };
+  return ordered.reduce<string>((acc, node) => (acc === '' ? writeNode(node) : `${writeNode(node)}(${acc})`), '');
 }
 
-/** The drawing in the expected shape; null while nodes are not in level rows (still moving). */
-export function drawnAs(drawing: Drawing): Expected | null {
-  const rows = rowsOf(drawing.nodes);
-  if (rows === null) return null;
-  const names = new Map<Node, string[]>();
-  for (const label of drawing.labels) {
-    const node = nodeOfLabel(drawing.nodes, label);
-    if (node) names.set(node, [...(names.get(node) ?? []), ...label.names]);
-  }
-  const textOf = (n: Node) => (names.has(n) ? `${n.text}<-${names.get(n)?.join(',')}` : n.text);
-  return { chains: rows.map((row) => row.map(textOf)).sort(), edges: [...drawing.edges].sort() };
+/** Binary tree graph for `struct item` when configured as Binary Tree Node. */
+function itemBinaryGraph(setting: Extract<TypeSetting, { status: 'binaryTree' }>, watch: Listed): BinaryGraph {
+  const index = new Map(ITEMS.map((node, i) => [node.id, i]));
+  const nodes = ITEMS.map((node) => ({ text: node.fields[setting.data], names: itemNames(watch, node.id) }));
+  const edges: BinaryEdge[] = [];
+  ITEMS.forEach((node, from) => {
+    const add = (field: FieldName, side: 'left' | 'right') => {
+      const targetId = node.links[field as LinkField];
+      const to = targetId === null ? undefined : index.get(targetId);
+      if (to !== undefined && to !== from) edges.push({ from, to, side });
+    };
+    add(setting.left, 'left');
+    add(setting.right, 'right');
+  });
+  return { nodes, edges };
 }
+
+/** What annotate.c must draw from SETTLED_LINE on with these settings. */
+export function expectedDrawing(watch: Listed): Expected {
+  const settingOf = (name: string) => (Object.hasOwn(watch.settings, name) ? watch.settings[name] : null);
+  const item = settingOf('struct item');
+  const node = settingOf('struct node');
+  const listTrees: string[] = [];
+  let treeGraph: BinaryGraph = EMPTY_TREE;
+
+  if (item?.status === 'linkedList') listTrees.push(itemListTree(item, watch));
+  else if (item?.status === 'binaryTree') treeGraph = itemBinaryGraph(item, watch);
+
+  if (node?.status === 'linkedList') {
+    const text = SOLO.fields[node.data];
+    listTrees.push(isLabelled(watch, 'struct node * solo') ? `${text}<-solo` : text);
+  }
+  return { listTrees: listTrees.sort(), treeGraph };
+}
+
+const normalizeLabel = (text: string): string => (NON_NULL_HEX.test(text) ? ADDR : text);
+
+const normalizeGraph = (graph: DrawnGraph): DrawnGraph => ({
+  ...graph,
+  list: { ...graph.list, nodes: graph.list.nodes.map((n) => ({ ...n, text: normalizeLabel(n.text) })) },
+  tree: { ...graph.tree, nodes: graph.tree.nodes.map((n) => ({ ...n, text: normalizeLabel(n.text) })) },
+});
 
 const show = (value: unknown): string => JSON.stringify(value);
 
-/** The first difference between the expected drawing and the one shown, or null. */
-export function drawingDifference(expected: Expected, drawing: Drawing): string | null {
-  const stray = drawing.labels.find((label) => nodeOfLabel(drawing.nodes, label) === null);
-  if (stray) return `label ${show(stray.names)} at x ${stray.x} is below no node`;
-  const drawn = drawnAs(drawing);
-  if (drawn === null) return 'nodes are not in level rows yet';
-  if (show(drawn.chains) !== show(expected.chains)) return `expected chains ${show(expected.chains)}, drawn ${show(drawn.chains)}`;
-  if (show(drawn.edges) !== show(expected.edges)) return `expected edges ${show(expected.edges)}, drawn ${show(drawn.edges)}`;
+/** The first difference between the expected annotate.c drawing and `graph`, or null. */
+export function drawingDifference(expected: Expected, graph: DrawnGraph): string | null {
+  const drawn = readTrees(normalizeGraph(graph));
+  if (drawn.status === 'unsettled') return `the drawing is unsettled: ${drawn.why}`;
+  const wantLists = [...expected.listTrees].sort();
+  if (show(drawn.listTrees) !== show(wantLists)) {
+    return `expected lists ${show(wantLists)}, drawn ${show(drawn.listTrees)}`;
+  }
+  if (!sameBinaryGraph(expected.treeGraph, drawn.treeGraph)) {
+    return `expected tree ${show(expected.treeGraph)}, drawn ${show(drawn.treeGraph)}`;
+  }
   return null;
 }
 
 /** Labels drawn for variables that are off or not shown as rows: must be empty for any program. */
-export function wrongLabels(watch: ConfigWatch, rows: readonly string[], drawing: Drawing): string[] {
+export function wrongLabels(watch: ConfigWatch, rows: readonly string[], graph: DrawnGraph): string[] {
   const rowOf = (name: string) => rows.find((row) => row.trim().split(' ').at(-1) === name);
-  return drawing.labels.flatMap((label) =>
-    label.names.filter((name) => {
-      const row = rowOf(name);
-      return row === undefined || stackRoleOf(watch, row) === 'notVisualized';
-    }),
-  );
+  const allNames = [...graph.list.names, ...graph.tree.names].map((n) => n.name);
+  return allNames.filter((name) => {
+    const row = rowOf(name);
+    return row === undefined || stackRoleOf(watch, row) === 'notVisualized';
+  });
 }

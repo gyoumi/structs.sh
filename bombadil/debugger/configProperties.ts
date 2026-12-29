@@ -25,7 +25,7 @@ export const configRolesImmediate = always(() => model().rolesDifference === nul
 /** An open select offers exactly its type's fields, in order. */
 export const fieldsOffered = always(() => model().optionsDifference === null);
 
-/** annotate.c from line 37 on, at a fresh step (B32), is drawn as its settings say within 4s, while nothing changes (B29 gated). */
+/** annotate.c from line 37 on is drawn as its settings say within 4s, while nothing changes. */
 export const drawingShown = always(() => {
   const drawing = model().drawing;
   if (drawing === null || drawing.difference === null) return true;

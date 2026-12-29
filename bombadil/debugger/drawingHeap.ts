@@ -68,15 +68,17 @@ const liveNodes = (m: Machine): Node[] => Array.from(m.nodes.values()).filter((n
 
 /**
  * Points `name` at a new node; false while something points at a freed one,
- * as the new node may take its address. The heap is zeroed until the first
- * free, but after it only calloc's memory is.
+ * as the new node may take its address. `calloc` zeroes the node (value 0);
+ * `malloc` leaves `value` unset (`null`, drawn `??`), and after a free may
+ * also hold leftovers until all fields are written.
  */
 function allocate(m: Machine, name: string, call: string): boolean {
   const held = [...liveNodes(m).flatMap((node) => Object.values(node.links)), ...Array.from(m.vars.entries()).flatMap(([v, at]) => (v === name ? [] : [at]))];
   if (held.some((at) => at !== null && m.freed.has(at))) return false;
   m.allocated += 1;
-  const leftovers = new Set(m.freed.size > 0 && call.startsWith('malloc') ? ['value', ...m.fields] : []);
-  m.nodes.set(m.allocated, { id: m.allocated, value: null, links: Object.fromEntries(m.fields.map((f) => [f, null])), leftovers });
+  const isCalloc = call.startsWith('calloc');
+  const leftovers = new Set(m.freed.size > 0 && !isCalloc ? ['value', ...m.fields] : []);
+  m.nodes.set(m.allocated, { id: m.allocated, value: isCalloc ? 0 : null, links: Object.fromEntries(m.fields.map((f) => [f, null])), leftovers });
   m.vars.set(name, m.allocated);
   return true;
 }

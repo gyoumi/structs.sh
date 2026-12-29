@@ -6,15 +6,14 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { ANNOTATE_TYPES, expectCall, ITEM, load, NODE, PAIR, show } from './configTestKit.mjs';
+import { ANNOTATE_TYPES, BST_NODE, expectCall, ITEM, load, NODE, PAIR, show } from './configTestKit.mjs';
 
-const { ANNOTATE_PROGRAMS, ANNOTATE_SOURCE, SETTLED_LINE, canBeList } = await load('./annotatePrograms.ts');
+const { ANNOTATE_PROGRAMS, ANNOTATE_SOURCE, SETTLED_LINE, canBeList, canBeTree } = await load('./annotatePrograms.ts');
 
 /** The contract's annotate.c: 52 lines and a final newline, this sha256. */
 const ANNOTATE_SHA256 = '261beb472dc3514de626552f900354a6885125224ac0aee5538c137c12d90a71';
 const e2eSource = (name) => readFileSync(new URL(`../../e2e/programs/${name}`, import.meta.url), 'utf8');
 const LIST_NODE = { name: 'struct node', values: ['int value', 'struct node * next'], nexts: ['struct node * next'] };
-const BST_NODE = { name: 'struct node', values: ['int value', 'struct node * left', 'struct node * right'], nexts: ['struct node * left', 'struct node * right'] };
 
 describe('ANNOTATE_SOURCE', () => {
   const lines = ANNOTATE_SOURCE.split('\n');
@@ -80,5 +79,15 @@ describe('canBeList', () => {
     can(PAIR, false, 'pair has neither');
     can({ name: 'struct pair', values: ['int a', 'int b'], nexts: [] }, false, 'values but no self pointer');
     can({ name: 'struct odd', values: [], nexts: ['struct odd * next'] }, false, 'a next but no value');
+  });
+});
+
+describe('canBeTree', () => {
+  const can = (type, expected, why) => expectCall('canBeTree', canBeTree, [type], expected, why);
+  it('true for structs with a value and two self-pointers (struct item and bst.c struct node)', () => {
+    can(ITEM, true, 'item has id/weight and next/prev');
+    can(BST_NODE, true, 'bst struct node has value and left/right');
+    can(NODE, false, 'single next pointer cannot be a binary tree');
+    can(PAIR, false, 'pair has no self pointers');
   });
 });

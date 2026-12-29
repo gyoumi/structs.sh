@@ -15,10 +15,10 @@ import { textSelectedIn } from '../shared/textSelection.ts';
 import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
 import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from './configProgress.ts';
 import { drawingSubject } from './drawingExtractor.ts';
-import { readTrees, type DrawnGraph } from './drawingGraph.ts';
+import { drawnAreaOf, readTrees } from './drawingGraph.ts';
 import { readDrawnGraph } from './drawingPage.ts';
 import { clickLabel, CUSTOM_ACTIONS, customActionOf } from './editorExtractor.ts';
-import { homeOf, observeHome, REST_MS, type Home, type HomeSample, type NamedNode } from './viewHome.ts';
+import { homeOf, observeHome, REST_MS, type Home, type HomeSample } from './viewHome.ts';
 import { controlsDifference, lockButton, percentLabel, readView, unseenParts, VIEW_LABELS, viewSvg, type ReadView } from './viewPage.ts';
 import {
   identicalBox, MAX_SCALE, MIN_SCALE, NO_VIEW, viewDifference, viewTransition,
@@ -60,10 +60,6 @@ const MAX_WAIT_MS = 6000;
 const MARGIN = 12;
 const MAX_DRAG_STARTS = 12;
 const GRID = 5;
-/** A pointer's label is drawn this far below its node. */
-const LABEL_BELOW = 90;
-/** Places closer than this are the same, as in drawingGraph.ts, so a settled drawing's names are never left out. */
-const NEAR = 2;
 /** Whether a drag at this scale shows if a pan minds the scale: nearer 100% it moves almost as far either way. */
 export const isFarZoom = (scale: number): boolean => scale >= 140 || scale <= 50;
 
@@ -88,16 +84,6 @@ const inside = (rect: Rect, p: Point, slack: number): boolean =>
   p.x >= rect.left - slack && p.x <= rect.right + slack && p.y >= rect.top - slack && p.y <= rect.bottom + slack;
 /** Whether a pointer at p lands on the svg, not on the button or label. */
 const onSvg = (places: Places, p: Point): boolean => inside(places.svg, p, 1) && !places.covered.some((rect) => inside(rect, p, 0));
-
-/** Each node's place and the names of the labels drawn under it. */
-function namedNodes(graph: DrawnGraph): NamedNode[] {
-  const under = (node: Point, label: Point): boolean => Math.abs(label.x - node.x) <= NEAR && Math.abs(label.y - node.y - LABEL_BELOW) <= NEAR;
-  return graph.nodes.map(({ x, y }) => ({
-    x,
-    y,
-    names: graph.labels.filter((label) => under({ x, y }, label)).flatMap((label) => label.names),
-  }));
-}
 
 /** Moves the watch on; true when it changed. */
 function apply(event: ViewEvent): boolean {
@@ -165,7 +151,7 @@ function nextModel(state: State): ViewModel {
   const view = readView(doc);
   const svg = viewSvg(doc);
   const graph = readDrawnGraph(doc);
-  const home = view && readTrees(graph).status === 'settled' ? homeOf(namedNodes(graph), view.pane) : null;
+  const home = view && readTrees(graph).status === 'settled' ? homeOf(drawnAreaOf(graph), view.pane) : null;
   const drawn = drawingSubject();
   homeSample = observeHome(drawn === lastDrawn ? homeSample : { status: 'moving' }, home, now);
   const stableHome = homeSample.status === 'stable' ? homeSample.home : null;

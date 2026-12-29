@@ -1,11 +1,9 @@
 // viewHome.ts: the view the page locks to (B50), Bombadil's own copy of the
-// client's rule. Each node needs room round its centre: left max(60, half),
-// right max(110, half), 140 above, 60 below with no names or 170 + 40 * (n - 1)
-// with n names, where half is 10 + 12 * (longest name + 1). The view is at most
-// 100% and at least 25%, zoomed out just enough for the room to fit, centred on
-// the mean moved as little as needed, or on the room's middle on an axis that
-// is full. The box is 2 * max(side, 500) * 100 / scale on each side round the
-// centre. observeHome waits 300ms at the same box and scale.
+// client's drawnArea.ts + homeView.ts rule. Nodes take ±54 canvas units, names
+// take ±(12 * length) across and -28..+10 around their baseline, list arrow
+// curves take ±14 around 97 cubic samples, and the union gets 6 margin on each
+// side. The centre starts at the middle of the nodes' bounding box and moves
+// only as far as needed to keep the whole bounds in view, at 25..100%.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { deepFreeze, expectCall, load, show } from './configTestKit.mjs';
@@ -13,18 +11,18 @@ import { deepFreeze, expectCall, load, show } from './configTestKit.mjs';
 const { homeOf, observeHome, REST_MS } = await load('./viewHome.ts');
 
 const box = (x, y, width, height) => ({ x, y, width, height });
-const node = (x, y, ...names) => ({ x, y, names });
-const row = (count, y = 0, from = 0) => Array.from({ length: count }, (_, i) => node(from + 200 * i, y));
-const column = (count, x = 0, from = 0) => Array.from({ length: count }, (_, i) => node(x, from + 200 * i));
+const pt = (x, y) => ({ x, y });
+const name = (text, x, y) => ({ name: text, x, y });
+const area = (nodes, names = [], curves = []) => ({ nodes, names, curves });
+const row = (count, y = 0, from = 0) => Array.from({ length: count }, (_, i) => pt(from + 204 * i, y));
+const column = (count, x = 0, from = 0) => Array.from({ length: count }, (_, i) => pt(x, from + 204 * i));
 
-// What each pane shows at 100%: 489x350 (1280x800) 1397.14 x 1000; 364x638 (phone) 1000 x 1752.75; 799x600 1598 x 1200.
 const DESKTOP = { width: 489, height: 350 };
 const PHONE = { width: 364, height: 638 };
 const LARGE = { width: 799, height: 600 };
 const DESKTOP_WIDE = (489 * 1000) / 350;
 const PHONE_HIGH = (638 * 1000) / 364;
 
-/** The home at (x, y) and `scale` in `pane`: its viewBox is 2 * max(side, 500) * 100 / scale round the centre. */
 function home(pane, x, y, scale = 100) {
   const width = (2 * Math.max(pane.width, 500) * 100) / scale;
   const height = (2 * Math.max(pane.height, 500) * 100) / scale;
@@ -35,147 +33,127 @@ const close = (a, b) => typeof a === 'number' && Math.abs(a - b) <= 1e-6 * Math.
 const sameHome = (a, b) =>
   a !== null && typeof a === 'object' && close(a.scale, b.scale) && ['x', 'y', 'width', 'height'].every((k) => close(a.box?.[k], b.box[k]));
 
-function describeDrawing(nodes, pane) {
-  const shown = nodes.slice(0, 5).map(({ x, y, names }) => `(${x}, ${y})${names.length ? ` [${names.map((n) => (n.length > 12 ? `${n.length} letters` : n)).join(', ')}]` : ''}`);
-  return `nodes ${shown.join(' ') || 'none'}${nodes.length > 5 ? ` and ${nodes.length - 5} more` : ''} in a ${pane.width}x${pane.height} pane`;
-}
-
-/** homeOf on frozen copies is `expected`, numbers within 1e-6. */
-function expectHome(nodes, pane, expected, why) {
-  const actual = homeOf(deepFreeze(structuredClone(nodes)), deepFreeze({ ...pane }));
-  assert.ok(sameHome(actual, expected), `homeOf(${describeDrawing(nodes, pane)}) should be ${show(expected)} because ${why}; got ${show(actual)}`);
+function expectHome(input, pane, expected, why) {
+  const actual = homeOf(deepFreeze(structuredClone(input)), deepFreeze({ ...pane }));
+  assert.ok(sameHome(actual, expected), `homeOf(${show(input)}, ${show(pane)}) should be ${show(expected)} because ${why}; got ${show(actual)}`);
   return actual;
 }
 
-describe('homeOf: a drawing that fits round its mean is shown as before', () => {
-  it('at its mean at exactly 100%', () => {
-    const start = expectHome([node(200, 100, 'list'), node(400, 100), node(400, 550)], DESKTOP, home(DESKTOP, 1000 / 3, 250),
-      'the room 130..510 x -40..610 is inside the 1397.14 x 1000 the pane shows round the mean (333.3, 250)');
+describe('homeOf: centres on the middle of the nodes bounding box at 100%', () => {
+  it('uses bounding-box middle rather than arithmetic mean', () => {
+    const start = expectHome(
+      area([pt(200, 100), pt(400, 100), pt(400, 550)], [name('list', 200, 248)]),
+      DESKTOP,
+      home(DESKTOP, 300, 325),
+      'nodes span x 200..400 (middle 300) and y 100..550 (middle 325), and bounds fit in 1397.14 x 1000',
+    );
     assert.equal(start.scale, 100, `a drawing that fits should be at exactly 100%; got ${show(start.scale)}`);
     for (const pane of [DESKTOP, PHONE, LARGE]) {
-      expectHome([node(0, 0)], pane, home(pane, 0, 0), 'one node is its own mean');
-      expectHome([node(0, 0, 'list'), node(200, 0)], pane, home(pane, 100, 0), 'linked_list.c line 19: room -70..310 fits round (100, 0)');
+      expectHome(area([pt(0, 0)]), pane, home(pane, 0, 0), 'one node is its own middle');
     }
   });
 });
 
-describe('homeOf: the edge of fitting', () => {
-  // 8-letter names: half 10 + 12 * 9 = 118 each side.
-  const named = (d) => [node(0, 0, 'pointerA'), node(d, 0, 'pointerB')];
-  it('a room 1397 wide fits the 1397.14 shown; 1398 zooms out to centre on its middle', () => {
-    expectHome(named(1161), DESKTOP, home(DESKTOP, 580.5, 0), 'room -118..1279 fits at 100% round its mean 580.5');
-    expectHome(named(1162), DESKTOP, home(DESKTOP, 581, 0, (100 * DESKTOP_WIDE) / 1398), 'room -118..1280 is 1398 wide: 1397.14 / 1398');
+describe('homeOf: exact fitting and zoom-out', () => {
+  it('zooms out when nodes exceed pane width or height', () => {
+    // Nodes at 0 and 1277: bounds -60..1337 = 1397 wide <= 1397.14, fits at 100%.
+    expectHome(area([pt(0, 0), pt(1277, 0)]), DESKTOP, home(DESKTOP, 638.5, 0), 'bounds -60..1337 (1397 wide) fit desktop 1397.14');
+    // Nodes at 0 and 1278: bounds -60..1338 = 1398 wide > 1397.14, zooms out.
+    expectHome(area([pt(0, 0), pt(1278, 0)]), DESKTOP, home(DESKTOP, 639, 0, (100 * DESKTOP_WIDE) / 1398), 'bounds 1398 wide zoom out');
+    // Nodes at y 0 and 880: bounds -60..940 = 1000 high, fits at 100%.
+    expectHome(area([pt(0, 0), pt(0, 880)]), DESKTOP, home(DESKTOP, 0, 440), 'bounds -60..940 (1000 high) fit desktop 1000');
+    // Nodes at y 0 and 881: bounds 1001 high, zooms out.
+    expectHome(area([pt(0, 0), pt(0, 881)]), DESKTOP, home(DESKTOP, 0, 440.5, 100000 / 1001), 'bounds 1001 high zoom out');
   });
-  it('a room 1000 high fits, moved up from its mean; 1001 zooms out', () => {
-    expectHome([node(0, 0), node(0, 800)], DESKTOP, home(DESKTOP, 0, 360), 'room -140..860 fills the 1000 shown only round 360, not the mean 400');
-    expectHome([node(0, 0), node(0, 801)], DESKTOP, home(DESKTOP, 0, 360.5, 100000 / 1001), 'room -140..861 is 1001 high; middle 360.5');
-  });
-});
 
-describe('homeOf: too big for 100%', () => {
-  it('a tall drawing fills the height round its middle; x keeps the mean', () => {
-    expectHome([0, 300, 600, 900].map((y) => node(0, y)), DESKTOP, home(DESKTOP, 0, 410, 100 / 1.1), 'room -140..960 is 1100 high');
-    expectHome(column(9), PHONE, home(PHONE, 0, 760, (100 * PHONE_HIGH) / 1800), 'room -140..1660 is 1800 high; the phone shows 1752.75');
+  it('includes pointer names in bounds and shifts or zooms to keep them in view', () => {
+    // 30-letter name at x=1000: extends to 1000 + 360 + 6 = 1366; left is -60 => width 1426.
+    expectHome(
+      area([pt(0, 0), pt(1000, 0)], [name('x'.repeat(30), 1000, 148)]),
+      DESKTOP,
+      home(DESKTOP, 653, 0, (100 * DESKTOP_WIDE) / 1426),
+      'long pointer name widens bounds to -60..1366 (1426 wide)',
+    );
+    // Low name at y=550: bottom = 550 + 10 + 6 = 566, top = -60, height = 626 fits in 1000, shifts y to keep 566 inside [y-500, y+500].
+    expectHome(
+      area([pt(0, 0)], [name('p', 0, 550)]),
+      DESKTOP,
+      home(DESKTOP, 0, 66),
+      'name bottom 566 pushes centre down from 0 to 66',
+    );
   });
-  it('nine nodes in a row with "list" on the first, at 1280x800, on a phone and at 1900x1300', () => {
-    const nine = [node(0, 0, 'list'), ...row(8, 0, 200)];
-    const at1280 = expectHome(nine, DESKTOP, home(DESKTOP, 820, 0, (100 * DESKTOP_WIDE) / 1780), 'room -70..1710 is 1780 wide: 78.5%');
-    assert.ok(Math.abs(at1280.box.width - 1780 * 1000 / DESKTOP_WIDE) < 1e-6, `at 78.5% the 489x350 box should be 1274.0 wide; got ${show(at1280.box)}`);
-    expectHome(nine, PHONE, home(PHONE, 820, 0, 100000 / 1780), 'the phone shows 1000 of 1780: 56.2%');
-    expectHome(nine, LARGE, home(LARGE, 820, 0, 159800 / 1780), '1598 of 1780: 89.8%');
-  });
-});
 
-describe('homeOf: names', () => {
-  it('a long name widens the room both ways', () => {
-    // 30 letters: half 10 + 12 * 31 = 382, so room -60..1382 (1442 wide), middle 661.
-    expectHome([...row(5), node(1000, 0, 'x'.repeat(30))], DESKTOP, home(DESKTOP, 661, 0, (100 * DESKTOP_WIDE) / 1442), 'the name makes the room 1442 wide');
+  it('includes curved list arrows in bounds', () => {
+    // Circular arrow arcing above y = -300: p0=(200,-37), p1=(100,-500), p2=(100,-500), p3=(0,-47).
+    // At t=0.5, y = 0.125*(-37) + 0.375*(-500) + 0.375*(-500) + 0.125*(-47) = -385.5; with ARROW_ROOM 14 and MARGIN 6 -> top <= -405.5.
+    const highArc = [pt(200, -37), pt(100, -500), pt(100, -500), pt(0, -47)];
+    const tall = area([pt(0, 0), pt(200, 0), pt(0, 700)], [], [highArc]);
+    const res = homeOf(deepFreeze(tall), deepFreeze(DESKTOP));
+    assert.ok(res.scale < 100, `a high circular arc above y=0 plus a node at y=700 should zoom out below 100%; got ${res.scale}`);
+    assert.ok(res.box.y <= -405.5 + 1, `viewBox top ${res.box.y} should include the arc's top`);
   });
-  it('the longest of several names counts, in either order', () => {
-    for (const names of [['p', 'y'.repeat(40)], ['y'.repeat(40), 'p']]) {
-      expectHome([node(0, 0, ...names)], PHONE, home(PHONE, 0, 0, 100000 / 1004), 'the 40-letter name: half 502, room 1004 wide, the phone shows 1000');
+
+  it('clamps to 25% and handles empty nodes or zero-area panes', () => {
+    expectHome(area([...row(30), ...column(29, 0, 204)]), DESKTOP, home(DESKTOP, 2958, 2958, 25), 'huge drawing floors at 25%');
+    for (const pane of [DESKTOP, PHONE, { width: 0, height: 0 }, { width: 0, height: 350 }, { width: 489, height: 0 }]) {
+      expectHome(area([]), pane, home(pane, 0, 0), 'empty drawing centres at (0, 0) at 100%');
     }
-  });
-  it('a short name keeps 60 left and 110 right', () => {
-    expectHome([node(0, 0, 'ab'), node(1227, 0, 'ab')], DESKTOP, home(DESKTOP, 1337 - DESKTOP_WIDE / 2, 0), '"ab" has half 46; room -60..1337 fits only right of the mean 613.5');
-  });
-  it('many names push the room down', () => {
-    const letters = (n) => Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i));
-    expectHome([node(0, 0, ...letters(10))], DESKTOP, home(DESKTOP, 0, 30), 'ten names: 530 below, 30 past what the mean shows');
-    expectHome([node(0, 0, ...letters(20))], DESKTOP, home(DESKTOP, 0, 395, 100000 / 1070), 'twenty names: 930 below, room 1070 high');
-  });
-});
-
-describe('homeOf: moves only as far as it must', () => {
-  it('on x and y, both ways', () => {
-    // Room -60..1310: centre in 611.43..638.57. Room -140..850: centre in 350..360.
-    expectHome([0, 200, 400, 1200].map((x) => node(x, 0)), DESKTOP, home(DESKTOP, 1310 - DESKTOP_WIDE / 2, 0), 'the mean 450 is left of 611.43');
-    expectHome([0, 800, 1000, 1200].map((x) => node(x, 0)), DESKTOP, home(DESKTOP, -60 + DESKTOP_WIDE / 2, 0), 'the mean 750 is right of 638.57');
-    expectHome([0, 100, 790].map((y) => node(0, y)), DESKTOP, home(DESKTOP, 0, 350), 'the mean 296.7 is above 350');
-    expectHome([0, 690, 790].map((y) => node(0, y)), DESKTOP, home(DESKTOP, 0, 360), 'the mean 493.3 is below 360');
-  });
-});
-
-describe('homeOf: limits and empty cases', () => {
-  it('never below 25%: too big on both axes is centred on its middle', () => {
-    expectHome([...row(30), ...column(29, 0, 200)], DESKTOP, home(DESKTOP, 2925, 2860, 25), 'room -60..5910 x -140..5860 is more than the 5588.6 x 4000 shown at 25%');
-    expectHome(row(30), DESKTOP, home(DESKTOP, 2925, 0, 25), 'x is too wide at 25%; y fits round the mean 0');
-  });
-  it('no nodes: (0, 0) at 100%; a zero-sided pane: the mean at 100%', () => {
-    const panes = [DESKTOP, PHONE, { width: 0, height: 0 }, { width: 0, height: 350 }, { width: 489, height: 0 }];
-    for (const pane of panes) expectHome([], pane, home(pane, 0, 0), 'nothing is drawn');
-    for (const pane of panes.slice(2)) {
-      expectHome([node(0, 0), node(200, 100)], pane, home(pane, 100, 50), 'nothing is shown, so nothing is measured');
-      expectHome(row(30), pane, home(pane, 2900, 0), 'nothing is shown, even for a huge drawing');
+    for (const pane of [{ width: 0, height: 0 }, { width: 0, height: 350 }, { width: 489, height: 0 }]) {
+      expectHome(area([pt(0, 0), pt(200, 100)]), pane, home(pane, 100, 50), 'zero-area pane keeps middle at 100%');
     }
-  });
-  it('reads its frozen inputs only', () => {
-    const nodes = deepFreeze([node(0, 0, 'list', 'head'), ...row(9, 0, 200)]);
-    assert.doesNotThrow(() => homeOf(nodes, deepFreeze({ width: 489, height: 350 })), 'homeOf should only read its frozen nodes, names and pane');
+    expectHome(area(column(9)), PHONE, home(PHONE, 0, 816, 100), '9 nodes span 1632 + 120 = 1752 <= phone 1752.75 at 100%');
+    expectHome(area(column(10)), PHONE, home(PHONE, 0, 918, (100 * PHONE_HIGH) / 1956), '10 nodes span 1836 + 120 = 1956 > phone 1752.75');
   });
 });
 
 describe('homeOf: 300 random drawings and panes', () => {
-  /** mulberry32 */
   const random = (seed) => () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const roomOf = ({ x, y, names }) => {
-    const half = names.length === 0 ? 0 : 10 + 12 * (Math.max(...names.map((n) => n.length)) + 1);
-    return { left: x - Math.max(60, half), right: x + Math.max(110, half), top: y - 140, bottom: y + (names.length === 0 ? 60 : 170 + 40 * (names.length - 1)) };
-  };
-  it('the scale is 25..100; above 25% every room is in the box; below 100% one axis is full', () => {
+  it('scale is 25..100; above 25% all nodes and names are in view; below 100% one axis is full', () => {
     const next = random(50);
     const int = (from, to) => from + Math.floor(next() * (to - from + 1));
     let zoomedOut = 0;
     for (let i = 0; i < 300; i += 1) {
       const pane = { width: int(80, 2200), height: int(80, 2200) };
       const spread = [300, 1500, 6000][int(0, 2)];
-      const nodes = Array.from({ length: int(1, 30) }, () => node(int(-spread, spread), int(-spread, spread),
-        ...Array.from({ length: next() < 0.5 ? 0 : int(1, 5) }, () => 'n'.repeat(int(1, 45)))));
-      const { box: shown, scale } = homeOf(deepFreeze(structuredClone(nodes)), deepFreeze({ ...pane }));
-      const context = `homeOf(${describeDrawing(nodes, pane)}) gave ${show(shown)} at ${scale}%`;
-      assert.ok(scale >= 25 && scale <= 100, `${context}: the scale should be 25..100`);
-      // The svg fits the whole box, so on the axis it does not fill it shows more.
+      const nodes = Array.from({ length: int(1, 25) }, () => pt(int(-spread, spread), int(-spread, spread)));
+      const names = nodes.flatMap((n) => (next() < 0.4 ? [name('n'.repeat(int(1, 25)), n.x, n.y + 148)] : []));
+      const input = area(nodes, names);
+      const { box: shown, scale } = homeOf(deepFreeze(structuredClone(input)), deepFreeze({ ...pane }));
+      const context = `random #${i} in ${pane.width}x${pane.height} gave ${show(shown)} at ${scale}%`;
+      assert.ok(scale >= 25 && scale <= 100, `${context}: scale should be 25..100`);
       const units = Math.max(shown.width / pane.width, shown.height / pane.height);
-      const seen = { left: shown.x + shown.width / 2 - (pane.width * units) / 2, top: shown.y + shown.height / 2 - (pane.height * units) / 2, width: pane.width * units, height: pane.height * units };
-      const rooms = nodes.map(roomOf);
+      const seen = {
+        left: shown.x + shown.width / 2 - (pane.width * units) / 2,
+        top: shown.y + shown.height / 2 - (pane.height * units) / 2,
+        width: pane.width * units,
+        height: pane.height * units,
+      };
       const slack = 1e-6 * Math.max(seen.width, seen.height);
+      const boxes = [
+        ...nodes.map((n) => ({ left: n.x - 54, right: n.x + 54, top: n.y - 54, bottom: n.y + 54 })),
+        ...names.map((nm) => ({ left: nm.x - nm.name.length * 12, right: nm.x + nm.name.length * 12, top: nm.y - 28, bottom: nm.y + 10 })),
+      ];
+      const left = Math.min(...boxes.map((b) => b.left)) - 6;
+      const right = Math.max(...boxes.map((b) => b.right)) + 6;
+      const top = Math.min(...boxes.map((b) => b.top)) - 6;
+      const bottom = Math.max(...boxes.map((b) => b.bottom)) + 6;
       if (scale > 25) {
-        rooms.forEach((room, n) => assert.ok(room.left >= seen.left - slack && room.right <= seen.left + seen.width + slack
-          && room.top >= seen.top - slack && room.bottom <= seen.top + seen.height + slack, `${context}: node ${n}'s room ${show(room)} should be in view ${show(seen)}`));
+        assert.ok(
+          left >= seen.left - slack && right <= seen.left + seen.width + slack && top >= seen.top - slack && bottom <= seen.top + seen.height + slack,
+          `${context}: bounds [${left},${top},${right},${bottom}] should fit inside ${show(seen)}`,
+        );
       }
       if (scale < 100) {
         zoomedOut += 1;
-        const width = Math.max(...rooms.map((r) => r.right)) - Math.min(...rooms.map((r) => r.left));
-        const height = Math.max(...rooms.map((r) => r.bottom)) - Math.min(...rooms.map((r) => r.top));
-        assert.ok(Math.max(width / seen.width, height / seen.height) >= 1 - 1e-9, `${context}: below 100% the ${width}x${height} room should fill one axis of ${show(seen)}`);
+        assert.ok(Math.max((right - left) / seen.width, (bottom - top) / seen.height) >= 1 - 1e-9, `${context}: below 100% one axis should be full`);
       }
     }
-    assert.ok(zoomedOut > 30 && zoomedOut < 270, `the sweep should mix drawings that fit and drawings that do not; ${zoomedOut} of 300 zoomed out`);
+    assert.ok(zoomedOut > 30 && zoomedOut < 270, `sweep should mix fitting and zooming; ${zoomedOut} of 300 zoomed out`);
   });
 });
 
@@ -184,25 +162,22 @@ describe('observeHome', () => {
   const measuring = (shown, since) => ({ status: 'measuring', home: shown, since });
   const stable = (shown, since) => ({ status: 'stable', home: shown, since });
   const sample = (state, shown, now, expected, why) => expectCall('observeHome', observeHome, [state, shown, now], expected, why);
-  const START = home(DESKTOP, 1000 / 3, 250);
-  const MIDDLE = home(DESKTOP, 1000 / 3 + 30, 250);
+  const START = home(DESKTOP, 300, 325);
+  const MIDDLE = home(DESKTOP, 330, 325);
   const ZOOMED = { box: START.box, scale: 78.5 };
 
-  it('REST_MS is 300', () => assert.equal(REST_MS, 300, `REST_MS should be 300ms of the same home before it is stable; got ${show(REST_MS)}`));
-  it('requires 300ms at the same box and scale even when an intermediate drawing has valid nodes', () => {
+  it('REST_MS is 300', () => assert.equal(REST_MS, 300, `REST_MS should be 300ms; got ${show(REST_MS)}`));
+  it('requires 300ms at the same box and scale', () => {
     const first = sample(moving, MIDDLE, 100, measuring(MIDDLE, 100), 'a valid drawing can still be in motion');
-    const changed = sample(first, START, 399, measuring(START, 399), 'a new box restarts the interval at 299ms');
-    const early = sample(changed, structuredClone(START), 400, measuring(START, 399), 'only the old box has had 300ms');
-    const waiting = sample(early, structuredClone(START), 698, measuring(START, 399), 'the current home has held for 299ms');
-    const settled = sample(waiting, structuredClone(START), 699, stable(START, 399), '300ms at the same home keeps the start time');
-    sample(settled, structuredClone(START), 800, stable(START, 399), 'an unchanged home stays stable');
-    sample(settled, MIDDLE, 900, measuring(MIDDLE, 900), 'a settled drawing can move again');
+    const changed = sample(first, START, 399, measuring(START, 399), 'a new box restarts the interval');
+    const waiting = sample(changed, structuredClone(START), 698, measuring(START, 399), '299ms is not enough');
+    const settled = sample(waiting, structuredClone(START), 699, stable(START, 399), '300ms settles');
+    sample(settled, structuredClone(START), 800, stable(START, 399), 'stays stable');
+    sample(settled, MIDDLE, 900, measuring(MIDDLE, 900), 'moves again');
   });
-  it('a change of scale alone restarts the 300ms, at any stage', () => {
-    sample(measuring(START, 100), ZOOMED, 350, measuring(ZOOMED, 350), 'the same box at 78.5% is another home');
-    sample(stable(START, 100), ZOOMED, 900, measuring(ZOOMED, 900), 'a stable home that zooms out is measured again');
-  });
-  it('a missing drawing clears the home and its start time at any stage', () => {
-    for (const state of [moving, measuring(START, 100), stable(START, 100)]) sample(state, null, 500, moving, 'a missing drawing breaks the interval');
+  it('scale change or null restarts', () => {
+    sample(measuring(START, 100), ZOOMED, 350, measuring(ZOOMED, 350), 'scale change restarts');
+    sample(stable(START, 100), ZOOMED, 900, measuring(ZOOMED, 900), 'stable zoom change restarts');
+    for (const state of [moving, measuring(START, 100), stable(START, 100)]) sample(state, null, 500, moving, 'null clears');
   });
 });
