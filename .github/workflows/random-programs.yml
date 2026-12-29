@@ -33,11 +33,12 @@ jobs:
           pnpm run instrumenter
 
       - name: Try new programs and event orders
+        working-directory: client
         env:
           RANDOM_PROGRAMS: '2000'
           SESSION_ORDERS: '50000'
         run: >-
-          pnpm --dir client exec vitest run
+          pnpm run test
           src/Services/debugger/wasm/instrumentedPrograms.test.ts
           src/Services/debugger/wasm/recordedVariables.test.ts
           src/Services/debugger/wasmDebugger.orders.test.ts
