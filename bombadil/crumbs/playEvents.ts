@@ -4,8 +4,8 @@
 // drag by where it was pressed and released on the slider. A click on the
 // rail at a fraction f of it pauses at 100f; a press on the thumb keeps the
 // distance to the pointer, so a drag from it may land up to 2.7 off, and a
-// click on it may change nothing; one from the rail released past the right
-// end is the end, past the left 0. For keys (3a.7b), the words a click on Run,
+// click on it may change nothing; a drag from either released past the right
+// end is exactly the end, past the left 0. For keys (3a.7b), the words a click on Run,
 // Skip or a slot would bring. Pure but for the state it reads; it registers no extractor.
 import type { Action } from '@antithesishq/bombadil/browser';
 import { clickedBox } from './crumbsClicks.ts';
@@ -47,8 +47,8 @@ const onThumb = (rail: RailSpot, point: { x: number; y: number }): boolean => ne
 function dragOf(rail: RailSpot, from: { x: number; y: number }, to: { x: number; y: number }, current: number | null): { how: SlideHow; to: Range } | null {
   const thumb = onThumb(rail, from);
   if (!thumb && !onRail(rail, from)) return null;
-  if (to.x > rail.box.right) return { how: 'pastEnd', to: { min: thumb ? 100 - THUMB_SLACK : 100 - RAIL_SLACK, max: 100 } };
-  if (to.x < rail.box.left) return { how: 'pastStart', to: { min: 0, max: thumb ? THUMB_SLACK : RAIL_SLACK } };
+  if (to.x > rail.box.right) return { how: 'pastEnd', to: { min: 100, max: 100 } };
+  if (to.x < rail.box.left) return { how: 'pastStart', to: { min: 0, max: 0 } };
   const lands = valueAt(rail, to.x);
   if (!thumb) return { how: 'drag', to: around(lands, RAIL_SLACK) };
   // The thumb keeps its distance to the pointer, as far as it was pressed off its middle.

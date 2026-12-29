@@ -1249,11 +1249,7 @@ cookies and `Server-Timing` included.
       the shortest run's pace at the speed shown, for the time since the
       state before, the age of the frame that showed it and 100ms more),
       never past 0 or 100, and pauses there; a
-      key that moves nothing is dead. Each brings words for the trace. While
-      the slider may lie between two tenths (after Next, Previous or Pause,
-      not after a slider key, Back to the start, Previous to the very start
-      or the end: `onTenth`) an arrow may move it a tenth less (B58), and
-      at a shown 0 or 100 a key that way is not dead: it goes to that end.
+      key that moves nothing is dead. Each brings words for the trace.
       Seen where it was taken from, such an action may not have moved yet, so
       `playbackWatch.ts` lets it move once more, within its range (`late`).
     - The page (`toolKeyPage.ts`): which buttons have tabindex 0, which is
