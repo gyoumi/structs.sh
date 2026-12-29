@@ -27,17 +27,14 @@ async function openLongList(debuggerPage: DebuggerPage, line: 18 | 20, mobile?: 
 /** The arrows of a list drawn in this order, as drawingFit names them. */
 const arrowsAlong = (values: string[]) => values.slice(1).map((value, i) => `arrow ${values[i]}->${value}`);
 
-/** Waits until the view is at rest with every node in `values` and every one of `others` (names, arrows) seen and inside the svg. */
+/** Waits until the view is at rest with the nodes `values`, the names and arrows `others` and nothing else seen, all inside the svg. */
 async function expectWholeDrawing(debuggerPage: DebuggerPage, values: string[], others: string[], context: string) {
   const wanted = [...values.map((value) => `node ${value}`), ...others];
   await settledDrawingView(debuggerPage);
-  await expect.poll(async () => {
-    const { seen, outside } = await drawingFit(debuggerPage);
-    return { missing: wanted.filter((part) => !seen.includes(part)), outside: outside.filter((part) => wanted.includes(part)) };
-  }, {
-    message: `${context}: locked, ${wanted.join(', ')} should all be drawn inside the svg once the 1.25s glide ends`,
+  await expect.poll(() => drawingFit(debuggerPage), {
+    message: `${context}: locked, ${wanted.join(', ')} should be all that's drawn, with nothing outside the svg, once the 1.25s glide ends`,
     timeout: 10_000,
-  }).toEqual({ missing: [], outside: [] });
+  }).toEqual({ seen: wanted.sort(), outside: [] });
 }
 
 /** The scale the viewBox is at: its width at 100% is 2 * max(svg width, 500). */
@@ -114,7 +111,7 @@ test.describe('1280x800 debugger drawing fit: arrows and trees', () => {
     await debuggerPage.openProgram('circular_list.c');
     await debuggerPage.startSession();
     await debuggerPage.stepUntilLine(23, 150);
-    await expectWholeDrawing(debuggerPage, ['1', '2', '3', '8'], ['list', 'last', 'alone', ...arrowsAlong(['1', '2', '3', '1'])],
+    await expectWholeDrawing(debuggerPage, ['1', '2', '3', '8'], ['list', 'last', 'curr', 'alone', ...arrowsAlong(['1', '2', '3', '1'])],
       '1280x800, circular_list.c line 23, the circle 1 -> 2 -> 3 -> 1 beside 8');
   });
 
@@ -146,7 +143,7 @@ test.describe('phone debugger drawing fit', () => {
   test('nine nodes are all in view', async ({ debuggerPage }) => {
     const values = await openLongList(debuggerPage, 20, new MobileDebugger(debuggerPage));
     const context = '390x844 phone, long_list.c line 20 with nine nodes';
-    await expectWholeDrawing(debuggerPage, values, arrowsAlong([...values].reverse()), context);
+    await expectWholeDrawing(debuggerPage, values, ['list', ...arrowsAlong([...values].reverse())], context);
     const view = await settledDrawingView(debuggerPage);
     expect(Number.parseInt(view.zoom, 10), `${context}: the label ${view.zoom} should show the drawing zoomed out below 100%`).toBeLessThan(100);
   });

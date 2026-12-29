@@ -13,7 +13,8 @@ by running their repros on it, except where the table says otherwise, and `dev` 
 |---|---|
 | B29, B31, B32, B67 | Gone, but still open on `dev` |
 | B34, B37, B39 to B41, B45, B62 | Gone. `dev` fixed them in the old drawing, and the new one has its own code for them |
-| B33, B43, B44, B46 to B50 | Gone, with `dev`'s fix |
+| B33, B43, B44, B46 to B49 | Gone, with `dev`'s fix |
+| B50 | Gone, with `dev`'s fix, but centred on the middle of the nodes' bounding box and not on their mean |
 | B42 | Not seen. Its cause, `AnimatePresence`, isn't used, and the next step removes whatever a step left behind |
 | B30 | Gone: the settings are kept, and since #304 a closed section stays closed too |
 | B35, B36 | Gone. A next is now a field whose type, seen through typedefs, points to the struct itself (`links` in `TypeDeclaration`) |

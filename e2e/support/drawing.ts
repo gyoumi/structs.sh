@@ -35,8 +35,8 @@ export type TreeColours = { nodeFill: string; nodeStroke: string; label: string;
  */
 export type DrawnCircles = { nodes: string[]; touching: string[]; cutOff: string[]; onHover: string[] };
 
-/** `title` is null for a node whose value is written in full at the usual size. */
-type Circle = { opacity: number; text: string; title: string | null; textWidth: number; x: number; y: number; width: number };
+/** `text` is null for a circle with no visible label, and `title` for a node whose value is written in full at the usual size. */
+type Circle = { opacity: number; text: string | null; title: string | null; textWidth: number; x: number; y: number; width: number };
 
 type LabelWithOpacity = { text: string; opacity: number };
 /** `tree` is whether it's in the tree layer; `width` is its box's, on screen. */
@@ -236,11 +236,16 @@ export class Drawing {
    * The fully visible nodes once the drawing has stopped moving, sorted by
    * value, the pairs whose circles touch, as "3 and 8", and the values wider
    * than their circle, whose ends can't be seen. Check `nodes` too: a node left
-   * faded is in none of them.
+   * faded is in none of them. Fails if a fully visible circle has no visible value.
    */
   async settledCircles(stableMs = 500, timeoutMs = 10_000): Promise<DrawnCircles> {
     const settled = await this.settled(() => this.circles(), stableMs, timeoutMs, 'moving or fading', '');
-    const circles = settled.filter(({ opacity }) => opacity === 1);
+    const circles = settled
+      .filter(({ opacity }) => opacity === 1)
+      .map(({ text, x, y, ...circle }) => {
+        if (text !== null) return { ...circle, text, x, y };
+        throw new Error(`the list node drawn at (${x}, ${y}) on screen has no visible value in its circle; the circles drawn: ${JSON.stringify(settled)}`);
+      });
     const touching = circles.flatMap((a, i) =>
       circles
         .slice(i + 1)
@@ -276,9 +281,10 @@ export class Drawing {
    * under the mouse there. Wait for the drawing to settle first.
    */
   async shownOnHover(label: string): Promise<string | null> {
-    const box = await this.visualiser.locator('svg text').getByText(label, { exact: true }).boundingBox();
-    if (!box) throw new Error(`no label ${label} is drawn`);
-    await this.visualiser.page().mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const { labels } = await this.readCanvas();
+    const places = labels.filter(({ text, opacity }) => text === label && opacity >= 0.5);
+    if (places.length !== 1) throw new Error(`${places.length} visible labels ${label} are drawn, not 1; the labels: ${JSON.stringify(labels)}`);
+    await this.visualiser.page().mouse.move(places[0].x, places[0].y);
     return this.visualiser.evaluate((pane) => [...pane.querySelectorAll(':hover')].at(-1)?.querySelector(':scope > title')?.textContent ?? null);
   }
 
@@ -379,10 +385,12 @@ export class Drawing {
   }
 
   /**
-   * Each node of a list: its opacity, its value and how wide that is, its
-   * circle's centre and width, on screen, rounded to 0.1px, and the full value
-   * its circle shows on hover. The list layer keeps circles and texts side by
-   * side, so a circle's text is the one centred on it.
+   * Each node of a list: its opacity (as in labelsWithOpacity), its value and
+   * how wide that is, its circle's centre and width, on screen, rounded to
+   * 0.1px, and the full value its circle shows on hover. The list layer keeps
+   * circles and texts side by side, so a circle's text is the one centred on it
+   * that is at least half opaque: a freed node's stays, see-through, where
+   * another node may be drawn.
    */
   private async circles(): Promise<Circle[]> {
     return this.visualiser.locator('#debugger-lists-canvas').evaluate((list) => {
@@ -391,13 +399,21 @@ export class Drawing {
         return { x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width };
       };
       const round = (n: number) => Math.round(n * 10) / 10;
-      const texts = [...list.querySelectorAll('text')];
+      const opacityOf = (el: Element) => {
+        let opacity = 1;
+        for (let at: Element | null = el; at; at = at.parentElement) {
+          const style = getComputedStyle(at);
+          opacity *= style.display === 'none' || style.visibility === 'hidden' ? 0 : Number(style.opacity);
+        }
+        return Math.round(opacity * 100) / 100;
+      };
+      const texts = [...list.querySelectorAll('text')].filter((text) => opacityOf(text) >= 0.5);
       return [...list.querySelectorAll('circle')].map((circle) => {
         const { x, y, width } = boxOf(circle);
         const label = texts.find((text) => Math.hypot(boxOf(text).x - x, boxOf(text).y - y) < width / 4);
         return {
-          opacity: Number(getComputedStyle(circle).opacity),
-          text: label?.textContent ?? '',
+          opacity: opacityOf(circle),
+          text: label?.textContent ?? null,
           title: circle.querySelector('title')?.textContent ?? null,
           textWidth: label ? round(boxOf(label).width) : 0,
           x: round(x),

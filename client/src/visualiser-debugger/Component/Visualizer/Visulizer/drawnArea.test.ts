@@ -184,6 +184,38 @@ describe('drawnArea: the bounds', () => {
   });
 });
 
+describe('drawnArea: a very long list', () => {
+  it('holds all of 1,500 nodes in a row, from the name on the first to the one on the last', () => {
+    const last = `0x${(0x1000 + 16 * 1499).toString(16)}`;
+    const layout = laidOut({
+      lists: chain(naturals(1500)),
+      names: [
+        ['list', '0x1000'],
+        ['tail', last],
+      ],
+    });
+    // Too many shapes to draw in jsdom, so by hand: nodes 102 apart from (100, 25) and names on
+    // baseline 99, in a layer at scale 2. A circle reaches 26 from its middle, a letter 14 up and 4 down.
+    const whole = { left: 148, right: 200 + 204 * 1499 + 52, top: -2, bottom: 206 };
+    const area = drawnArea(layout)!;
+    const { bounds, centre } = area;
+    const free = [
+      whole.left - bounds.left,
+      bounds.right - whole.right,
+      whole.top - bounds.top,
+      bounds.bottom - whole.bottom,
+    ];
+    expect(
+      free.filter((units) => units <= 0 || units > MOST_FREE),
+      `1,500 list nodes in a row take up ${showBounds(whole)}: the bounds should leave more than 0 and at most ${MOST_FREE} units free on every side, but leave ${free.join(', ')} (left, right, top, bottom); seen ${describeArea(area)}`
+    ).toEqual([]);
+    expect(
+      centre,
+      '1,500 list nodes from x 200 to 305996 in the canvas: the centre should be halfway'
+    ).toEqual({ x: 153098, y: 50 });
+  });
+});
+
 describe('drawnArea: the centre', () => {
   it.each(CASES)("is the middle of the nodes' bounding box for $name", ({ name, step }) => {
     const { parts, area } = measured(step);

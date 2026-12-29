@@ -23,12 +23,14 @@ const LETTER_WIDTH = 12;
 /** Canvas units left free around the whole drawing. */
 const MARGIN = 6;
 
-const boundsOf = (parts: Bounds[]): Bounds => ({
-  left: Math.min(...parts.map(({ left }) => left)),
-  right: Math.max(...parts.map(({ right }) => right)),
-  top: Math.min(...parts.map(({ top }) => top)),
-  bottom: Math.max(...parts.map(({ bottom }) => bottom)),
-});
+/** The bounds of all these parts. Goes one by one, as a long list has too many to spread into `Math.min`. */
+const boundsOf = (parts: Bounds[]): Bounds =>
+  parts.reduce((whole, part) => ({
+    left: Math.min(whole.left, part.left),
+    right: Math.max(whole.right, part.right),
+    top: Math.min(whole.top, part.top),
+    bottom: Math.max(whole.bottom, part.bottom),
+  }));
 
 const around = ({ x, y }: Coord, room: number): Bounds => ({
   left: x - room,

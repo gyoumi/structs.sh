@@ -17,6 +17,7 @@ import type { Locator } from '@playwright/test';
 /** A shape's place in canvas units and how opaque it is, counting its ancestors and `display: none`. */
 export type RawShape = { x: number; y: number; opacity: number };
 
+/** `label` is "(no visible label)" for a circle with no text as visible as it is, which matches no value a test expects. */
 export type RawNode = RawShape & { label: string };
 
 /** An arrow from its start to the end its arrowhead is drawn at. */
@@ -77,12 +78,18 @@ function readInPage(svgElement: Element): RawCanvas {
       const cx = number(circle, 'cx');
       const cy = number(circle, 'cy');
       const r = number(circle, 'r');
-      const text = texts.find((each) => {
-        const box = (each as SVGGraphicsElement).getBBox();
-        return !labelTexts.has(each) && Math.hypot(box.x + box.width / 2 - cx, box.y + box.height / 2 - cy) < r;
-      });
+      const opacity = opacityOf(circle);
+      // A freed node stays, see-through, where another may be drawn. A node's circle and text fade together,
+      // so its label is the text in the circle that is as visible as it is.
+      const fades = (each: Element) => Math.abs(opacityOf(each) - opacity);
+      const [text] = texts
+        .filter((each) => {
+          const box = (each as SVGGraphicsElement).getBBox();
+          return !labelTexts.has(each) && Math.hypot(box.x + box.width / 2 - cx, box.y + box.height / 2 - cy) < r && fades(each) <= 0.25;
+        })
+        .sort((a, b) => fades(a) - fades(b));
       if (text) labelTexts.add(text);
-      target.nodes.push({ label: text?.textContent ?? '', ...at(circle, cx, cy), opacity: opacityOf(circle) });
+      target.nodes.push({ label: text?.textContent || '(no visible label)', ...at(circle, cx, cy), opacity });
     }
     for (const text of texts.filter((each) => !labelTexts.has(each))) {
       const scale = matrixOf(text).a;

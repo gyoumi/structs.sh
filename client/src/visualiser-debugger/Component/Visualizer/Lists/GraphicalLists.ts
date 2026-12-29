@@ -100,6 +100,8 @@ export class GraphicalLists {
     this.nodes.forEach(({ drawing }, key) => {
       if (kept.has(key)) return;
       producer.freeNodeDrawing(drawing);
+      // It's see-through but still there until the next step, and mustn't show its value on hover.
+      drawing.boxTarget.attr('pointer-events', 'none');
       this.leaving.push(...shapesOf(drawing));
       this.nodes.delete(key);
     });
