@@ -7,15 +7,14 @@ import { defaultSpeed } from '../common/constants';
 import AnimationProducer, { DrawingBounds, StepTrace } from '../common/AnimationProducer';
 import TimelineTrack from './TimelineTrack';
 import { parseOperationArgs, validateOperationArgs } from './operationArgs';
-import { distinctStepTimes, lineAt, previousStepTime, type TimelineSegment } from './stepTimes';
-
-interface TimeEvent extends Event {
-  detail?: number;
-}
+import { distinctStepTimes, nextStepTime, previousStepTime } from './stepTimes';
 
 export type PlaybackStage = 'paused' | 'playing' | 'complete';
 
 type PlaybackMode = 'idle' | 'playing' | 'stepping' | 'paused';
+
+const longestOf = (runners: Runner[]): Runner =>
+  runners.reduce((prev, curr) => (prev.duration() < curr.duration() ? curr : prev), runners[0]);
 
 class VisualiserController {
   private dataStructure?: GraphicalDataStructure;
@@ -34,8 +33,6 @@ class VisualiserController {
   private speed: number = 1;
 
   private mode: PlaybackMode = 'idle';
-
-  private segments: TimelineSegment[] = [];
 
   private operationCode: string = '';
 
@@ -83,14 +80,10 @@ class VisualiserController {
       if (runnerInfo.runners.length === 0) return;
       const stepStart = this.timelineDuration;
       const segmentStart = stepStart + 25;
-      this.segments.push({ start: segmentStart, line: runnerInfo.line });
       runnerInfo.runners.forEach((runner) => {
         this.currentTimeline.schedule(runner, segmentStart, 'absolute');
       });
-      const maxRunner = runnerInfo.runners.reduce(
-        (prev: Runner, curr: Runner) => (prev.duration() < curr.duration() ? curr : prev),
-        runnerInfo.runners[0]
-      );
+      const maxRunner = longestOf(runnerInfo.runners);
       this.timelineDuration += maxRunner.duration() + 25;
       this.track.recordStep(stepStart, segmentStart, this.timelineDuration, runnerInfo);
       if (runnerInfo.isTimestamped) {
@@ -115,7 +108,7 @@ class VisualiserController {
   public resetTimeline(updateSlider: (val: number) => void) {
     const timeline = new Timeline().persist(true);
     this.currentTimeline = timeline;
-    timeline.on('time', (evt: TimeEvent) => {
+    timeline.on('time', (evt: Event & { detail?: number }) => {
       if (this.timelineDuration !== 0 && evt.detail) {
         updateSlider((Math.min(evt.detail, this.timelineDuration) / this.timelineDuration) * 100);
       }
@@ -162,7 +155,14 @@ class VisualiserController {
     this.currentTimeline.time(previousStepTime(this.timestamps, this.currentTime));
   }
 
+  /** Plays to the next step's end. Pressed again before then, that step ends at once first. */
   public stepForwards(): void {
+    if (this.mode === 'stepping') {
+      // Paused first, so the jump to the end of the step under way skips its pause there.
+      this.pause();
+      this.currentTimeline.time(nextStepTime(this.stepTimes, this.currentTime) ?? this.duration);
+      if (this.playback === 'complete') return;
+    }
     this.mode = 'stepping';
     this.currentTimeline.play();
   }
@@ -184,7 +184,7 @@ class VisualiserController {
     if (errMessage !== '') return errMessage;
     const invalid = this.dataStructure.validateOperation?.(command, args);
     if (invalid) {
-      this.skipBlockedTime();
+      if (this.mode === 'playing' || this.mode === 'stepping') this.currentTimeline.pause().play();
       return invalid;
     }
 
@@ -197,11 +197,6 @@ class VisualiserController {
     );
     this.constructTimeline(animationProducer, updateSlider);
     return '';
-  }
-
-  /** Restarts the clock of an animation that's playing, so the time a check blocked the page isn't played. */
-  private skipBlockedTime(): void {
-    if (this.mode === 'playing' || this.mode === 'stepping') this.currentTimeline.pause().play();
   }
 
   public get documentation(): Documentation {
@@ -240,7 +235,6 @@ class VisualiserController {
     this.timestamps = [];
     this.track.clear();
     this.timelineDuration = 0;
-    this.segments = [];
     this.operationCode = '';
   }
 
@@ -293,7 +287,7 @@ class VisualiserController {
   }
 
   public get currentLine(): number | null {
-    return lineAt(this.segments, this.currentTimeline.time());
+    return this.track.lineAt(this.currentTimeline.time());
   }
 }
 

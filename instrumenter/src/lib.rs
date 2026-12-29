@@ -7,9 +7,12 @@
 //! - `structs.enter(function)` when the function starts.
 //! - `structs.line(statement, frame_base)` at the start of each statement,
 //!   from the DWARF line table, with the function's frame base, from which
-//!   its variables can be found. The jump clang puts on a branch's closing
-//!   `}`, to go over its `else`, is marked `onlyJumps` in the section below, as
-//!   it isn't a step. It still gets its call, which the limits count.
+//!   most of its variables can be found. The jump clang puts on a branch's
+//!   closing `}`, to go over its `else`, is marked `onlyJumps` in the section
+//!   below, as it isn't a step. It still gets its call, which the limits count.
+//! - `structs.local(index, value)` just before a `structs.line`, for each wasm
+//!   local that holds the address of one of the statement's variables, such as
+//!   a struct passed by value or a variable-length array.
 //! - `structs.exit()` when the function returns.
 //! - `structs.read(address)` before each `load` and `memory.copy` clang
 //!   compiled, with the address the read starts at: the load's address plus
@@ -36,7 +39,9 @@
 //!
 //! A `structs.debug` custom section, a JSON object, describes them: the
 //! functions' C names (indexed by `enter`), each statement's line and the
-//! variables in scope there (indexed by `line`), and the variables' types.
+//! variables in scope there (indexed by `line`), and the variables' types. A
+//! variable-length array's type says where its length is, as each call has its
+//! own.
 //!
 //! The program's own functions are the ones the line table covers. The C library
 //! has no debug info, so it gets no calls and stepping goes over it.
@@ -60,6 +65,7 @@ use walrus::{FunctionId, Module, RawCustomSection, ValType};
 struct Imports {
     line: FunctionId,
     enter: FunctionId,
+    local: FunctionId,
     exit: FunctionId,
     allocated: FunctionId,
     freed: FunctionId,
@@ -79,6 +85,7 @@ impl Imports {
         let no_type = module.types.add(&[], &[]);
         let (line, _) = module.add_import_func("structs", "line", two_i32_type);
         let (enter, _) = module.add_import_func("structs", "enter", i32_type);
+        let (local, _) = module.add_import_func("structs", "local", two_i32_type);
         let (exit, _) = module.add_import_func("structs", "exit", no_type);
         let (allocated, _) = module.add_import_func("structs", "allocated", two_i32_type);
         let (freed, _) = module.add_import_func("structs", "freed", i32_type);
@@ -89,6 +96,7 @@ impl Imports {
         Imports {
             line,
             enter,
+            local,
             exit,
             allocated,
             freed,

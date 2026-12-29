@@ -10,8 +10,8 @@ import { TREE_SCALE } from '../Trees/TreeLayer';
 
 export type Bounds = { left: number; right: number; top: number; bottom: number };
 
-/** What a drawing takes up, in canvas units: the middle of its nodes, and the bounds of all of it. */
-export type DrawnArea = { centre: Coord; bounds: Bounds };
+/** What a drawing takes up, in canvas units: the middle of its nodes, the bounds of all of it, and each node or name box. */
+export type DrawnArea = { centre: Coord; bounds: Bounds; covered: readonly Bounds[] };
 
 /** A node's radius with its stroke, and the room round an arrow's line for its arrowhead. */
 const NODE_ROOM = 27;
@@ -87,5 +87,6 @@ export const drawnArea = ({ trees, lists }: FrontendState): DrawnArea | null => 
       top: whole.top - MARGIN,
       bottom: whole.bottom + MARGIN,
     },
+    covered: [...nodes, ...names],
   };
 };

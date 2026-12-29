@@ -10,6 +10,7 @@ import GraphicalSortsElement from './GraphicalSortsElement';
 import SortsCreateAnimationProducer from '../animation-producer/SortsCreateAnimationProducer';
 import SortsStepAnimationProducer from '../animation-producer/SortsStepAnimationProducer';
 import { openSorting, type SortingOperation } from '../c/sortingProgram';
+import { mergeSortBounds, quickSortBounds } from '../util/helpers';
 
 const TOO_LONG = 'This array is too long to sort here. Try a shorter one.';
 
@@ -124,8 +125,14 @@ export default class GraphicalSortList extends GraphicalDataStructure {
   private runInC(operation: SortingOperation): AnimationProducer {
     const program = openSorting();
     const producer = new SortsStepAnimationProducer(this.elementList);
+    const values = this.data;
+    if (operation === 'run_merge_sort') {
+      producer.setTargetBounds(mergeSortBounds(values, producer.drop));
+    } else if (operation === 'run_quicksort') {
+      producer.setTargetBounds(quickSortBounds(values));
+    }
     producer.renderCode(program.code(operation));
-    producer.play(program.run(operation, this.data));
+    producer.play(program.run(operation, values));
     return producer;
   }
 

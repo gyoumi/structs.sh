@@ -9,8 +9,13 @@ pages, and [Graphs](graphs.md#part-2-extend-it) owns traversal behaviour.
 
 ## What works today
 
-On `structs-compiler`, the BST page runs real C and the debugger draws
-trees. Linked lists are next. The branch stays separate from the
+On `structs-compiler`, steps **1a–11d** of
+[`structs-compiler.md`](structs-compiler.md) are done: BST, Linked Lists, AVL,
+Sorting (Bubble, Insertion, Selection, Merge, Quick), Heaps (min & max), and
+Hash Tables (linear probing, quadratic probing, double hashing, separate
+chaining) all run real C, and `/debugger` draws both trees and lists on shared
+SVG.js parts (with Bombadil updated in #333). Graphs is the only remaining
+visualiser topic. The branch stays separate from the
 [move upstream](move-to-upstream.md). The fork's `dev` still uses its
 existing implementations.
 
@@ -44,15 +49,13 @@ instrumenter, and CRUMBS keeps its current scoring code. Revisit each port on it
 
 ## Where to try it next
 
-### Linked lists
+### Linked lists (done: steps 5a–6b)
 
-Use the debugger drawing recordings and the existing list page recordings
-to check two separate changes. Run the page's operations in C, then reuse
-the page's drawing parts for lists in the debugger. Keep the debugger's
-pointer names, aliases and mixed tree and list programs covered. See the
-[rewrite checkpoints](visualiser-rewrite.md#checkpoints).
+Completed on `structs-compiler`: the linked list page runs `linked_list.c` and
+`/debugger` renders lists on `GraphicalLinkedListNode` + SVG.js alongside trees,
+with Bombadil's debugger specs updated in #333.
 
-### Graph traversals
+### Graph traversals (next)
 
 Try one [BFS example](graphs.md#5-bfs-and-dfs) before committing to a graph
 interface. The current annotations describe a tree. Show how a graph,

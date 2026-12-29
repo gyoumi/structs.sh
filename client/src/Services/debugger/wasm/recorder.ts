@@ -6,31 +6,28 @@ import {
   createArrayRecorder,
   type StepArray,
 } from './arrayRecorder';
-import { createStatementLimits, endOf, LimitReached, trackAllocation } from './counter';
+import { createStatementLimits, endOf, LimitReached, trackAllocation, unsigned } from './counter';
 import { createHeapSharing } from './heapSharing';
 import { createOutputLimit } from './outputLimit';
 import { createRememberedStructs } from './rememberedStructs';
 import { TraceEvent, WAITING_FOR_INPUT } from './run';
 import type { DebugSection } from './debugSection';
 import { HeapEntry, readHeap } from './heap';
+import { createTypeTable } from './typeTable';
 import { formatAddress } from './values';
-import { readVariables, Variable } from './variables';
+import { LocatedVariable, locateVariables, readVariables, Variable } from './variables';
 import { createWrittenMemory } from './writtenMemory';
 
 /**
  * How many statements a program may run before it is stopped. Repeats that
- * don't become steps count too, so a loop that only repeats one line still
- * stops.
+ * don't become steps count too, so a loop that only repeats one line still stops.
  */
 export const STATEMENT_LIMIT = 100_000;
-
 export const TIME_LIMIT_MS = 10_000;
-
 /** Roughly how many bytes of snapshots a recording may hold, measured as JSON. */
 export const RECORDING_SIZE_LIMIT_BYTES = 50_000_000;
 
 export type Limits = { statementLimit: number; timeLimitMs: number; sizeLimit: number };
-
 export type { ArraySnapshot, ArraySource, StepArray };
 
 export type Step = {
@@ -91,9 +88,17 @@ type CallStage =
   | { stage: 'stepped'; latest: Latest }
   | { stage: 'returnedFromCallee'; latest: Latest | null };
 
+const once = <T>(compute: () => T) => {
+  let kept: { value: T } | null = null;
+  return () => {
+    if (kept === null) kept = { value: compute() };
+    return kept.value;
+  };
+};
+
 type Call = {
   function: string;
-  at: { statement: number; line: number | null; frameBase: number } | null;
+  at: { line: number | null; variables: () => LocatedVariable[] } | null;
   stage: CallStage;
 };
 
@@ -117,13 +122,20 @@ export const createRecorder = (
 ) => {
   const steps: Step[] = [];
   const calls: Call[] = [];
+  /** What `structs.local` reported since the last `structs.line`. */
+  let locals = new Map<number, number>();
   let outputBeforeFirstStep = '';
   const limitOutput = createOutputLimit();
   const { checkTime, countStatement } = createStatementLimits(limits);
 
-  const remembered = createRememberedStructs(debug.types, allocationOf);
+  const typeTable = createTypeTable(debug.types);
+  const { types } = typeTable;
+  const remembered = createRememberedStructs(types, allocationOf);
+  const rememberedFromStatics = createRememberedStructs(types, allocationOf);
   const writtenMemory = notesUnset ? createWrittenMemory(allocationOf) : null;
-  const allocationFollowers = writtenMemory ? [remembered, writtenMemory] : [remembered];
+  const allocationFollowers = writtenMemory
+    ? [remembered, rememberedFromStatics, writtenMemory]
+    : [remembered, rememberedFromStatics];
   const shareUnchanged = createHeapSharing();
   let recordedSize = 0;
   const countSize = (size: number) => {
@@ -134,22 +146,40 @@ export const createRecorder = (
   };
   const arrayRecorder = createArrayRecorder(arraySource, countSize);
 
+  const readStepHeap = (frames: LocatedVariable[][], view: DataView) =>
+    shareUnchanged(
+      readHeap(
+        types,
+        frames,
+        view,
+        allocationOf,
+        checkTime,
+        {
+          roots: remembered.roots(),
+          onRemembered: remembered.remember,
+          onOverlapped: (address, type) => {
+            remembered.forget(address, type);
+            rememberedFromStatics.forget(address, type);
+          },
+        },
+        {
+          roots: rememberedFromStatics.roots(),
+          onRemembered: rememberedFromStatics.remember,
+          onOverlapped: rememberedFromStatics.forget,
+        },
+        writtenMemory?.isWritten
+      )
+    );
+
   const captureStepWithinLimits = (
     call: Call,
     memory: () => DataView
   ): { step: Step; array: ArrayStepTracker | null } | null => {
     if (call.at === null || call.at.line === null) return null;
     const view = memory();
-    const variables = readVariables(debug, call.at.statement, call.at.frameBase, view);
-    const callFrames = calls.flatMap(({ at }) => (at === null ? [] : [at]));
-    const { heap, size: heapSize } = shareUnchanged(
-      readHeap(debug, callFrames, view, allocationOf, checkTime, {
-        roots: remembered.roots(),
-        onRemembered: remembered.remember,
-        onOverlapped: remembered.forget,
-        isWritten: writtenMemory?.isWritten,
-      })
-    );
+    const variables = readVariables(types, call.at.variables(), view);
+    const frames = calls.map(({ at }) => at?.variables() ?? []);
+    const { heap, size: heapSize } = readStepHeap(frames, view);
     countSize(JSON.stringify(variables).length + heapSize);
     const array = arrayRecorder.capture(view);
 
@@ -219,15 +249,18 @@ export const createRecorder = (
     if (event.type === 'enter') {
       const name = debug.functions[event.function] ?? `function ${event.function}`;
       calls.push({ function: name, at: null, stage: { stage: 'entered' } });
+    } else if (event.type === 'local') {
+      locals.set(event.index, unsigned(event.value));
     } else if (event.type === 'line') {
       countStatement();
       const call = calls.at(-1);
       const statement = debug.statements[event.statement];
+      const frame = { statement: event.statement, frameBase: event.frameBase, locals };
+      locals = new Map();
       if (!call) return;
       call.at = {
-        statement: event.statement,
         line: statement?.line ?? null,
-        frameBase: event.frameBase,
+        variables: once(() => locateVariables(debug, typeTable, frame, memory())),
       };
       if (!statement?.onlyJumps) addStep(call, memory);
     } else if (event.type === 'exit') {

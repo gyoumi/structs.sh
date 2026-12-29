@@ -1,16 +1,16 @@
-//! The instrumenter adds calls to `structs.line`, `structs.enter`,
-//! `structs.exit`, `structs.read`, `structs.written` and others to the program's functions, and
-//! describes their statements, variables and types in a `structs.debug`
-//! section. Whether the calls happen in the right places, and the variables
-//! read right, is tested by running programs: see
-//! client/src/Services/debugger/wasm/recording.*.test.ts and run.reads.test.ts.
+//! The instrumenter adds calls to `structs.line`, `structs.local`,
+//! `structs.enter`, `structs.exit`, `structs.read`, `structs.written` and
+//! others to the program's functions, and describes their statements, variables
+//! and types in a `structs.debug` section. Whether the calls happen in the
+//! right places, and the variables read right, is tested by running programs:
+//! see client/src/Services/debugger/wasm/recording.*.test.ts and run.reads.test.ts.
 
 use structs_instrumenter::instrument;
 use wasmparser::{Parser, Payload, TypeRef, ValType, Validator};
 
-/// Programs from e2e/programs, and fixtures/unused_function.c, compiled as
-/// the browser compiles them (see fixtures/README.md).
-const FIXTURES: [(&str, &[u8]); 4] = [
+/// Programs from e2e/programs, and the C files in fixtures/, compiled as the
+/// browser compiles them (see fixtures/README.md).
+const FIXTURES: [(&str, &[u8]); 7] = [
     ("hello", include_bytes!("fixtures/hello.wasm")),
     ("functions", include_bytes!("fixtures/functions.wasm")),
     ("linked_list", include_bytes!("fixtures/linked_list.wasm")),
@@ -18,15 +18,22 @@ const FIXTURES: [(&str, &[u8]); 4] = [
         "unused_function",
         include_bytes!("fixtures/unused_function.wasm"),
     ),
+    ("by_value", include_bytes!("fixtures/by_value.wasm")),
+    (
+        "variable_length",
+        include_bytes!("fixtures/variable_length.wasm"),
+    ),
+    ("static_local", include_bytes!("fixtures/static_local.wasm")),
 ];
 
 /// Calls the instrumenter adds, which every instrumented program imports.
-const TRACE_IMPORTS: [&str; 9] = [
+const TRACE_IMPORTS: [&str; 10] = [
     "structs.allocated",
     "structs.enter",
     "structs.exit",
     "structs.freed",
     "structs.line",
+    "structs.local",
     "structs.null",
     "structs.read",
     "structs.reallocated",
@@ -219,6 +226,87 @@ fn code_that_runs_is_not_given_the_name_or_variables_of_a_function_nothing_calls
             "unused_function.wasm structs.debug: the statement on line {line} should list the variables {names:?}; got {statement:?} in {debug}"
         );
     }
+}
+
+#[test]
+fn a_struct_passed_by_value_lives_where_a_wasm_local_points() {
+    // fixtures/by_value.c. In wasm, value_of(int extra, struct node n) takes
+    // extra and n's address, which are its locals 0 and 1.
+    let debug = debug_section(FIXTURES[4].1);
+    let statement = statement_on_line(&debug, 7);
+
+    assert!(
+        statement.is_some_and(|statement| statement
+            .contains(r#"{"name":"extra","type":0,"offset":"#)
+            && statement.contains(r#","local":1}]}"#)),
+        "by_value.wasm structs.debug: the statement on line 7, in value_of, should list extra at an offset from the frame, then n with \"local\":1; got {statement:?} in {debug}"
+    );
+}
+
+#[test]
+fn a_struct_that_is_returned_lives_in_the_frame() {
+    // fixtures/by_value.c: compileC has clang build make's `made` there,
+    // rather than straight in the caller's memory.
+    let debug = debug_section(FIXTURES[4].1);
+    let statement = statement_on_line(&debug, 12);
+
+    assert!(
+        statement.is_some_and(|statement| statement.contains(r#""name":"made""#)
+            && statement.matches(r#""offset":"#).count() == 2),
+        "by_value.wasm structs.debug: the statement on line 12, in make, should list value and made, each at an offset from the frame; got {statement:?} in {debug}"
+    );
+}
+
+#[test]
+fn a_variable_length_array_is_listed_once_it_is_set_aside() {
+    // fixtures/variable_length.c: line 3 sets aside squares[count], whose
+    // address is then in a wasm local.
+    let debug = debug_section(FIXTURES[5].1);
+    let lists_squares = |line| {
+        let statement = statement_on_line(&debug, line)
+            .unwrap_or_else(|| panic!("no statement on line {line} in {debug}"));
+        let variable = statement.split(r#"{"name":"squares","#).nth(1)?;
+        Some(variable.split('}').next()?.contains(r#""local":"#))
+    };
+
+    assert_eq!(
+        [2, 3, 4, 5, 6].map(lists_squares),
+        [None, None, Some(true), Some(true), Some(true)],
+        "variable_length.wasm structs.debug: only the statements after line 3 should list squares, with the wasm \"local\" its address is in; got {debug}"
+    );
+}
+
+#[test]
+fn a_variable_length_array_says_where_its_length_is_stored() {
+    // fixtures/variable_length.c: clang keeps the length of squares in a
+    // variable of its own, __vla_expr0.
+    let debug = debug_section(FIXTURES[5].1);
+
+    assert!(
+        debug.contains(
+            r#"{"kind":"variable-length array","name":"int [__vla_expr0]","of":0,"length":{"variable":"__vla_expr0","offset":"#
+        ),
+        "variable_length.wasm structs.debug: should have a variable-length array of type 0, int, with the frame offset of its length; got {debug}"
+    );
+    assert!(
+        !debug.contains(r#"{"name":"__vla_expr0""#),
+        "variable_length.wasm structs.debug: no statement should list __vla_expr0, which isn't in the program; got {debug}"
+    );
+}
+
+#[test]
+fn a_static_variable_lives_at_a_fixed_address() {
+    // fixtures/static_local.c: next's total comes after its parameter, by.
+    let debug = debug_section(FIXTURES[6].1);
+    let statement = statement_on_line(&debug, 4);
+    let variables: Option<Vec<&str>> = statement.map(|s| s.split(r#"{"name":"#).skip(1).collect());
+
+    assert!(
+        matches!(variables.as_deref(), Some([by, total])
+            if by.starts_with(r#""by","type":0,"offset":"#)
+                && total.starts_with(r#""total","type":0,"address":"#)),
+        "static_local.wasm structs.debug: the statement on line 4, in next, should list by at an offset from the frame, then total at an address; got {statement:?} in {debug}"
+    );
 }
 
 #[test]

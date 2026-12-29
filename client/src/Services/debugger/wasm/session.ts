@@ -12,6 +12,7 @@ import {
 } from './recorder';
 import { createWasiHost, ProcExit, type RunOptions } from './run';
 import { readArrayFromRoot, resolveArrayLayout } from './sessionArray';
+import { createTypeTable } from './typeTable';
 import { formatAddress } from './values';
 import { readVisualSection, type VisualParam, type VisualSection } from './visualSection';
 
@@ -157,9 +158,10 @@ export const openSession = (
 
   const rootKey = () => (live.root === 0 ? null : formatAddress(live.root));
 
+  const { types } = createTypeTable(debug.types);
   const arraySource = arrayLayout && {
     read: (view: DataView) =>
-      readArrayFromRoot(arrayLayout, debug.types, view, live.allocations.allocationOf, live.root),
+      readArrayFromRoot(arrayLayout, types, view, live.allocations.allocationOf, live.root),
   };
   const readLiveArray = () => arraySource?.read(new DataView(live.memory.buffer)) ?? null;
 

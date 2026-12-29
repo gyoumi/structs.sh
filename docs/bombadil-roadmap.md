@@ -717,15 +717,17 @@ cookies and `Server-Timing` included.
       unknown template, no or empty or text values, a fixed index out of
       range, no goal, no target passes, a target tree that is no BST
       preorder or of other keys, values on an index drift crumb, a blank or
-      number date). `slow-<name>` is any of them after 1.5s. Each says what
-      the page must show and whether the client logs an error. No reply holds
-      `best`.
+      number date). `slow-<name>` is any of them in two parts: the headers
+      and the first half of the body after 1.5s, the rest 0.6s later. Each
+      says what the page must show and whether the client logs an error. No
+      reply holds `best`.
     - `bombadil/fixtureApi.mjs` serves `GET /api/crumbs` with the reply the
       `bombadil-crumbs` cookie names (quicksort without one), names it in
       `Server-Timing: reply;desc="<name>"`, and also sets the answer cookie
       `bombadil-crumbs-answer` with its per-browser counts (requests
-      received, error-logging replies sent, requests abandoned during a
-      delay; browsers are told apart by a `bombadil-crumbs-client` cookie).
+      received, error-logging replies sent, less those left before the rest
+      of their body, requests abandoned during a delay; browsers are told
+      apart by a `bombadil-crumbs-client` cookie).
       The spec reads answers from that cookie, not from resource timing:
       Chrome leaves a `no-store` answer out of it until its body is read, and
       the client has no need to read a failed one's. `run.mjs --crumbs-api`
@@ -750,9 +752,10 @@ cookies and `Server-Timing` included.
       then asks by Reload, Try again while a notice is shown, or by leaving
       (Go back, the home link, browser Back) and coming back (a landing
       link, Back or Forward). A third of the slow requests is interrupted by
-      a reload or by leaving, at the latest 0.4s before the answer is due
-      (B51). Otherwise it waits while a check is open (at most 6s). Browser
-      Back is never taken from the first entry.
+      a reload or by leaving, half of those between the headers and the rest
+      of the body (`interruptTime` in `crumbsChoice.ts`). Otherwise it waits
+      while a check is open (at most 6s). Browser Back is never taken from
+      the first entry.
     - Properties (`bombadil/crumbs/loadProperties.ts`): the page shows what
       the reducer says within 4s of each request (`crumbLoads`), and says it
       is loading within 1s, before a 1.5s answer could hide that it did not
@@ -963,7 +966,9 @@ cookies and `Server-Timing` included.
       Previous one step back with one stage and 1 to 3 with two, Back to the
       start at 0, Skip to the end complete, a slider click or drag at its
       place); from playing or another landing it is open above, as the place
-      may have moved on since it was seen. Play from paused never lands
+      may have moved on since it was seen, but Next while a Next step still
+      lands goes exactly one step past where that one lands, or nowhere once
+      that is the end (B53). Play from paused never lands
       earlier; Replay is first seen in the run's first 40%. Sliders are
       compared in tenths.
     - `placeMemory.ts` (pure) keeps the first view (step caption, drawings and
@@ -980,7 +985,9 @@ cookies and `Server-Timing` included.
       pace; what a sample shows may date from any moment since the page was
       looked at before, as a page may stall. `playTrail.ts` (pure) follows the
       place across Play, Pause, a new speed, Previous, and Next with one stage,
-      which move it on only by playing, and from 0 across Run and Replay: it
+      which move it on only by playing (not Next while an action lands: during
+      a Next step it first jumps to that step's end, which is no evidence of
+      the pace), and from 0 across Run and Replay: it
       may have moved on only as far as the run's own pace allows.
       `speedChoice.ts` (pure) follows the Speed menu with all eleven speeds.
     - `playExtractor.ts` (with `playPage.ts` and `playEvents.ts`) reads the
@@ -1013,13 +1020,15 @@ cookies and `Server-Timing` included.
       The run's first Pause is held 1.2s and its first replay rests 2s, so what
       moves by itself is seen. Where Previous seemed to stay in place, which is
       right just after a step's start, it is pressed again and must then go a
-      step back. It touches no toolbar control while playing less than 1.5s
-      from the end (from the measured pace), as the try may end between the
-      state it chose from and its click, and Next with one stage is not used
-      below 0.75×. It only waits while a check is open, a control is blocked or
-      a place is settling, and then a little longer than the property it waits
-      on allows, so a toolbar that never lands fails rather than being moved on
-      from.
+      step back. With one stage, Next twice clicks the second time while the
+      first Next is still under way (`one:nextQuick` in the trace), and the two
+      must move on two steps (B53). It touches no toolbar control while playing
+      less than 1.5s from the end (from the measured pace), as the try may end
+      between the state it chose from and its click, and Next with one stage is
+      not used below 0.75×. It only waits while a check is open, a control is
+      blocked or a place is settling (but for that second Next), and then a
+      little longer than the property it waits on allows, so a toolbar that
+      never lands fails rather than being moved on from.
     - Properties (`playProperties.ts`): every one of 3a.3 but `runMovesOn` (a
       paused try stands still) and `fastRunEnds`; there `controlsReachable`
       also needs the five buttons, the slider's rail and, with its list closed,
@@ -1035,7 +1044,8 @@ cookies and `Server-Timing` included.
       same, and the step and the counts but Margin never go down as the slider
       goes up (`samePlaceSameView`). One rate per unit of speed fits every
       stretch of a run and what was passed across the actions that only play
-      (`playTrail.ts`), give or take 0.1 of the slider and 100ms
+      (`playTrail.ts`), give or take 0.1 of the slider (0.15 from a shown 0.1
+      or to a shown 99.9, as only the very ends show 0 and 100) and 100ms
       (`speedIsReal`; a speed that plays as the next one in the list may slip
       through). The try ends once, however playback reached the end. The shared
       defaults apply, `noConsoleErrors` included.
@@ -1240,13 +1250,7 @@ cookies and `Server-Timing` included.
       the shortest run's pace at the speed shown, for the time since the
       state before, the age of the frame that showed it and 100ms more),
       never past 0 or 100, and pauses there; a
-      key that moves nothing is dead. Each brings words for the trace. While
-      the slider may lie between two tenths (after Next, Previous or Pause,
-      not after a slider key, Back to the start, Previous to the very start
-      or the end: `onTenth`) an arrow may move it a tenth less (B58), and
-      at a shown 0 or 100 a key that way is not dead: it goes to that end.
-      Seen where it was taken from, such an action may not have moved yet, so
-      `playbackWatch.ts` lets it move once more, within its range (`late`).
+      key that moves nothing is dead. Each brings words for the trace.
     - The page (`toolKeyPage.ts`): which buttons have tabindex 0, which is
       focused, the toolbar's tooltips really shown (they are always in the
       page, `hidden`: visibility, opacity and size are read), and in the

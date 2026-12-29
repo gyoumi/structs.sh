@@ -18,7 +18,6 @@ const differs = (exp, shown, parts, why) => expectProblem('drawingDifference', d
 const EMPTY_TREE = { nodes: [], edges: [] };
 const NV = 'notVisualized';
 const LB = 'labelled';
-
 const withLists = (itemData, itemNext, nodeData, stack = {}) => listed({
   settings: settingsWith({ 'struct item': listNode(itemData, `struct item * ${itemNext}`), 'struct node': listNode(nodeData, 'struct node * next') }),
   stack, latest: 29,

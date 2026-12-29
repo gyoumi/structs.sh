@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import SyntaxHighlighter from 'react-syntax-highlighter';
 import { github, dark } from 'react-syntax-highlighter/dist/esm/styles/hljs';
 import type { TypeDeclaration } from '@/Services/debugger/wasm/debugSection';
@@ -24,13 +24,12 @@ export const TypeAnnotation: React.FC<TypeAnnotationProp> = ({
   const annotation = useGlobalStore(
     (state) => state.visualizer.userAnnotation.typeAnnotation[typeName]
   );
+  const impossibleRole = useGlobalStore((state) => state.visualizer.impossibleRoles[typeName]);
   const updateTypeAnnotation = useGlobalStore((state) => state.updateTypeAnnotation);
   const removeTypeAnnotation = useGlobalStore((state) => state.removeTypeAnnotation);
-  const [impossible, setImpossible] = useState<{ type: TypeDeclaration; role: StructRole } | null>(
-    null
-  );
-  const isImpossible = annotation === undefined && impossible?.type === typeDeclaration;
-  const selectedRole = isImpossible ? impossible.role : roleOf(annotation);
+  const setImpossibleRole = useGlobalStore((state) => state.setImpossibleRole);
+  const selectedRole =
+    annotation === undefined && impossibleRole !== undefined ? impossibleRole : roleOf(annotation);
   const { darkMode } = useTheme();
 
   const selectRole = (role: StructRole) => {
@@ -38,9 +37,7 @@ export const TypeAnnotation: React.FC<TypeAnnotationProp> = ({
     const chosen = annotationFor(typeDeclaration, role);
     if (chosen === null) removeTypeAnnotation(typeName);
     else updateTypeAnnotation(chosen);
-    setImpossible(
-      chosen === null && role !== StructRole.Empty ? { type: typeDeclaration, role } : null
-    );
+    setImpossibleRole(typeName, chosen === null && role !== StructRole.Empty ? role : null);
   };
 
   return (

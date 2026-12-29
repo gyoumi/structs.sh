@@ -124,7 +124,22 @@ const withHelper = (fileName: string, source: string, helper: Uint8Array) => {
 
 export const compileC = async (fileName: string, source: string): Promise<CompileResult> => {
   const { args, files } = withHelper(fileName, source, await flushBeforeRead());
-  return runClang(['-g', '-O0', '-Wl,--wrap=__stdio_read', ...args], files, OUTPUT);
+  return runClang(
+    [
+      '-g',
+      '-O0',
+      // Otherwise clang builds a local struct that's returned in the caller's
+      // memory, and its debug info doesn't always say where that is.
+      '-fno-elide-constructors',
+      // 1 MiB: the default 64 KiB is too little for programs that return large
+      // structs, as -fno-elide-constructors keeps a second copy on the stack.
+      '-Wl,-z,stack-size=1048576',
+      '-Wl,--wrap=__stdio_read',
+      ...args,
+    ],
+    files,
+    OUTPUT
+  );
 };
 
 /**

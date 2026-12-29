@@ -1,4 +1,5 @@
 import { type DebugType, readDebugSection, resolveType } from './debugSection';
+import { createTypeTable } from './typeTable';
 
 /** What `//@structs tree(...)` names: the node's struct and the field for each part. */
 export type VisualTree = {
@@ -74,7 +75,7 @@ export const readVisualSection = (module: WebAssembly.Module): VisualSection | n
   if (!section) return null;
   const written: WrittenSection = JSON.parse(new TextDecoder().decode(section));
   if (!written.list) return { ...written, list: null };
-  const { types } = readDebugSection(module);
+  const { types } = createTypeTable(readDebugSection(module).types);
   return {
     ...written,
     list: { ...written.list, pointers: pointersTo(written.list.struct, types) },

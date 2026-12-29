@@ -6,6 +6,7 @@ import {
   selfLinks,
   type TypeDeclaration,
 } from './debugSection';
+import { createTypeTable } from './typeTable';
 
 const structOf = (types: DebugType[], index: number | null): DebugType | null => {
   const type = index === null ? null : types[index];
@@ -18,7 +19,7 @@ const structOf = (types: DebugType[], index: number | null): DebugType | null =>
  * use directly or through pointers, arrays and fields.
  */
 export const structDeclarations = (debug: DebugSection): TypeDeclaration[] => {
-  const { types } = debug;
+  const { types } = createTypeTable(debug.types);
   const seen = new Set<number>();
   const declarations: TypeDeclaration[] = [];
   const visit = (index: number | null) => {

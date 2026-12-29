@@ -1,4 +1,5 @@
 import { type DebugSection, type DebugType, resolveType } from './debugSection';
+import { createTypeTable } from './typeTable';
 import type { Allocation } from './heap';
 import type { ArraySnapshot } from './recorder';
 import { formatAddress, readValue } from './values';
@@ -62,7 +63,7 @@ const elementsLayout = (
 
 /** Resolves and validates `visual.array` against DWARF types for `openSession`. */
 export const resolveArrayLayout = (debug: DebugSection, array: VisualArray): ArrayLayout => {
-  const { types } = debug;
+  const { types } = createTypeTable(debug.types);
   const struct = types.find(
     (type): type is StructType => type.kind === 'struct' && type.name === array.struct
   );

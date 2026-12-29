@@ -1,7 +1,7 @@
 use std::fmt::Write;
 
 use super::types::{POINTER_SIZE, Type, size_of};
-use super::{DebugInfo, StatementKind};
+use super::{DebugInfo, Location, StatementKind};
 
 pub(crate) fn debug_section_json(function_names: &[String], info: &DebugInfo) -> String {
     let mut out = String::from("{\"functions\":[");
@@ -25,12 +25,16 @@ pub(crate) fn debug_section_json(function_names: &[String], info: &DebugInfo) ->
             if index > 0 {
                 out.push(',');
             }
+            let location = match variable.location {
+                Location::Frame(offset) => format!("\"offset\":{offset}"),
+                Location::Local(index) => format!("\"local\":{index}"),
+                Location::Address(address) => format!("\"address\":{address}"),
+            };
             let _ = write!(
                 out,
-                "{{\"name\":{},\"type\":{},\"offset\":{}}}",
+                "{{\"name\":{},\"type\":{},{location}}}",
                 json_string(&variable.name),
-                variable.ty,
-                variable.offset
+                variable.ty
             );
         }
         out.push_str("]}");
@@ -86,10 +90,16 @@ fn type_json(types: &[Type], index: usize) -> String {
         }
         Type::Array { of, count, .. } => {
             let size = size_of(types, index);
+            let count = count.unwrap_or(0);
             format!(
                 "{{\"kind\":\"array\",\"name\":{name},\"size\":{size},\"of\":{of},\"count\":{count}}}"
             )
         }
+        Type::VariableLengthArray { of, length, .. } => format!(
+            "{{\"kind\":\"variable-length array\",\"name\":{name},\"of\":{of},\"length\":{{\"variable\":{},\"offset\":{}}}}}",
+            json_string(&length.variable),
+            length.offset
+        ),
         Type::Typedef { to, .. } => alias_json("typedef", &name, size_of(types, index), *to),
         Type::Qualified { to, .. } => alias_json("qualified", &name, size_of(types, index), *to),
         Type::Function { .. } | Type::Other { .. } => {

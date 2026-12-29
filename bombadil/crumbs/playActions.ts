@@ -29,7 +29,7 @@ import { CRUMBS_PATH, HOME_PATH } from './crumbsPage.ts';
 import { playCell, stagesOf, type PlayModel } from './playExtractor.ts';
 import { REPLAY_MOVES, TRY_MOVES, belowFirst, goesAway, leastStages, moveOptions, speedOptions, type From } from './playMoves.ts';
 import {
-  actsOf, endingActs, endingOf, pendingChoice, planTransition, sameSegment, segmentActs, segmentOf, thenActs, thenOptions,
+  actsOf, endingActs, endingOf, nextDue, pendingChoice, planTransition, sameSegment, segmentActs, segmentOf, thenActs, thenOptions,
   type Act, type Plan, type PlanEvent,
 } from './playPlan.ts';
 import { scrollFirst, toolbarBelow } from './playReach.ts';
@@ -82,16 +82,12 @@ function railAnywhere(view: PlayModel): ActionTemplate[] {
   return ['Wait'];
 }
 
-/**
- * A drag by the thumb released on the rail, or one from the rail released
- * 30px past its right end: the thumb keeps its distance to the pointer, so
- * from it a drag past the end may stop a little short of it.
- */
+/** A drag by the thumb released on the rail, or 30px past its right end, which lands on the end itself. */
 function drag(view: PlayModel, pastEnd: boolean): ActionTemplate[] {
   const rail = view.spots.rail;
   if (rail === null) return ['Wait'];
   const width = rail.box.right - rail.box.left;
-  const from = pastEnd ? [0.3, 0.5, 0.7].map((f) => rail.box.left + width * f).find((x) => Math.abs(x - rail.thumbX) >= AWAY_FROM_THUMB_PX) ?? rail.box.left + 5 : rail.thumbX;
+  const from = rail.thumbX;
   let to = pastEnd ? rail.box.right + 30 : rail.box.left + width * random(0.05, 0.95);
   if (!pastEnd && Math.abs(to - rail.thumbX) < AWAY_FROM_THUMB_PX) to = rail.thumbX + (rail.thumbX > rail.box.left + width / 2 ? -1 : 1) * width * 0.2;
   return [{ MouseDrag: { from: { x: Math.round(from), y: rail.y }, to: { x: Math.round(to), y: rail.y }, steps: 3, delayMillis: 10 } }];
@@ -278,18 +274,19 @@ const nextUnderWay = (view: PlayModel): boolean =>
   view.waitFor === 'toolbar' && view.stages === 'one' && view.playback.status === 'landing' && view.playback.landing.action === 'Next step';
 
 /**
- * One action of the playback spec's generator for the play model. `aside`,
- * when given, is asked each state once the plan follows the page, before the
- * game acts, also while the toolbar waits for a Next step with one stage.
+ * One action of the playback spec's generator for the play model. `aside`, when given, is asked each
+ * state once the plan follows the page, before the game acts, also while the toolbar waits for a Next
+ * step with one stage, which the second Next step of Next twice does not wait for (playPlan.ts, nextDue).
  */
 export function playStep(view: PlayModel, aside: AsideOf | null = null): ActionTemplate[] {
   add(view.did);
   follow(view);
-  if (view.waitFor !== null && !(aside !== null && nextUnderWay(view))) return ['Wait'];
+  const waits = view.waitFor !== null && !(nextUnderWay(view) && plan.status === 'game' && nextDue(plan.acts));
+  if (waits && !(aside !== null && nextUnderWay(view))) return ['Wait'];
   const next = plan.status === 'game' ? plan.acts.at(0)?.type ?? null : null;
   const turned = aside === null ? null : aside({ view, asking: plan.status === 'asking' && plan.startedOver, next });
   if (turned !== null) return turned;
-  if (view.waitFor !== null) return ['Wait'];
+  if (waits) return ['Wait'];
   if (view.path !== CRUMBS_PATH && view.path !== HOME_PATH) return backToCrumbs(view);
   // Only a phone scrolls to what is off screen (playReach.ts).
   return view.phone ? reaching(view, () => move(view)) : move(view);

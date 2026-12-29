@@ -113,9 +113,14 @@ describe('homeOf: 300 random drawings and panes', () => {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  it('scale is 25..100; above 25% all nodes and names are in view; below 100% one axis is full', () => {
+  it('the scale is 25..100; above 25% every room is in the box; below 100% one axis of the pane or a clear region is full', () => {
     const next = random(50);
     const int = (from, to) => from + Math.floor(next() * (to - from + 1));
+    const insetsList = [
+      { right: 0, top: 0, bottom: 0 },
+      { right: 60, top: 0, bottom: 0 },
+      { right: 0, top: 50, bottom: 40 },
+    ];
     let zoomedOut = 0;
     for (let i = 0; i < 300; i += 1) {
       const pane = { width: int(80, 2200), height: int(80, 2200) };
@@ -150,10 +155,53 @@ describe('homeOf: 300 random drawings and panes', () => {
       }
       if (scale < 100) {
         zoomedOut += 1;
-        assert.ok(Math.max((right - left) / seen.width, (bottom - top) / seen.height) >= 1 - 1e-9, `${context}: below 100% one axis should be full`);
+        const width = right - left;
+        const height = bottom - top;
+        const fillsOne = insetsList.some((insets) => {
+          const w = Math.max(1, pane.width - insets.right) * units;
+          const h = Math.max(1, pane.height - insets.top - insets.bottom) * units;
+          const fill = Math.max(width / w, height / h);
+          return Math.abs(fill - 1) <= 1e-6 || (scale === 25 && fill >= 1 - 1e-6);
+        });
+        assert.ok(fillsOne, `${context}: below 100% the ${width}x${height} bounds should fill one axis of ${show(seen)} or a control-clear region`);
       }
     }
     assert.ok(zoomedOut > 30 && zoomedOut < 270, `sweep should mix fitting and zooming; ${zoomedOut} of 300 zoomed out`);
+  });
+
+  it('keeps a top-right node and a bottom-right name clear of the controls, and handles boundary cases', () => {
+    const edgesOf = (shown, pane) => {
+      const units = Math.max(shown.width / pane.width, shown.height / pane.height);
+      const right = shown.x + shown.width / 2 + (pane.width * units) / 2;
+      const top = shown.y + shown.height / 2 - (pane.height * units) / 2;
+      const bottom = shown.y + shown.height / 2 + (pane.height * units) / 2;
+      return { units, right, top, bottom };
+    };
+    const topRight = area(
+      [...row(7, 0, 0), pt(204, 350), pt(204, 700)],
+      [name('list', 0, 148), name('other', 204, 498), name('solo', 204, 848), name('extra', 204, 888)],
+    );
+    const topHome = homeOf(topRight, DESKTOP);
+    const t = edgesOf(topHome.box, DESKTOP);
+    assert.ok(1224 + 54 <= t.right - 50 * t.units + 1e-6 * t.units || 0 - 54 >= t.top + 50 * t.units - 1e-6 * t.units,
+      `homeOf(top-right node in 489x350) gave ${show(topHome)}: node (1224, 0) should clear the lock button`);
+
+    const bottomRight = area([pt(0, 0), pt(0, 300), pt(860, 740)], [name('bottomRightPtr', 860, 888)]);
+    const bottomHome = homeOf(bottomRight, DESKTOP);
+    const b = edgesOf(bottomHome.box, DESKTOP);
+    assert.equal(bottomHome.scale, 100, `bottom-right name in 489x350 should fit left of controls at 100%; got ${show(bottomHome)}`);
+    assert.ok(860 + 168 <= b.right - 60 * b.units + 1e-6 * b.units || 888 + 10 <= b.bottom - 40 * b.units + 1e-6 * b.units,
+      `homeOf(bottom-right name in 489x350) gave ${show(bottomHome)}: bottomRightPtr should clear the percent label`);
+
+    const separate = homeOf(area([pt(0, 0), pt(1000, 0), pt(0, 900)], [name('bottomRightPtr', 1000, 148)]), { width: 640, height: 550 });
+    assert.equal(separate.scale, 100, `wide name below top-right node in 640x550 should stay at 100%; got ${show(separate)}`);
+
+    const exactPane = { width: 600, height: 550 };
+    const exactHome = homeOf(area([pt(0, 0), pt(4200, 0), pt(0, 4280)]), exactPane);
+    const e = edgesOf(exactHome.box, exactPane);
+    assert.equal(exactHome.scale, 25, `exact 25% fit in 600x550 should be 25%; got ${show(exactHome)}`);
+    assert.ok(4200 + 54 <= e.right - 50 * e.units + 1e-6 * e.units || 0 - 54 >= e.top + 50 * e.units - 1e-6 * e.units,
+      `exact 25% fit in 600x550 gave ${show(exactHome)}: node (4200, 0) should clear the lock button`);
   });
 });
 

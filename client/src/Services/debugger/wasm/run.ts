@@ -24,10 +24,13 @@ const MAX_RANDOM_BYTES = 65_536;
  * What an instrumented program reports as it runs (see instrumenter/src/lib.rs):
  * entering one of the program's functions, starting a statement, and
  * returning. `function` and `statement` index the program's `structs.debug`
- * section, and `frameBase` is where the current call's variables are found.
+ * section, and `frameBase` is where most of the current call's variables are
+ * found.
  */
 export type TraceEvent =
   | { type: 'enter'; function: number }
+  /** Before a `line`: a wasm local that holds the address of a variable there. */
+  | { type: 'local'; index: number; value: number }
   | { type: 'line'; statement: number; frameBase: number }
   | { type: 'exit' }
   /** The C library's malloc, calloc, realloc and free. */
@@ -213,6 +216,7 @@ export const createWasiHost = (module: WebAssembly.Module) => {
 
   const structs = {
     enter: (index: number) => trace({ type: 'enter', function: index }),
+    local: (index: number, value: number) => trace({ type: 'local', index, value }),
     line: (statement: number, frameBase: number) => trace({ type: 'line', statement, frameBase }),
     exit: () => trace({ type: 'exit' }),
     allocated: (pointer: number, size: number) => trace({ type: 'allocated', pointer, size }),

@@ -12,9 +12,9 @@ Update this page when work starts, finishes a checkpoint or changes order.
 
 | Workstream | Plan | Status | Next |
 |---|---|---|---|
-| [Graphs](#graphs) | [`graphs.md`](graphs.md) | Editor on `dev` (#170) with step recordings | Verify on staging before adding weights and direction |
-| [Adding algorithms and visualisers](#adding-algorithms-and-visualisers) | [`adding-algorithms.md`](adding-algorithms.md) | Compiled C works for BST on the compiler branch | Try the workflow on linked lists, then prototype BFS and DFS |
-| [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec 0a to 0g on `dev` (#177), BST and debugger trees on `structs-compiler` | Record debugger drawings before migrating lists |
+| [Graphs](#graphs) | [`graphs.md`](graphs.md) | Editor on `dev` (#170) with step recordings | Scope Part 2: weights/direction, BFS & DFS, Dijkstra |
+| [Adding algorithms and visualisers](#adding-algorithms-and-visualisers) | [`adding-algorithms.md`](adding-algorithms.md) | Compiled C powers BST, Linked Lists, AVL, Sorting, Heaps, and Hash Tables v1+v2 on `structs-compiler` | Prototype graph traversals (BFS & DFS) in compiled C |
+| [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec 0a to 0g on `dev` (#177); all non-graph visualisers + debugger trees & lists (SVG.js) + Bombadil specs (#333) done on `structs-compiler` (1a–11d) | Graphs Part 2, or landing `structs-compiler` into `dev` |
 | [Hash table v2](#hash-table-v2) | [`hash-table-v2.md`](hash-table-v2.md) | All four strategies, the picker and the animated switch are in C on `structs-compiler` (steps 11a to 11d) | Reaches `dev` with `structs-compiler` |
 | [Heap](#heap) | [`heap.md`](heap.md) | v1 merged (#163) | Its follow-ups |
 | [Regression testing](#regression-testing) | This page and [`bombadil-roadmap.md`](bombadil-roadmap.md) | Step recordings for five visualiser topics and CRUMBS | Screenshot baselines |
@@ -28,13 +28,13 @@ Update this page when work starts, finishes a checkpoint or changes order.
 ## Order
 
 ```
-Now      Upstream preparation · Compiler branch (lists) · Bombadil · Renovate config
+Now      Upstream preparation · Graphs part 2 (scoping) · Bombadil · Renovate config
   │
 Soon     The move to the main repo, through staging to production
   │
 Next     Screenshot baselines · Dependency majors · Debugger tips · Monitoring
   │
-Then     Call stack view · Graphs part 2 · Review remaining compiler ports
+Then     Call stack view · Live "Edit algorithm" on visualiser pages · CRUMBS on compiled C
   │
 Always   Front-end fixes, in small PRs
 ```
@@ -87,12 +87,13 @@ The [behaviour spec](visualiser-rewrite.md) is on `dev` through 0g
 cover sorting, lists, BSTs, AVL trees and CRUMBS. The same suite now
 replays the [graph editor recordings](graphs.md#before-changing-the-editor).
 
-On [`structs-compiler`](https://github.com/gyoumi/structs.sh/blob/structs-compiler/docs/structs-compiler.md)
-the BST page runs compiled C and the debugger draws trees. The next
-[checkpoint](visualiser-rewrite.md#checkpoints) covers both linked list
-surfaces. The page keeps its existing behaviour while the debugger
-adopts the shared drawing parts. Keep this branch separate from the
-move upstream. [Fork staging](staging.md) serves `dev`.
+On [`structs-compiler`](https://github.com/gyoumi/structs.sh/blob/structs-compiler/docs/structs-compiler.md),
+steps **1a–11d** are complete: BST, Linked Lists, AVL, Sorting (all five sorts),
+Heaps (min & max), and Hash Tables v1 + v2 (all four collision strategies) all run
+compiled C, and `/debugger` draws both trees and lists on the shared SVG.js parts
+with Bombadil's debugger specs updated to match (#333). Graphs is the only
+remaining visualiser topic not yet on compiled C (Part 2 scoping is next). Keep
+this branch separate from the move upstream. [Fork staging](staging.md) serves `dev`.
 
 ## Hash table v2
 
@@ -305,8 +306,7 @@ game server's.
 3. **Front-end fixes**, in small PRs:
    - Names left from the GDB debugger: the misspelled `Visulizer/` folder,
      `VisualizerState`, `frontendStateStore` and `useCursor`.
-   - The console caret's blink timer in `useCursor.ts` is recreated on every
-     render, so it's never cancelled.
+   - ~~The console caret's blink timer in `useCursor.ts`~~ — fixed in #328.
    - The console draws each character as its own element, which stalls very
      long output for about 0.3 s.
    - `console.log` calls left in `onboardingStore.ts`.

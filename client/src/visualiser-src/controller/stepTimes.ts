@@ -8,6 +8,9 @@ export const previousStepTime = (timestamps: readonly number[], now: number): nu
 export const distinctStepTimes = (timestamps: readonly number[]): number[] =>
   [...timestamps].sort((a, b) => a - b).filter((t, i, sorted) => i === 0 || t - sorted[i - 1] > 2);
 
+/** The first step time more than 1ms after `now`, or null when there is none. */
+export const nextStepTime = (stepTimes: readonly number[], now: number): number | null =>
+  stepTimes.find((t) => t > now + 1) ?? null;
 /** From `start` until the next one, with the code line it highlights, or null to leave the last one lit. */
 export type TimelineSegment = { start: number; line: number | null };
 

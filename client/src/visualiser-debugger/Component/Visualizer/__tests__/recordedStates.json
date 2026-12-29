@@ -8,24 +8,24 @@
     },
     "variables": {
       "root": {
-        "addr": "0xfff8",
+        "addr": "0xffff8",
         "typeName": "struct tnode *",
-        "value": "0x10280"
+        "value": "0x100280"
       },
       "list": {
-        "addr": "0xfff4",
+        "addr": "0xffff4",
         "typeName": "struct lnode *",
         "value": "0xaaaaaaaa"
       },
       "done": {
-        "addr": "0xfff0",
+        "addr": "0xffff0",
         "typeName": "int",
         "value": -1431655766
       }
     },
     "heap": {
-      "0x10280": {
-        "addr": "0x10280",
+      "0x100280": {
+        "addr": "0x100280",
         "typeName": "struct tnode",
         "value": {
           "key": {
@@ -34,16 +34,16 @@
           },
           "left": {
             "typeName": "struct tnode *",
-            "value": "0x10290"
+            "value": "0x100290"
           },
           "right": {
             "typeName": "struct tnode *",
-            "value": "0x102a0"
+            "value": "0x1002a0"
           }
         }
       },
-      "0x102a0": {
-        "addr": "0x102a0",
+      "0x1002a0": {
+        "addr": "0x1002a0",
         "typeName": "struct tnode",
         "value": {
           "key": {
@@ -60,8 +60,8 @@
           }
         }
       },
-      "0x10290": {
-        "addr": "0x10290",
+      "0x100290": {
+        "addr": "0x100290",
         "typeName": "struct tnode",
         "value": {
           "key": {
@@ -89,24 +89,24 @@
     },
     "variables": {
       "root": {
-        "addr": "0xfff8",
+        "addr": "0xffff8",
         "typeName": "struct tnode *",
-        "value": "0x10280"
+        "value": "0x100280"
       },
       "list": {
-        "addr": "0xfff4",
+        "addr": "0xffff4",
         "typeName": "struct lnode *",
-        "value": "0x102d0"
+        "value": "0x1002d0"
       },
       "done": {
-        "addr": "0xfff0",
+        "addr": "0xffff0",
         "typeName": "int",
         "value": -1431655766
       }
     },
     "heap": {
-      "0x102d0": {
-        "addr": "0x102d0",
+      "0x1002d0": {
+        "addr": "0x1002d0",
         "typeName": "struct lnode",
         "value": {
           "value": {
@@ -115,12 +115,12 @@
           },
           "next": {
             "typeName": "struct lnode *",
-            "value": "0x102c0"
+            "value": "0x1002c0"
           }
         }
       },
-      "0x102c0": {
-        "addr": "0x102c0",
+      "0x1002c0": {
+        "addr": "0x1002c0",
         "typeName": "struct lnode",
         "value": {
           "value": {
@@ -129,12 +129,12 @@
           },
           "next": {
             "typeName": "struct lnode *",
-            "value": "0x102b0"
+            "value": "0x1002b0"
           }
         }
       },
-      "0x102b0": {
-        "addr": "0x102b0",
+      "0x1002b0": {
+        "addr": "0x1002b0",
         "typeName": "struct lnode",
         "value": {
           "value": {
@@ -147,8 +147,8 @@
           }
         }
       },
-      "0x10280": {
-        "addr": "0x10280",
+      "0x100280": {
+        "addr": "0x100280",
         "typeName": "struct tnode",
         "value": {
           "key": {
@@ -157,16 +157,16 @@
           },
           "left": {
             "typeName": "struct tnode *",
-            "value": "0x10290"
+            "value": "0x100290"
           },
           "right": {
             "typeName": "struct tnode *",
-            "value": "0x102a0"
+            "value": "0x1002a0"
           }
         }
       },
-      "0x102a0": {
-        "addr": "0x102a0",
+      "0x1002a0": {
+        "addr": "0x1002a0",
         "typeName": "struct tnode",
         "value": {
           "key": {
@@ -183,8 +183,8 @@
           }
         }
       },
-      "0x10290": {
-        "addr": "0x10290",
+      "0x100290": {
+        "addr": "0x100290",
         "typeName": "struct tnode",
         "value": {
           "key": {
@@ -212,19 +212,19 @@
     },
     "variables": {
       "list": {
-        "addr": "0xfff8",
+        "addr": "0xffff8",
         "typeName": "struct node *",
-        "value": "0x102a0"
+        "value": "0x1002a0"
       },
       "done": {
-        "addr": "0xfff4",
+        "addr": "0xffff4",
         "typeName": "int",
         "value": -1431655766
       }
     },
     "heap": {
-      "0x102a0": {
-        "addr": "0x102a0",
+      "0x1002a0": {
+        "addr": "0x1002a0",
         "typeName": "struct node",
         "value": {
           "value": {
@@ -233,12 +233,12 @@
           },
           "next": {
             "typeName": "struct node *",
-            "value": "0x10290"
+            "value": "0x100290"
           }
         }
       },
-      "0x10290": {
-        "addr": "0x10290",
+      "0x100290": {
+        "addr": "0x100290",
         "typeName": "struct node",
         "value": {
           "value": {
@@ -247,12 +247,12 @@
           },
           "next": {
             "typeName": "struct node *",
-            "value": "0x10280"
+            "value": "0x100280"
           }
         }
       },
-      "0x10280": {
-        "addr": "0x10280",
+      "0x100280": {
+        "addr": "0x100280",
         "typeName": "struct node",
         "value": {
           "value": {

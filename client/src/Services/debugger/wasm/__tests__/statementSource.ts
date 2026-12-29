@@ -2,6 +2,7 @@ import {
   as,
   declare,
   declareNumber,
+  declareStruct,
   pick,
   type Scope,
   type Value,
@@ -13,7 +14,6 @@ import type { Statement } from './randomPrograms';
 import {
   arrayLocal,
   numberLocal,
-  pairLocal,
   pointerLocal,
   printVariables,
   textLocal,
@@ -92,8 +92,12 @@ export const createWriter = (functionName: string, looks: Look[] | null) => {
       ];
       const known = {
         stack: () => declare(scope, name, arrayLocal('long long', size, name)),
-        // The debugger doesn't list a variable-length array yet, so it isn't declared here.
-        'variable-length': () => declare(scope, count, numberLocal('int', count)),
+        'variable-length': () =>
+          declare(
+            declare(scope, count, numberLocal('int', count)),
+            name,
+            arrayLocal('long long', size, name)
+          ),
         heap: () =>
           declare(
             declare(scope, name, pointerLocal('int', name)),
@@ -173,7 +177,7 @@ export const createWriter = (functionName: string, looks: Look[] | null) => {
           if (statement.on === 'stack')
             return {
               lines: [`struct pair ${name} = ${made};`],
-              scope: declare(withStruct(scope, name), name, pairLocal(name)),
+              scope: declareStruct(scope, name),
             };
           return {
             lines: [`struct pair *${name} = new_pair();`, `*${name} = ${made};`],

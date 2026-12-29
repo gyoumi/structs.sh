@@ -40,7 +40,7 @@ export default class SortsStepAnimationProducer extends SortsAnimationProducer {
   private readonly elements: GraphicalSortsElement[];
 
   /** How far the row merge sort merges into is below the other. */
-  private readonly drop: number;
+  public readonly drop: number;
 
   private polygons: Record<SortPointer['name'], Polygon> | null = null;
 

@@ -3063,3 +3063,11 @@ Hash table v2 follows ([details](#28-hash-table-v2-in-c-steps-11a-to-11d)):
 | **11b** | Separate chaining in C | `c…` links open the column of buckets with their chains |
 | **11c** | The strategy picker and the animated switch | Keys are re-inserted one by one, and a switch they don't fit changes nothing |
 | **11d** | Looks and a tidy | All four strategies checked on desktop and phone, in both themes |
+
+## Status (29 December 2026)
+
+Steps **1a–11d** above are all merged into `structs-compiler`, along with the
+Bombadil debugger update for the SVG.js canvas (PR #333) and the sync from `dev`
+through PR #331. All built-in visualiser topics except **Graphs** now run on
+compiled C. **Next:** scoping **Graphs Part 2** (weights/direction, BFS & DFS,
+Dijkstra — see [`graphs.md`](graphs.md#part-2-extend-it)).
