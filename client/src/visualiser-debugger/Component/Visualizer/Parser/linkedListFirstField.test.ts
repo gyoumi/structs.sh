@@ -83,4 +83,56 @@ describe('LinkedListParser: a struct at the start of another', () => {
     },
     CLANG_TIMEOUT
   );
+
+  it(
+    'draws a node at the start of arrays and structs inside a struct',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct node { int value; struct node *next; };', // 2
+        'struct row { struct node nodes[1][2]; };', // 3
+        'struct grid { struct row rows[2]; int size; };', // 4
+        'int main(void) {', // 5
+        '    struct grid *grid = calloc(1, sizeof(struct grid));', // 6
+        '    struct node *nodes = grid->rows[0].nodes[0];', // 7
+        '    nodes[0] = (struct node){1, &nodes[1]};', // 8
+        '    nodes[1].value = 2;', // 9
+        '    nodes = NULL;', // 10
+        '    return grid->size;', // 11
+        '}', // 12
+      ];
+
+      expect(
+        await labelsAt('nested.c', source, 11, drawing('struct node')),
+        'nested.c line 11: the first node, which starts the grid, and those with addresses of their own'
+      ).toEqual(['0', '0', '1', '2']);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'skips a different struct with the same name as the nodes',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct node { int value; struct node *next; };', // 2
+        'int main(void) {', // 3
+        '    struct node *node = calloc(1, sizeof(struct node));', // 4
+        '    node->value = 12;', // 5
+        '    {', // 6
+        '        struct node { int other; };', // 7
+        '        struct box { struct node node; int count; };', // 8
+        '        struct box *box = calloc(1, sizeof(struct box));', // 9
+        '        return box->count;', // 10
+        '    }', // 11
+        '}', // 12
+      ];
+
+      expect(
+        await labelsAt('shadow.c', source, 10, drawing('struct node')),
+        'shadow.c line 10: only the node that has a value and a next'
+      ).toEqual(['12']);
+    },
+    CLANG_TIMEOUT
+  );
 });

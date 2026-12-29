@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CLANG_TIMEOUT, heapAt, record } from './__tests__/recordingTestKit';
 
 // A struct and its first field start at the same address, and the heap has one entry for each
-// address. The entry is the struct around the field, and its `startsWith` is the field.
+// address. The entry is the struct around the field, and its `startsWith` says which field that is.
 
 const BOX = 'struct box {"pair":{"first":7,"second":0},"count":2}';
 
@@ -153,24 +153,6 @@ const cases = [
     ],
   },
   {
-    behaviour: 'shows the whole struct that a static pointer points to',
-    name: 'static.c',
-    source: [
-      '#include <stdlib.h>', // 1
-      'struct pair { int first, second; };', // 2
-      'struct box { struct pair pair; int count; };', // 3
-      'int main(void) {', // 4
-      '    static struct box *box;', // 5
-      '    box = calloc(1, sizeof(struct box));', // 6
-      '    *box = (struct box){{7, 0}, 2};', // 7
-      '    struct pair *inside = &box->pair;', // 8
-      '    return inside->second;', // 9
-      '}', // 10
-    ],
-    line: 9,
-    expected: [BOX],
-  },
-  {
     behaviour: 'shows only the first field once the struct around it no longer fits its block',
     name: 'shrunk.c',
     source: [
@@ -244,30 +226,13 @@ describe('recordRun: a heap struct whose first field is a struct', () => {
 
       const step = recording.steps.find(({ line }) => line === 10)!;
       const entryOf = (name: string) => step.heap[step.variables[name].value as string];
-      const { addr, startsWith } = entryOf('grid');
       expect(
-        startsWith,
-        'starts.c line 10: the row that grid starts with, and the pair that the row’s array starts with'
+        entryOf('grid').startsWith,
+        'starts.c line 10: the fields that grid and its row start with, and their types, but no values'
       ).toEqual({
-        addr,
+        field: 'row',
         typeName: 'struct row',
-        value: {
-          pairs: {
-            typeName: 'struct pair [2]',
-            value: [
-              { first: 0, second: 4 },
-              { first: 0, second: 0 },
-            ],
-          },
-        },
-        startsWith: {
-          addr,
-          typeName: 'struct pair',
-          value: {
-            first: { typeName: 'int', value: 0 },
-            second: { typeName: 'int', value: 4 },
-          },
-        },
+        startsWith: { field: 'pairs', typeName: 'struct pair' },
       });
       expect(
         'startsWith' in entryOf('tail'),
@@ -291,6 +256,20 @@ describe('recordRun: a heap struct whose first field is a struct', () => {
       typeName: 'union packed',
       startsWith: undefined,
       why: 'the union may hold its bit-field instead',
+    },
+    {
+      name: 'unnamed.c',
+      type: 'union odd { struct pair pair; struct { unsigned : 32; int count; }; }',
+      typeName: 'union odd',
+      startsWith: undefined,
+      why: 'count shares its memory with the pair',
+    },
+    {
+      name: 'inside.c',
+      type: 'struct outer { union { struct pair pair; int raw; }; int count; }',
+      typeName: 'struct outer',
+      startsWith: undefined,
+      why: 'raw shares its memory with the pair',
     },
     {
       name: 'empty.c',

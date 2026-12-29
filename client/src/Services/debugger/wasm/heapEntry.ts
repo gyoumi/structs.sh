@@ -3,15 +3,22 @@ import { formatAddress, readValue, Value } from './values';
 
 export type HeapField = { typeName: string; value: Value };
 
+/** A struct that another starts with: its `field`, or that array's first element. */
+export type StructStart = { field: string; typeName: string; startsWith?: StructStart };
+
 export type HeapEntry = {
   addr: string;
   typeName: string;
   value: Record<string, HeapField>;
-  /** The struct this one starts with, which is at the same address. */
-  startsWith?: HeapEntry;
+  startsWith?: StructStart;
 };
 
 export type StructType = Extract<DebugType, { kind: 'struct' }>;
+
+const structName = (types: DebugType[], index: number) => {
+  const type = types[resolveTypeIndex(types, index)];
+  return isAnonymousStruct(type) ? unqualifiedType(types, index).name : type.name;
+};
 
 const firstStruct = (types: DebugType[], index: number): number | null => {
   const type = types[resolveTypeIndex(types, index)];
@@ -19,28 +26,57 @@ const firstStruct = (types: DebugType[], index: number): number | null => {
   return type.kind === 'struct' ? index : null;
 };
 
-/** The type of the struct that a struct starts with, or null. */
-const startOf = (types: DebugType[], struct: StructType): number | null => {
-  const starts = struct.fields.filter((field) =>
-    // A bit-field's place is its bitOffset: its offset is always 0.
-    field.bitSize === undefined
-      ? field.offset === 0 && types[field.type].size > 0
-      : field.bitOffset === 0
+/** The field at a struct's address, if no other shares any of its memory. */
+const firstField = (types: DebugType[], { fields }: StructType) => {
+  const first = fields.find(
+    ({ offset, bitSize, type }) => offset === 0 && bitSize === undefined && types[type].size > 0
   );
-  // Only a union has several, and only one of them is live.
-  if (starts.length !== 1 || starts[0].bitSize !== undefined) return null;
-  return firstStruct(types, starts[0].type);
+  if (!first) return null;
+  const { size } = types[first.type];
+  // In a union, nothing says which of the fields that share memory is live.
+  const shared = fields.some(
+    (other) =>
+      other !== first &&
+      (other.bitOffset === undefined
+        ? other.offset < size && types[other.type].size > 0
+        : other.bitOffset < size * 8)
+  );
+  return shared ? null : first;
 };
 
-/** Whether a struct starts with one of type `inner`, or starts with a struct that does. */
-export const startsWithStruct = (types: DebugType[], struct: StructType, inner: number) => {
-  let start = startOf(types, struct);
-  while (start !== null) {
-    const resolved = resolveTypeIndex(types, start);
-    if (resolved === inner) return true;
-    start = startOf(types, types[resolved] as StructType);
+type Start = { type: number; description: StructStart };
+const starts = new WeakMap<StructType, Start | null>();
+
+/** What the struct of type `index` starts with, worked out once for each struct. */
+const startOf = (types: DebugType[], index: number): Start | null => {
+  const struct = types[resolveTypeIndex(types, index)] as StructType;
+  const known = starts.get(struct);
+  if (known !== undefined) return known;
+
+  const field = firstField(types, struct);
+  const type = field && firstStruct(types, field.type);
+  let start: Start | null = null;
+  if (field && type !== null) {
+    start = { type, description: { field: field.name, typeName: structName(types, type) } };
+    const next = startOf(types, type);
+    if (next) start.description.startsWith = next.description;
   }
-  return false;
+  starts.set(struct, start);
+  return start;
+};
+
+/**
+ * The first type that passes `test`, of the struct of type `index`, the one it
+ * starts with, the one that starts with, and so on. null if none does.
+ */
+export const findInStarts = (
+  types: DebugType[],
+  index: number,
+  test: (type: number) => boolean
+): number | null => {
+  let type: number | null = index;
+  while (type !== null && !test(type)) type = startOf(types, type)?.type ?? null;
+  return type;
 };
 
 /** The struct of type `index` at an address. */
@@ -51,19 +87,16 @@ export const readHeapEntry = (
   address: number
 ): HeapEntry => {
   const resolved = resolveTypeIndex(types, index);
-  const type = types[resolved] as StructType;
+  const { fields } = types[resolved] as StructType;
   const whole = readValue(types, resolved, memory, address) as Record<string, Value>;
   const entry: HeapEntry = {
     addr: formatAddress(address),
-    typeName: isAnonymousStruct(type) ? unqualifiedType(types, index).name : type.name,
+    typeName: structName(types, index),
     value: Object.fromEntries(
-      type.fields.map((field) => [
-        field.name,
-        { typeName: types[field.type].name, value: whole[field.name] },
-      ])
+      fields.map(({ name, type }) => [name, { typeName: types[type].name, value: whole[name] }])
     ),
   };
-  const start = startOf(types, type);
-  if (start !== null) entry.startsWith = readHeapEntry(types, start, memory, address);
+  const start = startOf(types, index);
+  if (start) entry.startsWith = start.description;
   return entry;
 };

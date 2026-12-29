@@ -1,5 +1,5 @@
 import { DebugType, resolveTypeIndex } from './debugSection';
-import { HeapEntry, readHeapEntry, startsWithStruct, StructType } from './heapEntry';
+import { findInStarts, HeapEntry, readHeapEntry, StructType } from './heapEntry';
 import {
   clashesWithReached,
   ReachedByStart,
@@ -52,7 +52,8 @@ type ArrayType = Extract<DebugType, { kind: 'array' }>;
  * found first wins: a struct that overlaps one found in an earlier stage isn't
  * recorded or followed, unless it's that struct, or one is a field inside the
  * other. The first struct found at an address has its entry, until one is found
- * that starts with it, whose entry holds it as `startsWith`.
+ * that starts with it. A static variable's never replaces an ordinary one's, as
+ * it may be out of date.
  */
 export const readHeap = (
   types: DebugType[],
@@ -66,8 +67,8 @@ export const readHeap = (
   rememberedFromStatics: RememberedStructsOptions = {}
 ): Record<string, HeapEntry> => {
   const heap: Record<string, HeapEntry> = Object.create(null);
-  /** The type of each entry in `heap`, by address. */
-  const entryTypes = new Map<number, number>();
+  /** The type of each entry in `heap`, and where it's remembered, by address. */
+  const entries = new Map<number, { type: number; rememberedIn: RememberedStructsOptions }>();
   const inAllocation = (address: number, size: number) => {
     const allocation = allocationOf(address);
     return allocation !== null && address + size <= allocation.start + allocation.size;
@@ -148,11 +149,17 @@ export const readHeap = (
       }
       stage.found.push(struct);
 
-      const entryType = entryTypes.get(address);
-      if (entryType === undefined || startsWithStruct(types, type, entryType)) {
-        entryTypes.set(address, resolved);
+      const rememberedIn = stageRemembers();
+      const entry = entries.get(address);
+      const replaces =
+        entry?.rememberedIn === rememberedIn &&
+        entry.type !== resolved &&
+        findInStarts(types, index, (start) => resolveTypeIndex(types, start) === entry.type) !==
+          null;
+      if (!entry || replaces) {
+        entries.set(address, { type: resolved, rememberedIn });
         heap[formatAddress(address)] = readHeapEntry(types, index, memory, address);
-        stageRemembers().onRemembered?.(address, index);
+        rememberedIn.onRemembered?.(address, index);
       }
     }
     type.fields

@@ -1,5 +1,6 @@
 import type { DebugType } from './debugSection';
 import type { Allocation } from './heap';
+import { findInStarts } from './heapEntry';
 
 /**
  * The structs remembered so far, as their address and type, by the start of
@@ -45,7 +46,10 @@ export const createRememberedStructs = (
       const resizedInPlace = start === old;
       if (structs && resizedInPlace) {
         structs.forEach((type, address) => {
-          if (address + types[type].size > start + size) structs.delete(address);
+          const fits = (index: number) => address + types[index].size <= start + size;
+          const largest = findInStarts(types, type, fits);
+          if (largest === null) structs.delete(address);
+          else structs.set(address, largest);
         });
       } else {
         remembered.delete(old);
