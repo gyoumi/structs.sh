@@ -71,6 +71,13 @@ function stubFetch() {
     });
     resolveFetch(response);
   };
+  /** Waits for every promise handed out, again when one led to another, as the fetch does to the body's read. */
+  const settled = async (): Promise<void> => {
+    const seen = taken.length;
+    await Promise.allSettled(taken);
+    await turn();
+    if (taken.length > seen) await settled();
+  };
   const encoder = new TextEncoder();
   return {
     fetch,
@@ -79,10 +86,7 @@ function stubFetch() {
     end: () => body?.close(),
     fail: (error: unknown) => body?.error(error),
     aborted: () => signal?.aborted ?? false,
-    settled: async () => {
-      await Promise.allSettled(taken);
-      await turn();
-    },
+    settled,
   };
 }
 

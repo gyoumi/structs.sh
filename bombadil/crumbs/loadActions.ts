@@ -114,7 +114,9 @@ export const loadActions: ActionGenerator<ActionTemplate> = actions(() => {
   countSeen(view.did);
   const now = Date.now();
   if (view.asks > 0 && view.subject !== null) plan = planTransition(plan, { type: 'asked', subject: view.subject, now });
-  const due = plan.status === 'asked' && plan.subject === view.subject && plan.interruptAt !== null && now >= plan.interruptAt;
+  // Once the page shows something, only the checks end the wait: leaving would drop them.
+  const loading = view.watch.status === 'asking' || view.seen.kind === 'loading';
+  const due = loading && plan.status === 'asked' && plan.subject === view.subject && plan.interruptAt !== null && now >= plan.interruptAt;
   if (due) return interrupt(view);
   if (view.waitFor !== null) return ['Wait'];
   const next = (): ActionTemplate[] => {
