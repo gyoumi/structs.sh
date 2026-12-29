@@ -3,11 +3,7 @@ import '@/test/setup';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TypeDeclaration } from '@/Services/debugger/wasm/debugSection';
 import { drawLists } from '../Component/Visualizer/Lists/drawLists';
-import {
-  madeState,
-  NODE_ANNOTATION,
-  showNodes,
-} from '../Component/Visualizer/Lists/__tests__/listsTestKit';
+import { NODE_ANNOTATION, showNodes } from '../Component/Visualizer/Lists/__tests__/listsTestKit';
 import { DataStructureType, type UserAnnotation } from '../Types/annotationType';
 import type { ProgramState } from '../Types/programState';
 import { useFrontendStateStore } from './frontendStateStore';
@@ -16,9 +12,8 @@ import { placesTimeline, replayLists } from './__tests__/timelineTestKit';
 
 // frontendStateStore + globalStateStore integration (docs/structs-compiler.md,
 // section 18): referentially stable getCurrentStep().frontendState, exact
-// sequential drawLists parity when stepping/jumping, live recomputation on
-// globalStateStore annotation changes without Controls mounted, and async
-// chunked recomputation across >300 steps with stale-chunk rejection.
+// sequential drawLists parity when stepping/jumping, and live recomputation on
+// globalStateStore annotation changes without Controls mounted.
 
 const initialGlobal = useGlobalStore.getState();
 
@@ -57,65 +52,6 @@ const NODE_TYPE_DECL: TypeDeclaration = {
   },
 };
 
-const nextFrame = () =>
-  new Promise<void>((resolve) => {
-    requestAnimationFrame(() => resolve());
-  });
-
-/** Builds a timeline where previous node spots affect later steps (joins, splits, cycles, empty). */
-const buildTimeline = (count: number): ProgramState[] =>
-  Array.from({ length: count }, (_, i) => {
-    const phase = i % 6;
-    if (phase === 0) {
-      return madeState([{ at: '0x100', value: 1, next: '0x0' }], [['head', '0x100']]);
-    }
-    if (phase === 1) {
-      return madeState(
-        [
-          { at: '0x100', value: 1, next: '0x200' },
-          { at: '0x200', value: 2, next: '0x0' },
-        ],
-        [['head', '0x100']]
-      );
-    }
-    if (phase === 2) {
-      return madeState(
-        [
-          { at: '0x100', value: 1, next: '0x200' },
-          { at: '0x200', value: 2, next: '0x0' },
-          { at: '0x300', value: 3, next: '0x200' },
-        ],
-        [
-          ['head', '0x100'],
-          ['branch', '0x300'],
-        ]
-      );
-    }
-    if (phase === 3) {
-      return madeState(
-        [
-          { at: '0x100', value: 1, next: '0x0' },
-          { at: '0x200', value: 2, next: '0x300' },
-          { at: '0x300', value: 3, next: '0x200' },
-        ],
-        [
-          ['head', '0x100'],
-          ['branch', '0x300'],
-        ]
-      );
-    }
-    if (phase === 4) {
-      return madeState([]);
-    }
-    return madeState(
-      [
-        { at: '0x200', value: i, next: '0x100' },
-        { at: '0x100', value: 1, next: '0x0' },
-      ],
-      [['head', '0x200']]
-    );
-  });
-
 const stateWithTwoValueFields = (val: number, alt: number): ProgramState => ({
   location: { fileName: 'two.c', lineText: '', lineNumber: 1, function: 'main' },
   variables: { head: { addr: '0x7f00', typeName: 'struct node *', value: '0x100' } },
@@ -142,7 +78,7 @@ describe('referential stability of getCurrentStep().frontendState', () => {
     ).toBe(true);
 
     useGlobalStore.getState().updateUserAnnotation(NODE_ANNOTATION);
-    const states = buildTimeline(3);
+    const states = placesTimeline().slice(0, 3);
     states.forEach((s) => useFrontendStateStore.getState().pushStep(s, NODE_ANNOTATION));
     useFrontendStateStore.getState().jumpToState(1);
 
@@ -164,7 +100,7 @@ describe('referential stability of getCurrentStep().frontendState', () => {
 
 describe('stepping forward, back, and jumping', () => {
   it('matches sequential drawLists replay from step 0 on forward, backward, and jump navigation', () => {
-    const states = buildTimeline(12);
+    const states = placesTimeline();
     const expected = replayLists(states, NODE_ANNOTATION);
 
     useGlobalStore.getState().updateUserAnnotation(NODE_ANNOTATION);
@@ -190,7 +126,7 @@ describe('stepping forward, back, and jumping', () => {
     }
 
     // Random jumps
-    [11, 2, 9, 0, 5, 4, 8, 3].forEach((index) => {
+    [8, 2, 7, 0, 5, 4, 3].forEach((index) => {
       useFrontendStateStore.getState().jumpToState(index);
       expect(
         useFrontendStateStore.getState().getCurrentStep().frontendState?.lists,
@@ -252,130 +188,42 @@ describe('globalStateStore annotation wiring without Controls mounted', () => {
   });
 });
 
-describe('chunked recomputation across >300 steps', () => {
-  it('completes asynchronously across 450 steps and matches sequential replay at step 401', async () => {
-    const states = placesTimeline(450);
+describe('changing the annotation of a program already stepped through', () => {
+  it('draws every step again from the steps before it', () => {
+    const states = placesTimeline();
     const expected = replayLists(states, NODE_ANNOTATION);
-
     states.forEach((s) => useFrontendStateStore.getState().pushStep(s, EMPTY_ANN));
-    useFrontendStateStore.getState().jumpToState(401);
-    expect(
-      useFrontendStateStore.getState().getCurrentStep().frontendState?.lists,
-      'precondition: before list annotation is set, step 401 has no lists'
-    ).toBeUndefined();
+    useFrontendStateStore.getState().jumpToState(3);
 
     useGlobalStore.getState().updateTypeAnnotation(NODE_ANNOTATION.typeAnnotation['struct node']);
 
-    const provisional = showNodes(drawLists(states[401], NODE_ANNOTATION, undefined));
     expect(
-      {
-        shown: showNodes(useFrontendStateStore.getState().getCurrentStep().frontendState?.lists),
-        differs: provisional !== showNodes(expected[401]),
-      },
-      'precondition: right after the annotation change, step 401 (past the first chunk) shows its provisional lists, which put 401 on top where a sequential replay keeps 2 -> 3, so only a later chunk can correct it'
-    ).toEqual({ shown: provisional, differs: true });
-
-    await expect
-      .poll(() => useFrontendStateStore.getState().getCurrentStep().frontendState?.lists, {
-        interval: 5,
-        timeout: 5000,
-      })
-      .toEqual(expected[401]);
-  });
-
-  it('rejects stale chunks if resetTimeline() intervenes mid-recomputation', async () => {
-    const states = buildTimeline(450);
-    states.forEach((s) => useFrontendStateStore.getState().pushStep(s, EMPTY_ANN));
-    useFrontendStateStore.getState().jumpToState(400);
-
-    // Kick off chunked recomputation, then immediately reset
-    useGlobalStore.getState().updateTypeAnnotation(NODE_ANNOTATION.typeAnnotation['struct node']);
-    useFrontendStateStore.getState().resetTimeline();
-
-    // Let several animation frames run so any scheduled stale chunks would have fired
-    await nextFrame();
-    await nextFrame();
-    await nextFrame();
-    await nextFrame();
-
-    const { states: afterStates, currentIndex, getCurrentStep } = useFrontendStateStore.getState();
-    expect(
-      {
-        length: afterStates.length,
-        currentIndex,
-        lists: getCurrentStep().frontendState?.lists,
-      },
-      'after resetTimeline() mid-recomputation and letting frames settle: timeline stays empty and stale chunks do not populate lists'
-    ).toEqual({
-      length: 0,
-      currentIndex: -1,
-      lists: undefined,
+      showNodes(drawLists(states[3], NODE_ANNOTATION, undefined)),
+      'precondition: step 3 drawn on its own puts 1 on top, where a replay from step 0 keeps 2 -> 3'
+    ).not.toBe(showNodes(expected[3]));
+    [3, 8, 2, 0, 7].forEach((index) => {
+      useFrontendStateStore.getState().jumpToState(index);
+      expect(
+        useFrontendStateStore.getState().getCurrentStep().frontendState?.lists,
+        `9 steps recorded with no lists, then struct node made a list: step ${index} matches a replay of drawLists from step 0`
+      ).toEqual(expected[index]);
     });
   });
+});
 
-  it('rejects stale chunks if another annotation change intervenes mid-recomputation', async () => {
-    const states = Array.from({ length: 450 }, (_, i) => stateWithTwoValueFields(i, 1000 + i));
-    states.forEach((s) => useFrontendStateStore.getState().pushStep(s, EMPTY_ANN));
-    useFrontendStateStore.getState().jumpToState(400);
+describe('running another program', () => {
+  it('draws it without the places of the program before', () => {
+    const before = placesTimeline().slice(6);
+    const states = placesTimeline();
+    useGlobalStore.getState().updateUserAnnotation(NODE_ANNOTATION);
+    before.forEach((s) => useFrontendStateStore.getState().pushStep(s, NODE_ANNOTATION));
+    useFrontendStateStore.getState().resetTimeline();
+    states.forEach((s) => useFrontendStateStore.getState().pushStep(s, NODE_ANNOTATION));
+    useFrontendStateStore.getState().jumpToState(1);
 
-    // Start recomputation for value field (`400`), immediately supersede with alt field (`1400`)
-    const nodeSpec = NODE_ANNOTATION.typeAnnotation['struct node'];
-    const altSpec = ALT_NODE_ANNOTATION.typeAnnotation['struct node'];
-    useGlobalStore.getState().updateTypeAnnotation(nodeSpec);
-    useGlobalStore.getState().updateTypeAnnotation(altSpec);
-
-    await expect
-      .poll(
-        () =>
-          useFrontendStateStore
-            .getState()
-            .getCurrentStep()
-            .frontendState?.lists?.nodes.map((n) => n.label),
-        { interval: 5, timeout: 5000 }
-      )
-      .toEqual(['1400']);
-
-    // Let extra frames settle to confirm stale first request never overwrites with ['400']
-    await nextFrame();
-    await nextFrame();
     expect(
-      useFrontendStateStore
-        .getState()
-        .getCurrentStep()
-        .frontendState?.lists?.nodes.map((n) => n.label),
-      'after extra frames following superseded annotation change: step 400 keeps the second annotation’s label ("1400")'
-    ).toEqual(['1400']);
-  });
-
-  it('draws the jumped-to step provisionally when jumping past nextIndex mid-recomputation', async () => {
-    const states = placesTimeline(450);
-    const expected = replayLists(states, NODE_ANNOTATION);
-    states.forEach((s) => useFrontendStateStore.getState().pushStep(s, EMPTY_ANN));
-    useFrontendStateStore.getState().jumpToState(10);
-
-    // First synchronous chunk covers <= 256 steps, so step 401 is still past nextIndex.
-    useGlobalStore.getState().updateTypeAnnotation(NODE_ANNOTATION.typeAnnotation['struct node']);
-    expect(
-      useFrontendStateStore.getState().recompute.status,
-      'precondition: 450 steps remain recomputing after the first 256-step synchronous chunk'
-    ).toBe('recomputing');
-
-    useFrontendStateStore.getState().jumpToState(401);
-    const provisional = showNodes(drawLists(states[401], NODE_ANNOTATION, undefined));
-    expect(
-      showNodes(useFrontendStateStore.getState().getCurrentStep().frontendState?.lists),
-      'jumping to step 401 while recomputing past step 256: immediately shows step 401’s provisional lists (401 alone on top, as if it were the first step), never step 10’s'
-    ).toBe(provisional);
-    expect(
-      showNodes(expected[401]),
-      'precondition: a sequential replay keeps 2 -> 3 on top at step 401, unlike the provisional drawing, so only a later chunk can correct it'
-    ).not.toBe(provisional);
-
-    await expect
-      .poll(() => useFrontendStateStore.getState().getCurrentStep().frontendState?.lists, {
-        interval: 5,
-        timeout: 5000,
-      })
-      .toEqual(expected[401]);
+      useFrontendStateStore.getState().getCurrentStep().frontendState?.lists,
+      'a program with 1 on top, resetTimeline(), then one with 2 -> 3 on top: step 1 matches a replay of the second program alone'
+    ).toEqual(replayLists(states, NODE_ANNOTATION)[1]);
   });
 });

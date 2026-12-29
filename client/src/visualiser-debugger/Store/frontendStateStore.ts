@@ -1,11 +1,5 @@
 import { UseBoundStore, StoreApi, create } from 'zustand';
-import {
-  hasLinkedListAnnotation,
-  initialRecomputeState,
-  transition,
-  type RecomputeState,
-} from '../Component/Visualizer/Lists/listHistoryMachine';
-import { ListPlacesHistory } from '../Component/Visualizer/Lists/listPlacesHistory';
+import { drawLists, type PlacesBefore } from '../Component/Visualizer/Lists/drawLists';
 import { ProgramParser } from '../Component/Visualizer/Parser/programParser';
 import type { UserAnnotation } from '../Types/annotationType';
 import { FrontendState, INITIAL_GRAPH } from '../Types/frontendType';
@@ -18,7 +12,7 @@ type State = {
   states: StoredStep[];
   currentIndex: number;
   isActive: boolean;
-  recompute: RecomputeState;
+  annotation: UserAnnotation;
   currentFrontendState: FrontendState | undefined;
   getCurrentStep: () => TimelineEntry;
 };
@@ -38,116 +32,34 @@ const INITIAL_STEP: TimelineEntry = {
   programState: INITIAL_PROGRAM_STATE,
   frontendState: INITIAL_GRAPH,
 };
-const CHUNK_MAX_STEPS = 256;
-const CHUNK_MAX_MS = 8;
-
-/**
- * The provisional drawing of a step with its lists put where the recompute has them. A layer that
- * looks the same stays the same object: drawing it again would end the motion it's playing.
- */
-const withListsOf = (
-  provisional: FrontendState | undefined,
-  lists: FrontendState['lists']
-): FrontendState | undefined =>
-  JSON.stringify(provisional?.lists) === JSON.stringify(lists)
-    ? provisional
-    : { ...provisional, lists };
-
-type ScheduledHandle = { cancel: () => void };
-
-const scheduleNext = (fn: () => void): ScheduledHandle => {
-  if (typeof requestAnimationFrame === 'function') {
-    const id = requestAnimationFrame(() => fn());
-    return { cancel: () => cancelAnimationFrame?.(id) };
-  }
-  const id = setTimeout(fn, 0);
-  return { cancel: () => clearTimeout(id) };
-};
 
 export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = create<
   State & Action
 >((set, get) => {
-  const history = new ListPlacesHistory();
   const parser = new ProgramParser();
-  let scheduledHandle: ScheduledHandle | null = null;
+  /** Where each step's list nodes are drawn, which the drawing of the step after it starts from. */
+  let places: (PlacesBefore | undefined)[] = [];
   let cachedStep: TimelineEntry = INITIAL_STEP;
 
-  const cancelScheduled = () => {
-    scheduledHandle?.cancel();
-    scheduledHandle = null;
+  const addPlaces = ({ programState }: StoredStep, annotation: UserAnnotation) => {
+    const nodes = drawLists(programState, annotation, places.at(-1))?.nodes;
+    places.push(nodes && { nodes: nodes.map(({ key, x, y }) => ({ key, x, y })) });
   };
 
   const buildFrontendState = (
     index: number,
     states: readonly StoredStep[],
     annotation: UserAnnotation
-  ): FrontendState | undefined => {
-    if (index < 0 || index >= states.length) return INITIAL_GRAPH;
-    // A step the recompute hasn't reached has no places before it yet: its lists are drawn as if it
-    // were the first step, until the chunk that reaches it draws them again.
-    return parser.parseState(states[index].programState, annotation, history.placesBefore(index));
-  };
-
-  /** Adds the next steps to the history, up to a chunk's worth. `onLists` gets each one's lists. */
-  const processChunkSteps = (
-    states: readonly StoredStep[],
-    annotation: UserAnnotation,
-    startIndex: number,
-    total: number,
-    onLists: (index: number, lists: FrontendState['lists']) => void = () => {}
-  ): number => {
-    const startTime = performance.now();
-    let nextIndex = startIndex;
-    let processed = 0;
-    while (
-      nextIndex < total &&
-      nextIndex < states.length &&
-      processed < CHUNK_MAX_STEPS &&
-      (processed === 0 || performance.now() - startTime < CHUNK_MAX_MS)
-    ) {
-      onLists(nextIndex, history.append(states[nextIndex].programState, annotation));
-      nextIndex += 1;
-      processed += 1;
-    }
-    return nextIndex;
-  };
-
-  const runChunk = (requestId: number) => {
-    const state = get();
-    if (state.recompute.status !== 'recomputing' || state.recompute.requestId !== requestId) return;
-    const { annotation, nextIndex: prevNextIndex, total } = state.recompute;
-    let { currentFrontendState } = state;
-    const nextIndex = processChunkSteps(
-      state.states,
-      annotation,
-      prevNextIndex,
-      total,
-      (index, lists) => {
-        if (index === state.currentIndex) {
-          currentFrontendState = withListsOf(currentFrontendState, lists);
-        }
-      }
-    );
-    const nextRecompute = transition(state.recompute, {
-      type: 'chunkProcessed',
-      requestId,
-      nextIndex,
-    });
-    set({ recompute: nextRecompute, currentFrontendState });
-
-    if (nextRecompute.status === 'recomputing') {
-      scheduledHandle = scheduleNext(() => {
-        scheduledHandle = null;
-        runChunk(requestId);
-      });
-    }
-  };
+  ): FrontendState | undefined =>
+    index >= 0 && index < states.length
+      ? parser.parseState(states[index].programState, annotation, places[index - 1])
+      : INITIAL_GRAPH;
 
   const moveTo = (index: number) => {
-    const state = get();
+    const { states, annotation } = get();
     set({
       currentIndex: index,
-      currentFrontendState: buildFrontendState(index, state.states, state.recompute.annotation),
+      currentFrontendState: buildFrontendState(index, states, annotation),
     });
   };
 
@@ -155,7 +67,7 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
     states: [],
     currentIndex: -1,
     isActive: false,
-    recompute: initialRecomputeState(EMPTY_ANNOTATION),
+    annotation: EMPTY_ANNOTATION,
     currentFrontendState: INITIAL_GRAPH,
 
     getCurrentStep: () => {
@@ -171,64 +83,22 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
       return cachedStep;
     },
 
-    pushStep: (programState: ProgramState, annotation: UserAnnotation) => {
-      const state = get();
-      const nextStates = [...state.states, { programState }];
-      const baseRecompute =
-        state.states.length === 0
-          ? transition(state.recompute, { type: 'annotationChanged', annotation, total: 0 })
-          : state.recompute;
-
-      if (baseRecompute.status === 'idle' && hasLinkedListAnnotation(baseRecompute.annotation)) {
-        history.append(programState, baseRecompute.annotation);
-      }
-
-      const nextRecompute = transition(baseRecompute, {
-        type: 'stepAppended',
-        total: nextStates.length,
-      });
-
-      set({ states: nextStates, recompute: nextRecompute });
+    pushStep: (programState: ProgramState, newAnnotation: UserAnnotation) => {
+      const { states, annotation: current } = get();
+      const annotation = states.length === 0 ? newAnnotation : current;
+      const step = { programState };
+      addPlaces(step, annotation);
+      set({ states: [...states, step], annotation });
     },
 
     setAnnotation: (annotation: UserAnnotation) => {
-      cancelScheduled();
-      history.clear();
-      const state = get();
-      let nextRecompute = transition(state.recompute, {
-        type: 'annotationChanged',
+      const { states, currentIndex } = get();
+      places = [];
+      states.forEach((step) => addPlaces(step, annotation));
+      set({
         annotation,
-        total: state.states.length,
+        currentFrontendState: buildFrontendState(currentIndex, states, annotation),
       });
-
-      if (nextRecompute.status === 'recomputing') {
-        const nextIndex = processChunkSteps(
-          state.states,
-          annotation,
-          nextRecompute.nextIndex,
-          nextRecompute.total
-        );
-        nextRecompute = transition(nextRecompute, {
-          type: 'chunkProcessed',
-          requestId: nextRecompute.requestId,
-          nextIndex,
-        });
-      }
-
-      const currentFrontendState =
-        state.currentIndex >= 0 && state.currentIndex < state.states.length
-          ? buildFrontendState(state.currentIndex, state.states, annotation)
-          : INITIAL_GRAPH;
-
-      set({ recompute: nextRecompute, currentFrontendState });
-
-      if (nextRecompute.status === 'recomputing') {
-        const { requestId } = nextRecompute;
-        scheduledHandle = scheduleNext(() => {
-          scheduledHandle = null;
-          runChunk(requestId);
-        });
-      }
     },
 
     stepForward: () => {
@@ -249,14 +119,12 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
     setActive: (active: boolean) => set({ isActive: active }),
 
     resetTimeline: () => {
-      cancelScheduled();
-      history.clear();
+      places = [];
       cachedStep = INITIAL_STEP;
       set({
         isActive: false,
         states: [],
         currentIndex: -1,
-        recompute: transition(get().recompute, { type: 'reset' }),
         currentFrontendState: INITIAL_GRAPH,
       });
     },
