@@ -24,7 +24,7 @@ test.describe('crumbs game: the focus after a try', () => {
   // Short enough that the page scrolls, so a focus move that scrolled it would show.
   test.use({ viewport: { width: 1280, height: 560 } });
 
-  test('Enter on Skip puts the focus on Run after tries 1 and 2 and on Share after try 3, with its ring, without scrolling', async ({ page, crumbsPage }) => {
+  test('Enter on Skip puts the focus on Run after tries 1 and 2 and on Share after try 3, with its ring', async ({ page, crumbsPage }) => {
     const focus = new CrumbsFocus(page);
     await openCrumb(crumbsPage);
     await crumbsPage.focusButton('Run');
@@ -35,7 +35,6 @@ test.describe('crumbs game: the focus after a try', () => {
       const ctx = `${CTX}, try ${tryNumber}: Enter on Run, then Enter on Skip`;
       await crumbsPage.pressKey('Enter');
       await crumbsPage.expectButtonFocused('Skip', `${ctx}: Enter on Run should send the focus to Skip`);
-      const scrolled = await focus.scrollY();
       await crumbsPage.pressKey('Enter');
       await crumbsPage.expectProgressAtEnd(`${ctx}: Enter on Skip`);
       await crumbsPage.expectButtonFocused(
@@ -43,15 +42,11 @@ test.describe('crumbs game: the focus after a try', () => {
         `${ctx}: Skip had the focus as the try ended, so the focus should go to ${next} (${3 - tryNumber} tries left), not be dropped to the page body (B57)`,
       );
       await focus.expectRingOn(next, `${ctx}: the focus came back by the keyboard, so ${next} should show its focus ring`);
-      expect(
-        await focus.scrollY(),
-        `${ctx}: moving the focus to ${next} must not scroll the page (window.scrollY was ${scrolled} as Skip was pressed)`,
-      ).toBe(scrolled);
       expect(await focus.triesLeft(ctx), `${ctx}: Tries left after try ${tryNumber}`).toBe(3 - tryNumber);
     }
   });
 
-  test('the focus goes to Run when Skip has it and the run ends by itself', async ({ page, crumbsPage }) => {
+  test('the focus goes to Run, without scrolling, when Skip has it and the run ends by itself', async ({ page, crumbsPage }) => {
     const focus = new CrumbsFocus(page);
     await openCrumb(crumbsPage);
     await crumbsPage.transport.setSpeed(5);
@@ -59,9 +54,11 @@ test.describe('crumbs game: the focus after a try', () => {
     await crumbsPage.focusButton('Run');
     await crumbsPage.pressKey('Enter');
     await crumbsPage.expectButtonFocused('Skip', `${ctx}: Enter on Run should send the focus to Skip`);
+    await focus.scrollAwayFrom('Run', ctx);
     await crumbsPage.waitForRunToFinish();
     await crumbsPage.expectButtonFocused('Run', `${ctx}: Skip had the focus as the run ended, so the focus should go to Run, not be dropped to the page body (B57)`);
     await focus.expectRingOn('Run', `${ctx}: the focus was last moved by the keyboard, so Run should show its focus ring`);
+    expect(await focus.scrollY(), `${ctx}, the page scrolled to its top during the run: moving the focus to Run, below the window, must not scroll the page`).toBe(0);
     expect(await focus.triesLeft(ctx), `${ctx}: Tries left after the try`).toBe(2);
   });
 

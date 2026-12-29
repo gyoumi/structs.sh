@@ -45,6 +45,20 @@ export class CrumbsFocus {
     return this.page.evaluate(() => window.scrollY);
   }
 
+  /** Scrolls the page to its top, where the named button must be below the window. */
+  async scrollAwayFrom(name: ActionButton, context: string): Promise<void> {
+    await expect
+      .poll(
+        async () => {
+          await this.page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+          return this.scrollY();
+        },
+        { message: `${context}: the page should scroll to its top` },
+      )
+      .toBe(0);
+    await expect(this.ui.button(name), `${context}: with the page at its top, ${name} should be below the window, so focusing it could scroll`).not.toBeInViewport();
+  }
+
   /** Moves the focus to the header's theme toggle without clicking it. */
   async focusThemeToggle(context: string): Promise<void> {
     await expect(this.themeToggle, `${context}: the header should show a "Dark mode" theme toggle`).toBeVisible();
@@ -69,16 +83,17 @@ export class CrumbsFocus {
 
   /**
    * Holds Enter down: one press, then repeats (`keyboard.down` again without `up` sends `repeat: true`) until
-   * the focus has been back on an enabled Run for `afterRun` repeats, or `most` repeats in all. The key stays
+   * the focus has been back on an enabled Run for `afterRun` repeats, or for 5 seconds in all. The key stays
    * down; release it with `releaseEnter`. Returns how many repeats were sent and how many of them came while
    * Run had the focus.
    */
-  async holdEnter(afterRun: number, most = 300): Promise<{ repeats: number; onRun: number }> {
+  async holdEnter(afterRun: number): Promise<{ repeats: number; onRun: number }> {
     const run = this.ui.button('Run');
+    const deadline = Date.now() + 5_000;
     await this.page.keyboard.down('Enter');
     let repeats = 0;
     let onRun = 0;
-    while (repeats < most && onRun < afterRun) {
+    while (Date.now() < deadline && onRun < afterRun) {
       const ready = await run.evaluate((el) => el === document.activeElement && !(el as HTMLButtonElement).disabled).catch(() => false);
       await this.page.keyboard.down('Enter');
       repeats += 1;
