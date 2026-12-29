@@ -65,12 +65,10 @@ function treeOffScreen({ svg, visible, controls }: StepWork<TreeView>): string[]
     if (shape.tagName === 'line') return `node ${owner(shape)}'s ${shape.nextElementSibling?.tagName === 'line' ? 'left' : 'right'} edge`;
     return `a ${shape.tagName}`;
   };
-  // A line has no inside, so it paints by its stroke and its arrowhead alone.
-  const noFill = () => false;
   const out: string[] = [];
   for (const shape of Array.from(svg.querySelectorAll<SVGGraphicsElement>(selector))) {
     if (shape.closest('defs, marker, clipPath, mask, pattern, symbol') || strength(shape) === 0) continue;
-    const box = paintedBoxOf(shape, shape.tagName === 'line' ? noFill : fills, strokes, headOf);
+    const box = paintedBoxOf(shape, fills, strokes, headOf);
     if (!box || (box.right - box.left === 0 && box.bottom - box.top === 0)) continue;
     const inside = box.left >= visible.left - 1 && box.right <= visible.right + 1 && box.top >= visible.top - 1 && box.bottom <= visible.bottom + 1;
     if (!inside) out.push(`${name(shape)} painted at ${show(box)}, outside ${show(visible)}`);

@@ -79,8 +79,9 @@ export function shownStrength(element: Element): number {
 
 /**
  * Runs inside the page: the arrowhead painted at the end of `line` (its computed marker-end): its fill, and how far
- * its tip is past the line's end. Null when none is painted. Today's markers each hold one filled triangle, drawn in
- * the drawing's own units and turned to the line's direction. `fills` is paintShows.
+ * its tip is past the line's end. Null when none is painted. Today's markers each hold one filled triangle, turned
+ * to the line's direction and drawn in the drawing's own units (a marker without `markerUnits` grows with the line's
+ * width). `fills` is paintShows.
  */
 export function arrowheadOf(line: Element, fills: (style: CSSStyleDeclaration) => boolean): { fill: string; tip: number } | null {
   const id = /#([^"')]+)/.exec(getComputedStyle(line).markerEnd)?.[1];
@@ -88,7 +89,8 @@ export function arrowheadOf(line: Element, fills: (style: CSSStyleDeclaration) =
   const triangle = marker?.querySelector('path');
   if (!(marker instanceof SVGMarkerElement) || !triangle || !fills(getComputedStyle(triangle))) return null;
   const box = triangle.getBBox();
-  return { fill: getComputedStyle(triangle).fill, tip: box.x + box.width - marker.refX.baseVal.value };
+  const scale = marker.getAttribute('markerUnits') === 'userSpaceOnUse' ? 1 : parseFloat(getComputedStyle(line).strokeWidth);
+  return { fill: getComputedStyle(triangle).fill, tip: (box.x + box.width - marker.refX.baseVal.value) * scale };
 }
 
 /** A box on screen, in CSS pixels. */
@@ -102,7 +104,7 @@ export interface ScreenBox {
 /**
  * Runs inside the page: the screen box of what `shape` paints, or null when it paints nothing. `fills` and
  * `strokes` say whether a computed style's fill and stroke are painted (paintShows and strokeShows). A stroke widens
- * the shape's own box by half its width each way, and an arrowhead (`headOf` is arrowheadOf) adds a square as big as
+ * the shape's own box by half its width each way, a <line> has no inside to fill, and an arrowhead (`headOf` is arrowheadOf) adds a square as big as
  * itself around the line's end.
  */
 export function paintedBox(shape: SVGGraphicsElement, fills: (style: CSSStyleDeclaration) => boolean, strokes: (style: CSSStyleDeclaration) => boolean, headOf: typeof arrowheadOf): ScreenBox | null {
@@ -115,7 +117,7 @@ export function paintedBox(shape: SVGGraphicsElement, fills: (style: CSSStyleDec
     new DOMPoint(right + by, bottom + by),
   ];
   const points: DOMPoint[] = [];
-  if ((fills(style) || strokes(style)) && (box.width > 0 || box.height > 0)) {
+  if (((shape.tagName !== 'line' && fills(style)) || strokes(style)) && (box.width > 0 || box.height > 0)) {
     points.push(...around(box.x, box.y, box.x + box.width, box.y + box.height, strokes(style) ? parseFloat(style.strokeWidth) / 2 : 0));
   }
   const head = headOf(shape, fills);
