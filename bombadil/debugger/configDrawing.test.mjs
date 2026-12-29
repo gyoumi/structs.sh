@@ -28,7 +28,7 @@ const PREV_EDGES = ['0x100290-0x1002b0', '0x1002b0-0x1002d0'];
 /** listed annotate.c with item and node set as given. */
 const withLists = (itemData, itemNext, nodeData, stack = {}) => listed({
   settings: settingsWith({ 'struct item': listNode(itemData, `struct item * ${itemNext}`), 'struct node': listNode(nodeData, 'struct node * next') }),
-  stack, latest: 29, changedAt: 3,
+  stack, latest: 29,
 });
 
 describe('expectedDrawing: every Node Data and Next Node of annotate.c', () => {

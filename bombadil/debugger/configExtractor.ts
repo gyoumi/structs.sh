@@ -51,8 +51,6 @@ type Model = {
   menus: { afterChoice: boolean; closed: boolean; select: boolean };
   /** Choices and drawing comparisons made in this session, for annotate.c from SETTLED_LINE on. */
   work: number;
-  /** Compile clicks since the page loaded. */
-  sessions: number;
   /** annotate.c's `list`, `last` or `solo` is turned off. */
   labelOff: boolean;
   /** A check still open: the generator only waits until it is met or too old. */
@@ -78,8 +76,6 @@ let menusSubject: string | null = null;
  * edited, so they hold in later sessions too, also while Inspect hides the rows.
  */
 const rowsByStep: Record<string, string[]> = {};
-/** Compile clicks since the page loaded. */
-let sessions = 0;
 let session: Session = NEW_SESSION;
 const checks: Record<Obligation, Check> = { config: NO_CHECK, drawing: NO_CHECK, labels: NO_CHECK, menus: NO_CHECK };
 
@@ -177,7 +173,6 @@ function follow(state: State, latest: number, line: number | null): { did: strin
   if (clickLabel(action) === 'Compile') {
     const dropped = watch.status === 'listed' && (!areTypesDefault(watch) || Object.keys(watch.stack).length > 0);
     watch = transition(watch, { type: 'compiled' });
-    sessions += 1;
     session = sessionTransition(session, { type: 'compiled' });
     did.push('compiled', ...(dropped ? ['recompileDropped'] : []));
   }
@@ -270,7 +265,6 @@ function nextModel(state: State): Model {
     labels,
     menus: { afterChoice: chose, closed, select: shownMenus.select },
     work: workOf(session),
-    sessions,
     labelOff: isLabelOff(watch),
     waitFor: open ?? null,
     did,

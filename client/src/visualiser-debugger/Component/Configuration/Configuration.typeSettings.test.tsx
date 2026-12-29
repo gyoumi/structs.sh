@@ -98,14 +98,33 @@ const stepAt = (lineNumber: number, variables: ProgramState['variables'], heap: 
     heap,
   }) satisfies ProgramState;
 
+const SOLO_LATER_HEAP: Heap = {
+  '0x200': {
+    addr: '0x200',
+    typeName: 'struct node',
+    value: {
+      value: { typeName: 'int', value: 9 },
+      next: { typeName: 'struct node *', value: '0x0' },
+    },
+  },
+};
+const LATER_HEAP: Heap = {
+  '0x102d0': item('0x102d0', 10, '0x102b0', '0x0'),
+  '0x102b0': item('0x102b0', 20, '0x10290', '0x102d0'),
+  '0x10290': item('0x10290', 30, '0x0', '0x102b0'),
+  ...SOLO_LATER_HEAP,
+};
 const STEP_EARLY = stepAt(35, { solo: SETTLED_VARS.solo }, SOLO_HEAP);
 const STEP_SETTLED = stepAt(37, SETTLED_VARS, SETTLED_HEAP);
-const STEP_LATER = stepAt(39, SETTLED_VARS, SETTLED_HEAP);
+const STEP_LATER = stepAt(39, SETTLED_VARS, LATER_HEAP);
 const NEXT_EDGES = ['0x102b0->0x10290', '0x102d0->0x102b0'];
 const PREV_EDGES = ['0x10290->0x102b0', '0x102b0->0x102d0'];
 const DEFAULT_DRAWING = { nodes: ['10', '20', '30', '4'], edges: NEXT_EDGES };
+const DEFAULT_LATER_DRAWING = { nodes: ['10', '20', '30', '9'], edges: NEXT_EDGES };
 const WEIGHT_PREV_DRAWING = { nodes: ['10.5', '20.5', '30.5', '4'], edges: PREV_EDGES };
+const WEIGHT_PREV_LATER_DRAWING = { nodes: ['10.5', '20.5', '30.5', '9'], edges: PREV_EDGES };
 const ONLY_NODE_DRAWING = { nodes: ['4'], edges: [] };
+const ONLY_NODE_LATER_DRAWING = { nodes: ['9'], edges: [] };
 const EMPTY_DRAWING = { nodes: [], edges: [] };
 
 const renderDebugger = () => {
@@ -339,13 +358,15 @@ describe('B32: changing a setting redraws any displayed step, not only the lates
     const user = renderDebugger();
     emitProgram([STEP_EARLY, STEP_SETTLED, STEP_LATER]);
     showStep(2);
-    await waitFor(() => expect(drawing(), 'at latest step 2 initially').toEqual(DEFAULT_DRAWING));
+    await waitFor(() =>
+      expect(drawing(), 'at latest step 2 initially').toEqual(DEFAULT_LATER_DRAWING)
+    );
 
     await chooseField(user, 'struct item', 'Node Data', 'double weight');
     await chooseField(user, 'struct item', 'Next Node', 'struct item * prev');
     await chooseRole(user, 'struct item * list', 'Not Visualized');
     await waitFor(() => {
-      expect(drawing(), 'at step 2 after edits').toEqual(WEIGHT_PREV_DRAWING);
+      expect(drawing(), 'at step 2 after edits').toEqual(WEIGHT_PREV_LATER_DRAWING);
       expect(drawnPointers(), 'at step 2 after hiding list').toEqual(['last', 'solo']);
     });
 
@@ -368,11 +389,12 @@ describe('B32: changing a setting redraws any displayed step, not only the lates
     );
 
     const weightNext = { nodes: ['10.5', '20.5', '30.5', '4'], edges: NEXT_EDGES };
+    const weightNextLater = { nodes: ['10.5', '20.5', '30.5', '9'], edges: NEXT_EDGES };
     await chooseField(user, 'struct item', 'Node Data', 'double weight');
     await waitFor(() => expect(drawing(), 'Node Data changed on step 1').toEqual(weightNext));
     showStep(2);
     await waitFor(() =>
-      expect(drawing(), 'stepped forward to step 2 after Node Data edit').toEqual(weightNext)
+      expect(drawing(), 'stepped forward to step 2 after Node Data edit').toEqual(weightNextLater)
     );
 
     showStep(1);
@@ -383,7 +405,7 @@ describe('B32: changing a setting redraws any displayed step, not only the lates
     showStep(2);
     await waitFor(() =>
       expect(drawing(), 'stepped forward to step 2 after hiding struct item').toEqual(
-        ONLY_NODE_DRAWING
+        ONLY_NODE_LATER_DRAWING
       )
     );
   });

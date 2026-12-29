@@ -48,8 +48,8 @@ export const settingsWith = (changes) => ({ ...DEFAULTS, ...changes });
 
 export const view = ({ tab = 'configure', typesOpen = true, stackOpen = true } = {}) => ({ tab, typesOpen, stackOpen });
 export const empty = (shownView = view()) => ({ status: 'empty', view: shownView });
-export const listed = ({ shownView = view(), types = ANNOTATE_TYPES, settings = DEFAULTS, stack = {}, latest = 0, changedAt = 0 } = {}) =>
-  ({ status: 'listed', view: shownView, types, settings, stack, latest, changedAt });
+export const listed = ({ shownView = view(), types = ANNOTATE_TYPES, settings = DEFAULTS, stack = {}, latest = 0 } = {}) =>
+  ({ status: 'listed', view: shownView, types, settings, stack, latest });
 
 // Stack rows of annotate.c from line 37 on, in the order shown ------------------
 export const ANNOTATE_ROWS = ['int count', 'struct pair p', 'struct item * list', 'struct item * last', 'struct node * solo', 'int * num'];

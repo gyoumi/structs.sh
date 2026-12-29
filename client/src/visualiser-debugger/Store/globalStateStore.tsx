@@ -14,7 +14,12 @@ import {
 } from '../Types/annotationType';
 import { Name, ProgramState, INITIAL_PROGRAM_STATE } from '../Types/programState';
 import { VisualizerType } from '../Types/visualizerType';
-import { TypeSetting, syncTypeAnnotation, transitionTypeSetting } from './typeSettings';
+import {
+  TypeSetting,
+  TypeSettingEvent,
+  syncTypeAnnotation,
+  transitionTypeSetting,
+} from './typeSettings';
 
 export type UiState = {
   visualizerDimension: {
@@ -75,12 +80,39 @@ type GlobalStoreActions = {
   updateStackAnnotation: (annotation: StackAnnotation) => void;
   updateTypeAnnotation: (annotation: DataStructureAnnotation) => void;
   setTypeRole: (declaration: TypeDeclaration, role: StructRole) => void;
+  setTypeNodeData: (declaration: TypeDeclaration, name: Name, typeName: string) => void;
+  setTypeNodeNext: (declaration: TypeDeclaration, name: Name, typeName: string) => void;
   addTypeDeclaration: (type: TypeDeclaration) => void;
   setLatestProgramState: (programState: ProgramState) => void;
   clearTypeDeclarations: () => void;
   clearUserAnnotation: () => void;
   appendConsoleChunks: (chunk: string | string[]) => void;
   resetConsoleChunks: () => void;
+};
+
+const applyTypeSettingEvent = (
+  state: GlobalStateStore,
+  event: TypeSettingEvent
+): { visualizer: VisualizerConfig } => {
+  const { typeSettings, userAnnotation } = state.visualizer;
+  const { typeName } = event.declaration;
+  const current = Object.prototype.hasOwnProperty.call(typeSettings, typeName)
+    ? typeSettings[typeName]
+    : undefined;
+  const nextSetting = transitionTypeSetting(current, event);
+  return {
+    visualizer: {
+      ...state.visualizer,
+      typeSettings: {
+        ...typeSettings,
+        [typeName]: nextSetting,
+      },
+      userAnnotation: {
+        ...userAnnotation,
+        typeAnnotation: syncTypeAnnotation(userAnnotation.typeAnnotation, typeName, nextSetting),
+      },
+    },
+  };
 };
 
 export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalStoreActions>> =
@@ -179,65 +211,35 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
       },
       setTypeRole: (declaration: TypeDeclaration, role: StructRole) => {
         set(
-          (state) => {
-            const { typeSettings, userAnnotation } = state.visualizer;
-            const current = Object.prototype.hasOwnProperty.call(typeSettings, declaration.typeName)
-              ? typeSettings[declaration.typeName]
-              : undefined;
-            const nextSetting = transitionTypeSetting(current, {
-              type: 'setRole',
-              declaration,
-              role,
-            });
-            return {
-              visualizer: {
-                ...state.visualizer,
-                typeSettings: {
-                  ...typeSettings,
-                  [declaration.typeName]: nextSetting,
-                },
-                userAnnotation: {
-                  ...userAnnotation,
-                  typeAnnotation: syncTypeAnnotation(
-                    userAnnotation.typeAnnotation,
-                    declaration.typeName,
-                    nextSetting
-                  ),
-                },
-              },
-            };
-          },
+          (state) => applyTypeSettingEvent(state, { type: 'setRole', declaration, role }),
           false,
           'setTypeRole'
+        );
+      },
+      setTypeNodeData: (declaration: TypeDeclaration, name: Name, typeName: string) => {
+        set(
+          (state) =>
+            applyTypeSettingEvent(state, { type: 'setNodeData', declaration, name, typeName }),
+          false,
+          'setTypeNodeData'
+        );
+      },
+      setTypeNodeNext: (declaration: TypeDeclaration, name: Name, typeName: string) => {
+        set(
+          (state) =>
+            applyTypeSettingEvent(state, { type: 'setNodeNext', declaration, name, typeName }),
+          false,
+          'setTypeNodeNext'
         );
       },
       addTypeDeclaration: (type: TypeDeclaration) => {
         set(
           (state) => {
-            const { typeSettings, userAnnotation } = state.visualizer;
-            const current = Object.prototype.hasOwnProperty.call(typeSettings, type.typeName)
-              ? typeSettings[type.typeName]
-              : undefined;
-            const nextSetting = transitionTypeSetting(current, {
-              type: 'declare',
-              declaration: type,
-            });
+            const next = applyTypeSettingEvent(state, { type: 'declare', declaration: type });
             return {
               visualizer: {
-                ...state.visualizer,
+                ...next.visualizer,
                 typeDeclarations: [...state.visualizer.typeDeclarations, type],
-                typeSettings: {
-                  ...typeSettings,
-                  [type.typeName]: nextSetting,
-                },
-                userAnnotation: {
-                  ...userAnnotation,
-                  typeAnnotation: syncTypeAnnotation(
-                    userAnnotation.typeAnnotation,
-                    type.typeName,
-                    nextSetting
-                  ),
-                },
               },
             };
           },
