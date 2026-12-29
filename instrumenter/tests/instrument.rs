@@ -1,6 +1,6 @@
-//! The instrumenter adds calls to `structs.line`, `structs.enter` and
-//! `structs.exit` to the program's functions, and describes their statements,
-//! variables and types in a `structs.debug` section. Whether the calls happen
+//! The instrumenter adds calls to `structs.line`, `structs.local`,
+//! `structs.enter` and `structs.exit` to the program's functions, and describes
+//! their statements, variables and types in a `structs.debug` section. Whether the calls happen
 //! in the right places, and the variables read right, is tested by running
 //! programs: see client/src/Services/debugger/wasm/recording.*.test.ts.
 
