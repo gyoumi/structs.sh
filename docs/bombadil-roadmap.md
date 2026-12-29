@@ -1044,7 +1044,8 @@ cookies and `Server-Timing` included.
       same, and the step and the counts but Margin never go down as the slider
       goes up (`samePlaceSameView`). One rate per unit of speed fits every
       stretch of a run and what was passed across the actions that only play
-      (`playTrail.ts`), give or take 0.1 of the slider and 100ms
+      (`playTrail.ts`), give or take 0.1 of the slider (0.15 from a shown 0.1
+      or to a shown 99.9, as only the very ends show 0 and 100) and 100ms
       (`speedIsReal`; a speed that plays as the next one in the list may slip
       through). The try ends once, however playback reached the end. The shared
       defaults apply, `noConsoleErrors` included.
