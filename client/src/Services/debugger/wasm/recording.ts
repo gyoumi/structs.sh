@@ -155,10 +155,10 @@ export const recordRun = async (
         {
           roots: remembered.roots(),
           onRemembered: remembered.remember,
-          onOverlapped: (address, type) => {
-            remembered.forget(address, type);
+          onOverlapped: (struct) => {
+            remembered.forget(struct);
             // Each struct is walked once a step, so a later stage won't do this.
-            rememberedFromStatics.forget(address, type);
+            rememberedFromStatics.forget(struct);
           },
         },
         {
