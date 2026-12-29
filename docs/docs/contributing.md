@@ -61,6 +61,18 @@ PR that edits them is judged by the rules it started from:
 
 The PR title must be a [Conventional Commit](https://www.conventionalcommits.org/), because squash merges use it as the commit message.
 
+## Find the current work
+
+- `pnpm roadmap:next` prints the work list. Add a plan name to read its status,
+  for example `pnpm roadmap:next structs-compiler origin/structs-compiler`.
+  For plans without a status section it lists the headings and line numbers.
+- `pnpm findings:open` lists unresolved Bombadil findings. Add an ID such as
+  `B35` to see its reproduction steps, including for a resolved finding.
+- Download the `vitest-results` artifacts from comparable PR runs, then run
+  `pnpm test:audit path/to/first/vitest.json path/to/second/vitest.json`.
+  It lists the top 20 tests by sole failures, failures and total time.
+  Reproduce a defect against the old code before dropping overlapping tests.
+
 ## Contribution models
 
 There are two ways to contribute to Structs.sh:

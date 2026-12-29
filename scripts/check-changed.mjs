@@ -68,7 +68,7 @@ if (workflows.length) {
 }
 if (scripts.length) {
   const tests = readdirSync(join(root, 'scripts')).filter((f) => f.endsWith('.test.mjs'));
-  add('script tests', process.execPath, ['--test', ...tests.map((f) => join(root, 'scripts', f))]);
+  add('script tests', process.execPath, ['--test', '--test-reporter=dot', ...tests.map((f) => join(root, 'scripts', f))]);
 }
 
 if (checkClient) {
@@ -142,7 +142,7 @@ if (args.explain) {
     if (files.length) console.log(`${area}: ${files.slice(0, 3).join(', ')}${files.length > 3 ? ' and ' + (files.length - 3) + ' more' : ''}`);
   }
   for (const { name, cmd, args } of checks) {
-    const command = [cmd, ...args].map((arg) => arg.replace(root, '').replace(/^.*node_modules\/.bin\//, ''));
+    const command = [cmd, ...args].map((arg) => arg.replace(root, '').replace(/^.*node_modules\/\.bin\//, ''));
     console.log(`${name}: ${command.slice(0, 5).join(' ')}${command.length > 5 ? ' …' : ''}`);
   }
   for (const reason of skipped) console.log(`Would skip: ${reason}`);

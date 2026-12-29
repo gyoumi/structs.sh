@@ -65,6 +65,8 @@ it('explains affected tests without running checks and uses the full suite on de
   git('add', '.');
   git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', '-c', 'commit.gpgSign=false', 'commit', '-qm', 'source');
   writeFileSync(file, 'export const thing = 2;');
+  writeFileSync(join(cwd, 'scripts/example.test.mjs'), '');
+  assert.match(explain(), /--test --test-reporter=dot/);
   assert.match(explain('--fast'), /vitest related --run src\/thing.ts/);
   assert.match(explain(), /vitest run/);
   rmSync(file);
