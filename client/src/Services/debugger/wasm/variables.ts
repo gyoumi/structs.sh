@@ -17,7 +17,8 @@ export type LocatedVariable = {
   name: string;
   type: number;
   address: number;
-  isStatic: boolean;
+  /** How readHeap takes it. One that holds no pointer can't lead to the heap. */
+  heapWalk: 'ordinary' | 'static' | 'skip';
 };
 
 /** null if the address is in a wasm local that wasn't reported. */
@@ -30,7 +31,7 @@ const variableAddress = (variable: DebugVariable, frame: CallFrame): number | nu
 /** The variables in scope at the statement a call is at, in the debug section's order. */
 export const locateVariables = (
   debug: DebugSection,
-  { sizedType }: TypeTable,
+  { sizedType, holdsPointer }: TypeTable,
   frame: CallFrame,
   memory: DataView
 ): LocatedVariable[] => {
@@ -45,7 +46,8 @@ export const locateVariables = (
     const address = variableAddress(variable, frame);
     if (address === null) return [];
     const type = sizedType(variable.type, readLength);
-    return [{ name: variable.name, type, address, isStatic: 'address' in variable }];
+    const kind = 'address' in variable ? 'static' : 'ordinary';
+    return [{ name: variable.name, type, address, heapWalk: holdsPointer(type) ? kind : 'skip' }];
   });
 };
 

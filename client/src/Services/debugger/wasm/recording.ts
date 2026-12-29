@@ -145,13 +145,27 @@ export const recordRun = async (
     const variables = readVariables(types, call.at.variables(), view);
     const frames = calls.map(({ at }) => at?.variables() ?? []);
     const { heap, size: heapSize } = shareUnchanged(
-      readHeap(types, frames, view, allocationOf, checkTime, {
-        roots: remembered.roots(),
-        onRemembered: remembered.remember,
-        onOverlapped: remembered.forget,
-        staticRoots: rememberedFromStatics.roots(),
-        onStaticRemembered: rememberedFromStatics.remember,
-      })
+      readHeap(
+        types,
+        frames,
+        view,
+        allocationOf,
+        checkTime,
+        {
+          roots: remembered.roots(),
+          onRemembered: remembered.remember,
+          onOverlapped: (address, type) => {
+            remembered.forget(address, type);
+            // Each struct is walked once a step, so a later stage won't do this.
+            rememberedFromStatics.forget(address, type);
+          },
+        },
+        {
+          roots: rememberedFromStatics.roots(),
+          onRemembered: rememberedFromStatics.remember,
+          onOverlapped: rememberedFromStatics.forget,
+        }
+      )
     );
     const size = JSON.stringify(variables).length + heapSize;
     if (recordedSize + size > sizeLimit) throw new LimitReached({ sizeLimit });
