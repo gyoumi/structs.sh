@@ -7,9 +7,9 @@
 use structs_instrumenter::instrument;
 use wasmparser::{Parser, Payload, Validator};
 
-/// Programs from e2e/programs, and fixtures/unused_function.c, compiled as
-/// the browser compiles them (see fixtures/README.md).
-const FIXTURES: [(&str, &[u8]); 4] = [
+/// Programs from e2e/programs, and the C files in fixtures/, compiled as the
+/// browser compiles them (see fixtures/README.md).
+const FIXTURES: [(&str, &[u8]); 5] = [
     ("hello", include_bytes!("fixtures/hello.wasm")),
     ("functions", include_bytes!("fixtures/functions.wasm")),
     ("linked_list", include_bytes!("fixtures/linked_list.wasm")),
@@ -17,11 +17,13 @@ const FIXTURES: [(&str, &[u8]); 4] = [
         "unused_function",
         include_bytes!("fixtures/unused_function.wasm"),
     ),
+    ("by_value", include_bytes!("fixtures/by_value.wasm")),
 ];
 
 /// Calls the instrumenter adds, which every instrumented program imports.
-const TRACE_IMPORTS: [&str; 7] = [
+const TRACE_IMPORTS: [&str; 8] = [
     "structs.allocated",
+    "structs.argument",
     "structs.enter",
     "structs.exit",
     "structs.freed",
@@ -172,6 +174,27 @@ fn code_that_runs_is_not_given_the_name_or_variables_of_a_function_nothing_calls
         assert!(
             statement.is_some_and(|statement| names.iter().all(|name| statement.contains(name))),
             "unused_function.wasm structs.debug: the statement on line {line} should list the variables {names:?}; got {statement:?} in {debug}"
+        );
+    }
+}
+
+#[test]
+fn a_struct_passed_or_returned_by_value_lives_where_an_argument_points() {
+    // fixtures/by_value.c. In wasm, value_of(int extra, struct node n) takes
+    // extra and n's address, and make(int value) takes the address to build
+    // its result at, then value.
+    let debug = debug_section(FIXTURES[4].1);
+
+    for (line, function, variable) in [
+        (7, "value_of", r#""argument":1}"#),
+        (12, "make", r#""argument":0}"#),
+    ] {
+        let statement = statement_on_line(&debug, line);
+        assert!(
+            statement.is_some_and(|statement| statement.contains(variable)
+                && statement.matches(r#""name":"#).count() == 2
+                && statement.matches(r#""offset":"#).count() == 1),
+            "by_value.wasm structs.debug: the statement on line {line}, in {function}, should list two variables, its int at an offset from the frame and its struct node with {variable:?}; got {statement:?} in {debug}"
         );
     }
 }
