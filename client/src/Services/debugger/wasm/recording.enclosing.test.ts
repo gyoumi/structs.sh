@@ -232,7 +232,12 @@ describe('recordRun: a heap struct whose first field is a struct', () => {
       ).toEqual({
         field: 'row',
         typeName: 'struct row',
-        startsWith: { field: 'pairs', typeName: 'struct pair' },
+        fieldTypes: { pairs: 'struct pair [2]' },
+        startsWith: {
+          field: 'pairs',
+          typeName: 'struct pair',
+          fieldTypes: { first: 'int', second: 'int' },
+        },
       });
       expect(
         'startsWith' in entryOf('tail'),

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { toProgramState } from '@/Services/debugger/formatRecording';
 import { CLANG_TIMEOUT, record } from '@/Services/debugger/wasm/__tests__/recordingTestKit';
 import { DataStructureType, UserAnnotation } from '../../../Types/annotationType';
+import { HeapValue, INITIAL_PROGRAM_STATE } from '../../../Types/programState';
 import { LinkedListParser } from './linkedListParser';
 
 /** Draws lists of `typeName`, which has an int called `value` and a pointer `next`. */
@@ -230,6 +231,165 @@ describe('LinkedListParser: a struct at the start of another', () => {
         await labelsAt('result.c', source, 10, drawing('struct node')),
         'result.c line 10: only first’s node, as the result holds an error and not a queue'
       ).toEqual(['42']);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'skips a struct with the same name as the nodes, if its next points to something else',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct node { int value; struct node *next; };', // 2
+        'int main(void) {', // 3
+        '    struct node *node = calloc(1, sizeof(struct node));', // 4
+        '    node->value = 12;', // 5
+        '    {', // 6
+        '        struct node { int value; struct box *next; };', // 7
+        '        struct box { struct node node; int count; };', // 8
+        '        struct box *box = calloc(1, sizeof(struct box));', // 9
+        '        return box->count;', // 10
+        '    }', // 11
+        '}', // 12
+      ];
+
+      expect(
+        await labelsAt('elsewhere.c', source, 10, drawing('struct node')),
+        'elsewhere.c line 10: only the node, not the one in the box, whose next points to a box'
+      ).toEqual(['12']);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'skips a struct with the same name as the nodes, if its value has another type',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct node { int value; struct node *next; };', // 2
+        'int main(void) {', // 3
+        '    struct node *node = calloc(1, sizeof(struct node));', // 4
+        '    node->value = 12;', // 5
+        '    {', // 6
+        '        struct node { struct { int toString; } value; struct node *next; };', // 7
+        '        struct box { struct node node; int count; };', // 8
+        '        struct box *box = calloc(1, sizeof(struct box));', // 9
+        '        return box->count;', // 10
+        '    }', // 11
+        '}', // 12
+      ];
+
+      expect(
+        await labelsAt('text.c', source, 10, drawing('struct node')),
+        'text.c line 10: only the node, not the one in the box, whose value is a struct'
+      ).toEqual(['12']);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it('looks inside only the heap entries that could be nodes', () => {
+    let read = 0;
+    const point = {
+      addr: '0x2000',
+      typeName: 'struct point',
+      get value() {
+        read += 1;
+        return { x: { typeName: 'int', value: 1 }, y: { typeName: 'int', value: 2 } };
+      },
+    };
+    const node = {
+      addr: '0x1000',
+      typeName: 'struct node',
+      value: {
+        value: { typeName: 'int', value: 12 },
+        next: { typeName: 'struct node *', value: '0x0' },
+      },
+    } as unknown as HeapValue;
+
+    const drawn = new LinkedListParser().parseState(
+      { ...INITIAL_PROGRAM_STATE, heap: { '0x1000': node, '0x2000': point as HeapValue } },
+      drawing('struct node')
+    );
+
+    expect(
+      drawn?.nodes.map(({ label }) => label),
+      'a node and a point on the heap: only the node is drawn'
+    ).toEqual(['12']);
+    expect(read, 'times the fields of the point were read, which is slow for a large array').toBe(
+      0
+    );
+  });
+
+  it(
+    'skips a struct with the same fields as the nodes, but another name',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct node { int value; struct node *next; };', // 2
+        'struct ends { int value; struct node *next; };', // 3
+        'struct box { struct ends ends; int count; };', // 4
+        'int main(void) {', // 5
+        '    struct node *node = calloc(1, sizeof(struct node));', // 6
+        '    node->value = 12;', // 7
+        '    struct box *box = calloc(1, sizeof(struct box));', // 8
+        '    return box->count;', // 9
+        '}', // 10
+      ];
+
+      expect(
+        await labelsAt('ends.c', source, 9, drawing('struct node')),
+        'ends.c line 9: only the node, not the ends of the box, though they have a value and a next'
+      ).toEqual(['12']);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'skips a whole heap entry with the same name as the nodes, but no value',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct node { int value; struct node *next; };', // 2
+        'int main(void) {', // 3
+        '    struct node *node = calloc(1, sizeof(struct node));', // 4
+        '    node->value = 12;', // 5
+        '    {', // 6
+        '        struct node { struct node *next; };', // 7
+        '        struct node *other = calloc(1, sizeof(struct node));', // 8
+        '        return other == NULL;', // 9
+        '    }', // 10
+        '}', // 11
+      ];
+
+      expect(
+        await labelsAt('alone.c', source, 9, drawing('struct node')),
+        'alone.c line 9: only the node that has a value'
+      ).toEqual(['12']);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'skips a whole heap entry with the same name as the nodes, if its next isn’t a pointer',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct node { int value; struct node *next; };', // 2
+        'int main(void) {', // 3
+        '    struct node *node = calloc(1, sizeof(struct node));', // 4
+        '    node->value = 12;', // 5
+        '    {', // 6
+        '        struct node { int value, next; };', // 7
+        '        struct node *other = calloc(1, sizeof(struct node));', // 8
+        '        return other == NULL;', // 9
+        '    }', // 10
+        '}', // 11
+      ];
+
+      expect(
+        await labelsAt('count.c', source, 9, drawing('struct node')),
+        'count.c line 9: only the node whose next is a pointer'
+      ).toEqual(['12']);
     },
     CLANG_TIMEOUT
   );

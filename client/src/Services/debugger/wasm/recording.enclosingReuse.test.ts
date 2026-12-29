@@ -225,4 +225,74 @@ describe('recordRun: whether a heap entry is a struct or the one it starts with'
     },
     CLANG_TIMEOUT
   );
+
+  it(
+    'doesn’t keep the start of what an out-of-date static pointer found once its block shrinks',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct pair { int first, second; };', // 2
+        'struct box { struct pair pair; int count; };', // 3
+        'int main(void) {', // 4
+        '    static struct box *stale;', // 5
+        '    stale = calloc(1, sizeof(struct box));', // 6
+        '    void *old = stale;', // 7
+        '    free(stale);', // 8
+        '    int *numbers = calloc(3, sizeof(int));', // 9
+        '    int same = old == (void *)numbers;', // 10
+        '    stale = NULL;', // 11
+        '    numbers[0] = 42;', // 12
+        '    numbers = realloc(numbers, 2 * sizeof(int));', // 13
+        '    same += old == (void *)numbers;', // 14
+        '    return same;', // 15
+        '}', // 16
+      ].join('\n');
+
+      const recording = await record('numbers.c', source);
+
+      expect(recording.end, 'numbers.c: calloc and realloc both use the freed memory').toEqual({
+        exitCode: 2,
+      });
+      expect(
+        heapAt(recording, 15),
+        'numbers.c line 15: no structs, as the box was freed and the block holds numbers'
+      ).toEqual([]);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'doesn’t keep the start of what an out-of-date static pointer found once the rest is reused',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct pair { int first, second; };', // 2
+        'struct box { struct pair pair; int count; };', // 3
+        'struct other { int number; };', // 4
+        'int main(void) {', // 5
+        '    static struct box *stale;', // 6
+        '    stale = calloc(1, sizeof(struct box));', // 7
+        '    void *old = stale;', // 8
+        '    free(stale);', // 9
+        '    char *pool = calloc(1, sizeof(struct box));', // 10
+        '    int same = old == (void *)pool;', // 11
+        '    stale = NULL;', // 12
+        '    struct other *other = (struct other *)(pool + sizeof(struct pair));', // 13
+        '    other->number = 4;', // 14
+        '    return same;', // 15
+        '}', // 16
+      ].join('\n');
+
+      const recording = await record('pool.c', source);
+
+      expect(recording.end, 'pool.c: calloc gives the freed memory out again').toEqual({
+        exitCode: 1,
+      });
+      expect(
+        heapAt(recording, 15),
+        'pool.c line 15: only the other, not the pair of the box that was freed'
+      ).toEqual(['struct other {"number":4}']);
+    },
+    CLANG_TIMEOUT
+  );
 });

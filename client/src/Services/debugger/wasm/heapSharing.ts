@@ -13,6 +13,7 @@ const keepSpecialNumbers = (_key: string, value: unknown) => {
  * Returns a function that takes each step's heap in turn and gives it back
  * with every entry that didn't change since the step before replaced by that
  * step's entry, along with roughly how many bytes it adds to the recording.
+ * `startsWith` adds none, as every entry of a type shares one.
  */
 export const createHeapSharing = () => {
   let previousHeap = new Map<string, { entry: HeapEntry; json: string }>();
@@ -22,10 +23,11 @@ export const createHeapSharing = () => {
     const heap: Record<string, HeapEntry> = Object.create(null);
     const seen = new Map<string, { entry: HeapEntry; json: string }>();
     Object.entries(read).forEach(([address, entry]) => {
-      const json = JSON.stringify(entry, keepSpecialNumbers);
+      const { startsWith, ...own } = entry;
+      const json = JSON.stringify(own, keepSpecialNumbers);
       size += address.length + ESTIMATED_ENTRY_OVERHEAD_BYTES;
       const before = previousHeap.get(address);
-      if (before?.json === json) {
+      if (before?.json === json && before.entry.startsWith === startsWith) {
         heap[address] = before.entry;
         seen.set(address, before);
       } else {

@@ -135,8 +135,8 @@ export const recordRun = async (
   const { allocationOf, ...allocations } = createAllocations();
   const typeTable = createTypeTable(debug.types);
   const { types } = typeTable;
-  const remembered = createRememberedStructs(types, allocationOf);
-  const rememberedFromStatics = createRememberedStructs(types, allocationOf);
+  const remembered = createRememberedStructs(types, allocationOf, 'keep start');
+  const rememberedFromStatics = createRememberedStructs(types, allocationOf, 'forget');
   const shareUnchanged = createHeapSharing();
   let recordedSize = 0;
 

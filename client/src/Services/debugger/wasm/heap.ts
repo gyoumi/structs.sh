@@ -151,9 +151,9 @@ export const readHeap = (
         case 'rememberedFromStatics':
           if (clashesWithReached(types, earlierByStart(stage), ...reached)) {
             stageRemembers().onOverlapped?.(found);
-            // What it starts with may still be there. A static variable's own
-            // pointer may be out of date, so that says nothing.
-            const start = stage.from === 'statics' ? null : startOf(types, found);
+            // What it starts with may still be there. What only static variables
+            // have reached may never have been, as they can be out of date.
+            const start = stage.from === 'remembered' ? startOf(types, found) : null;
             if (start) visit({ ...found, type: start.type });
             return;
           }

@@ -4,8 +4,16 @@ import { formatAddress, readValue, Value } from './values';
 
 export type HeapField = { typeName: string; value: Value };
 
-/** A struct that another starts with: its `field`, or that array's first element. */
-export type StructStart = { field: string; typeName: string; startsWith?: StructStart };
+/**
+ * A struct that another starts with: its `field`, or that array's first element.
+ * `fieldTypes` has the type name of each of the starting struct's own fields.
+ */
+export type StructStart = {
+  field: string;
+  typeName: string;
+  fieldTypes: Record<string, string>;
+  startsWith?: StructStart;
+};
 
 export type HeapEntry = {
   addr: string;
@@ -46,7 +54,10 @@ const startOfType = (types: DebugType[], index: number): Start | null => {
   const type = field && firstStruct(types, field.type);
   let start: Start | null = null;
   if (field && type !== null) {
-    start = { type, description: { field: field.name, typeName: structName(types, type) } };
+    const { fields } = types[resolveTypeIndex(types, type)] as StructType;
+    const fieldTypes = Object.fromEntries(fields.map((f) => [f.name, types[f.type].name]));
+    const typeName = structName(types, type);
+    start = { type, description: { field: field.name, typeName, fieldTypes } };
     const next = startOfType(types, type);
     if (next) start.description.startsWith = next.description;
   }

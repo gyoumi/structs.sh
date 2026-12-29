@@ -1,5 +1,16 @@
-import { UserAnnotation, DataStructureType } from '../../../Types/annotationType';
-import { Addr, HeapValue, Name, ProgramState, RecordedValue } from '../../../Types/programState';
+import {
+  DataStructureType,
+  LinkedListAnnotation,
+  UserAnnotation,
+} from '../../../Types/annotationType';
+import {
+  Addr,
+  HeapValue,
+  Name,
+  ProgramState,
+  RecordedValue,
+  StructStart,
+} from '../../../Types/programState';
 import { assertUnreachable } from '../Util/util';
 
 export type LinkedListNode = {
@@ -9,30 +20,62 @@ export type LinkedListNode = {
 };
 
 type Fields = Record<Name, RecordedValue>;
-
-const isFields = (value: RecordedValue): value is Fields =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+/** An entry's own fields each have a type name too. Those further in are just values. */
+type EntryFields = Record<Name, { value: RecordedValue }>;
 
 /** Whether a value is a pointer. A number is never text that starts with `0x`. */
 const isAddr = (value: RecordedValue): value is Addr =>
   typeof value === 'string' && value.startsWith('0x');
 
-/** The structs at a heap entry's address: its own, and those that it starts with. */
-function structsAt(entry: HeapValue): { typeName: string; fields: Fields }[] {
-  // An entry's own fields each have a type name too. Those further in are just values.
-  const own = Object.entries(entry.value as Record<Name, { value: RecordedValue }>);
-  let fields: Fields = Object.fromEntries(own.map(([name, { value }]) => [name, value]));
-  const structs = [{ typeName: entry.typeName, fields }];
+const firstElement = (value: RecordedValue): RecordedValue =>
+  Array.isArray(value) ? firstElement(value[0]) : value;
 
+/** The values of `target`, one of the structs along an entry's `startsWith`. */
+const startFields = (entry: HeapValue, target: StructStart) => {
+  let value: RecordedValue = null;
   for (let start = entry.startsWith; start; start = start.startsWith) {
-    let value = fields[start.field];
-    while (Array.isArray(value)) [value] = value;
-    if (!isFields(value)) break;
-    fields = value;
-    structs.push({ typeName: start.typeName, fields });
+    value = firstElement(
+      start === entry.startsWith
+        ? (entry.value as EntryFields)[start.field].value
+        : (value as Fields)[start.field]
+    );
+    if (start === target) break;
   }
-  return structs;
-}
+  return value as Fields;
+};
+
+/**
+ * Adds the list nodes at a heap entry's address: its own struct, and those that
+ * it starts with. Most entries hold none, so its values are only read for one.
+ * Another struct can have a node's name, such as one declared in a block.
+ */
+const addNodes = (
+  nodes: LinkedListNode[],
+  uid: Addr,
+  entry: HeapValue,
+  { typeName, value, next }: LinkedListAnnotation
+) => {
+  if (entry.typeName === typeName) {
+    const fields = entry.value as EntryFields;
+    const to = Object.hasOwn(fields, next.name) ? fields[next.name].value : null;
+    if (Object.hasOwn(fields, value.name) && isAddr(to)) {
+      nodes.push({ uid, data: fields[value.name].value, next: to });
+    }
+  }
+  for (let start = entry.startsWith; start; start = start.startsWith) {
+    const { fieldTypes } = start;
+    if (
+      start.typeName === typeName &&
+      Object.hasOwn(fieldTypes, value.name) &&
+      fieldTypes[value.name] === value.typeName &&
+      Object.hasOwn(fieldTypes, next.name) &&
+      fieldTypes[next.name] === next.typeName
+    ) {
+      const fields = startFields(entry, start);
+      nodes.push({ uid, data: fields[value.name], next: fields[next.name] as Addr });
+    }
+  }
+};
 
 /** The list nodes on the heap, in heap order, for each linked list annotation. */
 export function readLinkedListNodes(
@@ -47,16 +90,9 @@ export function readLinkedListNodes(
         break;
       }
       case DataStructureType.LinkedList: {
-        Object.entries(programState.heap).forEach(([uid, heapValue]) => {
-          structsAt(heapValue).forEach(({ typeName, fields }) => {
-            if (typeName !== linkedListAnnotation.typeName) return;
-            const { name } = linkedListAnnotation.value;
-            const next = fields[linkedListAnnotation.next.name];
-            // Another struct can have the same name, such as one declared in a block.
-            if (!Object.hasOwn(fields, name) || !isAddr(next)) return;
-            linkedList.push({ uid: uid as Addr, data: fields[name], next });
-          });
-        });
+        (Object.keys(programState.heap) as Addr[]).forEach((uid) =>
+          addNodes(linkedList, uid, programState.heap[uid], linkedListAnnotation)
+        );
         break;
       }
       default: {
