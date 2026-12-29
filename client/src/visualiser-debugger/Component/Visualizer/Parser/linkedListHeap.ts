@@ -20,26 +20,30 @@ const firstElement = (value: RecordedValue): RecordedValue =>
   Array.isArray(value) ? firstElement(value[0]) : value;
 
 /**
- * Adds the list nodes at a heap entry's address: its own struct, and those that
- * it starts with. Another struct can have a node's name, such as one declared
- * in a block, so it's only one if it has a node's fields too.
+ * Adds the list node at a heap entry's address: its own struct, or else the
+ * first that it starts with whose type is one of `listTypes`. Another struct
+ * can have a node's name, such as one declared in a block, so it's only one if
+ * it has a node's fields too.
  */
-const addNodes = (
+const addNode = (
   nodes: LinkedListNode[],
   uid: Addr,
   entry: HeapValue,
-  { typeName, value, next }: LinkedListAnnotation
+  { typeName, value, next }: LinkedListAnnotation,
+  listTypes: Set<string>
 ) => {
-  const addNode = (data?: RecordedValue, to?: RecordedValue) => {
+  const add = (data?: RecordedValue, to?: RecordedValue) => {
     if (data !== undefined && to !== undefined) nodes.push({ uid, data, next: to as Addr });
   };
   const ownField = (name: Name) => (entry.value as EntryFields)[name]?.value;
 
-  if (entry.typeName === typeName) addNode(ownField(value.name), ownField(next.name));
+  if (entry.typeName === typeName) add(ownField(value.name), ownField(next.name));
+  if (listTypes.has(entry.typeName)) return;
   let inner: Fields | null = null;
   for (let start = entry.startsWith; start; start = start.startsWith) {
     inner = firstElement(inner ? inner[start.field] : ownField(start.field)) as Fields;
-    if (start.typeName === typeName) addNode(inner[value.name], inner[next.name]);
+    if (start.typeName === typeName) add(inner[value.name], inner[next.name]);
+    if (listTypes.has(start.typeName)) return;
   }
 };
 
@@ -49,6 +53,11 @@ export function readLinkedListNodes(
   annotation: UserAnnotation
 ): LinkedListNode[] {
   const linkedList: LinkedListNode[] = [];
+  const listTypes = new Set(
+    Object.values(annotation.typeAnnotation)
+      .filter(({ type }) => type === DataStructureType.LinkedList)
+      .map(({ typeName }) => typeName)
+  );
 
   Object.entries(annotation.typeAnnotation).forEach(([_, linkedListAnnotation]) => {
     switch (linkedListAnnotation.type) {
@@ -57,7 +66,7 @@ export function readLinkedListNodes(
       }
       case DataStructureType.LinkedList: {
         (Object.keys(programState.heap) as Addr[]).forEach((uid) =>
-          addNodes(linkedList, uid, programState.heap[uid], linkedListAnnotation)
+          addNode(linkedList, uid, programState.heap[uid], linkedListAnnotation, listTypes)
         );
         break;
       }

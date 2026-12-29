@@ -137,7 +137,7 @@ describe('LinkedListParser: a struct at the start of another', () => {
     CLANG_TIMEOUT
   );
 
-  it('looks inside only the heap entries that could be nodes', () => {
+  it('reads nothing from a heap entry that isn’t a node and starts with no other struct', () => {
     let read = 0;
     const point = {
       addr: '0x2000',
@@ -215,6 +215,42 @@ describe('LinkedListParser: a struct at the start of another', () => {
         await labelsAt('ends.c', source, 9, drawing('struct node')),
         'ends.c line 9: only the node, not the ends of the box, though they have a value and a next'
       ).toEqual(['12']);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'draws the outer list when its nodes start with a node of another list',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct cell { int value; struct cell *next; };', // 2
+        'struct row { struct cell first; int id; struct row *next; };', // 3
+        'int main(void) {', // 4
+        '    struct row *top = calloc(1, sizeof(struct row));', // 5
+        '    top->first.value = 10;', // 6
+        '    top->next = calloc(1, sizeof(struct row));', // 7
+        '    top->next->id = 1;', // 8
+        '    top->next->first.value = 20;', // 9
+        '    return 0;', // 10
+        '}', // 11
+      ];
+      const both = {
+        typeAnnotation: {
+          ...drawing('struct row', 'id').typeAnnotation,
+          ...drawing('struct cell').typeAnnotation,
+        },
+        stackAnnotation: {},
+      };
+
+      expect(
+        await labelsAt('rows.c', source, 10, both),
+        'rows.c line 10, with both drawn as lists: each row’s id, not its first cell’s value'
+      ).toEqual(['0', '1']);
+      expect(
+        await labelsAt('rows.c', source, 10, drawing('struct cell')),
+        'rows.c line 10, with only the cells drawn as a list: each row’s first cell'
+      ).toEqual(['10', '20']);
     },
     CLANG_TIMEOUT
   );
