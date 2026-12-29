@@ -135,6 +135,7 @@ export const recordRun = async (
   const typeTable = createTypeTable(debug.types);
   const { types } = typeTable;
   const remembered = createRememberedStructs(types, allocationOf);
+  const rememberedFromStatics = createRememberedStructs(types, allocationOf);
   const shareUnchanged = createHeapSharing();
   let recordedSize = 0;
 
@@ -148,6 +149,8 @@ export const recordRun = async (
         roots: remembered.roots(),
         onRemembered: remembered.remember,
         onOverlapped: remembered.forget,
+        staticRoots: rememberedFromStatics.roots(),
+        onStaticRemembered: rememberedFromStatics.remember,
       })
     );
     const size = JSON.stringify(variables).length + heapSize;
@@ -227,12 +230,14 @@ export const recordRun = async (
         } else if (event.type === 'freed') {
           allocations.remove(unsigned(event.pointer));
           remembered.freed(unsigned(event.pointer));
+          rememberedFromStatics.freed(unsigned(event.pointer));
         } else if (event.pointer !== 0) {
           const old = unsigned(event.old);
           const start = unsigned(event.pointer);
           const size = unsigned(event.size);
           allocations.remove(old);
           remembered.reallocated(old, start, size);
+          rememberedFromStatics.reallocated(old, start, size);
           allocations.add(start, size);
         }
       },

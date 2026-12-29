@@ -26,6 +26,12 @@ export type RememberedStructsOptions = {
    * left out and can be forgotten.
    */
   onOverlapped?: (address: number, type: number) => void;
+  /**
+   * The same for the structs that only static variables have reached. They're
+   * kept apart so that they never hide what's found without static variables.
+   */
+  staticRoots?: Iterable<[number, number]>;
+  onStaticRemembered?: (address: number, type: number) => void;
 };
 
 /** `found` is what the stage found on the heap, and `earlier` what those before it did. */
@@ -52,9 +58,10 @@ type ArrayType = Extract<DebugType, { kind: 'array' }>;
  * pointers through struct fields, arrays and tables of pointers. A pointer is
  * only followed into memory `allocationOf` says is live. The ordinary variables
  * are walked first, then the remembered `roots`, then the static variables,
- * which can outlive what they point to. What's found first wins: a struct that
- * overlaps one found in an earlier stage isn't recorded or followed, unless
- * it's that struct, or one is a field inside the other.
+ * which can outlive what they point to, and the `staticRoots`. What's found
+ * first wins: a struct that overlaps one found in an earlier stage isn't
+ * recorded or followed, unless it's that struct, or one is a field inside the
+ * other.
  */
 export const readHeap = (
   types: DebugType[],
@@ -64,7 +71,13 @@ export const readHeap = (
   allocationOf: (address: number) => Allocation | null,
   /** Called now and then during a long walk; it may throw to stop it. */
   checkTime: () => void = () => {},
-  { roots = [], onRemembered, onOverlapped }: RememberedStructsOptions = {}
+  {
+    roots = [],
+    onRemembered,
+    onOverlapped,
+    staticRoots = [],
+    onStaticRemembered,
+  }: RememberedStructsOptions = {}
 ): Record<string, HeapEntry> => {
   const heap: Record<string, HeapEntry> = Object.create(null);
   const inAllocation = (address: number, size: number) => {
@@ -160,7 +173,8 @@ export const readHeap = (
           ])
         ),
       };
-      onRemembered?.(address, index);
+      if (stage.from === 'statics') onStaticRemembered?.(address, index);
+      else onRemembered?.(address, index);
     }
     type.fields
       .filter((field) => field.bitSize === undefined && mayContainPointers(field.type))
@@ -203,13 +217,11 @@ export const readHeap = (
 
   const statics: LocatedVariable[] = [];
   frames.forEach((variables) =>
-    variables
-      .filter((variable) => mayContainPointers(variable.type))
-      .filter((variable) => fitsInMemory(types, variable, memory))
-      .forEach((variable) => {
-        if (variable.isStatic) statics.push(variable);
-        else visit(variable.type, variable.address);
-      })
+    variables.forEach((variable) => {
+      if (!mayContainPointers(variable.type) || !fitsInMemory(types, variable, memory)) return;
+      if (variable.isStatic) statics.push(variable);
+      else visit(variable.type, variable.address);
+    })
   );
   walk();
   stage = { from: 'remembered', found: [], earlier: [stage.found], byStart: null };
@@ -217,6 +229,8 @@ export const readHeap = (
   walk();
   stage = { from: 'statics', earlier: [...stage.earlier, stage.found], byStart: null };
   statics.forEach(({ type, address }) => visit(type, address));
+  walk();
+  visitInGivenOrder(staticRoots);
   walk();
   return heap;
 };
