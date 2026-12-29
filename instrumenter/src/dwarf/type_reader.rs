@@ -168,13 +168,15 @@ impl UnitReader<'_, '_> {
         Ok(bound.map_or(Count::Unknown, |bound| Count::Fixed(bound + 1)))
     }
 
-    fn length(&self, variable: UnitOffset) -> gimli::Result<Option<Length>> {
-        let entry = self.unit.entry(variable)?;
+    fn length(&self, declaration: UnitOffset) -> gimli::Result<Option<Length>> {
+        let entry = self.unit.entry(declaration)?;
         let name = self.string(&entry, gimli::DW_AT_name)?;
         Ok(match (name, self.locations(&entry)?.as_slice()) {
-            (Some(variable), &[(None, Location::Frame(offset))]) => {
-                Some(Length { variable, offset })
-            }
+            (Some(variable), &[(None, Location::Frame(offset))]) => Some(Length {
+                variable,
+                declaration,
+                offset,
+            }),
             _ => None,
         })
     }

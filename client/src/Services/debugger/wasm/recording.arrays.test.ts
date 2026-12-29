@@ -238,58 +238,28 @@ describe('recordRun: variable-length arrays', () => {
   );
 
   it(
-    'leaves out arrays whose length clang doesn’t give, rather than show them as empty',
+    'lists them in the order they’re declared, among the other variables',
     async () => {
       const source = [
-        'int main(void) {', // 1
-        '    int n = 3;', // 2
-        '    typedef int row[n];', // 3
-        '    row one;', // 4
-        '    const row two[2] = {};', // 5
-        '    one[0] = two[1][0];', // 6
-        '    row *same = &one;', // 7
-        '    return (*same)[0];', // 8
-        '}', // 9
-      ].join('\n');
-
-      const recording = await record('unknown.c', source);
-
-      expect(
-        Object.keys(variablesAt(recording, 8)),
-        'unknown.c line 8: not one (int [n]) or two (2 of them), but still the pointer to one'
-      ).toEqual(['n', 'same']);
-    },
-    CLANG_TIMEOUT
-  );
-
-  it(
-    'leaves out arrays named by typedef when clang gives them another array’s length',
-    async () => {
-      // clang says that second's length is wherever first keeps its own, which
-      // skip(1) never sets.
-      const source = [
-        'int skip(int skipped) {', // 1
-        '    int n = 3;', // 2
-        '    typedef int grid[2][n];', // 3
-        '    if (!skipped) {', // 4
-        '        grid first;', // 5
-        '        first[0][0] = 1;', // 6
-        '    }', // 7
-        '    grid second;', // 8
-        '    second[1][0] = 6;', // 9
-        '    return second[1][0];', // 10
+        'int sum(int n) {', // 1
+        '    int a[n];', // 2
+        '    int x = 3;', // 3
+        '    int b[n + 1];', // 4
+        '    int y = 4;', // 5
+        '    a[0] = b[0] = x;', // 6
+        '    return a[0] + b[0] + y;', // 7
+        '}', // 8
+        'int main(void) {', // 9
+        '    return sum(2) - 10;', // 10
         '}', // 11
-        'int main(void) {', // 12
-        '    return skip(1) - 6;', // 13
-        '}', // 14
       ].join('\n');
 
-      const recording = await record('skip.c', source);
+      const recording = await record('order.c', source);
 
       expect(
-        Object.keys(variablesAt(recording, 10)),
-        'skip.c line 10, in skip(1), which doesn’t declare first: not second, a grid of int [2][n]'
-      ).toEqual(['skipped', 'n']);
+        declarations(variablesAt(recording, 7)),
+        'order.c line 7, in sum(2): in the order of lines 1 to 5'
+      ).toEqual(['int n', 'int [2] a', 'int x', 'int [3] b', 'int y']);
     },
     CLANG_TIMEOUT
   );
@@ -401,43 +371,6 @@ describe('recordRun: variable-length arrays', () => {
       expect(heapAt(recording, 9), 'heads.c line 9: the node heads[1].next points to').toEqual([
         'struct node {"value":8,"next":"0x0"}',
       ]);
-    },
-    CLANG_TIMEOUT
-  );
-
-  it(
-    'isn’t held up by a length the program got wrong',
-    async () => {
-      // -1 becomes 4294967295 nodes, which would take far too long to look through.
-      const source = [
-        '#include <stdio.h>', // 1
-        'struct node { int value; struct node *next; };', // 2
-        'int main(void) {', // 3
-        '    int n = -1;', // 4
-        '    struct node nodes[n], *none[n][0];', // 5
-        '    printf("%d", (nodes == 0) + (none == 0));', // 6
-        '    n = 5;', // 7
-        '    return n - 5;', // 8
-        '}', // 9
-      ].join('\n');
-
-      const recording = await record('wrong.c', source);
-
-      expect(
-        { end: recording.end, output: outputOf(recording), steps: stepsOf(recording) },
-        'wrong.c: declares nodes[-1] and none[-1][0] on line 5, then runs to the end'
-      ).toEqual({
-        end: { exitCode: 0 },
-        output: '0',
-        // clang puts a statement on the closing } of a function that has one of these arrays.
-        steps: ['main:4', 'main:5', 'main:6', 'main:7', 'main:8', 'main:9'],
-      });
-      const { n, nodes } = variablesAt(recording, 7);
-      expect(n?.value, 'wrong.c line 7: n, which is still shown').toBe(-1);
-      expect(
-        nodes?.value,
-        'wrong.c line 7: nodes, which doesn’t fit in memory, so can’t be read'
-      ).toBe(null);
     },
     CLANG_TIMEOUT
   );

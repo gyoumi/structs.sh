@@ -1,15 +1,23 @@
 use std::ops::Range;
 
-use gimli::{AttributeValue, EndianSlice, Expression, LittleEndian};
+use gimli::{AttributeValue, EndianSlice, Expression, LittleEndian, UnitOffset};
 
-use super::types::has_unreliable_length;
+use super::types::{Type, has_unusable_length};
 use super::{Entry, FrameBase, Function, Location, UnitReader, Variable};
 
 pub(super) struct Scope {
     ranges: Vec<Range<u64>>,
     depth: usize,
-    /// Each with the addresses it's listed at, or None for the whole scope.
-    variables: Vec<(Option<Range<u64>>, Variable)>,
+    variables: Vec<Declared>,
+    /// Those clang adds, which hold variable-length arrays' lengths.
+    lengths: Vec<UnitOffset>,
+}
+
+struct Declared {
+    line: u64,
+    /// The addresses it's listed at, or None for the whole scope.
+    range: Option<Range<u64>>,
+    variable: Variable,
 }
 
 /// The variables in scope at `address`: innermost scope first, and in the
@@ -18,17 +26,32 @@ pub(super) struct Scope {
 /// variable list in this order, the order recorded in
 /// `client/src/Services/debugger/wasm/fixtures/gdb-variables.json`
 /// (`i,xs,n,total` inside `sum`'s loop).
-pub(super) fn visible(scopes: &[Scope], address: u64) -> Vec<Variable> {
+pub(super) fn visible(types: &[Type], scopes: &[Scope], address: u64) -> Vec<Variable> {
     let mut open: Vec<&Scope> = scopes
         .iter()
         .filter(|scope| scope.ranges.iter().any(|r| r.contains(&address)))
         .collect();
     open.sort_by_key(|scope| std::cmp::Reverse(scope.depth));
-    open.into_iter()
-        .flat_map(|scope| &scope.variables)
-        .filter(|(range, _)| range.as_ref().is_none_or(|r| r.contains(&address)))
-        .map(|(_, variable)| variable.clone())
-        .collect()
+
+    let mut listed: Vec<Variable> = Vec::new();
+    // Left out for their lengths, but still hiding outer variables.
+    let mut left_out: Vec<&str> = Vec::new();
+    for (index, scope) in open.iter().enumerate() {
+        let lengths: Vec<UnitOffset> = open[index..]
+            .iter()
+            .flat_map(|scope| scope.lengths.iter().copied())
+            .collect();
+        let (unusable, usable): (Vec<&Variable>, Vec<&Variable>) = scope
+            .variables
+            .iter()
+            .filter(|declared| declared.range.as_ref().is_none_or(|r| r.contains(&address)))
+            .map(|declared| &declared.variable)
+            .filter(|variable| !left_out.contains(&variable.name.as_str()))
+            .partition(|variable| has_unusable_length(types, variable.ty, &lengths));
+        listed.extend(usable.into_iter().cloned());
+        left_out.extend(unusable.iter().map(|variable| variable.name.as_str()));
+    }
+    listed
 }
 
 impl<'a> UnitReader<'a, '_> {
@@ -59,6 +82,7 @@ impl<'a> UnitReader<'a, '_> {
             ranges,
             depth: 0,
             variables: Vec::new(),
+            lengths: Vec::new(),
         }];
         self.scope(node, 0, &mut scopes)?;
         Ok(Some((function, scopes)))
@@ -84,6 +108,7 @@ impl<'a> UnitReader<'a, '_> {
         scopes: &mut Vec<Scope>,
     ) -> gimli::Result<()> {
         let depth = scopes[index].depth;
+        let mut line = 0;
         let mut children = node.children();
         while let Some(child) = children.next()? {
             let entry = child.entry();
@@ -91,9 +116,16 @@ impl<'a> UnitReader<'a, '_> {
                 gimli::DW_TAG_formal_parameter | gimli::DW_TAG_variable => {
                     // clang's own, such as `__vla_expr0`, a variable-length array's length.
                     let artificial = entry.attr_value(gimli::DW_AT_artificial)?;
-                    if !matches!(artificial, Some(AttributeValue::Flag(true))) {
-                        scopes[index].variables.extend(self.variable(entry)?);
+                    if matches!(artificial, Some(AttributeValue::Flag(true))) {
+                        scopes[index].lengths.push(entry.offset());
+                        continue;
                     }
+                    // Parameters stay first, in order: old-style C can declare
+                    // them in another.
+                    if entry.tag() == gimli::DW_TAG_variable {
+                        line = Self::number(entry, gimli::DW_AT_decl_line)?.unwrap_or(line);
+                    }
+                    scopes[index].variables.extend(self.variable(entry, line)?);
                 }
                 gimli::DW_TAG_lexical_block => {
                     let ranges = self.ranges(entry)?;
@@ -101,6 +133,7 @@ impl<'a> UnitReader<'a, '_> {
                         ranges,
                         depth: depth + 1,
                         variables: Vec::new(),
+                        lengths: Vec::new(),
                     });
                     let nested = scopes.len() - 1;
                     self.scope(child, nested, scopes)?;
@@ -108,10 +141,14 @@ impl<'a> UnitReader<'a, '_> {
                 _ => {}
             }
         }
+        // clang puts variable-length arrays after a scope's other variables.
+        scopes[index]
+            .variables
+            .sort_by_key(|declared| declared.line);
         Ok(())
     }
 
-    fn variable(&mut self, entry: &Entry) -> gimli::Result<Vec<(Option<Range<u64>>, Variable)>> {
+    fn variable(&mut self, entry: &Entry, line: u64) -> gimli::Result<Vec<Declared>> {
         let Some(name) = self.string(entry, gimli::DW_AT_name)? else {
             return Ok(Vec::new());
         };
@@ -122,14 +159,16 @@ impl<'a> UnitReader<'a, '_> {
         let Some(ty) = self.type_attribute(entry)? else {
             return Ok(Vec::new());
         };
-        if has_unreliable_length(self.types, ty, false) {
-            return Ok(Vec::new());
-        }
         Ok(locations
             .into_iter()
-            .map(|(range, location)| {
-                let name = name.clone();
-                (range, Variable { name, ty, location })
+            .map(|(range, location)| Declared {
+                line,
+                range,
+                variable: Variable {
+                    name: name.clone(),
+                    ty,
+                    location,
+                },
             })
             .collect())
     }

@@ -109,7 +109,7 @@ fn read(dwarf: &Dwarf, code_start: u32) -> gimli::Result<DebugInfo> {
             let variables = functions
                 .iter()
                 .find(|(function, _)| function.ranges.iter().any(|r| r.contains(&offset)))
-                .map(|(_, scopes)| scopes::visible(scopes, address))
+                .map(|(_, scopes)| scopes::visible(reader.types, scopes, address))
                 .unwrap_or_default();
             info.statement_at_offset
                 .insert(offset, info.statements.len());

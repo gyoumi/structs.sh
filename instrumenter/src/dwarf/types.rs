@@ -1,3 +1,5 @@
+use gimli::UnitOffset;
+
 pub(crate) enum Type {
     Int {
         name: String,
@@ -52,6 +54,7 @@ pub(crate) enum Type {
 /// `offset` from the frame base.
 pub(crate) struct Length {
     pub variable: String,
+    pub declaration: UnitOffset,
     pub offset: i64,
 }
 
@@ -101,18 +104,19 @@ pub(super) fn size_of(types: &[Type], index: usize) -> u64 {
 }
 
 /// Whether a variable of this type has an array in it whose length the debug
-/// info doesn't give, or gives through a typedef. clang describes a typedef
-/// once, so its length may be that of another variable of the same typedef.
-pub(super) fn has_unreliable_length(types: &[Type], index: usize, in_typedef: bool) -> bool {
+/// info doesn't give, or that isn't held by one of `lengths`, those declared in
+/// the variable's scope and the ones around it. Variables that share a type
+/// through a typedef or `__typeof__` share the first one's length, which may be
+/// in a block that never ran.
+pub(super) fn has_unusable_length(types: &[Type], index: usize, lengths: &[UnitOffset]) -> bool {
     match &types[index] {
         Type::Array { count: None, .. } => true,
-        Type::VariableLengthArray { .. } if in_typedef => true,
+        Type::VariableLengthArray { length, .. } if !lengths.contains(&length.declaration) => true,
         Type::Array { of, .. } | Type::VariableLengthArray { of, .. } => {
-            has_unreliable_length(types, *of, in_typedef)
+            has_unusable_length(types, *of, lengths)
         }
-        Type::Typedef { to, .. } => to.is_some_and(|to| has_unreliable_length(types, to, true)),
-        Type::Qualified { to, .. } => {
-            to.is_some_and(|to| has_unreliable_length(types, to, in_typedef))
+        Type::Typedef { to, .. } | Type::Qualified { to, .. } => {
+            to.is_some_and(|to| has_unusable_length(types, to, lengths))
         }
         _ => false,
     }
