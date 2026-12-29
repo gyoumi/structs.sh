@@ -71,13 +71,8 @@ fn type_json(types: &[Type], index: usize) -> String {
                     let bits = field.bits.map_or_else(String::new, |(first, width)| {
                         format!(",\"bitOffset\":{first},\"bitSize\":{width}")
                     });
-                    let in_union = if field.in_union {
-                        ",\"inUnion\":true"
-                    } else {
-                        ""
-                    };
                     format!(
-                        "{{\"name\":{},\"type\":{},\"offset\":{}{bits}{in_union}}}",
+                        "{{\"name\":{},\"type\":{},\"offset\":{}{bits}}}",
                         json_string(&field.name),
                         field.ty,
                         field.offset

@@ -1,41 +1,42 @@
 import type { DebugType } from './debugSection';
-import type { Allocation, Visit } from './heap';
-import { findInStarts } from './heapEntry';
+import type { Allocation } from './heap';
 
 /**
- * The structs remembered so far, by the start of the live allocation they're in
- * and then by address. Each stays in every step's heap until it's freed, even
- * when no variable reaches it any more. If its block shrinks so it no longer
- * fits, the largest struct it starts with that does is kept.
+ * The structs remembered so far, as their address and type, by the start of
+ * the live allocation they're in. Each stays in every step's heap until it's
+ * freed, even when no variable reaches it any more.
  */
 export const createRememberedStructs = (
   types: DebugType[],
   allocationOf: (address: number) => Allocation | null
 ) => {
-  const remembered = new Map<number, Map<number, Visit>>();
+  const remembered = new Map<number, Map<number, number>>();
 
   return {
-    remember(struct: Visit) {
-      const allocation = allocationOf(struct.address);
+    remember(address: number, type: number) {
+      const allocation = allocationOf(address);
       if (allocation === null) return;
       let structs = remembered.get(allocation.start);
       if (!structs) {
         structs = new Map();
         remembered.set(allocation.start, structs);
       }
-      structs.set(struct.address, struct);
+      structs.set(address, type);
     },
     /**
      * Forgets a struct whose memory now holds a different one, but not another
      * struct remembered at the same address since, such as the one there now.
      */
-    forget({ address, type }: Visit) {
+    forget(address: number, type: number) {
       const allocation = allocationOf(address);
       const structs = allocation && remembered.get(allocation.start);
-      if (structs?.get(address)?.type === type) structs.delete(address);
+      if (structs?.get(address) === type) structs.delete(address);
     },
-    /** Each struct remembered. */
-    roots: () => [...remembered.values()].flatMap((structs) => [...structs.values()]),
+    /** Each struct remembered, as [type, address]. */
+    roots: () =>
+      [...remembered.values()].flatMap((structs) =>
+        [...structs].map(([address, type]): [number, number] => [type, address])
+      ),
     freed(start: number) {
       remembered.delete(start);
     },
@@ -43,11 +44,8 @@ export const createRememberedStructs = (
       const structs = remembered.get(old);
       const resizedInPlace = start === old;
       if (structs && resizedInPlace) {
-        structs.forEach((struct, address) => {
-          const fits = (index: number) => address + types[index].size <= start + size;
-          const largest = findInStarts(types, struct, fits);
-          if (largest === null) structs.delete(address);
-          else structs.set(address, { ...struct, type: largest });
+        structs.forEach((type, address) => {
+          if (address + types[type].size > start + size) structs.delete(address);
         });
       } else {
         remembered.delete(old);

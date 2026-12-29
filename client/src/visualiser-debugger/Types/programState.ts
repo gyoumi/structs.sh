@@ -53,14 +53,10 @@ export type MemoryValue = { addr: string; typeName: string; value: RecordedValue
 export type NativeTypeName = NativeType['typeName'];
 
 export type Stack = Record<Name, MemoryValue>;
-/**
- * A struct that another starts with: its `field`, or that array's first element.
- * `fieldTypes` has the type name of each of the starting struct's own fields.
- */
+/** A struct that another starts with: its `field`, or that array's first element. */
 export type StructStart = {
   field: Name;
   typeName: string;
-  fieldTypes: Record<Name, string>;
   startsWith?: StructStart;
 };
 export type HeapValue = MemoryValue & { startsWith?: StructStart };

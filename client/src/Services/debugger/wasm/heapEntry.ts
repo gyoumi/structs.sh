@@ -1,17 +1,12 @@
 import { DebugType, isAnonymousStruct, resolveTypeIndex, unqualifiedType } from './debugSection';
-import type { Visit } from './heap';
 import { formatAddress, readValue, Value } from './values';
 
 export type HeapField = { typeName: string; value: Value };
 
-/**
- * A struct that another starts with: its `field`, or that array's first element.
- * `fieldTypes` has the type name of each of the starting struct's own fields.
- */
+/** A struct that another starts with: its `field`, or that array's first element. */
 export type StructStart = {
   field: string;
   typeName: string;
-  fieldTypes: Record<string, string>;
   startsWith?: StructStart;
 };
 
@@ -37,15 +32,15 @@ const firstStruct = (types: DebugType[], index: number): number | null => {
 
 /** The field a struct starts with. In a union, nothing says which field is in use. */
 const firstField = (types: DebugType[], { fields }: StructType) => {
-  const first = fields.find(({ offset, type }) => offset === 0 && types[type].size > 0);
-  return first && !first.inUnion && first.bitSize === undefined ? first : null;
+  const first = fields.filter(({ offset, type }) => offset === 0 && types[type].size > 0);
+  return first.length === 1 && first[0].bitSize === undefined ? first[0] : null;
 };
 
 type Start = { type: number; description: StructStart };
 const starts = new WeakMap<StructType, Start | null>();
 
 /** What the struct of type `index` starts with, worked out once for each struct. */
-const startOfType = (types: DebugType[], index: number): Start | null => {
+const startOf = (types: DebugType[], index: number): Start | null => {
   const struct = types[resolveTypeIndex(types, index)] as StructType;
   const known = starts.get(struct);
   if (known !== undefined) return known;
@@ -54,41 +49,28 @@ const startOfType = (types: DebugType[], index: number): Start | null => {
   const type = field && firstStruct(types, field.type);
   let start: Start | null = null;
   if (field && type !== null) {
-    const { fields } = types[resolveTypeIndex(types, type)] as StructType;
-    const fieldTypes = Object.fromEntries(fields.map((f) => [f.name, types[f.type].name]));
-    const typeName = structName(types, type);
-    start = { type, description: { field: field.name, typeName, fieldTypes } };
-    const next = startOfType(types, type);
+    start = { type, description: { field: field.name, typeName: structName(types, type) } };
+    const next = startOf(types, type);
     if (next) start.description.startsWith = next.description;
   }
   starts.set(struct, start);
   return start;
 };
 
-/**
- * What a struct the walk found starts with. Nothing if it's uncertain, as then
- * neither may be there.
- */
-export const startOf = (types: DebugType[], { type, uncertain }: Visit): Start | null =>
-  uncertain ? null : startOfType(types, type);
-
-/**
- * The first type that passes `test`, of a struct the walk found, the one it
- * starts with, the one that starts with, and so on. null if none does.
- */
-export const findInStarts = (
-  types: DebugType[],
-  struct: Visit,
-  test: (type: number) => boolean
-): number | null => {
-  let { type }: { type: number | null } = struct;
-  while (type !== null && !test(type)) type = startOf(types, { ...struct, type })?.type ?? null;
-  return type;
+/** Whether a struct starts with an `inner` one, however many structs further in. */
+export const startsWithStruct = (types: DebugType[], outer: number, inner: number) => {
+  for (let start = startOf(types, outer); start; start = startOf(types, start.type)) {
+    if (resolveTypeIndex(types, start.type) === resolveTypeIndex(types, inner)) return true;
+  }
+  return false;
 };
 
-/** The entry of a struct the walk found. */
-export const readHeapEntry = (types: DebugType[], struct: Visit, memory: DataView): HeapEntry => {
-  const { type: index, address } = struct;
+export const readHeapEntry = (
+  types: DebugType[],
+  index: number,
+  memory: DataView,
+  address: number
+): HeapEntry => {
   const resolved = resolveTypeIndex(types, index);
   const { fields } = types[resolved] as StructType;
   const whole = readValue(types, resolved, memory, address) as Record<string, Value>;
@@ -99,7 +81,7 @@ export const readHeapEntry = (types: DebugType[], struct: Visit, memory: DataVie
       fields.map(({ name, type }) => [name, { typeName: types[type].name, value: whole[name] }])
     ),
   };
-  const start = startOf(types, struct);
+  const start = startOf(types, index);
   if (start) entry.startsWith = start.description;
   return entry;
 };

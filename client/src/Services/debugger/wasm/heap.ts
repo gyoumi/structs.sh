@@ -1,5 +1,5 @@
 import { DebugType, resolveTypeIndex } from './debugSection';
-import { findInStarts, HeapEntry, readHeapEntry, startOf, StructType } from './heapEntry';
+import { HeapEntry, readHeapEntry, startsWithStruct, StructType } from './heapEntry';
 import {
   clashesWithReached,
   ReachedByStart,
@@ -13,27 +13,15 @@ export type Allocation = { start: number; size: number };
 
 export const LOWEST_VALID_ADDRESS = 1024;
 
-/** A type the walk finds at an address. */
-export type Visit = {
-  type: number;
-  address: number;
-  /**
-   * Whether it may not be there: it's only known of through a union, which may
-   * hold something else, a static variable, which may be out of date, or a slot
-   * after the one a pointer points to, which may not be a pointer.
-   */
-  uncertain: boolean;
-};
-
 export type RememberedStructsOptions = {
-  /** Each struct remembered from earlier steps. */
-  roots?: Iterable<Visit>;
-  onRemembered?: (struct: Visit) => void;
+  /** Each struct remembered from earlier steps, as [type, address]. */
+  roots?: Iterable<[number, number]>;
+  onRemembered?: (address: number, type: number) => void;
   /**
-   * Called with a struct that overlaps a different one found in an earlier
-   * stage, so it's left out and can be forgotten.
+   * Called with a struct, as its address and type, that overlaps a different
+   * one found in an earlier stage, so it's left out and can be forgotten.
    */
-  onOverlapped?: (struct: Visit) => void;
+  onOverlapped?: (address: number, type: number) => void;
 };
 
 /** `found` is what the stage found on the heap, and `earlier` what those before it did. */
@@ -63,9 +51,8 @@ type ArrayType = Extract<DebugType, { kind: 'array' }>;
  * `rememberedFromStatics`, those only static variables have reached. What's
  * found first wins: a struct that overlaps one found in an earlier stage isn't
  * recorded or followed, unless it's that struct, or one is a field inside the
- * other. The first struct found at an address has its entry, until one is found
- * that starts with it. An `uncertain` struct may not be there, so it isn't said
- * to start with anything, and never replaces one.
+ * other. The first struct found at an address has its entry, until an ordinary
+ * variable, or what's remembered from one, finds one that starts with it.
  */
 export const readHeap = (
   types: DebugType[],
@@ -78,8 +65,8 @@ export const readHeap = (
   remembered: RememberedStructsOptions = {},
   rememberedFromStatics: RememberedStructsOptions = {}
 ): Record<string, HeapEntry> => {
-  /** The struct that has each heap entry, by address. */
-  const entries = new Map<number, Visit>();
+  /** The type of the struct that has each heap entry, by address. */
+  const entryTypes = new Map<number, number>();
   const inAllocation = (address: number, size: number) => {
     const allocation = allocationOf(address);
     return allocation !== null && address + size <= allocation.start + allocation.size;
@@ -97,15 +84,16 @@ export const readHeap = (
 
   // A list rather than recursion, so a long linked list can't overflow the
   // call stack.
-  const pendingStack: Visit[] = [];
+  const pendingStack: [number, number][] = [];
   const visited = new Set<string>();
-  const visit = (found: Visit) => {
-    const key = `${found.type}@${found.address}`;
+  const visit = (index: number, address: number) => {
+    const key = `${index}@${address}`;
     if (visited.has(key)) return;
     visited.add(key);
-    pendingStack.push(found);
+    pendingStack.push([index, address]);
   };
-  const visitInGivenOrder = (structs: Iterable<Visit>) => [...structs].reverse().forEach(visit);
+  const visitInGivenOrder = (structs: Iterable<[number, number]>) =>
+    [...structs].reverse().forEach(([type, address]) => visit(type, address));
 
   let stage: WalkStage = { from: 'variables', found: [] };
   const startStage = (from: LaterStage['from']) => {
@@ -116,107 +104,87 @@ export const readHeap = (
     stage.from === 'variables' || stage.from === 'remembered' ? remembered : rememberedFromStatics;
 
   const lowestSlotScanned = new Map<string, number>();
-  const scanPointerTable = (slotSize: number, { type, address: firstSlot, uncertain }: Visit) => {
+  const scanPointerTable = (slotType: number, slotSize: number, firstSlot: number) => {
     const allocation = allocationOf(firstSlot);
     if (allocation === null) return;
     const alignment = firstSlot % 4;
-    const table = `${type}@${allocation.start}@${alignment}`;
+    const table = `${slotType}@${allocation.start}@${alignment}`;
     const scannedFrom = lowestSlotScanned.get(table) ?? allocation.start + allocation.size;
     if (firstSlot >= scannedFrom) return;
     lowestSlotScanned.set(table, firstSlot);
     for (let slot = firstSlot; slot + slotSize <= scannedFrom; slot += 4) {
       tick();
-      if (memory.getUint32(slot, true) >= LOWEST_VALID_ADDRESS) {
-        visit({ type, address: slot, uncertain: uncertain || slot !== firstSlot });
-      }
+      if (memory.getUint32(slot, true) >= LOWEST_VALID_ADDRESS) visit(slotType, slot);
     }
   };
 
-  const followPointer = (to: number, { address, uncertain }: Visit) => {
-    const target = { type: to, address: memory.getUint32(address, true), uncertain };
+  const followPointer = (to: number, address: number) => {
+    const target = memory.getUint32(address, true);
     const pointee = types[resolveTypeIndex(types, to)];
     if (pointee.kind === 'struct' || pointee.kind === 'array') {
-      if (inAllocation(target.address, pointee.size)) visit(target);
+      if (inAllocation(target, pointee.size)) visit(to, target);
     } else if (pointee.kind === 'pointer') {
-      scanPointerTable(pointee.size, target);
+      scanPointerTable(to, pointee.size, target);
     }
   };
 
-  const recordHeapStruct = (found: Visit, resolved: number, struct: StructType) => {
-    const { address, uncertain } = found;
-    if (inAllocation(address, struct.size)) {
-      const reached: ReachedStruct = [address, address + struct.size, resolved];
+  const recordHeapStruct = (index: number, resolved: number, type: StructType, address: number) => {
+    if (inAllocation(address, type.size)) {
+      const struct: ReachedStruct = [address, address + type.size, resolved];
       switch (stage.from) {
         case 'variables':
           break;
         case 'remembered':
         case 'statics':
         case 'rememberedFromStatics':
-          if (clashesWithReached(types, earlierByStart(stage), ...reached)) {
-            stageRemembers().onOverlapped?.(found);
-            // What it starts with may still be there.
-            const start = startOf(types, found);
-            if (start) visit({ ...found, type: start.type });
+          if (clashesWithReached(types, earlierByStart(stage), ...struct)) {
+            stageRemembers().onOverlapped?.(address, index);
             return;
           }
           break;
         default:
           stage satisfies never;
       }
-      stage.found.push(reached);
+      stage.found.push(struct);
 
-      const entry = entries.get(address);
-      const entryStruct = entry ? resolveTypeIndex(types, entry.type) : null;
-      const isEntry = (start: number) => resolveTypeIndex(types, start) === entryStruct;
-      // Never true of an uncertain one, as it isn't said to start with anything.
-      const replaces =
-        entryStruct !== null &&
-        entryStruct !== resolved &&
-        findInStarts(types, found, isEntry) !== null;
-      if (entryStruct === null || replaces) {
-        entries.set(address, found);
-        stageRemembers().onRemembered?.(found);
+      const entryType = entryTypes.get(address);
+      const mayReplace = stage.from === 'variables' || stage.from === 'remembered';
+      if (entryType === undefined || (mayReplace && startsWithStruct(types, index, entryType))) {
+        entryTypes.set(address, index);
+        stageRemembers().onRemembered?.(address, index);
       }
     }
-    struct.fields
+    type.fields
       .filter((field) => field.bitSize === undefined && mayContainPointers(field.type))
-      .forEach((field) =>
-        visit({
-          type: field.type,
-          address: address + field.offset,
-          uncertain: uncertain || field.inUnion === true,
-        })
-      );
+      .forEach((field) => visit(field.type, address + field.offset));
   };
 
-  const followArray = ({ of, count }: ArrayType, { address, uncertain }: Visit) => {
-    const { size } = types[of];
+  const followArray = (type: ArrayType, address: number) => {
+    const { size } = types[type.of];
     // Such as `struct node *a[n][0]`, which fits in memory however wrong n is.
     if (size === 0) return;
-    const pointers = types[resolveTypeIndex(types, of)].kind === 'pointer';
-    for (let i = 0; i < count; i += 1) {
+    const pointers = types[resolveTypeIndex(types, type.of)].kind === 'pointer';
+    for (let i = 0; i < type.count; i += 1) {
       tick();
       const at = address + i * size;
-      if (!pointers || memory.getUint32(at, true) >= LOWEST_VALID_ADDRESS) {
-        visit({ type: of, address: at, uncertain });
-      }
+      if (!pointers || memory.getUint32(at, true) >= LOWEST_VALID_ADDRESS) visit(type.of, at);
     }
   };
 
-  const inspect = (found: Visit) => {
-    const resolved = resolveTypeIndex(types, found.type);
+  const inspect = (index: number, address: number) => {
+    const resolved = resolveTypeIndex(types, index);
     const type = types[resolved];
-    if (type.kind === 'pointer' && type.to !== null) followPointer(type.to, found);
-    else if (type.kind === 'struct') recordHeapStruct(found, resolved, type);
-    else if (type.kind === 'array' && mayContainPointers(type.of)) followArray(type, found);
+    if (type.kind === 'pointer' && type.to !== null) followPointer(type.to, address);
+    else if (type.kind === 'struct') recordHeapStruct(index, resolved, type, address);
+    else if (type.kind === 'array' && mayContainPointers(type.of)) followArray(type, address);
   };
 
   const walk = () => {
     while (pendingStack.length > 0) {
       tick();
-      const found = pendingStack.pop()!;
+      const [type, address] = pendingStack.pop()!;
       try {
-        inspect(found);
+        inspect(type, address);
       } catch (error) {
         // An address past the end of memory has nothing to follow. Anything
         // else, such as checkTime stopping the walk, goes on up.
@@ -230,7 +198,7 @@ export const readHeap = (
     variables.forEach((variable) => {
       if (variable.heapWalk === 'skip' || !fitsInMemory(types, variable, memory)) return;
       if (variable.heapWalk === 'static') statics.push(variable);
-      else visit({ type: variable.type, address: variable.address, uncertain: false });
+      else visit(variable.type, variable.address);
     })
   );
   walk();
@@ -238,7 +206,7 @@ export const readHeap = (
   visitInGivenOrder(remembered.roots ?? []);
   walk();
   startStage('statics');
-  statics.forEach(({ type, address }) => visit({ type, address, uncertain: true }));
+  statics.forEach(({ type, address }) => visit(type, address));
   walk();
   startStage('rememberedFromStatics');
   visitInGivenOrder(rememberedFromStatics.roots ?? []);
@@ -246,9 +214,9 @@ export const readHeap = (
 
   // Read only now, so that one replaced on the way isn't read for nothing.
   const heap: Record<string, HeapEntry> = Object.create(null);
-  entries.forEach((struct, address) => {
+  entryTypes.forEach((type, address) => {
     tick();
-    heap[formatAddress(address)] = readHeapEntry(types, struct, memory);
+    heap[formatAddress(address)] = readHeapEntry(types, type, memory, address);
   });
   return heap;
 };

@@ -64,8 +64,6 @@ pub(crate) struct Field {
     pub offset: u64,
     /// For a bit-field, its first bit from the struct's start, and its width.
     pub bits: Option<(u64, u64)>,
-    /// Whether it can share its memory with other fields.
-    pub in_union: bool,
 }
 
 /// wasm32 pointers.
