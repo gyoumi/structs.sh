@@ -21,10 +21,10 @@ export const drawingMatches = always(() => {
   return eventually(() => model().subject !== subject || model().difference === null).within(4, 'seconds');
 });
 
-/** Next Node is not shown, though a program of the spec's own has a step. Without it nothing could be compared. */
+/** struct node's role/field config is not shown, though a program of the spec's own has a step. */
 const fieldMissing = (): boolean => {
-  const { program, latest, field } = model();
-  return (program.kind === 'generated' || program.kind === 'known') && latest >= 0 && field === null;
+  const { program, latest, config } = model();
+  return (program.kind === 'generated' || program.kind === 'known') && latest >= 0 && config === null;
 };
 
 /** Once a program of the spec's own has a step, struct node's Next Node is shown within 4s. */

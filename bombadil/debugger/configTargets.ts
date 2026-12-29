@@ -4,7 +4,7 @@
 import { extract } from '@antithesishq/bombadil/browser';
 import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
 import { CONFIG_SEEDED_KEY } from './configCustom.ts';
-import { CONFIG_SELECTORS, focusedSection, isMenuOpen, openSelect, readOpenSelect, sectionHeader, sectionRows, type Field, type Section } from './configPage.ts';
+import { CONFIG_SELECTORS, fieldsForSelectCount, focusedSection, isMenuOpen, openSelect, readOpenSelect, sectionHeader, sectionRows, type Field, type Section } from './configPage.ts';
 import type { View } from './configWatch.ts';
 import { DEBUGGER_SELECTORS } from './debuggerExtractor.ts';
 
@@ -58,9 +58,11 @@ export const configTargets = extract((state): ConfigTargets => {
       if (menuOpen) menuOptions.push(...parts.menu.flatMap((button) => choice(button, button.textContent?.trim() === role)));
     }
   }
-  const selects = (sectionRows(doc, 'types') ?? []).flatMap((parts) =>
-    Array.from(parts.below?.querySelectorAll(CONFIG_SELECTORS.select) ?? [], (el, i) => ({ row: parts.text, field: i === 0 ? 'data' : 'next', target: target(el) }) as const),
-  );
+  const selects = (sectionRows(doc, 'types') ?? []).flatMap((parts) => {
+    const elements = Array.from(parts.below?.querySelectorAll(CONFIG_SELECTORS.select) ?? []);
+    const fields = fieldsForSelectCount(elements.length);
+    return elements.flatMap((el, i) => (i < fields.length ? [{ row: parts.text, field: fields[i], target: target(el) }] : []));
+  });
   return {
     seeded: win.localStorage.getItem(CONFIG_SEEDED_KEY) !== null,
     tabs,

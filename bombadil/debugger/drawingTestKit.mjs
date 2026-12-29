@@ -127,7 +127,7 @@ function stepWorld(world, op, fields) {
   };
   const fresh = () => {
     const leftovers = freed && op.alloc === 'malloc' ? ['value', ...fields] : [];
-    const node = { id: nextId, value: null, links: Object.fromEntries(fields.map((f) => [f, null])), set: [], leftovers };
+    const node = { id: nextId, value: op.alloc === 'calloc' ? 0 : null, links: Object.fromEntries(fields.map((f) => [f, null])), set: [], leftovers };
     nextId += 1;
     nodes.push(node);
     return node.id;

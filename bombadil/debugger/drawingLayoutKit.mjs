@@ -1,14 +1,19 @@
-// The other half of the drawing unit tests' helpers (2c.4): kitTrees writes a
-// heap as the contract's strings, independently of drawingGraph.ts; layOut
-// draws a heap as the page does (the measured facts: 200 to the right, stacked
-// left, labels 90 below, edges 64 and 80 from the nodes' centres).
-// Trees ------------------------------------------------------------------------
-/** A heap node: id, value (null when never set) and links. */
+// Helpers for the drawing unit tests (2c.4) on the new SVG.js canvas:
+// kitTrees writes a heap as canonical list strings (`??` for unset values),
+// kitBinaryGraph builds the binary tree graph, and layOutList / layOutTree
+// produce DrawnGraph fixtures with the exact SVG.js geometry (NODE_GAP 204,
+// NODE_RADIUS 52, ARROW_END_RADIUS 67, marker tip +54, list names +148/+40,
+// tree names -68/-40).
+
 export const hn = (id, value, links) => ({ id, value, links });
-/** A heap of `nodes` and `pointers` given as [name, id] pairs. */
 export const heapOf = (nodes, pointers = []) => ({ nodes, pointers: pointers.map(([name, at]) => ({ name, at })) });
 
-/** The circles of `heap` along `field`, each its ids in order from the first in heap order. */
+export const NODE_GAP = 204;
+export const NODE_RADIUS = 52;
+export const ARROW_END_RADIUS = 67;
+const DIAG_START = NODE_RADIUS * Math.SQRT1_2;
+const DIAG_END = ARROW_END_RADIUS * Math.SQRT1_2;
+
 export function circlesOf(heap, field) {
   const next = new Map(heap.nodes.map((n) => [n.id, n.links[field]]));
   const circles = [];
@@ -20,7 +25,8 @@ export function circlesOf(heap, field) {
   return circles;
 }
 
-/** The contract's strings of the trees and circles of `heap` along `field`, sorted. */
+const textOfValue = (value) => (value === null ? '??' : String(value));
+
 export function kitTrees(heap, field) {
   const live = new Set(heap.nodes.map((n) => n.id));
   const circles = circlesOf(heap, field);
@@ -28,7 +34,7 @@ export function kitTrees(heap, field) {
   const render = (node) => {
     const names = heap.pointers.filter((p) => p.at === node.id).map((p) => p.name).sort();
     const kids = heap.nodes.filter((n) => n.links[field] === node.id && !round.has(n.id)).map(render).sort();
-    const text = String(node.value ?? 0);
+    const text = textOfValue(node.value);
     return `${text}${names.length > 0 ? `<-${names.join(',')}` : ''}${kids.length > 0 ? `(${kids.join(' ')})` : ''}`;
   };
   const ends = heap.nodes.filter((n) => !live.has(n.links[field])).map(render);
@@ -39,65 +45,103 @@ export function kitTrees(heap, field) {
   return [...ends, ...rounds].sort();
 }
 
-// Drawn graphs -----------------------------------------------------------------
-/** A made-up but fixed address per heap id, as the page's edge ids show them. */
-export const addressOf = (id) => `0x${(0x10000 + 0x20 * id).toString(16)}`;
-/** Measured at full size: `999` is 79 wide and `1000` is 102. */
 export const widthOf = (text) => 23 * text.length + 10;
-/** A drawn node. */
 export const dn = (text, x, y) => ({ text, x, y, textWidth: widthOf(text) });
-/** A drawn label of `names` under a node at `at`. */
-export const labelUnder = (names, at) => ({ names, x: at.x, y: at.y + 90 });
+export const emptyDrawnGraph = () => ({
+  list: { nodes: [], arrows: [], markers: [], names: [] },
+  tree: { nodes: [], lines: [], names: [] },
+  faded: [],
+});
 
-/** The edge `id` from the node at `a` to the node at `b`, as drawn: g at a + 64u, line ending at b - 80u. */
-export function edgeBetween(a, b, id) {
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
-  const ux = (b.x - a.x) / length;
-  const uy = (b.y - a.y) / length;
-  const x = a.x + 64 * ux;
-  const y = a.y + 64 * uy;
-  return { id, x, y, dx: b.x - 80 * ux - x, dy: b.y - 80 * uy - y, top: null };
-}
+export const straightListArrow = (a, b) => {
+  const p0 = { x: a.x + NODE_RADIUS, y: a.y };
+  const p3 = { x: b.x - ARROW_END_RADIUS, y: b.y };
+  const p1 = { x: p0.x + (p3.x - p0.x) / 3, y: p0.y };
+  const p2 = { x: p0.x + (2 * (p3.x - p0.x)) / 3, y: p0.y };
+  return { x1: p0.x, y1: p0.y, x2: p3.x, y2: p3.y, arrowhead: true, curve: [p0, p1, p2, p3] };
+};
 
-/** The edge `id` going back from the node at `a` over the list to the node at `b`: right of a, 130 above b, down onto b. */
-export const edgeBack = (a, b, id) => ({ id, x: a.x + 64, y: a.y, dx: b.x - a.x - 64, dy: b.y - 80 - a.y, top: b.y - 130 - a.y });
+export const joiningListArrow = (a, b) => {
+  const angle = (135 * Math.PI) / 180;
+  const p0 = { x: a.x + NODE_RADIUS, y: a.y };
+  const p3 = { x: b.x + ARROW_END_RADIUS * Math.cos(angle), y: b.y + ARROW_END_RADIUS * Math.sin(angle) };
+  // Matches client listArrows.ts (count = 1, nth = 1): lane = 57, bend = 14, scaled x2.
+  const p1 = { x: a.x + 142, y: a.y };
+  const p2 = { x: b.x - 90, y: b.y + 90 };
+  return { x1: p0.x, y1: p0.y, x2: p3.x, y2: p3.y, arrowhead: true, curve: [p0, p1, p2, p3] };
+};
 
-/**
- * `heap` drawn along `field` as the page lays it out: a node 200 left of the
- * node it points at, nodes pointing at one node stacked 300 apart with it at
- * their mean, each end node's group in rows of its own from y 100 down; an
- * unset value shows 0; one label per node with names, 90 below it. A circle is
- * drawn from its first node in heap order, its last edge going back.
- * Nodes keep heap order. Returns the graph and each id's place.
- */
+export const backListArrow = (a, b) => {
+  const p0 = { x: a.x - DIAG_START, y: a.y - DIAG_START };
+  const p3 = { x: b.x + DIAG_END, y: b.y - DIAG_END };
+  const control = { x: (a.x + b.x) / 2, y: a.y - 210 };
+  const p1 = { x: p0.x + (2 / 3) * (control.x - p0.x), y: p0.y + (2 / 3) * (control.y - p0.y) };
+  const p2 = { x: p3.x + (2 / 3) * (control.x - p3.x), y: p3.y + (2 / 3) * (control.y - p3.y) };
+  return { x1: p0.x, y1: p0.y, x2: p3.x, y2: p3.y, arrowhead: true, curve: [p0, p1, p2, p3] };
+};
+
+export const treeLineBetween = (a, b) => {
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  const ux = (b.x - a.x) / len;
+  const uy = (b.y - a.y) / len;
+  return {
+    x1: a.x + NODE_RADIUS * ux,
+    y1: a.y + NODE_RADIUS * uy,
+    x2: b.x - ARROW_END_RADIUS * ux,
+    y2: b.y - ARROW_END_RADIUS * uy,
+    arrowhead: true,
+  };
+};
+
+export const listMarkerAt = (node) => ({ x: node.x, y: node.y + 54 });
+export const listNamesAt = (node, names) =>
+  names.map((name, i) => ({ name, x: node.x, y: node.y + 148 + 40 * i, width: name.length * 20 }));
+
+/** Lays out `heap` along `field` in the new SVG.js list geometry (rows with joining arrows from below, back arcs for circles). */
 export function layOut(heap, field) {
   const live = new Set(heap.nodes.map((n) => n.id));
-  const last = new Set(circlesOf(heap, field).map((ids) => ids.at(-1)));
-  const into = (id) => heap.nodes.filter((n) => n.links[field] === id && !last.has(n.id));
+  const circles = circlesOf(heap, field);
+  const onCircle = new Set(circles.flat());
+  const last = new Set(circles.map((ids) => ids.at(-1)));
+  const into = (id) =>
+    heap.nodes
+      .filter((n) => n.links[field] === id && !last.has(n.id))
+      .sort((a, b) => Number(onCircle.has(b.id)) - Number(onCircle.has(a.id)));
   const depth = (node) => Math.max(0, ...into(node.id).map((kid) => 1 + depth(kid)));
   const place = new Map();
-  let row = 100;
-  const put = (node, x) => {
-    const kids = into(node.id);
-    let y = row;
-    if (kids.length === 0) row += 300;
-    else y = kids.map((kid) => put(kid, x - 200)).reduce((sum, ky) => sum + ky, 0) / kids.length;
+  let rowY = 50;
+  const putRow = (node, x, y) => {
     place.set(node.id, { x, y });
-    return y;
+    const kids = into(node.id);
+    if (kids.length === 0) return;
+    putRow(kids[0], x - NODE_GAP, y);
+    for (const extra of kids.slice(1)) {
+      rowY += 280;
+      putRow(extra, x - NODE_GAP, rowY);
+    }
   };
-  for (const end of heap.nodes.filter((n) => !live.has(n.links[field]) || last.has(n.id))) put(end, 100 + 200 * depth(end));
-  const graph = {
-    nodes: heap.nodes.map((n) => {
-      const text = String(n.value ?? 0);
-      return dn(text, place.get(n.id).x, place.get(n.id).y);
-    }),
-    edges: heap.nodes.filter((n) => live.has(n.links[field])).map((n) =>
-      (last.has(n.id) ? edgeBack : edgeBetween)(place.get(n.id), place.get(n.links[field]), `${addressOf(n.id)}-${addressOf(n.links[field])}`)),
-    labels: heap.nodes.flatMap((n) => {
-      const names = heap.pointers.filter((p) => p.at === n.id).map((p) => p.name);
-      return names.length > 0 ? [labelUnder(names, place.get(n.id))] : [];
-    }),
-    faded: [],
+  for (const end of heap.nodes.filter((n) => !live.has(n.links[field]) || last.has(n.id))) {
+    putRow(end, 200 + NODE_GAP * depth(end), rowY);
+    rowY += 280;
+  }
+  const nodes = heap.nodes.map((n) => dn(textOfValue(n.value), place.get(n.id).x, place.get(n.id).y));
+  const arrows = heap.nodes.filter((n) => live.has(n.links[field])).map((n) => {
+    const a = place.get(n.id);
+    const b = place.get(n.links[field]);
+    if (last.has(n.id)) return backListArrow(a, b);
+    return a.y > b.y ? joiningListArrow(a, b) : straightListArrow(a, b);
+  });
+  const markers = [];
+  const names = [];
+  for (const n of heap.nodes) {
+    const own = heap.pointers.filter((p) => p.at === n.id).map((p) => p.name);
+    if (own.length === 0) continue;
+    const spot = place.get(n.id);
+    markers.push(listMarkerAt(spot));
+    names.push(...listNamesAt(spot, own));
+  }
+  return {
+    graph: { list: { nodes, arrows, markers, names }, tree: { nodes: [], lines: [], names: [] }, faded: [] },
+    place,
   };
-  return { graph, place };
 }

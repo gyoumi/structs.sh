@@ -10,9 +10,9 @@
 import { extract, type State } from '@antithesishq/bombadil/browser';
 import { readShownConfig } from './configPage.ts';
 import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check, type CheckEvent } from './configProgress.ts';
-import { cutValues, overlaps, readTrees, treesDifference } from './drawingGraph.ts';
-import { readDrawnGraph, readNextField } from './drawingPage.ts';
-import { isDrawingSource, type PointerField } from './drawingProgram.ts';
+import { cutValues, overlaps, readTrees, treesDifference, type ExpectedDrawing, type NodeConfig } from './drawingGraph.ts';
+import { readDrawnGraph, readNodeConfig } from './drawingPage.ts';
+import { isDrawingSource } from './drawingProgram.ts';
 import { KNOWN_PROGRAMS, treesAt } from './drawingPrograms.ts';
 import { drawingSessionTransition, NO_DRAWING_SESSION, type DrawingSession } from './drawingSession.ts';
 import { compiledSession, readDebugger } from './debuggerExtractor.ts';
@@ -45,14 +45,14 @@ export type DrawingModel = {
   index: number;
   latest: number;
   line: number | null;
-  field: PointerField | null;
+  config: NodeConfig | null;
   /** Configure is selected and its Types section open (B30, B31). */
   typesShown: boolean;
   buffering: boolean;
-  /** Changes with the session, the step shown and the field; null while the page is not there. */
+  /** Changes with the session, the step shown and the config; null while the page is not there. */
   subject: string | null;
-  /** The trees the drawing must show, and how it differs from them; null when they are not known. */
-  expected: string[] | null;
+  /** Summary of the expected drawing, and how the page differs from it; null when not known. */
+  expected: string | null;
   difference: string | null;
   /** Why the drawing is not in the client's layout, for any program. */
   unsettled: string | null;
@@ -71,9 +71,16 @@ let session: DrawingSession = NO_DRAWING_SESSION;
 const checks: Record<Obligation, Check> = { drawing: NO_CHECK, together: NO_CHECK, apart: NO_CHECK, flight: NO_CHECK };
 /** The way of the last stepping action, until a step is reached by it. */
 let way: Way | null = null;
-let shown = { index: -1, latest: -1, field: null as PointerField | null, requestId: -1 };
+let shown = { index: -1, latest: -1, configKey: null as string | null, requestId: -1 };
 /** The subject of this state's drawing, once drawingCell has run. */
 let subjectShown: string | null = null;
+
+const configKeyOf = (config: NodeConfig | null): string | null => {
+  if (config === null) return null;
+  return config.role === 'linkedList' ? `list:${config.next}` : `tree:${config.left},${config.right}`;
+};
+
+const summarizeExpected = (expected: ExpectedDrawing | null): string | null => (expected ? JSON.stringify(expected) : null);
 
 /**
  * The drawing's subject in this state. Extractors may not read another
@@ -118,7 +125,8 @@ function nextModel(state: State): DrawingModel {
   const index = present ? page.timelineIndex : -1;
   const latest = present ? page.timelineMax : -1;
   const line = present ? page.highlightedLine : null;
-  const field = readNextField(doc);
+  const config = readNodeConfig(doc);
+  const configKey = configKeyOf(config);
   const buffering = isBuffering(doc);
   const did: string[] = [];
   const compiled = compiledSession();
@@ -141,18 +149,24 @@ function nextModel(state: State): DrawingModel {
     did.push(`by:${way}`);
     way = null;
   }
-  if (requestId === shown.requestId && field !== shown.field && field !== null && shown.field !== null) did.push('fieldChanged', `field:${field}`);
+  if (requestId === shown.requestId && configKey !== shown.configKey && configKey !== null && shown.configKey !== null) {
+    did.push('fieldChanged', `field:${configKey}`);
+  }
   const ended = started && latest >= 0 && page.kind === 'present' && page.playDisabled && page.forwardDisabled && !buffering;
   if (ended && session.status === 'stepping') {
     session = drawingSessionTransition(session, { type: 'ended' });
     did.push('reachedEnd');
   }
-  shown = { index, latest, field, requestId };
-  const subject = present ? `${LOAD}:${requestId}:${index}:${field}` : null;
+  shown = { index, latest, configKey, requestId };
+  const subject = present ? `${LOAD}:${requestId}:${index}:${configKey}` : null;
   subjectShown = subject;
   const compiling = watch.status === 'compiling' || (started && latest < 0);
-  // Only the session's own file highlights a line, so while another is open the trees are not known.
-  const expected = compiling ? [] : started && line !== null && index >= 0 ? treesAt(watch.program.name, text, line, field) : null;
+  // Only the session's own file highlights a line, so while another is open the drawing is not known.
+  const expected: ExpectedDrawing | null = compiling
+    ? { mode: 'empty' }
+    : started && line !== null && index >= 0
+      ? treesAt(watch.program.name, text, line, config)
+      : null;
   const graph = readDrawnGraph(doc);
   const panel = readShownConfig(doc);
   const drawn = readTrees(graph);
@@ -177,11 +191,11 @@ function nextModel(state: State): DrawingModel {
     index,
     latest,
     line,
-    field,
+    config,
     typesShown: present && panel.tab === 'configure' && panel.types !== null,
     buffering,
     subject,
-    expected: expected && [...expected],
+    expected: summarizeExpected(expected),
     difference,
     unsettled,
     overlaps: apart,

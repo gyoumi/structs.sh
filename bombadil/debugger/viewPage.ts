@@ -3,7 +3,7 @@
 // svg's cursor. The svg is there also with nothing drawn, so it is found as
 // the visualiser box's svg that is not inside a button or another svg, not
 // by drawingSvg. Also which parts of the drawing lie outside the svg.
-import { CONFIG_SELECTORS, seenGroups, textOf } from './configPage.ts';
+import { CONFIG_SELECTORS, textOf } from './configPage.ts';
 import type { Box, SeenView } from './viewWatch.ts';
 
 /** What the page shows of the view, with what controlsDifference compares. */
@@ -72,10 +72,24 @@ export function controlsDifference(view: ReadView): string | null {
 /** How far a part may stick out of the svg, in px, before it counts as cut off. */
 const CUT_SLACK = 1;
 
+/** Whether an element inside the canvas svg is visible at all (counting ancestors). */
+function isSeen(el: Element, svg: SVGSVGElement): boolean {
+  if (el.closest('defs') !== null) return false;
+  const win = svg.ownerDocument.defaultView;
+  let opacity = 1;
+  for (let up: Element | null = el; up && up !== svg; up = up.parentElement) {
+    const style = win?.getComputedStyle(up);
+    if (!style) continue;
+    opacity *= style.display === 'none' || style.visibility === 'hidden' ? 0 : Number(style.opacity);
+  }
+  return opacity >= 0.01;
+}
+
 /**
- * The seen nodes' circles and values, and the names under them, that stick
- * out of the svg by more than 1px, each in a few words. Measured on the page,
- * so it does not depend on how big the client thinks they are.
+ * The seen nodes' circles and texts inside `#debugger-lists-canvas` and
+ * `#debugger-trees-canvas` that stick out of the svg by more than 1px, each in
+ * a few words. Measured on the page, so it does not depend on how big the
+ * client thinks they are.
  */
 export function unseenParts(svg: SVGSVGElement): string[] {
   const pane = svg.getBoundingClientRect();
@@ -88,17 +102,16 @@ export function unseenParts(svg: SVGSVGElement): string[] {
       rect.bottom > pane.bottom + CUT_SLACK
     );
   };
-  return seenGroups(svg).flatMap((g) => {
-    const circle = g.querySelector(':scope > circle');
-    const texts = Array.from(g.querySelectorAll(':scope > text')).filter((text) => textOf(text) !== '');
-    if (circle) {
-      const value = textOf(texts[0]);
-      return [
-        ...(out(circle) ? [`node ${value} circle`] : []),
-        ...texts.filter(out).map(() => `node ${value} value`),
-      ];
-    }
-    if (!g.querySelector(':scope > line')) return [];
-    return texts.filter(out).map((text) => `name ${textOf(text)}`);
+  const layers = [svg.querySelector('#debugger-lists-canvas'), svg.querySelector('#debugger-trees-canvas')].filter(
+    (layer): layer is Element => layer !== null,
+  );
+  return layers.flatMap((layer) => {
+    const circles = Array.from(layer.querySelectorAll('circle'))
+      .filter((el) => isSeen(el, svg) && out(el))
+      .map((el) => `node circle (${el.getAttribute('cx') ?? '?'}, ${el.getAttribute('cy') ?? '?'})`);
+    const texts = Array.from(layer.querySelectorAll('text'))
+      .filter((el) => isSeen(el, svg) && textOf(el) !== '' && out(el))
+      .map((el) => `text ${textOf(el)}`);
+    return [...circles, ...texts];
   });
 }

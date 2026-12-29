@@ -1,17 +1,28 @@
 // Compares the Configure tab shown with the model (configWatch.ts): the tab,
 // which sections show content, the type rows and their roles, selects and
-// errors, and each stack row's role and error. Which variables are listed is
-// the stepping spec's (B9). Pure, so it is unit tested in Node.
-import { splitRow, stackRoleOf, type ConfigWatch, type TypeSetting } from './configWatch.ts';
+// errors, and each stack row's role and error. Pure, unit tested in Node.
+import { splitRow, stackRoleOf, type ConfigWatch, type Field, type TypeSetting } from './configWatch.ts';
 
 export type ShownRow = { text: string; role: string; selects: readonly string[]; error: string | null };
 
 /** A section is null when its content is not on the page. */
 export type ShownConfig = { tab: string | null; types: readonly ShownRow[] | null; stack: readonly ShownRow[] | null };
 
-export const ROLE_NAMES = { linkedList: 'Linked List Node', notVisualized: 'Not Visualized' } as const;
-export const TYPE_ERROR = 'Error: No possible linked list annotation can be made.';
-export const STACK_ERROR = 'Error: Local Variable is not a pointer linked list annotation can be made.';
+export const ROLE_NAMES = {
+  linkedList: 'Linked List Node',
+  binaryTree: 'Binary Tree Node',
+  notVisualized: 'Not Visualized',
+} as const;
+
+export const TYPE_ERRORS = {
+  linkedList: 'Error: No possible linked list annotation can be made.',
+  binaryTree: 'Error: No possible binary tree annotation can be made.',
+} as const;
+
+export const STACK_ERRORS = {
+  linkedList: 'Error: Local Variable is not a pointer linked list annotation can be made.',
+  binaryTree: 'Error: Local Variable is not a pointer binary tree annotation can be made.',
+} as const;
 
 type Row = { role: string; selects: readonly string[]; error: string | null };
 
@@ -23,8 +34,10 @@ function typeRowOf(setting: TypeSetting): Row {
       return { role: ROLE_NAMES.notVisualized, selects: [], error: null };
     case 'linkedList':
       return { role: ROLE_NAMES.linkedList, selects: [setting.data, setting.next], error: null };
+    case 'binaryTree':
+      return { role: ROLE_NAMES.binaryTree, selects: [setting.data, setting.left, setting.right], error: null };
     case 'impossible':
-      return { role: ROLE_NAMES.linkedList, selects: [], error: TYPE_ERROR };
+      return { role: ROLE_NAMES[setting.role], selects: [], error: TYPE_ERRORS[setting.role] };
     default:
       return setting satisfies never;
   }
@@ -33,10 +46,13 @@ function typeRowOf(setting: TypeSetting): Row {
 function stackRowOf(watch: ConfigWatch, text: string): Row {
   const role = stackRoleOf(watch, text);
   const pointer = splitRow(text).type.endsWith('*');
-  return { role: ROLE_NAMES[role], selects: [], error: role === 'linkedList' && !pointer ? STACK_ERROR : null };
+  return {
+    role: ROLE_NAMES[role],
+    selects: [],
+    error: role !== 'notVisualized' && !pointer ? STACK_ERRORS[role] : null,
+  };
 }
 
-/** How the row differs from the one expected (its role, error and selects, the latter for type rows only), or null. */
 function rowDifference(where: string, expected: Row, shown: ShownRow, withSelects: boolean): string | null {
   const pick = ({ role, error, selects }: Row) => (withSelects ? { role, error, selects } : { role, error });
   const want = show(pick(expected));
@@ -67,7 +83,6 @@ function stackDifference(watch: ConfigWatch, rows: readonly ShownRow[]): string 
   return null;
 }
 
-/** Whether a section's content should be on the page, and the difference if it is not as expected. */
 function sectionDifference(
   name: string,
   expectedOpen: boolean,
@@ -78,12 +93,7 @@ function sectionDifference(
   return rows === null ? `${name}: expected open, no content shown` : compare(rows);
 }
 
-/**
- * The first role button or tab that differs from the model, or null. No fade
- * is involved, so it must hold at once. Type rows the model does not list
- * (left over from a session just compiled away) are skipped, and so are the
- * rows of an empty model.
- */
+/** The first role button or tab that differs from the model, or null. */
 export function rolesDifference(watch: ConfigWatch, shown: ShownConfig): string | null {
   if (shown.tab !== watch.view.tab) return `expected tab ${show(watch.view.tab)}, shown ${show(shown.tab)}`;
   if (watch.status !== 'listed') return null;
@@ -100,13 +110,19 @@ export function rolesDifference(watch: ConfigWatch, shown: ShownConfig): string 
 }
 
 /** The open select: its type row, field and the options it offers. */
-export type OpenSelect = { row: string; field: 'data' | 'next'; options: readonly string[] };
+export type OpenSelect = { row: string; field: Field; options: readonly string[] };
 
-/** How the options of the open select differ from the type's fields, in order, or null. Null too when no select is open. */
+/** How the options of the open select differ from the type's fields, in order, or null. */
 export function optionsDifference(watch: ConfigWatch, select: OpenSelect | null): string | null {
   if (select === null) return null;
   const type = watch.status === 'listed' ? watch.types.find((t) => t.name === select.row) : undefined;
-  const offered = type ? (select.field === 'data' ? type.values : type.nexts) : [];
+  const setting = watch.status === 'listed' && Object.hasOwn(watch.settings, select.row) ? watch.settings[select.row] : null;
+  let offered: readonly string[] = [];
+  if (type && setting?.status === 'binaryTree' && type.tree) {
+    offered = select.field === 'data' ? type.tree.values : select.field === 'left' || select.field === 'right' ? type.tree.links : [];
+  } else if (type) {
+    offered = select.field === 'data' ? type.values : select.field === 'next' ? type.nexts : [];
+  }
   if (show(select.options) === show(offered)) return null;
   return `${show(select.row)} ${select.field}: expected options ${show(offered)}, shown ${show(select.options)}`;
 }

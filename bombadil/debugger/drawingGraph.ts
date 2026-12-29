@@ -1,46 +1,46 @@
-// The drawing beside the Configure panel (2c.4), and what it must show for a
-// heap, both written as trees: one string per end node (a node with no next
-// drawn), sorted. A node is its text, then `<-` and its names if any, then in
-// brackets the nodes pointing at it: `1 -> 2 -> 3` with `list` on 1 and
-// `last` on 3 is `3<-last(2(1<-list))`. A circle has no end node: it is its
-// nodes in order between square brackets, from whichever gives the smallest
-// string, so `1 -> 2 -> 3 -> 1` with 4 on 2 is `[1 2(4) 3]` wherever the page
-// starts it. The drawing is read only once it has settled into the client's
-// layout. Pure, so it is unit tested in Node.
+// Checks the new SVG.js debugger drawing (`#debugger-lists-canvas` and
+// `#debugger-trees-canvas`) against the heap at a line. Supports both Linked
+// List mode (canonical tree/circle strings, NODE_GAP 204, cubic Bezier arrows,
+// pointer markers) and Binary Tree mode (exact labeled directed-multigraph
+// matching with left/right child side verification). Pure, unit tested in Node.
 import type { Heap } from './drawingHeap.ts';
+import {
+  describeBinary, hasMarkerUnder, isBackListArrow, isJoiningListArrow, isStraightListArrow,
+  listNameOwnerIndex, NEAR, near, sameBinaryGraph, treeLineMatches, treeNameOwnerIndex,
+  type BinaryEdge, type BinaryGraph, type DrawnListArrow, type DrawnTreeLine, type Point, type PositionedName,
+} from './drawingNames.ts';
 import type { PointerField } from './drawingProgram.ts';
+import type { DrawnAreaInput } from './viewHome.ts';
 
+export type { DrawnListArrow, DrawnTreeLine };
+export type DrawnNode = { text: string; x: number; y: number; textWidth: number };
 export type DrawnGraph = {
-  /** textWidth: NaN while the node is not at full size. */
-  nodes: readonly { text: string; x: number; y: number; textWidth: number }[];
-  /** id `0x..-0x..`; x,y the g's place; dx,dy where it ends from there; top how high a path goes from there (negative is up), null for a line. */
-  edges: readonly { id: string; x: number; y: number; dx: number; dy: number; top: number | null }[];
-  labels: readonly { names: readonly string[]; x: number; y: number }[];
-  /** The nodes, edges and labels not fully visible: see-through or not at full size. */
+  list: { nodes: readonly DrawnNode[]; arrows: readonly DrawnListArrow[]; markers: readonly Point[]; names: readonly PositionedName[] };
+  tree: { nodes: readonly DrawnNode[]; lines: readonly DrawnTreeLine[]; names: readonly PositionedName[] };
   faded: readonly string[];
 };
 
-export type Drawn = { status: 'settled'; trees: readonly string[] } | { status: 'unsettled'; why: string };
+export type NodeConfig =
+  | { role: 'linkedList'; next: PointerField }
+  | { role: 'binaryTree'; left: PointerField; right: PointerField };
 
-/** Positions closer than this are the same. */
-const NEAR = 2;
-/** The client draws the node a node points at this far to its right. */
-const NODE_GAP = 200;
-/** An edge starts this far from its node, towards the next, and ends this far before the next. */
-const EDGE_START = 64;
-const EDGE_END = 80;
-/** An edge going back passes this far above the node it ends at. */
-const BACK_ABOVE = 130;
-/** A label sits this far below its node. */
-const LABEL_BELOW = 90;
-/** The circle's width: wider text is cut off. */
+export type ExpectedDrawing =
+  | { mode: 'empty' }
+  | { mode: 'list'; trees: readonly string[] }
+  | { mode: 'tree'; graph: BinaryGraph };
+
+export type Drawn =
+  | { status: 'settled'; listTrees: readonly string[]; treeGraph: BinaryGraph }
+  | { status: 'unsettled'; why: string };
+
 const CIRCLE_WIDTH = 100;
 
-const EDGE_ID = /^(0x[0-9a-f]+)-(0x[0-9a-f]+)$/i;
+type ListTree = { text: string; names: readonly string[]; from: readonly number[] };
 
-type Tree = { text: string; names: readonly string[]; from: readonly number[] };
+const finite = (...values: number[]): boolean => values.every(Number.isFinite);
+const show = (value: unknown): string => JSON.stringify(value);
+const labelOfValue = (value: number | null): string => (value === null ? '??' : String(value));
 
-/** The circle node `start` is on, from it on along `next`; null when following `next` never comes back to it. */
 function circleOf(next: readonly (number | null)[], start: number): number[] | null {
   const circle = [start];
   for (let at = next[start]; at !== null && circle.length <= next.length; at = next[at]) {
@@ -50,13 +50,11 @@ function circleOf(next: readonly (number | null)[], start: number): number[] | n
   return null;
 }
 
-/** The trees and circles of nodes `0..n-1`, each pointing at `next[i]` or none, sorted. */
-function treesOf(nodes: readonly Tree[], next: readonly (number | null)[]): string[] {
+function treesOf(nodes: readonly ListTree[], next: readonly (number | null)[]): string[] {
   const circles = nodes.map((_, i) => circleOf(next, i));
   const write = (i: number): string => {
     const { text, names, from } = nodes[i];
     const named = names.length > 0 ? `${text}<-${[...names].sort().join(',')}` : text;
-    // A circle's nodes are written side by side, so not in brackets too.
     const before = from.filter((j) => circles[j] === null);
     return before.length > 0 ? `${named}(${before.map(write).sort().join(' ')})` : named;
   };
@@ -73,120 +71,169 @@ function treesOf(nodes: readonly Tree[], next: readonly (number | null)[]): stri
 const pointingAt = (next: readonly (number | null)[], i: number): number[] =>
   next.flatMap((to, from) => (to === i ? [from] : []));
 
-/** What the heap must be drawn as, following `field`. An unset value is 0, as malloc's memory is at first and calloc's always. */
+/** Expected canonical list strings for `heap` along `field`. Unset (`null`) values draw as `??`. */
 export function expectedTrees(heap: Heap, field: PointerField): string[] {
   const index = new Map(heap.nodes.map((node, i) => [node.id, i]));
   const next = heap.nodes.map((node) => index.get(node.links[field] ?? -1) ?? null);
-  const nodes = heap.nodes.map((node, i): Tree => ({
-    text: String(node.value ?? 0),
+  const nodes = heap.nodes.map((node, i): ListTree => ({
+    text: labelOfValue(node.value),
     names: heap.pointers.filter((p) => p.at === node.id).map((p) => p.name),
     from: pointingAt(next, i),
   }));
   return treesOf(nodes, next);
 }
 
-const near = (a: number, b: number): boolean => Math.abs(a - b) <= NEAR;
-const finite = (...values: number[]): boolean => values.every(Number.isFinite);
-
-type Point = { x: number; y: number };
-
-/** Whether an edge drawn at `start` with vector `d` runs from node `a` to node `b`. */
-function runs(start: Point, d: Point, a: Point, b: Point): boolean {
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
-  if (length === 0) return false;
-  const u = { x: (b.x - a.x) / length, y: (b.y - a.y) / length };
-  const end = { x: start.x + d.x, y: start.y + d.y };
-  return near(start.x, a.x + EDGE_START * u.x) && near(start.y, a.y + EDGE_START * u.y) && near(end.x, b.x - EDGE_END * u.x) && near(end.y, b.y - EDGE_END * u.y);
+/** Expected binary tree graph for `heap` along `left` and `right` (self-loops omitted, matching GraphicalForest). */
+export function expectedBinaryGraph(heap: Heap, left: PointerField, right: PointerField): BinaryGraph {
+  const index = new Map(heap.nodes.map((node, i) => [node.id, i]));
+  const nodes = heap.nodes.map((node) => ({
+    text: labelOfValue(node.value),
+    names: heap.pointers.filter((p) => p.at === node.id).map((p) => p.name).sort(),
+  }));
+  const edges: BinaryEdge[] = [];
+  heap.nodes.forEach((node, from) => {
+    const add = (field: PointerField, side: 'left' | 'right') => {
+      const to = index.get(node.links[field] ?? -1);
+      if (to !== undefined && to !== from) edges.push({ from, to, side });
+    };
+    add(left, 'left');
+    add(right, 'right');
+  });
+  return { nodes, edges };
 }
 
-/** Whether `edge` leaves node `a` on its right, goes over the list and comes down onto node `b`, no further right: a circle's last edge. */
-function runsBack(edge: DrawnGraph['edges'][number], a: Point, b: Point): boolean {
-  const { x, y, dx, dy, top } = edge;
-  return top !== null && near(y + top, b.y - BACK_ABOVE) && b.x <= a.x + NEAR && near(x, a.x + EDGE_START) && near(y, a.y) && near(x + dx, b.x) && near(y + dy, b.y - EDGE_END);
+/** Expected drawing for `heap` under `config`. */
+export function expectedDrawingFor(heap: Heap, config: NodeConfig): ExpectedDrawing {
+  if (heap.nodes.length === 0) return { mode: 'empty' };
+  switch (config.role) {
+    case 'linkedList':
+      return { mode: 'list', trees: expectedTrees(heap, config.next) };
+    case 'binaryTree':
+      return { mode: 'tree', graph: expectedBinaryGraph(heap, config.left, config.right) };
+    default:
+      return config satisfies never;
+  }
 }
 
-/** Why the edges going back, given by the nodes they start at, are not the last edge of one circle each; else null. */
-function wrongBack(nodes: DrawnGraph['nodes'], next: readonly (number | null)[], back: ReadonlySet<number>): string | null {
+function readListLayer(list: DrawnGraph['list']): { trees: string[] } | { why: string } {
+  const { nodes, arrows, markers, names } = list;
+  const same = nodes.findIndex((a, i) => nodes.some((b, j) => j > i && near(a.x, b.x) && near(a.y, b.y)));
+  if (same >= 0) return { why: `list node ${nodes[same].text} lies on another node` };
+  const next: (number | null)[] = nodes.map(() => null);
+  const back = new Set<number>();
+  for (const arrow of arrows) {
+    if (!arrow.arrowhead) return { why: `list arrow (${arrow.x1}, ${arrow.y1}) has no arrowhead` };
+    const pairs = nodes.flatMap((a, i) =>
+      nodes.flatMap((b, j) =>
+        (i !== j && (isStraightListArrow(arrow, a, b) || isJoiningListArrow(arrow, a, b))) || isBackListArrow(arrow, a, b)
+          ? [[i, j] as const]
+          : [],
+      ),
+    );
+    if (pairs.length !== 1) return { why: `list arrow (${arrow.x1}, ${arrow.y1})->(${arrow.x2}, ${arrow.y2}) does not match one pair of nodes` };
+    const [from, to] = pairs[0];
+    if (isBackListArrow(arrow, nodes[from], nodes[to])) back.add(from);
+    if (next[from] !== null) return { why: `list node ${nodes[from].text} has two outgoing arrows` };
+    next[from] = to;
+  }
   for (const from of back) {
     const circle = circleOf(next, from);
-    if (circle === null) return `the edge from node ${nodes[from].text} goes back, but closes no circle`;
-    if (circle.filter((i) => back.has(i)).length > 1) return `the circle of node ${nodes[from].text} has two edges going back`;
+    if (circle === null) return { why: `the back arrow from list node ${nodes[from].text} closes no circle` };
+    if (circle.filter((i) => back.has(i)).length > 1) return { why: `the circle of list node ${nodes[from].text} has two back arrows` };
   }
-  return null;
+  const byNode: string[][] = nodes.map(() => []);
+  for (const name of names) {
+    const owner = listNameOwnerIndex(nodes, markers, names, name);
+    if (owner < 0) return { why: `list name ${name.name} at (${name.x}, ${name.y}) belongs to no node` };
+    if (!hasMarkerUnder(nodes[owner], markers)) return { why: `list node ${nodes[owner].text} has name ${name.name} without a pointer marker` };
+    byNode[owner].push(name.name);
+  }
+  for (const marker of markers) {
+    const owned = nodes.some((node, i) => byNode[i].length > 0 && hasMarkerUnder(node, [marker]));
+    if (!owned) return { why: `list pointer marker at (${marker.x}, ${marker.y}) belongs to no named node` };
+  }
+  const trees = nodes.map((node, i): ListTree => ({ text: node.text, names: byNode[i], from: pointingAt(next, i) }));
+  return { trees: treesOf(trees, next) };
 }
 
-/** Each edge's nodes and the next node of each node, or why the drawing is not settled. */
-function linksOf(graph: DrawnGraph): { next: (number | null)[] } | { why: string } {
-  const { nodes } = graph;
-  const next: (number | null)[] = nodes.map(() => null);
-  const nodeOf = new Map<string, number>();
-  const addressOf = new Map<number, string>();
-  const back = new Set<number>();
-  const bind = (address: string, i: number): string | null => {
-    if ((nodeOf.get(address) ?? i) !== i) return `address ${address} stands for two nodes`;
-    if ((addressOf.get(i) ?? address) !== address) return `node ${nodes[i].text} has two addresses`;
-    nodeOf.set(address, i);
-    addressOf.set(i, address);
-    return null;
-  };
-  for (const edge of graph.edges) {
-    const ids = EDGE_ID.exec(edge.id);
-    if (!ids) return { why: `edge ${edge.id} has no addresses` };
-    const d = { x: edge.dx, y: edge.dy };
-    const pairs = nodes.flatMap((a, i) => nodes.flatMap((b, j) => ((i !== j && edge.top === null && runs(edge, d, a, b)) || runsBack(edge, a, b) ? [[i, j]] : [])));
-    if (pairs.length !== 1) return { why: `edge ${edge.id} does not run from one node to another` };
+function readTreeLayer(tree: DrawnGraph['tree']): { graph: BinaryGraph } | { why: string } {
+  const { nodes, lines, names } = tree;
+  const same = nodes.findIndex((a, i) => nodes.some((b, j) => j > i && near(a.x, b.x) && near(a.y, b.y)));
+  if (same >= 0) return { why: `tree node ${nodes[same].text} lies on another node` };
+  const edges: BinaryEdge[] = [];
+  const rawEdges: [number, number][] = [];
+  const outCount = new Array<number>(nodes.length).fill(0);
+  for (const line of lines) {
+    if (Math.hypot(line.x2 - line.x1, line.y2 - line.y1) < 1) continue;
+    if (!line.arrowhead) return { why: `tree edge (${line.x1}, ${line.y1}) has no arrowhead` };
+    const pairs = nodes.flatMap((a, i) =>
+      nodes.flatMap((b, j) => (i !== j && treeLineMatches(line, a, b) ? [[i, j] as const] : [])),
+    );
+    if (pairs.length !== 1) return { why: `tree edge (${line.x1}, ${line.y1})->(${line.x2}, ${line.y2}) does not run between two nodes` };
     const [from, to] = pairs[0];
-    if (runsBack(edge, nodes[from], nodes[to])) back.add(from);
-    else if (!near(nodes[to].x - nodes[from].x, NODE_GAP)) return { why: `edge ${edge.id} ends at a node not ${NODE_GAP} right of its start` };
-    if (next[from] !== null) return { why: `node ${nodes[from].text} has two edges going out` };
-    next[from] = to;
-    const wrong = bind(ids[1], from) ?? bind(ids[2], to);
-    if (wrong) return { why: wrong };
+    outCount[from] += 1;
+    if (outCount[from] > 2) return { why: `tree node ${nodes[from].text} has more than two outgoing edges` };
+    const down = nodes[to].y > nodes[from].y + NEAR;
+    const side = !down || Math.abs(nodes[to].x - nodes[from].x) < 1 ? null : nodes[to].x < nodes[from].x ? 'left' : 'right';
+    edges.push({ from, to, side });
+    rawEdges.push([from, to]);
   }
-  const why = wrongBack(nodes, next, back);
-  return why === null ? { next } : { why };
+  const byNode: string[][] = nodes.map(() => []);
+  for (const name of names) {
+    const owner = treeNameOwnerIndex(nodes, rawEdges, names, name);
+    if (owner < 0) return { why: `tree name ${name.name} at (${name.x}, ${name.y}) belongs to no node` };
+    byNode[owner].push(name.name);
+  }
+  return { graph: { nodes: nodes.map((node, i) => ({ text: node.text, names: [...byNode[i]].sort() })), edges } };
 }
 
-/** The drawing as trees once it has settled. */
+/** Validates both layers and returns the settled drawing, or why it is unsettled. */
 export function readTrees(graph: DrawnGraph): Drawn {
-  const { nodes, edges, labels, faded } = graph;
-  const numbers = [...nodes.flatMap((n) => [n.x, n.y]), ...edges.flatMap((e) => [e.x, e.y, e.dx, e.dy, e.top ?? 0]), ...labels.flatMap((l) => [l.x, l.y])];
+  const { list, tree, faded } = graph;
+  const numbers = [
+    ...list.nodes.flatMap((n) => [n.x, n.y]),
+    ...list.arrows.flatMap((a) => [a.x1, a.y1, a.x2, a.y2, ...a.curve.flatMap((p) => [p.x, p.y])]),
+    ...list.markers.flatMap((m) => [m.x, m.y]),
+    ...list.names.flatMap((n) => [n.x, n.y, n.width]),
+    ...tree.nodes.flatMap((n) => [n.x, n.y]),
+    ...tree.lines.flatMap((l) => [l.x1, l.y1, l.x2, l.y2]),
+    ...tree.names.flatMap((n) => [n.x, n.y, n.width]),
+  ];
   if (!finite(...numbers)) return { status: 'unsettled', why: 'a coordinate is not finite' };
   if (faded.length > 0) return { status: 'unsettled', why: `${faded[0]} is not fully visible` };
-  const same = nodes.findIndex((a, i) => nodes.some((b, j) => j > i && near(a.x, b.x) && near(a.y, b.y)));
-  if (same >= 0) return { status: 'unsettled', why: `node ${nodes[same].text} lies on another node` };
-  const links = linksOf(graph);
-  if ('why' in links) return { status: 'unsettled', why: links.why };
-  const names: string[][] = nodes.map(() => []);
-  const labelled = new Set<number>();
-  for (const label of labels) {
-    const i = nodes.findIndex((n) => near(n.x, label.x) && near(n.y + LABEL_BELOW, label.y));
-    if (i < 0) return { status: 'unsettled', why: `label ${label.names.join(',')} is not below a node` };
-    if (labelled.has(i)) return { status: 'unsettled', why: `node ${nodes[i].text} has two labels` };
-    labelled.add(i);
-    names[i] = [...label.names];
-  }
-  const trees = nodes.map((node, i): Tree => ({
-    text: node.text,
-    names: names[i],
-    from: pointingAt(links.next, i),
-  }));
-  return { status: 'settled', trees: treesOf(trees, links.next) };
+  const parsedList = readListLayer(list);
+  if ('why' in parsedList) return { status: 'unsettled', why: parsedList.why };
+  const parsedTree = readTreeLayer(tree);
+  if ('why' in parsedTree) return { status: 'unsettled', why: parsedTree.why };
+  return { status: 'settled', listTrees: parsedList.trees, treeGraph: parsedTree.graph };
 }
 
-const show = (value: unknown): string => JSON.stringify(value);
-
-/** Null when the drawing has settled into the expected trees; else what was expected and what is drawn, or why it is not settled. */
-export function treesDifference(expected: readonly string[], graph: DrawnGraph): string | null {
+/** Null when the drawing has settled into `expected`; else what differed or why it is unsettled. */
+export function treesDifference(expected: ExpectedDrawing, graph: DrawnGraph): string | null {
   const drawn = readTrees(graph);
   if (drawn.status === 'unsettled') return `expected ${show(expected)}, the drawing is unsettled: ${drawn.why}`;
-  const sorted = [...expected].sort();
-  return show(sorted) === show(drawn.trees) ? null : `expected ${show(sorted)}, drawn ${show(drawn.trees)}`;
+  switch (expected.mode) {
+    case 'empty':
+      if (drawn.listTrees.length === 0 && drawn.treeGraph.nodes.length === 0) return null;
+      return `expected empty drawing, drawn list ${show(drawn.listTrees)} and tree ${describeBinary(drawn.treeGraph)}`;
+    case 'list': {
+      if (drawn.treeGraph.nodes.length > 0) return `expected list ${show(expected.trees)}, also drew tree ${describeBinary(drawn.treeGraph)}`;
+      const sorted = [...expected.trees].sort();
+      return show(sorted) === show(drawn.listTrees) ? null : `expected ${show(sorted)}, drawn ${show(drawn.listTrees)}`;
+    }
+    case 'tree':
+      if (drawn.listTrees.length > 0) return `expected tree ${describeBinary(expected.graph)}, also drew list ${show(drawn.listTrees)}`;
+      return sameBinaryGraph(expected.graph, drawn.treeGraph)
+        ? null
+        : `expected tree ${describeBinary(expected.graph)}, drawn tree ${describeBinary(drawn.treeGraph)}`;
+    default:
+      return expected satisfies never;
+  }
 }
 
-/** Pairs of nodes drawn less than a circle's width apart. */
+/** Pairs of nodes drawn less than a circle's width (100) apart, across both layers. */
 export function overlaps(graph: DrawnGraph): string[] {
-  const { nodes } = graph;
+  const nodes = [...graph.list.nodes, ...graph.tree.nodes];
   return nodes.flatMap((a, i) =>
     nodes.slice(i + 1).flatMap((b) => {
       const apart = Math.hypot(a.x - b.x, a.y - b.y);
@@ -195,7 +242,18 @@ export function overlaps(graph: DrawnGraph): string[] {
   );
 }
 
-/** Texts wider than the circle, whose ends are cut off. */
+/** Texts wider than the circle (100), whose ends are cut off. */
 export function cutValues(graph: DrawnGraph): string[] {
-  return graph.nodes.filter((node) => node.textWidth > CIRCLE_WIDTH).map((node) => node.text);
+  return [...graph.list.nodes, ...graph.tree.nodes]
+    .filter((node) => node.textWidth > CIRCLE_WIDTH)
+    .map((node) => node.text);
+}
+
+/** Extracts the shapes `viewHome.ts` needs to compute the locked home view. */
+export function drawnAreaOf(graph: DrawnGraph): DrawnAreaInput {
+  return {
+    nodes: [...graph.list.nodes, ...graph.tree.nodes].map(({ x, y }) => ({ x, y })),
+    names: [...graph.list.names, ...graph.tree.names].map(({ name, x, y }) => ({ name, x, y })),
+    curves: graph.list.arrows.map((arrow) => arrow.curve),
+  };
 }

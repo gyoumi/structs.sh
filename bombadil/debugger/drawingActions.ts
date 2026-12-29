@@ -2,10 +2,9 @@
 // spec's own tree (root with drawing.c and four known programs, written
 // once) and the root folder, they open drawing.c, write a generated program
 // into it (a random seed; a list and a tree come first), compile it and make
-// the first step with a normal click. For a tree, Next Node is set to
-// `right` (always in the run's first tree, then about half of the time)
-// while the latest step is step 0 (B32: a setting only changes the latest
-// step). Then they step on: single steps, runs of steps (stepTo), Play, the
+// the first step with a normal click. For a tree, the first pointer field is
+// swapped to `right` (always in the run's first tree, then about half of the
+// time) at step 0 before stepping on: single steps, runs of steps (stepTo), Play, the
 // slider, steps back, hurries of quick steps and the theme. A session is
 // left once its end was reached and about 8 comparisons ran, or about 12
 // without (drawingSession.ts; a known program needs 4). Every fifth session
@@ -50,9 +49,9 @@ const pick = (choose: () => (ClickTarget | null | undefined)[]) =>
 
 const compile = pick(() => clickableTargets.current.compile);
 const play = pick(() => stepTargets.current.play);
-/** struct node's Next Node select, when it can be clicked. */
+/** struct node's first pointer select (`Next Node` or `Left Child`), when it can be clicked. */
 const nextSelects = (): ClickTarget[] =>
-  configTargets.current.selects.flatMap((s) => (s.row === 'struct node' && s.field === 'next' && s.target ? [s.target] : []));
+  configTargets.current.selects.flatMap((s) => (s.row === 'struct node' && (s.field === 'next' || s.field === 'left') && s.target ? [s.target] : []));
 
 /** Seeds compiled in this run, and drawing.c's first text (seed 0): each session writes a program of its own. */
 const usedSeeds = new Set<number>([0]);
@@ -119,13 +118,19 @@ let firstRightTries = 0;
 const MAX_FIRST_RIGHT_TRIES = 5;
 
 /**
- * At step 0 of a generated tree, Next Node is set to `right`: always in the
- * run's first tree, then about half of the time. Known programs keep their
- * first field, the one their table is written for.
+ * At step 0 of a generated tree, sets the first pointer field to `right`
+ * (swapping Left/Right in Binary Tree mode): always in the run's first tree,
+ * then about half of the time. Known programs keep their default fields.
  */
 function choosesRight(model: DrawingModel): boolean {
-  if (model.program.kind !== 'generated' || model.field !== 'left' || model.latest !== 0 || nextSelects().length === 0) return false;
-  if (timesSeen('field:right') > 0 || firstRightTries >= MAX_FIRST_RIGHT_TRIES) return Math.random() < 0.5;
+  const isLeftFirst =
+    model.config?.role === 'linkedList'
+      ? model.config.next === 'left'
+      : model.config?.role === 'binaryTree' && model.config.left === 'left';
+  if (model.program.kind !== 'generated' || !isLeftFirst || model.latest !== 0 || nextSelects().length === 0) return false;
+  if (timesSeen('field:tree:right,left') > 0 || timesSeen('field:list:right') > 0 || firstRightTries >= MAX_FIRST_RIGHT_TRIES) {
+    return Math.random() < 0.5;
+  }
   firstRightTries += 1;
   return true;
 }

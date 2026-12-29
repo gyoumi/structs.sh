@@ -1,18 +1,35 @@
 // The view the locked drawing must show (B50), and when it is at rest. Its
-// own copy of the client's numbers (homeView.ts), so a change to them there
-// shows up here. Locked, the whole drawing is in view at 100% or less, no
-// less than 25%, as near the mean place of its nodes as it can be. Unit
-// tested in Node.
+// own copy of the client's numbers (drawnArea.ts + homeView.ts), so a change
+// to them there shows up here. Locked, the whole drawing is in view at 100%
+// or less, no less than 25%, as near the middle of its nodes' bounding box
+// as it can be. Unit tested in Node.
 import { identicalBox, MIN_SCALE, viewSize, type Box, type Pane, type Point } from './viewWatch.ts';
 
 /** The viewBox the locked view shows, and its scale in percent. */
 export type Home = { box: Box; scale: number };
-/** A node's place and the names drawn under it. */
-export type NamedNode = { x: number; y: number; names: readonly string[] };
+/** A cubic Bezier arrow curve in canvas units. */
+export type Curve = readonly [Point, Point, Point, Point];
+/** A pointer name's text and baseline centre in canvas units. */
+export type DrawnName = { name: string; x: number; y: number };
+/** All drawn shapes in canvas units: nodes, pointer names, and list arrow curves. */
+export type DrawnAreaInput = {
+  nodes: readonly Point[];
+  names: readonly DrawnName[];
+  curves: readonly Curve[];
+};
 export type HomeSample = { status: 'moving' } | { status: 'measuring' | 'stable'; home: Home; since: number };
 export const REST_MS = 300;
 
 type Bounds = { left: number; right: number; top: number; bottom: number };
+
+/** Client drawnArea.ts constants in canvas units (LIST_SCALE = TREE_SCALE = 2). */
+const NODE_ROOM = 54;
+const ARROW_ROOM = 14;
+const NAME_ABOVE = 28;
+const NAME_BELOW = 10;
+const LETTER_HALF = 12;
+const MARGIN = 6;
+const CURVE_SAMPLES = 96;
 
 /** What the pane shows at `scale`: the svg fits the whole viewBox, so one axis shows more than it. */
 function visibleAt(pane: Pane, scale: number): Pane {
@@ -21,23 +38,43 @@ function visibleAt(pane: Pane, scale: number): Pane {
   return { width: pane.width * units, height: pane.height * units };
 }
 
-/**
- * The room a node needs round its centre: the circle (radius 50 and its
- * stroke), names at 40px centred under it (the first baseline 155 below, 40
- * apart, a letter at most about 24 wide, a comma after each but the last), and
- * room above and right for an arrow back over a circular list.
- */
-function roomOf({ x, y, names }: NamedNode): Bounds {
-  const longest = names.reduce((most, name) => Math.max(most, name.length), 0);
-  const half = names.length === 0 ? 0 : 10 + 12 * (longest + 1);
-  const below = names.length === 0 ? 60 : 170 + 40 * (names.length - 1);
-  return { left: x - Math.max(60, half), right: x + Math.max(110, half), top: y - 140, bottom: y + below };
-}
+const boundsOf = (parts: readonly Bounds[]): Bounds =>
+  parts.reduce((whole, part) => ({
+    left: Math.min(whole.left, part.left),
+    right: Math.max(whole.right, part.right),
+    top: Math.min(whole.top, part.top),
+    bottom: Math.max(whole.bottom, part.bottom),
+  }));
 
-/** The centre on one axis: the mean moved as little as needed to keep [low, high] in view, or their middle when they do not fit. */
-function centreOn(mean: number, low: number, high: number, visible: number): number {
+const around = ({ x, y }: Point, room: number): Bounds => ({
+  left: x - room,
+  right: x + room,
+  top: y - room,
+  bottom: y + room,
+});
+
+const cubicAt = ([p0, p1, p2, p3]: Curve, t: number): Point => {
+  const u = 1 - t;
+  return {
+    x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+    y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
+  };
+};
+
+const nameBounds = ({ name, x, y }: DrawnName): Bounds => ({
+  left: x - name.length * LETTER_HALF,
+  right: x + name.length * LETTER_HALF,
+  top: y - NAME_ABOVE,
+  bottom: y + NAME_BELOW,
+});
+
+const curveBounds = (curve: Curve): Bounds[] =>
+  Array.from({ length: CURVE_SAMPLES + 1 }, (_, i) => around(cubicAt(curve, i / CURVE_SAMPLES), ARROW_ROOM));
+
+/** The centre on one axis: `middle` moved as little as needed to keep [low, high] in view, or their middle when they do not fit. */
+function centreOn(middle: number, low: number, high: number, visible: number): number {
   if (high - low > visible) return (low + high) / 2;
-  return Math.min(Math.max(mean, high - visible / 2), low + visible / 2);
+  return Math.min(Math.max(middle, high - visible / 2), low + visible / 2);
 }
 
 function homeAt(centre: Point, pane: Pane, scale: number): Home {
@@ -45,23 +82,33 @@ function homeAt(centre: Point, pane: Pane, scale: number): Home {
   return { box: { x: centre.x - width / 2, y: centre.y - height / 2, width, height }, scale };
 }
 
-/** The view the client must lock to. No nodes: (0,0) at 100%; a pane with no area: the nodes' mean at 100%. */
-export function homeOf(nodes: readonly NamedNode[], pane: Pane): Home {
-  if (nodes.length === 0) return homeAt({ x: 0, y: 0 }, pane, 100);
-  const mean = {
-    x: nodes.reduce((sum, node) => sum + node.x, 0) / nodes.length,
-    y: nodes.reduce((sum, node) => sum + node.y, 0) / nodes.length,
+/** The view the client must lock to. No nodes: (0,0) at 100%; a pane with no area: the nodes' middle at 100%. */
+export function homeOf(area: DrawnAreaInput, pane: Pane): Home {
+  if (area.nodes.length === 0) return homeAt({ x: 0, y: 0 }, pane, 100);
+  const nodeBoxes = area.nodes.map((node) => around(node, NODE_ROOM));
+  const ofNodes = boundsOf(nodeBoxes);
+  const centre = { x: (ofNodes.left + ofNodes.right) / 2, y: (ofNodes.top + ofNodes.bottom) / 2 };
+  if (!(pane.width > 0 && pane.height > 0)) return homeAt(centre, pane, 100);
+  const whole = boundsOf([
+    ...nodeBoxes,
+    ...area.names.map(nameBounds),
+    ...area.curves.flatMap(curveBounds),
+  ]);
+  const bounds: Bounds = {
+    left: whole.left - MARGIN,
+    right: whole.right + MARGIN,
+    top: whole.top - MARGIN,
+    bottom: whole.bottom + MARGIN,
   };
-  if (!(pane.width > 0 && pane.height > 0)) return homeAt(mean, pane, 100);
-  const rooms = nodes.map(roomOf);
-  const left = Math.min(...rooms.map((room) => room.left));
-  const right = Math.max(...rooms.map((room) => room.right));
-  const top = Math.min(...rooms.map((room) => room.top));
-  const bottom = Math.max(...rooms.map((room) => room.bottom));
   const full = visibleAt(pane, 100);
-  const scale = Math.min(100, Math.max(MIN_SCALE, 100 * Math.min(full.width / (right - left), full.height / (bottom - top))));
+  const fit = Math.min(full.width / (bounds.right - bounds.left), full.height / (bounds.bottom - bounds.top));
+  const scale = Math.min(100, Math.max(MIN_SCALE, 100 * fit));
   const visible = visibleAt(pane, scale);
-  return homeAt({ x: centreOn(mean.x, left, right, visible.width), y: centreOn(mean.y, top, bottom, visible.height) }, pane, scale);
+  return homeAt(
+    { x: centreOn(centre.x, bounds.left, bounds.right, visible.width), y: centreOn(centre.y, bounds.top, bounds.bottom, visible.height) },
+    pane,
+    scale,
+  );
 }
 
 const sameHome = (a: Home, b: Home): boolean => a.scale === b.scale && identicalBox(a.box, b.box);

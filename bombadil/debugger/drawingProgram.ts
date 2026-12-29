@@ -88,9 +88,9 @@ function closesCircle(b: Build, from: number, field: string, to: number): boolea
   return false;
 }
 
-function allocate(b: Build): number {
+function allocate(b: Build, zeroed = false): number {
   b.allocated += 1;
-  b.nodes.set(b.allocated, { value: null, links: Object.fromEntries(b.fields.map((f) => [f, null])), set: new Set() });
+  b.nodes.set(b.allocated, { value: zeroed ? 0 : null, links: Object.fromEntries(b.fields.map((f) => [f, null])), set: new Set() });
   return b.allocated;
 }
 
@@ -122,15 +122,15 @@ type Add = (weight: number, line: string, effect: () => void) => void;
  * value and every field are set at once.
  */
 function addAllocations(b: Build, x: string, target: string, weight: number, add: Add): void {
-  const point = () => b.vars.set(x, allocate(b));
+  const point = (zeroed = false) => b.vars.set(x, allocate(b, zeroed));
   if (!b.freedAny) {
-    add(weight, `${target} = ${MALLOC};`, point);
+    add(weight, `${target} = ${MALLOC};`, () => point(false));
     return;
   }
-  add(weight * CALLOC_SHARE, `${target} = ${CALLOC};`, point);
+  add(weight * CALLOC_SHARE, `${target} = ${CALLOC};`, () => point(true));
   if (b.lines.length + 2 + b.fields.length > MAX_STATEMENTS) return;
   add(weight, `${target} = ${MALLOC};`, () => {
-    point();
+    point(false);
     const node = b.nodes.get(b.allocated) as Node;
     node.value = valueOf(b, null);
     b.lines.push(`${x}->value = ${node.value};`);

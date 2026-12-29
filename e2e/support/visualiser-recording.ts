@@ -5,6 +5,7 @@ import { LIST_ROLES, READ_LIST_SOURCE } from './list-view';
 import { LIST_SHAPES } from './list-drawing';
 import { SORTING_SHAPES, sortingOffScreen } from './sorting-drawing';
 import { describeView, paintShows, READ_VIEW_SOURCE, ROLE_OF, type SortingView } from './sorting-view';
+import { classifyRunSample, INITIAL_RUN_END, runEndTransition, type RunEndState } from './run-end-state';
 import { stepToTheEnd, type DrawingReader } from './step-loop';
 import { describeTreeView, type TreeView } from './tree-notation';
 import { READ_TREE_SOURCE } from './tree-view';
@@ -124,50 +125,69 @@ export class VisualiserRecording {
     throw new Error(`${context}: the code panel should mark one line with both aria-current="step" and data-current, or none; aria-current is on [${aria.join(', ')}], data-current on [${highlight.join(', ')}]`);
   }
 
-  /** What the page shows now, with the play button offered. */
-  private async now(topic: VisualiserTopic, context: string, mode: PlaybackCheckMode): Promise<ShownStep & { button: string }> {
+  /** What the page shows now, after two animation frames so active fades advance, with the play button and camera state. */
+  private async now(topic: VisualiserTopic, context: string, mode: PlaybackCheckMode): Promise<ShownStep & { button: string; view: unknown; panning: boolean }> {
     const { source, roles, notation } = READERS[topic];
-    const view = await this.page.evaluate(`(${source})(document.querySelector('#visualiser-canvas'), ${JSON.stringify(roles)})`);
+    const { view, panning } = (await this.page.evaluate(
+      `(async () => {
+        const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+        await frame();
+        await frame();
+        const stage = document.querySelector('[role="application"][aria-roledescription="drawing"]');
+        const isPanning = stage ? stage.getAnimations({ subtree: true }).some((animation) => animation instanceof CSSTransition && animation.transitionProperty === 'transform' && animation.playState === 'running') : false;
+        return { view: (${source})(document.querySelector('#visualiser-canvas'), ${JSON.stringify(roles)}), panning: isPanning };
+      })()`,
+    )) as { view: unknown; panning: boolean };
     return {
       button: (await this.visualiser.transport.playButton())?.name ?? '(no play button)',
       readout: await this.readout(context, mode),
       line: await this.line(context),
       narration: await this.visualiser.narration(),
       drawing: notation(view as never),
+      view,
+      panning,
     };
   }
 
   /**
    * Presses Run for `operation` and waits until that run has ended by itself: Replay offered at `Step M of M`, or
-   * Play with "No steps yet", with the same reading twice in a row. A new run has started once the narration,
-   * readout or play button differs from before Run, so the end of the run before can't pass for it.
+   * Play with "No steps yet", with the camera at rest and the same reading twice in a row across animation frames.
+   * A new run has started once the narration, readout or play button differs from before Run, so the end of the run
+   * before can't pass for it.
    */
   private async runToTheEnd(topic: VisualiserTopic, operation: VisualiserOperation, context: string, mode: PlaybackCheckMode): Promise<ShownStep> {
-    const { button: _button, ...before } = await this.now(topic, context, mode);
+    const { button: _button, view: _view, panning: _panning, ...before } = await this.now(topic, context, mode);
+    const beforeJson = JSON.stringify(before);
     await this.visualiser.run(operation.command, ...operation.args);
-    let started = false;
-    let previous = '';
-    let ended: ShownStep | null = null;
+    let state: RunEndState<ShownStep> = INITIAL_RUN_END;
     await expect
       .poll(
         async () => {
-          const { button, ...shown } = await this.now(topic, context, mode);
+          const { button, view, panning, ...shown } = await this.now(topic, context, mode);
+          const shownJson = JSON.stringify(shown);
+          state = runEndTransition(
+            state,
+            classifyRunSample(state.stage, shown, button, panning ? 'panning' : 'still', JSON.stringify({ shown, view }), shownJson, beforeJson),
+          );
           const playing = `${button} at "${shown.readout}"`;
-          started ||= button === 'Pause' || JSON.stringify(shown) !== JSON.stringify(before);
-          if (!started) return `not started: still ${playing}, narration "${shown.narration}"`;
-          const end = /^Step (\d+) of \1$/.test(shown.readout) ? button === 'Replay' : shown.readout === 'No steps yet' && button === 'Play';
-          if (!end) return `still playing: ${playing}`;
-          const now = JSON.stringify(shown);
-          const settled = now === previous;
-          previous = now;
-          ended = shown;
-          return settled ? 'ended' : `ended, settling: ${now}`;
+          switch (state.stage) {
+            case 'waiting':
+              return `not started: still ${playing}, narration "${shown.narration}"`;
+            case 'playing':
+              return panning ? `ended, camera panning: ${playing}` : `still playing: ${playing}`;
+            case 'settling':
+              return `ended, settling: ${shownJson}`;
+            case 'settled':
+              return 'ended';
+            default:
+              return state satisfies never;
+          }
         },
         { message: `${context}: Run ${operation.command}(${operation.args.join(', ')}) should play to its end by itself (Replay at "Step M of M", or Play and "No steps yet") and hold still`, timeout: endTimeout(), intervals: [100] },
       )
       .toBe('ended');
-    if (!ended) throw new Error(`${context}: no reading of the end of the run`);
-    return ended;
+    if (state.stage !== 'settled') throw new Error(`${context}: no settled reading of the end of the run`);
+    return state.step;
   }
 
   /**
