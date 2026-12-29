@@ -53,7 +53,7 @@ type ArrayType = Extract<DebugType, { kind: 'array' }>;
  * recorded or followed, unless it's that struct, or one is a field inside the
  * other. The first struct found at an address has its entry, until one is found
  * that starts with it. A static variable's never replaces one, as it may be out
- * of date.
+ * of date. Nor does one stored in a union, which may not be the one in use.
  */
 export const readHeap = (
   types: DebugType[],
@@ -66,8 +66,7 @@ export const readHeap = (
   remembered: RememberedStructsOptions = {},
   rememberedFromStatics: RememberedStructsOptions = {}
 ): Record<string, HeapEntry> => {
-  const heap: Record<string, HeapEntry> = Object.create(null);
-  /** The type of each entry in `heap`, by address. */
+  /** The type of each heap entry, by address. */
   const entryTypes = new Map<number, number>();
   const inAllocation = (address: number, size: number) => {
     const allocation = allocationOf(address);
@@ -86,13 +85,16 @@ export const readHeap = (
 
   // A list rather than recursion, so a long linked list can't overflow the
   // call stack.
-  const pendingStack: [number, number][] = [];
+  const pendingStack: [number, number, boolean][] = [];
   const visited = new Set<string>();
-  const visit = (index: number, address: number) => {
+  /** `inUnion` is for what's stored in a union. It can be visited again without. */
+  const visit = (index: number, address: number, inUnion = false) => {
     const key = `${index}@${address}`;
     if (visited.has(key)) return;
-    visited.add(key);
-    pendingStack.push([index, address]);
+    const visitKey = inUnion ? `${key} in union` : key;
+    if (visited.has(visitKey)) return;
+    visited.add(visitKey);
+    pendingStack.push([index, address, inUnion]);
   };
   const visitInGivenOrder = (structs: Iterable<[number, number]>) =>
     [...structs].reverse().forEach(([type, address]) => visit(type, address));
@@ -130,7 +132,13 @@ export const readHeap = (
     }
   };
 
-  const recordHeapStruct = (index: number, resolved: number, type: StructType, address: number) => {
+  const recordHeapStruct = (
+    index: number,
+    resolved: number,
+    type: StructType,
+    address: number,
+    inUnion: boolean
+  ) => {
     if (inAllocation(address, type.size)) {
       const struct: ReachedStruct = [address, address + type.size, resolved];
       switch (stage.from) {
@@ -144,7 +152,7 @@ export const readHeap = (
             // What it starts with may still be there. A static variable's own
             // pointer may be out of date, so that says nothing.
             const start = stage.from === 'statics' ? null : startOf(types, index);
-            if (start) visit(start.type, address);
+            if (start) visit(start.type, address, inUnion);
             return;
           }
           break;
@@ -154,24 +162,25 @@ export const readHeap = (
       stage.found.push(struct);
 
       const entryType = entryTypes.get(address);
-      const isEntry = (start: number) => resolveTypeIndex(types, start) === entryType;
+      const entryStruct = entryType === undefined ? null : resolveTypeIndex(types, entryType);
+      const isEntry = (start: number) => resolveTypeIndex(types, start) === entryStruct;
       const replaces =
-        entryType !== undefined &&
-        entryType !== resolved &&
+        entryStruct !== null &&
+        entryStruct !== resolved &&
+        !inUnion &&
         stageRemembers() === remembered &&
         findInStarts(types, index, isEntry) !== null;
-      if (entryType === undefined || replaces) {
-        entryTypes.set(address, resolved);
-        heap[formatAddress(address)] = readHeapEntry(types, index, memory, address);
+      if (entryStruct === null || replaces) {
+        entryTypes.set(address, index);
         stageRemembers().onRemembered?.(address, index);
       }
     }
     type.fields
       .filter((field) => field.bitSize === undefined && mayContainPointers(field.type))
-      .forEach((field) => visit(field.type, address + field.offset));
+      .forEach((field) => visit(field.type, address + field.offset, inUnion || field.inUnion));
   };
 
-  const followArray = (type: ArrayType, address: number) => {
+  const followArray = (type: ArrayType, address: number, inUnion: boolean) => {
     const { size } = types[type.of];
     // Such as `struct node *a[n][0]`, which fits in memory however wrong n is.
     if (size === 0) return;
@@ -179,24 +188,26 @@ export const readHeap = (
     for (let i = 0; i < type.count; i += 1) {
       tick();
       const at = address + i * size;
-      if (!pointers || memory.getUint32(at, true) >= LOWEST_VALID_ADDRESS) visit(type.of, at);
+      if (!pointers || memory.getUint32(at, true) >= LOWEST_VALID_ADDRESS)
+        visit(type.of, at, inUnion);
     }
   };
 
-  const inspect = (index: number, address: number) => {
+  const inspect = (index: number, address: number, inUnion: boolean) => {
     const resolved = resolveTypeIndex(types, index);
     const type = types[resolved];
     if (type.kind === 'pointer' && type.to !== null) followPointer(type.to, address);
-    else if (type.kind === 'struct') recordHeapStruct(index, resolved, type, address);
-    else if (type.kind === 'array' && mayContainPointers(type.of)) followArray(type, address);
+    else if (type.kind === 'struct') recordHeapStruct(index, resolved, type, address, inUnion);
+    else if (type.kind === 'array' && mayContainPointers(type.of))
+      followArray(type, address, inUnion);
   };
 
   const walk = () => {
     while (pendingStack.length > 0) {
       tick();
-      const [type, address] = pendingStack.pop()!;
+      const [type, address, inUnion] = pendingStack.pop()!;
       try {
-        inspect(type, address);
+        inspect(type, address, inUnion);
       } catch (error) {
         // An address past the end of memory has nothing to follow. Anything
         // else, such as checkTime stopping the walk, goes on up.
@@ -223,5 +234,12 @@ export const readHeap = (
   startStage('rememberedFromStatics');
   visitInGivenOrder(rememberedFromStatics.roots ?? []);
   walk();
+
+  // Read only now, so that one replaced on the way isn't read for nothing.
+  const heap: Record<string, HeapEntry> = Object.create(null);
+  entryTypes.forEach((type, address) => {
+    tick();
+    heap[formatAddress(address)] = readHeapEntry(types, type, memory, address);
+  });
   return heap;
 };

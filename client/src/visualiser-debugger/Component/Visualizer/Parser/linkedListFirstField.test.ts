@@ -4,13 +4,13 @@ import { CLANG_TIMEOUT, record } from '@/Services/debugger/wasm/__tests__/record
 import { DataStructureType, UserAnnotation } from '../../../Types/annotationType';
 import { LinkedListParser } from './linkedListParser';
 
-/** Draws lists of `typeName`, which has an int `value` and a pointer `next`. */
-const drawing = (typeName: `struct ${string}`): UserAnnotation => ({
+/** Draws lists of `typeName`, which has an int called `value` and a pointer `next`. */
+const drawing = (typeName: `struct ${string}`, value = 'value'): UserAnnotation => ({
   typeAnnotation: {
     [typeName]: {
       typeName,
       type: DataStructureType.LinkedList,
-      value: { typeName: 'int', name: 'value' },
+      value: { typeName: 'int', name: value },
       next: { typeName: `${typeName} *`, name: 'next' },
     },
   },
@@ -181,6 +181,30 @@ describe('LinkedListParser: a struct at the start of another', () => {
         await labelsAt('valueless.c', source, 10, drawing('struct node')),
         'valueless.c line 10: only the node that has a value'
       ).toEqual(['12']);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'doesn’t draw a node for a struct in a union that holds another',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct point { int x, y; };', // 2
+        'struct line { struct point start; int length; struct line *next; };', // 3
+        'struct shape { enum { LINE, DOT } kind; union { struct line line; struct point dot; }; };', // 4
+        'int main(void) {', // 5
+        '    struct shape *shape = calloc(1, sizeof(struct shape));', // 6
+        '    shape->kind = DOT;', // 7
+        '    shape->dot = (struct point){3, 4};', // 8
+        '    return shape->kind;', // 9
+        '}', // 10
+      ];
+
+      expect(
+        await labelsAt('kinds.c', source, 9, drawing('struct line', 'length')),
+        'kinds.c line 9: no nodes, as the shape holds a dot and not a line'
+      ).toEqual([]);
     },
     CLANG_TIMEOUT
   );

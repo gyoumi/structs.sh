@@ -135,6 +135,116 @@ describe('recordRun: whether a heap entry is a struct or the one it starts with'
   );
 
   it(
+    'doesn’t let one struct in a union replace another',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct point { int x, y; };', // 2
+        'struct line { struct point start; int length; };', // 3
+        'struct shape { int kind; union { struct line line; struct point dot; }; };', // 4
+        'int main(void) {', // 5
+        '    struct shape *shape = calloc(1, sizeof(struct shape));', // 6
+        '    shape->dot = (struct point){3, 4};', // 7
+        '    return shape->kind;', // 8
+        '}', // 9
+      ].join('\n');
+
+      expect(
+        heapAt(await record('shape.c', source), 8),
+        'shape.c line 8: the shape, and the dot in its union, not a line made of the dot'
+      ).toEqual([
+        'struct shape {"kind":0,"line":{"start":{"x":3,"y":4},"length":0},"dot":{"x":3,"y":4}}',
+        'struct point {"x":3,"y":4}',
+      ]);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'doesn’t let a struct further inside one in a union replace another',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct point { int x, y; };', // 2
+        'struct edge { struct point start; int length; };', // 3
+        'struct face { struct edge edges[1]; int sides; };', // 4
+        'struct shape { int kind; union { struct face face; struct point dot; }; };', // 5
+        'int main(void) {', // 6
+        '    struct shape *shape = calloc(1, sizeof(struct shape));', // 7
+        '    shape->dot = (struct point){3, 4};', // 8
+        '    return shape->kind;', // 9
+        '}', // 10
+      ].join('\n');
+
+      expect(
+        heapAt(await record('deep.c', source), 9),
+        'deep.c line 9: the shape, and the dot in its union, not a face or an edge made of the dot'
+      ).toEqual([expect.stringMatching(/^struct shape /), 'struct point {"x":3,"y":4}']);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'shows the struct in a union that a variable points to',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct point { int x, y; };', // 2
+        'struct line { struct point start; int length; };', // 3
+        'struct shape { int kind; union { struct line line; struct point dot; }; };', // 4
+        'int main(void) {', // 5
+        '    struct line *line = NULL;', // 6
+        '    struct shape *shape = calloc(1, sizeof(struct shape));', // 7
+        '    line = &shape->line;', // 8
+        '    line->length = 5;', // 9
+        '    return shape->kind;', // 10
+        '}', // 11
+      ].join('\n');
+
+      expect(
+        heapAt(await record('pointed.c', source), 10).sort(),
+        'pointed.c line 10: the line that line points to, not the dot that shares its memory'
+      ).toEqual([
+        'struct line {"start":{"x":0,"y":0},"length":5}',
+        expect.stringMatching(/^struct shape /),
+      ]);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'doesn’t let what a struct in a union starts with replace another, once it’s overwritten',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct point { int x, y; };', // 2
+        'struct edge { struct point start; int length; };', // 3
+        'struct face { struct edge edge; int sides; };', // 4
+        'struct other { int number; };', // 5
+        'struct spare { struct point unused; int gap; struct other other; };', // 6
+        'struct shape { int kind; union { struct face face; struct spare spare; }; };', // 7
+        'int main(void) {', // 8
+        '    struct shape *shape = calloc(1, sizeof(struct shape));', // 9
+        '    struct point *dot = &shape->spare.unused;', // 10
+        '    struct other *other = &shape->spare.other;', // 11
+        '    shape = NULL;', // 12
+        '    return dot->x + other->number;', // 13
+        '}', // 14
+      ].join('\n');
+
+      expect(
+        heapAt(await record('parts.c', source), 13).sort(),
+        'parts.c line 13: the shape, and only the dot and the other that its spare holds'
+      ).toEqual([
+        'struct other {"number":0}',
+        'struct point {"x":0,"y":0}',
+        expect.stringMatching(/^struct shape /),
+      ]);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
     'keeps the largest struct that still fits when a block shrinks',
     async () => {
       const source = [
