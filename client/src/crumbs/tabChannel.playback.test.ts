@@ -226,4 +226,20 @@ describe('the other tab follows a Next step pressed while a step plays', () => {
       `One tab (bubble sort on [${DATA.join(', ')}] at 1×) whose Next step pressed while a step plays finishes that step at once and plays the next, joined to a real one through sharedPlayback and applyChange: the change shared should send the other tab from where the step now playing was played from, so it stops at the same step. Cases that did not`
     ).toEqual([]);
   });
+
+  it('to the end at once, when the last step was the one under way', () => {
+    useFrameClock(FRAME_MS);
+    const { here, there } = oneStageTabs(1);
+    const last = here.getSnapshot().stepCount;
+    here.seekToStep(last - 1);
+    there.seekToStep(last - 1);
+    const link = linkTabs(here, there);
+    // The last step is short (25ms), so the second press comes before a frame can end it.
+    pressQuickly(link, 2, 0, 'after each press');
+    const want = `step ${last} of ${last}, complete`;
+    expect(
+      [here, there].map(where),
+      `Next step pressed twice at once from step ${last - 1} of ${last} (bubble sort on [${DATA.join(', ')}] at 1×): the second press ends the last step at once, so [this tab, the other tab] should both be complete right after it, not play the step out`
+    ).toEqual([want, want]);
+  });
 });

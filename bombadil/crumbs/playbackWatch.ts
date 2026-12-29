@@ -126,7 +126,7 @@ function toggled(from: From): Landing {
 /** Next step: exactly one step on from a still place (the end when that is the last); at least one while moving. Nothing at the end. */
 function nextOf(from: From): Landing | null {
   const action = NAMES.next;
-  if (from.kind === 'moving') return { as: 'paused', step: range(from.step + 1, NO_TOP), slider: range(from.slider, 100), exact: true, action, orEnd: true };
+  if (from.kind === 'moving') return { as: 'paused', step: range(from.step + 1, NO_TOP), slider: range(from.slider, 100), exact: true, action, orEnd: true, ...(from.of === null ? {} : { of: from.of }) };
   if (from.end) return null;
   const { step, of, slider } = from.place;
   if (step + 1 >= of) return { as: 'complete', step: range(of, of), slider: range(100, 100), exact: false, action };
@@ -199,9 +199,9 @@ export const leftInPlace = (landing: Landing, place: Place): boolean =>
 /** What a landing becomes once the toolbar shows a place within it with the right label; null until then. */
 function landed(landing: Landing, seen: SeenPlayback): PlaybackWatch | null {
   const place = placeOf(seen);
-  if (place === null || !within(place.step, landing.step) || !within(place.slider, landing.slider)) return null;
-  if (landing.startOf?.step === place.step && tenths(place.slider) > tenths(landing.startOf.slider)) return null;
+  if (place === null || !within(place.slider, landing.slider)) return null;
   if (landing.orEnd === true && atEnd(seen, place)) return { status: 'complete', place };
+  if (!within(place.step, landing.step) || (landing.startOf?.step === place.step && tenths(place.slider) > tenths(landing.startOf.slider))) return null;
   switch (landing.as) {
     case 'paused':
       if (seen.label !== 'Play') return null;

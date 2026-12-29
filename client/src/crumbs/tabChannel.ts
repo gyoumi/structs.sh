@@ -130,9 +130,13 @@ export const sharedPlayback = (
   stepForward: () => {
     const before = playbackAt(playback);
     playback.stepForward();
-    // Pressed during a step, that step ends at once and the next plays from its end.
+    // Pressed during a step, that step ends at once and the next plays from its end, if there is one.
     const after = playbackAt(playback);
-    share({ action: 'step-forward', from: after.playback === 'playing' ? after : before });
+    share(
+      after.playback === 'complete'
+        ? { action: 'finish' }
+        : { action: 'step-forward', from: after.playback === 'playing' ? after : before }
+    );
   },
   stepBackward: () => {
     const from = playbackAt(playback);

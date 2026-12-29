@@ -108,6 +108,10 @@ describe('Next step with one stage pressed again while the first is under way', 
     assert.equal(moved({ was: 'playing', watch: nextLanding }), 'on', 'Next with one stage while playing plays to the next step: expected "on"');
     assert.equal(moved({ action: null, was: 'landing', watch: nextLanding }), 'on', 'no action while a Next lands: it plays on, expected "on"');
   });
+  it('until it has landed, as the toolbar may show the jump late', () => {
+    const quickLanding = { ...nextLanding, landing: { ...nextLanding.landing, quick: true } };
+    assert.equal(moved({ action: null, was: 'landing', watch: quickLanding }), 'jumped', 'no action while a quick Next lands: the toolbar may still show the place before the jump, expected "jumped"');
+  });
   it('so the slider\'s leap across the jump is not passed as playing', () => {
     const second = moved({ was: 'landing', watch: nextLanding });
     const answers = feed(
