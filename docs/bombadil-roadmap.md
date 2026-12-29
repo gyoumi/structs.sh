@@ -1250,8 +1250,6 @@ cookies and `Server-Timing` included.
       state before, the age of the frame that showed it and 100ms more),
       never past 0 or 100, and pauses there; a
       key that moves nothing is dead. Each brings words for the trace.
-      Seen where it was taken from, such an action may not have moved yet, so
-      `playbackWatch.ts` lets it move once more, within its range (`late`).
     - The page (`toolKeyPage.ts`): which buttons have tabindex 0, which is
       focused, the toolbar's tooltips really shown (they are always in the
       page, `hidden`: visibility, opacity and size are read), and in the

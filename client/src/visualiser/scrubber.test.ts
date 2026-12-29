@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endAt, shownProgress } from './scrubber';
+import { draggedTo, grabAt, shownProgress } from './scrubber';
 
 /** A tenth written as the slider shows it: 1.1, never 1.1000000000000001. */
 const isExactTenth = (value: number) => Number(value.toFixed(1)) === value;
@@ -44,30 +44,37 @@ describe('shownProgress: the value the Animation progress slider shows and steps
   });
 });
 
-describe('endAt: the end of the run a pointer is at or past', () => {
-  const rail = { left: 604, right: 814 };
+describe('draggedTo: where a drag puts the slider, by where the thumb was grabbed', () => {
+  // As measured at 1440 wide: a rail of 210px and a thumb of 22px, so its middle is at 709 for 50.
+  const rail = { left: 604, width: 210 };
+  const press = (clientX: number, shown: number | null) =>
+    grabAt({ pointerId: 1, clientX }, rail, shown);
 
   it.each([
-    [844, 100, 'past the right end'],
-    [814, 100, 'on the right end'],
-    [813.9, null, 'just inside the right end'],
-    [709, null, 'in the middle'],
-    [604.1, null, 'just inside the left end'],
-    [604, 0, 'on the left end'],
-    [574, 0, 'past the left end'],
-  ] as const)('clientX %s on a rail from 604 to 814 is at end %s (%s)', (clientX, end, where) => {
+    ['its right half at 50', 717.8, 50, 844, 100, '30px past the right end'],
+    ['its left half at 50', 700.2, 50, 574, 0, '30px past the left end'],
+    ['its right half at 50', 717.8, 50, 822.8, 100, 'until its middle is at the right end'],
+    ['its right half at 50', 717.8, 50, 814, 95.8, 'until the pointer is at the right end'],
+    ['its right half at 50', 717.8, 50, 675.8, 30, '42px left'],
+    ['its right half at 99.9', 822.59, 99.9, 822.59, 99.9, 'nowhere, though it is past the end'],
+    ['its right half at 99.9', 822.59, 99.9, 820.49, 98.9, '2.1px left, still past the end'],
+    ['its left half at 0.1', 595.41, 0.1, 595.41, 0.1, 'nowhere, though it is past the start'],
+    ['its middle at 100', 814, 100, 814, 100, 'nowhere'],
+    ['its right half at 0', 612.8, 0, 612.8, 0, 'nowhere'],
+  ])('the thumb pressed by %s (x %s, showing %s) and moved to x %s is at %s: %s', (...row) => {
+    const [where, from, shown, to, wanted, how] = row;
     expect(
-      endAt(clientX, rail),
-      `clientX ${clientX}, ${where} of a rail from 604 to 814: expected ${end}`
-    ).toBe(end);
+      draggedTo(press(from, shown), to),
+      `thumb pressed by ${where}, moved ${how}: expected ${wanted}`
+    ).toBe(wanted);
   });
 
-  it('a rail with no width has no ends', () => {
-    [-10, 300, 310].forEach((clientX) => {
-      expect(
-        endAt(clientX, { left: 300, right: 300 }),
-        `clientX ${clientX} on a rail from 300 to 300 (no width): expected null`
-      ).toBeNull();
-    });
+  it.each([
+    [709, 50],
+    [667, 30],
+    [600, 0],
+    [820, 100],
+  ])('pressed on the rail and moved to x %s, the thumb comes to the pointer: %s', (to, wanted) => {
+    expect(draggedTo(press(640, null), to), `rail pressed at 640, moved to ${to}`).toBe(wanted);
   });
 });

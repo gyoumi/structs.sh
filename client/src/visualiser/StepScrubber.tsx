@@ -1,4 +1,4 @@
-import { ReactNode, useRef } from 'react';
+import { PointerEvent, ReactNode, useRef } from 'react';
 import {
   Slider,
   SliderControl,
@@ -7,7 +7,7 @@ import {
   SliderTrack,
 } from '@ui-sdk/react/slider';
 import { usePlayback, usePlaybackSnapshot } from './playback';
-import { endAt, shownProgress } from './scrubber';
+import { draggedTo, grabAt, shownProgress, type Grab } from './scrubber';
 
 export interface StepScrubberClasses {
   root?: string;
@@ -28,11 +28,31 @@ const StepScrubber = ({ classes, label = 'Animation progress', thumb }: StepScru
   const progress = usePlaybackSnapshot((s) => s.progress);
   const duration = usePlaybackSnapshot((s) => s.duration);
   const trackRef = useRef<HTMLDivElement>(null);
+  const thumbRef = useRef<HTMLDivElement>(null);
+  /** The latest press; it counts only while the slider follows a drag. */
+  const grabRef = useRef<Grab | null>(null);
 
-  /** The end of the run a pointer is at or past on the rail, or null. */
-  const railEnd = (clientX: number): 0 | 100 | null => {
+  const press = (event: PointerEvent<HTMLDivElement>) => {
     const track = trackRef.current;
-    return track === null ? null : endAt(clientX, track.getBoundingClientRect());
+    const held = grabRef.current;
+    // A second pointer does not take over the drag of the first.
+    const busy =
+      held !== null &&
+      held.pointerId !== event.pointerId &&
+      event.currentTarget.hasPointerCapture(held.pointerId);
+    if (track === null || event.button !== 0 || busy) return;
+    const onThumb = thumbRef.current?.contains(event.target as Node) === true;
+    const shown = onThumb ? shownProgress(session.getSnapshot().progress) : null;
+    grabRef.current = grabAt(event, track.getBoundingClientRect(), shown);
+  };
+
+  // The slider's own drag stops the pointer at the rail's ends, so a thumb held off its middle never
+  // reached them, and it says nothing while its own value stays the same.
+  const drag = (event: { pointerId: number; clientX: number }) => {
+    const grab = grabRef.current;
+    if (grab === null || grab.pointerId !== event.pointerId) return;
+    const to = draggedTo(grab, event.clientX);
+    if (to !== shownProgress(session.getSnapshot().progress)) session.seekToPercent(to);
   };
 
   return (
@@ -47,28 +67,25 @@ const StepScrubber = ({ classes, label = 'Animation progress', thumb }: StepScru
       format={(value: number) => `${Math.round(value)}%`}
       onValueChange={(value, details) => {
         if (details.reason === 'imperative') return;
-        // A drag at or past an end is the end's (onPointerMove), however the thumb was grabbed.
-        if (
-          details.reason === 'drag' &&
-          details.event !== undefined &&
-          railEnd(details.event.clientX) !== null
-        )
+        if (details.reason === 'drag') {
+          details.cancel();
+          if (details.event !== undefined) drag(details.event);
           return;
+        }
         session.seekToPercent(Array.isArray(value) ? value[0] : value);
       }}
     >
       <SliderControl
         className={classes.control}
+        onPointerDown={press}
         onPointerMove={(event) => {
           // The slider captures the pointer on the control for as long as a drag goes on.
-          if (duration === 0 || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
-          const end = railEnd(event.clientX);
-          if (end !== null && session.getSnapshot().progress !== end) session.seekToPercent(end);
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) drag(event);
         }}
       >
         <SliderTrack ref={trackRef} className={classes.track}>
           <SliderIndicator className={classes.indicator} />
-          <SliderThumb className={classes.thumb} aria-label={label}>
+          <SliderThumb ref={thumbRef} className={classes.thumb} aria-label={label}>
             {thumb}
           </SliderThumb>
         </SliderTrack>

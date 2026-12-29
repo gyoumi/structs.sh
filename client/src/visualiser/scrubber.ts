@@ -5,10 +5,30 @@ export const shownProgress = (progress: number): number => {
   return Math.min(999, Math.max(1, Math.round(progress * 10))) / 10;
 };
 
-/** The end of the run the pointer is at or past, or null between the rail's ends. */
-export const endAt = (clientX: number, rail: { left: number; right: number }): 0 | 100 | null => {
-  if (rail.right <= rail.left) return null;
-  if (clientX >= rail.right) return 100;
-  if (clientX <= rail.left) return 0;
-  return null;
+/** A press on the slider: the rail as it was then, and how far right of the thumb's middle it was, in pixels. */
+export interface Grab {
+  pointerId: number;
+  left: number;
+  width: number;
+  offset: number;
+}
+
+type Press = { pointerId: number; clientX: number };
+
+/** A press on the thumb, which showed `shown`, or on the rail (null), where the thumb comes to the pointer. */
+export const grabAt = (
+  { pointerId, clientX }: Press,
+  { left, width }: { left: number; width: number },
+  shown: number | null
+): Grab => ({
+  pointerId,
+  left,
+  width,
+  offset: shown === null ? 0 : clientX - (left + (shown / 100) * width),
+});
+
+/** Where a drag puts the slider, in tenths: the thumb keeps its distance to the pointer and stops at the rail's ends. */
+export const draggedTo = (grab: Grab, clientX: number): number => {
+  const percent = ((clientX - grab.offset - grab.left) / grab.width) * 100;
+  return Math.min(1000, Math.max(0, Math.round(percent * 10))) / 10;
 };

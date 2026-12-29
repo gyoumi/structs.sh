@@ -23,7 +23,13 @@ export class SliderDrag {
     private readonly rail: { x: number; y: number; width: number },
     readonly offset: number,
     readonly grip: Grip,
+    private readonly pressedX: number,
   ) {}
+
+  /** How far beyond the rail's nearer end the press was, in pixels; negative inside it. */
+  get overhang(): number {
+    return Math.max(this.pressedX - this.rail.x - this.rail.width, this.rail.x - this.pressedX);
+  }
 
   /** Moves the pointer there in 8 steps, still pressed, then lets two frames draw. */
   async moveTo(place: Place): Promise<void> {
@@ -35,6 +41,24 @@ export class SliderDrag {
           : this.rail.x + this.rail.width * place.fraction;
     await this.page.mouse.move(x, this.rail.y, { steps: 8 });
     await this.page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  }
+
+  /** Where a slider that showed `shown` at the press should be with the pointer at `fraction` of the rail: as far on as the pointer moved. */
+  carriedTo(shown: number, fraction: number): number {
+    return shown + fraction * 100 - ((this.pressedX - this.rail.x) / this.rail.width) * 100;
+  }
+
+  /** Moves the pointer by a few pixels from where it pressed, still pressed, then lets two frames draw. */
+  async nudge(dx: number, dy: number): Promise<void> {
+    await this.page.mouse.move(this.pressedX + dx, this.rail.y + dy);
+    await this.page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  }
+
+  /** Takes the pointer from the slider in the middle of the drag, as a browser may: moves outside it no longer reach it. */
+  async loseCapture(): Promise<void> {
+    await this.page.locator('[data-slot="slider-control"]').evaluateAll((controls) => {
+      for (const control of controls) for (let id = 0; id < 20; id += 1) if (control.hasPointerCapture(id)) control.releasePointerCapture(id);
+    });
   }
 
   async release(): Promise<void> {
@@ -92,7 +116,7 @@ export class PlaybackSlider {
     const y = thumb.y + thumb.height / 2;
     await this.page.mouse.move(x, y);
     await this.page.mouse.down();
-    return new SliderDrag(this.page, { x: rail.x, y, width: rail.width }, ((x - centre) / rail.width) * 100, grip);
+    return new SliderDrag(this.page, { x: rail.x, y, width: rail.width }, ((x - centre) / rail.width) * 100, grip, x);
   }
 
   /** Focuses the slider without moving it and presses `key` on it. */

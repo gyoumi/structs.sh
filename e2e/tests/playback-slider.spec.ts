@@ -118,6 +118,63 @@ test.describe('Animation progress slider', () => {
       }
     });
 
+    test('near an end, the part of the thumb beyond the rail moves it only as far as the pointer moves', async ({ page, visualiser }) => {
+      const slider = new PlaybackSlider(page);
+      const playback = new StagePlayback(page);
+      await visualiser.open('sorting-algorithms', BUBBLE.data);
+      await visualiser.runToEnd('bubble');
+      for (const { grip, end, key, shown } of [
+        { grip: 'right half', end: 'End', key: 'ArrowDown', shown: 99.9 },
+        { grip: 'left half', end: 'Home', key: 'ArrowUp', shown: 0.1 },
+      ] as const) {
+        await slider.press(end);
+        await slider.press(key);
+        await slider.expectShown(shown, `${BUBBLE.name}, ${end} then ${key} on the slider`);
+        const before = await playback.state(BUBBLE.name);
+        const drag = await slider.grab(grip, BUBBLE.name);
+        const ctx = `${BUBBLE.name}, paused at ${shown}, thumb pressed by its ${grip}, ${drag.overhang.toFixed(1)}px beyond the rail`;
+        expect(drag.overhang, `${ctx}: the press should be beyond the rail, or this checks nothing`).toBeGreaterThan(3);
+        await drag.nudge(0, 1);
+        await playback.expectProgressStays(`${ctx}, moved 1px down`, 300);
+        await drag.release();
+        expect({ shown: await slider.shown(), ...(await playback.state(ctx)) }, `${ctx}, moved 1px down and released: nothing should move`).toEqual({ shown, ...before });
+      }
+    });
+
+    test('a drag that loses the pointer still goes to the end it is dragged past', async ({ page, visualiser }) => {
+      const slider = new PlaybackSlider(page);
+      await visualiser.open('sorting-algorithms', BUBBLE.data);
+      await visualiser.runToEnd('bubble');
+      await STARTS['about the middle'](visualiser, slider);
+      const drag = await slider.grab('right half', BUBBLE.name);
+      await drag.moveTo({ fraction: 0.7 });
+      await drag.loseCapture();
+      await drag.moveTo('past the right end');
+      await drag.release();
+      await slider.expectShown(100, `${BUBBLE.name}, paused about the middle, ${drag.describe('past the right end')}, the slider losing the pointer at 70%: it should be at the end`, 2_000);
+    });
+
+    test('on /crumbs, a paused try grabbed near the end beyond the rail and dragged back does not end', async ({ page, crumbsPage }) => {
+      const slider = new PlaybackSlider(page);
+      await crumbsPage.serve(CRUMBS_12.crumb);
+      await crumbsPage.open();
+      await crumbsPage.run();
+      await crumbsPage.transport.pause();
+      await crumbsPage.transport.seek(0.985, `${CRUMBS_12.name}, try 1 run and paused`);
+      const from = await slider.shown();
+      const drag = await slider.grab('right half', CRUMBS_12.name);
+      const wanted = drag.carriedTo(from, 0.5);
+      const ctx = `${CRUMBS_12.name}, try 1 run, paused at ${from}, thumb pressed by its right half, ${drag.overhang.toFixed(1)}px beyond the rail`;
+      expect(drag.overhang, `${ctx}: the press should be over 2px beyond the rail, or this checks nothing`).toBeGreaterThan(2);
+      await drag.nudge(-2, 0);
+      await drag.moveTo({ fraction: 0.5 });
+      await drag.release();
+      await soft
+        .poll(async () => Math.abs((await slider.shown()) - wanted), { message: `${ctx}, moved 2px left, then to 50% and released: how far the slider is from ${wanted.toFixed(2)}, as far left as the pointer moved`, timeout: 2_000 })
+        .toBeLessThanOrEqual(0.15);
+      expect(await crumbsPage.canSkip(), `${ctx}, moved 2px left, then to 50% and released: the try should go on (Skip enabled)`).toBe(true);
+    });
+
     test('on /crumbs, a paused try dragged past the right end by its thumb ends the try', async ({ page, crumbsPage }) => {
       const slider = new PlaybackSlider(page);
       const playback = new StagePlayback(page);
