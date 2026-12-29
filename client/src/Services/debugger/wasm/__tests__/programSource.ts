@@ -1,10 +1,10 @@
 import {
   as,
   declareNumber,
+  declareStruct,
   numberCalled,
   type Scope,
   type Value,
-  withStruct,
   write,
 } from './expressionSource';
 import type { Look } from './programLooks';
@@ -44,26 +44,34 @@ const writeFunction = (
   const name = `f${index}`;
   const parameters = signature.parameters.map((type, i) => ({ type, name: `p${i}` }));
   const leave = { returning: returning(signature.returns), label: 'out' };
-  const scope = parameters.reduce<Scope>(
+  const withParameters = parameters.reduce<Scope>(
     (known, { type, name: parameter }) =>
-      type === 'struct'
-        ? // The debugger doesn't list a struct passed by value yet, so it isn't declared here.
-          withStruct(known, parameter)
-        : declareNumber(known, parameter, type),
+      type === 'struct' ? declareStruct(known, parameter) : declareNumber(known, parameter, type),
     { ...GLOBALS, locals: {}, blocks: [[]], callable, inLoop: false, leave }
   );
+  const scope = declareNumber(withParameters, 'kept', 'long long');
   const types = parameters.map(({ type }) => cType(type)).join(', ') || 'void';
   const declared =
     parameters.map(({ type, name: parameter }) => `${cType(type)} ${parameter}`).join(', ') ||
     'void';
   // A line is one step, however much is on it, so only its first look would be a step.
   const looksInside = signature.onOneLine ? null : looks;
+  const writer = createWriter(name, looksInside);
+  const result = write(signature.result, scope);
   const body = [
+    'static long long kept = 7;',
     '{',
-    ...createWriter(name, looksInside).block(signature.body, scope),
+    ...writer.block(signature.body, scope),
     '}',
     'out:;',
-    leave.returning(write(signature.result, scope)),
+    // By default, clang builds a struct that's returned by name in the caller's memory.
+    ...(signature.returns === 'struct'
+      ? [
+          `struct pair made = make_pair(${result.c});`,
+          ...writer.look(declareStruct(scope, 'made')),
+          'return made;',
+        ]
+      : [leave.returning(result)]),
   ];
   return [
     `${cType(signature.returns)} ${name}(${declared}) {`,

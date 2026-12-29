@@ -11,12 +11,14 @@ const GLIDE_TIMEOUT = 5000;
 const NINE: DrawnArea = {
   centre: { x: 800, y: 0 },
   bounds: { left: -70, right: 1710, top: -140, bottom: 170 },
+  covered: [],
 };
 
 /** The first three of them. */
 const THREE: DrawnArea = {
   centre: { x: 200, y: 0 },
   bounds: { left: -70, right: 510, top: -140, bottom: 170 },
+  covered: [],
 };
 
 /** Shows the drawing in a pane whose size changes reach the observer only through `notify`. */

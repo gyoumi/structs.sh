@@ -3,7 +3,7 @@ import type { Limits, StoppedEnd } from './recorder';
 import { type TraceEvent, WAITING_FOR_INPUT } from './run';
 
 /** wasm passes pointers and sizes as signed 32-bit numbers. */
-const unsigned = (value: number) => (value < 0 ? value + 2 ** 32 : value);
+export const unsigned = (value: number) => (value < 0 ? value + 2 ** 32 : value);
 
 export class LimitReached extends Error {
   constructor(readonly end: StoppedEnd) {

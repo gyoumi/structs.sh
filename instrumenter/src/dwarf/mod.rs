@@ -48,8 +48,18 @@ pub(crate) enum StatementKind {
 pub(crate) struct Variable {
     pub name: String,
     pub ty: usize,
-    /// Where it lives, from the function's frame base.
-    pub offset: i64,
+    pub location: Location,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Location {
+    /// At this offset from the function's frame base.
+    Frame(i64),
+    /// At the address in this wasm local, as a struct passed by value or a
+    /// variable-length array is.
+    Local(u32),
+    /// At this address in memory, as a function's `static` variable is.
+    Address(u64),
 }
 
 pub(crate) struct Function {
@@ -117,7 +127,7 @@ fn read(dwarf: &Dwarf, code_start: u32, source: &str) -> gimli::Result<DebugInfo
             let variables = functions
                 .iter()
                 .find(|(function, _)| function.ranges.iter().any(|r| r.contains(&offset)))
-                .map(|(_, scopes)| scopes::visible(scopes, address))
+                .map(|(_, scopes)| scopes::visible(reader.types, scopes, address))
                 .unwrap_or_default();
             info.statement_at_offset
                 .insert(offset, info.statements.len());

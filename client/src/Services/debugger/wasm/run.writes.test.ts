@@ -128,10 +128,16 @@ const variableAt = (run: Trace, line: number, name: string): Block => {
   );
   if (event?.type !== 'line') throw new Error(`no statement ran on ${describeLine(run, line)}`);
   const variable = run.debug.statements[event.statement].variables.find((v) => v.name === name);
-  if (!variable) throw new Error(`no variable ${name} in scope on ${describeLine(run, line)}`);
+  if (!variable || !('offset' in variable)) {
+    throw new Error(`no frame variable ${name} in scope on ${describeLine(run, line)}`);
+  }
+  const type = run.debug.types[variable.type];
+  if (type.kind === 'variable-length array') {
+    throw new Error(`${name} on ${describeLine(run, line)} is a variable-length array`);
+  }
   return {
     pointer: unsigned(event.frameBase + variable.offset),
-    size: run.debug.types[variable.type].size,
+    size: type.size,
   };
 };
 

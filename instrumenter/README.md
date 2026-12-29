@@ -10,7 +10,8 @@ outside the stack are reported.
 It also writes a `structs.debug` section describing each statement's line,
 the variables in scope there and where they live, and their types, named the
 way C writes a type on its own, such as `int [3]` or `struct node *`
-(`src/dwarf/`).
+(`src/dwarf/`). A variable-length array's type gives where its length is kept,
+and `typeTable.ts` in the client works out the type each call gives it.
 It takes the program's C source too, and turns its `//@structs` annotations
 into a `structs.visual` section: the tree's struct and fields, the root
 variable, and each operation's function, with its definition's text and the

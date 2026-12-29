@@ -6,6 +6,7 @@ import {
   type TreeField,
   type TreeOptions,
 } from '../debugger/wasm/debugSection';
+import { createTypeTable } from '../debugger/wasm/typeTable';
 import { isChar } from '../debugger/wasm/values';
 import type { VisualTree } from '../debugger/wasm/visualSection';
 
@@ -54,7 +55,7 @@ const inferTree = (types: DebugType[], struct: Struct): VisualTree | null => {
 
 export const isUnion = (struct: Struct) => struct.name.startsWith('union ');
 
-const treeStructs = ({ types }: DebugSection, annotated: VisualTree | null) => {
+const treeStructs = (types: DebugType[], annotated: VisualTree | null) => {
   const found = new Map<string, { struct: Struct; tree: VisualTree }>();
   types.forEach((type) => {
     if (type.kind !== 'struct' || isUnion(type) || found.has(type.name)) return;
@@ -66,7 +67,7 @@ const treeStructs = ({ types }: DebugSection, annotated: VisualTree | null) => {
 
 /** The program's structs that are tree nodes, worked out from their fields unless `annotated`. */
 export const findTrees = (debug: DebugSection, annotated: VisualTree | null): VisualTree[] =>
-  [...treeStructs(debug, annotated).values()].map(({ tree }) => tree);
+  [...treeStructs(createTypeTable(debug.types).types, annotated).values()].map(({ tree }) => tree);
 
 export const toTreeField = (types: DebugType[], { name, type }: Field): TreeField => {
   const resolved = resolveType(types, type);
@@ -99,8 +100,8 @@ export const treeOptions = (
   debug: DebugSection,
   annotated: VisualTree | null
 ): Map<string, TreeOptions> => {
-  const { types } = debug;
-  const trees = treeStructs(debug, annotated);
+  const { types } = createTypeTable(debug.types);
+  const trees = treeStructs(types, annotated);
   const options = new Map<string, TreeOptions>();
   types.forEach((type) => {
     if (type.kind !== 'struct' || isUnion(type) || options.has(type.name)) return;

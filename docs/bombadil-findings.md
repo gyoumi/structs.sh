@@ -26,13 +26,13 @@ by running their repros on it, except where the table says otherwise, and `dev` 
   - **Root cause:** `VisualiserController.doOperation` calls `this.finish()` on `currentTimeline` only, not element-owned `svg.js` timelines from `BSTCreateAnimationProducer.createTree` / `load` / `addBlock` (unlike `session.retheme`, which calls `finishDrawing(this.target)` first). Also affects linked lists, AVL, and sorting (`Add values` → immediate sort, which shows once the slider is dragged back).
   - **Fix:** `VisualiserController.doOperation` ends every shape's own fade (`finishDrawing`) before the operation draws anything. An operation that is refused leaves the fade alone. The gate in `treeActions.ts` is gone, and the BST, AVL and linked list specs now also run an operation partway through the fade (`newThenRun`).
 
-- **B2. Merge sort row-2 drops and Quick sort end pointers clip outside the stage mid-step.**
+- **B2. Merge sort row-2 drops and Quick sort end pointers clip outside the stage mid-step.** (Fixed.)
   - **Found by:** `sortingActiveBarsInView` pre-PR audit (`1d.2`).
   - **Repro:**
     - *Merge sort:* Open `/visualiser/sorting-algorithms` on a `390x844` phone (7 bars, tallest near 99) or desktop (10 bars), run Merge sort, and observe or pause during a `moveDown` step before the step ends. The highlighted bar drops by `maxBarHeight + 42` below the `354px` phone stage (~448px) before `Stage` refits on the next step change (and stays clipped indefinitely if paused mid-step).
     - *Quick sort:* On a `390x844` phone (7 bars), run Quick sort when the pivot lands at index `0` or `len - 1`; `initialisePointers` places `j` at index `-1` (left edge ~`-11px`) or `i` at index `len` before the step finishes and `Stage` refits.
   - **Root cause:** Neither `SortsMergeAnimationProducer` nor `SortsQuickAnimationProducer` overrides `stepBounds` (unlike linked list, BST, and hash table), so `Stage.tsx` only refits on step changes from already-visible geometry instead of zooming out ahead of the drop row and `-1`/`len` pointer positions.
-  - **Temporary gate:** `bombadil/visualiser/sortingProperties.ts` skips `sortingActiveBarsInView` via `isAffectedByMissingSortStepBounds(codePanelCell.current)` while Merge sort or Quick sort is `playing` or `paused` (Bubble, Insertion, and Selection sort stay strict). Remove that gate when fixing B2.
+  - **Fix:** `SortsAnimationProducer` now exposes `setTargetBounds` / `stepBounds`, and Merge sort (`mergeSortBounds`) and Quick sort (`quickSortBounds`) stamp a run-level envelope covering the drop row and `-1`/`len` pointers before producing steps so `Stage.tsx` zooms out once at step 0 and fits back on completion. The temporary `isAffectedByMissingSortStepBounds` gate in `bombadil/visualiser/sortingProperties.ts` and `sortingViewportChecks.ts` is gone, so `sortingActiveBarsInView` now checks all five sorts strictly while playing and paused.
 
 - **B3. The debugger console prints a `gcc` line for a file that was never compiled.** (Fixed in #290.)
   - **Found by:** `2a.1` probe runs on `/debugger`.
@@ -192,29 +192,29 @@ by running their repros on it, except where the table says otherwise, and `dev` 
   - **Root cause:** `Console.tsx` trims the whole console chunk (prompt and line) and then removes the prompt with its trailing space, so the line keeps its leading spaces and no `startsWith` matches.
   - **Fix:** the line is trimmed before its command is read. `shellCommands.ts` types commands after a space.
 
-- **B29. A type set to Not Visualized is still drawn.**
+- **B29. A type set to Not Visualized is still drawn.** (Fixed.)
   - **Found by:** `2c.3` probes on `/debugger`; with the gate removed, `drawingShown` fails in a live `debugger-configure` run (`struct item` Not Visualized: expected only `0x0<-solo`, drawn also `10<-list`, `20`, `30<-last`).
   - **Repro:** compile `annotate.c` and step to line 37 with Configure open. Set `struct item` to Not Visualized: its list stays drawn, also at every later step.
   - **Root cause:** `TypeAnnotation.tsx` only calls its own `setSelectedRole`; nothing removes the type's annotation from the store, so the parser still draws it.
-  - **Temporary gate:** `bombadil/debugger/configDrawing.ts` (`expectedDrawing`): no drawing is compared while a type that can be drawn is Not Visualized; its row still is. Remove that line when fixing B29.
+  - **Fix:** `TypeAnnotation.tsx` now updates `typeSettings` in `globalStateStore` via `setTypeRole`, which removes the type's entry from `userAnnotation.typeAnnotation` when set to `Not Visualized` and restores defaults when switched back to `Linked List Node`. The B29 gate in `bombadil/debugger/configDrawing.ts` is gone, so `expectedDrawing` compares drawings with types turned off.
 
-- **B30. Type settings are lost when Types closes or Inspect is visited.** (Sections fixed in #304; type settings still open.)
+- **B30. Type settings are lost when Types closes or Inspect is visited.** (Fixed.)
   - **Found by:** `2c.3` probes on `/debugger`; with the gate removed, `configRolesImmediate` fails in a live `debugger-configure` run (after Inspect and back, `struct pair` shows Not Visualized, its default role).
   - **Repro:** compile `annotate.c`, step once, set `struct item`'s Node Data to `weight` or a type to Not Visualized. Close Types for longer than its fade, or open Inspect and come back: every type is back to its default (Linked List Node, the first Node Data and Next Node) and the drawing changes with it. Stack settings are kept. A closed section also opened again after a visit to Inspect.
   - **Root cause:** `TypeAnnotation.tsx` and `ConfigurationSelect` keep the choice in `useState`, and `LinkedListNodeAnnotation.tsx` registers the defaults again when it mounts. `CollapsibleSection.tsx` started with `useState(true)`; since #304 the sections are kept in `configSectionsStore.ts`. Radix Tabs unmount the hidden tab, and a closed section unmounts its rows.
-  - **Temporary gate:** `bombadil/debugger/configActions.ts` (`canCloseTypes`, `canLeaveConfigure`): Types is closed and Configure left only while every type has its default settings. Make both return true when fixing B30.
+  - **Fix:** `TypeAnnotation`, `LinkedListNodeAnnotation`, and `ConfigurationSelect` are now controlled from `globalStateStore.visualizer.typeSettings` (`typeSettings.ts`), so custom roles, `Not Visualized`, impossible-role errors, and selected fields persist across collapsing `Types` and visiting `Inspect` until a new Compile clears them. The `canCloseTypes` and `canLeaveConfigure` gates in `bombadil/debugger/configActions.ts` are gone.
 
-- **B31. Nothing is drawn for steps that arrive while the type rows are not on the page.**
+- **B31. Nothing is drawn for steps that arrive while the type rows are not on the page.** (Fixed.)
   - **Found by:** `2c.3` probes on `/debugger`; with the gate removed, `drawingShown` fails in a live `debugger-configure` run (first step made in Inspect after a recompile, then stepped to line 37: expected `10<-list`, `20`, `30<-last` and `4<-solo`, drawn nothing).
   - **Repro:** compile `annotate.c`, open Inspect (or close Types) and step to line 37: the drawing stays empty, and the steps passed stay empty. Opening Configure with Types open draws the latest step only.
   - **Root cause:** a type's annotation is registered only when `LinkedListNodeAnnotation.tsx` mounts, which needs the Configure tab and an open Types section. Until then the parser has no annotation to draw with.
-  - **Temporary gate:** `bombadil/debugger/configActions.ts` (`firstStepActions`): the first step of a session is made with Configure selected and Types open. Until that step arrives, `configActions` only waits. Set `ready` to true and remove that wait when fixing B31.
+  - **Fix:** `addTypeDeclaration` in `globalStateStore` now registers each type's default `TypeSetting` and `userAnnotation.typeAnnotation` immediately when the declaration arrives, so steps draw even while `Inspect` is selected or `Types` is closed. The `firstStepActions` gate in `bombadil/debugger/configActions.ts` is gone.
 
-- **B32. A changed setting only redraws the latest step.**
+- **B32. A changed setting only redraws the latest step.** (Fixed.)
   - **Found by:** `2c.3` probes on `/debugger`; with the gate removed, `drawingShown` fails in a live `debugger-configure` run (back at a step made before the change: the old Next Node's chains are drawn).
   - **Repro:** compile `annotate.c`, step past line 37, change Next Node to `prev` and step back: the earlier step shows the old nodes and labels.
   - **Root cause:** `Controls.tsx` parses only `latestProgramState`, and `pushOrReplaceLatestStep` (`frontendStateStore.ts`) replaces only the last entry; earlier steps keep the drawing they were parsed with.
-  - **Temporary gate:** `bombadil/debugger/configExtractor.ts` (`fresh`): a step is compared only if no setting changed after a later step had arrived. Compare every step when fixing B32.
+  - **Fix:** `VisualizerMain.tsx` now derives the shown step's graph from the displayed step's `programState` and current `userAnnotation` via `useMemo` (instead of `Controls.tsx` reparsing only `latestProgramState`), so any displayed step — including earlier steps stepped back to or edited in place — immediately reflects current settings. The `fresh` gate in `bombadil/debugger/configExtractor.ts` is gone, so every step is compared.
 
 - **B33. The Configure section headers cannot be used with the keyboard.** (Minor.) (Fixed in #304.)
   - **Found by:** `2c.3` probes on `/debugger`.
@@ -328,11 +328,11 @@ by running their repros on it, except where the table says otherwise, and `dev` 
   - **Root cause:** locking always goes to 100% (a viewBox of `2*max(pane,500)`), whatever the drawing's size.
   - **Fix:** locked, the view zooms out just far enough to show every node, its value, its names and room for its arrows, never past 100% and never below 25%, the limit of manual zoom. A drawing that fits stays centred on its nodes' mean, moved only as far as needed. The percent label shows the scale, and unlocking keeps the view. A drawing too big even for 25% is still cut off. Bombadil computes the same view and checks it (`viewMatches`), and `wholeDrawingSeen` checks on the page that no node, value or name lies outside the svg while locked above 25%. Playwright checks 9 and 3 nodes at 1280x800, 9 on a phone, and unlocking (`debugger-fit.spec.ts`).
 
-- **B51. Leaving `/crumbs` while the answer's body arrives logs an error.** (Minor.)
+- **B51. Leaving `/crumbs` while the answer's body arrives logs an error.** (Fixed.)
   - **Found by:** the review of `3a.1`, on `/crumbs`, and confirmed by a probe.
   - **Repro:** have `/api/crumbs` send its headers at once and its body 1s later, open `/crumbs` and click Go back after 0.4s: the console says `AbortError: signal is aborted without reason`. Leaving after the crumb has loaded logs nothing.
   - **Root cause:** in `useCrumb.ts`, the `catch` around `parseCrumb(await response.json())` logs every error, without checking `controller.signal.aborted` as the handler for the request itself does.
-  - **Temporary gate:** `loadActions.ts` leaves or reloads at the latest 0.4s before a slow answer is due (`INTERRUPT_BEFORE_MS`). Allow it at any time when fixing B51.
+  - **Fix:** `useCrumb.ts` logs nothing and sets no state when reading the body fails because the page was left. The fixture API sends a slow reply's headers and the first half of its body first and the rest 0.6s later, and `loadActions.ts` interrupts half of its interrupted slow requests between the two (`leftBody` in the trace), at any time.
 
 - **B52. Previous step from the end of bubble sort's run skips its last step.** (Minor.)
   - **Found by:** `3a.5`; a 60s `crumbs-playback` run failed `toolbarMatches` (bubble at the end, 69 of 69: Previous step showed step 67 of 69 at 99.7% instead of 68). A probe on all seven replies shows it every time on `bubble-exact-passes`, and on no other crumb.
@@ -340,11 +340,11 @@ by running their repros on it, except where the table says otherwise, and `dev` 
   - **Root cause:** `previousStepTime` (`client/src/visualiser-src/controller/stepTimes.ts`) takes the latest step time more than 25ms before now. Bubble's last step lasts no more than 25ms, so at the end the start of the last step is too close to count, and the one before it is taken.
   - **Temporary gate:** `skipsLastStep` (`bombadil/crumbs/playActions.ts`): the generator never presses Previous step from the end on the bubble crumb. `playbackWatch.ts` stays strict (one step back). Remove that gate when fixing B52.
 
-- **B53. Next step twice in quick succession with one stage moves on only one step.** (Minor.)
+- **B53. Next step twice in quick succession with one stage moves on only one step.** (Fixed.)
   - **Found by:** `3a.5` probes on `/crumbs` (quicksort, bubble, AVL and the forced order). With two stages (insertion, upset), the same two clicks move on two steps.
   - **Repro:** pause a run, then click Next step twice within the step's time (at 1×, 120ms to about 1s). The run plays to the end of the step under way and stops there, one step on.
   - **Root cause:** `stepForwards` (`client/src/visualiser-src/controller/VisualiserController.ts`) only sets the mode to `stepping` and plays; the pause comes from the callback at the end of the step under way, so a second click while stepping changes nothing. `dualSession.ts` instead jumps to the next step time at once.
-  - **Temporary gate:** none: the generator waits for Next step to land before its next act, and `playbackWatch.ts` takes a Next step pressed while moving as `s+1 or later`, so it checks neither one nor two steps. Pin two steps when fixing B53.
+  - **Fix:** Next step while a step from Next step is under way ends that step at once, at its time in `stepTimes` (`nextStepTime`), without its pause there, then plays the next step and pauses at its end; at the last step it goes to the end. So n quick clicks move on n steps, as with two stages. Tabs showing the same run step from where the step now under way was played from, or go to the end when that press ended the run, so they stop at the same step. In Bombadil, the second click of Next twice with one stage comes while the first is under way (`one:nextQuick` in the trace), `playbackWatch.ts` wants it one step past where the first lands (nothing more once that is the end), and the jump is no evidence of the run's pace (`playTrail.ts`).
 
 - **B54. Dragging the slider's thumb past the right end stops short of the end.** (Minor.)
   - **Found by:** `3a.5`; in a 60s `crumbs-playback` run, the way to end a try by a drag past the slider's right end left the try running (paused at 99.5%; bubble at step 66 of 69).

@@ -1,7 +1,7 @@
 // What the Configure tab should show (2c.3), as a pure reducer over what the
 // person did: the tab and sections shown, each type's role and fields (Linked
 // List Node, Binary Tree Node, Not Visualized), and the stack roles chosen by
-// variable name. Unit tested in Node.
+// variable name. Settings survive section toggles and tabs. Unit tested in Node.
 import { canBeList, canBeTree, type FieldName, type TypeInfo } from './annotatePrograms.ts';
 
 export type TypeSetting =

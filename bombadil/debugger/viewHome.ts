@@ -2,7 +2,8 @@
 // own copy of the client's numbers (drawnArea.ts + homeView.ts), so a change
 // to them there shows up here. Locked, the whole drawing is in view at 100%
 // or less, no less than 25%, as near the middle of its nodes' bounding box
-// as it can be. Unit tested in Node.
+// as it can be, moving clear of the right-hand controls only when a control
+// would lie over a node or a name. Unit tested in Node.
 import { identicalBox, MIN_SCALE, viewSize, type Box, type Pane, type Point } from './viewWatch.ts';
 
 /** The viewBox the locked view shows, and its scale in percent. */
@@ -21,6 +22,7 @@ export type HomeSample = { status: 'moving' } | { status: 'measuring' | 'stable'
 export const REST_MS = 300;
 
 type Bounds = { left: number; right: number; top: number; bottom: number };
+type Insets = { right: number; top: number; bottom: number };
 
 /** Client drawnArea.ts constants in canvas units (LIST_SCALE = TREE_SCALE = 2). */
 const NODE_ROOM = 54;
@@ -31,11 +33,18 @@ const LETTER_HALF = 12;
 const MARGIN = 6;
 const CURVE_SAMPLES = 96;
 
-/** What the pane shows at `scale`: the svg fits the whole viewBox, so one axis shows more than it. */
-function visibleAt(pane: Pane, scale: number): Pane {
+const LOCK_BUTTON = { width: 50, height: 50 };
+const PERCENT_LABEL = { width: 60, height: 40 };
+const NO_INSETS: Insets = { right: 0, top: 0, bottom: 0 };
+const CLEAR_INSETS: readonly Insets[] = [
+  { right: PERCENT_LABEL.width, top: 0, bottom: 0 },
+  { right: 0, top: LOCK_BUTTON.height, bottom: PERCENT_LABEL.height },
+];
+
+/** View units per px at `scale`: the svg fits the whole viewBox, so one axis shows more than it. */
+function unitsPerPx(pane: Pane, scale: number): number {
   const size = viewSize(pane, scale);
-  const units = Math.max(size.width / pane.width, size.height / pane.height);
-  return { width: pane.width * units, height: pane.height * units };
+  return Math.max(size.width / pane.width, size.height / pane.height);
 }
 
 const boundsOf = (parts: readonly Bounds[]): Bounds =>
@@ -82,6 +91,43 @@ function homeAt(centre: Point, pane: Pane, scale: number): Home {
   return { box: { x: centre.x - width / 2, y: centre.y - height / 2, width, height }, scale };
 }
 
+function viewInside(
+  middle: Point,
+  bounds: Bounds,
+  pane: Pane,
+  insets: Insets,
+): { centre: Point; scale: number; fits: boolean } {
+  const rawWidth = pane.width - insets.right;
+  const rawHeight = pane.height - insets.top - insets.bottom;
+  const width = Math.max(1, rawWidth);
+  const height = Math.max(1, rawHeight);
+  const full = unitsPerPx(pane, 100);
+  const fit = Math.min((width * full) / (bounds.right - bounds.left), (height * full) / (bounds.bottom - bounds.top));
+  const scale = Math.min(100, Math.max(MIN_SCALE, 100 * fit));
+  const units = unitsPerPx(pane, scale);
+  return {
+    centre: {
+      x: centreOn(middle.x, bounds.left, bounds.right, width * units) + (insets.right * units) / 2,
+      y: centreOn(middle.y, bounds.top, bounds.bottom, height * units) + ((insets.bottom - insets.top) * units) / 2,
+    },
+    scale,
+    fits: rawWidth > 0 && rawHeight > 0 && 100 * fit >= MIN_SCALE - 1e-9,
+  };
+}
+
+function isCovered(covered: readonly Bounds[], pane: Pane, { centre, scale }: { centre: Point; scale: number }): boolean {
+  const units = unitsPerPx(pane, scale);
+  const slack = 1e-6 * units;
+  const right = centre.x + (pane.width * units) / 2;
+  const top = centre.y - (pane.height * units) / 2;
+  const bottom = centre.y + (pane.height * units) / 2;
+  return covered.some((box) => {
+    const underLock = box.right > right - LOCK_BUTTON.width * units + slack && box.top < top + LOCK_BUTTON.height * units - slack;
+    const underLabel = box.right > right - PERCENT_LABEL.width * units + slack && box.bottom > bottom - PERCENT_LABEL.height * units + slack;
+    return underLock || underLabel;
+  });
+}
+
 /** The view the client must lock to. No nodes: (0,0) at 100%; a pane with no area: the nodes' middle at 100%. */
 export function homeOf(area: DrawnAreaInput, pane: Pane): Home {
   if (area.nodes.length === 0) return homeAt({ x: 0, y: 0 }, pane, 100);
@@ -89,26 +135,21 @@ export function homeOf(area: DrawnAreaInput, pane: Pane): Home {
   const ofNodes = boundsOf(nodeBoxes);
   const centre = { x: (ofNodes.left + ofNodes.right) / 2, y: (ofNodes.top + ofNodes.bottom) / 2 };
   if (!(pane.width > 0 && pane.height > 0)) return homeAt(centre, pane, 100);
-  const whole = boundsOf([
-    ...nodeBoxes,
-    ...area.names.map(nameBounds),
-    ...area.curves.flatMap(curveBounds),
-  ]);
+  const nameBoxes = area.names.map(nameBounds);
+  const covered = [...nodeBoxes, ...nameBoxes];
+  const whole = boundsOf([...covered, ...area.curves.flatMap(curveBounds)]);
   const bounds: Bounds = {
     left: whole.left - MARGIN,
     right: whole.right + MARGIN,
     top: whole.top - MARGIN,
     bottom: whole.bottom + MARGIN,
   };
-  const full = visibleAt(pane, 100);
-  const fit = Math.min(full.width / (bounds.right - bounds.left), full.height / (bounds.bottom - bounds.top));
-  const scale = Math.min(100, Math.max(MIN_SCALE, 100 * fit));
-  const visible = visibleAt(pane, scale);
-  return homeAt(
-    { x: centreOn(centre.x, bounds.left, bounds.right, visible.width), y: centreOn(centre.y, bounds.top, bounds.bottom, visible.height) },
-    pane,
-    scale,
-  );
+  const view = viewInside(centre, bounds, pane, NO_INSETS);
+  if (!isCovered(covered, pane, view)) return homeAt(view.centre, pane, view.scale);
+  const chosen = CLEAR_INSETS.map((insets) => viewInside(centre, bounds, pane, insets))
+    .filter((candidate) => candidate.fits)
+    .reduce((best, clear) => (best === view || clear.scale > best.scale ? clear : best), view);
+  return homeAt(chosen.centre, pane, chosen.scale);
 }
 
 const sameHome = (a: Home, b: Home): boolean => a.scale === b.scale && identicalBox(a.box, b.box);

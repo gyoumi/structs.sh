@@ -6,7 +6,12 @@ import { parserFactory } from '../Component/Visualizer/Parser/parserFactory';
 import { VisualizerComponent } from '../Component/Visualizer/Visulizer/visualizer';
 import { visualizerFactory } from '../Component/Visualizer/Visulizer/visualizerFactory';
 import { defaultAnnotation } from '../Component/Configuration/structRoles';
-import { DataStructureAnnotation, StackAnnotation, UserAnnotation } from '../Types/annotationType';
+import {
+  DataStructureAnnotation,
+  StackAnnotation,
+  StructRole,
+  UserAnnotation,
+} from '../Types/annotationType';
 import { ProgramState, INITIAL_PROGRAM_STATE } from '../Types/programState';
 import { VisualizerType } from '../Types/visualizerType';
 import { useFrontendStateStore } from './frontendStateStore';
@@ -22,6 +27,7 @@ export type UiState = {
 export type VisualizerConfig = {
   visualizerType: VisualizerType;
   userAnnotation: UserAnnotation;
+  impossibleRoles: Record<string, StructRole>;
   visComponent: VisualizerComponent;
   parser: Parser;
   typeDeclarations: TypeDeclaration[];
@@ -48,6 +54,7 @@ export const DEFAULT_GLOBAL_STORE: GlobalStateStore = {
       stackAnnotation: {},
       typeAnnotation: {},
     },
+    impossibleRoles: {},
     visComponent: visualizerFactory(VisualizerType.LINKED_LIST),
     parser: parserFactory(VisualizerType.LINKED_LIST),
     typeDeclarations: [],
@@ -64,12 +71,20 @@ type GlobalStoreActions = {
   updateStackAnnotation: (annotation: StackAnnotation) => void;
   updateTypeAnnotation: (annotation: DataStructureAnnotation) => void;
   removeTypeAnnotation: (typeName: string) => void;
+  setImpossibleRole: (typeName: string, role: StructRole | null) => void;
   addTypeDeclaration: (type: TypeDeclaration) => void;
   setLatestProgramState: (programState: ProgramState) => void;
   clearTypeDeclarations: () => void;
   clearUserAnnotation: () => void;
   appendConsoleChunks: (chunk: string | string[]) => void;
   resetConsoleChunks: () => void;
+};
+
+const withoutKey = <T,>(record: Record<string, T>, key: string): Record<string, T> => {
+  if (!(key in record)) return record;
+  const next = { ...record };
+  delete next[key];
+  return next;
 };
 
 export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalStoreActions>> =
@@ -145,6 +160,10 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
           (state) => ({
             visualizer: {
               ...state.visualizer,
+              impossibleRoles: withoutKey(
+                state.visualizer.impossibleRoles,
+                typeAnnotation.typeName
+              ),
               userAnnotation: {
                 ...state.visualizer.userAnnotation,
                 typeAnnotation: {
@@ -161,20 +180,38 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
       },
       removeTypeAnnotation: (typeName) => {
         set(
-          (state) => {
-            const typeAnnotation = { ...state.visualizer.userAnnotation.typeAnnotation };
-            delete typeAnnotation[typeName];
-            return {
-              visualizer: {
-                ...state.visualizer,
-                userAnnotation: { ...state.visualizer.userAnnotation, typeAnnotation },
+          (state) => ({
+            visualizer: {
+              ...state.visualizer,
+              impossibleRoles: withoutKey(state.visualizer.impossibleRoles, typeName),
+              userAnnotation: {
+                ...state.visualizer.userAnnotation,
+                typeAnnotation: withoutKey(
+                  state.visualizer.userAnnotation.typeAnnotation,
+                  typeName
+                ),
               },
-            };
-          },
+            },
+          }),
           false,
           'removeTypeAnnotation'
         );
         useFrontendStateStore.getState().setAnnotation(get().visualizer.userAnnotation);
+      },
+      setImpossibleRole: (typeName, role) => {
+        set(
+          (state) => ({
+            visualizer: {
+              ...state.visualizer,
+              impossibleRoles:
+                role === null
+                  ? withoutKey(state.visualizer.impossibleRoles, typeName)
+                  : { ...state.visualizer.impossibleRoles, [typeName]: role },
+            },
+          }),
+          false,
+          'setImpossibleRole'
+        );
       },
       addTypeDeclaration: (type: TypeDeclaration) => {
         const annotation = defaultAnnotation(type);
@@ -214,6 +251,11 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
             visualizer: {
               ...state.visualizer,
               typeDeclarations: [],
+              impossibleRoles: {},
+              userAnnotation: {
+                ...state.visualizer.userAnnotation,
+                typeAnnotation: {},
+              },
             },
           }),
           false,
@@ -225,6 +267,7 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
           (state) => ({
             visualizer: {
               ...state.visualizer,
+              impossibleRoles: {},
               userAnnotation: {
                 stackAnnotation: {},
                 typeAnnotation: {},

@@ -20,6 +20,30 @@ export type DebugType =
   | { kind: 'typedef' | 'qualified'; name: string; size: number; to: number | null }
   | { kind: 'other'; name: string; size: number };
 
+/**
+ * An array whose length each call works out as it runs, and keeps at `offset`
+ * from its frame base. clang calls that `variable`, as the array's name does:
+ * `int [__vla_expr0]`.
+ */
+export type VariableLengthArray = {
+  kind: 'variable-length array';
+  name: string;
+  of: number;
+  length: { variable: string; offset: number };
+};
+
+/**
+ * A variable, and where it lives: at an offset from the call's frame base, at
+ * the address in wasm local `local` as the statement starts, as a struct passed
+ * by value or a variable-length array does, or always at `address`, as a
+ * function's `static` variable does.
+ */
+export type DebugVariable = { name: string; type: number } & (
+  | { offset: number }
+  | { local: number }
+  | { address: number }
+);
+
 export type DebugSection = {
   /** The C names of the functions `structs.enter` reports. */
   functions: string[];
@@ -28,10 +52,10 @@ export type DebugSection = {
     line: number;
     /** It's only the jump on a branch's closing brace, over its `else`, so it isn't a step. */
     onlyJumps?: true;
-    /** Innermost scope first. `offset` is from the call's frame base. */
-    variables: { name: string; type: number; offset: number }[];
+    /** Innermost scope first, and `static` variables last. */
+    variables: DebugVariable[];
   }[];
-  types: DebugType[];
+  types: (DebugType | VariableLengthArray)[];
 };
 
 /** `isChar` is for plain `char`: `signed char` and `unsigned char` are usually small numbers. */

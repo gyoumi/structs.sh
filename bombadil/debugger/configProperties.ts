@@ -36,7 +36,7 @@ export const drawingShown = always(() => {
   }).within(4, 'seconds');
 });
 
-/** At a fresh step of any program, no variable that is off, or not a row, is labelled within 3s, while nothing changes. */
+/** At any step of any program, no variable that is off, or not a row, is labelled within 3s, while nothing changes. */
 export const noWrongLabels = always(() => {
   const labels = model().labels;
   if (labels === null || labels.wrong.length === 0) return true;

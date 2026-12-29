@@ -21,9 +21,16 @@ const PHONE_HIGH = (638 * 1000) / 364;
 
 type Span = [low: number, high: number];
 /** A drawing whose nodes' middle is (x, y), and whose bounds are `across` by `down`. */
-const area = (x: number, y: number, across: Span, down: Span): DrawnArea => ({
+const area = (
+  x: number,
+  y: number,
+  across: Span,
+  down: Span,
+  covered: readonly Bounds[] = []
+): DrawnArea => ({
   centre: { x, y },
   bounds: { left: across[0], right: across[1], top: down[0], bottom: down[1] },
+  covered,
 });
 /** Nine nodes 200 apart, with a name under the first. */
 const NINE = area(800, 0, [-70, 1710], [-140, 170]);
@@ -43,6 +50,7 @@ const homeOf = (drawn: DrawnArea | null, pane: Size) =>
       Object.freeze({
         centre: Object.freeze({ ...drawn.centre }),
         bounds: Object.freeze({ ...drawn.bounds }),
+        covered: Object.freeze(drawn.covered.map((box) => Object.freeze({ ...box }))),
       }),
     Object.freeze({ ...pane })
   );
@@ -280,13 +288,38 @@ const SWEEP = Array.from({ length: 600 }, () => {
     return [int(low + 54, high - 54), [low, high]];
   };
   const [[x, across], [y, down]] = [span(), span()];
-  const drawn = area(x, y, across, down);
+  const box = (cx: number, cy: number): Bounds => ({
+    left: Math.max(across[0] + 6, cx - 54),
+    right: Math.min(across[1] - 6, cx + 54),
+    top: Math.max(down[0] + 6, cy - 54),
+    bottom: Math.min(down[1] - 6, cy + 54),
+  });
+  const covered: Bounds[] = [
+    box(across[0] + 60, down[0] + 60),
+    box(across[1] - 60, down[0] + 60),
+    box(across[1] - 60, down[1] - 60),
+  ];
+  const drawn = area(x, y, across, down, covered);
   return { pane, drawn, home: homeOf(drawn, pane) };
 });
 const MEASURED = SWEEP.filter(({ pane }) => pane.width > 0 && pane.height > 0);
 const slack = (size: number) => 1e-6 * Math.max(1, size);
-const widthOf = ({ left, right }: Bounds) => right - left;
-const heightOf = ({ top, bottom }: Bounds) => bottom - top;
+
+const isCovered = (covered: readonly Bounds[], pane: Size, view: View): boolean => {
+  const shown = shownAt(pane, view.scale);
+  const units = shown.width / pane.width;
+  const eps = 1e-6 * units;
+  const [right, top, bottom] = [
+    view.center.x + shown.width / 2,
+    view.center.y - shown.height / 2,
+    view.center.y + shown.height / 2,
+  ];
+  return covered.some(
+    (b) =>
+      (b.right > right - 50 * units + eps && b.top < top + 50 * units - eps) ||
+      (b.right > right - 60 * units + eps && b.bottom > bottom - 40 * units + eps)
+  );
+};
 
 describe('homeView: 600 random drawings and panes', () => {
   it('the sweep mixes drawings that fit, drawings that do not, and drawings too big for 25%', () => {
@@ -335,50 +368,46 @@ describe('homeView: 600 random drawings and panes', () => {
     });
   });
 
-  it('below 100% at least one axis is full', () => {
+  it('below 100% at least one axis of the available region is full', () => {
+    const insetsList = [
+      { right: 0, top: 0, bottom: 0 },
+      { right: 60, top: 0, bottom: 0 },
+      { right: 0, top: 50, bottom: 40 },
+    ];
     MEASURED.filter(({ home }) => home.scale < 100).forEach(({ drawn, pane, home }) => {
       const view = shownAt(pane, home.scale);
-      const fill = Math.max(
-        widthOf(drawn.bounds) / view.width,
-        heightOf(drawn.bounds) / view.height
-      );
-      expect(
-        fill,
-        `${describeDrawing(drawn, pane)} at ${home.scale}% (${view.width}x${view.height}): the bounds should fill at least one axis`
-      ).toBeGreaterThanOrEqual(1 - 1e-9);
-    });
-  });
-
-  it('a drawing that fits at 100% is at 100%', () => {
-    MEASURED.forEach(({ drawn, pane, home }) => {
-      const full = shownAt(pane, 100);
-      const fits = widthOf(drawn.bounds) <= full.width && heightOf(drawn.bounds) <= full.height;
-      expect(
-        home.scale === 100,
-        `${describeDrawing(drawn, pane)}, which shows ${full.width}x${full.height} at 100%: it should ${fits ? '' : 'not '}be at 100%, seen ${home.scale}%`
-      ).toBe(fits);
-    });
-  });
-
-  it("each axis stays on the nodes' middle, moves until an edge is just in view, or takes the bounds' middle", () => {
-    MEASURED.forEach(({ drawn, pane, home }) => {
-      const view = shownAt(pane, home.scale);
-      const context = `${describeDrawing(drawn, pane)} at ${home.scale}%`;
+      const units = view.width / pane.width;
       const { left, right, top, bottom } = drawn.bounds;
-      [
-        { axis: 'x', middle: drawn.centre.x, low: left, high: right, visible: view.width },
-        { axis: 'y', middle: drawn.centre.y, low: top, high: bottom, visible: view.height },
-      ].forEach(({ axis, middle, low, high, visible }) => {
-        let expected = middle;
-        if (high - low > visible) expected = (low + high) / 2;
-        else if (middle + visible / 2 < high) expected = high - visible / 2;
-        else if (middle - visible / 2 > low) expected = low + visible / 2;
-        const seen = axis === 'x' ? home.center.x : home.center.y;
-        expect(
-          Math.abs(seen - expected),
-          `${context}: the centre's ${axis} should be ${expected}, seen ${seen}`
-        ).toBeLessThanOrEqual(slack(visible));
+      const fillsOne = insetsList.some((insets) => {
+        const w = Math.max(1, pane.width - insets.right) * units;
+        const h = Math.max(1, pane.height - insets.top - insets.bottom) * units;
+        const fill = Math.max((right - left) / w, (bottom - top) / h);
+        return Math.abs(fill - 1) <= 1e-6 || (home.scale === 25 && fill >= 1 - 1e-6);
       });
+      expect(
+        fillsOne,
+        `${describeDrawing(drawn, pane)} at ${home.scale}% (${view.width}x${view.height}): the bounds should fill at least one axis of the pane or a control-clear region`
+      ).toBe(true);
+    });
+  });
+
+  it("a drawing that fits at 100% without hitting a control stays at 100%, on its nodes' middle when that shows it all", () => {
+    MEASURED.forEach(({ drawn, pane, home }) => {
+      const { left, right, top, bottom } = drawn.bounds;
+      const { width, height } = shownAt(pane, 100);
+      if (right - left > width || bottom - top > height) return;
+      const center = {
+        x: Math.min(Math.max(drawn.centre.x, right - width / 2), left + width / 2),
+        y: Math.min(Math.max(drawn.centre.y, bottom - height / 2), top + height / 2),
+      };
+      if (isCovered(drawn.covered, pane, { center, scale: 100 })) return;
+      const context = describeDrawing(drawn, pane);
+      expect(
+        home.scale,
+        `${context}: the bounds fit at 100% clear of the controls, so the scale should be 100`
+      ).toBe(100);
+      expect(home.center.x, `${context}: centre x should be ${center.x}`).toBeCloseTo(center.x, 9);
+      expect(home.center.y, `${context}: centre y should be ${center.y}`).toBeCloseTo(center.y, 9);
     });
   });
 });
