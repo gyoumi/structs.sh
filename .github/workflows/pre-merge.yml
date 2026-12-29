@@ -65,7 +65,14 @@ jobs:
         run: pnpm run lint
       - name: Unit tests
         working-directory: ./client
-        run: pnpm run test
+        run: pnpm exec vitest run --reporter=default --reporter=json --outputFile.json=../vitest.json
+      - name: Keep test timings and failures
+        if: ${{ !cancelled() && hashFiles('vitest.json') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-results
+          path: vitest.json
+          retention-days: 14
       - name: Build
         working-directory: ./client
         run: pnpm run build
