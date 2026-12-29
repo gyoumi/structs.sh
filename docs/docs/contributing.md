@@ -28,9 +28,15 @@ Run the fast checks for what you changed:
 pnpm check:changed
 ```
 
-It compares your branch with the branch it will merge into (its open PR's
-base, or `origin/dev` before there's a PR; pass `--base <branch>` to
-choose) and runs type checks, lint, the client's unit tests, the e2e
+Pass `--base <branch>` to choose the comparison branch. Otherwise the checks
+use the open PR's base, then the parent you saved, then `origin/dev`. If you
+branch from another parent, save it once in the new checkout. For example:
+
+```bash
+git config --local "branch.$(git branch --show-current).structsBase" origin/structs-compiler
+```
+
+The command `pnpm check:changed` runs type checks, lint, the client's unit tests, the e2e
 lint rules, knip, and the instrumenter's cargo checks, for
 the areas you touched. It rebuilds the instrumenter or the puzzles
 WebAssembly module first when their sources changed or the build is
