@@ -40,7 +40,7 @@ type PlayProps = PlayBaseProps &
 
 /** The game itself: the player's input, the stages, the actions, and the score cards. */
 export const Play = (props: PlayProps) => {
-  const { crumb, rig, theme, input, editor, initialTries, streak, onRestoreInput } = props;
+  const { crumb, rig, theme, input, editor, storedTries, streak, onRestoreInput } = props;
   const completedRunId = useCompletedRunId(rig);
   const [firstStage] = rig.stages;
   const trace = useStageSnapshot(firstStage, (s) => s.trace);
@@ -49,14 +49,14 @@ export const Play = (props: PlayProps) => {
   const primaryValue = useReadoutValue(rig, readouts.primary.value);
   const [play, dispatch] = useReducer(
     playReducer,
-    initialTries.map((saved) => saved.score),
+    storedTries.map((saved) => saved.score),
     restoredPlayState
   );
   const runner = useRef<HTMLDivElement>(null);
   const runButton = useRef<HTMLButtonElement>(null);
   const skipButton = useRef<HTMLButtonElement>(null);
   const reducedMotion = usePrefersReducedMotion();
-  const lastTry = initialTries.at(-1);
+  const lastTry = storedTries.at(-1);
   const { stageTheme, draw, start } = useStageRun({
     rig,
     theme,

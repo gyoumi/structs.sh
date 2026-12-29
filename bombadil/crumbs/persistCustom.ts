@@ -195,7 +195,7 @@ export const broadcastOtherTabResult = registerCustomAction(
     ch.postMessage({
       type: 'result',
       key,
-      result: { score, tries, outcome: { status: 'saved', history, tries } },
+      result: { score, tries, saved: true },
       date: QUICKSORT_DATE,
     });
     ch.close();
