@@ -167,3 +167,14 @@ if (loadError) {
   });
   ruleTester.run('concise-ui-copy edges', rule, { valid, invalid });
 }
+
+describe('concise-ui-copy staticVariants bound', () => {
+  it('12 independent ternaries in a <p> give at most 16 renderings (not 4096), and the longest still has 36 words', async () => {
+    const { flatText, staticVariants, wordCount } = await import('./lint-concise-ui-copy-text.mjs');
+    const { ast } = tseslint.parser.parseForESLint(`const view = <p>${twelveTernaries}</p>;`, { ecmaFeatures: { jsx: true }, range: true, loc: true });
+    const variants = staticVariants(ast.body[0].declarations[0].init);
+    assert.ok(variants.length <= 16, `expected at most 16 renderings, got ${variants.length}`);
+    const longest = Math.max(...variants.map((text) => wordCount(flatText(text))));
+    assert.equal(longest, 36, `expected the longest rendering to keep 36 words, got ${longest}`);
+  });
+});
