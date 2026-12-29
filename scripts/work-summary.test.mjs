@@ -10,7 +10,7 @@ it('returns the current status with its location, leaving old decisions out', ()
 });
 
 it('shows unresolved headings and can retrieve one complete finding by exact ID', () => {
-  const doc = '- **B1. Broken.** (Fixed in #1.)\n  - proof\n- **B10. Open.** (Minor.)\n  - repro\n- **B11. Another.**';
+  const doc = '- **B1. Broken.** (Fixed in #1.)\n  - proof\n- **B10. Open.** (Minor.)\n  - repro\n- **B11. Another.**\n- **B12. [Fixed in #2] Gone.**';
   assert.equal(openFindings(doc), '3: - **B10. Open.** (Minor.)\n5: - **B11. Another.**');
   assert.equal(openFindings(doc, 'B1'), '1: - **B1. Broken.** (Fixed in #1.)\n  - proof');
   assert.throws(() => openFindings(doc, 'B3'), /B3/);

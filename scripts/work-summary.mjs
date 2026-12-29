@@ -18,7 +18,7 @@ export function openFindings(doc, id) {
     const match = /^- \*\*(B\d+)\./.exec(line);
     return match ? [{ i, id: match[1] }] : [];
   });
-  if (!id) return issues.filter(({ i }) => !/\(Fixed\b/i.test(lines[i])).map(({ i }) => `${i + 1}: ${lines[i]}`).join('\n');
+  if (!id) return issues.filter(({ i }) => !/[([]Fixed\b/i.test(lines[i])).map(({ i }) => `${i + 1}: ${lines[i]}`).join('\n');
   const index = issues.findIndex(issue => issue.id === id);
   if (index < 0) throw new Error(`Unknown finding ${id}`);
   const start = issues[index].i;
