@@ -1,3 +1,5 @@
+import type { HeapEntry } from '@/Services/debugger/wasm/heap';
+
 // TODO: should an explicit 'null' be includded in addresses? Or should it map to 0x00
 export type Addr = `0x${string}`;
 export type Name = string;
@@ -53,12 +55,7 @@ export type MemoryValue = { addr: string; typeName: string; value: RecordedValue
 export type NativeTypeName = NativeType['typeName'];
 
 export type Stack = Record<Name, MemoryValue>;
-export type HeapStruct = {
-  addr: string;
-  typeName: string;
-  /** `unset` marks a field nothing has been written to since it was allocated. */
-  value: Record<Name, { typeName: string; value: RecordedValue; unset?: true }>;
-};
+export type HeapStruct = HeapEntry;
 export type Heap = Record<Addr, HeapStruct>;
 
 export type ProgramState = {

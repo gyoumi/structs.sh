@@ -1,5 +1,6 @@
 import { asKey } from '@/Services/compiler/treeShape';
 import type { HeapEntry } from '@/Services/debugger/wasm/heap';
+import type { Value } from '@/Services/debugger/wasm/values';
 import {
   DataStructureAnnotation,
   DataStructureType,
@@ -48,28 +49,58 @@ const ROOM_ABOVE_JOINING_ROW = 26;
 const isList = (annotation: DataStructureAnnotation): annotation is LinkedListAnnotation =>
   annotation.type === DataStructureType.LinkedList;
 
-const readNodes = (
-  heap: Heap,
-  lists: Annotations,
-  previous: PlacesBefore | undefined
-): Map<string, ListNode> => {
+type NodeFields = { label: string; next: string | null };
+
+/** A list node can share its address with a struct that starts with it. Prefer the outer role. */
+const nodeAt = (entry: HeapEntry, lists: Annotations): NodeFields | null => {
+  const own = lists.get(entry.typeName);
+  if (own) {
+    const field = entry.value[own.value.name];
+    const next = entry.value[own.next.name];
+    if (!field || !next) return null;
+    return {
+      label: labelOf(field.unset ? null : field.value, own.value.isChar),
+      next: asKey(next.value),
+    };
+  }
+
+  let fields: Record<string, Value> | undefined;
+  for (let start = entry.startsWith; start; start = start.startsWith) {
+    let inner: Value = fields ? fields[start.field] : entry.value[start.field].value;
+    while (Array.isArray(inner)) [inner] = inner;
+    if (inner === null || typeof inner !== 'object') return null;
+    fields = inner;
+    const list = lists.get(start.typeName);
+    if (list) {
+      const value = fields[list.value.name];
+      const next = fields[list.next.name];
+      if (value === undefined || next === undefined) return null;
+      return { label: labelOf(value, list.value.isChar), next: asKey(next) };
+    }
+  }
+  return null;
+};
+
+const readNodes = (heap: Heap, lists: Annotations, previous: PlacesBefore | undefined) => {
   const spotsBefore = new Map(previous?.nodes.map(({ key, x, y }) => [key, { x, y }]));
-  return new Map(
-    Object.values(heap)
-      .sort((a, b) => Number(a.addr) - Number(b.addr))
-      .flatMap(({ addr, typeName, value }) => {
-        const list = lists.get(typeName);
-        if (list === undefined) return [];
-        const next = asKey(value[list.next.name]?.value);
-        const node: ListNode = {
-          key: addr,
-          next: next !== null && lists.has(heap[next]?.typeName) ? next : null,
-          address: Number(addr),
-          before: spotsBefore.get(addr) ?? null,
-        };
-        return [[addr, node] as const];
-      })
-  );
+  const nodes = new Map<string, ListNode & { label: string }>();
+  Object.values(heap)
+    .sort((a, b) => Number(a.addr) - Number(b.addr))
+    .forEach((entry) => {
+      const fields = nodeAt(entry, lists);
+      if (!fields) return;
+      const key = entry.addr;
+      nodes.set(key, {
+        key,
+        ...fields,
+        address: Number(key),
+        before: spotsBefore.get(key) ?? null,
+      });
+    });
+  nodes.forEach((node) => {
+    if (node.next !== null && !nodes.has(node.next)) node.next = null;
+  });
+  return nodes;
 };
 
 const columnsCrossed = ({ circle, columns }: List) =>
@@ -144,16 +175,9 @@ export const drawLists = (
   const lists = findListRows(nodes);
   const names = namesByNode(programState, annotation);
   const spots = placeLists(lists, names);
-  const labelAt = (key: string) => {
-    const { typeName, value } = heap[key];
-    const { value: shown } = listsByStruct.get(typeName)!;
-    const field = value[shown.name];
-    const isSet = field !== undefined && !field.unset;
-    return labelOf(isSet ? field.value : null, shown.isChar);
-  };
   const keys = lists.flatMap(({ rows }) => rows.flatMap((row) => row.keys));
   return {
-    nodes: keys.map((key) => ({ key, label: labelAt(key), ...spots.get(key)! })),
+    nodes: keys.map((key) => ({ key, label: nodes.get(key)!.label, ...spots.get(key)! })),
     arrows: lists.flatMap((list) => drawArrows(list, spots)),
     names: namesAt(keys, names),
   };

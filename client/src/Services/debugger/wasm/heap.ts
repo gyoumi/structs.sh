@@ -1,21 +1,15 @@
-import { DebugType, isAnonymousStruct, resolveTypeIndex, unqualifiedType } from './debugSection';
+import { DebugType, resolveTypeIndex } from './debugSection';
+import { HeapEntry, readHeapEntry, startsWithStruct, StructType } from './heapEntry';
 import {
   clashesWithReached,
   ReachedByStart,
   ReachedStruct,
   indexReachedByStart,
 } from './heapOverlap';
-import { formatAddress, readValue, Value } from './values';
+import { formatAddress } from './values';
 import { fitsInMemory, LocatedVariable } from './variables';
 
-export type HeapField = {
-  typeName: string;
-  value: Value;
-  /** Nothing has been written to it since it was allocated, so `value` is only what was there. */
-  unset?: true;
-};
-
-export type HeapEntry = { addr: string; typeName: string; value: Record<string, HeapField> };
+export type { HeapEntry, HeapField } from './heapEntry';
 
 export type Allocation = { start: number; size: number };
 
@@ -36,40 +30,30 @@ export type RememberedStructsOptions = {
 type WalkStage =
   | { from: 'variables'; found: ReachedStruct[] }
   | {
-      from: 'remembered' | 'statics' | 'rememberedFromStatics';
+      from: 'remembered' | 'statics';
       found: ReachedStruct[];
-      earlier: ReachedStruct[][];
+      earlier: ReachedStruct[];
       byStart: ReachedByStart | null;
     };
 type LaterStage = Exclude<WalkStage, { from: 'variables' }>;
 
 const earlierByStart = (stage: LaterStage) => {
-  stage.byStart ??= indexReachedByStart(stage.earlier.flat());
+  stage.byStart ??= indexReachedByStart(stage.earlier);
   return stage.byStart;
 };
 
-type StructType = Extract<DebugType, { kind: 'struct' }>;
 type ArrayType = Extract<DebugType, { kind: 'array' }>;
-
-const bytesOf = (
-  types: DebugType[],
-  { type, offset, bitOffset, bitSize }: StructType['fields'][number]
-) => {
-  if (bitOffset === undefined || bitSize === undefined) return { offset, size: types[type].size };
-  const first = Math.floor(bitOffset / 8);
-  return { offset: first, size: Math.ceil((bitOffset + bitSize) / 8) - first };
-};
 
 /**
  * The structs on the heap that the variables of every frame reach, following
  * pointers through struct fields, arrays and tables of pointers. A pointer is
  * only followed into memory `allocationOf` says is live. The ordinary variables
- * are walked first, then what's `remembered` from them, then the static
- * variables, which can outlive what they point to, then what's
- * `rememberedFromStatics`, those only static variables have reached. What's
- * found first wins: a struct that overlaps one found in an earlier stage isn't
- * recorded or followed, unless it's that struct, or one is a field inside the
- * other.
+ * are walked first, then what's `remembered`, then the static variables, which
+ * can outlive what they point to. What's found first wins: a struct that
+ * overlaps one found in an earlier stage isn't recorded or followed, unless it's
+ * that struct, or one is a field inside the other. The first struct found at an
+ * address has its entry, until a stage before the statics finds one that starts
+ * with it.
  */
 export const readHeap = (
   types: DebugType[],
@@ -80,11 +64,11 @@ export const readHeap = (
   /** Called now and then during a long walk; it may throw to stop it. */
   checkTime: () => void = () => {},
   remembered: RememberedStructsOptions = {},
-  rememberedFromStatics: RememberedStructsOptions = {},
   /** Whether anything was written to these bytes since they were allocated. */
   isWritten: (address: number, size: number) => boolean = () => true
 ): Record<string, HeapEntry> => {
-  const heap: Record<string, HeapEntry> = Object.create(null);
+  /** The type of the struct that has each heap entry, by address. */
+  const entryTypes = new Map<number, number>();
   const inAllocation = (address: number, size: number) => {
     const allocation = allocationOf(address);
     return allocation !== null && address + size <= allocation.start + allocation.size;
@@ -103,10 +87,9 @@ export const readHeap = (
   // A list rather than recursion, so a long linked list can't overflow the
   // call stack.
   const pendingStack: [number, number][] = [];
-  const visited = new Set<number>();
+  const visited = new Set<string>();
   const visit = (index: number, address: number) => {
-    // One number for the two, as text for every struct on the heap is slow.
-    const key = address * types.length + index;
+    const key = `${index}@${address}`;
     if (visited.has(key)) return;
     visited.add(key);
     pendingStack.push([index, address]);
@@ -117,10 +100,8 @@ export const readHeap = (
   let stage: WalkStage = { from: 'variables', found: [] };
   const startStage = (from: LaterStage['from']) => {
     const earlier = stage.from === 'variables' ? [] : stage.earlier;
-    stage = { from, found: [], earlier: [...earlier, stage.found], byStart: null };
+    stage = { from, found: [], earlier: [...earlier, ...stage.found], byStart: null };
   };
-  const stageRemembers = () =>
-    stage.from === 'variables' || stage.from === 'remembered' ? remembered : rememberedFromStatics;
 
   const lowestSlotScanned = new Map<string, number>();
   const scanPointerTable = (slotType: number, slotSize: number, firstSlot: number) => {
@@ -147,24 +128,16 @@ export const readHeap = (
     }
   };
 
-  const isUnset = (struct: number, field: StructType['fields'][number]) => {
-    const { offset, size } = bytesOf(types, field);
-    return size > 0 && !isWritten(struct + offset, size);
-  };
-
   const recordHeapStruct = (index: number, resolved: number, type: StructType, address: number) => {
-    const heapKey = formatAddress(address);
-    const onHeap = inAllocation(address, type.size);
-    if (onHeap) {
+    if (inAllocation(address, type.size)) {
       const struct: ReachedStruct = [address, address + type.size, resolved];
       switch (stage.from) {
         case 'variables':
           break;
         case 'remembered':
         case 'statics':
-        case 'rememberedFromStatics':
           if (clashesWithReached(types, earlierByStart(stage), ...struct)) {
-            stageRemembers().onOverlapped?.(address, index);
+            remembered.onOverlapped?.(address, index);
             return;
           }
           break;
@@ -172,27 +145,13 @@ export const readHeap = (
           stage satisfies never;
       }
       stage.found.push(struct);
-    }
-    if (!(heapKey in heap) && onHeap) {
-      const whole = readValue(types, resolveTypeIndex(types, index), memory, address) as Record<
-        string,
-        Value
-      >;
-      heap[heapKey] = {
-        addr: heapKey,
-        typeName: isAnonymousStruct(type) ? unqualifiedType(types, index).name : type.name,
-        value: Object.fromEntries(
-          type.fields.map((field) => [
-            field.name,
-            {
-              typeName: types[field.type].name,
-              value: whole[field.name],
-              ...(isUnset(address, field) && { unset: true as const }),
-            },
-          ])
-        ),
-      };
-      stageRemembers().onRemembered?.(address, index);
+
+      const entryType = entryTypes.get(address);
+      const mayReplace = stage.from !== 'statics';
+      if (entryType === undefined || (mayReplace && startsWithStruct(types, index, entryType))) {
+        entryTypes.set(address, index);
+        remembered.onRemembered?.(address, index);
+      }
     }
     type.fields
       .filter((field) => field.bitSize === undefined && mayContainPointers(field.type))
@@ -248,8 +207,12 @@ export const readHeap = (
   startStage('statics');
   statics.forEach(({ type, address }) => visit(type, address));
   walk();
-  startStage('rememberedFromStatics');
-  visitInGivenOrder(rememberedFromStatics.roots ?? []);
-  walk();
+
+  // Read only now, so that one replaced on the way isn't read for nothing.
+  const heap: Record<string, HeapEntry> = Object.create(null);
+  entryTypes.forEach((type, address) => {
+    tick();
+    heap[formatAddress(address)] = readHeapEntry(types, type, memory, address, isWritten);
+  });
   return heap;
 };

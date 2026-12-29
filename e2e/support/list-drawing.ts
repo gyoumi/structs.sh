@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { paintedBox, paintShows, shownStrength, strokeShows } from './drawing-geometry';
+import { arrowheadOf, paintedBox, paintShows, shownStrength, strokeShows } from './drawing-geometry';
 import { describeList, type DescribedList, type ListView } from './list-notation';
 import { LIST_ROLES, PAINTED_SHAPES, READ_LIST_SOURCE } from './list-view';
 import { stepToTheEnd, type SteppedBase, type StepWork } from './step-loop';
@@ -20,6 +20,7 @@ interface OffScreenHelpers {
   listPaintShows: typeof paintShows;
   listStrokeShows: typeof strokeShows;
   listPaintedBox: typeof paintedBox;
+  listArrowheadOf: typeof arrowheadOf;
   listPaintedShapes: string;
 }
 
@@ -36,7 +37,7 @@ interface OffScreenHelpers {
  * clip or mask on any shape or anything above it.
  */
 function listOffScreen({ svg, visible, controls }: StepWork<ListView>): string[] {
-  const { listShownStrength: strength, listPaintShows: fills, listStrokeShows: strokes, listPaintedBox: paintedBoxOf, listPaintedShapes: selector } = window as unknown as OffScreenHelpers;
+  const { listShownStrength: strength, listPaintShows: fills, listStrokeShows: strokes, listPaintedBox: paintedBoxOf, listArrowheadOf: headOf, listPaintedShapes: selector } = window as unknown as OffScreenHelpers;
   const show = (b: { left: number; top: number; right: number; bottom: number }) => `x ${Math.round(b.left)}..${Math.round(b.right)}, y ${Math.round(b.top)}..${Math.round(b.bottom)}`;
   const valueOf = (circle: Element | null | undefined) => (circle?.tagName === 'circle' ? (circle.nextElementSibling?.textContent ?? '?') : '?');
   const name = (shape: Element): string => {
@@ -51,7 +52,7 @@ function listOffScreen({ svg, visible, controls }: StepWork<ListView>): string[]
   const out: string[] = [];
   for (const shape of Array.from(svg.querySelectorAll<SVGGraphicsElement>(selector))) {
     if (shape.closest('defs, marker, clipPath, mask, pattern, symbol') || strength(shape) === 0) continue;
-    const box = paintedBoxOf(shape, fills, strokes);
+    const box = paintedBoxOf(shape, fills, strokes, headOf);
     if (!box || (box.right - box.left === 0 && box.bottom - box.top === 0)) continue;
     // A clip or mask on the shape or anything above it can hide it without changing its box. Today's page has none.
     for (let el: Element | null = shape; el; el = el.parentElement) {
@@ -116,6 +117,7 @@ export class ListDrawing {
         `window.listPaintShows = ${paintShows.toString()};`,
         `window.listStrokeShows = ${strokeShows.toString()};`,
         `window.listPaintedBox = ${paintedBox.toString()};`,
+        `window.listArrowheadOf = ${arrowheadOf.toString()};`,
         `window.listPaintedShapes = ${JSON.stringify(PAINTED_SHAPES)};`,
         `window.listOffScreen = ${listOffScreen.toString()};`,
       ].join('\n'),

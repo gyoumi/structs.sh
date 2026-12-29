@@ -131,11 +131,8 @@ export const createRecorder = (
   const typeTable = createTypeTable(debug.types);
   const { types } = typeTable;
   const remembered = createRememberedStructs(types, allocationOf);
-  const rememberedFromStatics = createRememberedStructs(types, allocationOf);
   const writtenMemory = notesUnset ? createWrittenMemory(allocationOf) : null;
-  const allocationFollowers = writtenMemory
-    ? [remembered, rememberedFromStatics, writtenMemory]
-    : [remembered, rememberedFromStatics];
+  const allocationFollowers = writtenMemory ? [remembered, writtenMemory] : [remembered];
   const shareUnchanged = createHeapSharing();
   let recordedSize = 0;
   const countSize = (size: number) => {
@@ -157,15 +154,7 @@ export const createRecorder = (
         {
           roots: remembered.roots(),
           onRemembered: remembered.remember,
-          onOverlapped: (address, type) => {
-            remembered.forget(address, type);
-            rememberedFromStatics.forget(address, type);
-          },
-        },
-        {
-          roots: rememberedFromStatics.roots(),
-          onRemembered: rememberedFromStatics.remember,
-          onOverlapped: rememberedFromStatics.forget,
+          onOverlapped: remembered.forget,
         },
         writtenMemory?.isWritten
       )
