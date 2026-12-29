@@ -2,7 +2,7 @@
 
 Programs from `e2e/programs/`, compiled the way the browser compiles them:
 `compileC()` in `client/src/Services/debugger/wasm/clang.ts`, which runs
-the pinned `@yowasp/clang` with `-g -O0 -fno-elide-constructors`. They include DWARF debug info.
+the pinned `@yowasp/clang` with `-g -O0`. They include DWARF debug info.
 
 To remake them after changing the compiler or its flags, compile each program
 with `compileC()` (for example from a throwaway Vitest test) and write the
@@ -11,8 +11,9 @@ result here as `<name>.wasm`.
 `unused_function.c` and `by_value.c` aren't from `e2e/programs/`: they're kept
 here beside their `.wasm` files, made the same way with `compileC()`.
 
-`by_value.c` passes a struct to a function and returns one from another. It's
-the only one here whose code `-fno-elide-constructors` changes.
+`by_value.c` passes a struct to a function and returns one from another. Its
+tests rely on `compileC()`'s `-fno-elide-constructors`; the others were compiled
+before that flag was added.
 
 In `unused_function.c`, nothing calls
 `never_called`, which comes before the code that runs, so the linker leaves

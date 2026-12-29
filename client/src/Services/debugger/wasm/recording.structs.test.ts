@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CLANG_TIMEOUT,
   heapAt,
+  outputOf,
   record,
   stepsOf,
   UNINITIALISED_INT,
@@ -209,6 +210,57 @@ describe('recordRun: structs passed and returned by value', () => {
         [at?.function, at?.line, at?.variables.n?.value],
         `add.c, waiting for input on line 8 once slot returned: where it is, and n (it ended with ${JSON.stringify(end)})`
       ).toEqual(['add', 8, { value: 5, next: '0x0' }]);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'shows a struct passed by value that the function never uses',
+    async () => {
+      const source = [
+        NODE, // 1
+        'int ignore(struct node n, int kept) {', // 2
+        '    return kept;', // 3
+        '}', // 4
+        'int main(void) {', // 5
+        '    return ignore((struct node) {5, 0}, 1);', // 6
+        '}', // 7
+      ].join('\n');
+
+      const { n, kept } = variablesAt(await record('ignore.c', source), 3);
+
+      expect([n?.value, kept?.value], 'ignore.c line 3: n, which nothing uses, and kept').toEqual([
+        { value: 5, next: '0x0' },
+        1,
+      ]);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'has room for a large struct in the function that returns it and in its caller',
+    async () => {
+      const source = [
+        '#include <stdio.h>', // 1
+        'struct board { char cells[40000]; };', // 2
+        'struct board make(void) {', // 3
+        '    struct board made = {0};', // 4
+        "    made.cells[0] = 'x';", // 5
+        '    return made;', // 6
+        '}', // 7
+        'int main(void) {', // 8
+        '    struct board board = make();', // 9
+        '    putchar(board.cells[0]);', // 10
+        '    return 0;', // 11
+        '}', // 12
+      ].join('\n');
+
+      const recording = await record('board.c', source);
+
+      expect(
+        [outputOf(recording), recording.end],
+        'board.c, with a 40,000-byte struct: what it printed, and how it ended'
+      ).toEqual(['x', { exitCode: 0 }]);
     },
     CLANG_TIMEOUT
   );
