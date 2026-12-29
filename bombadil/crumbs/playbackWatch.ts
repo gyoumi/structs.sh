@@ -133,10 +133,10 @@ function nextOf(from: From): Landing | null {
   return { as: 'paused', step: range(step + 1, step + 1), slider: range(slider, 100), exact: true, action, of };
 }
 
-/** Next step again before the last one landed: one step past where that one lands (the end, if reached first); nothing once that is the end. */
+/** Next step again before the last one landed: one step past where that one lands (the end, if reached first); once that is the end, still there, but at once. */
 function nextAgain(landing: Landing): Landing | null {
   const { as, step: { min, max }, of } = landing;
-  if (as === 'complete') return null;
+  if (as === 'complete') return landing.quick === true ? null : { ...landing, quick: true };
   if (of !== undefined && min + 1 >= of) return { as: 'complete', step: range(of, of), slider: range(100, 100), exact: false, action: NAMES.next, quick: true };
   return { ...landing, step: range(min + 1, max >= NO_TOP ? NO_TOP : max + 1), quick: true };
 }

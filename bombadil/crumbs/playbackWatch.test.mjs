@@ -359,9 +359,15 @@ describe('playbackTransition: one action after another, before the first has lan
   for (const [why, [start, ...actions], shown] of WAITS_AFTER) {
     it(why, () => same(run(start, ...actions), shown, `${why}: ${show(shown.seen)} is not where the last of ${actions.length} Next steps from ${show(start)} lands`));
   }
-  it('Next after a Next that lands on the end changes nothing', () => {
+  it('Next after a Next that lands on the end still lands only there, now as a jump', () => {
     for (const stages of ['one', 'two']) {
-      same(run(P11, acted('next', stages)), acted('next', stages), `with ${stages} stage(s), the first Next from step 11 of ${OF} lands on the end, so there is no step for the second`);
+      const next = acted('next', stages);
+      const twice = run(P11, next, next);
+      const why = `with ${stages} stage(s), the first Next from step 11 of ${OF} lands on the end, so there is no step for the second`;
+      after(P11, [next, next, seen('Replay', OF, 100)], C, why);
+      same(twice, seen('Play', 11, 95), `${why}: the place before has not landed it`);
+      assert.equal(twice.landing.quick, true, `${why}, but it ends the last step at once: the landing should say so (quick), for the speed check; got ${show(twice)}`);
+      same(twice, next, `${why}, nor for a third`);
     }
   });
 });

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { deepFreeze } from './crumbsTestKit.mjs';
 
+const { playbackTransition } = await import('./playbackWatch.ts');
 const { LOST, movedOf, trailTransition } = await import('./playTrail.ts');
 
 const at = (ms, slider, speed = 1) => ({ at: ms, frame: ms, slider, speed, before: { at: ms - 16, frame: ms - 16 } });
@@ -111,6 +112,12 @@ describe('Next step with one stage pressed again while the first is under way', 
   it('until it has landed, as the toolbar may show the jump late', () => {
     const quickLanding = { ...nextLanding, landing: { ...nextLanding.landing, quick: true } };
     assert.equal(moved({ action: null, was: 'landing', watch: quickLanding }), 'jumped', 'no action while a quick Next lands: the toolbar may still show the place before the jump, expected "jumped"');
+  });
+  it('also when the first Next was playing the last step, as the second ends the run at once', () => {
+    const next = { type: 'acted', action: { type: 'next' }, stages: 'one' };
+    const start = { status: 'paused', place: { step: 11, of: 12, slider: 85 }, exact: true };
+    const watch = [next, next].reduce((state, event) => playbackTransition(state, event), deepFreeze(start));
+    assert.equal(moved({ action: null, was: 'landing', watch }), 'jumped', 'Next twice from step 11 of 12, no action since: the toolbar may still show the place before the jump to the end, expected "jumped"');
   });
   it('so the slider\'s leap across the jump is not passed as playing', () => {
     const second = moved({ was: 'landing', watch: nextLanding });
