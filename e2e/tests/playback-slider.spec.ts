@@ -17,11 +17,11 @@ import type { VisualiserPage } from '../support/visualiser-page';
  * 18.9 already shown. Keys now step from the value shown, and the slider shows 0 or 100 only at that very end.
  *
  * 1440 wide, for the "Step N of M" readout. The pauses a few frames from an end use the page's clock (`page.clock`),
- * at 0.25×, on a long bubble sort (117 steps), where four frames are about 0.02% of the run.
+ * at 0.25×, on a long bubble sort (73 steps), where four frames are about 0.02% of the run.
  */
 
-const BUBBLE = { data: [30, 10, 20], steps: 10, name: '/visualiser/sorting-algorithms [30, 10, 20], bubble' };
-const LONG = { data: [90, 80, 70, 60, 50, 40, 30, 20, 10], steps: 117, name: '/visualiser/sorting-algorithms [90, 80, …, 10], bubble at 0.25×' };
+const BUBBLE = { data: [30, 10, 20], steps: 6, name: '/visualiser/sorting-algorithms [30, 10, 20], bubble' };
+const LONG = { data: [90, 80, 70, 60, 50, 40, 30, 20, 10], steps: 73, name: '/visualiser/sorting-algorithms [90, 80, …, 10], bubble at 0.25×' };
 const soft = expect.configure({ soft: true });
 
 /** Where a drag starts: the bubble sort played to its end, then paused about the middle or at 99.9. */
