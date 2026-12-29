@@ -28,12 +28,19 @@ export type RememberedStructsOptions = {
   onOverlapped?: (address: number, type: number) => void;
 };
 
+/** `found` is what the stage found on the heap, and `earlier` what those before it did. */
 type WalkStage =
-  | { from: 'variables'; reached: ReachedStruct[] }
-  | { from: 'remembered'; reached: ReachedStruct[]; byStart: ReachedByStart | null };
+  | { from: 'variables'; found: ReachedStruct[] }
+  | {
+      from: 'remembered';
+      found: ReachedStruct[];
+      earlier: ReachedStruct[][];
+      byStart: ReachedByStart | null;
+    }
+  | { from: 'statics'; earlier: ReachedStruct[][]; byStart: ReachedByStart | null };
 
-const reachedByStart = (stage: Extract<WalkStage, { from: 'remembered' }>) => {
-  stage.byStart ??= indexReachedByStart(stage.reached);
+const earlierByStart = (stage: Exclude<WalkStage, { from: 'variables' }>) => {
+  stage.byStart ??= indexReachedByStart(stage.earlier.flat());
   return stage.byStart;
 };
 
@@ -43,11 +50,11 @@ type ArrayType = Extract<DebugType, { kind: 'array' }>;
 /**
  * The structs on the heap that the variables of every frame reach, following
  * pointers through struct fields, arrays and tables of pointers. A pointer is
- * only followed into memory `allocationOf` says is live. The remembered
- * `roots` are read too, after what the variables reach, along with what they
- * reach. What the variables reach wins: a struct found only from `roots` that
- * overlaps a struct they reach isn't recorded or followed, unless it's that
- * struct, or one is a field inside the other.
+ * only followed into memory `allocationOf` says is live. The ordinary variables
+ * are walked first, then the remembered `roots`, then the static variables,
+ * which can outlive what they point to. What's found first wins: a struct that
+ * overlaps one found in an earlier stage isn't recorded or followed, unless
+ * it's that struct, or one is a field inside the other.
  */
 export const readHeap = (
   types: DebugType[],
@@ -88,7 +95,7 @@ export const readHeap = (
   const visitInGivenOrder = (structs: Iterable<[number, number]>) =>
     [...structs].reverse().forEach(([type, address]) => visit(type, address));
 
-  let stage: WalkStage = { from: 'variables', reached: [] };
+  let stage: WalkStage = { from: 'variables', found: [] };
 
   const lowestSlotScanned = new Map<string, number>();
   const scanPointerTable = (slotType: number, slotSize: number, firstSlot: number) => {
@@ -118,15 +125,25 @@ export const readHeap = (
   const recordHeapStruct = (index: number, resolved: number, type: StructType, address: number) => {
     const heapKey = formatAddress(address);
     const onHeap = inAllocation(address, type.size);
-    if (onHeap && stage.from === 'variables') {
-      stage.reached.push([address, address + type.size, resolved]);
-    } else if (
-      onHeap &&
-      stage.from === 'remembered' &&
-      clashesWithReached(types, reachedByStart(stage), address, address + type.size, resolved)
-    ) {
-      onOverlapped?.(address, index);
-      return;
+    if (onHeap) {
+      const struct: ReachedStruct = [address, address + type.size, resolved];
+      switch (stage.from) {
+        case 'variables':
+          stage.found.push(struct);
+          break;
+        case 'remembered':
+          if (clashesWithReached(types, earlierByStart(stage), ...struct)) {
+            onOverlapped?.(address, index);
+            return;
+          }
+          stage.found.push(struct);
+          break;
+        case 'statics':
+          if (clashesWithReached(types, earlierByStart(stage), ...struct)) return;
+          break;
+        default:
+          stage satisfies never;
+      }
     }
     if (!(heapKey in heap) && onHeap) {
       const whole = readValue(types, resolveTypeIndex(types, index), memory, address) as Record<
@@ -195,12 +212,11 @@ export const readHeap = (
       })
   );
   walk();
-  // The first to reach an address decides what it's shown as. Static variables
-  // go last, as they can outlive what they point to.
-  statics.forEach(({ type, address }) => visit(type, address));
-  walk();
-  stage = { from: 'remembered', reached: stage.reached, byStart: null };
+  stage = { from: 'remembered', found: [], earlier: [stage.found], byStart: null };
   visitInGivenOrder(roots);
+  walk();
+  stage = { from: 'statics', earlier: [...stage.earlier, stage.found], byStart: null };
+  statics.forEach(({ type, address }) => visit(type, address));
   walk();
   return heap;
 };
