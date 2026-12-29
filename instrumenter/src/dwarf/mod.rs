@@ -45,7 +45,8 @@ pub(crate) struct Variable {
 pub(crate) enum Location {
     /// At this offset from the function's frame base.
     Frame(i64),
-    /// At the address in this wasm local, as a struct passed by value is.
+    /// At the address in this wasm local, as a struct passed by value or a
+    /// variable-length array is.
     Local(u32),
 }
 

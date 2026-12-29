@@ -1,13 +1,15 @@
 use std::ops::Range;
 
-use gimli::{AttributeValue, EndianSlice, LittleEndian};
+use gimli::{AttributeValue, EndianSlice, Expression, LittleEndian};
 
+use super::types::has_unreliable_length;
 use super::{Entry, FrameBase, Function, Location, UnitReader, Variable};
 
 pub(super) struct Scope {
     ranges: Vec<Range<u64>>,
     depth: usize,
-    variables: Vec<Variable>,
+    /// Each with the addresses it's listed at, or None for the whole scope.
+    variables: Vec<(Option<Range<u64>>, Variable)>,
 }
 
 /// The variables in scope at `address`: innermost scope first, and in the
@@ -23,7 +25,9 @@ pub(super) fn visible(scopes: &[Scope], address: u64) -> Vec<Variable> {
         .collect();
     open.sort_by_key(|scope| std::cmp::Reverse(scope.depth));
     open.into_iter()
-        .flat_map(|scope| scope.variables.iter().cloned())
+        .flat_map(|scope| &scope.variables)
+        .filter(|(range, _)| range.as_ref().is_none_or(|r| r.contains(&address)))
+        .map(|(_, variable)| variable.clone())
         .collect()
 }
 
@@ -85,8 +89,10 @@ impl<'a> UnitReader<'a, '_> {
             let entry = child.entry();
             match entry.tag() {
                 gimli::DW_TAG_formal_parameter | gimli::DW_TAG_variable => {
-                    if let Some(variable) = self.variable_in_memory(entry)? {
-                        scopes[index].variables.push(variable);
+                    // clang's own, such as `__vla_expr0`, a variable-length array's length.
+                    let artificial = entry.attr_value(gimli::DW_AT_artificial)?;
+                    if !matches!(artificial, Some(AttributeValue::Flag(true))) {
+                        scopes[index].variables.extend(self.variable(entry)?);
                     }
                 }
                 gimli::DW_TAG_lexical_block => {
@@ -105,15 +111,61 @@ impl<'a> UnitReader<'a, '_> {
         Ok(())
     }
 
-    fn variable_in_memory(&mut self, entry: &Entry) -> gimli::Result<Option<Variable>> {
+    fn variable(&mut self, entry: &Entry) -> gimli::Result<Vec<(Option<Range<u64>>, Variable)>> {
         let Some(name) = self.string(entry, gimli::DW_AT_name)? else {
-            return Ok(None);
+            return Ok(Vec::new());
         };
-        let Some(AttributeValue::Exprloc(location)) = entry.attr_value(gimli::DW_AT_location)?
-        else {
-            return Ok(None);
+        let locations = self.locations(entry)?;
+        if locations.is_empty() {
+            return Ok(Vec::new());
+        }
+        let Some(ty) = self.type_attribute(entry)? else {
+            return Ok(Vec::new());
         };
-        let mut operations = location.operations(self.unit.encoding());
+        if has_unreliable_length(self.types, ty, false) {
+            return Ok(Vec::new());
+        }
+        Ok(locations
+            .into_iter()
+            .map(|(range, location)| {
+                let name = name.clone();
+                (range, Variable { name, ty, location })
+            })
+            .collect())
+    }
+
+    /// Where a variable lives in memory, with the addresses that holds at, or
+    /// None if it always does. A variable-length array has no address until the
+    /// program reaches its declaration.
+    pub(super) fn locations(
+        &self,
+        entry: &Entry,
+    ) -> gimli::Result<Vec<(Option<Range<u64>>, Location)>> {
+        let mut found = Vec::new();
+        match entry.attr_value(gimli::DW_AT_location)? {
+            Some(AttributeValue::Exprloc(expression)) => {
+                found.extend(self.location(expression)?.map(|location| (None, location)));
+            }
+            Some(value) => {
+                let Some(mut list) = self.dwarf.attr_locations(self.unit, value)? else {
+                    return Ok(found);
+                };
+                while let Some(item) = list.next()? {
+                    if let Some(location) = self.location(item.data)? {
+                        found.push((Some(item.range.begin..item.range.end), location));
+                    }
+                }
+            }
+            None => {}
+        }
+        Ok(found)
+    }
+
+    fn location(
+        &self,
+        expression: Expression<EndianSlice<LittleEndian>>,
+    ) -> gimli::Result<Option<Location>> {
+        let mut operations = expression.operations(self.unit.encoding());
         let location = match operations.next()? {
             Some(gimli::Operation::FrameOffset { offset }) => Location::Frame(offset),
             Some(gimli::Operation::WasmLocal { index }) => Location::Local(index),
@@ -123,9 +175,6 @@ impl<'a> UnitReader<'a, '_> {
         if operations.next()?.is_some() {
             return Ok(None);
         }
-        let Some(ty) = self.type_attribute(entry)? else {
-            return Ok(None);
-        };
-        Ok(Some(Variable { name, ty, location }))
+        Ok(Some(location))
     }
 }

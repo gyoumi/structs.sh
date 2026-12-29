@@ -20,7 +20,13 @@ pub(crate) enum Type {
     Array {
         name: String,
         of: usize,
-        count: u64,
+        /// None if the debug info doesn't say, as for a struct's last field `int data[]`.
+        count: Option<u64>,
+    },
+    VariableLengthArray {
+        name: String,
+        of: usize,
+        length: Length,
     },
     Typedef {
         name: String,
@@ -42,6 +48,13 @@ pub(crate) enum Type {
     },
 }
 
+/// The variable clang keeps a variable-length array's length in, which is at
+/// `offset` from the frame base.
+pub(crate) struct Length {
+    pub variable: String,
+    pub offset: i64,
+}
+
 pub(crate) struct Field {
     pub name: String,
     pub ty: usize,
@@ -61,6 +74,7 @@ impl Type {
             | Type::Pointer { name, .. }
             | Type::Struct { name, .. }
             | Type::Array { name, .. }
+            | Type::VariableLengthArray { name, .. }
             | Type::Typedef { name, .. }
             | Type::Qualified { name, .. }
             | Type::Function { name, .. }
@@ -75,11 +89,31 @@ pub(super) fn size_of(types: &[Type], index: usize) -> u64 {
     match &types[index] {
         Type::Int { size, .. } | Type::Float { size, .. } | Type::Struct { size, .. } => *size,
         Type::Pointer { .. } => POINTER_SIZE,
-        Type::Array { of, count, .. } => size_of(types, *of) * count,
+        Type::Array { of, count, .. } => size_of(types, *of) * count.unwrap_or(0),
         Type::Typedef { to, .. } | Type::Qualified { to, .. } => {
             to.map_or(0, |to| size_of(types, to))
         }
-        Type::Function { .. } => 0,
+        // The client works out a variable-length array's size, and so the size of
+        // any type made from one.
+        Type::VariableLengthArray { .. } | Type::Function { .. } => 0,
         Type::Other { size, .. } => *size,
+    }
+}
+
+/// Whether a variable of this type has an array in it whose length the debug
+/// info doesn't give, or gives through a typedef. clang describes a typedef
+/// once, so its length may be that of another variable of the same typedef.
+pub(super) fn has_unreliable_length(types: &[Type], index: usize, in_typedef: bool) -> bool {
+    match &types[index] {
+        Type::Array { count: None, .. } => true,
+        Type::VariableLengthArray { .. } if in_typedef => true,
+        Type::Array { of, .. } | Type::VariableLengthArray { of, .. } => {
+            has_unreliable_length(types, *of, in_typedef)
+        }
+        Type::Typedef { to, .. } => to.is_some_and(|to| has_unreliable_length(types, to, true)),
+        Type::Qualified { to, .. } => {
+            to.is_some_and(|to| has_unreliable_length(types, to, in_typedef))
+        }
+        _ => false,
     }
 }
