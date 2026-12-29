@@ -265,6 +265,29 @@ describe('recordRun: variable-length arrays', () => {
   );
 
   it(
+    'leaves the order alone in a function without one, whatever #line says',
+    async () => {
+      const source = [
+        'int main(void) {', // 1
+        '    int first = 1;', // 2
+        '    int second = 2;', // 3
+        '#line 1',
+        '    int third = 3;', // 1 again
+        '    return first + second - third;', // 2 again
+        '}',
+      ].join('\n');
+
+      const recording = await record('line.c', source);
+
+      expect(
+        declarations(recording.steps.at(-1)!.variables),
+        'line.c’s last step: in the order they’re declared, though third is on “line 1”'
+      ).toEqual(['int first', 'int second', 'int third']);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
     'shows each call’s own while a function calls itself, and the heap that callers’ reach',
     async () => {
       const source = [

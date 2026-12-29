@@ -142,9 +142,11 @@ impl<'a> UnitReader<'a, '_> {
             }
         }
         // clang puts variable-length arrays after a scope's other variables.
-        scopes[index]
-            .variables
-            .sort_by_key(|declared| declared.line);
+        if !scopes[index].lengths.is_empty() {
+            scopes[index]
+                .variables
+                .sort_by_key(|declared| declared.line);
+        }
         Ok(())
     }
 

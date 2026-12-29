@@ -172,4 +172,26 @@ describe('recordRun: variable-length arrays without a length it can use', () => 
     },
     CLANG_TIMEOUT
   );
+
+  it(
+    'doesn’t build a list for each empty row of an array that takes up no memory',
+    async () => {
+      const source = [
+        'int main(void) {', // 1
+        '    int n = 32;', // 2
+        '    int none[n][n][n][n][0], some[n][0], zero[n - n];', // 3
+        '    return (none == 0) + (some == 0) + (zero == 0);', // 4
+        '}', // 5
+      ].join('\n');
+
+      const recording = await record('none.c', source);
+
+      const { none, some, zero } = variablesAt(recording, 4);
+      expect(
+        [none, some, zero].map((variable) => variable?.value),
+        'none.c line 4: none and some have rows, with nothing in them to read; zero has no elements'
+      ).toEqual([null, null, []]);
+    },
+    CLANG_TIMEOUT
+  );
 });
