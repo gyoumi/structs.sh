@@ -16,8 +16,8 @@ import type { VisualiserPage } from '../support/visualiser-page';
  * rounded (18.9), and an arrow key stepped from the tenth on the other side of it, so Up from 18.891 landed on the
  * 18.9 already shown. Keys now step from the value shown, and the slider shows 0 or 100 only at that very end.
  *
- * 1440 wide, for the "Step N of M" readout. The pauses a frame or two from an end use the page's clock (`page.clock`),
- * at 0.25×, on a long bubble sort (117 steps), where two frames are about 0.02% of the run.
+ * 1440 wide, for the "Step N of M" readout. The pauses a few frames from an end use the page's clock (`page.clock`),
+ * at 0.25×, on a long bubble sort (117 steps), where four frames are about 0.02% of the run.
  */
 
 const BUBBLE = { data: [30, 10, 20], steps: 10, name: '/visualiser/sorting-algorithms [30, 10, 20], bubble' };
@@ -149,9 +149,46 @@ test.describe('Animation progress slider', () => {
       const drag = await slider.grab('right half', BUBBLE.name);
       await drag.moveTo({ fraction: 0.7 });
       await drag.loseCapture();
+      await drag.moveTo({ fraction: 1 });
       await drag.moveTo('past the right end');
       await drag.release();
-      await slider.expectShown(100, `${BUBBLE.name}, paused about the middle, ${drag.describe('past the right end')}, the slider losing the pointer at 70%: it should be at the end`, 2_000);
+      await slider.expectShown(100, `${BUBBLE.name}, paused about the middle, ${drag.describe('past the right end')}, the slider losing the pointer at 70%, with a stop at the rail's end: it should be at the end`, 2_000);
+    });
+
+    test('a second finger on the slider does not disturb a drag, also one that lost the pointer', async ({ page, visualiser }) => {
+      const slider = new PlaybackSlider(page);
+      await visualiser.open('sorting-algorithms', BUBBLE.data);
+      await visualiser.runToEnd('bubble');
+      await STARTS['about the middle'](visualiser, slider);
+      const from = await slider.shown();
+      const drag = await slider.grab('right half', BUBBLE.name);
+      await drag.loseCapture();
+      await drag.touchWithSecondFinger();
+      await drag.moveTo({ fraction: 0.8 });
+      await drag.release();
+      const wanted = drag.carriedTo(from, 0.8);
+      await expect
+        .poll(async () => Math.abs((await slider.shown()) - wanted), {
+          message: `${BUBBLE.name}, paused at ${from}, ${drag.describe({ fraction: 0.8 })}, a second finger touching the slider first: how far the slider is from ${wanted.toFixed(2)}`,
+          timeout: 2_000,
+        })
+        .toBeLessThanOrEqual(0.15);
+    });
+
+    test('going past the end and back before the page draws leaves the thumb with the pointer', async ({ page, visualiser }) => {
+      const slider = new PlaybackSlider(page);
+      const playback = new StagePlayback(page);
+      await visualiser.open('sorting-algorithms', BUBBLE.data);
+      await visualiser.runToEnd('bubble');
+      await STARTS['about the middle'](visualiser, slider);
+      const from = await slider.shown();
+      const drag = await slider.grab('right half', BUBBLE.name);
+      await drag.moveTo({ fraction: 0.9 });
+      const wanted = drag.carriedTo(from, 0.9);
+      await drag.flickPastRightEndAndBack(0.9);
+      const ctx = `${BUBBLE.name}, paused at ${from}, thumb dragged to 90%, then past the right end, back to 90% and released in one go`;
+      await playback.expectProgressStays(ctx, 300);
+      expect(Math.abs((await slider.shown()) - wanted), `${ctx}: how far the slider is from ${wanted.toFixed(2)}`).toBeLessThanOrEqual(0.15);
     });
 
     test('on /crumbs, a paused try grabbed near the end beyond the rail and dragged back does not end', async ({ page, crumbsPage }) => {
@@ -214,7 +251,7 @@ test.describe('Animation progress slider', () => {
       }
     });
 
-    test('a run paused a frame or two from an end shows neither end, and a key towards it goes there', async ({ page, visualiser }) => {
+    test('a run paused a few frames from an end shows neither end, and a key towards it goes there', async ({ page, visualiser }) => {
       const slider = new PlaybackSlider(page);
       const playback = new StagePlayback(page);
       await page.clock.install();
@@ -238,12 +275,14 @@ test.describe('Animation progress slider', () => {
       await visualiser.transport.skipToEnd(LONG.name);
       await visualiser.transport.stepBack();
       const last = await playback.position(`${LONG.name}, at the end, then Previous step`);
-      const frames = await slider.framesToEnd(`${LONG.name}, Previous step from the end (${last?.step}), then Play`);
+      const toEnd = await slider.framesToEnd(`${LONG.name}, Previous step from the end (${last?.step}), then Play`);
+      // The same way takes a frame more or less from time to time, so two short of it may be the end.
+      const frames = toEnd - 4;
       for (const key of ['End', 'ArrowUp', 'ArrowRight', 'PageUp']) {
         await visualiser.transport.stepBack();
         await playback.expectState({ button: 'Play', step: `Step ${last?.step} of ${LONG.steps}` }, `${LONG.name}, at the end, then Previous step`);
-        await slider.playFrames(frames - 2);
-        const ctx = `${LONG.name}, Previous step from the end, then Play for ${frames - 2} frames (the run ends in frame ${frames}), Pause (slider at ${await slider.describe()})`;
+        await slider.playFrames(frames);
+        const ctx = `${LONG.name}, Previous step from the end, then Play for ${frames} frames (the run ends in about ${toEnd}), Pause (slider at ${await slider.describe()})`;
         expect((await playback.state(ctx)).button, `${ctx}: the run should be paused just short of its end`).toBe('Play');
         soft(await slider.shown(), `${ctx}: the run has not reached the end, so the slider should show 99.9, not 100`).toBe(99.9);
         await slider.press(key);

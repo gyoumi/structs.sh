@@ -7,6 +7,9 @@ export type Grip = 'left half' | 'right half';
 /** Where a drag moves the pointer: 30px beyond one end of the rail, or at a fraction (0 to 1) of its length. */
 export type Place = 'past the right end' | 'past the left end' | { fraction: number };
 
+/** The pointer a sent event tells of. */
+type SentPointer = Pick<PointerEventInit, 'pointerId' | 'pointerType' | 'isPrimary' | 'button' | 'buttons'>;
+
 /** One frame of the page's clock, as `page.clock` fires animation frames. */
 const FRAME_MS = 16;
 
@@ -59,6 +62,37 @@ export class SliderDrag {
     await this.page.locator('[data-slot="slider-control"]').evaluateAll((controls) => {
       for (const control of controls) for (let id = 0; id < 20; id += 1) if (control.hasPointerCapture(id)) control.releasePointerCapture(id);
     });
+  }
+
+  /** Touches the middle of the slider with a second finger, which is not the one that drags. */
+  async touchWithSecondFinger(): Promise<void> {
+    await this.dispatch([{ type: 'pointerdown', fraction: 0.5, pointer: { pointerId: 12, pointerType: 'touch', isPrimary: false, button: 0, buttons: 1 } }]);
+  }
+
+  /** Moves past the right end, back to `fraction` and releases there, all before the page draws. */
+  async flickPastRightEndAndBack(fraction: number): Promise<void> {
+    const pointer = { pointerId: 1, pointerType: 'mouse', isPrimary: true };
+    await this.dispatch([
+      { type: 'pointermove', fraction: 1 + 30 / this.rail.width, pointer: { ...pointer, button: -1, buttons: 1 } },
+      { type: 'pointermove', fraction, pointer: { ...pointer, button: -1, buttons: 1 } },
+      { type: 'pointerup', fraction, pointer: { ...pointer, button: 0, buttons: 0 } },
+    ]);
+    await this.page.mouse.move(this.rail.x + this.rail.width * fraction, this.rail.y);
+    await this.page.mouse.up();
+  }
+
+  /** Sends pointer events to the slider in one go, at fractions of the rail. */
+  private async dispatch(events: { type: string; fraction: number; pointer: SentPointer }[]): Promise<void> {
+    const at = events.map(({ type, fraction, pointer }) => ({
+      type,
+      init: { ...pointer, bubbles: true, cancelable: true, clientX: this.rail.x + this.rail.width * fraction, clientY: this.rail.y },
+    }));
+    await this.page
+      .locator('[data-slot="slider-control"]')
+      .filter({ has: this.page.getByRole('slider', { name: 'Animation progress' }) })
+      .evaluate((control, sent) => {
+        for (const { type, init } of sent) control.dispatchEvent(new PointerEvent(type, init));
+      }, at);
   }
 
   async release(): Promise<void> {

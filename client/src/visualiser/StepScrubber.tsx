@@ -1,4 +1,4 @@
-import { PointerEvent, ReactNode, useRef } from 'react';
+import { PointerEvent, ReactNode, useEffect, useRef } from 'react';
 import {
   Slider,
   SliderControl,
@@ -7,7 +7,7 @@ import {
   SliderTrack,
 } from '@ui-sdk/react/slider';
 import { usePlayback, usePlaybackSnapshot } from './playback';
-import { draggedTo, grabAt, shownProgress, type Grab } from './scrubber';
+import { draggedTo, followPointer, grabAt, shownProgress } from './scrubber';
 
 export interface StepScrubberClasses {
   root?: string;
@@ -29,30 +29,26 @@ const StepScrubber = ({ classes, label = 'Animation progress', thumb }: StepScru
   const duration = usePlaybackSnapshot((s) => s.duration);
   const trackRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<HTMLDivElement>(null);
-  /** The latest press; it counts only while the slider follows a drag. */
-  const grabRef = useRef<Grab | null>(null);
-
-  const press = (event: PointerEvent<HTMLDivElement>) => {
-    const track = trackRef.current;
-    const held = grabRef.current;
-    // A second pointer does not take over the drag of the first.
-    const busy =
-      held !== null &&
-      held.pointerId !== event.pointerId &&
-      event.currentTarget.hasPointerCapture(held.pointerId);
-    if (track === null || event.button !== 0 || busy) return;
-    const onThumb = thumbRef.current?.contains(event.target as Node) === true;
-    const shown = onThumb ? shownProgress(session.getSnapshot().progress) : null;
-    grabRef.current = grabAt(event, track.getBoundingClientRect(), shown);
-  };
+  /** Stops the drag under way, if any. */
+  const stopDragRef = useRef<() => void>(() => {});
+  const hasRun = duration !== 0;
+  useEffect(() => (hasRun ? () => stopDragRef.current() : undefined), [hasRun]);
 
   // The slider's own drag stops the pointer at the rail's ends, so a thumb held off its middle never
-  // reached them, and it says nothing while its own value stays the same.
-  const drag = (event: { pointerId: number; clientX: number }) => {
-    const grab = grabRef.current;
-    if (grab === null || grab.pointerId !== event.pointerId) return;
-    const to = draggedTo(grab, event.clientX);
-    if (to !== shownProgress(session.getSnapshot().progress)) session.seekToPercent(to);
+  // reached them. This one stops the thumb there instead.
+  const startDrag = (event: PointerEvent<HTMLDivElement>) => {
+    const track = trackRef.current;
+    // Like the slider, a drag follows the first finger only.
+    if (track === null || !hasRun || event.button !== 0 || !event.isPrimary) return;
+    const onThumb = thumbRef.current?.contains(event.target as Node) === true;
+    const shown = onThumb ? shownProgress(session.getSnapshot().progress) : null;
+    const grab = grabAt(event.clientX, track.getBoundingClientRect(), shown);
+    if (grab === null) return;
+    stopDragRef.current();
+    stopDragRef.current = followPointer(track.ownerDocument, event.pointerId, (clientX) => {
+      const to = draggedTo(grab, clientX);
+      if (to !== shownProgress(session.getSnapshot().progress)) session.seekToPercent(to);
+    });
   };
 
   return (
@@ -63,26 +59,18 @@ const StepScrubber = ({ classes, label = 'Animation progress', thumb }: StepScru
       max={100}
       step={0.1}
       largeStep={10}
-      disabled={duration === 0}
+      disabled={!hasRun}
       format={(value: number) => `${Math.round(value)}%`}
       onValueChange={(value, details) => {
         if (details.reason === 'imperative') return;
         if (details.reason === 'drag') {
           details.cancel();
-          if (details.event !== undefined) drag(details.event);
           return;
         }
         session.seekToPercent(Array.isArray(value) ? value[0] : value);
       }}
     >
-      <SliderControl
-        className={classes.control}
-        onPointerDown={press}
-        onPointerMove={(event) => {
-          // The slider captures the pointer on the control for as long as a drag goes on.
-          if (event.currentTarget.hasPointerCapture(event.pointerId)) drag(event);
-        }}
-      >
+      <SliderControl className={classes.control} onPointerDown={startDrag}>
         <SliderTrack ref={trackRef} className={classes.track}>
           <SliderIndicator className={classes.indicator} />
           <SliderThumb ref={thumbRef} className={classes.thumb} aria-label={label}>

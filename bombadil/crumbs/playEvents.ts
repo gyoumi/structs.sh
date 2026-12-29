@@ -3,7 +3,7 @@
 // state before (the open Speed list first, as it lies over the rest), and a
 // drag by where it was pressed and released on the slider. A click on the
 // rail at a fraction f of it pauses at 100f; a press on the thumb keeps the
-// distance to the pointer, so a drag from it may land up to 2.7 off, and a
+// distance to the pointer, so a drag from it may land up to 3.2 off, and a
 // click on it may change nothing; a drag released past the right end, by
 // the thumb further past it than it is held, is exactly the end, past the left 0. For keys (3a.7b), the words a click on Run,
 // Skip or a slot would bring. Pure but for the state it reads; it registers no extractor.

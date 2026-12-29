@@ -47,8 +47,11 @@ describe('shownProgress: the value the Animation progress slider shows and steps
 describe('draggedTo: where a drag puts the slider, by where the thumb was grabbed', () => {
   // As measured at 1440 wide: a rail of 210px and a thumb of 22px, so its middle is at 709 for 50.
   const rail = { left: 604, width: 210 };
-  const press = (clientX: number, shown: number | null) =>
-    grabAt({ pointerId: 1, clientX }, rail, shown);
+  const press = (clientX: number, shown: number | null) => {
+    const grab = grabAt(clientX, rail, shown);
+    if (grab === null) throw new Error(`a press at ${clientX} on a rail of 210px should be a grab`);
+    return grab;
+  };
 
   it.each([
     ['its right half at 50', 717.8, 50, 844, 100, '30px past the right end'],
@@ -67,6 +70,13 @@ describe('draggedTo: where a drag puts the slider, by where the thumb was grabbe
       draggedTo(press(from, shown), to),
       `thumb pressed by ${where}, moved ${how}: expected ${wanted}`
     ).toBe(wanted);
+  });
+
+  it('a rail with no width cannot be dragged along', () => {
+    expect(
+      grabAt(604, { left: 604, width: 0 }, 50),
+      'a press on a rail of width 0: expected no grab'
+    ).toBeNull();
   });
 
   it.each([
