@@ -8,9 +8,15 @@
   "prConcurrentLimit": 5,
   "rebaseWhen": "conflicted",
   "labels": ["dependencies"],
-  "minimumReleaseAge": "3 days",
+  "vulnerabilityAlerts": { "enabled": true },
   "lockFileMaintenance": { "enabled": true, "schedule": ["* 0-5 * * 1#1"] },
   "packageRules": [
+    {
+      "description": "A new version waits three days, in case it is withdrawn",
+      "matchDatasources": ["npm", "crate", "github-tags"],
+      "matchUpdateTypes": ["major", "minor", "patch"],
+      "minimumReleaseAge": "3 days"
+    },
     {
       "description": "npm minor and patch updates come together, once a week",
       "matchManagers": ["npm"],
@@ -44,19 +50,16 @@
     {
       "description": "Docker images and GitHub Actions come together, every four months. Actions stay pinned to a commit SHA with a version comment (check:workflows)",
       "matchManagers": ["dockerfile", "docker-compose", "github-actions"],
-      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
+      "matchPackageNames": ["!ghcr.io/pnpm/pnpm", "!rust"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
       "groupName": "ci-actions",
       "addLabels": ["deps: ci-actions"],
       "schedule": ["* 0-5 * */4 1#1"]
     },
     {
-      "description": "A Docker tag has the date of its last rebuild, or none, so the three days would hold it back behind the same version elsewhere",
-      "matchDatasources": ["docker"],
-      "minimumReleaseAge": null
-    },
-    {
-      "description": "package.json and the Docker images use the same pnpm",
+      "description": "package.json and the Docker images use the same pnpm. The image has no date, so neither waits",
       "matchPackageNames": ["pnpm", "ghcr.io/pnpm/pnpm"],
+      "minimumReleaseAge": null,
       "groupName": "pnpm",
       "schedule": ["* 0-5 * * 1#1"]
     },
@@ -74,7 +77,7 @@
     {
       "description": "Actions' majors come with their other updates",
       "matchDepTypes": ["action"],
-      "matchUpdateTypes": ["major"],
+      "separateMajorMinor": false,
       "groupName": "ci-actions",
       "addLabels": ["deps: ci-actions"],
       "schedule": ["* 0-5 * */4 1#1"],

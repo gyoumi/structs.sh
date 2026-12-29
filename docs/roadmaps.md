@@ -291,8 +291,9 @@ game server's.
    Renovate runs on the main repo, so these rules start there with the move.
    To start sooner, install its GitHub app on the fork and turn on the fork's
    issues, which the dashboard needs. To see what it would open, run
-   `npx renovate --platform=local --dry-run=lookup` in a checkout. Without a
-   GitHub token it leaves out the Actions.
+   `LOG_LEVEL=debug npx renovate --platform=local` in a checkout and look for
+   "packageFiles with updates". Without a GitHub token it leaves out the
+   Actions.
 
    Track upstream [#826](https://github.com/devsoc-unsw/structs.sh/pull/826)
    and [#827](https://github.com/devsoc-unsw/structs.sh/pull/827) here.
