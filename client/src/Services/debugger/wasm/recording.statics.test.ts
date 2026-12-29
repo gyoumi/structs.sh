@@ -112,6 +112,10 @@ describe('recordRun: static variables inside a function', () => {
       expect(heapAt(recording, 11), 'push.c line 11: the node that only head points to').toEqual([
         'struct node {"value":5,"next":"0x0"}',
       ]);
+      expect(
+        Object.keys(recording.steps.find(({ line }) => line === 11)!.heap),
+        'push.c line 11: that node’s address, which is head’s value'
+      ).toEqual([head?.value]);
     },
     CLANG_TIMEOUT
   );
@@ -141,6 +145,53 @@ describe('recordRun: static variables inside a function', () => {
         heapAt(recording, 6),
         'store.c line 6, in look: the node main’s head points to'
       ).toEqual(['struct node {"value":0,"next":"0x0"}']);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'lets ordinary variables say what is on the heap, when a static pointer disagrees',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct node { int value; struct node *next; };', // 2
+        'struct pair { int first, second; };', // 3
+        'struct box { struct pair pair; int count; };', // 4
+        'int reuse(void) {', // 5
+        '    static struct node *stale;', // 6
+        '    stale = calloc(1, sizeof(struct node));', // 7
+        '    free(stale);', // 8
+        '    struct pair *pair = calloc(1, sizeof(struct pair));', // 9
+        '    pair->first = 7;', // 10
+        '    int same = (void *)stale == (void *)pair;', // 11
+        '    free(pair);', // 12
+        '    return same;', // 13
+        '}', // 14
+        'int main(void) {', // 15
+        '    int same = reuse();', // 16
+        '    struct box *box = calloc(1, sizeof(struct box));', // 17
+        '    box->count = 22;', // 18
+        '    static struct pair *first;', // 19
+        '    first = &box->pair;', // 20
+        '    first->first++;', // 21
+        '    return same - 1;', // 22
+        '}', // 23
+      ].join('\n');
+
+      const recording = await record('disagree.c', source);
+
+      expect(
+        recording.end,
+        'disagree.c: exits with 0 if malloc used the freed node’s memory for the pair'
+      ).toEqual({ exitCode: 0 });
+      expect(
+        heapAt(recording, 12),
+        'disagree.c line 12: the pair, though stale still points there as a node'
+      ).toEqual(['struct pair {"first":7,"second":0}']);
+      expect(
+        heapAt(recording, 22),
+        'disagree.c line 22: the whole box, though first points to the pair at its start'
+      ).toEqual(['struct box {"pair":{"first":1,"second":0},"count":22}']);
     },
     CLANG_TIMEOUT
   );

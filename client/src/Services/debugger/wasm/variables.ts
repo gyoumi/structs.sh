@@ -13,7 +13,12 @@ export type CallFrame = {
 };
 
 /** A variable at a step, with its type's index in the TypeTable. */
-export type LocatedVariable = { name: string; type: number; address: number };
+export type LocatedVariable = {
+  name: string;
+  type: number;
+  address: number;
+  isStatic: boolean;
+};
 
 /** null if the address is in a wasm local that wasn't reported. */
 const variableAddress = (variable: DebugVariable, frame: CallFrame): number | null => {
@@ -39,7 +44,8 @@ export const locateVariables = (
   return (debug.statements[frame.statement]?.variables ?? []).flatMap((variable) => {
     const address = variableAddress(variable, frame);
     if (address === null) return [];
-    return [{ name: variable.name, type: sizedType(variable.type, readLength), address }];
+    const type = sizedType(variable.type, readLength);
+    return [{ name: variable.name, type, address, isStatic: 'address' in variable }];
   });
 };
 

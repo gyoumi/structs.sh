@@ -184,12 +184,20 @@ export const readHeap = (
     }
   };
 
+  const statics: LocatedVariable[] = [];
   frames.forEach((variables) =>
     variables
       .filter((variable) => mayContainPointers(variable.type))
       .filter((variable) => fitsInMemory(types, variable, memory))
-      .forEach(({ type, address }) => visit(type, address))
+      .forEach((variable) => {
+        if (variable.isStatic) statics.push(variable);
+        else visit(variable.type, variable.address);
+      })
   );
+  walk();
+  // The first to reach an address decides what it's shown as. Static variables
+  // go last, as they can outlive what they point to.
+  statics.forEach(({ type, address }) => visit(type, address));
   walk();
   stage = { from: 'remembered', reached: stage.reached, byStart: null };
   visitInGivenOrder(roots);
