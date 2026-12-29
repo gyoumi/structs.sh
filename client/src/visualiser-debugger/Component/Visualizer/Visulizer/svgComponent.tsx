@@ -1,11 +1,12 @@
-import { PanInfo, motion, useAnimation } from 'framer-motion';
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { PanInfo, motion } from 'framer-motion';
+import React, { useCallback, useEffect, useRef, useState, useReducer } from 'react';
 import Tooltip from '@mui/material/Tooltip';
 import IconButton from '@mui/material/IconButton';
 import LockIcon from '@mui/icons-material/Lock';
 import LockOpenIcon from '@mui/icons-material/LockOpen';
 import { Coord } from '../../../Types/geometryType';
 import { useTheme } from '../../../Contexts/ThemeContexts';
+import { transition, viewSize } from './viewState';
 
 interface SvgComponentProps {
   centerCoord: Coord;
@@ -28,160 +29,45 @@ const ScaleBar = ({ scalePercentage }: { scalePercentage: number }) => (
 );
 
 const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: centerCoordProp }) => {
-  const [scalePercentage, setScalePercentage] = useState(100);
-  const controls = useAnimation();
+  const [view, dispatch] = useReducer(transition, { status: 'locked' });
+  const isLocked = view.status === 'locked';
+  const centerCoord = isLocked ? centerCoordProp : view.center;
+  const scalePercentage = isLocked ? 100 : view.scale;
   const svgRef = useRef<SVGSVGElement | null>(null);
 
-  const [isLocked, setIsLocked] = useState(true);
-  const [centerCoord, setCenterCoord] = useState<Coord>(centerCoordProp);
   const { darkMode } = useTheme();
 
-  // ... existing state and function definitions ...
-  const [viewBoxWidth, setViewBoxWidth] = useState(1600); // Default width
-  const [viewBoxHeight, setViewBoxHeight] = useState(800); // Default height
-  useEffect(() => {
-    if (svgRef.current) {
-      const { width, height } = svgRef.current.getBoundingClientRect();
-      setViewBoxWidth(width);
-      setViewBoxHeight(height);
-    }
+  const [pane, setPane] = useState({ width: 1600, height: 800 });
+  const measurePane = useCallback(() => {
+    if (!svgRef.current) return;
+    const { width, height } = svgRef.current.getBoundingClientRect();
+    setPane((last) => (last.width === width && last.height === height ? last : { width, height }));
   }, []);
-
   useEffect(() => {
-    if (isLocked) {
-      setCenterCoord(centerCoordProp);
-    }
-  }, [centerCoordProp, isLocked]);
+    // The SVG fills this content box. Observe the HTML pane so rapid layout
+    // changes during startup are independent of the animated SVG geometry.
+    const container = svgRef.current?.parentElement;
+    if (!container) return undefined;
+    const observer = new ResizeObserver(measurePane);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [measurePane]);
 
-  const handlePosSimulation = useCallback(() => {
-    if (isLocked) {
-      setScalePercentage(100);
-    }
-    const effectiveWidth = (Math.max(viewBoxWidth, 500) * 2) / (scalePercentage / 100);
-    const effectiveHeight = (Math.max(viewBoxHeight, 500) * 2) / (scalePercentage / 100);
+  const { width, height } = viewSize(pane, scalePercentage);
+  const viewBox = [centerCoord.x - width / 2, centerCoord.y - height / 2, width, height].join(' ');
 
-    if (svgRef.current) {
-      const viewBox = `${centerCoord.x - effectiveWidth / 2} ${
-        centerCoord.y - effectiveHeight / 2
-      } ${effectiveWidth} ${effectiveHeight}`;
-      if (isLocked && svgRef.current.getAttribute('viewBox') !== null) {
-        controls.start({
-          viewBox,
-          transition: {
-            duration: 1.25, // this will set the duration to 200ms
-          },
-        });
-      } else {
-        controls.set({ viewBox });
-      }
-    }
-  }, [scalePercentage, controls, centerCoord, isLocked, viewBoxWidth, viewBoxHeight]);
-  useEffect(() => {
-    handlePosSimulation();
-  }, [handlePosSimulation]);
-
-  /**
-   * SVG Section
-   */
-  const toggleLock = () => {
-    setIsLocked((prevLockStatus) => {
-      setCenterCoord(centerCoordProp);
-      return !prevLockStatus;
-    });
-  };
-
-  useEffect(() => {
-    // Update the cursor style based on the isLocked state
-    controls.start({
-      cursor: isLocked ? 'not-allowed' : 'grab',
-    });
-    controls.start({
-      transition: {
-        duration: 20,
-      },
-    });
-  }, [isLocked, controls]);
-
-  const isSvgInteractive = (event: MouseEvent | TouchEvent | PointerEvent) => {
-    if (isLocked) return false;
-    if (!svgRef.current) return false;
-    // Get the bounding rectangle of the SVG container
-    const svgRect = svgRef.current.getBoundingClientRect();
-
-    let clientX: number = 0;
-    let clientY: number = 0;
-    if (event instanceof MouseEvent) {
-      clientX = event.clientX;
-      clientY = event.clientY;
-    } else if (event instanceof TouchEvent && event.touches.length > 0) {
-      clientX = event.touches[0].clientX;
-      clientY = event.touches[0].clientY;
-    } else if (window.PointerEvent && event instanceof PointerEvent) {
-      clientX = event.clientX;
-      clientY = event.clientY;
-    } else {
-      return false;
-    }
-
-    if (
-      clientX < svgRect.left ||
-      clientX > svgRect.right ||
-      clientY < svgRect.top ||
-      clientY > svgRect.bottom
-    ) {
-      return false;
-    }
-
-    return true;
-  };
   const handleDrag = (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
     event.preventDefault();
-    if (!isSvgInteractive(event)) return;
-
-    setCenterCoord(({ x, y }) => ({
-      x: x - info.delta.x * (175 / scalePercentage),
-      y: y - info.delta.y * (175 / scalePercentage),
-    }));
+    dispatch({ type: 'pan', delta: info.delta, pane });
+  };
+  // framer-motion drops the last frame's move on release; it arrives only in the drag end's delta.
+  const handleDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    dispatch({ type: 'pan', delta: info.delta, pane });
   };
 
-  const MAX_SCALE_PER = 400;
-  const MIN_SCALE_PER = 25;
   const handleWheel = (event: React.WheelEvent<SVGSVGElement>) => {
-    if (isLocked) return;
-    if (!svgRef.current) return;
-
-    const viewBox: SVGRect = svgRef.current.viewBox.baseVal;
-    const zoomFactor = 1.045;
-
-    const dx = (viewBox.width * (zoomFactor - 1)) / 2;
-    const dy = (viewBox.height * (zoomFactor - 1)) / 2;
-
-    let newScale: number = MIN_SCALE_PER;
-    if (event.deltaY <= 0) {
-      // Potential zoom in
-      newScale = scalePercentage * zoomFactor;
-
-      // Check if we're not exceeding the maximum zoom.
-      if (newScale <= MAX_SCALE_PER) {
-        viewBox.width /= zoomFactor;
-        viewBox.height /= zoomFactor;
-        viewBox.x += dx;
-        viewBox.y += dy;
-      }
-      setScalePercentage(Math.min(MAX_SCALE_PER, newScale));
-    } else {
-      // Potential zoom out
-      newScale = scalePercentage / zoomFactor;
-
-      // Check if we're not going below the minimum zoom.
-      if (newScale >= MIN_SCALE_PER) {
-        viewBox.width *= zoomFactor;
-        viewBox.height *= zoomFactor;
-        viewBox.x -= dx;
-        viewBox.y -= dy;
-      }
-      setScalePercentage(Math.max(MIN_SCALE_PER, newScale));
-    }
+    if (event.deltaY === 0) return;
+    dispatch({ type: 'zoom', direction: event.deltaY < 0 ? 'in' : 'out' });
   };
 
   const flexContainerStyle: React.CSSProperties = {
@@ -211,17 +97,22 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
       <div style={svgContainerStyle}>
         <motion.svg
           ref={svgRef}
-          initial="hidden"
+          initial={false}
           overflow="hidden"
           height="100%"
           width="100%"
-          animate={controls}
+          animate={{ viewBox, cursor: isLocked ? 'not-allowed' : 'grab' }}
+          transition={{ viewBox: { duration: isLocked ? 1.25 : 0 }, cursor: { duration: 0 } }}
+          // An observer callback can be lost when the page is paused and captured,
+          // as Bombadil does. Without this the drawing would keep the old size.
+          onAnimationComplete={measurePane}
           drag
           dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
           dragMomentum={false}
           dragElastic={0}
-          onDrag={(event, info) => handleDrag(event, info)}
-          onWheel={(event) => handleWheel(event)}
+          onDrag={handleDrag}
+          onDragEnd={handleDragEnd}
+          onWheel={handleWheel}
           // A label a drag left selected would catch the next drag in place of the drawing.
           style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
         >
@@ -231,7 +122,10 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
         {/* Tooltip and lock icon placed on the top right within the SVG */}
         <div style={{ position: 'absolute', top: '10px', right: '10px' }}>
           <Tooltip title={isLocked ? 'Unlock Visualizer View' : 'Lock Visualizer View'}>
-            <IconButton style={{ color: darkMode ? 'white' : 'black' }} onClick={toggleLock}>
+            <IconButton
+              style={{ color: darkMode ? 'white' : 'black' }}
+              onClick={() => dispatch({ type: 'toggle', center: centerCoordProp })}
+            >
               {isLocked ? <LockIcon /> : <LockOpenIcon />}
             </IconButton>
           </Tooltip>

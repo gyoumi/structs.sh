@@ -173,6 +173,8 @@ test.describe('trees in the debugger', () => {
       DebuggerPage.nodeValues(labels).sort(),
       `letters.c line 25: labels counted as node values, of every label drawn: ${JSON.stringify(labels)}`,
     ).toEqual(["'\\n'", "'c'", "'m'", "'x'"]);
+    expect(await debuggerPage.shownOnHover("'\\n'"), "letters.c line 25: what hovering '\\n' shows, as its text is small").toBe("'\\n'");
+    expect(await debuggerPage.shownOnHover("'c'"), "letters.c line 25: what hovering 'c' shows, as its text is easy to read").toBeNull();
     expect(debuggerPage.consoleErrors(), 'letters.c to line 25: console errors').toEqual([]);
   });
 

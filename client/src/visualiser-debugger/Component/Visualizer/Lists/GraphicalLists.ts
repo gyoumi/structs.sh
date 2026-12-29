@@ -5,6 +5,7 @@ import GraphicalLinkedListNode, {
 import { createPointerLabel } from '@/visualiser-src/linked-list-visualiser/data-structure/pointerMarkers';
 import { listNodeFontSize } from '@/visualiser-src/linked-list-visualiser/util/util';
 import VisualiserController from '@/visualiser-src/controller/VisualiserController';
+import { writeNodeLabel } from '../Util/fitLabel';
 import type { DrawnLists } from './drawLists';
 import { GraphicalMarkers } from './GraphicalMarkers';
 import type { Curve, Spot } from './listArrows';
@@ -30,10 +31,8 @@ const shapesOf = (drawing: ListNodeDrawing): Element[] => [
   drawing.arrowTarget,
 ];
 
-const writeLabel = ({ numberTarget, x, y }: ListNodeDrawing, label: string) => {
-  numberTarget.text(label).attr('font-size', listNodeFontSize(label));
-  numberTarget.cx(x).cy(y);
-};
+const writeLabel = ({ boxTarget, numberTarget, x, y }: ListNodeDrawing, label: string) =>
+  writeNodeLabel({ circle: boxTarget, text: numberTarget, x, y }, label, listNodeFontSize);
 
 /** Draws a program's linked lists into the current canvas target, and plays from each step to the next. */
 export class GraphicalLists {
@@ -111,6 +110,7 @@ export class GraphicalLists {
       const node = this.nodes.get(key);
       if (node === undefined) {
         const drawing = GraphicalLinkedListNode.drawing(label);
+        writeLabel(drawing, label);
         producer.createNodeAtSpot(drawing, { x, y });
         this.nodes.set(key, { drawing, label, arrow: null });
         return;

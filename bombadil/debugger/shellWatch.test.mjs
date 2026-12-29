@@ -1,14 +1,14 @@
 // shellWatch.ts: the console without a program (2c.2). appendText follows the
 // console's lines (all text joined, split at newlines, empty lines dropped, so
 // text printed without a newline runs on into the next). The reducer follows the
-// prompt's working folder, the draft and the lines through typing, Enter, a file
-// opened over a draft, Compile and the session it starts.
+// prompt's working folder, the draft and the lines through typing, Enter,
+// Compile and the session it starts.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { appendText, FRESH_SHELL, submitResult, transition } from './shellWatch.ts';
 import { without } from './filesWatchTestKit.mjs';
 import {
-  atPrompt, COMPILED, compiling, EMPTY_CONSOLE, ERASED, EVERY_SHELL_EVENT, expectCall, expectSameFirst, FILE_OPENED, INTERRUPTED, running, stopping,
+  atPrompt, COMPILED, compiling, DELETED, EMPTY_CONSOLE, ERASED, EVERY_SHELL_EVENT, expectCall, expectSameFirst, INTERRUPTED, MOVED_LEFT, MOVED_RIGHT, running, stopping,
   SESSION_STARTED, sessionEnded, SHELL_TREE as T, show, submitted, text, typed,
 } from './shellTestKit.mjs';
 
@@ -36,7 +36,7 @@ describe('appendText', () => {
     append(text(['x']), 'a\nb', text(['x', 'a', 'b'], true), 'b is still open');
   });
   it('an open last line is continued by the next text', () => {
-    append(text(['x', 'exists'], true), 'structs.sh/root % pwd\n', text(['x', 'existsstructs.sh/root % pwd']), 'measured: ...directory existsstructs.sh/root % pwd');
+    append(text(['x', 'exists'], true), 'structs.sh/root % pwd\n', text(['x', 'existsstructs.sh/root % pwd']), 'text goes on in the open line');
     append(text(['ab'], true), 'c', text(['abc'], true), 'still open');
     append(text(['ab'], true), '\n', text(['ab']), 'a lone newline closes it');
     append(text(['ab'], true), '\nc\n', text(['ab', 'c']), 'closed, then a new line');
@@ -47,7 +47,7 @@ describe('appendText', () => {
   });
 });
 
-describe('typed, erased and fileOpened at the prompt and while compiling', () => {
+describe('typed and erased at the prompt and while compiling', () => {
   for (const [status, make] of [['prompt', atPrompt], ['compiling', compiling]]) {
     const shown = status === 'prompt' ? text(['old']) : EMPTY_CONSOLE;
     it(`${status}: typed appends to the draft; empty text changes nothing`, () => {
@@ -63,9 +63,16 @@ describe('typed, erased and fileOpened at the prompt and while compiling', () =>
       for (const [draft, after] of cases) expectNext(make({ draft, shown }), ERASED, make({ draft: after, shown }), `Backspace removes one code point of ${show(draft)}`);
       expectSame(make({ cwd: 'root/work', shown }), ERASED, 'measured: the prompt cannot be erased');
     });
-    it(`${status}: fileOpened drops the draft (B3)`, () => {
-      expectNext(make({ cwd: 'root/work', draft: 'touch a', shown }), FILE_OPENED, make({ cwd: 'root/work', shown }), 'measured: opening another file empties the draft back to the prompt');
-      expectSame(make({ shown }), FILE_OPENED, 'no draft to drop');
+    it(`${status}: the caret moves, and text and keys act at it (B12)`, () => {
+      const at = (draft, caret) => make({ cwd: 'root/work', draft, caret, shown });
+      play(at('pd', 2), [
+        [MOVED_LEFT, at('pd', 1)],
+        [typed('wx'), at('pwxd', 3)],
+        [ERASED, at('pwd', 2)],
+        [MOVED_LEFT, at('pwd', 1)],
+        [DELETED, at('pd', 1)],
+        [MOVED_RIGHT, at('pd', 2)],
+      ], 'keys act at the caret');
     });
   }
 });
@@ -84,6 +91,9 @@ describe('submitted at the prompt', () => {
     expectNext(atPrompt({ draft: 'foo' }), submitted(), atPrompt({ shown: text([echo('root', 'foo')]) }), 'measured (B27): nothing more');
     expectNext(atPrompt({ cwd: 'root/empty', draft: 'ls' }), submitted(), atPrompt({ cwd: 'root/empty', shown: text([echo('root/empty', 'ls')]) }), 'ls of an empty folder prints only a newline, an empty line, dropped');
   });
+  it('the whole line runs wherever the caret is, which then starts over (B12)', () => {
+    expectNext(atPrompt({ draft: 'pwd', caret: 1 }), submitted(), atPrompt({ shown: text([echo('root', 'pwd'), '/root']) }), 'Enter with p▮wd');
+  });
   it('clear empties the console, its own echo included', () => {
     expectNext(atPrompt({ cwd: 'root/work', draft: 'clear', shown: text(['a', 'b'], true) }), submitted(), atPrompt({ cwd: 'root/work' }), 'measured');
   });
@@ -94,13 +104,14 @@ describe('submitted at the prompt', () => {
       [submitted(), atPrompt({ cwd: 'root/work', shown: text([echo('root', 'cd work'), echo('root/work', 'pwd'), '/root/work']) })],
     ], 'cd changes cwd silently');
   });
-  it('a message without a newline runs on into the next echo (B24)', () => {
+  it('a message ends its line, so the next echo is on its own (B24)', () => {
+    const exists = 'failed to create a new directory, directory exists';
     play(atPrompt({ draft: 'mkdir work' }), [
-      [submitted(), atPrompt({ shown: text([echo('root', 'mkdir work'), 'failed to create a new directory, directory exists'], true) })],
-      [typed('pwd'), atPrompt({ draft: 'pwd', shown: text([echo('root', 'mkdir work'), 'failed to create a new directory, directory exists'], true) })],
-      [submitted(), atPrompt({ shown: text([echo('root', 'mkdir work'), `failed to create a new directory, directory exists${echo('root', 'pwd')}`, '/root']) })],
-    ], 'measured: ...directory existsstructs.sh/root % pwd');
-    expectNext(atPrompt({ draft: 'mkdir a/b' }), submitted(), atPrompt({ shown: text([echo('root', 'mkdir a/b'), 'mkdir: cannot create directory a/b'], true) }), 'B24: no newline either');
+      [submitted(), atPrompt({ shown: text([echo('root', 'mkdir work'), exists]) })],
+      [typed('pwd'), atPrompt({ draft: 'pwd', shown: text([echo('root', 'mkdir work'), exists]) })],
+      [submitted(), atPrompt({ shown: text([echo('root', 'mkdir work'), exists, echo('root', 'pwd'), '/root']) })],
+    ], 'every message ends with a newline');
+    expectNext(atPrompt({ draft: 'mkdir a/b' }), submitted(), atPrompt({ shown: text([echo('root', 'mkdir a/b'), 'mkdir: cannot create directory a/b']) }), 'this one too');
   });
   it('the tree comes with the event and is not kept', () => {
     const dead = without(T, 'root/work');
@@ -124,6 +135,7 @@ describe('submitResult', () => {
 describe('Compile and the session', () => {
   it('compiled from the prompt: compiling, console emptied, cwd and draft kept', () => {
     expectNext(atPrompt({ cwd: 'root/work', draft: 'ls', shown: text(['a', 'b'], true) }), COMPILED, compiling({ cwd: 'root/work', draft: 'ls' }), 'measured: Compile empties the console at once and keeps the prompt');
+    expectNext(atPrompt({ draft: 'ls', caret: 1 }), COMPILED, compiling({ draft: 'ls', caret: 1 }), 'the caret stays in the draft');
   });
   it('compiled while compiling: still compiling, no lines, draft kept', () => {
     expectSame(compiling({ cwd: 'root/work', draft: 'ls' }), COMPILED, 'nothing to empty');
@@ -150,8 +162,8 @@ describe('Compile and the session', () => {
   it('sessionEnded at the prompt is ignored', () => {
     expectSame(atPrompt({ cwd: 'root/work', draft: 'ls', shown: text(['a']) }), sessionEnded(['b']), 'no session to end');
   });
-  it('running: typing, Enter and opening a file are ignored; compiled goes back to compiling with no draft', () => {
-    for (const event of [typed('ls'), ERASED, submitted(), FILE_OPENED]) expectSame(running('root/work'), event, `in a session ${event.type} is the program's (2b.3)`);
+  it('running: typing and Enter are ignored; compiled goes back to compiling with no draft', () => {
+    for (const event of [typed('ls'), ERASED, DELETED, MOVED_LEFT, MOVED_RIGHT, submitted()]) expectSame(running('root/work'), event, `in a session ${event.type} is the program's (2b.3)`);
     expectNext(running('root/work'), COMPILED, compiling({ cwd: 'root/work' }), 'Compile again: the console empties, the prompt shows with no draft');
   });
 });
@@ -162,19 +174,21 @@ describe('every state and event', () => {
   const expected = {
     prompt: {
       typed: atPrompt({ cwd: 'root/work', draft: 'pwdls', shown: text(['a']) }), erased: atPrompt({ cwd: 'root/work', draft: 'pw', shown: text(['a']) }),
-      submitted: atPrompt({ cwd: 'root/work', shown: text(['a', 'structs.sh/root/work % pwd', '/root/work']) }), fileOpened: atPrompt({ cwd: 'root/work', shown: text(['a']) }),
+      deleted: 'same', movedLeft: atPrompt({ cwd: 'root/work', draft: 'pwd', caret: 2, shown: text(['a']) }), movedRight: 'same',
+      submitted: atPrompt({ cwd: 'root/work', shown: text(['a', 'structs.sh/root/work % pwd', '/root/work']) }),
       compiled: compiling({ cwd: 'root/work', draft: 'pwd' }), sessionStarted: 'same', interrupted: 'same', sessionEnded: 'same',
     },
     compiling: {
       typed: compiling({ cwd: 'root/work', draft: 'pwdls' }), erased: compiling({ cwd: 'root/work', draft: 'pw' }), submitted: 'same',
-      fileOpened: compiling({ cwd: 'root/work' }), compiled: 'same', sessionStarted: running('root/work'), interrupted: 'same', sessionEnded: atPrompt({ cwd: 'root/work', shown: text(['x']) }),
+      deleted: 'same', movedLeft: compiling({ cwd: 'root/work', draft: 'pwd', caret: 2 }), movedRight: 'same',
+      compiled: 'same', sessionStarted: running('root/work'), interrupted: 'same', sessionEnded: atPrompt({ cwd: 'root/work', shown: text(['x']) }),
     },
     running: {
-      typed: 'same', erased: 'same', submitted: 'same', fileOpened: 'same', compiled: compiling({ cwd: 'root/work' }), sessionStarted: 'same',
+      typed: 'same', erased: 'same', deleted: 'same', movedLeft: 'same', movedRight: 'same', submitted: 'same', compiled: compiling({ cwd: 'root/work' }), sessionStarted: 'same',
       interrupted: stopping('root/work'), sessionEnded: atPrompt({ cwd: 'root/work', shown: text(['x']) }),
     },
     stopping: {
-      typed: 'same', erased: 'same', submitted: 'same', fileOpened: 'same', compiled: compiling({ cwd: 'root/work' }), sessionStarted: 'same',
+      typed: 'same', erased: 'same', deleted: 'same', movedLeft: 'same', movedRight: 'same', submitted: 'same', compiled: compiling({ cwd: 'root/work' }), sessionStarted: 'same',
       interrupted: 'same', sessionEnded: atPrompt({ cwd: 'root/work', shown: text(['x']) }),
     },
   };

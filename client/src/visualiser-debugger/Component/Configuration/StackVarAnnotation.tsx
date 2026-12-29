@@ -7,6 +7,7 @@ import { RoleMenu } from './RoleMenu';
 import './typeAnnotation.css';
 import { StackVariableRole, isPointer, isStackVariableLabelled } from '../../Types/annotationType';
 import { MemoryValue } from '../../Types/programState';
+import { useFrontendStateStore } from '../../Store/frontendStateStore';
 import { useGlobalStore } from '../../Store/globalStateStore';
 import { useTheme } from '../../Contexts/ThemeContexts';
 import { pointerRole } from './structRoles';
@@ -21,7 +22,7 @@ export const StackVarAnnotation: React.FC<StackVariableAnnotationProp> = ({
   memoryValue,
 }: StackVariableAnnotationProp) => {
   const userAnnotation = useGlobalStore((state) => state.visualizer.userAnnotation);
-  const heap = useGlobalStore((state) => state.latestProgramState.heap);
+  const heap = useFrontendStateStore((state) => state.getCurrentStep().programState.heap);
   const updateStackAnnotation = useGlobalStore((state) => state.updateStackAnnotation);
   const { darkMode } = useTheme();
   const labelledRole = pointerRole(memoryValue, heap, userAnnotation);

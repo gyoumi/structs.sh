@@ -19,7 +19,7 @@ import {
   readStoredFiles,
   type AceEditor,
 } from './editorExtractor.ts';
-import { NO_FILE, transition as editorTransition, type EditorWatch } from './editorWatch.ts';
+import { isOtherFileOpen, NO_FILE, transition as editorTransition, type EditorWatch } from './editorWatch.ts';
 import { E2E_FOLDER, E2E_PROGRAM_NAMES, programOfFile } from './programs.ts';
 
 /** Selectors for the debugger's controls, shared with debuggerActions.ts. */
@@ -135,8 +135,6 @@ export type SessionModel = {
   /** The open file as Ace shows it, when it is one of programs.ts. */
   openProgram: Program | null;
   compile: CompileWatch;
-  /** A compile was rejected since the last tab click or reload (B5). */
-  tabBlankedByError: boolean;
 };
 
 // Extractors run once per state and their module state resets on reload,
@@ -144,33 +142,28 @@ export type SessionModel = {
 let editor: EditorWatch = NO_FILE;
 let watch: CompileWatch = IDLE_WATCH;
 let lastRequestId = 0;
-let tabBlankedByError = false;
 let compiledText = '';
-let otherFileOpened = false;
 
 /**
- * The compile watch, the source last compiled and whether this state's action
- * selected a file other than the one open (which clears the console's
- * draft, B3), as sessionCell left them for this state. Only extractors
- * registered after sessionCell (in modules importing this one) may read it,
- * as extractors run in registration order.
+ * The compile watch, the source last compiled and whether a file other than
+ * the compiled one is open, as sessionCell left them for this state. Only
+ * extractors registered after sessionCell (in modules importing this one) may
+ * read it, as extractors run in registration order.
  */
-export const compiledSession = (): { watch: CompileWatch; text: string; otherFileOpened: boolean } => ({
+export const compiledSession = (): { watch: CompileWatch; text: string; otherFileOpen: boolean } => ({
   watch,
   text: compiledText,
-  otherFileOpened,
+  otherFileOpen: watch.status !== 'idle' && isOtherFileOpen(editor, watch.program.name),
 });
 
 /** The compile watch after this state's action and what the page shows. */
-function nextWatch(state: State, openProgram: Program | null, opened: string | null): CompileWatch {
+function nextWatch(state: State, openProgram: Program | null): CompileWatch {
   const request = compileRequestOf(state.lastAction, openProgram, state);
   let next = watch;
   if (request.kind === 'compile') {
     lastRequestId += 1;
     compiledText = request.text;
     next = transition(next, { type: 'compileClicked', requestId: lastRequestId, program: request.program });
-  } else if (opened !== null) {
-    next = transition(next, { type: 'fileOpened', name: opened });
   }
   if (isInterrupt(state.lastAction)) next = transition(next, { type: 'interrupted' });
   if (next.status === 'compiling') {
@@ -180,36 +173,17 @@ function nextWatch(state: State, openProgram: Program | null, opened: string | n
   return next;
 }
 
-/** A compile was rejected in this state; it can be clicked and rejected within one. */
-const isNewlyRejected = (before: CompileWatch, after: CompileWatch): boolean =>
-  after.status === 'rejected' && (before.status !== 'rejected' || before.requestId !== after.requestId);
-
-/**
- * A compile that could fail stopped being followed before it settled, as when
- * another Compile supersedes it: its error may still land and blank the tab.
- */
-const isUnfollowedFailure = (before: CompileWatch, after: CompileWatch): boolean =>
-  before.status === 'compiling' &&
-  before.program.expected !== 'starts' &&
-  (after.status === 'idle' || after.requestId !== before.requestId);
-
 function nextModel(state: State): SessionModel {
   const action = pageActionOf(state.lastAction, state.document);
   const event = editorEventOf(state.lastAction, state.document);
-  const openBefore = editor.status === 'open' ? editor.name : null;
   if (event !== null) editor = editorTransition(editor, event);
   const openProgram =
     editor.status === 'open' ? programOfFile(editor.name, editorTextOf(state.document)) : null;
-  const opened = event?.type === 'fileOpened' ? event.name : null;
-  otherFileOpened = opened !== null && opened !== openBefore;
-  const before = watch;
-  watch = nextWatch(state, openProgram, opened);
-  if (action === 'tab' || action === 'reload') tabBlankedByError = false;
-  if (isNewlyRejected(before, watch) || isUnfollowedFailure(before, watch)) tabBlankedByError = true;
-  return { action, editor, openProgram, compile: watch, tabBlankedByError };
+  watch = nextWatch(state, openProgram);
+  return { action, editor, openProgram, compile: watch };
 }
 
-/** The session model: last action, open file, compile watch and the B5 flag. */
+/** The session model: last action, open file and compile watch. */
 export const sessionCell = extract((state): SessionModel => nextModel(state));
 
 /** Whether the last action clicked the onboarding tour's Skip button. */

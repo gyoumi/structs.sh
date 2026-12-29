@@ -56,34 +56,76 @@ const runClang = async (
   }
 };
 
-// -x c compiles the file as C whatever its name ends in. clang reads a name
-// like "-main.c" as an option even after --, so it gets a ./ path.
-const sourceArgs = (fileName: string) => ['-x', 'c', inputPath(fileName)];
+/**
+ * An object file to link beside the program, compiled the first time it's
+ * needed and without -g, so the instrumenter and the debugger don't take it for
+ * part of the program. A failed compile can be tried again.
+ */
+const helperObject = (what: string, source: string) => {
+  let compile: Promise<Uint8Array> | null = null;
+  return () => {
+    compile ??= runClang(['-O2', '-c', '-x', 'c', 'helper.c'], { 'helper.c': source }, 'helper.o')
+      .then((result) => {
+        if (!result.ok) throw new Error(result.errors);
+        if (!(result.wasm instanceof Uint8Array)) throw new Error('clang left no object file');
+        return result.wasm;
+      })
+      .catch((error) => {
+        compile = null;
+        throw new Error(`The ${what} helper could not be compiled: ${error}`);
+      });
+    return compile;
+  };
+};
 
-export const compileC = (fileName: string, source: string): Promise<CompileResult> =>
-  runClang(['-g', '-O0', ...sourceArgs(fileName)], { [fileName]: source }, OUTPUT);
-
-const UNBUFFERED_SOURCE = 'structs-unbuffered-stdout.c';
-const UNBUFFERED_OBJECT = 'structs-unbuffered-stdout.o';
-
-// Without -g, so the instrumenter leaves it alone.
-const unbufferedStdout = () =>
-  runClang(
-    ['-c', '-O2', '-x', 'c', UNBUFFERED_SOURCE],
-    {
-      [UNBUFFERED_SOURCE]: `#include <stdio.h>
-__attribute__((constructor)) static void unbuffered_stdout(void) {
-    setvbuf(stdout, NULL, _IONBF, 0);
+/**
+ * C says a line-buffered stream's pending text goes out when a read has to
+ * fetch more input (C11 7.21.3p3), so a prompt without a newline shows before
+ * its answer. This C library doesn't do that, so the linker sends its reads
+ * through here. Doing it on every read, and not only when the program waits,
+ * keeps each step's output the same when more input records the run again.
+ */
+const flushBeforeRead = helperObject(
+  'input',
+  `
+#include <stdio.h>
+#include <stdio_ext.h>
+size_t __real___stdio_read(FILE *stream, unsigned char *buffer, size_t length);
+size_t __wrap___stdio_read(FILE *stream, unsigned char *buffer, size_t length) {
+  if (__flbf(stdout)) fflush(stdout);
+  return __real___stdio_read(stream, buffer, length);
 }
-`,
-    },
-    UNBUFFERED_OBJECT
-  ).then((result) => {
-    if (!result.ok) throw new Error(result.errors);
-    return result.wasm;
-  });
+`
+);
 
-let unbufferedObject: Promise<Uint8Array> | null = null;
+const unbufferedStdout = helperObject(
+  'output',
+  `
+#include <stdio.h>
+__attribute__((constructor)) static void unbuffered_stdout(void) {
+  setvbuf(stdout, NULL, _IONBF, 0);
+}
+`
+);
+
+/**
+ * The arguments and files that compile `source` with the helper object linked in.
+ * -x c compiles the file as C whatever its name ends in. clang reads a name
+ * like "-main.c" as an option even after --, so it gets a ./ path.
+ */
+const withHelper = (fileName: string, source: string, helper: Uint8Array) => {
+  // Longer than the program's own name, so it can't be the same.
+  const helperPath = `helper-${fileName}.o`;
+  return {
+    args: ['-x', 'c', inputPath(fileName), '-x', 'none', helperPath],
+    files: { [fileName]: source, [helperPath]: helper },
+  };
+};
+
+export const compileC = async (fileName: string, source: string): Promise<CompileResult> => {
+  const { args, files } = withHelper(fileName, source, await flushBeforeRead());
+  return runClang(['-g', '-O0', '-Wl,--wrap=__stdio_read', ...args], files, OUTPUT);
+};
 
 /**
  * Compiles C without a main as a WASI reactor that exports `functions` where
@@ -96,11 +138,7 @@ export const compileReactorC = async (
   source: string,
   functions: string[]
 ): Promise<CompileResult> => {
-  unbufferedObject ??= unbufferedStdout().catch((error) => {
-    unbufferedObject = null;
-    throw error;
-  });
-  const object = await unbufferedObject;
+  const { args, files } = withHelper(fileName, source, await unbufferedStdout());
   return runClang(
     [
       '-g',
@@ -108,12 +146,9 @@ export const compileReactorC = async (
       '-mexec-model=reactor',
       '-Wl,--no-gc-sections',
       ...functions.map((name) => `-Wl,--export-if-defined=${name}`),
-      ...sourceArgs(fileName),
-      '-x',
-      'none',
-      UNBUFFERED_OBJECT,
+      ...args,
     ],
-    { [fileName]: source, [UNBUFFERED_OBJECT]: object },
+    files,
     OUTPUT
   );
 };

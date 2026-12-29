@@ -1,6 +1,8 @@
 // Checks for the console at the prompt (2c.2) against shellWatch.ts: the
-// input, its mirror and the lines shown, and the gcc line a session prints.
+// input, its caret, its mirror and the lines shown, and the gcc line a session prints.
 // Pure, so it is unit tested in Node.
+import { parseSessionCommands, type DebuggerSnapshot } from './debuggerChecks.ts';
+import { caretProblem, type ShownInput } from './draftLine.ts';
 import type { Path } from './filesWatch.ts';
 import { promptOf } from './shellRun.ts';
 import type { ShellWatch } from './shellWatch.ts';
@@ -40,6 +42,37 @@ export function consoleDifference(watch: ShellWatch, shown: ShownConsole): strin
       return watch satisfies never;
   }
 }
+
+/** What is wrong with the console's caret and drawn cursor, or null; in a session only the drawn cursor is checked (B12). */
+export function caretDifference(watch: ShellWatch, shown: ShownInput): string | null {
+  switch (watch.status) {
+    case 'prompt':
+    case 'compiling': {
+      const prompt = promptOf(watch.cwd);
+      return caretProblem(shown, { value: prompt + watch.draft, caret: prompt.length + watch.caret });
+    }
+    case 'running':
+    case 'stopping':
+      return caretProblem(shown, null);
+    default:
+      return watch satisfies never;
+  }
+}
+
+const PROMPT_START = 'structs.sh/';
+
+/**
+ * Whether the page shows that the session has started: the input has lost its
+ * prompt, or Play is enabled and the gcc line printed. The page empties the
+ * input in an effect, so it may show both a moment before that.
+ */
+export const isSessionShown = (value: string, page: DebuggerSnapshot): boolean =>
+  !value.startsWith(PROMPT_START) ||
+  (page.kind === 'present' && !page.playDisabled && parseSessionCommands(page.consoleLines).length > 0);
+
+/** Whether the page shows that the session is over: Play is disabled and the prompt is back in the input. */
+export const isSessionOver = (value: string, page: DebuggerSnapshot): boolean =>
+  value.startsWith(PROMPT_START) && page.kind === 'present' && page.playDisabled;
 
 /** The line the page prints when a session starts. */
 export const gccLineOf = (cwd: Path, name: string): string => `${promptOf(cwd)}gcc -g ${name} -o a`;

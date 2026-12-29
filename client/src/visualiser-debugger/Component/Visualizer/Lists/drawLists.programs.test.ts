@@ -24,7 +24,10 @@ import {
 // The recordings name a node by its label, and two nodes with one label `2#1`
 // and `2#2` by where the old layout put them, so nodes with one label may be
 // matched either way round. A list of chars would show letters now, not
-// numbers, but no recording has one.
+// numbers, but no recording has one. A label in a recording is what the page
+// writes, and drawLists gives the whole label, so a program with a value too
+// long for its node can't be compared that way. Programs with no recording are
+// in BY_HAND instead, with what the C says is drawn at chosen lines.
 
 const PROGRAMS = new URL('../../../../../../e2e/programs/', import.meta.url);
 const RECORDINGS = new URL('../../../../../../e2e/fixtures/debugger-steps/', import.meta.url);
@@ -32,6 +35,71 @@ const RECORDINGS = new URL('../../../../../../e2e/fixtures/debugger-steps/', imp
 const INPUT: Record<string, string> = { 'read_input.c': '4\n2\n6\n' };
 
 type Layer = { nodes: string[]; arrows: string[]; names: string[] };
+/** What's drawn at chosen lines of the programs with no recording, worked out from the C. */
+const BY_HAND: Record<string, { line: number; when: string; layer: Layer }[]> = {
+  'circular_list.c': [
+    {
+      line: 21,
+      when: '1 -> 2 -> 3 not closed yet, beside 8',
+      layer: {
+        nodes: ['1', '2', '3', '8'],
+        arrows: ['1 -> 2', '2 -> 3'],
+        names: ['list: 1', 'last: 3', 'alone: 8'],
+      },
+    },
+    {
+      line: 24,
+      when: '3 -> 1 closes the circle, and curr is on 3',
+      layer: {
+        nodes: ['1', '2', '3', '8'],
+        arrows: ['1 -> 2', '2 -> 3', '3 -> 1'],
+        names: ['list: 1', 'last: 3', 'curr: 3', 'alone: 8'],
+      },
+    },
+    {
+      line: 26,
+      when: 'curr is back on 1, and 8 points at itself',
+      layer: {
+        nodes: ['1', '2', '3', '8'],
+        arrows: ['1 -> 2', '2 -> 3', '3 -> 1', '8 -> 8'],
+        names: ['list: 1', 'last: 3', 'curr: 1', 'alone: 8'],
+      },
+    },
+  ],
+  'long_values.c': [
+    {
+      line: 27,
+      when: 'four ints prepended, and a struct reading holding 1.0 / 3, each label whole',
+      layer: {
+        nodes: ['-2147483647', '5123456', '999999', '1000', '0.3333333333333333'],
+        arrows: ['-2147483647 -> 5123456', '5123456 -> 999999', '999999 -> 1000'],
+        names: ['list: -2147483647', 'readings: 0.3333333333333333'],
+      },
+    },
+  ],
+  'zero_value.c': [
+    {
+      line: 10,
+      when: 'in the first prepend, n just malloc’d, its value never written',
+      layer: { nodes: ['??'], arrows: [], names: ['n: ??'] },
+    },
+    {
+      line: 19,
+      when: 'the list is -3 -> 0 -> 7, the 0 written',
+      layer: { nodes: ['-3', '0', '7'], arrows: ['-3 -> 0', '0 -> 7'], names: ['list: -3'] },
+    },
+    {
+      line: 20,
+      when: '-3 is now 0 too',
+      layer: {
+        nodes: ['0#1', '0#2', '7'],
+        arrows: ['0#1 -> 0#2', '0#2 -> 7'],
+        names: ['list: 0#1'],
+      },
+    },
+  ],
+};
+
 type Recorded5a = { steps: { line: number; drawn: 'as before' | { list?: Layer } }[] };
 
 /** The recording's list layer at each step, with nothing drawn as empty. */
@@ -161,7 +229,8 @@ describe('every step of every program in e2e/programs with a list', () => {
   });
 
   it('draws the same nodes, arrows and names as the 5a recordings, at every step', () => {
-    const differences = programs.flatMap((program) => {
+    const compared = programs.filter(({ name }) => BY_HAND[name] === undefined);
+    const differences = compared.flatMap((program) => {
       const layers = listLayers(program.name.replace(/\.c$/, '.json'));
       if (layers === null) return [`${program.name}: no recording in e2e/fixtures/debugger-steps`];
       const lines = program.states.map((s) => s.location.lineNumber).join(' ');
@@ -182,6 +251,25 @@ describe('every step of every program in e2e/programs with a list', () => {
     expect(
       differences,
       'Steps where drawLists draws other nodes (by label), arrows (from -> to) or names (name: node) than the 5a recording of the debugger’s list layer'
+    ).toEqual([]);
+  });
+
+  it.each(Object.entries(BY_HAND))('draws %s as its C says, at chosen lines', (file, chosen) => {
+    const program = programs.find(({ name }) => name === file);
+    if (!program) throw new Error(`${file} wasn't recorded (skipped: ${skipped.join('; ')})`);
+    const wrong = chosen.flatMap(({ line, when, layer }) => {
+      const index = program.states.findIndex((s) => s.location.lineNumber === line);
+      if (index === -1) return [`${file} has no step on line ${line}`];
+      const drawn = difference(drawSteps(program)[index], layer);
+      return drawn === null
+        ? []
+        : [
+            `line ${line} (${when}): expected ${JSON.stringify(layer)}, drawn ${JSON.stringify(drawn)}`,
+          ];
+    });
+    expect(
+      wrong,
+      `${file}, the first step on each of lines ${chosen.map(({ line }) => line).join(', ')}: its nodes by their whole label, its arrows and its names`
     ).toEqual([]);
   });
 

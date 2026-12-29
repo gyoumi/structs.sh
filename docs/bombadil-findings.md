@@ -5,25 +5,25 @@ Fix these in a dedicated follow-up phase after Bombadil coverage finishes. Each
 fix must include before/after verification videos proving reproduction and fix,
 and remove any temporary action-generator workaround recorded below.
 
-**On `structs-compiler`,** the debugger's drawing is new, and it was checked against these findings on
-28 December 2026, when `dev` up to #286 was merged in, by running their repros on it, except where the table says
-otherwise. `dev` has fixed B39, B40, B45 and B62 too. The rest stay open below because `dev` still has them, and
-Bombadil's debugger specs still read the old drawing.
+**On `structs-compiler`,** the debugger's drawing is new. It was checked against these findings on 28 December 2026
+by running their repros on it, except where the table says otherwise, and `dev` up to #318 was merged in on
+29 December. The findings `dev` still has stay open below, and Bombadil's debugger specs still read the old drawing.
 
 | Finding | On the new drawing |
 |---|---|
-| B29, B31, B32, B34, B37, B41, B43, B44, B67 | Gone |
-| B39, B40, B45, B62 | Gone. Each has a test: `linked-list.spec.ts`, `drawLists.small.test.ts` and `debugger-pan.spec.ts` |
+| B29, B31, B32, B67 | Gone, but still open on `dev` |
+| B34, B37, B39 to B41, B45, B62 | Gone. `dev` fixed them in the old drawing, and the new one has its own code for them |
+| B33, B43, B44, B46 to B49 | Gone, with `dev`'s fix |
 | B42 | Not seen. Its cause, `AnimatePresence`, isn't used, and the next step removes whatever a step left behind |
-| B30 | Half gone: the settings are kept, but by its code a closed section still opens again after a visit to Inspect |
-| B35, B36 | Fixed after the merge. A next is now a field whose type, seen through typedefs, points to the struct itself (`links` in `TypeDeclaration`) |
-| B33, B38, B46 to B50 | Not run. The code they name works as before |
+| B30 | Gone: the settings are kept, and since #304 a closed section stays closed too |
+| B35, B36 | Gone. A next is now a field whose type, seen through typedefs, points to the struct itself (`links` in `TypeDeclaration`) |
+| B38, B50 | Not run. The code they name works as before |
 
-- **B1. In-flight `createTree`/`load` fade-in resurrects hidden edges/nodes.**
+- **B1. In-flight `createTree`/`load` fade-in resurrects hidden edges/nodes.** (Fixed in #309.)
   - **Found by:** `bstSettledTreeValid` (`1c.1`, 2/3 live runs on `/visualiser/binary-search-trees` and `/-1-2-3`).
   - **Repro:** Click `New binary search tree` (or load a tree), then within 400ms run `Rotate right`/`Rotate left`/`Delete` on a node with a child and skip/finish playback before the 400ms fade ends. A permanent `opacity: 1` stub edge (`DEFAULT_STUB_X = 32`, `lineDiffY = 75`) reappears pointing at empty space. The same `load()` 400ms fade-in race also occurs on `/visualiser/linked-lists` (reloading and running `Delete at index 6` → `Skip to end` before `GraphicalLinkedList.load()`'s fade finishes resurrects the deleted node at `opacity: 1` on top of its successor, observed in PR #267 CI).
-  - **Root cause:** `VisualiserController.doOperation` calls `this.finish()` on `currentTimeline` only, not element-owned `svg.js` timelines from `BSTCreateAnimationProducer.createTree` / `load` / `addBlock` (unlike `session.retheme`, which calls `finishDrawing(this.target)` first). Also affects linked lists, AVL, and sorting (`Add values` → immediate sort).
-  - **Temporary gate:** `bombadil/visualiser/treeActions.ts` waits while `isDrawingFading()` is true (`bstSettledTreeValid` and `avlSettledTreeValid` stay strict). Remove that gate when fixing B1.
+  - **Root cause:** `VisualiserController.doOperation` calls `this.finish()` on `currentTimeline` only, not element-owned `svg.js` timelines from `BSTCreateAnimationProducer.createTree` / `load` / `addBlock` (unlike `session.retheme`, which calls `finishDrawing(this.target)` first). Also affects linked lists, AVL, and sorting (`Add values` → immediate sort, which shows once the slider is dragged back).
+  - **Fix:** `VisualiserController.doOperation` ends every shape's own fade (`finishDrawing`) before the operation draws anything. An operation that is refused leaves the fade alone. The gate in `treeActions.ts` is gone, and the BST, AVL and linked list specs now also run an operation partway through the fade (`newThenRun`).
 
 - **B2. Merge sort row-2 drops and Quick sort end pointers clip outside the stage mid-step.**
   - **Found by:** `sortingActiveBarsInView` pre-PR audit (`1d.2`).
@@ -33,7 +33,7 @@ Bombadil's debugger specs still read the old drawing.
   - **Root cause:** Neither `SortsMergeAnimationProducer` nor `SortsQuickAnimationProducer` overrides `stepBounds` (unlike linked list, BST, and hash table), so `Stage.tsx` only refits on step changes from already-visible geometry instead of zooming out ahead of the drop row and `-1`/`len` pointer positions.
   - **Temporary gate:** `bombadil/visualiser/sortingProperties.ts` skips `sortingActiveBarsInView` via `isAffectedByMissingSortStepBounds(codePanelCell.current)` while Merge sort or Quick sort is `playing` or `paused` (Bubble, Insertion, and Selection sort stay strict). Remove that gate when fixing B2.
 
-- **B3. The debugger console prints a `gcc` line for a file that was never compiled.**
+- **B3. The debugger console prints a `gcc` line for a file that was never compiled.** (Fixed in #290.)
   - **Found by:** `2a.1` probe runs on `/debugger`.
   - **Repro:**
     - *Mid-compile:* open one file, click `Compile`, and select another file before the session starts. The console prints `gcc -g <second file> -o a`, although the first file was compiled and is the one being debugged.
@@ -41,7 +41,7 @@ Bombadil's debugger specs still read the old drawing.
     - *Onboarding restart (fixed in #248):* restarting the tour now preserves the file during compilation. The test still requires the session command to appear.
     - *Half-typed line (`2b.3`):* type into the console during a session (or at the prompt after it), then select another file. The half-typed line is cleared from the input.
   - **Root cause:** the effect in `Console.tsx` that prints the `gcc` line depends on `currFocusFilePath` as well as `isSessionActive`, and reads the selected file rather than the file the session was started with. The same effect resets the console's input, so selecting a file also loses a half-typed line.
-  - **Temporary gate:** `sessionCommandMatchesProgram` (`bombadil/debugger/debuggerProperties.ts`) is skipped once another file is selected after clicking `Compile` (`fileSwitched` in `compileWatch.ts`). Remove this gate when fixing B3. The cleared input needs no gate: `consoleWatch.ts` expects it (`fileOpened`); when fixing B3, make `fileOpened` keep the draft.
+  - **Fix:** the page remembers which file was compiled, and prints its `gcc` line once, when the session starts. Selecting a file no longer touches the console. `sessionCommandMatchesProgram`, `fileCompiles` and the typed-line checks now hold after a file switch.
 
 - **B4. Undo in the editor brings back the previous file's code and saves it into the open file.** (Fixed in #257.)
   - **Found by:** `2a.2` probes on `/debugger`. `editorShowsOwnCode` caught the previous file's source.
@@ -49,11 +49,11 @@ Bombadil's debugger specs still read the old drawing.
   - **Root cause:** `CodeEditor.tsx` passes the file's text to react-ace as `value`; react-ace loads it with `editor.setValue` (`react-ace/lib/ace.js`, `componentDidUpdate`), which Ace records in the same undo history as typing. Undoing it fires a normal change, which `handleSetCode` saves into the file now open.
   - **Fix:** #257 resets Ace's undo history when the open file changes. Bombadil now tries Undo even before the first edit and leaves grouping to Ace. Until an edit or typing, `filesKept` requires Undo to leave every stored file unchanged, including when switching back to a previously edited file.
 
-- **B5. A compile error leaves no inspector tab selected.**
+- **B5. A compile error leaves no inspector tab selected.** (Fixed in #248.)
   - **Found by:** `2a.2` probes on `/debugger`; `inspectorTabSelected` and `viewSettingsKept` fail when the gate is removed.
   - **Repro:** Open `compile_error.c` (or any file with a syntax error) and click `Compile`. Neither `Configure` nor `Inspect` is selected (`aria-selected="false"` on both) and the inspector pane is blank until a tab is clicked.
   - **Root cause:** the `compileError` handler in `client/src/Services/debugger/buildDebuggerEvents.ts` calls `updateCurrFocusedTab('2')`, but the inspector in `DevelopmentMode.tsx` only has tabs `0` (Configure) and `1` (Inspect).
-  - **Temporary gate:** `isTabSelected` and `areViewSettingsKept` (`bombadil/debugger/editorChecks.ts`) accept no selected tab while `tabBlankedByError` is set: since the last tab click or reload, a compile was rejected, or a compile that could fail was superseded before it settled, so its error may still land (`debuggerExtractor.ts`). Remove that gate when fixing B5.
+  - **Fix:** #248 stopped the handler from choosing a tab, so the one selected stays. Its gate in `editorChecks.ts` and `debuggerExtractor.ts` stayed until #304: now some tab must always be selected, also after a rejected compile.
 
 - **B6. The onboarding tour's X button does not end the tour, except on the last step.** (Minor.)
   - **Found by:** `2a.2` probes on `/debugger`.
@@ -69,23 +69,23 @@ Bombadil's debugger specs still read the old drawing.
   - **Root cause:** the "Opening a file" step advances from an effect on `onboardingCurrFile` (`DevelopmentMode.tsx`), which does not change when the same file is chosen again. After a task, `handleJoyrideCallback` computes the next index from joyride's last `action`, which is still `prev` from the `Back` click.
   - **Resolution:** #248 advances on the file click itself, including after Back. The tour check now counts every file click, including a click on the same file.
 
-- **B8. The highlighted line ignores which file is open.**
+- **B8. The highlighted line ignores which file is open.** (Fixed in #290.)
   - **Found by:** `2b.1` probes on `/debugger`; a temporary, ungated `highlightInOwnFile` property (no highlighted line while a file other than the compiled one is open) failed within 2s of a live `debugger-stepping` run.
   - **Repro:** Compile `linked_list.c` and step to line 10, then select `hello.c` (7 lines). Line 10 stays highlighted in `hello.c`.
   - **Root cause:** `CodeEditor.tsx` builds its `current-line-marker` from the current step's `location.lineNumber` only, whatever file `currFocusFilePath` shows.
-  - **Temporary gate:** none, and no property yet: gated on another file being open, `highlightInOwnFile` would only check that nothing is highlighted without a session, which `debuggerControlsConsistent` and `compilingPageReset` already do. When fixing B8, add `highlightInOwnFile` to `bombadil/debugger/stepProperties.ts` (while the step watch has a session and the editor shows a file other than `watch.program.name`, `highlightedLine` is null) and make `stepExtractor.ts` stop comparing the highlighted line with the remembered step while another file is open.
+  - **Fix:** the line is highlighted only while the compiled file is open. `highlightInOwnFile` checks this in the stepping, timeline and console specs.
 
-- **B9. The Configure tab's Stack Variable list always shows the latest step's variables.**
+- **B9. The Configure tab's Stack Variable list always shows the latest step's variables.** (Fixed in #304.)
   - **Found by:** `2b.1` probes on `/debugger`; `steppingConsistent` fails within seconds when the gate is removed.
   - **Repro:** Compile `linked_list.c`, step forward to index 7 (inside `prepend`), then step back to index 1. The list still shows `head`, `value` and `n`; at index 1 it had shown `list` and `done`.
   - **Root cause:** `Configuration.tsx` lists `latestProgramState.variables` rather than the current step's.
-  - **Temporary gate:** `withVariables` in `bombadil/debugger/stepWatch.ts` compares the variable list only at the latest step. Remove that gate when fixing B9, so every step's list is compared with the one first seen.
+  - **Fix:** the list shows the variables of the step shown, and none while no step is shown (after Compile, or after Play on a fresh session, B11). `stepWatch.ts` compares every step's list with the one first seen there.
 
-- **B10. A step that arrives after the slider moved lands on the wrong step.**
+- **B10. A step that arrives after the slider moved lands on the wrong step.** (Fixed in #303.)
   - **Found by:** `2b.1` probes on `/debugger`; in `2b.2` a temporary `stepThenSlide` action (`Step forward`, then `Home` on the slider in the same tick) made `steppingConsistent` fail within 42s of a live `debugger-timeline` run (`expected step 30 of 30, shown step 1 of 30`).
   - **Repro:** Click `Step forward` at the latest step and move the timeline slider to step 1 before the new step arrives (it takes 4-20ms). The page ends on step 2: neither the step chosen nor the new one.
   - **Root cause:** `fetchNextStep` in `Controls.tsx` calls `stepForward()` once the step arrives, which moves on from wherever the index is by then instead of jumping to the new step.
-  - **Temporary gate:** `timelineActions.ts` only waits while a single step is fetched (`fetching` and `fetchingThenPlay`), so the slider never moves during a fetch, and `stepWatch.ts` ignores a jump in those states. When fixing B10, add a `stepThenSlide` custom action (click `Step forward`, then press `Home` on the slider's input in the same tick) to `timelineActions.ts`, and teach `stepWatch.ts` that a jump during a fetch ends on the step jumped to once the new step has arrived.
+  - **Fix:** the page moves on to the new step only if it still shows the step the fetch started from; otherwise it stays on the step chosen, with the new one loaded. The `stepThenSlide` action in `timelineActions.ts` clicks `Step forward` and moves the slider in the same tick, and `fetchWatch.ts` checks where the page ends. While a step is fetched the spec still only waits: a real slider move could come before or after the step, and land elsewhere.
 
 - **B11. After `Play` on a fresh session the slider says step 0 while no step is shown.** (Minor.)
   - **Found by:** `2b.2` probes on `/debugger`.
@@ -93,17 +93,17 @@ Bombadil's debugger specs still read the old drawing.
   - **Root cause:** `Controls.tsx` passes `currentIndex` (-1) to the MUI slider as its value, which MUI clamps to its minimum, 0, for display and as the base for key presses.
   - **Temporary gate:** none needed: `stepWatch.ts` expects the slider to say 0 (or -1) with no line before the first step is shown, and `sliderJumps.ts` moves keys from the value shown.
 
-- **B12. The console's caret offset is not reset by Enter.**
+- **B12. The console's caret offset is not reset by Enter.** (Fixed in #297.)
   - **Found by:** `2b.3` probes on `/debugger`; `consoleInputKept` fails within 10s of a live `debugger-console` run when the gate is removed (the mirror showed `24 24 8` for the input `24 8`).
   - **Repro:** In a session, type `1234` into the console, press Home (or ArrowLeft/ArrowUp), press Enter, then type `567`. The console's visible line shows `6` after two characters and `56567` after three; the value sent to the program is right. The offset also survives the session ending and a new one starting.
   - **Root cause:** `useCursor.ts` keeps `cursorOffsetFromEnd` after `clearInput`, and `CustomCaret.tsx` slices the input at `input.length - shifts`, which turns negative once the input is shorter than the offset.
-  - **Temporary gate:** `bombadil/debugger/consoleActions.ts` never presses Home, ArrowLeft, ArrowUp or Delete in the console; `consoleInputKept` always requires the mirror to show exactly what the input holds. Remove that gate when fixing B12.
+  - **Fix:** the page now draws the cursor where the input's own caret is, instead of working it out from the keys. Bombadil presses ArrowLeft, ArrowRight and Delete in the console again, and `consoleCaretDrawn` and `consoleCaretShown` check the cursor. It still leaves out Home, End, ArrowUp and ArrowDown, which move the caret differently on macOS and Linux.
 
-- **B13. A prompt printed without a newline is not shown while the program waits for its input.**
+- **B13. A prompt printed without a newline is not shown while the program waits for its input.** (Fixed in #293.)
   - **Found by:** `2b.3` probes on `/debugger`.
   - **Repro:** Compile `list_length_recursive.c` and step until it waits for the list size (step 3). The console shows only the `gcc` line, not `Enter list size: `. The prompt appears only with the next newline or at the end, after the lines typed in the meantime; a real terminal shows it first.
   - **Root cause:** the program's stdout is line-buffered, and the runner does not show the pending text when the program stops to read stdin.
-  - **Temporary gate:** none. The model expects it: `bombadil/debugger/stdinRun.ts` gives a waiting run no output, and `consoleChecks.ts` shows no program line until the run ends its reading. When fixing B13, make `expectedRun` return a waiting run's output so far (the prompts printed before the read, e.g. `Enter list size: `) and let `consoleChecks.ts` require it before the lines typed in answer.
+  - **Fix:** a read that has to fetch more input now sends line-buffered stdout first, as C11 7.21.3p3 says it should. A small helper linked into each program does it (`clang.ts`). `stdinRun.ts` now returns a waiting run's output so far, and `consoleChecks.ts` requires it.
 
 - **B14. [Fixed in #245] A deleted file or folder stays selected, so the next Delete, Create or edit hits its nearest folder.** (The most serious found so far: work is lost.)
   - **Found by:** `2c.1` probes on `/debugger`; with the gate removed, `treeShown` and `treeStored` fail within seconds of a live `debugger-files` run (a second Delete after deleting `root/lists/linked_list.c` removed `lists`; a double-click on Delete with `root/empty/hello.c` open removed `empty`), and `noEngineFailure` fails for Compile.
@@ -127,7 +127,7 @@ Bombadil's debugger specs still read the old drawing.
     - Names every object has (`constructor`, `toString`, `__proto__`): `File already exists.`
     - *Console (2c.2):* `touch root` at the prompt in `root` stores a file called `root`; `ls` there then lists nothing, and the next `touch`, `mkdir` or `rm` blanks the whole page (uncaught TypeError, empty body), again after every reload, as the file stays stored and the pane cannot delete it either. `mkdir root` in `root` sends everything made at the prompt in `root` into it.
   - **Root cause:** names are used as keys of plain objects and as path segments without checks; `findNodeByPath` splits on `/` and skips a segment called `root`.
-  - **Fix:** The pane and shell now exercise `root`, `constructor`, `toString` and `hasOwnProperty`. The pane must reject `/` and `__proto__` without closing Create. `touch` and `mkdir` reject `__proto__` with an error. Other operands of `touch` still work. The generator skips digits-only names because JavaScript orders integer keys before other keys. The `mkdir` slash case still waits on B24.
+  - **Fix:** The pane and shell now exercise `root`, `constructor`, `toString` and `hasOwnProperty`. The pane must reject `/` and `__proto__` without closing Create. `touch` and `mkdir` reject `__proto__` with an error. Other operands of `touch` still work. The generator skips digits-only names because JavaScript orders integer keys before other keys. `mkdir a/b` is typed too since B24 was fixed.
 
 - **B18. Text typed with no file open is saved as the root folder's `data`.** (Fixed in #262.)
   - **Found by:** `2c.1` probes on `/debugger`; with the gate removed, `treeStored` (`root: expected a folder without data`) and `openFileShown` fail at once in a live `debugger-files` run.
@@ -153,31 +153,31 @@ Bombadil's debugger specs still read the old drawing.
 
 - **B22. [Fixed in #245] `rm` deletes a file that was not named.** (Work is lost, as serious as B14.)
   - **Found by:** `2c.2` probes on `/debugger`; with the gate removed, `treeStored` and `consoleShown` fail at once in a live `debugger-shell` run (`rm nope/main` removed `root/main` and printed nothing; `rm ../counter.c` removed `counter.c` from the working folder).
-  - **Fix:** #245 made `LocalStorageFS.findNodeByPath` exact (no skipped segments) and fixed `rm` on missing paths to print `rm: <name>: No such file exists`. Removed the `throughFolders` and `misnamedByCd` gates in `shellCommands.ts` (empty path segments remain gated with B26).
+  - **Fix:** #245 made `LocalStorageFS.findNodeByPath` exact (no skipped segments) and fixed `rm` on missing paths to print `rm: <name>: No such file exists`. Removed the `throughFolders` and `misnamedByCd` gates in `shellCommands.ts`.
 
-- **B23. Commands are recognised by their first letters, and a missing or oddly spaced name is taken literally.**
+- **B23. Commands are recognised by their first letters, and a missing or oddly spaced name is taken literally.** (Fixed in #301.)
   - **Found by:** `2c.2` probes on `/debugger`; with the gate removed, a live `debugger-shell` run fails at once: `mkdir` alone (`consoleShown`: expected `mkdir: missing operand`, and `treeStored`: a folder called `mkdir`), `touch  a` (`treeStored`: a file with an empty name) and `rmdir x` (`consoleShown`: `rm: rmdir x: is not a file` shown).
   - **Repro:** at the prompt, `mkdir` and `touch` alone create an item called `mkdir` or `touch` (so `mkdir: missing operand` can never show); `touchy` creates `touchy`; `lsfoo` lists; `rmdir work` answers `rm: rmdir work: is not a file`; `rm` and `cd` alone answer about `rm` and `cd`; `touch  a.c` (two spaces) also creates a file with an empty name; `mkdir  d` creates ` d`; `ls work` lists the working folder, not `work`.
   - **Root cause:** `Console.tsx` tests `command.startsWith('ls')` (and `mkdir`, `cd`, `touch`, `rm`) and takes the argument as `command.replace('mkdir ', '')`, so the verb need not be a whole word and a line without the space keeps the verb as its argument; `listFiles` takes no argument.
-  - **Temporary gate:** `bombadil/debugger/shellCommands.ts` (`isGated`): none of these is entered; `ls` only alone. `shellRun.ts` takes verbs as whole words, ignores spaces around arguments and lists `ls PATH`. Remove the gate when fixing B23.
+  - **Fix:** a command is the whole first word of the line, and its argument what follows it, without the spaces around it. `mkdir`, `touch` and `rm` alone say `missing operand`, `cd` alone goes to `root`, and `ls PATH` lists a folder or names a file. `shellCommands.ts` types such lines: oddly spaced, without an argument, words that only start with a command, `ls` with a path or options.
 
-- **B24. `mkdir` error messages lack a trailing newline (folder creation on `mkdir a/b` fixed in #245).**
+- **B24. `mkdir` error messages lack a trailing newline (folder creation on `mkdir a/b` fixed in #245).** (Fixed in #301.)
   - **Found by:** `2c.2` probes on `/debugger`.
   - **Repro:** neither `mkdir` error message (`mkdir: cannot create directory ...`, `failed to create a new directory, directory exists`) ends its line, so the next prompt runs on in the same line (`...directory existsstructs.sh/root % pwd`). (#245 added the missing `return`, so `mkdir a/b` no longer creates `a/b`.)
   - **Root cause:** `consolePathStore.createNewDir` omits `\n` on both error messages.
-  - **Temporary gate:** `bombadil/debugger/shellCommands.ts` (`isGated`): no `/` in a `mkdir` name (also refused by `isForbiddenName`). The missing newline is not gated: `shellRun.ts` prints both messages without one, as the page does. When fixing the rest of B24, end both messages with `\n` in `shellRun.ts` and its tests.
+  - **Fix:** every message ends its line. `shellRun.ts` expects it, and `shellCommands.ts` types `mkdir a/b`.
 
-- **B25. The file pane is one command behind the console.**
+- **B25. The file pane is one command behind the console.** (Fixed in #301.)
   - **Found by:** `2c.2` probes on `/debugger`.
   - **Repro:** at the prompt, `touch a.c`: the pane lacks `a.c` until it redraws; after `rm a.c` it still shows `a.c`. It redraws when the console gets more text (any further line entered, even an empty one, or the output of the same command), when a file row is clicked, a folder expanded, a dialog opened or closed, the theme toggled, or Compile clicked; collapsing a folder may not redraw the rest. Only the last command that changed the tree and printed nothing can be missing. Clicking the row of a file just removed opens nothing, and typing then is saved as its folder's `data` (as B18 does to `root`).
   - **Root cause:** `Console.tsx` runs the command in an effect after the render that shows its echo, and `consolePathStore` changes `LocalStorageFS` in place without updating any store, so nothing redraws the pane after the command.
-  - **Temporary gate:** none for the pane: `treeLag.ts` lets `treeShown` accept the tree before the last command until the next redraw. `bombadil/debugger/shellActions.ts` never clicks a row the model no longer has. When fixing B25, remove the lag from `shownRowsProblem` (`shellExtractor.ts`) and that filter.
+  - **Fix:** the pane follows every item added or deleted through `LocalStorageFS`. `treeLag.ts` is gone: `treeShown` requires the pane to match the tree right after each command.
 
-- **B26. `cd` keeps slashes as typed.**
+- **B26. `cd` keeps slashes as typed.** (Fixed in #301.)
   - **Found by:** `2c.2` probes on `/debugger`; with the gate removed, `consoleShown` fails at once in a live `debugger-shell` run (`cd <b>x/` in `root/work`: expected the prompt `structs.sh/root/work/<b>x % `, shown `structs.sh/root/work/<b>x/ % `).
   - **Repro:** `cd work/`, `cd //work`, `cd /` and `cd work//sub` give prompts like `structs.sh/root///work/ % `; items made there are stored with paths like `root///work//t`, and `cd ..` only drops a slash.
   - **Root cause:** `consolePathStore.changeDir` checks the path with `findNodeByPath` and `doesDirExists`, which drop empty segments, but keeps `${currWorkingDir}/${dirPath}` as typed.
-  - **Temporary gate:** `bombadil/debugger/shellCommands.ts` (`isGated`): no `cd` path with an empty part. `shellRun.ts` drops empty parts (`cd /` is `root`). Remove the gate when fixing B26.
+  - **Fix:** `cd`, `ls` and `rm` drop the empty parts of a path, and `cd /` goes to `root`. `shellCommands.ts` types such paths.
 
 - **B27. The console's messages and argument handling are inconsistent.** (Minor.)
   - **Found by:** `2c.2` probes on `/debugger`.
@@ -185,11 +185,11 @@ Bombadil's debugger specs still read the old drawing.
   - **Root cause:** `Console.tsx` ignores unknown commands; `createNewFile` splits its argument at spaces and `createNewDir` does not.
   - **Temporary gate:** none. `shellRun.ts` expects it. When fixing B27, change `shellRun.ts` and its tests to the new messages.
 
-- **B28. A command after a leading space does nothing.** (Minor.)
+- **B28. A command after a leading space does nothing.** (Fixed in #301.)
   - **Found by:** `2c.2` implementation, by a probe on the production build; with the gate removed, `consoleShown` fails in a live `debugger-shell` run (` pwd`: expected `/root`, shown nothing).
   - **Repro:** at the prompt type ` ls`, `  pwd` or ` mkdir sp` and Enter: the line is echoed and nothing else happens; without the space each works.
   - **Root cause:** `Console.tsx` trims the whole console chunk (prompt and line) and then removes the prompt with its trailing space, so the line keeps its leading spaces and no `startsWith` matches.
-  - **Temporary gate:** `bombadil/debugger/shellCommands.ts` (`isGated`): a line starting with a space is entered only when it would do nothing anyway. `shellRun.ts` trims the line. Remove the gate when fixing B28.
+  - **Fix:** the line is trimmed before its command is read. `shellCommands.ts` types commands after a space.
 
 - **B29. A type set to Not Visualized is still drawn.**
   - **Found by:** `2c.3` probes on `/debugger`; with the gate removed, `drawingShown` fails in a live `debugger-configure` run (`struct item` Not Visualized: expected only `0x0<-solo`, drawn also `10<-list`, `20`, `30<-last`).
@@ -197,11 +197,11 @@ Bombadil's debugger specs still read the old drawing.
   - **Root cause:** `TypeAnnotation.tsx` only calls its own `setSelectedRole`; nothing removes the type's annotation from the store, so the parser still draws it.
   - **Temporary gate:** `bombadil/debugger/configDrawing.ts` (`expectedDrawing`): no drawing is compared while a type that can be drawn is Not Visualized; its row still is. Remove that line when fixing B29.
 
-- **B30. Type settings are lost when Types closes or Inspect is visited.**
+- **B30. Type settings are lost when Types closes or Inspect is visited.** (Sections fixed in #304; type settings still open.)
   - **Found by:** `2c.3` probes on `/debugger`; with the gate removed, `configRolesImmediate` fails in a live `debugger-configure` run (after Inspect and back, `struct pair` shows Not Visualized, its default role).
-  - **Repro:** compile `annotate.c`, step once, set `struct item`'s Node Data to `weight` or a type to Not Visualized. Close Types for longer than its fade, or open Inspect and come back: every type is back to its default (Linked List Node, the first Node Data and Next Node) and the drawing changes with it. Stack settings are kept. A closed section also opens again after a visit to Inspect.
-  - **Root cause:** `TypeAnnotation.tsx` and `ConfigurationSelect` keep the choice in `useState`, and `LinkedListNodeAnnotation.tsx` registers the defaults again when it mounts. `CollapsibleSection.tsx` starts with `useState(true)`. Radix Tabs unmount the hidden tab, and a closed section unmounts its rows.
-  - **Temporary gate:** `bombadil/debugger/configActions.ts` (`canCloseTypes`, `canLeaveConfigure`): Types is closed and Configure left only while every type has its default settings, and Configure is left only with both sections open. Make both return true when fixing B30.
+  - **Repro:** compile `annotate.c`, step once, set `struct item`'s Node Data to `weight` or a type to Not Visualized. Close Types for longer than its fade, or open Inspect and come back: every type is back to its default (Linked List Node, the first Node Data and Next Node) and the drawing changes with it. Stack settings are kept. A closed section also opened again after a visit to Inspect.
+  - **Root cause:** `TypeAnnotation.tsx` and `ConfigurationSelect` keep the choice in `useState`, and `LinkedListNodeAnnotation.tsx` registers the defaults again when it mounts. `CollapsibleSection.tsx` started with `useState(true)`; since #304 the sections are kept in `configSectionsStore.ts`. Radix Tabs unmount the hidden tab, and a closed section unmounts its rows.
+  - **Temporary gate:** `bombadil/debugger/configActions.ts` (`canCloseTypes`, `canLeaveConfigure`): Types is closed and Configure left only while every type has its default settings. Make both return true when fixing B30.
 
 - **B31. Nothing is drawn for steps that arrive while the type rows are not on the page.**
   - **Found by:** `2c.3` probes on `/debugger`; with the gate removed, `drawingShown` fails in a live `debugger-configure` run (first step made in Inspect after a recompile, then stepped to line 37: expected `10<-list`, `20`, `30<-last` and `4<-solo`, drawn nothing).
@@ -215,17 +215,17 @@ Bombadil's debugger specs still read the old drawing.
   - **Root cause:** `Controls.tsx` parses only `latestProgramState`, and `pushOrReplaceLatestStep` (`frontendStateStore.ts`) replaces only the last entry; earlier steps keep the drawing they were parsed with.
   - **Temporary gate:** `bombadil/debugger/configExtractor.ts` (`fresh`): a step is compared only if no setting changed after a later step had arrived. Compare every step when fixing B32.
 
-- **B33. The Configure section headers cannot be used with the keyboard.** (Minor.)
+- **B33. The Configure section headers cannot be used with the keyboard.** (Minor.) (Fixed in #304.)
   - **Found by:** `2c.3` probes on `/debugger`.
   - **Repro:** focus the Types or Stack Variable header and press Enter or Space: nothing happens.
   - **Root cause:** `CollapsibleSection.tsx` toggles in its `onKeyDown`, and the button's own click on Enter or Space toggles it back.
-  - **Temporary gate:** none needed: the spec presses no key on a section header. Add Enter and Space on a focused header when fixing B33.
+  - **Fix:** the header is left to the button's own click, and says whether its section is open (`aria-expanded`). `configActions.ts` presses Enter and Space on a focused header.
 
-- **B34. A value of 0 is drawn as `??`.**
+- **B34. A value of 0 is drawn as `??`.** (Fixed in #299.)
   - **Found by:** `2c.3` probes on `/debugger`.
   - **Repro:** draw a list whose node holds 0 in its Node Data field: the node shows `??`. A `char` shows its number (97 for `a`).
   - **Root cause:** `linkedListEntities.ts:31` writes `node.data ? node.data.toString() : '??'`, so 0 counts as missing.
-  - **Temporary gate:** none needed: `annotate.c` holds no 0 and no `char` in a Node Data field. Add one when fixing B34.
+  - **Fix:** #299 writes 0 as `0`, and `??` only for a value that could not be read. A node in fresh memory now shows `0` until its value is set, as that memory holds 0 and nothing tells the two apart. In memory used again after a `free` it shows what was left there, as before. Generated programs now also set values to 0, and the drawing is compared with 0 as `0`. A `char` still shows its number.
 
 - **B35. A list whose next field uses a typedef cannot be drawn.**
   - **Found by:** `2c.3` probes on `/debugger`.
@@ -239,11 +239,11 @@ Bombadil's debugger specs still read the old drawing.
   - **Root cause:** `LinkedListNodeAnnotation.tsx` picks next fields with `field.typeName.includes(typeDecl.typeName)`, and `struct node_box *` includes `struct node`.
   - **Temporary gate:** none: no program of the spec has such a field. Add one when fixing B36.
 
-- **B37. A circular list freezes the drawing.** (Minor.)
+- **B37. A circular list freezes the drawing.** (Fixed in #314.)
   - **Found by:** `2c.3` probes on `/debugger`.
   - **Repro:** make a list whose last node points back to the first: the console logs `This list has no node with a NULL next, so it has no end`, and the drawing stays at the step before.
   - **Root cause:** `linkedListLayout.ts:13` throws when no node has a NULL next.
-  - **Temporary gate:** none: no program of the spec makes a cycle. Add one when fixing B37.
+  - **Fix:** a circle is laid out as a row like any other list, cut at the link where its nodes' addresses turn round (`linkedListCircles.ts`), and that link is drawn as an arrow going back over the row (`edgeRoute.ts`). The cut does not depend on the variables, so the list stays put while they walk along it. The spec's programs now make circles.
 
 - **B38. A stack variable's setting goes by its name only.** (Minor.)
   - **Found by:** `2c.3` probes on `/debugger`.
@@ -263,11 +263,11 @@ Bombadil's debugger specs still read the old drawing.
   - **Root cause:** each group of nodes gets a band 300 below the last, but nodes sharing a next are spread up to 450 below their band's top (`layOutLinkedLists` and `assignPositionsRecursion` in `linkedListLayout.ts`).
   - **Fix:** #286 gives every node nothing points at a row of its own, 300 below the last (room for three names under a node), and puts any other node level with the middle of the nodes pointing at it. Drawings where no two nodes share a next are as they were. Generated programs now put any number of nodes on one, and `nodesApart` looks at every drawing.
 
-- **B41. A value of four or more digits is cut off.**
+- **B41. A value of four or more digits is cut off.** (Fixed in #288.)
   - **Found by:** `2c.4` probes on `/debugger`; with the gate removed (values up to 999999), `valuesFit` fails at once in a live `debugger-drawing` run (`929968` and `430759` wider than their circles).
   - **Repro:** draw a node holding 999999: it shows as 9999 in the light theme. The text is white and wider than the black circle, so its ends vanish.
   - **Root cause:** `drawableNode.tsx` draws text of 38px in a circle of r 50 whatever its length (`1000` is 102 wide, the circle 100).
-  - **Temporary gate:** `bombadil/debugger/drawingProgram.ts` (`valueOf`): generated values are -99 to 999, and `drawingPrograms.ts` (`leftoversIn`): longer numbers that malloc left in a node may be cut off. Allow longer values and drop `leftoversIn` when fixing B41.
+  - **Fix:** #288 writes a longer value in smaller text, so that it fits its circle. An int is always written in full, a decimal of more than 8 characters is rounded, and other long text ends in `…`. Hovering a node whose text is smaller than usual shows its full value. Generated programs now use ints of any length, and `valuesFit` also checks what malloc left in a node.
 
 - **B42. Parts of the drawing that left can stay in the page for good, fully see-through.**
   - **Found by:** `2c.4`, one 60s `debugger-drawing` run (`bst.c`: a hurry of quick steps near the end, then the slider dragged to step 0).
@@ -275,17 +275,17 @@ Bombadil's debugger specs still read the old drawing.
   - **Root cause:** not traced further than `AnimatePresence` in `linkedListVisualizer.tsx`: it keeps every leaving part until all have finished leaving, and one whose animation was cut short seems never to finish.
   - **Temporary gate:** `bombadil/debugger/configPage.ts` (`seenGroups`): the drawing is read without its fully see-through parts, as a user sees it. Count them again when fixing B42.
 
-- **B43. Locking after a pan does not go back to the drawing's centre.**
+- **B43. Locking after a pan does not go back to the drawing's centre.** (Fixed.)
   - **Found by:** `2c.5` probes on `/debugger`; with the check of a lock after a pan made as strict as any other lock, `viewMatches` fails in 3 of 3 60s `debugger-view` runs (expected the view `-233.3 -337.5 1000 1000`, seen it settle at `-258.2 -380.1 1000 1000`).
   - **Repro:** unlock the view, drag the drawing, and lock it again with no new step shown since unlocking: the view glides back to a place off the drawing's centre by the drag's first move. Each more round of unlock, drag and lock adds to it (three rounds of a drag of 80px in 2 moves: x -166.7, -236.7, -306.7, -376.7), until another step is shown. With a step shown between unlocking and dragging, locking goes back to the centre.
   - **Root cause:** `handleDrag` in `svgComponent.tsx` changes `centerCoord` in place (`centerCoord.x -= ...`). Right after unlocking that is the same object as the `centerCoord` prop, which locking goes back to.
-  - **Temporary gate:** `bombadil/debugger/viewWatch.ts`: after a pan the view's home is `shifted` until the next step, and a lock then only checks the view's size (`lockedDifference`). Treat `shifted` like `drawing` when fixing B43.
+  - **Fix:** Panning updates only the unlocked view. Locking discards the pan and zoom, then centres the drawing at 100%. Bombadil checks both position and size after every lock.
 
-- **B44. Every wheel event over the drawing logs a console error.** (Minor.)
+- **B44. Every wheel event over the drawing logs a console error.** (Fixed.)
   - **Found by:** `2c.5` probes on `/debugger`, also while locked: `Unable to preventDefault inside passive event listener invocation.`. Chrome logs it through its Log domain, not through `console.error`, and Bombadil 0.8 reads only `console` calls, so no run sees it: `debugger-view` runs pass with wheel actions in every one, and no state holds a console error.
   - **Repro:** turn the mouse wheel over the drawing, or dispatch a `wheel` event on its svg, with the browser's console open.
   - **Root cause:** `handleWheel` in `svgComponent.tsx` calls `event.preventDefault()`, but React's `onWheel` listener is passive.
-  - **Temporary gate:** none needed, as `noConsoleErrors` does not see it.
+  - **Fix:** The passive wheel handler no longer tries to cancel the browser event. Playwright checks Chromium's Log domain for listener errors while the diagram is locked and unlocked.
 
 - **B45. Arrows and labels can be dragged off their nodes, also while locked.** (Fixed.)
   - **Found by:** `2c.5` probes on `/debugger`; with drags allowed to start anywhere on the drawing, a 60s `debugger-view` run fails (`drawingHoldsTogether`: `edge 0x10290-0x102b0 does not run from one node to another`, after a drag from an arrow while locked; `drawingMatches` and `viewMatches` too).
@@ -293,29 +293,33 @@ Bombadil's debugger specs still read the old drawing.
   - **Root cause:** `drag` on the `motion.g` in `drawableEdge.tsx` and `drawablePointer.tsx`.
   - **Fix:** Only the diagram handles drags. Locked arrows and labels stay in place. When unlocked, dragging either pans the diagram. Bombadil now accepts drag and wheel targets anywhere on the drawing.
 
-- **B46. Zooming or panning just after unlocking can be undone by the glide.**
+- **B46. Zooming or panning just after unlocking can be undone by the glide.** (Fixed.)
   - **Found by:** `2c.5`; the first 60s `debugger-view` run, which unlocked as soon as the view matched, failed `viewMatches` (a drag of -98,30px just after unlocking did not move the view). With the gate removed, 1 of 2 runs fails the same way.
   - **Repro:** while locked, show a new step (or lock, or load the page) and within 1.25s unlock and zoom or pan: the glide wins, so the label says 105% and the view stays at 100%, or a pan does nothing, until the next zoom or pan. A step starts a glide of 1.25s also when the view does not move, so nothing on screen tells it is running.
   - **Root cause:** `handlePosSimulation` in `svgComponent.tsx` calls `controls.set` while the `controls.start` of the glide still runs, and the glide's later frames overwrite it.
-  - **Temporary gate:** `bombadil/debugger/viewActions.ts` unlocks only once the view is `still` (`viewExtractor.ts`: locked, and no step, lock, load or move of the drawing or view for 1.5s); it waits for that, at most 4s. Unlock at any time when fixing B46.
+  - **Fix:** Once unlocked, the first pan or zoom interrupts any remaining centring animation. Bombadil no longer waits an extra 1.5 seconds before unlocking.
 
-- **B47. Scrolling sideways over the unlocked drawing zooms in.** (Minor.)
+- **B47. Scrolling sideways over the unlocked drawing zooms in.** (Fixed.)
   - **Found by:** `2c.5`, reading `svgComponent.tsx`, and a probe: a wheel event of `deltaX` 100 and `deltaY` 0 takes the view from 100% to 105%.
   - **Repro:** unlock the view and scroll sideways over the drawing (a trackpad's two-finger swipe).
   - **Root cause:** `handleWheel` counts `deltaY <= 0` as up, so 0 zooms in.
-  - **Temporary gate:** none: Bombadil scrolls only up and down, and `zoomBy` (`viewCustom.ts`) never sends a sideways event. Add one when fixing B47.
+  - **Fix:** Only a nonzero vertical wheel delta changes the zoom. Playwright checks scrolling right at 100% and left at 105%. Bombadil also generates sideways scrolls and checks that the view stays put.
 
-- **B48. While panning, the drawing does not follow the pointer.** (Minor.)
+- **B48. While panning, the drawing does not follow the pointer.** (Fixed.)
   - **Found by:** `2c.5` probes on `/debugger`: at 1280x800 the drawing moves 0.61px per px of the drag.
   - **Repro:** unlock the view and drag the drawing: it slides less far than the pointer.
   - **Root cause:** `handleDrag` in `svgComponent.tsx` moves the view by 175/scale units per px, which does not depend on the pane's size (the viewBox is `2*max(pane,500)*100/scale` wide).
-  - **Temporary gate:** none. `viewWatch.ts` expects 175/scale (`PAN_UNITS`). When fixing B48, expect the larger of the viewBox's width over the svg's width and its height over the svg's height instead.
+  - **Also:** moves made while the pointer was outside the pane were ignored, so after coming back in the drawing was no longer under the pointer. A last move in the same frame as the release was lost too, as framer-motion only passes it to `onDragEnd`.
+  - **Fix:** a pan moves the view by the larger of the viewBox's width over the svg's width and its height over the svg's height, wherever the pointer is, and the drag's end counts too.
+  - **Missed by Bombadil:** the model expected 175/scale and accepted 60% of a drag, and the bug moved the drawing 61% of the way at 1280x800. It now expects the whole drag.
 
-- **B49. The view's size is measured only once, when the page loads.** (Minor.)
+- **B49. The view's size is measured only once, when the page loads.** (Fixed.)
   - **Found by:** `2c.5` probes on `/debugger`: going from 1280x800 to 1900x1300 keeps a viewBox of 1000x1000, but a reload then gives 1598x1200.
   - **Repro:** load `/debugger`, make the window bigger or smaller, and show a step: the drawing stays scaled for the old pane until a reload.
+  - **Also at page load:** in one 60s phone-sized `debugger-view` run while checking #288, the pane went from 638 to 618 high while the page loaded, and the view kept the first size (`viewMatches`: expected the view `-500 -618 1000 1236`, seen `-500 -638 1000 1276`). The next 27 page loads passed. The same 638 to 618 change recurred while checking B44 and B47, before any wheel input.
   - **Root cause:** the `useEffect` in `svgComponent.tsx` that reads the svg's size has no dependencies and no resize listener.
-  - **Temporary gate:** the view spec keeps one viewport (no `SetViewport`), and `viewWatch.ts`'s `centredBox` uses the pane read in each state. Resize the window in the view spec when fixing B49.
+  - **Fix:** A resize observer tracks the drawing pane, including changes during page load. Resizing keeps the view's centre and zoom. Bombadil changes the viewport while locked and unlocked and checks the view against the measured pane.
+  - **Lost observer callback:** on a phone the compiler's progress row makes the pane go 638, 618, 638 while loading. In a page that a debugger pauses and captures, as Bombadil does, the last change sometimes never reached the observer and the view stayed at 618. It was not seen in Chromium without that. The pane is therefore measured again when the view's animation ends.
 
 - **B50. The locked view cuts off long lists.** (Minor.)
   - **Found by:** `2c.5` probes on `/debugger`.
@@ -421,6 +425,24 @@ Bombadil's debugger specs still read the old drawing.
 
 - **B67. Four or more variable names on one node run into the node below.** (Minor.)
   - **Found by:** Astra's review of #286, from the generated program of seed 30.
-  - **Repro:** point four variables at a node with another node right below it in the same column, in the same list or a separate one: the fourth name is hidden behind that node's circle.
+  - **Repro:** point four variables at a node with another node right below it in the same column, in the same list or a separate one: the fourth name is hidden behind that node's circle. Above a circular list, the arrow going back runs through the fourth name instead (seed 73, line 31, along `left`; found by Astra's review of B37's fix).
   - **Root cause:** rows are 300 apart (`ROW_GAP` in `linkedListLayout.ts`), which is room for three names; each more needs 40 (`drawablePointer.tsx`).
   - **Temporary gate:** none: nothing checks that names are clear of nodes. Add a check when fixing B67.
+
+- **B69. A struct or an empty array as Node Data is not drawn as its value.** (Minor.)
+  - **Found by:** Astra's review of the fix of B34, by reading the code.
+  - **Repro:** give a node a struct field, such as `struct point at;`, and choose it as Node Data: the node shows `[object Object]`. An empty array shows no text at all. A struct with a field called `toString` makes the drawing throw.
+  - **Root cause:** `linkedListEntities.ts` writes any value with `toString()`.
+  - **Temporary gate:** none: no program of the spec has such a field. Add one when fixing B69.
+
+- **B68. An answer is typed on the line below its prompt until Enter.** (Fixed in #295.)
+  - **Found by:** screenshots of the B13 fix (#293).
+  - **Repro:** compile `list_length_recursive.c`, step until it waits for the list size, then type. The cursor and the digits are on the line below `Enter list size: ` and jump up to it on Enter.
+  - **Root cause:** `Console.tsx` drew the input in a block of its own below the output, whether or not the last line had ended.
+  - **Fix:** the input is laid out inline after an unfinished last line. Covered by `e2e/tests/input.spec.ts`; no Bombadil rule checks where the cursor is.
+
+- **B70. Lists swap rows when a variable changes.** (Minor.)
+  - **Found by:** the before/after videos for B37.
+  - **Repro:** build `1 -> 2 -> 3` with `list` on 1 and a lone node 8, then run `struct node *curr = list->next;`: the list moves from the second row to the first and 8 the other way, though the heap did not change. They swap back once `curr` points at 1.
+  - **Root cause:** `linkedListLayout.ts` gives lists their rows in the order the heap lists their nodes, which is the order the recording reaches them in from the variables, innermost and newest first.
+  - **Temporary gate:** none: `drawingGraph.ts` does not check which list is in which row.

@@ -130,11 +130,11 @@ describe('details, on __tests__/details.c', () => {
     program = await recorded('details.c', source);
   }, CLANG_TIMEOUT);
 
-  it('draws a real 0, an int of 11 characters uncut, and no arrow for a next never set', () => {
+  it('draws a real 0, an int of 11 characters, and no arrow for a next never set', () => {
     const { where, drawn } = drawnAt(program, source, 'before-free');
     expect(
       drawn,
-      `${where}: z (9) was made first and its next was never written, so it's a list of its own on top; x (0, written) -> y (-2147483648, 11 characters so not cut) is the next list, 182 below`
+      `${where}: z (9) was made first and its next was never written, so it's a list of its own on top; x (0, written) -> y (-2147483648) is the next list, 182 below`
     ).toEqual({
       nodes: '9@100,25 0@100,207 -2147483648@202,207',
       arrows: '0->-2147483648',
@@ -150,16 +150,16 @@ describe('details, on __tests__/details.c', () => {
     ).toEqual({ nodes: '9@100,25 0@100,207', arrows: '(none)', names: ['0: x', '9: z'] });
   });
 
-  it('draws every kind of list, with chars as C writes them, a value never set as ??, long values cut, and prev left out', () => {
+  it('draws every kind of list, with chars as C writes them, a value never set as ??, long values in full, and prev left out', () => {
     const { where, drawn } = drawnAt(program, source, 'kinds');
     expect(
       drawn,
-      `${where}: six lists by lowest address, 182 apart: 9 (z, u); 0 (x, v); g, made in y's old place, whose value was never written (??); struct letter 'a' -> '\\n' (p, w; a char is written as in C); struct real 3.14159265358979 cut to 10 characters and …; struct dnode 1 -> 2, whose prev (2 -> 1) isn't drawn. Names in the order the variables are declared: z x y g p q e f w v u`
+      `${where}: six lists by lowest address, 182 apart: 9 (z, u); 0 (x, v); g, made in y's old place, whose value was never written (??); struct letter 'a' -> '\\n' (p, w; a char is written as in C); struct real 3.14159265358979 in full (it's shortened only as it's drawn); struct dnode 1 -> 2, whose prev (2 -> 1) isn't drawn. Names in the order the variables are declared: z x y g p q e f w v u`
     ).toEqual({
       nodes:
-        "9@100,25 0@100,207 ??@100,389 'a'@100,571 '\\n'@202,571 3.14159265…@100,753 1@100,935 2@202,935",
+        "9@100,25 0@100,207 ??@100,389 'a'@100,571 '\\n'@202,571 3.14159265358979@100,753 1@100,935 2@202,935",
       arrows: "'a'->'\\n' 1->2",
-      names: ["'a': p w", '0: x v', '1: e', '2: f', '3.14159265…: q', '9: z u', '??: g'],
+      names: ["'a': p w", '0: x v', '1: e', '2: f', '3.14159265358979: q', '9: z u', '??: g'],
     });
   });
 
@@ -169,7 +169,7 @@ describe('details, on __tests__/details.c', () => {
     expect(
       drawn.names,
       `${where}, with stackAnnotation { v: null, u: null } (picked as Not Visualized): only x on 0 and z on 9`
-    ).toEqual(["'a': p w", '0: x', '1: e', '2: f', '3.14159265…: q', '9: z', '??: g']);
+    ).toEqual(["'a': p w", '0: x', '1: e', '2: f', '3.14159265358979: q', '9: z', '??: g']);
   });
 
   it('draws nothing of a struct that isn’t drawn as a list, and names nothing on it', () => {
@@ -180,9 +180,9 @@ describe('details, on __tests__/details.c', () => {
       drawn,
       `${where}, with struct letter not annotated: the letters, and p and w on them, go, and the lists below move up 182`
     ).toEqual({
-      nodes: '9@100,25 0@100,207 ??@100,389 3.14159265…@100,571 1@100,753 2@202,753',
+      nodes: '9@100,25 0@100,207 ??@100,389 3.14159265358979@100,571 1@100,753 2@202,753',
       arrows: '1->2',
-      names: ['0: x v', '1: e', '2: f', '3.14159265…: q', '9: z u', '??: g'],
+      names: ['0: x v', '1: e', '2: f', '3.14159265358979: q', '9: z u', '??: g'],
     });
   });
 });

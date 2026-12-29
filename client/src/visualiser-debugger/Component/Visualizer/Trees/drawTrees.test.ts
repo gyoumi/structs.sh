@@ -17,7 +17,8 @@ import {
 // drawTrees (docs/structs-compiler.md, section 11, "What's drawn at a step",
 // and section 12 for unset values): drawForest's forest with labels, names
 // and places, on real recordings. The annotation is each recorded struct's
-// defaultAnnotation, as the store has it.
+// defaultAnnotation, as the store has it. A label here is a node's whole label:
+// it's shortened only as it's drawn (../Util/fitLabel.test.ts).
 
 describe('labels, on __tests__/labels.c', () => {
   const source = localProgram('labels.c');
@@ -46,23 +47,19 @@ describe('labels, on __tests__/labels.c', () => {
     ['struct byte', 'an unsigned char is a number', '97'],
     [
       'struct number',
-      'an int as recorded, a 0 written as 0; -2147483648 is 11 characters, so it isn’t cut; one never written is ??',
+      'an int as recorded, a 0 written as 0; one never written is ??',
       '0 7 -2147483648 2147483647 ??',
     ],
-    [
-      'struct big',
-      'a label over 11 characters is cut to 10 and …',
-      '12345678901 1234567890… -123456789…',
-    ],
+    ['struct big', 'a long int in full, however long', '12345678901 123456789012 -12345678901'],
     [
       'struct real',
-      'a double as recorded, cut the same way; 0.0 and -0.0 written are 0; one never written is ??',
-      '2.5 3.14159265… 0 0 ??',
+      'a double as recorded, in full; 0.0 and -0.0 written are 0; one never written is ??',
+      '2.5 3.14159265358979 0 0 ??',
     ],
     [
       'struct text',
-      'a char array as recorded, with its quotes, cut the same way; one never written is ??; one written at only s[2] is set, so as recorded',
-      '"abcdefghi" "abcdefghi… ?? ""',
+      'a char array as recorded, with its quotes, in full; one never written is ??; one written at only s[2] is set, so as recorded',
+      '"abcdefghi" "abcdefghij" ?? ""',
     ],
   ])('%s: %s', (struct, behaviour, expected) => {
     expect(

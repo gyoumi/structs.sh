@@ -47,6 +47,7 @@ export {
 
 export {
   steppingConsistent,
+  highlightInOwnFile,
   stepSettles,
   bufferSettles,
   stepControlsRecover,
@@ -54,4 +55,4 @@ export {
   sameProgramSameSteps,
 } from '../debugger/stepProperties.ts';
 
-export { consoleShowsRun, consoleInputKept } from '../debugger/consoleProperties.ts';
+export { consoleShowsRun, consoleInputKept, consoleCaretDrawn } from '../debugger/consoleProperties.ts';

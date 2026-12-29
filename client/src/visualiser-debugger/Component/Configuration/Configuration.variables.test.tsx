@@ -10,8 +10,9 @@ import {
   renderPanel,
   roleOf,
   setUpPanelEnvironment,
+  showStep,
 } from './__tests__/panel';
-import { LIST_NODE, STATE, TREE_NODE } from './__tests__/rolesProgram';
+import { LIST_NODE, STATE, TREE_NODE, TYPES } from './__tests__/rolesProgram';
 
 // The Configure panel's Stack Variable section (docs/structs-compiler.md,
 // section 11): a pointer variable's role reads "Binary Tree Node" when it
@@ -91,6 +92,25 @@ describe('stack variable roles', () => {
       roleOf('int * px'),
       `${AT_STATE}, struct list and struct pair switched to Not Visualized, so struct node is the only struct drawn: px points at an int`
     ).toBe('Binary Tree Node');
+  });
+});
+
+describe('stack variable roles at an earlier step', () => {
+  // The next step once `free(t);` runs and the memory isn't used again: t and root still hold its address.
+  const FREED = {
+    ...STATE,
+    heap: Object.fromEntries(Object.entries(STATE.heap).filter(([addr]) => addr !== TREE_NODE)),
+  };
+  const STEPS = `${AT_STATE} is step 0; step 1, the latest, is the same with the tree node freed, so nothing is on the heap where \`Tree t\` points. "Tree" doesn't name a struct, so only the heap says what t points at`;
+
+  it('go by the heap of the step shown, not of the latest', async () => {
+    loadProgram(TYPES, STATE, FREED);
+    await renderPanel();
+    expect(roleOf('Tree t'), `${STEPS}. Showing step 1`).toBe('Linked List Node');
+    showStep(0);
+    expect(roleOf('Tree t'), `${STEPS}. Back at step 0`).toBe('Binary Tree Node');
+    showStep(1);
+    expect(roleOf('Tree t'), `${STEPS}. Forward to step 1 again`).toBe('Linked List Node');
   });
 });
 

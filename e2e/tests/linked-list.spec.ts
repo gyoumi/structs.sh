@@ -194,4 +194,56 @@ test.describe('linked list visualisation', () => {
         .toEqual([]);
     }
   });
+
+  // Line numbers refer to e2e/programs/circular_list.c. The drawing used to
+  // stay at the step before the list was closed.
+  test('a circular list keeps being drawn while a pointer goes round it', async ({ debuggerPage }) => {
+    await debuggerPage.openProgram('circular_list.c');
+    await debuggerPage.startSession();
+    const steps: [line: number, curr: string | null, arrowsBack: number, what: string][] = [
+      [21, null, 0, '1 -> 2 -> 3 not closed yet, beside 8'],
+      [23, '2', 1, '1 -> 2 -> 3 -> 1, curr on 2'],
+      [24, '3', 1, 'curr on 3'],
+      [25, '1', 1, 'curr back on 1'],
+      [26, '1', 2, '8 pointing at itself'],
+    ];
+    for (const [line, curr, arrowsBack, what] of steps) {
+      await debuggerPage.stepUntilLine(line);
+      const where = `circular_list.c line ${line} (${what})`;
+      const labels = await debuggerPage.settledPointerLabels();
+      expect(labels.find(({ name }) => name === 'curr')?.node ?? null, `${where}: node with curr`).toBe(curr);
+      const drawn = await debuggerPage.settledCircles();
+      expect(drawn.nodes, `${where}: nodes drawn`).toEqual(['1', '2', '3', '8']);
+      expect.soft(drawn.touching, `${where}: nodes drawn on each other`).toEqual([]);
+      expect(await debuggerPage.settledArrowsBack(), `${where}: arrows going back over a list`).toBe(arrowsBack);
+    }
+    expect(debuggerPage.consoleErrors(), 'circular_list.c: errors logged').toEqual([]);
+  });
+
+  test('long values fit their nodes', async ({ debuggerPage }) => {
+    await debuggerPage.openProgram('long_values.c');
+    await debuggerPage.startSession();
+    await debuggerPage.stepUntilLine(27);
+    const drawn = await debuggerPage.settledCircles();
+    expect
+      .soft(drawn.nodes, 'long_values.c line 27: ints written in full, 1.0 / 3 rounded to fit')
+      .toEqual(['-2147483647', '0.333333', '1000', '5123456', '999999']);
+    expect.soft(drawn.cutOff, 'long_values.c line 27: values wider than their circle').toEqual([]);
+    expect
+      .soft(drawn.onHover, 'long_values.c line 27: hovering a small value shows it in full')
+      .toEqual(['-2147483647', '0.3333333333333333', '1000', '5123456', '999999']);
+    expect(
+      await debuggerPage.shownOnHover('0.333333'),
+      'long_values.c line 27: what the browser shows with the mouse on the label 0.333333',
+    ).toBe('0.3333333333333333');
+  });
+
+  test('a node holding 0 shows 0', async ({ debuggerPage }) => {
+    await debuggerPage.openProgram('zero_value.c');
+    await debuggerPage.startSession();
+    await debuggerPage.stepUntilLine(19);
+    expect((await debuggerPage.settledCircles()).nodes, 'zero_value.c line 19: the list is -3, 0, 7').toEqual(['-3', '0', '7']);
+    await debuggerPage.stepUntilLine(20);
+    expect((await debuggerPage.settledCircles()).nodes, 'zero_value.c line 20: -3 was set to 0').toEqual(['0', '0', '7']);
+  });
 });

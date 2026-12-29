@@ -1,13 +1,16 @@
 // Follows what was typed into the debugger's console during one session, as a
-// pure reducer: the half-typed draft, the input that reached the program and
-// the lines the console echoed. After the session ends, typing goes to the
-// shell prompt, whose lines are echoed with it.
+// pure reducer: the half-typed draft and its caret, the input that reached the program and
+// the lines the console echoed, blank ones too: they show no line of their
+// own, but end one the program left unfinished. After the session ends, typing
+// goes to the shell prompt, whose lines are echoed with it. Opening another
+// file keeps the draft, so no event stands for it.
+import { editLine, EMPTY_LINE, type DraftLine, type LineEvent } from './draftLine.ts';
 import type { ProgramInput } from './stdinRun.ts';
 
 /** The shell prompt the console's input shows without a session. It cannot be deleted. */
 export const PROMPT = 'structs.sh/root % ';
 
-type Typed = { requestId: number; draft: string; input: ProgramInput; echoed: readonly string[] };
+type Typed = DraftLine & { requestId: number; input: ProgramInput; echoed: readonly string[] };
 
 export type ConsoleWatch =
   | { status: 'noSession' }
@@ -21,9 +24,8 @@ export type ConsoleEvent =
   | { type: 'sessionStarted'; requestId: number }
   // Compile clicked or the page reloaded.
   | { type: 'sessionGone' }
-  | { type: 'typed'; text: string }
-  // Backspace: drops the draft's last character, if any.
-  | { type: 'erased' }
+  // A key that edits the draft or moves its caret.
+  | LineEvent
   // Enter.
   | { type: 'submitted' }
   // Ctrl+D.
@@ -31,34 +33,28 @@ export type ConsoleEvent =
   // Ctrl+C.
   | { type: 'interrupted' }
   // The program came to its own end; another requestId is ignored.
-  | { type: 'finished'; requestId: number }
-  // Another file selected: the draft is cleared (B3).
-  | { type: 'fileOpened' };
+  | { type: 'finished'; requestId: number };
 
 export const NO_CONSOLE_SESSION: ConsoleWatch = { status: 'noSession' };
 
 type Session = Exclude<ConsoleWatch, { status: 'noSession' }>;
 
-const withDraft = (state: Session, draft: string): Session => (state.draft === draft ? state : { ...state, draft });
-
-/** Enter: the shown line is echoed unless blank, and in a running session the draft reaches the program unless the input ended. */
+/** Enter, wherever the caret is: the shown line is echoed, and in a running session the draft reaches the program unless the input ended. */
 function submitted(state: Session): Session {
-  if (state.status === 'closed') return { ...state, echoed: [...state.echoed, PROMPT + state.draft], draft: '' };
-  const echoed = state.draft === '' ? state.echoed : [...state.echoed, state.draft];
+  if (state.status === 'closed') return { ...state, echoed: [...state.echoed, PROMPT + state.draft], ...EMPTY_LINE };
   const input = state.input.eof ? state.input : { ...state.input, lines: [...state.input.lines, state.draft] };
-  if (echoed === state.echoed && input === state.input && state.draft === '') return state;
-  return { ...state, echoed, input, draft: '' };
+  return { ...state, echoed: [...state.echoed, state.draft], input, ...EMPTY_LINE };
 }
 
 /** The session ends: typing goes to the prompt from now on. */
 function closed(state: Session, how: 'finished' | 'stopped'): Session {
   if (state.status === 'closed') return state;
   const { requestId, input, echoed } = state;
-  return { status: 'closed', how, requestId, draft: '', input, echoed };
+  return { status: 'closed', how, requestId, ...EMPTY_LINE, input, echoed };
 }
 
 function fresh(requestId: number): ConsoleWatch {
-  return { status: 'open', requestId, draft: '', input: { lines: [], eof: false }, echoed: [] };
+  return { status: 'open', requestId, ...EMPTY_LINE, input: { lines: [], eof: false }, echoed: [] };
 }
 
 function inSession(state: Session, event: ConsoleEvent): ConsoleWatch {
@@ -68,9 +64,13 @@ function inSession(state: Session, event: ConsoleEvent): ConsoleWatch {
     case 'sessionGone':
       return NO_CONSOLE_SESSION;
     case 'typed':
-      return withDraft(state, state.draft + event.text);
     case 'erased':
-      return withDraft(state, state.draft.slice(0, -1));
+    case 'deleted':
+    case 'movedLeft':
+    case 'movedRight': {
+      const line = editLine(state, event);
+      return line === state ? state : { ...state, ...line };
+    }
     case 'submitted':
       return submitted(state);
     case 'inputEnded':
@@ -80,8 +80,6 @@ function inSession(state: Session, event: ConsoleEvent): ConsoleWatch {
       return closed(state, 'stopped');
     case 'finished':
       return event.requestId === state.requestId ? closed(state, 'finished') : state;
-    case 'fileOpened':
-      return withDraft(state, '');
     default:
       return event satisfies never;
   }
@@ -106,3 +104,7 @@ export function inputValueOf(state: ConsoleWatch): string {
       return state satisfies never;
   }
 }
+
+/** Where the caret is in all that the `<input>` holds; at its end without a session. */
+export const inputCaretOf = (state: ConsoleWatch): number =>
+  inputValueOf(state).length - (state.status === 'noSession' ? 0 : state.draft.length - state.caret);

@@ -166,7 +166,7 @@ const STEPS: [string, DrawnLists][] = [
   [
     'joining→straight morph, circular arrowBack, long label',
     {
-      nodes: [n('0x4', '3.14159265…', A), n('0x2', "'a'", B), n('0x3', '??', C)],
+      nodes: [n('0x4', '3.14159265358979', A), n('0x2', "'a'", B), n('0x3', '??', C)],
       arrows: [
         { from: '0x4', to: '0x2', curve: straightArrow(A, B) },
         { from: '0x2', to: '0x3', curve: straightArrow(B, C) },
@@ -196,22 +196,26 @@ afterEach(() => {
 });
 
 describe('GraphicalLists lifecycle and immediate behaviours', () => {
-  it('updates a changed node label immediately with listNodeFontSize before finish()', () => {
+  it('updates a changed node label immediately, rounded and sized to fit, before finish()', () => {
     const lists = newLists(MAIN);
     onStage(MAIN, () => {
       lists.show({ nodes: [{ key: '0x1', label: '5', ...A }], arrows: [], names: [] });
       lists.finish();
-      lists.show({ nodes: [{ key: '0x1', label: '3.14159265…', ...A }], arrows: [], names: [] });
+      lists.show({
+        nodes: [{ key: '0x1', label: '3.14159265358979', ...A }],
+        arrows: [],
+        names: [],
+      });
     });
 
     const text = [...canvasOf(MAIN).querySelectorAll('text')].find((t) => opacityOf(t) > 0);
     expect(
       {
         text: text?.textContent,
-        fontSize: String(text?.getAttribute('font-size')).replace(/px$/, ''),
+        fontSize: parseFloat(text?.getAttribute('font-size') ?? ''),
       },
-      'changed label from "5" to "3.14159265…" right after show() (before finish()): label and listNodeFontSize update immediately'
-    ).toEqual({ text: '3.14159265…', fontSize: listNodeFontSize('3.14159265…') });
+      'changed label from "5" to "3.14159265358979" right after show() (before finish()): it reads 3.141593 at once, in listNodeFontSize’s size for that'
+    ).toEqual({ text: '3.141593', fontSize: Number(listNodeFontSize('3.141593')) });
   });
 
   it('removes circle, label, arrow path, and <marker> from <defs> on finish() when nodes are freed', () => {

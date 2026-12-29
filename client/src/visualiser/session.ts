@@ -6,6 +6,7 @@ import {
   withCanvasTarget,
 } from '@/visualiser-src/common/canvasTarget';
 import { CanvasTheme, setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
+import { finishDrawing } from '@/visualiser-src/common/finishDrawing';
 import {
   applyInitialContent,
   initialSnapshot,
@@ -16,7 +17,7 @@ import {
   type RunStart,
   type VisualiserSnapshot,
 } from './sessionSnapshot';
-import { finishDrawing, positionOf, returnTo } from './runPosition';
+import { positionOf, returnTo } from './runPosition';
 import { FrameTicker } from './sessionTicker';
 
 export type { StepComparison, StepTrace } from '@/visualiser-src/common/AnimationProducer';

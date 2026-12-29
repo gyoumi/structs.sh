@@ -9,6 +9,7 @@ import {
 } from '@/visualiser-src/common/GenericGraphicalTreeNode';
 import { getPointerStartEndCoordinates } from '@/visualiser-src/common/helpers';
 import VisualiserController from '@/visualiser-src/controller/VisualiserController';
+import { writeNodeLabel } from '../Util/fitLabel';
 import type { DrawnTrees } from './drawTrees';
 import ForestAnimationProducer from './ForestAnimationProducer';
 import { type NameSpot, nameSpots } from './nameSpots';
@@ -45,10 +46,8 @@ const linksByNode = ({ nodes, edges }: DrawnTrees) => {
   return links;
 };
 
-const writeLabel = ({ textTarget, x, y }: TreeNodeDrawing, label: string) => {
-  textTarget.text(label).attr('font-size', treeNodeFontSize(label));
-  textTarget.cx(x).cy(y);
-};
+const writeLabel = ({ nodeTarget, textTarget, x, y }: TreeNodeDrawing, label: string) =>
+  writeNodeLabel({ circle: nodeTarget, text: textTarget, x, y }, label, treeNodeFontSize);
 
 const createName = (name: string): Text =>
   (SVG(getCanvasTarget().canvas) as Svg)
@@ -129,6 +128,7 @@ export class GraphicalForest {
       const node = this.nodes.get(key);
       if (node === undefined) {
         const drawing = Object.assign(GraphicalBSTNode.drawing(label), { x, y });
+        writeLabel(drawing, label);
         producer.createNode(drawing);
         this.nodes.set(key, { drawing, label, links: { left: null, right: null } });
         return;

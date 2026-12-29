@@ -1,30 +1,36 @@
 // viewWatch.ts: what the drawing's view should show (2c.5). The page starts
 // locked at 100%, centred on the drawing; unlocked, a wheel notch zooms by
 // x1.045 (held to 25..400) around the centre and a drag moves the view against
-// it by 175/scale units per px. `home` says where locking takes the view: the
-// drawing's centre, or somewhere off it after a pan (B43) until the next step.
-// The numbers are the ones measured on /debugger at 1280x800 (pane 489x350).
+// all of it, at the units per px of the pane it was made in. Locking always
+// centres on the drawing. The watch records a settled pan until the next step
+// for action coverage. The numbers are the ones measured at 1280x800 (pane 489x350).
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { deepFreeze, expectCall, expectProblem, expectSameFirst, load, show } from './configTestKit.mjs';
 
-const { NO_VIEW, MIN_SCALE, MAX_SCALE, viewTransition, centredBox, zoomedScale, viewDifference } = await load('./viewWatch.ts');
+const { NO_VIEW, MIN_SCALE, MAX_SCALE, viewTransition, centredBox, observeHome, zoomedScale, viewDifference } = await load('./viewWatch.ts');
 
 // Boxes, states, events ---------------------------------------------------------
 const box = (x, y, width, height) => ({ x, y, width, height });
 /** The view when the page loads, centred on the drawn nodes (333.3, 250). */
 const START = box(-166.7, -250, 1000, 1000);
-/** START after a drag of (60, 40) at 100%: moved by -1.75 units per px. */
-const DRAGGED = box(-271.7, -320, 1000, 1000);
 /** `shown` moved by (dx, dy) and grown by (dw, dh). */
 const moved = (shown, dx, dy, dw = 0, dh = 0) => box(shown.x + dx, shown.y + dy, shown.width + dw, shown.height + dh);
+/** A width x height box with the same centre as `shown`. */
+const around = (shown, width, height) => box(shown.x + (shown.width - width) / 2, shown.y + (shown.height - height) / 2, width, height);
+/** The measured pane: 1000 units fill its 350px height at 100%, so UNITS units per px. */
+const PANE = { width: 489, height: 350 };
+const UNITS = 1000 / 350;
+/** START after a drag of (60, 40) at 100% in PANE: moved by -UNITS per px. */
+const DRAGGED = moved(START, -60 * UNITS, -40 * UNITS);
 /** A box with whole numbers, for the 1.5 tolerance's edges. */
 const PLAIN = box(-500, -500, 1000, 1000);
 
 const ABSENT = { status: 'absent' };
-const locked = (home = 'drawing') => ({ status: 'locked', home });
-const unlocked = (shown = START, scale = 100, home = 'drawing') => ({ status: 'unlocked', home, box: shown, scale });
-const panning = (from = START, by = { x: 60, y: 40 }, scale = 100, home = 'shifted') => ({ status: 'panning', home, from, scale, by });
+const locked = () => ({ status: 'locked' });
+const UNLOCKING = { status: 'unlocking' };
+const unlocked = (shown = START, scale = 100, hasPanned = false) => ({ status: 'unlocked', box: shown, scale, panned: hasPanned });
+const panning = (from = START, by = { x: 60, y: 40 }, scale = 100, units = (UNITS * 100) / scale) => ({ status: 'panning', from, scale, by, units });
 
 const GONE = { type: 'gone' };
 const SEEN = { type: 'seen' };
@@ -32,20 +38,23 @@ const STEPPED = { type: 'stepped' };
 const LOCKED = { type: 'locked' };
 const unlockedAt = (shown = START) => ({ type: 'unlocked', box: shown });
 const zoomed = (notches) => ({ type: 'zoomed', notches });
-const panned = (x, y) => ({ type: 'panned', by: { x, y } });
+const paneResized = (width, height) => ({ type: 'resized', pane: { width, height } });
+const panned = (x, y, pane = PANE) => ({ type: 'panned', by: { x, y }, pane });
 const rested = (shown = DRAGGED) => ({ type: 'rested', box: shown });
 
-/** One state of each status, and both homes where there is one. */
+/** Every status, including an unlocked view before and after a pan. */
 const STATES = {
   absent: ABSENT,
-  lockedDrawing: locked(),
-  lockedShifted: locked('shifted'),
-  unlockedDrawing: unlocked(),
-  unlockedShifted: unlocked(DRAGGED, 125, 'shifted'),
-  panningShifted: panning(),
-  panningDrawing: panning(START, { x: 60, y: 40 }, 100, 'drawing'),
+  locked: locked(),
+  unlocking: UNLOCKING,
+  unlocked: unlocked(),
+  afterPan: unlocked(DRAGGED, 125, true),
+  panning: panning(),
 };
-const EVENTS = { GONE, SEEN, STEPPED, unlocked: unlockedAt(PLAIN), LOCKED, zoomedIn: zoomed(5), panned: panned(60, 40), rested: rested() };
+const EVENTS = {
+  GONE, SEEN, STEPPED, unlockInMotion: unlockedAt(null), unlocked: unlockedAt(PLAIN), LOCKED, zoomedIn: zoomed(5),
+  panned: panned(60, 40), rested: rested(), resized: paneResized(799, 600),
+};
 
 // Assertions --------------------------------------------------------------------
 const next = (state, event, expected, why) => expectCall('viewTransition', viewTransition, [state, event], expected, why);
@@ -90,19 +99,22 @@ describe('the constants', () => {
 });
 
 describe('viewTransition: every event in every status', () => {
+  const large = box(-465.7, -350, 1598, 1200);
   // For each status the expected result of each event; `undefined` means the same object.
-  const shiftedStep = (state) => ({ ...state, home: 'drawing' });
   const TABLE = {
     absent: { SEEN: locked() },
-    lockedDrawing: { GONE: ABSENT, unlocked: unlocked(PLAIN) },
-    lockedShifted: { GONE: ABSENT, STEPPED: locked(), unlocked: unlocked(PLAIN, 100, 'shifted') },
-    unlockedDrawing: { GONE: ABSENT, LOCKED: locked(), zoomedIn: unlocked(resized(START, 100, stepwise(100, 5)), stepwise(100, 5)), panned: panning() },
-    unlockedShifted: {
-      GONE: ABSENT, STEPPED: shiftedStep(STATES.unlockedShifted), LOCKED: locked('shifted'),
-      zoomedIn: unlocked(resized(DRAGGED, 125, stepwise(125, 5)), stepwise(125, 5), 'shifted'), panned: panning(DRAGGED, { x: 60, y: 40 }, 125),
+    locked: { GONE: ABSENT, unlockInMotion: UNLOCKING, unlocked: unlocked(PLAIN) },
+    unlocking: { GONE: ABSENT, LOCKED: locked(), unlocked: unlocked(PLAIN) },
+    unlocked: {
+      GONE: ABSENT, LOCKED: locked(), zoomedIn: unlocked(resized(START, 100, stepwise(100, 5)), stepwise(100, 5)),
+      panned: panning(), resized: unlocked(large),
     },
-    panningShifted: { GONE: ABSENT, STEPPED: shiftedStep(STATES.panningShifted), LOCKED: locked('shifted'), rested: unlocked(DRAGGED, 100, 'shifted') },
-    panningDrawing: { GONE: ABSENT, LOCKED: locked(), rested: unlocked(DRAGGED, 100, 'drawing') },
+    afterPan: {
+      GONE: ABSENT, STEPPED: unlocked(DRAGGED, 125), LOCKED: locked(),
+      zoomedIn: unlocked(resized(DRAGGED, 125, stepwise(125, 5)), stepwise(125, 5), true), panned: panning(DRAGGED, { x: 60, y: 40 }, 125),
+      resized: unlocked(around(DRAGGED, 1278.4, 960), 125, true),
+    },
+    panning: { GONE: ABSENT, LOCKED: locked(), rested: unlocked(DRAGGED, 100, true), resized: panning(large) },
   };
   for (const [status, state] of Object.entries(STATES)) {
     it(`in ${status}`, () => {
@@ -123,36 +135,56 @@ describe('viewTransition: one event at a time', () => {
   });
   it('seen starts locked at the drawing, once', () => {
     next(NO_VIEW, SEEN, locked(), 'the page starts locked, centred on the drawing');
-    for (const state of [locked('shifted'), unlocked(), panning()]) same(state, SEEN, 'the view was seen already');
+    for (const state of [locked(), unlocked(), panning()]) same(state, SEEN, 'the view was seen already');
   });
-  it('stepped brings home back to the drawing and keeps the rest', () => {
-    next(locked('shifted'), STEPPED, locked(), 'a new step glides a locked view back to the drawing\'s centre (B43 ends)');
-    next(unlocked(DRAGGED, 150, 'shifted'), STEPPED, unlocked(DRAGGED, 150), 'steps leave an unlocked view alone, but the next lock goes to the drawing again');
-    next(panning(START, { x: -7, y: 3 }, 80), STEPPED, panning(START, { x: -7, y: 3 }, 80, 'drawing'), 'the drag still moves the view; only home changes');
-    for (const state of [locked(), unlocked(), panning(START, { x: 60, y: 40 }, 100, 'drawing'), NO_VIEW]) same(state, STEPPED, 'home is already the drawing, or nothing is shown');
+  it('stepped clears only the settled pan marker', () => {
+    next(unlocked(DRAGGED, 150, true), STEPPED, unlocked(DRAGGED, 150), 'a step leaves the unlocked box and scale alone');
+    for (const state of [locked(), unlocked(), panning(), NO_VIEW]) same(state, STEPPED, 'there is no settled pan to clear');
   });
-  it('unlocked keeps the view where it is, at 100%, and keeps home (B43)', () => {
+  it('unlocked starts at the current box at 100% with no pan recorded', () => {
     next(locked(), unlockedAt(START), unlocked(START), 'the view stays where it is at 100%');
-    next(locked('shifted'), unlockedAt(DRAGGED), unlocked(DRAGGED, 100, 'shifted'), 'an unlock does not move the page\'s centre back');
-    for (const state of [NO_VIEW, unlocked(), panning()]) same(state, unlockedAt(PLAIN), 'only a locked view can be unlocked');
+    next(locked(), unlockedAt(DRAGGED), unlocked(DRAGGED), 'the watch records the box supplied by the unlock event');
+    for (const state of [NO_VIEW, unlocked(), panning()]) same(state, unlockedAt(PLAIN), 'there is no unlock to start or complete');
   });
-  it('locked keeps home, from unlocked and from panning', () => {
-    next(unlocked(), LOCKED, locked(), 'nothing was panned, so it glides back to the drawing');
-    next(unlocked(DRAGGED, 200, 'shifted'), LOCKED, locked('shifted'), 'after a pan the lock goes off the drawing\'s centre (B43)');
-    next(panning(), LOCKED, locked('shifted'), 'locking during a drag\'s settling still lands off the centre');
-    next(panning(START, { x: 60, y: 40 }, 100, 'drawing'), LOCKED, locked(), 'a step during the drag made home the drawing again');
-    for (const state of [NO_VIEW, locked(), locked('shifted')]) same(state, LOCKED, 'only an unlocked view can be locked');
+  it('locked discards the unlocked box, scale and pan history', () => {
+    next(unlocked(), LOCKED, locked(), 'locking returns to the drawing');
+    next(unlocked(DRAGGED, 200, true), LOCKED, locked(), 'locking after a pan and zoom returns to the drawing');
+    next(panning(), LOCKED, locked(), 'locking while a drag settles returns to the drawing');
+    for (const state of [NO_VIEW, locked()]) same(state, LOCKED, 'only an unlocked view can be locked');
   });
   it('zoomed changes only an unlocked view', () => {
-    for (const state of [NO_VIEW, locked(), locked('shifted'), panning()]) {
+    for (const state of [NO_VIEW, locked(), panning()]) {
       for (const notches of [1, -1, 12, -40]) same(state, zoomed(notches), 'a locked view ignores the wheel, and the generator never zooms while panning');
     }
     same(unlocked(), zoomed(0), 'no notch, no change');
   });
-  it('panned starts panning from the shown box and scale, and makes home shifted', () => {
-    next(unlocked(), panned(60, 40), panning(START, { x: 60, y: 40 }, 100, 'shifted'), 'the measured drag; locking now misses the centre (B43)');
-    next(unlocked(DRAGGED, 125, 'shifted'), panned(-30, 0), panning(DRAGGED, { x: -30, y: 0 }, 125), 'a second pan, leftwards, at 125%');
-    for (const state of [NO_VIEW, locked(), locked('shifted'), panning()]) same(state, panned(60, 40), 'a locked view ignores drags, and one drag is watched at a time');
+  it('resized keeps the settled pan and exact wheel scale on a narrow phone', () => {
+    const scale = 100 * 1.045;
+    const before = unlocked(resized(DRAGGED, 100, scale), scale, true);
+    const phone = around(DRAGGED, 1000, 1236);
+    closeCall('viewTransition', viewTransition, [before, paneResized(390, 618)], unlocked(resized(phone, 100, scale), scale, true),
+      'a 390x618 pane uses the 500px minimum only for width and keeps the dragged centre at 104.5%');
+  });
+  it('resized keeps the pending drag relative to the new pane at the same scale', () => {
+    const by = { x: -30, y: 45 };
+    const before = panning(box(0, -100, 500, 500), by, 200);
+    next(before, paneResized(700, 350), panning(box(-100, -100, 700, 500), by, 200),
+      'at 200% the drag starts from a 700x500 box centred at (250, 150), with the same pixel offset');
+    next(panning(), paneResized(799, 600), panning(around(START, 1598, 1200)), 'the drag moved by 1000/350 units per px in the 489x350 pane, though the 799x600 pane has 2');
+  });
+  it('panned starts panning from the shown box and scale, at the units per px of the pane the drag was made in', () => {
+    next(unlocked(), panned(60, 40), panning(), 'the measured drag at 100%');
+    next(unlocked(DRAGGED, 125, true), panned(-30, 0), panning(DRAGGED, { x: -30, y: 0 }, 125), 'a second pan, leftwards, at 125%');
+    for (const state of [NO_VIEW, locked(), panning()]) same(state, panned(60, 40), 'a locked view ignores drags, and one drag is watched at a time');
+    const units = (pane, scale, expected, why) => closeCall('viewTransition', viewTransition, [unlocked(START, scale), panned(60, 40, pane)], panning(START, undefined, scale, expected), why);
+    units(PANE, 100, 1000 / 350, 'the 1000-unit view fills the 350px height of the 1280x800 pane');
+    units({ width: 364, height: 638 }, 100, 1000 / 364, 'the 1000x1276 view fills the 364px width of the phone pane');
+    units({ width: 799, height: 600 }, 100, 2, 'the 1598x1200 view fills both sides of the 1900x1300 pane');
+    units({ width: 799, height: 600 }, 200, 1, 'at 200% the 1900x1300 pane shows a unit per px');
+    units(PANE, 100 * 1.045 ** 5, 1000 / 350 / 1.045 ** 5, 'five notches in divide the units by 1.045^5');
+    units(PANE, 25, 4000 / 350, 'at 25% the view is four times as large');
+    units({ width: 1000, height: 400 }, 100, 2.5, 'wider than 500, but the 2000x1000 view fills the 400px height');
+    for (const pane of [{ width: 0, height: 350 }, { width: 489, height: 0 }, { width: 0, height: 0 }]) same(unlocked(), panned(60, 40, pane), `the client does not pan in a ${pane.width}x${pane.height} svg`);
   });
   it('panned needs at least 3px, as framer-motion does', () => {
     const started = (x, y) => next(unlocked(), panned(x, y), panning(START, { x, y }), `a drag of ${Math.hypot(x, y)}px is at least 3px long`);
@@ -164,9 +196,9 @@ describe('viewTransition: one event at a time', () => {
       same(unlocked(), panned(x, y), `a drag of ${Math.hypot(x, y).toFixed(3)}px is shorter than 3px, so the view did not move`);
     }
   });
-  it('rested ends panning where the view came to rest, keeping scale and home', () => {
-    next(panning(), rested(DRAGGED), unlocked(DRAGGED, 100, 'shifted'), 'the view is where the drag left it');
-    next(panning(START, { x: 5, y: 5 }, 300, 'drawing'), rested(PLAIN), unlocked(PLAIN, 300, 'drawing'), 'the scale is kept; a step made home the drawing');
+  it('rested records a pan at the final box and keeps the scale', () => {
+    next(panning(), rested(DRAGGED), unlocked(DRAGGED, 100, true), 'the view is where the drag left it');
+    next(panning(START, { x: 5, y: 5 }, 300), rested(PLAIN), unlocked(PLAIN, 300, true), 'the scale is kept after the drag');
     for (const state of [NO_VIEW, locked(), unlocked()]) same(state, rested(PLAIN), 'only a panning view comes to rest');
   });
 });
@@ -216,7 +248,7 @@ describe('viewTransition: zooming the box', () => {
   });
   it('a box of another shape keeps its shape', () => {
     zoomedTo(unlocked(box(0, 0, 300, 200), 390), 3, unlocked(box(3.75, 2.5, 292.5, 195), 400), 'held at 400: both sides times 390/400 around (150, 100)');
-    zoomedTo(unlocked(box(10, 20, 1400, 1000), 100, 'shifted'), -1, unlocked(resized(box(10, 20, 1400, 1000), 100, 100 / 1.045), 100 / 1.045, 'shifted'), 'zooming keeps home');
+    zoomedTo(unlocked(box(10, 20, 1400, 1000), 100, true), -1, unlocked(resized(box(10, 20, 1400, 1000), 100, 100 / 1.045), 100 / 1.045, true), 'zooming keeps the pan marker');
   });
   it('40 notches in reach 400, then stop, then zoom out from there', () => {
     const top = zoomedTo(unlocked(), 40, unlocked(box(208.3, 125, 250, 250), 400), 'held at 400: 1000 * 100/400 = 250 around (333.3, 250)');
@@ -239,7 +271,6 @@ describe('viewTransition: zooming the box', () => {
 
 describe('centredBox', () => {
   const centred = (nodes, pane, expected, why) => closeCall('centredBox', centredBox, [nodes, pane], expected, why);
-  const PANE = { width: 489, height: 350 };
   it('centres on the mean of the nodes, (0, 0) with none', () => {
     centred([], PANE, box(-500, -500, 1000, 1000), 'nothing is drawn, so the centre is (0, 0)');
     centred([{ x: 200, y: 100 }], PANE, box(-300, -400, 1000, 1000), 'one node is its own mean');
@@ -253,6 +284,29 @@ describe('centredBox', () => {
     at(499, 501, [1000, 1002], 'width below 500 uses 500; height above uses itself');
     at(700, 350, [1400, 1000], 'a wide pane');
     at(799, 600, [1598, 1200], 'the pane at 1900x1300, measured after a reload (B49)');
+  });
+});
+
+describe('observeHome', () => {
+  const moving = { status: 'moving' };
+  const measuring = (box, since) => ({ status: 'measuring', box, since });
+  const stable = (box, since) => ({ status: 'stable', box, since });
+  const sample = (state, home, now, expected, why) => expectCall('observeHome', observeHome, [state, home, now], expected, why);
+
+  it('requires 300ms at the same box even when an intermediate drawing has valid nodes', () => {
+    const middle = moved(START, 30, 0);
+    const first = sample(moving, middle, 100, measuring(middle, 100), 'a valid drawing can still be in motion');
+    const changed = sample(first, START, 399, measuring(START, 399), 'a new centre restarts the interval at 299ms');
+    const early = sample(changed, { ...START }, 400, measuring(START, 399), 'only the old centre has had 300ms');
+    const waiting = sample(early, { ...START }, 698, measuring(START, 399), 'the current centre has held for 299ms');
+    const settled = sample(waiting, { ...START }, 699, stable(START, 399), '300ms at the same centre preserves the start time');
+    sample(settled, { ...START }, 800, stable(START, 399), 'an unchanged drawing remains stable');
+    sample(settled, middle, 900, measuring(middle, 900), 'a settled drawing can move again');
+  });
+  it('a missing drawing clears the box and its start time at any stage', () => {
+    for (const state of [moving, measuring(START, 100), stable(START, 100)]) {
+      sample(state, null, 500, moving, 'a missing drawing breaks the interval');
+    }
   });
 });
 
@@ -279,16 +333,30 @@ describe('viewDifference', () => {
     differs(locked(), seenAs(PLAIN, 125), PLAIN, 'a locked view is at 100%', ['125', '100']);
     differs(locked(), seenAs(PLAIN, null), PLAIN, 'the percent label is missing');
   });
-  it('locked off the drawing (B43): only the size is asked, if known', () => {
-    for (const shown of [PLAIN, DRAGGED, box(-376.7, 9000, 1000, 1000)]) matches(locked('shifted'), seenAs(shown), START, 'anywhere is fine after a pan, but at the size of 100%');
-    matches(locked('shifted'), seenAs(box(1, 2, 3, 4)), null, 'the drawing is not at rest, so nothing is asked of the box');
-    matches(locked('shifted'), seenAs(moved(PLAIN, 0, 0, 1.5, -1.5)), PLAIN, 'the size within 1.5');
-    for (const shown of [moved(PLAIN, 0, 0, 1.6), moved(PLAIN, 0, 0, 0, -1.6), box(0, 0, 802.5, 802.5)]) {
-      differs(locked('shifted'), seenAs(shown), PLAIN, 'the size is not that of 100%');
+  it('locking after a pan checks the full home box immediately, even without a step (B43)', () => {
+    const drag = [SEEN, unlockedAt(), panned(60, 40)];
+    for (const events of [[...drag, rested(), LOCKED], [...drag, LOCKED]]) {
+      const watch = events.reduce((state, event) => viewTransition(deepFreeze(state), deepFreeze(event)), NO_VIEW);
+      matches(watch, seenAs(START), START, 'locking returns to the drawing at 100%');
+      differs(watch, seenAs(box(-236.7, -285, 1000, 1000)), START, 'B43 left the view offset by the first drag move');
+      for (const shown of eachSide(START, 1.6)) differs(watch, seenAs(shown), START, 'each side must be within 1.5 after a pan');
+      differs(watch, seenAs(START), null, 'the drawing is still moving');
+      differs(watch, seenAs(START, 100, false), START, 'the button says unlocked after the pan');
+      differs(watch, seenAs(START, 101), START, 'a locked view returns to 100% after the pan', ['101', '100']);
     }
-    differs(locked('shifted'), seenAs(PLAIN, 100, false), PLAIN, 'the button says unlocked');
-    differs(locked('shifted'), seenAs(PLAIN, 101), null, 'a locked view is at 100%', ['101', '100']);
-    differs(locked('shifted'), seenAs(PLAIN, null), null, 'the percent label is missing');
+  });
+  it('unlocking cannot match the visible box while the nodes are moving', () => {
+    differs(UNLOCKING, seenAs(START, 100, false), null, 'the button has changed but the drawing has no settled centre yet');
+  });
+  it('an unlock during motion uses the settled drawing after a resize and step', () => {
+    const pending = next(locked(), unlockedAt(null), UNLOCKING, 'moving nodes have no reliable centre');
+    same(pending, paneResized(700, 350), 'resizing gives the pane size but no settled centre');
+    same(pending, STEPPED, 'stepping can move the nodes again');
+    const home = centredBox(deepFreeze([{ x: 200, y: 100 }]), deepFreeze({ width: 700, height: 350 }));
+    const watch = next(pending, unlockedAt(home), unlocked(box(-500, -400, 1400, 1000)),
+      'at 100% the resized pane is centred on the settled node at (200, 100)');
+    matches(watch, seenAs(home, 100, false), null, 'the unlocked view keeps its centre when the nodes move again');
+    differs(watch, seenAs(moved(home, 100, 0), 100, false), null, 'a transient centre 100 units away must fail the check');
   });
   it('unlocked: unlocked, the rounded scale, and the watched box within 1.5', () => {
     for (const home of [null, PLAIN, DRAGGED]) matches(unlocked(START), seenAs(START, 100, false), home, 'the home box is not used once unlocked');
@@ -311,64 +379,63 @@ describe('viewDifference', () => {
     wrong(25, 26);
   });
 
-  describe('panning: moved against the drag by t * 175/scale per px, t from 0.6 to 1', () => {
+  describe('panning: moved against the whole drag by its units per px, within 2px of pointer rounding', () => {
     const DRAG = panning();
     const seen = (shown, percent = 100) => seenAs(shown, percent, false);
-    /** START moved by t times the drag of (60, 40) at 100%: (-105, -70). */
-    const atT = (t) => moved(START, -105 * t, -70 * t);
-    it('the measured drag, at both ends of t and between', () => {
-      matches(DRAG, seen(DRAGGED), null, '(60, 40) at 100% from -166.7 -250 gives -271.7 -320 (t = 1)');
-      for (const t of [0.6, 0.75, 0.9, 1]) matches(DRAG, seen(atT(t)), null, `t = ${t} is within 0.6 to 1 (fast drags lose their last moves)`);
-      matches(DRAG, seen(atT(1.01)), null, 'a little past t = 1, but within 1.5 of it on each axis');
-      matches(DRAG, seen(moved(atT(0.6), 1.4, 0)), null, 'within 1.5 of the t = 0.6 point');
-      differs(DRAG, seen(atT(0.58)), null, 'too little movement: 2.1 short of t = 0.6 on x');
-      differs(DRAG, seen(atT(1.02)), null, 'too much movement: 2.1 past t = 1 on x');
-      differs(DRAG, seen(atT(0.3)), null, 'half the least movement');
-      differs(DRAG, seen(atT(1.5)), null, 'half as much again as the drag');
+    const part = (t) => moved(START, -60 * UNITS * t, -40 * UNITS * t);
+    it('the whole drag, give or take 2px a side', () => {
+      matches(DRAG, seen(DRAGGED), null, '(60, 40) in the 489x350 pane at 100% moves the view by (-171.4, -114.3)');
+      for (const [x, y] of [[1.9, 0], [0, -1.9], [-1.9, 1.9], [1.9, 1.9]]) matches(DRAG, seen(moved(DRAGGED, x * UNITS, y * UNITS)), null, `${x},${y}px off is pointer rounding`);
+      for (const [x, y] of [[2.1, 0], [0, -2.1], [-2.1, 2.1]]) differs(DRAG, seen(moved(DRAGGED, x * UNITS, y * UNITS)), null, `${x},${y}px off is more than pointer rounding`);
+      // (2, -3) / 3.6 is at right angles to the move (-3, -2).
+      const side = (by) => moved(DRAGGED, (2 * by) / Math.hypot(2, 3), (-3 * by) / Math.hypot(2, 3));
+      for (const by of [5, -5]) matches(DRAG, seen(side(by)), null, `${by} units sideways is 4.2 on y, within 2px of 2.86 units`);
+      for (const by of [8, -8]) differs(DRAG, seen(side(by)), null, `${by} units sideways is 6.7 on y, more than 2px`);
     });
-    it('no movement, or movement with the drag, is a difference', () => {
+    it('a pan that loses part of the drag, or none or the wrong way, is a difference', () => {
+      differs(DRAG, seen(moved(START, -60 * 1.75, -40 * 1.75)), null, 'B48: 175/scale units per px moved the drawing 61% as far as the pointer at 1280x800');
+      differs(panning(START, undefined, 104.5), seen(moved(START, (-60 * 175) / 104.5, (-40 * 175) / 104.5), 105), null, 'B48 at 104.5%: 61% of the drag too');
+      differs(panning(START, { x: 60, y: 30 }), seen(moved(START, 0, 8.7 * UNITS)), null, 'B48: out of the pane and back moved the drawing (0, -8.7)px for (60, 30)px');
+      for (const t of [0.6, 0.9, 0.95]) differs(DRAG, seen(part(t)), null, `only ${t} of the drag: the last moves were lost`);
+      differs(DRAG, seen(part(1.05)), null, '5% past the drag');
+      differs(DRAG, seen(box(part(1).x, part(0.9).y, 1000, 1000)), null, 'x has the whole drag, y only 90%');
       differs(DRAG, seen(START), null, 'the view did not move at all');
-      differs(DRAG, seen(moved(START, 105, 70)), null, 'the view moved with the drag, not against it');
-      differs(DRAG, seen(moved(START, -105, 70)), null, 'x moved right, y the wrong way');
+      differs(DRAG, seen(moved(START, 60 * UNITS, 40 * UNITS)), null, 'the view moved with the drag, not against it');
+      differs(DRAG, seen(moved(START, -60 * UNITS, 40 * UNITS)), null, 'x moved right, y the wrong way');
     });
-    it('one t for both axes', () => {
-      differs(DRAG, seen(box(atT(0.6).x, atT(1).y, 1000, 1000)), null, 'x is at t = 0.6 and y at t = 1: no single t fits both');
-      differs(DRAG, seen(box(atT(1).x, atT(0.6).y, 1000, 1000)), null, 'x is at t = 1 and y at t = 0.6');
-    });
-    it('sideways to the drag', () => {
-      // (70, -105) / 126.2 is at right angles to the move (-105, -70).
-      const side = (by) => moved(atT(0.8), (70 * by) / Math.hypot(70, 105), (-105 * by) / Math.hypot(70, 105));
-      matches(DRAG, seen(side(1)), null, '1 unit sideways is within 1.5 on each axis');
-      matches(DRAG, seen(side(-1)), null, '1 unit to the other side');
-      differs(DRAG, seen(side(3)), null, '3 units sideways: 2.5 off on y whatever t');
-      differs(DRAG, seen(side(-3)), null, '3 units to the other side');
-    });
-    it('along a diagonal, straight down, and at other scales', () => {
-      // (-48, 48) at 200%: 0.875 units per px, so the move is (42, -42).
+    it('along a diagonal, straight down, and at other scales and panes', () => {
+      // (-48, 48) at 200%: 1000/700 units per px, so the move is (68.6, -68.6) and 2px is 2.9 units.
       const diagonal = panning(PLAIN, { x: -48, y: 48 }, 200);
-      for (const t of [0.6, 0.75, 1]) matches(diagonal, seen(moved(PLAIN, 42 * t, -42 * t), 200), null, `t = ${t} along the diagonal`);
-      differs(diagonal, seen(moved(PLAIN, 42 * 0.75, 42 * 0.75), 200), null, 'right on x but the wrong way on y');
-      differs(diagonal, seen(moved(PLAIN, 42 * 0.75, -42 * 0.75 + 4), 200), null, 'right on x, 4 short on y');
-      const down = panning(START, { x: 0, y: 80 }, 100 * 1.045 ** 5);
-      const dy = (-80 * 175) / (100 * 1.045 ** 5);
-      matches(down, seen(moved(START, 0, dy), 125), null, 'a straight drag down moves the view up by 80 * 175 / 124.6');
-      matches(down, seen(moved(START, 1.4, dy * 0.6), 125), null, 'x may wander by up to 1.5');
-      differs(down, seen(moved(START, 1.6, dy), 125), null, 'x must stay within 1.5 when the drag has no x');
+      matches(diagonal, seen(moved(PLAIN, 24 * UNITS, -24 * UNITS), 200), null, 'the whole diagonal');
+      differs(diagonal, seen(moved(PLAIN, 24 * UNITS, 24 * UNITS), 200), null, 'right on x but the wrong way on y');
+      differs(diagonal, seen(moved(PLAIN, 24 * UNITS, -24 * UNITS + 3), 200), null, 'right on x, 3 units (2.1px) short on y');
+      const scale = 100 * 1.045 ** 5;
+      const units = (UNITS * 100) / scale;
+      const down = panning(START, { x: 0, y: 80 }, scale);
+      matches(down, seen(moved(START, 0, -80 * units), 125), null, `a straight drag down moves the view up by 80 * ${units}`);
+      matches(down, seen(moved(START, 1.9 * units, -80 * units), 125), null, 'x may wander by 1.9px');
+      differs(down, seen(moved(START, 2.1 * units, -80 * units), 125), null, 'x must stay within 2px when the drag has no x');
       const top = panning(PLAIN, { x: 80, y: 0 }, 400);
-      matches(top, seen(moved(PLAIN, -35, 0), 400), null, 'at 400% a px is 0.4375 units: 80px is 35');
-      differs(top, seen(moved(PLAIN, -140, 0), 400), null, 'moved as if at 100%');
+      matches(top, seen(moved(PLAIN, -20 * UNITS + 1.45, 0), 400), null, 'at 400% 80px is 57.1 units; 2px is 1.43 units, so the 1.5 floor applies');
+      differs(top, seen(moved(PLAIN, -20 * UNITS + 1.6, 0), 400), null, 'past the 1.5 floor');
       const bottom = panning(box(-1666.7, -1750, 4000, 4000), { x: -20, y: 10 }, 25);
-      matches(bottom, seen(box(-1666.7 + 140, -1750 - 70, 4000, 4000), 25), null, 'at 25% a px is 7 units');
+      matches(bottom, seen(box(-1666.7 + 80 * UNITS, -1750 - 40 * UNITS, 4000, 4000), 25), null, 'at 25% a px is 11.4 units');
+      const phone = panning(START, undefined, 100, 1000 / 364);
+      matches(phone, seen(moved(START, -60000 / 364, -40000 / 364)), null, 'the phone pane is width-limited: 1000/364 units per px');
+      differs(phone, seen(DRAGGED), null, 'the phone moved at the 1280x800 rate');
+      const resizedDrag = viewTransition(deepFreeze(DRAG), deepFreeze(paneResized(799, 600)));
+      matches(resizedDrag, seen(moved(around(START, 1598, 1200), -60 * UNITS, -40 * UNITS)), null, 'a resize mid-drag keeps the 489x350 pane\'s units per px');
+      differs(resizedDrag, seen(moved(around(START, 1598, 1200), -120, -80)), null, 'the new pane\'s 2 units per px is not how far the drag went');
     });
     it('the lock, the percent and the size must still agree', () => {
       differs(DRAG, seenAs(DRAGGED, 100, true), null, 'the button says locked while panning');
       differs(DRAG, seen(DRAGGED, 105), null, 'a drag does not zoom', ['105', '100']);
       differs(DRAG, seen(DRAGGED, null), null, 'the percent label is missing');
-      matches(panning(START, { x: 60, y: 40 }, 104.5), seen(moved(START, -100.48, -66.99), 105), null, 'Math.round(104.5) is 105; 60 * 175 / 104.5 is 100.48');
+      matches(panning(START, undefined, 104.5), seen(moved(START, (-6000 * UNITS) / 104.5, (-4000 * UNITS) / 104.5), 105), null, 'Math.round(104.5) is 105');
       matches(DRAG, seen(moved(DRAGGED, 0, 0, 1.5, -1.5)), null, 'the size within 1.5 of the start');
       differs(DRAG, seen(moved(DRAGGED, 0, 0, 1.6)), null, 'the width changed during a drag');
       differs(DRAG, seen(moved(DRAGGED, 0, 0, 0, -2)), null, 'the height changed during a drag');
-      differs(DRAG, seen(box(-271.7, -320, 802.5, 802.5)), null, 'zoomed while dragging');
+      differs(DRAG, seen(box(DRAGGED.x, DRAGGED.y, 802.5, 802.5)), null, 'zoomed while dragging');
     });
   });
 });
@@ -394,15 +461,15 @@ describe('a longer story: load, unlock, zoom, pan, step, lock', () => {
     const zoomedBox = resized(START, 100, scale);
     go(zoomed(5), unlocked(zoomedBox, scale), 'zoomBy(5)');
     ok({ box: zoomedBox, percent: 125, locked: false }, home, '802.5 wide at 125%');
-    bad({ box: START, percent: 105, locked: false }, home, 'the glide won after unlocking (B46)');
+    bad({ box: START, percent: 125, locked: false }, home, 'the glide won after unlocking (B46)');
 
     go(panned(60, 40), panning(zoomedBox, { x: 60, y: 40 }, scale), 'a drag of (60, 40)');
-    const end = moved(zoomedBox, (-60 * 175) / scale, (-40 * 175) / scale);
-    ok({ box: end, percent: 125, locked: false }, home, 'moved against the drag by 175/124.6 per px');
+    const end = moved(zoomedBox, (-60 * UNITS * 100) / scale, (-40 * UNITS * 100) / scale);
+    ok({ box: end, percent: 125, locked: false }, home, 'moved against the drag by 1000/350/1.246 units per px');
     bad({ box: zoomedBox, percent: 125, locked: false }, home, 'not moved yet');
-    go(rested(end), unlocked(end, scale, 'shifted'), 'the view came to rest');
+    go(rested(end), unlocked(end, scale, true), 'the view came to rest');
 
-    go(STEPPED, unlocked(end, scale), 'a step: the unlocked view stays, but the lock will go to the drawing again');
+    go(STEPPED, unlocked(end, scale), 'a step clears only the pan marker');
     ok({ box: end, percent: 125, locked: false }, home, 'steps leave an unlocked view alone');
     go(LOCKED, locked(), 'clicked the lock button');
     ok({ box: START, percent: 100, locked: true }, home, 'glided back to the drawing at 100%');
@@ -410,13 +477,13 @@ describe('a longer story: load, unlock, zoom, pan, step, lock', () => {
 
     go(unlockedAt(START), unlocked(START), 'unlocked again');
     go(panned(60, 40), panning(), 'the measured drag at 100%');
-    ok({ box: DRAGGED, percent: 100, locked: false }, home, '-271.7 -320');
-    go(rested(DRAGGED), unlocked(DRAGGED, 100, 'shifted'), 'at rest');
-    go(LOCKED, locked('shifted'), 'locked after a pan (B43)');
-    ok({ box: box(-236.7, -285, 1000, 1000), percent: 100, locked: true }, home, 'off the centre by the first move, which B43 allows');
+    ok({ box: DRAGGED, percent: 100, locked: false }, home, 'moved by the whole drag');
+    go(rested(DRAGGED), unlocked(DRAGGED, 100, true), 'at rest');
+    go(LOCKED, locked(), 'locked after a pan (B43)');
+    ok({ box: START, percent: 100, locked: true }, home, 'centred again without stepping');
+    bad({ box: box(-236.7, -285, 1000, 1000), percent: 100, locked: true }, home, 'off the centre by the first move');
     bad({ box: zoomedBox, percent: 100, locked: true }, home, 'a locked view is 1000 wide');
-    go(STEPPED, locked(), 'the next step glides it back to the drawing');
-    bad({ box: box(-236.7, -285, 1000, 1000), percent: 100, locked: true }, home, 'after a step it must be at the centre again');
+    same(watch, STEPPED, 'the lock keeps no pan history');
     go(GONE, ABSENT, 'the page reloaded');
   });
 });

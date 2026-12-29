@@ -939,8 +939,10 @@ the list's graph.
 - **Labels:** `??` for a value of 0 or none, as lists do (only for one that isn't set, since
   [step 4d](#12-a-real-0-in-the-debugger-step-4d)). `'a'` for a `char` from 32 to 126,
   with `'\''` and `'\\'` escaped. `'\n'`, `'\t'` and the other escapes C has a letter for. Any
-  other `char` is its number. Everything else is its value as recorded. A label over 11
-  characters, the length of the smallest `int`, is cut to 10 and `…`.
+  other `char` is its number. Everything else is its value as recorded. An `int` or an address
+  is written in full. A longer decimal is rounded to about 8 characters, and any other longer
+  text is cut there with `…`. Hovering a node whose label is shortened, or as small as four
+  digits, shows the whole value (`Util/fitLabel.ts`, for trees and lists).
 - **Names:** every labelled pointer variable of the current function that points at a drawn
   node. A pointer to anything else has no name.
 - **Places,** in the tree parts' own units: 64 across for a column, 75 down for a depth, as on

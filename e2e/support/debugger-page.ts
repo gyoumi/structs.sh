@@ -1,14 +1,12 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { waitForCompilerDownload, watchCompilerDownload } from './compiler-download';
 import { ConfigurePanel } from './configure-panel';
 import { DebuggerView } from './debugger-view';
 import { Drawing, nodeValues, type DrawnCircles, type DrawnPicture, type DrawnStep, type DrawnTree, type PointerLabel, type TreeColours } from './drawing';
 
 export type { Role } from './configure-panel';
 export type { DrawnPicture, DrawnStep, DrawnTree, PointerLabel, TreeColours } from './drawing';
-
-/** What the page has shown of the compiler's download so far. */
-type CompilerDownload = { stage: 'unseen' | 'downloading' | 'finished'; lastStatus: string };
 
 /**
  * Console errors that are not the app's fault and are ignored by
@@ -71,6 +69,10 @@ export class DebuggerPage {
 
   get stepBackButton(): Locator {
     return this.page.getByRole('button').filter({ has: this.page.getByTestId('UndoIcon') });
+  }
+
+  private get timelineSlider(): Locator {
+    return this.page.locator('.MuiSlider-root input[type="range"]');
   }
 
   get console(): Locator {
@@ -139,7 +141,7 @@ export class DebuggerPage {
       localStorage.setItem('Onboarding', 'done'); // skip the guided tour
       localStorage.setItem('fileSystem', JSON.stringify(fs));
     }, fileSystem);
-    await this.watchCompilerDownload();
+    await watchCompilerDownload(this.page);
 
     await this.page.goto('/debugger');
     await this.page.getByText('root', { exact: true }).click();
@@ -160,41 +162,16 @@ export class DebuggerPage {
     await this.page.addInitScript(() => {
       localStorage.setItem('Onboarding', 'done'); // skip the guided tour
     });
-    await this.watchCompilerDownload();
+    await watchCompilerDownload(this.page);
     await this.page.goto('/debugger');
     await this.page.getByText('root', { exact: true }).click();
     await this.page.getByText(folder, { exact: true }).click();
     await this.page.getByText(name, { exact: true }).click();
   }
 
-  /**
-   * Waits until the compiler has finished downloading: the "Loading compiler
-   * N%" status appeared and has gone again. Call it after openProgram().
-   *
-   * The status can come and go before this is called, or not be shown yet, so
-   * this reads what a watcher installed before the page loaded saw, rather
-   * than the status as it is now.
-   */
+  /** Waits until the compiler has finished downloading. Call it after openProgram() (see compiler-download.ts). */
   async waitForCompilerDownload(timeoutMs = 60_000): Promise<void> {
-    try {
-      await this.page.waitForFunction(
-        () =>
-          (window as unknown as { __e2eCompilerDownload?: CompilerDownload }).__e2eCompilerDownload?.stage ===
-          'finished',
-        null,
-        { timeout: timeoutMs },
-      );
-    } catch {
-      const seen = await this.page.evaluate(
-        () => (window as unknown as { __e2eCompilerDownload?: CompilerDownload }).__e2eCompilerDownload,
-      );
-      throw new Error(
-        `the compiler did not finish downloading within ${timeoutMs}ms: ` +
-          (seen?.lastStatus
-            ? `the status still read "${seen.lastStatus}"`
-            : 'the "Loading compiler" status never appeared'),
-      );
-    }
+    await waitForCompilerDownload(this.page, timeoutMs);
   }
 
   /**
@@ -320,7 +297,36 @@ export class DebuggerPage {
     return this.visitedLines;
   }
 
+  /**
+   * Steps forward until a step doesn't move along the timeline while the session
+   * goes on: the program waits for a line to be typed. Fails if the session
+   * ends or after `maxClicks`.
+   */
+  async stepUntilWaitingForInput(maxClicks = 60): Promise<void> {
+    for (let i = 0; i < maxClicks; i++) {
+      const before = await this.timelinePosition();
+      if (!(await this.stepForward())) {
+        throw new Error(
+          `the session ended before the program waited for input; ` +
+            `lines visited: [${this.visitedLines.join(', ')}]; the console shows: ${await this.consoleForError()}`,
+        );
+      }
+      if ((await this.timelinePosition()) === before) return;
+    }
+    throw new Error(
+      `the program did not wait for input within ${maxClicks} steps; ` +
+        `lines visited: [${this.visitedLines.join(', ')}]; the console shows: ${await this.consoleForError()}`,
+    );
+  }
+
   // ----------------------------------------------------------------- reading
+
+  /** The lines the console shows, with their spaces, without the line being typed. */
+  async consoleLines(): Promise<string[]> {
+    return this.console.evaluate((el) =>
+      Array.from(el.firstElementChild?.children ?? [], (line) => line.textContent ?? ''),
+    );
+  }
 
   /** The line the editor currently highlights, or null if none. */
   async currentLine(): Promise<number | null> {
@@ -408,9 +414,19 @@ export class DebuggerPage {
     await expect(this.page.getByRole('button', { name: on ? 'Turn off Dark Mode' : 'Turn On Dark Mode' })).toBeVisible();
   }
 
-  /** The nodes drawn once the drawing has stopped moving, and which of them lie on each other (see Drawing). */
+  /** The nodes drawn once the drawing has stopped moving, which lie on each other and which are cut off (see Drawing). */
   async settledCircles(stableMs = 500, timeoutMs = 10_000): Promise<DrawnCircles> {
     return this.drawing.settledCircles(stableMs, timeoutMs);
+  }
+
+  /** What hovering the node labelled `label` shows, or null for nothing (see Drawing). */
+  async shownOnHover(label: string): Promise<string | null> {
+    return this.drawing.shownOnHover(label);
+  }
+
+  /** How many arrows go back over a list once the drawing has stopped changing (see Drawing). */
+  async settledArrowsBack(stableMs = 500, timeoutMs = 10_000): Promise<number> {
+    return this.drawing.settledArrowsBack(stableMs, timeoutMs);
   }
 
   /**
@@ -436,36 +452,18 @@ export class DebuggerPage {
   // ----------------------------------------------------------------- helpers
 
   /**
-   * Before the page loads, starts watching for the "Loading compiler" status,
-   * so waitForCompilerDownload() knows it came and went even if that happened
-   * before it was called.
-   */
-  private async watchCompilerDownload(): Promise<void> {
-    await this.page.addInitScript(() => {
-      const download: CompilerDownload = { stage: 'unseen', lastStatus: '' };
-      (window as unknown as { __e2eCompilerDownload: CompilerDownload }).__e2eCompilerDownload = download;
-      const check = () => {
-        const status = Array.from(document.querySelectorAll('[role="status"]')).find((el) =>
-          el.textContent?.startsWith('Loading compiler'),
-        );
-        if (status) {
-          if (download.stage === 'unseen') download.stage = 'downloading';
-          download.lastStatus = status.textContent ?? '';
-        } else if (download.stage === 'downloading') {
-          download.stage = 'finished';
-        }
-      };
-      new MutationObserver(check).observe(document, { childList: true, subtree: true, characterData: true });
-    });
-  }
-
-  /**
    * The console's text as one quoted line, for error messages, so a failure
    * says what the program printed or why it could not run.
    */
   private async consoleForError(): Promise<string> {
     const text = await this.console.innerText({ timeout: 2_000 }).catch(() => null);
     return text === null ? '(the console could not be read)' : JSON.stringify(text.trim());
+  }
+
+  /** The step shown and the last step on the timeline, such as "3 of 5". */
+  private async timelinePosition(): Promise<string> {
+    const slider = this.timelineSlider;
+    return `${await slider.getAttribute('aria-valuenow')} of ${await slider.getAttribute('max')}`;
   }
 
   private recordLine(line: number | null) {

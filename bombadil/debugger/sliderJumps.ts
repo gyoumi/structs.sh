@@ -22,6 +22,13 @@ const HALFWAY_SLACK_PX = 1;
 
 const clamp = (value: number, max: number): number => Math.min(max, Math.max(0, value));
 
+/**
+ * Where to press for a drag from `x`: `x`, kept at least a pixel inside both ends.
+ * A press on the right edge hits only while the thumb is there, and the thumb may
+ * have just moved away; a press inside hits either way.
+ */
+export const insideRail = (x: number, box: SliderBox): number => Math.min(box.left + box.width - 1, Math.max(box.left + 1, x));
+
 /** The steps a pointer pressed or released at `x` may land on: the nearest, and its neighbour near halfway. */
 export function jumpsFromPointer(x: number, box: SliderBox, max: number): number[] {
   if (max <= 0 || box.width <= 0) return [0];
@@ -52,4 +59,16 @@ export function jumpFromKey(code: number, value: number, max: number): number | 
     default:
       return null;
   }
+}
+
+/** A slider move made inside the page: a press at a fraction of the rail, or a key code. */
+export type SliderMove = { click: number } | { key: number };
+
+/** A press on the middle of `step`, so no neighbour is as near (unless steps are 2px apart). */
+export const pressOnStep = (step: number, latest: number): SliderMove => ({ click: step / latest });
+
+/** The steps a move made at step `value` of `max` may land on. A key the slider ignores leaves it there. */
+export function jumpsFromMove(move: SliderMove, value: number, max: number, box: SliderBox): number[] {
+  if ('click' in move) return jumpsFromPointer(box.left + box.width * move.click, box, max);
+  return [jumpFromKey(move.key, value, max) ?? value];
 }

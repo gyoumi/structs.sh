@@ -29,8 +29,14 @@ export type DrawnPicture = { tree: DrawnTree; list: DrawnListNode[] };
 /** The colours a tree is drawn in, as #RRGGBB. */
 export type TreeColours = { nodeFill: string; nodeStroke: string; label: string; edge: string; arrowhead: string; name: string };
 
-/** The values of the nodes drawn, and the pairs of them drawn on each other. */
-export type DrawnCircles = { nodes: string[]; touching: string[] };
+/**
+ * The values of the nodes drawn, the pairs drawn on each other, the values
+ * wider than their circle, and the full values shown on hovering a small one.
+ */
+export type DrawnCircles = { nodes: string[]; touching: string[]; cutOff: string[]; onHover: string[] };
+
+/** `title` is null for a node whose value is written in full at the usual size. */
+type Circle = { opacity: number; text: string; title: string | null; textWidth: number; x: number; y: number; width: number };
 
 type LabelWithOpacity = { text: string; opacity: number };
 /** `tree` is whether it's in the tree layer; `width` is its box's, on screen. */
@@ -228,18 +234,52 @@ export class Drawing {
 
   /**
    * The fully visible nodes once the drawing has stopped moving, sorted by
-   * value, and the pairs whose circles touch, as "3 and 8". Check `nodes` too:
-   * a node left faded is in neither.
+   * value, the pairs whose circles touch, as "3 and 8", and the values wider
+   * than their circle, whose ends can't be seen. Check `nodes` too: a node left
+   * faded is in none of them.
    */
   async settledCircles(stableMs = 500, timeoutMs = 10_000): Promise<DrawnCircles> {
-    const circles = await this.settled(() => this.circles(), stableMs, timeoutMs, 'moving', '');
+    const settled = await this.settled(() => this.circles(), stableMs, timeoutMs, 'moving or fading', '');
+    const circles = settled.filter(({ opacity }) => opacity === 1);
     const touching = circles.flatMap((a, i) =>
       circles
         .slice(i + 1)
         .filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < (a.width + b.width) / 2)
         .map((b) => [a.text, b.text].sort().join(' and ')),
     );
-    return { nodes: circles.map(({ text }) => text).sort(), touching };
+    const cutOff = circles.filter(({ width, textWidth }) => textWidth > width).map(({ text }) => text);
+    return { nodes: circles.map(({ text }) => text).sort(), touching, cutOff, onHover: circles.flatMap(({ title }) => title ?? []).sort() };
+  }
+
+  /**
+   * How many fully visible arrows go back over a list, once the drawing has stopped changing: a circular list's
+   * last one, and a node's to itself.
+   */
+  async settledArrowsBack(stableMs = 500, timeoutMs = 10_000): Promise<number> {
+    const read = () =>
+      this.visualiser
+        .locator('#debugger-lists-canvas path[marker-end]')
+        .evaluateAll((arrows) =>
+          arrows
+            .filter((arrow) => {
+              // M x,y C x,y x,y x,y: only an arrow back bends above both its ends. A node's to itself ends on its right.
+              const [, startY, , bendOutY, , bendInY, , endY] = (arrow.getAttribute('d')?.match(/-?[\d.]+/g) ?? []).map(Number);
+              return Math.max(bendOutY, bendInY) < Math.min(startY, endY);
+            })
+            .map((arrow) => Number(getComputedStyle(arrow).opacity)),
+        );
+    return (await this.settled(read, stableMs, timeoutMs, 'fading', '')).filter((opacity) => opacity === 1).length;
+  }
+
+  /**
+   * What the browser shows with the mouse over the label `label`, or null for nothing: the title of what's
+   * under the mouse there. Wait for the drawing to settle first.
+   */
+  async shownOnHover(label: string): Promise<string | null> {
+    const box = await this.visualiser.locator('svg text').getByText(label, { exact: true }).boundingBox();
+    if (!box) throw new Error(`no label ${label} is drawn`);
+    await this.visualiser.page().mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    return this.visualiser.evaluate((pane) => [...pane.querySelectorAll(':hover')].at(-1)?.querySelector(':scope > title')?.textContent ?? null);
   }
 
   /**
@@ -338,8 +378,13 @@ export class Drawing {
     }, IN_TREE_LAYER);
   }
 
-  /** Each fully visible node of a list: its value, and its circle's centre and width on screen, rounded to 0.1px. */
-  private async circles(): Promise<{ text: string; x: number; y: number; width: number }[]> {
+  /**
+   * Each node of a list: its opacity, its value and how wide that is, its
+   * circle's centre and width, on screen, rounded to 0.1px, and the full value
+   * its circle shows on hover. The list layer keeps circles and texts side by
+   * side, so a circle's text is the one centred on it.
+   */
+  private async circles(): Promise<Circle[]> {
     return this.visualiser.locator('#debugger-lists-canvas').evaluate((list) => {
       const boxOf = (el: Element) => {
         const box = el.getBoundingClientRect();
@@ -347,13 +392,19 @@ export class Drawing {
       };
       const round = (n: number) => Math.round(n * 10) / 10;
       const texts = [...list.querySelectorAll('text')];
-      return [...list.querySelectorAll('circle')]
-        .filter((circle) => Number(getComputedStyle(circle).opacity) === 1)
-        .map((circle) => {
-          const { x, y, width } = boxOf(circle);
-          const label = texts.find((text) => Math.hypot(boxOf(text).x - x, boxOf(text).y - y) < width / 4);
-          return { text: label?.textContent ?? '', x: round(x), y: round(y), width: round(width) };
-        });
+      return [...list.querySelectorAll('circle')].map((circle) => {
+        const { x, y, width } = boxOf(circle);
+        const label = texts.find((text) => Math.hypot(boxOf(text).x - x, boxOf(text).y - y) < width / 4);
+        return {
+          opacity: Number(getComputedStyle(circle).opacity),
+          text: label?.textContent ?? '',
+          title: circle.querySelector('title')?.textContent ?? null,
+          textWidth: label ? round(boxOf(label).width) : 0,
+          x: round(x),
+          y: round(y),
+          width: round(width),
+        };
+      });
     });
   }
 }

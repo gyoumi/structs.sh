@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MotionGlobalConfig } from 'framer-motion';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import type { TypeDeclaration } from '@/Services/debugger/wasm/debugSection';
+import { useFrontendStateStore } from '@/visualiser-debugger/Store/frontendStateStore';
 import { useGlobalStore } from '@/visualiser-debugger/Store/globalStateStore';
 import type { DataStructureAnnotation } from '@/visualiser-debugger/Types/annotationType';
 import { DataStructureType } from '@/visualiser-debugger/Types/annotationType';
@@ -28,17 +29,30 @@ export const setUpPanelEnvironment = () => {
       releasePointerCapture: () => {},
     });
   });
-  afterEach(() => useGlobalStore.setState(initial, true));
+  afterEach(() => {
+    useGlobalStore.setState(initial, true);
+    useFrontendStateStore.getState().resetTimeline();
+  });
   afterAll(() => {
     MotionGlobalConfig.skipAnimations = false;
   });
 };
 
-/** Tells the store about `types` as the debugger does, then the step `state`. */
-export const loadProgram = (types: TypeDeclaration[] = TYPES, state: ProgramState = STATE) => {
+/** Shows the step at `index` of the timeline, as the slider does. */
+export const showStep = (index: number) =>
+  act(() => useFrontendStateStore.getState().jumpToState(index));
+
+/** Tells the stores about `types` as the debugger does, then the steps `states`, and shows the last. */
+export const loadProgram = (types: TypeDeclaration[] = TYPES, ...states: ProgramState[]) => {
+  const steps = states.length === 0 ? [STATE] : states;
   const { addTypeDeclaration, setLatestProgramState } = useGlobalStore.getState();
   types.forEach((type) => addTypeDeclaration(type));
-  setLatestProgramState(state);
+  steps.forEach((state) => {
+    setLatestProgramState(state);
+    const { userAnnotation } = useGlobalStore.getState().visualizer;
+    useFrontendStateStore.getState().pushStep(state, userAnnotation);
+  });
+  showStep(steps.length - 1);
 };
 
 export const renderPanel = async () => {

@@ -9,7 +9,7 @@ import { extract, type Action, type State } from '@antithesishq/bombadil/browser
 import { consoleAfterStep, consoleBeforeStep, type ConsoleModel } from './consoleExtractor.ts';
 import { compiledSession, DEBUGGER_SELECTORS, readDebugger } from './debuggerExtractor.ts';
 import { CUSTOM_ACTIONS, customActionOf, SLIDER_INPUT, textHash } from './editorExtractor.ts';
-import { jumpFromKey, jumpsFromPointer } from './sliderJumps.ts';
+import { jumpFromKey, jumpsFromMove, jumpsFromPointer, type SliderMove } from './sliderJumps.ts';
 import { NO_SESSION, observe, type StepAction, type StepPage, type StepSession, type StepWatch } from './stepWatch.ts';
 
 /** The step buttons' icons; the buttons have no label. */
@@ -58,6 +58,12 @@ function clickActionOf(point: { x: number; y: number }, doc: Document, max: numb
   return hit?.closest(SLIDER) ? pointerJump(point.x, doc, max) : 'other';
 }
 
+/** stepThenSlide: the slider moved before the new step came, so from and among the steps up to `latest`, the one shown then. */
+function stepThenSlideOf(move: SliderMove, doc: Document, latest: number): StepAction {
+  const box = doc.querySelector(SLIDER)?.getBoundingClientRect();
+  return box ? { stepThenJumpTo: jumpsFromMove(move, latest, latest, box) } : 'forward';
+}
+
 /** The last action, as far as the timeline goes. `shownBefore` is the slider value before it, which keys move from. */
 export function stepActionOf(action: Action | null, doc: Document, max: number, shownBefore: number): StepAction {
   if (!action || typeof action !== 'object') return 'other';
@@ -70,7 +76,9 @@ export function stepActionOf(action: Action | null, doc: Document, max: number, 
     const jump = jumpFromKey(action.PressKey.code, shownBefore, max);
     return jump === null ? 'other' : { jumpTo: [jump] };
   }
-  return customActionOf(action)?.name === CUSTOM_ACTIONS.stepThenPlay ? 'stepThenPlay' : 'other';
+  const custom = customActionOf(action);
+  if (custom?.name === CUSTOM_ACTIONS.stepThenSlide) return stepThenSlideOf(custom.args[0] as SliderMove, doc, shownBefore);
+  return custom?.name === CUSTOM_ACTIONS.stepThenPlay ? 'stepThenPlay' : 'other';
 }
 
 /**
@@ -96,9 +104,9 @@ const lineCountOf = (text: string): number => text.split('\n').length;
  * whether the program may wait), and the timeline action the console made.
  */
 function sessionOf(state: State): { session: StepSession; source: string | null; consoleAction: StepAction | null } {
-  const { watch, text, otherFileOpened } = compiledSession();
+  const { watch, text } = compiledSession();
   const readsInput = READS_INPUT.test(text);
-  const { action, mayWait } = consoleBeforeStep(state, watch, readsInput, otherFileOpened);
+  const { action, mayWait } = consoleBeforeStep(state, watch, readsInput);
   if (watch.status !== 'started') return { session: null, source: null, consoleAction: action };
   const program = { name: watch.program.name, lineCount: lineCountOf(text), readsInput };
   return { session: { requestId: watch.requestId, program, mayWait }, source: textHash(text), consoleAction: action };
@@ -122,14 +130,14 @@ export type StepModel = {
   console: Writable<ConsoleModel>;
 };
 
-/** What the timeline shows, or null while the debugger is not on the page. */
+/** What the timeline shows, or null while the debugger is not on the page. Whether a line is wrongly highlighted in another file is highlightInOwnFile's to say. */
 export function readStepPage(doc: Document): StepPage | null {
   const page = readDebugger(doc);
   if (page.kind !== 'present') return null;
   return {
     max: page.timelineMax,
     index: page.timelineIndex,
-    line: page.highlightedLine,
+    line: compiledSession().otherFileOpen ? 'hidden' : page.highlightedLine,
     variables: readVariables(doc),
     active: !page.playDisabled,
     backDisabled: page.backDisabled,
@@ -188,7 +196,7 @@ function nextStepModel(state: State): StepModel {
   }
   const debuggerPage = readDebugger(state.document);
   const consoleLines = debuggerPage.kind === 'present' ? debuggerPage.consoleLines : [];
-  const consoleModel = consoleAfterStep(compiledSession().watch, stepWatch, consoleLines);
+  const consoleModel = consoleAfterStep(state.document, compiledSession().watch, stepWatch, consoleLines);
   return {
     watch: stepWatch as Writable<StepWatch>,
     action: action as Writable<StepAction>,

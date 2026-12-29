@@ -287,7 +287,7 @@ both before fuzzing deeper debugger workflows.
     - Properties (`bombadil/debugger/stepProperties.ts`): stepping never
       contradicts the timeline (`steppingConsistent`: index and last step,
       lines, the session ending only after `Step forward`, the step buttons,
-      and variables at the latest step, gated on B9); a fetched step arrives
+      and each step's variables); a fetched step arrives
       within 15s (`stepSettles`); the step buttons recover within 5s
       (`stepControlsRecover`); a finished session's console reports its end
       exactly once (`endReported`); the same source steps through the same
@@ -306,9 +306,10 @@ both before fuzzing deeper debugger workflows.
       end or above it, and the arrow, Page and Home/End keys while its input
       has focus) and the step buttons, also after the end, and now and then
       `Play` and `Compile` in one go (`playThenCompile`)
-      (`bombadil/debugger/timelineActions.ts`, `sliderActions.ts`). While a
-      single step is fetched it only waits, so the slider never moves during a
-      fetch (B10).
+      (`bombadil/debugger/timelineActions.ts`, `sliderActions.ts`). `Step
+      forward` and a slider move in one go (`stepThenSlide`) check that the page
+      stays on the step chosen (B10); otherwise it only waits while a single
+      step is fetched.
     - A buffer keeps the page busy for its 60-110ms: Bombadil captures a state
       only once the page stops repainting, and timers and real input wait
       until the buffer is over. So `playThenMove` (`bufferMoves.ts`) clicks
@@ -352,16 +353,24 @@ both before fuzzing deeper debugger workflows.
       input, and waiting inside the page until the buffer is over) or `Compile` (`enterThenCompile`), and Ctrl+C after
       `Step forward` (`stepThenInterrupt`) or `Compile`
       (`compileThenInterrupt`) (`bombadil/debugger/consoleActions.ts`,
-      `consoleKeys.ts`). It never presses Home, ArrowLeft, ArrowUp or Delete
-      in the console (B12), and never clicks Compile with a line half-typed
-      at the prompt after the end: Compile resets the input only when it
-      ends a running session.
+      `consoleKeys.ts`). A half-typed line is now and then edited with
+      ArrowLeft, ArrowRight, Delete, Backspace or a digit at the caret, and
+      entered from there (B12). It never presses Home, End, ArrowUp or
+      ArrowDown, which move the caret differently on macOS and Linux
+      (`e2e/tests/input.spec.ts` compares those with the real caret), never
+      moves the caret into the prompt, and never clicks Compile with a line
+      half-typed at the prompt after the end: Compile resets the input only
+      when it ends a running session.
     - Pure models: `stdinRun.ts` (how `sum_input.c` and
       `list_length_recursive.c` run on the input so far: they wait for more,
-      or end with these lines and exit code), `consoleWatch.ts` (the draft,
-      the input that reached the program, the echoed lines, and the session
-      closed by its end or Ctrl+C) and `consoleChecks.ts` (the console lines
-      must interleave the echoed lines and the program's own, in order). The
+      or end with an exit code, with the output up to there in the pieces it
+      arrives in, prompts included), `draftLine.ts` (the half-typed line and
+      its caret, shared with 2c.2), `consoleWatch.ts` (the draft, the input
+      that reached the program, the echoed lines, and the session closed by
+      its end or Ctrl+C) and `consoleChecks.ts` (the console lines
+      must be what the echoed lines and the program's own output, each in
+      order, show: a typed line goes on after a prompt, a waiting program has
+      shown its prompt, and text already shown stays first). The
       timeline model gains `waiting` (Step forward or a buffer found the
       program waiting for input; `mayWait` comes from the console), `stopped`
       (Ctrl+C) and the actions `input`, `interrupt`, `inputAndForward` and
@@ -373,7 +382,9 @@ both before fuzzing deeper debugger workflows.
     - Properties: the console shows the typed lines and the program's output
       for that input, in order, with its end line exactly when it ended
       (`consoleShowsRun`); the console's input holds the prompt, the draft or
-      both, and its mirror shows exactly that (`consoleInputKept`, B12);
+      both, and its mirror shows exactly that (`consoleInputKept`, B12); the
+      cursor is drawn at the input's caret, which is where the keys typed put
+      it, at most one state late (`consoleCaretDrawn`, B12);
       the input may lag one state, as the page resets it just after a session
       starts or ends.
       Every stepping, timeline, compile and editor property still applies:
@@ -454,7 +465,11 @@ both before fuzzing deeper debugger workflows.
       the working folder, files and folders in it or below (also through a
       folder path, and the open file), folders for `rm`, files for `cd`,
       missing names, `cd ..` and `cd root`, `ls`, `pwd`, `clear`, unknown
-      words (`foo`, `cat hello.c`, `CD work`) and blank lines. A command is
+      words (`foo`, `cat hello.c`, `CD work`) and blank lines. They also come
+      oddly spaced or after a space (B23, B28), without an argument, as words
+      that only start with a command (`lsfoo`), and with empty path parts
+      (`cd work/`, B26); `ls` also takes a folder, a file, a missing item or
+      options, and `mkdir` a name with `/` (B24). A command is
       typed whole, in two texts, or with a stray letter erased by Backspace,
       and Enter waits until it is whole. In between it clicks folder and file
       rows, creates and deletes in the pane (so items made in one place show
@@ -462,18 +477,18 @@ both before fuzzing deeper debugger workflows.
       it and stops the session with Ctrl+C, reloads, opens another file over a
       half-typed line and toggles the theme. While compiling it only waits; in
       a session only Ctrl+C, a reload or a wait, and after Ctrl+C it waits for
-      the prompt, as a reload would hide a lost one. It never presses Home,
-      ArrowLeft, ArrowUp or Delete in the console (B12).
+      the prompt, as a reload would hide a lost one. Now and then it moves
+      the caret with ArrowLeft and ArrowRight or erases a character with
+      Delete, and presses Enter from the middle of the line (B12).
     - Pure models: `shellRun.ts` (what a line should do to the tree and the
-      working folder, and what it prints; where a client bug makes the page
-      wrong it says what is right), `shellWatch.ts` (`prompt`, `compiling`,
-      `running`, `stopping`: the working folder, the draft and the console's lines, a
-      last line without a newline continued by the next text) and
-      `treeLag.ts` (the pane one command behind until it redraws, B25);
+      working folder, and what it prints) and `shellWatch.ts` (`prompt`,
+      `compiling`, `running`, `stopping`: the working folder, the draft and
+      the console's lines, a last line without a newline continued by the
+      next text);
       `shellChecks.ts` compares the console's input, mirror and lines, and a
       session's gcc line. `filesWatch.ts` gains `shellRan` (the tree
       replaced; `rm` of the open file leaves it selected, as Delete does,
-      B14). `shellExtractor.ts` keeps the shell watch and the lag, and
+      B14). `shellExtractor.ts` keeps the shell watch, and
       `filesExtractor.ts` calls it after the pane's events, so commands and
       the pane change one model of the tree.
     - Properties (`bombadil/debugger/shellProperties.ts`): at the prompt and
@@ -481,15 +496,15 @@ both before fuzzing deeper debugger workflows.
       draft, and its lines the model's, after a session its gcc line and
       `The program was stopped.` (`consoleShown`); a session at once shows its
       one prompt-led gcc line, naming the file compiled after the prompt of
-      the working folder (`sessionLineShown`); after Ctrl+C the prompt is
+      the working folder (`sessionLineShown`); the cursor is drawn at the
+      input's caret, at the prompt where the keys typed put it
+      (`consoleCaretShown`, B12); after Ctrl+C the prompt is
       back within 2s (`promptReturns`).
-      Every file manager property applies; `treeShown` accepts the pane one
-      command behind until it redraws, so it also covers the pane catching
-      up.
+      Every file manager property applies; `treeShown` requires the pane to
+      show what a command did at once (B25).
     - `touch` and `mkdir` exercise object property names and reject `__proto__`.
-      Gates in the generator only (`shellCommands.ts`): B23,
-      B24, B26 and B28; it never clicks a row the pane still shows after `rm`
-      (B25). B27 and the missing newlines of B24 are expected by the model.
+      The generator (`shellCommands.ts`) never makes an item with a
+      digits-only name, because of key ordering. The model expects B27.
     - Run it as a seventh entry in the `bombadil-debugger` matrix.
   - **2c.3. `Configure` annotations. (Done in #202.)**
     - The client has only two roles, Linked List Node and Not Visualized:
@@ -540,9 +555,9 @@ both before fuzzing deeper debugger workflows.
       and the page takes the pointer again (`menusClose`). The compile and
       engine defaults still apply.
     - Gates: B29 (`configDrawing.ts`), B32 (`configExtractor.ts`), and B30
-      and B31 in the generator (`configActions.ts`). B33 needs keys the spec
-      does not press, and B34 to B37 programs it does not have; the model
-      expects B38. B42 in `configPage.ts` (`seenGroups`, added in 2c.4).
+      and B31 in the generator (`configActions.ts`). B35 and B36 need programs
+      the spec does not have; the model expects B38. B42 in `configPage.ts`
+      (`seenGroups`, added in 2c.4).
     - Run it as an eighth entry in the `bombadil-debugger` matrix.
   - **2c.4. The drawing at every step. (Done in #204.)**
     - A new spec (`bombadil/specs/debugger-drawing.ts`) skips the tour, writes
@@ -551,7 +566,7 @@ both before fuzzing deeper debugger workflows.
       folder. It writes a random straight-line C program into `drawing.c`
       (`drawingProgram.ts`: a seed from 0 to 9999; a list for an even seed, a
       tree for an odd one; 16 to 34 statements that allocate, set values,
-      link, relink, copy, NULL and free nodes), compiles it and makes the
+      link, also in a circle, relink, copy, NULL and free nodes), compiles it and makes the
       first step with a normal click. For a tree it sets Next Node to `right`
       (always in the run's first tree, then about half of the time) while the
       latest step is step 0 (B32). Then it steps on in every way the page
@@ -569,9 +584,10 @@ both before fuzzing deeper debugger workflows.
     - Pure models: `drawingHeap.ts` (the heap just before a line, from the C
       text alone: a tiny interpreter of the generated statements),
       `drawingGraph.ts` (the heap and the drawing written as trees, one string
-      per end node, read only once the drawing is in the client's layout:
-      edges 64 from one node and 80 before the next, 200 to its right, labels
-      90 below, all fully visible) and `drawingPrograms.ts` (the trees at a
+      per end node or circle, read only once the drawing is in the client's
+      layout: edges 64 from one node and 80 before the next, 200 to its right,
+      or for one edge of each circle back over the list, labels 90 below, all
+      fully visible) and `drawingPrograms.ts` (the trees at a
       line, for a generated program from its heap, for a known one from a
       table written by hand). `drawingPage.ts` reads the svg and Next Node's
       field, and `drawingExtractor.ts` counts in the trace how often each
@@ -586,9 +602,8 @@ both before fuzzing deeper debugger workflows.
       soon as its node is at full size (`valuesFit`). The three about the
       drawing's shape hold unless the session, the step shown or the field
       changes. The compile and engine defaults still apply.
-    - Gates: B41 in the generated programs (values -99 to 999) and in what
-      malloc left in their nodes (`leftoversIn`), B42 in `configPage.ts`
-      (`seenGroups`: fully see-through parts are not read).
+    - Gates: B42 in `configPage.ts` (`seenGroups`: fully see-through parts are
+      not read).
     - Run it as a ninth entry in the `bombadil-debugger` matrix.
   - **2c.5. The drawing's view: lock, zoom, panning and dragging. (Done in #206.)**
     - A new spec (`bombadil/specs/debugger-view.ts`) runs the drawing spec's
@@ -597,27 +612,28 @@ both before fuzzing deeper debugger workflows.
       few steps is open, nothing is on its way and the view has been compared
       (about 45% of those times). Locked, it mostly unlocks, and sometimes
       sends one wheel event (`ScrollUp`, `ScrollDown`), three wheel notches
-      (`zoomBy` in `viewCustom.ts`) or a drag, which must all do nothing (not
-      after a pan and a lock, until the next step: its place is unknown, B43);
-      each comes once before the first unlock. Unlocked, it zooms by one notch
-      or by 3, 12 or 40 (so 25% and 400% are reached), pans by dragging from
-      the background, a node, an arrow or a label (first at 140% or more or 50% or less, where a
-      pan that ignored the scale would show), and locks about one move in six,
-      so steps are also shown while unlocked. Until a lock after a pan has
-      come in the run, an unlocked view gets only view moves, as B43 needs an
-      unlock, a pan and a lock with no step between. Kinds of moves not yet
+      (`zoomBy` in `viewCustom.ts`) or a drag. While locked, neither a wheel
+      event nor a drag may change the view. The generator tries both before
+      unlocking. Once unlocked, a horizontal wheel event (`scrollSideways`)
+      must leave the view unchanged. The generator zooms by one vertical notch
+      or by 3, 12 or 40 to reach 25% and 400%. It pans from the background,
+      a node, an arrow or a label (first at 140% or more or 50% or less,
+      where a pan that ignored the scale would show), and locks about one
+      move in six, so steps are also shown while unlocked. Until the first
+      lock after a pan, an unlocked view gets only view moves. B43 needs
+      an unlock, a pan and a lock with no step between. Kinds of moves not yet
       made in the run are favoured. After a move it only waits until the view
       has been compared, after a pan until the view has kept still for 300ms
       (at most 6s).
     - A pure model (`bombadil/debugger/viewWatch.ts`) holds the view: absent,
-      locked, unlocked (its box and scale) or panning (the box before the
-      drag, the scale and the drag), and where locking goes (the drawing's
-      centre, or `shifted` after a pan until the next step, B43). It says
+      locked, unlocking (waiting for moving nodes to settle so their centre
+      can be measured), unlocked (box, scale and whether it panned since the last step)
+      or panning (the box before the drag, the scale and the drag). It says
       what the page must show: locked, 100% on the mean place of the drawn
       nodes, `2*max(pane,500)` on each side; unlocked, the box and
       `Math.round(scale)%`, each notch 1.045 about the view's centre (25% to
-      400%); after a drag, the box moved against it by 175/scale units per px
-      (B48), at least 60% of the way as the last moves of a drag can be lost.
+      400%); after a drag, the box moved against it so that the drawing
+      stays under the pointer (B48), give or take 2px.
       `viewPage.ts` reads the viewBox, the lock button and the percent label,
       and `viewExtractor.ts` turns each action into events by the places of
       the state before, and counts in the trace each kind of move and how
@@ -638,10 +654,17 @@ both before fuzzing deeper debugger workflows.
       browsers measure text wrongly when zoomed far out. The compile and
       engine defaults still apply.
     - Drags must leave the drawing text unselected (`drawingTextUnselected`).
-    - Gates: B43 in `viewWatch.ts` (`shifted`), B46 in the generator
-      (it unlocks only once the view is still) and B49 (one viewport).
-      Bombadil does not see B44, B47 is not generated, the model expects B48,
-      and B50 is not checked.
+    - Locking after a pan must restore the full centred view. The generator
+      can unlock during a glide. The expected centre comes from the settled
+      nodes once their centre has held steady for 300ms, even if the
+      previous step was still visible at unlock time. The original 4s
+      deadline still applies.
+      It changes the viewport while locked and
+      unlocked, alternating between 1280×800 and 1900×1300 on desktop and
+      between 390×844 and 390×720 on phones. When the pane changes size,
+      the view must keep its centre and zoom and use the new dimensions.
+      Playwright checks for passive listener errors in Chromium (B44).
+      B50 is not checked.
     - Run it as a tenth entry in the `bombadil-debugger` matrix.
 
 **Done when** `/debugger` passes sustained Bombadil runs across valid C, syntax

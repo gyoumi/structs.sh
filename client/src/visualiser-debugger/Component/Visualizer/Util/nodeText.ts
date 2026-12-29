@@ -6,8 +6,6 @@ import {
 import type { ProgramState } from '@/visualiser-debugger/Types/programState';
 import { NOT_SET } from './util';
 
-const LONGEST_LABEL = 11;
-
 const CHAR_ESCAPES: Record<number, string> = {
   0: '\\0',
   7: '\\a',
@@ -34,11 +32,10 @@ const textOf = (value: Value): string => {
   return typeof value === 'object' ? '{…}' : String(value);
 };
 
-/** What a node says. A value that isn't set yet is null. */
+/** What a node says, in full: `fitLabel` shortens it to be drawn. A value that isn't set yet is null. */
 export const labelOf = (value: Value, isChar: boolean) => {
   if (value === null) return NOT_SET;
-  const label = isChar && typeof value === 'number' ? charLabel(value) : textOf(value);
-  return label.length > LONGEST_LABEL ? `${label.slice(0, LONGEST_LABEL - 1)}…` : label;
+  return isChar && typeof value === 'number' ? charLabel(value) : textOf(value);
 };
 
 /** The variables pointing at a node, in the order the step's `variables` has them. */

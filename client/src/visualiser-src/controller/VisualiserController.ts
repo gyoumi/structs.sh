@@ -2,6 +2,7 @@ import { Animator, Timeline, Runner } from '@svgdotjs/svg.js';
 import GraphicalDataStructure from '@/visualiser-src/common/GraphicalDataStructure';
 import GraphicalDataStructureFactory from '@/visualiser-src/common/GraphicalDataStructureFactory';
 import { Documentation } from '@/visualiser-src/common/typedefs';
+import { finishDrawing } from '@/visualiser-src/common/finishDrawing';
 import { defaultSpeed } from '../common/constants';
 import AnimationProducer, { DrawingBounds, StepTrace } from '../common/AnimationProducer';
 import TimelineTrack from './TimelineTrack';
@@ -188,6 +189,8 @@ class VisualiserController {
     }
 
     this.finish();
+    // Values just loaded may still be fading in, which would bring back what this operation hides.
+    finishDrawing();
     // @ts-ignore
     const animationProducer: AnimationProducer = this.dataStructure[command](
       ...parseOperationArgs(expectedArgs, args)
@@ -206,9 +209,7 @@ class VisualiserController {
   }
 
   public resetDataStructure(): void {
-    if (this.topicTitle) {
-      this.dataStructure = GraphicalDataStructureFactory.create(this.topicTitle);
-    }
+    if (this.topicTitle) this.dataStructure = GraphicalDataStructureFactory.create(this.topicTitle);
     this.clearTimeline();
   }
 
