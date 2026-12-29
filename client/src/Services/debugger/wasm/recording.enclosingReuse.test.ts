@@ -321,4 +321,39 @@ describe('recordRun: whether a heap entry is a struct or the one it starts with'
     },
     CLANG_TIMEOUT
   );
+
+  it(
+    'doesn’t let what the field after a pointer points to pass for a larger struct',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct pair { int x, y; };', // 2
+        'struct node { struct pair pair; struct node *next; };', // 3
+        'struct data { struct node *head; struct pair *pairs; };', // 4
+        'int main(void) {', // 5
+        '    struct node **slot = NULL;', // 6
+        '    struct data *data = calloc(1, sizeof(struct data));', // 7
+        '    data->pairs = calloc(2, sizeof(struct pair));', // 8
+        '    data->pairs[1].x = 12;', // 9
+        '    slot = &data->head;', // 10
+        '    *slot = calloc(1, sizeof(struct node));', // 11
+        '    slot = &(*slot)->next;', // 12
+        '    return *slot != NULL;', // 13
+        '}', // 14
+      ].join('\n');
+
+      const recording = await record('push.c', source);
+
+      expect(
+        [11, 13].map((line) =>
+          heapAt(recording, line).filter((entry) => !/^struct data /.test(entry))
+        ),
+        'push.c lines 11 and 13: the pairs next to head aren’t a node, while slot points to head or after'
+      ).toEqual([
+        ['struct pair {"x":0,"y":0}'],
+        expect.arrayContaining(['struct pair {"x":0,"y":0}']),
+      ]);
+    },
+    CLANG_TIMEOUT
+  );
 });

@@ -19,7 +19,8 @@ export type Visit = {
   address: number;
   /**
    * Whether it may not be there: it's only known of through a union, which may
-   * hold something else, or a static variable, which may be out of date.
+   * hold something else, a static variable, which may be out of date, or a slot
+   * after the one a pointer points to, which may not be a pointer.
    */
   uncertain: boolean;
 };
@@ -126,7 +127,7 @@ export const readHeap = (
     for (let slot = firstSlot; slot + slotSize <= scannedFrom; slot += 4) {
       tick();
       if (memory.getUint32(slot, true) >= LOWEST_VALID_ADDRESS) {
-        visit({ type, address: slot, uncertain });
+        visit({ type, address: slot, uncertain: uncertain || slot !== firstSlot });
       }
     }
   };

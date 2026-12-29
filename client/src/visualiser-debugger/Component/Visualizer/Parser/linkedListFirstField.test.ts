@@ -423,4 +423,56 @@ describe('LinkedListParser: a struct at the start of another', () => {
     },
     CLANG_TIMEOUT
   );
+
+  it(
+    'doesn’t draw a node from the field after one that a function is given a pointer to',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct node { int value; struct node *next; };', // 2
+        'struct queue { struct node dummy; struct node *tail; };', // 3
+        'struct graph { struct queue *pending; int *distance; };', // 4
+        'void init(struct queue **queue) {', // 5
+        '    *queue = calloc(1, sizeof(struct queue));', // 6
+        '    (*queue)->tail = &(*queue)->dummy;', // 7
+        '}', // 8
+        'int main(void) {', // 9
+        '    struct graph *graph = calloc(1, sizeof(struct graph));', // 10
+        '    graph->distance = calloc(10, sizeof(int));', // 11
+        '    graph->distance[0] = 42;', // 12
+        '    init(&graph->pending);', // 13
+        '    return 0;', // 14
+        '}', // 15
+      ];
+
+      expect(
+        await labelsAt('pending.c', source, 14, drawing('struct node')),
+        'pending.c line 14: only the queue’s dummy, as distance is a table of numbers'
+      ).toEqual(['0']);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'draws the node that a struct starts with when only a pointer to a pointer leads to it',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct node { int value; struct node *next; };', // 2
+        'struct item { struct node node; int count; };', // 3
+        'int main(void) {', // 4
+        '    struct item **slot = calloc(1, sizeof(struct item *));', // 5
+        '    *slot = calloc(1, sizeof(struct item));', // 6
+        '    (*slot)->node.value = 12;', // 7
+        '    return (*slot)->count;', // 8
+        '}', // 9
+      ];
+
+      expect(
+        await labelsAt('slot.c', source, 8, drawing('struct node')),
+        'slot.c line 8: the node at the start of the item that slot leads to'
+      ).toEqual(['12']);
+    },
+    CLANG_TIMEOUT
+  );
 });
