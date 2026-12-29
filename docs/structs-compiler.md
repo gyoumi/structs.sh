@@ -1752,67 +1752,20 @@ scale (2), and one motion speed (400 ms).
   *(Known limit: in an extreme multi-row layout where a stack drops past a lower row's node circle, it lands
   below that lower row.)*
 
-**Sparse place history and chunked recomputation.** Each step's list layout depends on the step before it
-starting from step 0, so jumping on the slider or stepping back always draws the exact same layout as
-stepping forward from step 0, without storing whole drawings for up to 100,000 steps:
+**Each step's places.** Each step's list layout depends on the step before it, starting from step 0. So that
+jumping on the slider or stepping back draws the same layout as stepping forward, the store keeps where each
+step's list nodes were drawn (`PlacesBefore`), not the whole drawing. It draws the displayed step only, from the
+places of the step before it.
 
-- **`Component/Visualizer/Lists/listPlacesHistory.ts`** (pure data structure):
-  - Keeps only per-step diffs (`Map<string, Spot | null> | null`: added/moved keys map to their new `Spot`,
-    removed keys map to `null`, unchanged steps store `null`) plus full `PlacesBefore` checkpoints every
-    256 steps.
-  - `placesBefore(0)` returns `undefined`.
-  - `append(state, annotation)` computes `drawLists(state, annotation, lastPlaces)`, records only changed
-    keys (and for an empty-list step with `nodes: []`, records `null` removals for every key in `lastPlaces`
-    so later steps never inherit stale spots), updates `lastPlaces`, and returns the `DrawnLists` for that step.
-  - `placesBefore(index)` reconstructs `PlacesBefore` for step `index` (`index > 0`) by starting from the
-    nearest checkpoint `<= index - 1` and applying at most 255 deltas (< 0.1 ms random access).
-  - The store draws the displayed step only, with
-    `ProgramParser.parseState(states[index].programState, annotation, history.placesBefore(index))`.
-- **`Component/Visualizer/Lists/listHistoryMachine.ts`** (explicit discriminated-union state machine,
-  pure `transition(state, event)` with `satisfies never`, `Object.freeze`-safe):
-  ```ts
-  type RecomputeState =
-    | { status: 'idle'; annotation: UserAnnotation; builtCount: number; requestId: number }
-    | {
-        status: 'recomputing';
-        annotation: UserAnnotation;
-        nextIndex: number;
-        total: number;
-        requestId: number;
-      };
-  ```
-  Transition rules:
-  - `reset`: always increments `requestId` (`state.requestId + 1`, never resets to 0) and transitions to
-    `{ status: 'idle', annotation: state.annotation, builtCount: 0, requestId: state.requestId + 1 }`.
-  - `annotationChanged(annotation, total)`: always increments `requestId`. When `total === 0` or
-    `annotation` has no `LinkedList` struct, transitions straight to
-    `{ status: 'idle', annotation, builtCount: total, requestId }`. Otherwise transitions to
-    `{ status: 'recomputing', annotation, nextIndex: 0, total, requestId }`.
-  - `stepAppended(total)`: when `idle`, updates `builtCount` to `total` (and the store calls
-    `history.append` synchronously when `annotation` has lists). When `recomputing`, updates `total`
-    without calling `history.append` (the chunk loop catches up).
-  - `chunkProcessed({ requestId, nextIndex })`: ignored when `status !== 'recomputing'` or
-    `event.requestId !== state.requestId`. When `nextIndex >= state.total`, transitions to
-    `{ status: 'idle', annotation: state.annotation, builtCount: state.total, requestId: state.requestId }`;
-    otherwise updates `nextIndex`.
 - **Store and selector contract (`frontendStateStore.ts`, `globalStateStore.tsx`, `useDebugger.ts`, `Controls.tsx`, `VisualizerMain.tsx`):**
   - `frontendStateStore` keeps `states: { programState: ProgramState }[]` (preserving `states.length` and
     `states[i].programState` for `Controls.tsx` and `Controls.test.tsx`), `currentIndex`, `isActive`, and a
     **cached, referentially stable** `currentFrontendState: FrontendState | undefined` (so
     `useFrontendStateStore((s) => s.getCurrentStep().frontendState)` never allocates a new object per
     render and never triggers React 18 `useSyncExternalStore` loops).
-  - `currentFrontendState` is recomputed when `currentIndex` changes, a step is pushed at `currentIndex`,
-    `setAnnotation` runs, or a recompute chunk advances `nextIndex` past `currentIndex`.
-  - When `setAnnotation(annotation)` triggers `recomputing`, `history.clear()` runs first and the first chunk
-    (up to 256 steps / 8 ms) runs synchronously so ordinary programs finish immediately in one turn; remaining
-    chunks schedule via `requestAnimationFrame` (or `setTimeout(..., 0)` fallback) and check `requestId`
-    before applying. While `status === 'recomputing'` and `currentIndex > nextIndex`, `currentFrontendState`
-    updates `trees` immediately and draws provisional `drawLists(states[currentIndex].programState, annotation, undefined)`
-    so the step's nodes, arrows, and names always match the displayed step and new annotation (never an earlier
-    step or old role), then updates to history-aligned places as soon as a chunk reaches `nextIndex > currentIndex`.
-    A layer that then looks the same stays the same object, so motion it's playing isn't cut short.
-    `resetTimeline()` also clears `history`. On step 0 (`states.length === 0`), `pushStep(state, userAnnotation)`
-    syncs the machine's annotation through `transition(..., { type: 'annotationChanged', annotation, total: 0 })`.
+  - `currentFrontendState` is recomputed when `currentIndex` changes or `setAnnotation` runs.
+  - `setAnnotation(annotation)` works out every step's places again at once, which takes about 50 ms for
+    10,000 steps. The first step pushed after `resetTimeline()` sets the store's annotation.
   - `globalStateStore` forwards annotation changes (`updateUserAnnotation`, `updateStackAnnotation`,
     `updateTypeAnnotation`, `removeTypeAnnotation`, `addTypeDeclaration`, `clearUserAnnotation`) directly
     to `useFrontendStateStore.getState().setAnnotation(userAnnotation)`, so `VisualizerMain.test.tsx` and
@@ -1885,11 +1838,9 @@ stepping forward from step 0, without storing whole drawings for up to 100,000 s
 - Vitest: shared part extensions (`GraphicalLinkedListNode.drawing`, `listNodeFontSize`, `cubicPath`,
   `pointerMarkers`, linked-list page parity tests untouched); `listNameSpots` (centred, stacked, shifted
   right clear of joining arrows, shifted left clear of tall passing arrows, dropped down clear of wide
-  neighbours and lower-row circles/arrows/markers); `listPlacesHistory` (delta storage, `placesBefore(0)`,
-  empty-list removals, checkpoint random access matching sequential replay across 1,000+ steps);
-  `listHistoryMachine` (pure `transition`, `Object.freeze` immutability, stale `requestId` rejection,
-  chunked recomputation on role/annotation change, `total === 0` no-op, and `reset` incrementing
-  `requestId`); `GraphicalLists`, `ListLayer` (including `useLayoutEffect` cleanup), and `VisualizerMain`
+  neighbours and lower-row circles/arrows/markers); `frontendStateStore` (stepping,
+  jumping and annotation changes match a replay from step 0); `GraphicalLists`, `ListLayer` (including
+  `useLayoutEffect` cleanup), and `VisualizerMain`
   in jsdom with `stubSvgLayout({ groups: true })` (forward, back, jump, theme redraw, marker/arrow/name
   lifecycle, cubic morphing, equality with fresh draw, both layers together, light & dark themes, viewBox
   centring, referentially stable store selectors).
