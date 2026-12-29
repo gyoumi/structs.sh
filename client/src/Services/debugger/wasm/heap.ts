@@ -17,8 +17,11 @@ export const LOWEST_VALID_ADDRESS = 1024;
 export type Visit = {
   type: number;
   address: number;
-  /** Whether it's only known of through a union, which may not hold it just now. */
-  inUnion: boolean;
+  /**
+   * Whether it may not be there: it's only known of through a union, which may
+   * hold something else, or a static variable, which may be out of date.
+   */
+  uncertain: boolean;
 };
 
 export type RememberedStructsOptions = {
@@ -60,9 +63,8 @@ type ArrayType = Extract<DebugType, { kind: 'array' }>;
  * found first wins: a struct that overlaps one found in an earlier stage isn't
  * recorded or followed, unless it's that struct, or one is a field inside the
  * other. The first struct found at an address has its entry, until one is found
- * that starts with it. A static variable's never replaces one, as it may be out
- * of date. Nor does one only known of through a union, which may not be the one
- * in use.
+ * that starts with it. An `uncertain` struct may not be there, so it isn't said
+ * to start with anything, and never replaces one.
  */
 export const readHeap = (
   types: DebugType[],
@@ -113,7 +115,7 @@ export const readHeap = (
     stage.from === 'variables' || stage.from === 'remembered' ? remembered : rememberedFromStatics;
 
   const lowestSlotScanned = new Map<string, number>();
-  const scanPointerTable = (slotSize: number, { type, address: firstSlot, inUnion }: Visit) => {
+  const scanPointerTable = (slotSize: number, { type, address: firstSlot, uncertain }: Visit) => {
     const allocation = allocationOf(firstSlot);
     if (allocation === null) return;
     const alignment = firstSlot % 4;
@@ -124,13 +126,13 @@ export const readHeap = (
     for (let slot = firstSlot; slot + slotSize <= scannedFrom; slot += 4) {
       tick();
       if (memory.getUint32(slot, true) >= LOWEST_VALID_ADDRESS) {
-        visit({ type, address: slot, inUnion });
+        visit({ type, address: slot, uncertain });
       }
     }
   };
 
-  const followPointer = (to: number, { address, inUnion }: Visit) => {
-    const target = { type: to, address: memory.getUint32(address, true), inUnion };
+  const followPointer = (to: number, { address, uncertain }: Visit) => {
+    const target = { type: to, address: memory.getUint32(address, true), uncertain };
     const pointee = types[resolveTypeIndex(types, to)];
     if (pointee.kind === 'struct' || pointee.kind === 'array') {
       if (inAllocation(target.address, pointee.size)) visit(target);
@@ -140,7 +142,7 @@ export const readHeap = (
   };
 
   const recordHeapStruct = (found: Visit, resolved: number, struct: StructType) => {
-    const { address, inUnion } = found;
+    const { address, uncertain } = found;
     if (inAllocation(address, struct.size)) {
       const reached: ReachedStruct = [address, address + struct.size, resolved];
       switch (stage.from) {
@@ -151,9 +153,8 @@ export const readHeap = (
         case 'rememberedFromStatics':
           if (clashesWithReached(types, earlierByStart(stage), ...reached)) {
             stageRemembers().onOverlapped?.(found);
-            // What it starts with may still be there. What only static variables
-            // have reached may never have been, as they can be out of date.
-            const start = stage.from === 'remembered' ? startOf(types, found) : null;
+            // What it starts with may still be there.
+            const start = startOf(types, found);
             if (start) visit({ ...found, type: start.type });
             return;
           }
@@ -166,11 +167,10 @@ export const readHeap = (
       const entry = entries.get(address);
       const entryStruct = entry ? resolveTypeIndex(types, entry.type) : null;
       const isEntry = (start: number) => resolveTypeIndex(types, start) === entryStruct;
-      // Never true of one in a union, as it isn't said to start with anything.
+      // Never true of an uncertain one, as it isn't said to start with anything.
       const replaces =
         entryStruct !== null &&
         entryStruct !== resolved &&
-        stageRemembers() === remembered &&
         findInStarts(types, found, isEntry) !== null;
       if (entryStruct === null || replaces) {
         entries.set(address, found);
@@ -183,12 +183,12 @@ export const readHeap = (
         visit({
           type: field.type,
           address: address + field.offset,
-          inUnion: inUnion || field.inUnion === true,
+          uncertain: uncertain || field.inUnion === true,
         })
       );
   };
 
-  const followArray = ({ of, count }: ArrayType, { address, inUnion }: Visit) => {
+  const followArray = ({ of, count }: ArrayType, { address, uncertain }: Visit) => {
     const { size } = types[of];
     // Such as `struct node *a[n][0]`, which fits in memory however wrong n is.
     if (size === 0) return;
@@ -197,7 +197,7 @@ export const readHeap = (
       tick();
       const at = address + i * size;
       if (!pointers || memory.getUint32(at, true) >= LOWEST_VALID_ADDRESS) {
-        visit({ type: of, address: at, inUnion });
+        visit({ type: of, address: at, uncertain });
       }
     }
   };
@@ -229,7 +229,7 @@ export const readHeap = (
     variables.forEach((variable) => {
       if (variable.heapWalk === 'skip' || !fitsInMemory(types, variable, memory)) return;
       if (variable.heapWalk === 'static') statics.push(variable);
-      else visit({ type: variable.type, address: variable.address, inUnion: false });
+      else visit({ type: variable.type, address: variable.address, uncertain: false });
     })
   );
   walk();
@@ -237,7 +237,7 @@ export const readHeap = (
   visitInGivenOrder(remembered.roots ?? []);
   walk();
   startStage('statics');
-  statics.forEach(({ type, address }) => visit({ type, address, inUnion: false }));
+  statics.forEach(({ type, address }) => visit({ type, address, uncertain: true }));
   walk();
   startStage('rememberedFromStatics');
   visitInGivenOrder(rememberedFromStatics.roots ?? []);

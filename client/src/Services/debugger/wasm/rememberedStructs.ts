@@ -6,14 +6,11 @@ import { findInStarts } from './heapEntry';
  * The structs remembered so far, by the start of the live allocation they're in
  * and then by address. Each stays in every step's heap until it's freed, even
  * when no variable reaches it any more. If its block shrinks so it no longer
- * fits, `whenCut` says whether to keep the largest struct it starts with that
- * does. A static variable can be out of date, so what only those have reached
- * may never have been there.
+ * fits, the largest struct it starts with that does is kept.
  */
 export const createRememberedStructs = (
   types: DebugType[],
-  allocationOf: (address: number) => Allocation | null,
-  whenCut: 'keep start' | 'forget'
+  allocationOf: (address: number) => Allocation | null
 ) => {
   const remembered = new Map<number, Map<number, Visit>>();
 
@@ -48,8 +45,7 @@ export const createRememberedStructs = (
       if (structs && resizedInPlace) {
         structs.forEach((struct, address) => {
           const fits = (index: number) => address + types[index].size <= start + size;
-          if (fits(struct.type)) return;
-          const largest = whenCut === 'keep start' ? findInStarts(types, struct, fits) : null;
+          const largest = findInStarts(types, struct, fits);
           if (largest === null) structs.delete(address);
           else structs.set(address, { ...struct, type: largest });
         });

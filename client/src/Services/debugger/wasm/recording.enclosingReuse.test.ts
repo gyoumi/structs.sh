@@ -295,4 +295,30 @@ describe('recordRun: whether a heap entry is a struct or the one it starts with'
     },
     CLANG_TIMEOUT
   );
+
+  it(
+    'stays fast when a variable and a static pointer point to the same large array',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct point { int x, y; };', // 2
+        'struct cloud { int size; struct point points[20000]; };', // 3
+        'int main(void) {', // 4
+        '    static struct cloud *cache;', // 5
+        '    cache = calloc(1, sizeof(struct cloud));', // 6
+        '    struct cloud *cloud = cache;', // 7
+        '    for (int i = 0; i < 15; i++) {', // 8
+        '        cloud->points[i].x = i;', // 9
+        '    }', // 10
+        '    return cloud->size;', // 11
+        '}', // 12
+      ].join('\n');
+
+      // It runs out of time if the static pointer has the whole array looked at again.
+      const { end, steps } = await record('cache.c', source);
+
+      expect(end, `cache.c: how it ended, after ${steps.length} steps`).toEqual({ exitCode: 0 });
+    },
+    CLANG_TIMEOUT
+  );
 });

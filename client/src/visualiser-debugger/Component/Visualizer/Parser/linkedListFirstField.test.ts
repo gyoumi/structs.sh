@@ -393,4 +393,34 @@ describe('LinkedListParser: a struct at the start of another', () => {
     },
     CLANG_TIMEOUT
   );
+
+  it(
+    'doesn’t draw the start of what an out-of-date static pointer found',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct node { int value; struct node *next; };', // 2
+        'struct queue { struct node dummy; int count; };', // 3
+        'int main(void) {', // 4
+        '    struct node *node = calloc(1, sizeof(struct node));', // 5
+        '    node->value = 12;', // 6
+        '    static struct queue *stale;', // 7
+        '    stale = calloc(1, sizeof(struct queue));', // 8
+        '    void *old = stale;', // 9
+        '    free(stale);', // 10
+        '    int *numbers = calloc(3, sizeof(int));', // 11
+        '    int same = old == (void *)numbers;', // 12
+        '    stale = NULL;', // 13
+        '    numbers[0] = 42;', // 14
+        '    return same;', // 15
+        '}', // 16
+      ];
+
+      expect(
+        await labelsAt('stale.c', source, 15, drawing('struct node')),
+        'stale.c line 15: only the node, as the queue was freed and its memory holds numbers'
+      ).toEqual(['12']);
+    },
+    CLANG_TIMEOUT
+  );
 });

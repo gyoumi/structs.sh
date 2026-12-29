@@ -66,11 +66,11 @@ const startOfType = (types: DebugType[], index: number): Start | null => {
 };
 
 /**
- * What a struct the walk found starts with. Nothing if it's only known of
- * through a union, which may not hold it.
+ * What a struct the walk found starts with. Nothing if it's uncertain, as then
+ * neither may be there.
  */
-export const startOf = (types: DebugType[], { type, inUnion }: Visit): Start | null =>
-  inUnion ? null : startOfType(types, type);
+export const startOf = (types: DebugType[], { type, uncertain }: Visit): Start | null =>
+  uncertain ? null : startOfType(types, type);
 
 /**
  * The first type that passes `test`, of a struct the walk found, the one it
