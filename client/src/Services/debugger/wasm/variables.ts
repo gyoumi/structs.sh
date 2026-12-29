@@ -16,12 +16,13 @@ export type CallFrame = {
 export type LocatedVariable = { name: string; type: number; address: number };
 
 /** null if the address is in a wasm local that wasn't reported. */
-const variableAddress = (variable: DebugVariable, frame: CallFrame): number | null =>
-  'offset' in variable
-    ? frame.frameBase + variable.offset
-    : (frame.locals.get(variable.local) ?? null);
+const variableAddress = (variable: DebugVariable, frame: CallFrame): number | null => {
+  if ('offset' in variable) return frame.frameBase + variable.offset;
+  if ('local' in variable) return frame.locals.get(variable.local) ?? null;
+  return variable.address;
+};
 
-/** The variables in scope at the statement a call is at, innermost scope first. */
+/** The variables in scope at the statement a call is at, in the debug section's order. */
 export const locateVariables = (
   debug: DebugSection,
   { sizedType }: TypeTable,
