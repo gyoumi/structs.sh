@@ -28,6 +28,11 @@ Run the fast checks for what you changed:
 pnpm check:changed
 ```
 
+Use `pnpm check:changed --explain` to see the inputs and commands without running
+them. During development, `--fast` omits Knip and asks Vitest for related tests
+when client changes touch only existing TypeScript source files. Dynamic
+imports can escape that selection. Run the default checks before pushing.
+
 Pass `--base <branch>` to choose the comparison branch. Otherwise the checks
 use the open PR's base, then the parent you saved, then `origin/dev`. If you
 branch from another parent, save it once in the new checkout. For example:
