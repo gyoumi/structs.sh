@@ -1,5 +1,5 @@
 import { UserAnnotation, DataStructureType, isLinkedListNode } from '../../../Types/annotationType';
-import { Addr, ProgramState, RecordedValue } from '../../../Types/programState';
+import { Addr, HeapValue, ProgramState, RecordedValue } from '../../../Types/programState';
 import { assertUnreachable } from '../Util/util';
 
 export type LinkedListNode = {
@@ -7,6 +7,11 @@ export type LinkedListNode = {
   data: RecordedValue;
   next: Addr;
 };
+
+/** The structs at a heap entry's address: its own, and those that it starts with. */
+function structsAt(entry: HeapValue): HeapValue[] {
+  return entry.startsWith ? [entry, ...structsAt(entry.startsWith)] : [entry];
+}
 
 /** The list nodes on the heap, in heap order, for each linked list annotation. */
 export function readLinkedListNodes(
@@ -22,15 +27,15 @@ export function readLinkedListNodes(
       }
       case DataStructureType.LinkedList: {
         Object.entries(programState.heap).forEach(([uid, heapValue]) => {
-          if (isLinkedListNode(heapValue, linkedListAnnotation)) {
-            const fields = heapValue.value;
-            const linkedListNode: LinkedListNode = {
+          structsAt(heapValue).forEach((struct) => {
+            if (!isLinkedListNode(struct, linkedListAnnotation)) return;
+            const fields = struct.value;
+            linkedList.push({
               uid: uid as Addr,
               data: fields[linkedListAnnotation.value.name].value,
               next: fields[linkedListAnnotation.next.name].value as Addr,
-            };
-            linkedList.push(linkedListNode);
-          }
+            });
+          });
         });
         break;
       }

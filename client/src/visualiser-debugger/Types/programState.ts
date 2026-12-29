@@ -53,7 +53,9 @@ export type MemoryValue = { addr: string; typeName: string; value: RecordedValue
 export type NativeTypeName = NativeType['typeName'];
 
 export type Stack = Record<Name, MemoryValue>;
-export type Heap = Record<Addr, MemoryValue>;
+/** `startsWith` is the struct that a struct starts with, at the same address. */
+export type HeapValue = MemoryValue & { startsWith?: HeapValue };
+export type Heap = Record<Addr, HeapValue>;
 
 export type ProgramState = {
   location: {
