@@ -8,8 +8,8 @@ import {
   variablesAt,
 } from './__tests__/recordingTestKit';
 
-// Structs a function is passed by value, or builds and returns. clang keeps these
-// in memory the caller sets aside, so they aren't in the function's own frame.
+// Structs a function is passed by value, or builds and returns. A caller sets aside
+// the memory for these, so they aren't in the function's own frame by default.
 
 const NODE = 'struct node { int value; struct node *next; };'; // line 1 of each program
 
@@ -91,6 +91,31 @@ describe('recordRun: structs passed and returned by value', () => {
   );
 
   it(
+    'shows a struct a function returns, when it’s declared after a loop',
+    async () => {
+      const source = [
+        NODE, // 1
+        'struct node total(int count) {', // 2
+        '    int sum = 0;', // 3
+        '    for (int i = 1; i <= count; i++) sum += i;', // 4
+        '    struct node made;', // 5
+        '    made.value = sum;', // 6
+        '    if (sum > 5) made.next = 0;', // 7
+        '    return made;', // 8
+        '}', // 9
+        'int main(void) {', // 10
+        '    return total(3).value;', // 11
+        '}', // 12
+      ].join('\n');
+
+      const { made } = variablesAt(await record('total.c', source), 8);
+
+      expect(made?.value, 'total.c line 8: made, in total(3)').toEqual({ value: 6, next: '0x0' });
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
     'keeps each call’s struct apart in recursion',
     async () => {
       const source = [
@@ -138,30 +163,52 @@ describe('recordRun: structs passed and returned by value', () => {
   it(
     'shows the heap that a struct passed by value points to',
     async () => {
+      // No other variable points to the node, before or after.
       const source = [
         '#include <stdlib.h>', // 1
         NODE, // 2
         'int second(struct node n) {', // 3
         '    return n.next->value;', // 4
         '}', // 5
-        'struct node start(void) {', // 6
-        '    struct node made = {1, malloc(sizeof(struct node))};', // 7
-        '    *made.next = (struct node) {2, 0};', // 8
-        '    return made;', // 9
+        'int main(void) {', // 6
+        '    return second((struct node) {1, calloc(1, sizeof(struct node))});', // 7
+        '}', // 8
+      ].join('\n');
+
+      expect(
+        heapAt(await record('second.c', source), 4),
+        'second.c line 4: the zeroed node that only n.next points to'
+      ).toEqual(['struct node {"value":0,"next":"0x0"}']);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'still shows a struct passed by value when the program waits after a call returns',
+    async () => {
+      const source = [
+        '#include <stdio.h>', // 1
+        NODE, // 2
+        'int slot(void) {', // 3
+        '    return 0;', // 4
+        '}', // 5
+        'int add(struct node n) {', // 6
+        '    int typed[1];', // 7
+        '    scanf("%d", &typed[slot()]);', // 8
+        '    return typed[0] + n.value;', // 9
         '}', // 10
         'int main(void) {', // 11
-        '    return second(start());', // 12
+        '    return add((struct node) {5, 0});', // 12
         '}', // 13
       ].join('\n');
 
-      const recording = await record('second.c', source);
+      const { end } = await record('add.c', source, { input: { text: '', eof: false } });
+      const at = 'waitingForInput' in end ? end.at : undefined;
 
-      expect(heapAt(recording, 9), 'second.c line 9: the node only made.next points to').toEqual([
-        'struct node {"value":2,"next":"0x0"}',
-      ]);
-      expect(heapAt(recording, 4), 'second.c line 4: the node only n.next points to').toEqual([
-        'struct node {"value":2,"next":"0x0"}',
-      ]);
+      expect(
+        [at?.function, at?.line, at?.variables.n?.value],
+        `add.c, waiting for input on line 8 once slot returned: where it is, and n (it ended with ${JSON.stringify(end)})`
+      ).toEqual(['add', 8, { value: 5, next: '0x0' }]);
     },
     CLANG_TIMEOUT
   );

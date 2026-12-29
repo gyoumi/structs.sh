@@ -23,11 +23,11 @@ const FIXTURES: [(&str, &[u8]); 5] = [
 /// Calls the instrumenter adds, which every instrumented program imports.
 const TRACE_IMPORTS: [&str; 8] = [
     "structs.allocated",
-    "structs.argument",
     "structs.enter",
     "structs.exit",
     "structs.freed",
     "structs.line",
+    "structs.local",
     "structs.null",
     "structs.reallocated",
 ];
@@ -179,24 +179,32 @@ fn code_that_runs_is_not_given_the_name_or_variables_of_a_function_nothing_calls
 }
 
 #[test]
-fn a_struct_passed_or_returned_by_value_lives_where_an_argument_points() {
+fn a_struct_passed_by_value_lives_where_a_wasm_local_points() {
     // fixtures/by_value.c. In wasm, value_of(int extra, struct node n) takes
-    // extra and n's address, and make(int value) takes the address to build
-    // its result at, then value.
+    // extra and n's address, which are its locals 0 and 1.
     let debug = debug_section(FIXTURES[4].1);
+    let statement = statement_on_line(&debug, 7);
 
-    for (line, function, variable) in [
-        (7, "value_of", r#""argument":1}"#),
-        (12, "make", r#""argument":0}"#),
-    ] {
-        let statement = statement_on_line(&debug, line);
-        assert!(
-            statement.is_some_and(|statement| statement.contains(variable)
-                && statement.matches(r#""name":"#).count() == 2
-                && statement.matches(r#""offset":"#).count() == 1),
-            "by_value.wasm structs.debug: the statement on line {line}, in {function}, should list two variables, its int at an offset from the frame and its struct node with {variable:?}; got {statement:?} in {debug}"
-        );
-    }
+    assert!(
+        statement.is_some_and(|statement| statement
+            .contains(r#"{"name":"extra","type":0,"offset":"#)
+            && statement.contains(r#","local":1}]}"#)),
+        "by_value.wasm structs.debug: the statement on line 7, in value_of, should list extra at an offset from the frame, then n with \"local\":1; got {statement:?} in {debug}"
+    );
+}
+
+#[test]
+fn a_struct_that_is_returned_lives_in_the_frame() {
+    // fixtures/by_value.c: compileC has clang build make's `made` there,
+    // rather than straight in the caller's memory.
+    let debug = debug_section(FIXTURES[4].1);
+    let statement = statement_on_line(&debug, 12);
+
+    assert!(
+        statement.is_some_and(|statement| statement.contains(r#""name":"made""#)
+            && statement.matches(r#""offset":"#).count() == 2),
+        "by_value.wasm structs.debug: the statement on line 12, in make, should list value and made, each at an offset from the frame; got {statement:?} in {debug}"
+    );
 }
 
 #[test]

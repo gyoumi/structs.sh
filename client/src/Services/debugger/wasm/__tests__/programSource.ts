@@ -62,7 +62,7 @@ const writeFunction = (
     ...writer.block(signature.body, scope),
     '}',
     'out:;',
-    // clang builds a struct that's returned by name in the caller's memory, not in the frame.
+    // By default, clang builds a struct that's returned by name in the caller's memory.
     ...(signature.returns === 'struct'
       ? [
           `struct pair made = make_pair(${result.c});`,

@@ -82,8 +82,11 @@ export const compileC = async (fileName: string, source: string): Promise<Compil
     const files = await commands.clang(
       // -x c compiles the file as C whatever its name ends in. clang reads a
       // name like "-main.c" as an option even after --, so it gets a ./ path.
+      // Without -fno-elide-constructors, clang builds a local struct that's
+      // returned in the caller's memory, and its debug info doesn't always say
+      // where that is.
       [
-        ...['-g', '-O0', '-fno-color-diagnostics', '-o', OUTPUT],
+        ...['-g', '-O0', '-fno-elide-constructors', '-fno-color-diagnostics', '-o', OUTPUT],
         ...['-Wl,--wrap=__stdio_read', '-x', 'c', inputPath(fileName)],
         ...['-x', 'none', helperPath],
       ],
