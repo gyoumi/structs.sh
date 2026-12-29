@@ -188,4 +188,20 @@ test.describe('crumbs game streaks and history', () => {
     await crumbsHistory.expectNoLoadError(ctx);
     expect(await crumbsPage.values(), `${ctx}: Crumb array should show ${fmt(CRUMBS_12.start.values)}`).toEqual([...CRUMBS_12.start.values]);
   });
+
+  test("a last try that can't be saved still counts on the page, with an alert and no streak", async ({ crumbsPage, crumbsTemplate, crumbsHistory }) => {
+    await crumbsHistory.serveOnly(DAY_21);
+    await crumbsPage.open();
+    await swapRunSkip(crumbsPage, null, `${DAY_21.date} try 1`);
+    await swapRunSkip(crumbsPage, CRUMBS_12.goal.swap, `${DAY_21.date} try 2`);
+
+    await crumbsHistory.failStorageWrites();
+    await swapRunSkip(crumbsPage, CRUMBS_12.highFromGoal.swap, `${DAY_21.date} try 3 with quota full`);
+    const chips = [`${CRUMBS_12.start.count}`, `${CRUMBS_12.goal.count} ⭐`, `${CRUMBS_12.highFromGoal.count} ⭐`];
+    const failedCtx = `${DAY_21.date} after 3rd try failed to save`;
+    await crumbsHistory.expectSaveFailedAlert(failedCtx);
+    await crumbsHistory.expectStreak(null, `${failedCtx}: streak must not increase for an unsaved 3rd try`);
+    await crumbsTemplate.expectTryChips(chips, failedCtx);
+    expect(await crumbsPage.canShare(), `${failedCtx}: Share should be enabled`).toBe(true);
+  });
 });
