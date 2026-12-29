@@ -1,5 +1,5 @@
 import type { DrawnLists } from './drawLists';
-import type { Curve, Spot } from './listArrows';
+import { type Curve, samplesOf, type Spot } from './listArrows';
 
 const FIRST_BASELINE_BELOW_NODE = 74;
 const BASELINE_STEP = 20;
@@ -11,24 +11,12 @@ const NODE_RADIUS = 26;
 const MARKER_HALF_WIDTH = 7;
 const MARKER_TOP_OFFSET = 26;
 const MARKER_BOTTOM_OFFSET = 53;
-const CURVE_SAMPLES = 96;
 
 export type NameSpot = { x: number; y: number };
 
 type PlacedName = NameSpot & { name: string; width: number };
 
 type Box = { left: number; right: number; top: number; bottom: number };
-
-const cubicAt = ([p0, p1, p2, p3]: Curve, t: number): Spot => {
-  const u = 1 - t;
-  return {
-    x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
-    y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
-  };
-};
-
-const samplesOf = (curve: Curve): Spot[] =>
-  Array.from({ length: CURVE_SAMPLES + 1 }, (_, i) => cubicAt(curve, i / CURVE_SAMPLES));
 
 type NodesByKey = ReadonlyMap<string, DrawnLists['nodes'][number]>;
 

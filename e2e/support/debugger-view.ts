@@ -5,9 +5,9 @@ import { expect, type Locator, type Page } from '@playwright/test';
  * DebuggerPage gives it; tests go through it.
  *
  * The slider is the one under the step buttons, over every step fetched so
- * far, the first being 0. The canvas starts locked, centred on the drawing at
- * 100%. Unlocked, the mouse wheel over it zooms and dragging it pans; locking
- * it again goes back to the centred view at 100%.
+ * far, the first being 0. The canvas starts locked, showing the whole drawing at
+ * 100%, or zoomed out as far as it must. Unlocked, the mouse wheel over it zooms
+ * and dragging it pans; locking it again goes back to the view of it all.
  */
 export class DebuggerView {
   constructor(

@@ -66,6 +66,26 @@ const BY_HAND: Record<string, { line: number; when: string; layer: Layer }[]> = 
       },
     },
   ],
+  'long_list.c': [
+    {
+      line: 18,
+      when: 'three nodes prepended, so 3 is first',
+      layer: {
+        nodes: ['1', '2', '3'],
+        arrows: ['3 -> 2', '2 -> 1'],
+        names: ['list: 3'],
+      },
+    },
+    {
+      line: 20,
+      when: 'six more prepended, so 9 is first',
+      layer: {
+        nodes: ['1', '2', '3', '4', '5', '6', '7', '8', '9'],
+        arrows: ['9 -> 8', '8 -> 7', '7 -> 6', '6 -> 5', '5 -> 4', '4 -> 3', '3 -> 2', '2 -> 1'],
+        names: ['list: 9'],
+      },
+    },
+  ],
   'long_values.c': [
     {
       line: 27,

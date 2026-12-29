@@ -6,18 +6,18 @@ fix must include before/after verification videos proving reproduction and fix,
 and remove any temporary action-generator workaround recorded below.
 
 **On `structs-compiler`,** the debugger's drawing is new. It was checked against these findings on 28 December 2026
-by running their repros on it, except where the table says otherwise, and `dev` up to #318 was merged in on
+by running their repros on it, except where the table says otherwise, and `dev` up to #319 was merged in on
 29 December. The findings `dev` still has stay open below, and Bombadil's debugger specs still read the old drawing.
 
 | Finding | On the new drawing |
 |---|---|
 | B29, B31, B32, B67 | Gone, but still open on `dev` |
 | B34, B37, B39 to B41, B45, B62 | Gone. `dev` fixed them in the old drawing, and the new one has its own code for them |
-| B33, B43, B44, B46 to B49 | Gone, with `dev`'s fix |
+| B33, B43, B44, B46 to B50 | Gone, with `dev`'s fix |
 | B42 | Not seen. Its cause, `AnimatePresence`, isn't used, and the next step removes whatever a step left behind |
 | B30 | Gone: the settings are kept, and since #304 a closed section stays closed too |
 | B35, B36 | Gone. A next is now a field whose type, seen through typedefs, points to the struct itself (`links` in `TypeDeclaration`) |
-| B38, B50 | Not run. The code they name works as before |
+| B38 | Not run. The code it names works as before |
 
 - **B1. In-flight `createTree`/`load` fade-in resurrects hidden edges/nodes.** (Fixed in #309.)
   - **Found by:** `bstSettledTreeValid` (`1c.1`, 2/3 live runs on `/visualiser/binary-search-trees` and `/-1-2-3`).
@@ -321,11 +321,11 @@ by running their repros on it, except where the table says otherwise, and `dev` 
   - **Fix:** A resize observer tracks the drawing pane, including changes during page load. Resizing keeps the view's centre and zoom. Bombadil changes the viewport while locked and unlocked and checks the view against the measured pane.
   - **Lost observer callback:** on a phone the compiler's progress row makes the pane go 638, 618, 638 while loading. In a page that a debugger pauses and captures, as Bombadil does, the last change sometimes never reached the observer and the view stayed at 618. It was not seen in Chromium without that. The pane is therefore measured again when the view's animation ends.
 
-- **B50. The locked view cuts off long lists.** (Minor.)
+- **B50. The locked view cuts off long lists.** (Fixed.)
   - **Found by:** `2c.5` probes on `/debugger`.
   - **Repro:** draw a list of 9 nodes at 1280x800 (pane 489x350, about 1400 units across): the locked view shows only 7 of them, and the first and last are out of sight with nothing to say so. With 8, about half of each outer node is cut off. Unlocking and zooming out shows them all. Tall drawings are cut off too: that pane is 1000 units high, so from about four rows of nodes on, such as three nodes sharing a next above another list. Since #286 spread such nodes out (B40), this takes fewer of them.
   - **Root cause:** locking always goes to 100% (a viewBox of `2*max(pane,500)`), whatever the drawing's size.
-  - **Temporary gate:** none: nothing checks that the whole drawing is seen. Add a check when fixing B50.
+  - **Fix:** locked, the view zooms out just far enough to show every node, its value, its names and room for its arrows, never past 100% and never below 25%, the limit of manual zoom. A drawing that fits stays centred on its nodes' mean, moved only as far as needed. The percent label shows the scale, and unlocking keeps the view. A drawing too big even for 25% is still cut off. Bombadil computes the same view and checks it (`viewMatches`), and `wholeDrawingSeen` checks on the page that no node, value or name lies outside the svg while locked above 25%. Playwright checks 9 and 3 nodes at 1280x800, 9 on a phone, and unlocking (`debugger-fit.spec.ts`).
 
 - **B51. Leaving `/crumbs` while the answer's body arrives logs an error.** (Minor.)
   - **Found by:** the review of `3a.1`, on `/crumbs`, and confirmed by a probe.

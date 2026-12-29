@@ -1826,7 +1826,9 @@ stepping forward from step 0, without storing whole drawings for up to 100,000 s
 - `FrontendState` (`Types/frontendType.ts`) simplifies to `{ trees?: DrawnTrees; lists?: DrawnLists }`
   (`INITIAL_GRAPH = {}`).
 - `viewCentre` centres on the bounding box of all drawn nodes across both `trees` and `lists`, scaled by 2
-  (or `{ x: 0, y: 0 }` when empty).
+  (or `{ x: 0, y: 0 }` when empty). Since `dev`'s #319 the locked view also zooms out, to 25% at most, to
+  show the whole drawing with its names and arrows. `drawnArea.ts` measures it in place of `viewCentre`,
+  and `homeView.ts` picks the view.
 - `ProgramParser.parseState(programState, annotation, previousLists?)` returns `{ trees, lists }` using
   `drawTrees` and `drawLists`.
 - `LinkedList` (`Component/Visualizer/Visulizer/linkedListVisualizer.tsx`) renders only `SvgComponent`

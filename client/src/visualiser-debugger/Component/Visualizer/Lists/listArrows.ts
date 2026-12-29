@@ -22,6 +22,8 @@ const LANE_BEND = 14;
 const SPREAD = 65;
 const WIDEST_GAP = 45;
 
+const CURVE_SAMPLES = 96;
+
 const inRadians = (degrees: number) => (degrees * Math.PI) / 180;
 
 /** The spot at an angle round `centre`: 180° is to its left, 90° straight down. */
@@ -68,3 +70,15 @@ export const arrowBack = (from: Spot, to: Spot, columnsCrossed: number): Curve =
   const control = { x: (from.x + to.x) / 2, y: from.y - controlAbove(columnsCrossed) };
   return [start, partWay(start, control, 2 / 3), partWay(end, control, 2 / 3), end];
 };
+
+const cubicAt = ([p0, p1, p2, p3]: Curve, t: number): Spot => {
+  const u = 1 - t;
+  return {
+    x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+    y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
+  };
+};
+
+/** Spots along a curve, close enough together to stand for all of it. */
+export const samplesOf = (curve: Curve): Spot[] =>
+  Array.from({ length: CURVE_SAMPLES + 1 }, (_, i) => cubicAt(curve, i / CURVE_SAMPLES));
