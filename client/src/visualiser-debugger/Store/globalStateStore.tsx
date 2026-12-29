@@ -5,9 +5,16 @@ import { Parser } from '../Component/Visualizer/Parser/parser';
 import { parserFactory } from '../Component/Visualizer/Parser/parserFactory';
 import { VisualizerComponent } from '../Component/Visualizer/Visulizer/visualizer';
 import { visualizerFactory } from '../Component/Visualizer/Visulizer/visualizerFactory';
-import { DataStructureAnnotation, StackAnnotation, UserAnnotation } from '../Types/annotationType';
-import { ProgramState, INITIAL_PROGRAM_STATE } from '../Types/programState';
+import {
+  DataStructureAnnotation,
+  DataStructureType,
+  StackAnnotation,
+  StructRole,
+  UserAnnotation,
+} from '../Types/annotationType';
+import { Name, ProgramState, INITIAL_PROGRAM_STATE } from '../Types/programState';
 import { VisualizerType } from '../Types/visualizerType';
+import { TypeSetting, syncTypeAnnotation, transitionTypeSetting } from './typeSettings';
 
 export type UiState = {
   visualizerDimension: {
@@ -20,6 +27,7 @@ export type UiState = {
 export type VisualizerConfig = {
   visualizerType: VisualizerType;
   userAnnotation: UserAnnotation;
+  typeSettings: Record<Name, TypeSetting>;
   visComponent: VisualizerComponent;
   parser: Parser;
   typeDeclarations: TypeDeclaration[];
@@ -46,6 +54,7 @@ export const DEFAULT_GLOBAL_STORE: GlobalStateStore = {
       stackAnnotation: {},
       typeAnnotation: {},
     },
+    typeSettings: {},
     visComponent: visualizerFactory(VisualizerType.LINKED_LIST),
     parser: parserFactory(VisualizerType.LINKED_LIST),
     typeDeclarations: [],
@@ -65,6 +74,7 @@ type GlobalStoreActions = {
   updateUserAnnotation: (annotation: UserAnnotation) => void;
   updateStackAnnotation: (annotation: StackAnnotation) => void;
   updateTypeAnnotation: (annotation: DataStructureAnnotation) => void;
+  setTypeRole: (declaration: TypeDeclaration, role: StructRole) => void;
   addTypeDeclaration: (type: TypeDeclaration) => void;
   setLatestProgramState: (programState: ProgramState) => void;
   clearTypeDeclarations: () => void;
@@ -144,6 +154,16 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
           (state) => ({
             visualizer: {
               ...state.visualizer,
+              typeSettings:
+                typeAnnotation.type === DataStructureType.LinkedList
+                  ? {
+                      ...state.visualizer.typeSettings,
+                      [typeAnnotation.typeName]: {
+                        status: 'linkedList',
+                        annotation: typeAnnotation,
+                      },
+                    }
+                  : state.visualizer.typeSettings,
               userAnnotation: {
                 ...state.visualizer.userAnnotation,
                 typeAnnotation: {
@@ -157,14 +177,70 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
           'updateTypeAnnotation'
         );
       },
+      setTypeRole: (declaration: TypeDeclaration, role: StructRole) => {
+        set(
+          (state) => {
+            const { typeSettings, userAnnotation } = state.visualizer;
+            const current = Object.prototype.hasOwnProperty.call(typeSettings, declaration.typeName)
+              ? typeSettings[declaration.typeName]
+              : undefined;
+            const nextSetting = transitionTypeSetting(current, {
+              type: 'setRole',
+              declaration,
+              role,
+            });
+            return {
+              visualizer: {
+                ...state.visualizer,
+                typeSettings: {
+                  ...typeSettings,
+                  [declaration.typeName]: nextSetting,
+                },
+                userAnnotation: {
+                  ...userAnnotation,
+                  typeAnnotation: syncTypeAnnotation(
+                    userAnnotation.typeAnnotation,
+                    declaration.typeName,
+                    nextSetting
+                  ),
+                },
+              },
+            };
+          },
+          false,
+          'setTypeRole'
+        );
+      },
       addTypeDeclaration: (type: TypeDeclaration) => {
         set(
-          (state) => ({
-            visualizer: {
-              ...state.visualizer,
-              typeDeclarations: [...state.visualizer.typeDeclarations, type],
-            },
-          }),
+          (state) => {
+            const { typeSettings, userAnnotation } = state.visualizer;
+            const current = Object.prototype.hasOwnProperty.call(typeSettings, type.typeName)
+              ? typeSettings[type.typeName]
+              : undefined;
+            const nextSetting = transitionTypeSetting(current, {
+              type: 'declare',
+              declaration: type,
+            });
+            return {
+              visualizer: {
+                ...state.visualizer,
+                typeDeclarations: [...state.visualizer.typeDeclarations, type],
+                typeSettings: {
+                  ...typeSettings,
+                  [type.typeName]: nextSetting,
+                },
+                userAnnotation: {
+                  ...userAnnotation,
+                  typeAnnotation: syncTypeAnnotation(
+                    userAnnotation.typeAnnotation,
+                    type.typeName,
+                    nextSetting
+                  ),
+                },
+              },
+            };
+          },
           false,
           'addTypeDeclaration'
         );
@@ -178,6 +254,11 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
             visualizer: {
               ...state.visualizer,
               typeDeclarations: [],
+              typeSettings: {},
+              userAnnotation: {
+                ...state.visualizer.userAnnotation,
+                typeAnnotation: {},
+              },
             },
           }),
           false,
@@ -189,6 +270,7 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
           (state) => ({
             visualizer: {
               ...state.visualizer,
+              typeSettings: {},
               userAnnotation: {
                 stackAnnotation: {},
                 typeAnnotation: {},

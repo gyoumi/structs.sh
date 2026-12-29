@@ -18,8 +18,8 @@ const Configuration = () => {
       }}
     >
       <CollapsibleSection section="types" title="Types">
-        {typeDeclarations.map((declaration, index) => (
-          <TypeAnnotation typeDeclaration={declaration} key={index} />
+        {typeDeclarations.map((declaration) => (
+          <TypeAnnotation typeDeclaration={declaration} key={declaration.typeName} />
         ))}
       </CollapsibleSection>
 

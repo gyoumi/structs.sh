@@ -4,7 +4,7 @@
 // Next Node, or impossible (the error). Stack roles go by variable name for the
 // whole session, and only what the user chose is kept. changedAt is the latest
 // step at the last real change of a setting. The view (tab, open sections) and
-// the settings survive toggles and tabs (B30 is gated); Compile empties it.
+// the settings survive toggles and tabs; Compile empties it.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
@@ -197,7 +197,7 @@ describe('the view: sections and tabs', () => {
     expectSame(FRESH_CONFIG, tabSelected('configure'), 'already Configure');
     expectSame(listed({ shownView: view({ tab: 'inspect' }) }), tabSelected('inspect'), 'already Inspect');
   });
-  it('settings, stack choices and changedAt survive toggles and tabs (what is right; B30 gated)', () => {
+  it('settings, stack choices and changedAt survive toggles and tabs', () => {
     const settings = settingsWith({ 'struct item': listNode('double weight', 'struct item * prev'), 'struct pair': IMPOSSIBLE, 'struct node': NOT_VISUALIZED });
     const start = listed({ settings, stack: { list: NV, count: LL }, latest: 12, changedAt: 9 });
     const at = (shownView) => listed({ shownView, settings, stack: { list: NV, count: LL }, latest: 12, changedAt: 9 });

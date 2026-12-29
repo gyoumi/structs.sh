@@ -43,9 +43,9 @@ type Model = {
   rolesDifference: string | null;
   /** The open select offers other fields than its type has. */
   optionsDifference: string | null;
-  /** annotate.c from SETTLED_LINE on, at a fresh step (B32), while B29 does not apply. */
+  /** annotate.c from SETTLED_LINE on, at any step. */
   drawing: { subject: string; expected: Expected; difference: string | null } | null;
-  /** A fresh step whose variables were once seen as rows. */
+  /** Any step whose variables were once seen as rows. */
   labels: { subject: string; wrong: string[] } | null;
   /** `afterChoice`: this state's action chose a role or a field. */
   menus: { afterChoice: boolean; closed: boolean; select: boolean };
@@ -222,15 +222,13 @@ function nextModel(state: State): Model {
   const program = compile.status === 'started' ? compile.program.name : null;
   const shown = readShownConfig(doc);
   const drawn = readDrawing(doc);
-  // B32: a step made before the last change keeps its old drawing, so only fresh steps are compared.
-  const fresh = watch.status === 'listed' && index >= watch.changedAt;
   // Before a step is shown the slider says 0 too, with no line and no rows (B11).
   if (watch.status === 'listed' && line !== null && shown.stack !== null) rowsByStep[`${program}:${index}`] = shown.stack.map((row) => row.text);
   // Only the session's own file highlights a line, so while another is open nothing is expected.
-  const expected = watch.status === 'listed' && program === 'annotate.c' && line !== null && line >= SETTLED_LINE && fresh ? expectedDrawing(watch) : null;
+  const expected = watch.status === 'listed' && program === 'annotate.c' && line !== null && line >= SETTLED_LINE ? expectedDrawing(watch) : null;
   const drawing = expected && { subject: `${subject}:${index}`, expected, difference: drawingDifference(expected, drawn) };
   const rows = rowsByStep[`${program}:${index}`] ?? null;
-  const labels = fresh && rows ? { subject: `${subject}:${index}`, wrong: wrongLabels(watch, rows, drawn) } : null;
+  const labels = watch.status === 'listed' && rows ? { subject: `${subject}:${index}`, wrong: wrongLabels(watch, rows, drawn) } : null;
   const shownMenus = menusShown(doc);
   const closed = shownMenus.menus === 0 && !shownMenus.select && !shownMenus.bodyBlocked;
   if (chose) {

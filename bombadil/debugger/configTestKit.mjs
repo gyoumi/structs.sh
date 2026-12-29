@@ -82,9 +82,9 @@ export const drawing = (bands, edges, extra = []) => ({
 /** annotate.c drawn with the default settings, as measured: 10 20 30, and 4 in a band below. */
 export const DEFAULT_DRAWING = deepFreeze(drawing(
   [band(100, ['10', 'list'], ['20'], ['30', 'last']), band(700, ['4', 'solo'])],
-  ['0x102d0-0x102b0', '0x102b0-0x10290'],
+  ['0x1002d0-0x1002b0', '0x1002b0-0x100290'],
 ));
-export const DEFAULT_EXPECTED = deepFreeze({ chains: [['10<-list', '20', '30<-last'], ['4<-solo']], edges: ['0x102b0-0x10290', '0x102d0-0x102b0'] });
+export const DEFAULT_EXPECTED = deepFreeze({ chains: [['10<-list', '20', '30<-last'], ['4<-solo']], edges: ['0x1002b0-0x100290', '0x1002d0-0x1002b0'] });
 
 // Assertions --------------------------------------------------------------------
 const plain = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
