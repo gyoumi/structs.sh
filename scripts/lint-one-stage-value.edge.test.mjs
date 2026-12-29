@@ -317,6 +317,42 @@ const mixedHooksEdgeInvalid = [
     errors: [{ messageId: 'mixedLifecycleHooks' }],
   },
   {
+    name: 'mixedLifecycleHooks: useState<Flag>(false) with type Flag = boolean + nullable useState must report mixedLifecycleHooks',
+    code: lines(
+      'type Flag = boolean;',
+      'function Loader({ initial }: { initial: Flag }) {',
+      '  const [loading, setLoading] = useState<Flag>(initial);',
+      '  const [error, setError] = useState<string | null>(null);',
+      '  return [loading, setLoading, error, setError];',
+      '}',
+    ),
+    errors: [{ messageId: 'mixedLifecycleHooks' }],
+  },
+  {
+    name: "flatStageWithNullables: status: 'idle' | RequestStatus with a local union RequestStatus + 2 optional fields must report flatStageWithNullables",
+    code: lines(
+      "type RequestStatus = 'loading' | 'success' | 'failed';",
+      'interface Loader {',
+      "  status: 'idle' | RequestStatus;",
+      '  data?: string;',
+      '  error?: string;',
+      '}',
+    ),
+    errors: [{ messageId: 'flatStageWithNullables' }],
+  },
+  {
+    name: "flatStageWithNullables: status: 'idle' | RequestStatus with a local enum RequestStatus + 2 optional fields must report flatStageWithNullables",
+    code: lines(
+      'enum RequestStatus { Loading, Failed }',
+      'interface Loader {',
+      "  status: 'idle' | RequestStatus;",
+      '  data?: string;',
+      '  error?: string;',
+      '}',
+    ),
+    errors: [{ messageId: 'flatStageWithNullables' }],
+  },
+  {
     name: 'mixedLifecycleHooks: boolean useState at component top level + nullable useState inside nested unconditional block in same function must report mixedLifecycleHooks',
     code: lines(
       'function Loader() {',

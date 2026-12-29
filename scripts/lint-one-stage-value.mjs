@@ -55,12 +55,18 @@ function nullableType(type, types) {
 }
 const isNullableTypeNode = (type, types) => nullableType(type, types) === true;
 
+// A string literal, or a local enum or union of string literals by name.
+function isStageMember(type, types) {
+  const t = resolveType(type, types);
+  return t?.type === 'TSEnumDeclaration' || unionMembers(t).every(isStringLiteralType);
+}
+
 function isStageTypeNode(type, types) {
   const t = resolveType(type, types);
   if (t?.type === 'TSEnumDeclaration') return true;
   if (t?.type === 'TSTypeReference') return UNRESOLVED_STAGE_TYPE.test((t.typeName.right ?? t.typeName).name);
   const members = unionMembers(t);
-  return members.length >= 2 && members.every(isStringLiteralType);
+  return members.length >= 2 && members.every((member) => isStageMember(member, types));
 }
 
 const isBooleanType = (annotation) => isBooleanTypeNode(annotation?.typeAnnotation);
@@ -90,7 +96,6 @@ function isBooleanHookCall(init, types) {
 
 function isNullableUseStateCall(init, types) {
   if (init?.type !== 'CallExpression' || hookName(init.callee) !== 'useState') return false;
-  if (isBooleanHookCall(init, types)) return false;
   const typeArgument = (init.typeArguments ?? init.typeParameters)?.params[0];
   const declared = typeArgument ? nullableType(typeArgument, types) : undefined;
   if (declared !== undefined) return declared;
