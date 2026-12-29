@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import AnimationProducer, { type DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
-import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
+import { canvasTheme, setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import VisualiserController from '@/visualiser-src/controller/VisualiserController';
+import { canvasThemes } from '@/visualiser/canvasThemes';
 import { fitView } from '@/visualiser/stageBounds';
 import { formatArray, freshElements } from '@/test/sortingParity';
 import { stubSvgLayout } from '@/test/svgLayout';
@@ -22,12 +23,20 @@ beforeEach(() => {
   freshElements([]);
 });
 
+afterEach(() => {
+  setCanvasTheme();
+});
+
 const MERGE_ROW_GAP = 42;
-const VIEWPORT = { width: 390, height: 354 };
-const FIT_OPTIONS = { mode: 'always', transition: 'instant', insetTop: 0, insetRight: 0 } as const;
+const PHONE_STAGE = { width: 362, height: 354 };
+const PHONE_FIT_OPTIONS = {
+  mode: 'always',
+  transition: 'instant',
+  insetTop: 56,
+  insetRight: 58,
+} as const;
 
 type Rect = { left: number; right: number; top: number; bottom: number };
-type BoundsSetter = { setTargetBounds?: (bounds: DrawingBounds | null) => void };
 
 const buildController = (producer: AnimationProducer) => {
   const controller = new VisualiserController();
@@ -110,13 +119,14 @@ const assertRectInViewport = (
   const sx2 = view.x + rect.right * view.scale;
   const sy1 = view.y + rect.top * view.scale;
   const sy2 = view.y + rect.bottom * view.scale;
+  const maxRight = PHONE_STAGE.width - PHONE_FIT_OPTIONS.insetRight;
   expect(sx1, `${ctx}: screenLeft ${sx1} >= 0`).toBeGreaterThanOrEqual(0);
-  expect(sx2, `${ctx}: screenRight ${sx2} <= ${VIEWPORT.width}`).toBeLessThanOrEqual(
-    VIEWPORT.width
+  expect(sx2, `${ctx}: screenRight ${sx2} <= ${maxRight}`).toBeLessThanOrEqual(maxRight);
+  expect(sy1, `${ctx}: screenTop ${sy1} >= ${PHONE_FIT_OPTIONS.insetTop}`).toBeGreaterThanOrEqual(
+    PHONE_FIT_OPTIONS.insetTop
   );
-  expect(sy1, `${ctx}: screenTop ${sy1} >= 0`).toBeGreaterThanOrEqual(0);
-  expect(sy2, `${ctx}: screenBottom ${sy2} <= ${VIEWPORT.height}`).toBeLessThanOrEqual(
-    VIEWPORT.height
+  expect(sy2, `${ctx}: screenBottom ${sy2} <= ${PHONE_STAGE.height}`).toBeLessThanOrEqual(
+    PHONE_STAGE.height
   );
 };
 
@@ -124,18 +134,13 @@ describe('SortsAnimationProducer target bounds', () => {
   it('exposes setTargetBounds to stamp stepBounds on runners and clear back to null', () => {
     const [element] = freshElements([10]);
     const producer = new SortsAnimationProducer();
-    const { setTargetBounds } = producer as unknown as BoundsSetter;
-    expect(
-      typeof setTargetBounds,
-      'new SortsAnimationProducer(): expected public setTargetBounds(bounds) method'
-    ).toBe('function');
 
     const envelope: DrawingBounds = { x: 10, y: 20, width: 300, height: 240 };
-    setTargetBounds?.call(producer, envelope);
+    producer.setTargetBounds(envelope);
     producer.highlightItem(element, canvasTheme.accent);
     producer.finishSequence();
 
-    setTargetBounds?.call(producer, null);
+    producer.setTargetBounds(null);
     producer.highlightItem(element, canvasTheme.ink);
     producer.finishSequence();
 
@@ -235,18 +240,23 @@ describe('unaffected sorting algorithms', () => {
   });
 });
 
-describe('fitView containment on 390x354 stage', () => {
+describe('fitView containment on 362x354 phone stage (light theme)', () => {
   const cases = [
+    [99, 0],
     [8, 1, 6, 3, 2, 7, 4, 5],
-    [100, 1, 50, 25],
+    [99, 10, 80, 20, 70, 30, 60],
   ];
 
-  it('fits every Merge sort row-1 and dropped row-2 bar and label inside [0, 390] x [0, 354]', () => {
+  beforeEach(() => {
+    setCanvasTheme(canvasThemes.light);
+  });
+
+  it('fits every Merge sort row-1 and dropped row-2 bar and label inside stage clearances', () => {
     cases.forEach((values) => {
       const label = `mergeSort(${formatArray(values)})`;
       const bounds = runSort(mergeSort, values).controller.boundsAt(0);
       expect(bounds, `${label}: expected non-null boundsAt(0) for fitView`).not.toBeNull();
-      const view = fitView({ status: 'unfitted' }, bounds!, VIEWPORT, FIT_OPTIONS);
+      const view = fitView({ status: 'unfitted' }, bounds!, PHONE_STAGE, PHONE_FIT_OPTIONS);
       expect(view.status, `${label}: expected fitView status 'fitted'`).toBe('fitted');
       if (view.status !== 'fitted') return;
       const { drop } = mergeRequired(values);
@@ -267,12 +277,12 @@ describe('fitView containment on 390x354 stage', () => {
     });
   });
 
-  it('fits every Quick sort bar and both -1 and len pointers inside [0, 390] x [0, 354]', () => {
+  it('fits every Quick sort bar and both -1 and len pointers inside stage clearances', () => {
     cases.forEach((values) => {
       const label = `quickSort(${formatArray(values)})`;
       const bounds = runSort(quickSort, values).controller.boundsAt(0);
       expect(bounds, `${label}: expected non-null boundsAt(0) for fitView`).not.toBeNull();
-      const view = fitView({ status: 'unfitted' }, bounds!, VIEWPORT, FIT_OPTIONS);
+      const view = fitView({ status: 'unfitted' }, bounds!, PHONE_STAGE, PHONE_FIT_OPTIONS);
       expect(view.status, `${label}: expected fitView status 'fitted'`).toBe('fitted');
       if (view.status !== 'fitted') return;
       values.forEach((v, idx) => {
