@@ -323,4 +323,36 @@ describe('recordRun: heap structs that share memory in a union', () => {
     },
     CLANG_TIMEOUT
   );
+
+  it(
+    'doesn’t say what a struct in a union starts with after its block shrinks around it',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct point { int x, y; };', // 2
+        'struct line { struct point start; int length; };', // 3
+        'struct shape { int kind; union { int raw; struct line line; }; int size; };', // 4
+        'int main(void) {', // 5
+        '    struct shape *shape = calloc(1, sizeof(struct shape));', // 6
+        '    shape->raw = 7;', // 7
+        '    void *small = realloc(shape, sizeof(int) + sizeof(struct line));', // 8
+        '    int same = small == (void *)shape;', // 9
+        '    shape = NULL;', // 10
+        '    return same;', // 11
+        '}', // 12
+      ].join('\n');
+
+      const recording = await record('fits.c', source);
+
+      expect(recording.end, 'fits.c: realloc shrinks the block where it is').toEqual({
+        exitCode: 1,
+      });
+      const last = recording.steps.filter(({ line }) => line === 11).at(-1);
+      expect(
+        Object.values(last?.heap ?? {}).map(({ typeName, startsWith }) => [typeName, startsWith]),
+        'fits.c line 11: only the line, not said to start with a point the union never held'
+      ).toEqual([['struct line', undefined]]);
+    },
+    CLANG_TIMEOUT
+  );
 });
