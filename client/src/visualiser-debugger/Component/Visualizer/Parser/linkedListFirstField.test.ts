@@ -135,4 +135,53 @@ describe('LinkedListParser: a struct at the start of another', () => {
     },
     CLANG_TIMEOUT
   );
+
+  it(
+    'skips a struct with the same name and fields as the nodes, if its next isn’t a pointer',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'typedef struct node { int value, next; } data;', // 2
+        'int main(void) {', // 3
+        '    struct node { data data; int value; struct node *next; };', // 4
+        '    struct node *node = calloc(1, sizeof(struct node));', // 5
+        '    node->value = 12;', // 6
+        '    node->data.value = 42;', // 7
+        '    return node->data.next;', // 8
+        '}', // 9
+      ];
+
+      expect(
+        await labelsAt('same.c', source, 8, drawing('struct node')),
+        'same.c line 8: the node, not the data of the same name that it starts with'
+      ).toEqual(['12']);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'skips a struct with the same name as the nodes and a pointer called next, but no value',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct node { int value; struct node *next; };', // 2
+        'int main(void) {', // 3
+        '    struct node *node = calloc(1, sizeof(struct node));', // 4
+        '    node->value = 12;', // 5
+        '    {', // 6
+        '        struct node { void *next; };', // 7
+        '        struct box { struct node node; int count; };', // 8
+        '        struct box *box = calloc(1, sizeof(struct box));', // 9
+        '        return box->count;', // 10
+        '    }', // 11
+        '}', // 12
+      ];
+
+      expect(
+        await labelsAt('valueless.c', source, 10, drawing('struct node')),
+        'valueless.c line 10: only the node that has a value'
+      ).toEqual(['12']);
+    },
+    CLANG_TIMEOUT
+  );
 });

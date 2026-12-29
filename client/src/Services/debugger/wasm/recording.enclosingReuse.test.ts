@@ -38,26 +38,98 @@ describe('recordRun: whether a heap entry is a struct or the one it starts with'
   );
 
   it(
-    'shows the whole struct when only static pointers point to it and its first field',
+    'doesn’t let an out-of-date static pointer change what another static pointer found',
     async () => {
       const source = [
         '#include <stdlib.h>', // 1
         'struct pair { int first, second; };', // 2
         'struct box { struct pair pair; int count; };', // 3
         'int main(void) {', // 4
-        '    static struct box *box;', // 5
-        '    static struct pair *inside;', // 6
-        '    box = calloc(1, sizeof(struct box));', // 7
-        '    box->count = 2;', // 8
-        '    inside = &box->pair;', // 9
-        '    return inside->first;', // 10
-        '}', // 11
+        '    static struct box *stale;', // 5
+        '    static struct pair *pairs;', // 6
+        '    stale = calloc(1, sizeof(struct box));', // 7
+        '    void *old = stale;', // 8
+        '    free(stale);', // 9
+        '    pairs = calloc(3, sizeof(struct pair));', // 10
+        '    pairs->first = 5;', // 11
+        '    int same = old == (void *)pairs;', // 12
+        '    stale = NULL;', // 13
+        '    return same;', // 14
+        '}', // 15
       ].join('\n');
 
+      const recording = await record('statics.c', source);
+
+      expect(recording.end, 'statics.c: calloc gives the freed memory out again').toEqual({
+        exitCode: 1,
+      });
       expect(
-        heapAt(await record('statics.c', source), 10),
-        'statics.c line 10: the box, though inside points to its first field'
-      ).toEqual(['struct box {"pair":{"first":0,"second":0},"count":2}']);
+        [12, 14].map((line) => heapAt(recording, line)),
+        'statics.c lines 12 and 14: the pair that pairs points to, before and after stale is cleared'
+      ).toEqual([['struct pair {"first":5,"second":0}'], ['struct pair {"first":5,"second":0}']]);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'keeps the struct that another starts with once the rest of it is reused',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct node { int value; struct node *next; };', // 2
+        'struct row { struct node node; int size; };', // 3
+        'struct grid { struct row row; int count; };', // 4
+        'struct other { int number; };', // 5
+        'int main(void) {', // 6
+        '    char *pool = calloc(1, sizeof(struct grid));', // 7
+        '    struct grid *grid = (struct grid *)pool;', // 8
+        '    grid->row.node.value = 13;', // 9
+        '    grid = NULL;', // 10
+        '    struct other *other = (struct other *)(pool + sizeof(struct node));', // 11
+        '    other->number = 4;', // 12
+        '    return 0;', // 13
+        '}', // 14
+      ].join('\n');
+
+      const recording = await record('tail.c', source);
+
+      expect(
+        heapAt(recording, 13).sort(),
+        'tail.c line 13: the node that starts the row that starts the grid, and what overwrote the size'
+      ).toEqual(['struct node {"value":13,"next":"0x0"}', 'struct other {"number":4}']);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'doesn’t show what an out-of-date static pointer’s struct starts with',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct pair { int first, second; };', // 2
+        'struct box { struct pair pair; int count; };', // 3
+        'struct other { int number; };', // 4
+        'int main(void) {', // 5
+        '    static struct box *stale;', // 6
+        '    stale = calloc(1, sizeof(struct box));', // 7
+        '    void *old = stale;', // 8
+        '    free(stale);', // 9
+        '    char *pool = calloc(1, sizeof(struct box));', // 10
+        '    struct other *other = (struct other *)(pool + sizeof(struct pair));', // 11
+        '    other->number = 4;', // 12
+        '    return old == (void *)pool;', // 13
+        '}', // 14
+      ].join('\n');
+
+      const recording = await record('gone.c', source);
+
+      expect(recording.end, 'gone.c: calloc gives the freed memory out again').toEqual({
+        exitCode: 1,
+      });
+      expect(
+        heapAt(recording, 13),
+        'gone.c line 13: only what other points to, as it’s where stale’s count was'
+      ).toEqual(['struct other {"number":4}']);
     },
     CLANG_TIMEOUT
   );

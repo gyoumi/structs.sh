@@ -9,6 +9,7 @@ impl UnitReader<'_, '_> {
         let mut fields = Vec::new();
         let mut tree = unit.entries_tree(Some(offset))?;
         let root = tree.root()?;
+        let in_union = root.entry().tag() == gimli::DW_TAG_union_type;
         let mut children = root.children();
         while let Some(child) = children.next()? {
             let member = child.entry();
@@ -22,7 +23,7 @@ impl UnitReader<'_, '_> {
             let Some(field) = self.string(member, gimli::DW_AT_name)? else {
                 // An anonymous struct or union: its fields are the
                 // outer struct's, as C11 lets them be used.
-                fields.extend(self.lifted_fields(ty, offset));
+                fields.extend(self.lifted_fields(ty, offset, in_union));
                 continue;
             };
             let bits = match (
@@ -37,12 +38,13 @@ impl UnitReader<'_, '_> {
                 ty,
                 offset,
                 bits,
+                in_union,
             });
         }
         Ok(fields)
     }
 
-    fn lifted_fields(&self, ty: usize, offset: u64) -> Vec<Field> {
+    fn lifted_fields(&self, ty: usize, offset: u64, in_union: bool) -> Vec<Field> {
         let Type::Struct { fields: inner, .. } = &self.types[ty] else {
             return Vec::new();
         };
@@ -53,6 +55,7 @@ impl UnitReader<'_, '_> {
                 ty: field.ty,
                 offset: offset + field.offset,
                 bits: field.bits.map(|(first, width)| (first + offset * 8, width)),
+                in_union: in_union || field.in_union,
             })
             .collect()
     }

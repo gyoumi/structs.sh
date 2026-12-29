@@ -26,29 +26,17 @@ const firstStruct = (types: DebugType[], index: number): number | null => {
   return type.kind === 'struct' ? index : null;
 };
 
-/** The field at a struct's address, if no other shares any of its memory. */
+/** The field a struct starts with. In a union, nothing says which field is in use. */
 const firstField = (types: DebugType[], { fields }: StructType) => {
-  const first = fields.find(
-    ({ offset, bitSize, type }) => offset === 0 && bitSize === undefined && types[type].size > 0
-  );
-  if (!first) return null;
-  const { size } = types[first.type];
-  // In a union, nothing says which of the fields that share memory is live.
-  const shared = fields.some(
-    (other) =>
-      other !== first &&
-      (other.bitOffset === undefined
-        ? other.offset < size && types[other.type].size > 0
-        : other.bitOffset < size * 8)
-  );
-  return shared ? null : first;
+  const first = fields.find(({ offset, type }) => offset === 0 && types[type].size > 0);
+  return first && !first.inUnion && first.bitSize === undefined ? first : null;
 };
 
 type Start = { type: number; description: StructStart };
 const starts = new WeakMap<StructType, Start | null>();
 
 /** What the struct of type `index` starts with, worked out once for each struct. */
-const startOf = (types: DebugType[], index: number): Start | null => {
+export const startOf = (types: DebugType[], index: number): Start | null => {
   const struct = types[resolveTypeIndex(types, index)] as StructType;
   const known = starts.get(struct);
   if (known !== undefined) return known;

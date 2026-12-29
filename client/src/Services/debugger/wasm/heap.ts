@@ -1,5 +1,5 @@
 import { DebugType, resolveTypeIndex } from './debugSection';
-import { findInStarts, HeapEntry, readHeapEntry, StructType } from './heapEntry';
+import { findInStarts, HeapEntry, readHeapEntry, startOf, StructType } from './heapEntry';
 import {
   clashesWithReached,
   ReachedByStart,
@@ -52,8 +52,8 @@ type ArrayType = Extract<DebugType, { kind: 'array' }>;
  * found first wins: a struct that overlaps one found in an earlier stage isn't
  * recorded or followed, unless it's that struct, or one is a field inside the
  * other. The first struct found at an address has its entry, until one is found
- * that starts with it. A static variable's never replaces an ordinary one's, as
- * it may be out of date.
+ * that starts with it. A static variable's never replaces one, as it may be out
+ * of date.
  */
 export const readHeap = (
   types: DebugType[],
@@ -67,8 +67,8 @@ export const readHeap = (
   rememberedFromStatics: RememberedStructsOptions = {}
 ): Record<string, HeapEntry> => {
   const heap: Record<string, HeapEntry> = Object.create(null);
-  /** The type of each entry in `heap`, and where it's remembered, by address. */
-  const entries = new Map<number, { type: number; rememberedIn: RememberedStructsOptions }>();
+  /** The type of each entry in `heap`, by address. */
+  const entryTypes = new Map<number, number>();
   const inAllocation = (address: number, size: number) => {
     const allocation = allocationOf(address);
     return allocation !== null && address + size <= allocation.start + allocation.size;
@@ -141,6 +141,10 @@ export const readHeap = (
         case 'rememberedFromStatics':
           if (clashesWithReached(types, earlierByStart(stage), ...struct)) {
             stageRemembers().onOverlapped?.(address, index);
+            // What it starts with may still be there. A static variable's own
+            // pointer may be out of date, so that says nothing.
+            const start = stage.from === 'statics' ? null : startOf(types, index);
+            if (start) visit(start.type, address);
             return;
           }
           break;
@@ -149,17 +153,17 @@ export const readHeap = (
       }
       stage.found.push(struct);
 
-      const rememberedIn = stageRemembers();
-      const entry = entries.get(address);
+      const entryType = entryTypes.get(address);
+      const isEntry = (start: number) => resolveTypeIndex(types, start) === entryType;
       const replaces =
-        entry?.rememberedIn === rememberedIn &&
-        entry.type !== resolved &&
-        findInStarts(types, index, (start) => resolveTypeIndex(types, start) === entry.type) !==
-          null;
-      if (!entry || replaces) {
-        entries.set(address, { type: resolved, rememberedIn });
+        entryType !== undefined &&
+        entryType !== resolved &&
+        stageRemembers() === remembered &&
+        findInStarts(types, index, isEntry) !== null;
+      if (entryType === undefined || replaces) {
+        entryTypes.set(address, resolved);
         heap[formatAddress(address)] = readHeapEntry(types, index, memory, address);
-        rememberedIn.onRemembered?.(address, index);
+        stageRemembers().onRemembered?.(address, index);
       }
     }
     type.fields

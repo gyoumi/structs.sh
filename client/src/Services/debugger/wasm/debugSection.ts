@@ -7,13 +7,17 @@ export type DebugType =
       kind: 'struct';
       name: string;
       size: number;
-      /** A bit-field also has its first bit from the struct's start, and its width. */
+      /**
+       * A bit-field also has its first bit from the struct's start, and its width.
+       * One `inUnion` can share its memory with other fields.
+       */
       fields: {
         name: string;
         type: number;
         offset: number;
         bitOffset?: number;
         bitSize?: number;
+        inUnion?: true;
       }[];
     }
   | { kind: 'array'; name: string; size: number; of: number; count: number }
