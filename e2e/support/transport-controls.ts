@@ -197,20 +197,13 @@ export class TransportControls {
     return parseFloat((await this.speedPicker.textContent()) ?? '');
   }
 
-  /** Scrolls the Speed picker into view (`center`: to the middle of the window), then lets two frames draw. */
+  /** Scrolls the Speed picker into view (`center`: middle of the window), instantly, then lets two frames draw. */
   async positionSpeedPicker(place: 'visible' | 'center'): Promise<void> {
-    await this.speedPicker.evaluate((el, block: ScrollLogicalPosition) => el.scrollIntoView({ block }), place === 'center' ? 'center' : 'nearest');
-    await this.page.evaluate(
-      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
-    );
+    await this.speedPicker.evaluate((el, block: ScrollLogicalPosition) => el.scrollIntoView({ block, behavior: 'instant' }), place === 'center' ? 'center' : 'nearest');
+    await this.page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
   }
 
-  /**
-   * Clicks the Speed picker where it is, waits for the Speed menu to open and stop moving, and measures it:
-   * the window, the Speed picker, the menu, and each option with whether a tap at its centre lands on it
-   * now (its centre inside the window and the option, or something in it, on top there, as Bombadil's
-   * clickTarget checks), and if not, what is wrong (`hit`).
-   */
+  /** Opens the Speed menu, waits for it to settle, and measures the window, trigger, menu, scrolling, and each option's hit test. */
   async openSpeedMenuLayout(context: string): Promise<SpeedMenuLayout> {
     await this.clickWhenReady(this.speedPicker, `${context}: Speed combobox`, 'opening the Speed menu');
     await expect(this.speedMenu, `${context}: clicking the Speed combobox should open the Speed listbox`).toBeVisible();
@@ -248,15 +241,16 @@ export class TransportControls {
         const name = top ? `<${top.tagName.toLowerCase()}${top.getAttribute('aria-label') ? ` aria-label="${top.getAttribute('aria-label')}"` : ''}> "${(top.textContent ?? '').trim().slice(0, 30)}"` : 'nothing';
         return { label, box, clickable: false, hit: `${name} is on top at ${at}` };
       });
-      return { viewport: { width: w, height: h }, trigger: triggerBox, menuBox: boxOf(menu), options };
+      return { viewport: { width: w, height: h }, trigger: triggerBox, menuBox: boxOf(menu), scrolls: menu.scrollHeight > menu.clientHeight + 1, options };
     }, trigger);
   }
 
-  /** In the open Speed menu, checks a tap at the centre of `${speed}×` lands on it where it is, taps there, and waits for the menu to close on that speed. */
-  async pickOpenSpeed(speed: number, context: string): Promise<void> {
+  /** Checks `${speed}×` in the open Speed menu is tappable (scrolling the list first if `scroll`), taps it, and waits for closure. */
+  async pickOpenSpeed(speed: number, context: string, { scroll = false } = {}): Promise<void> {
     const label = `${speed}×`;
     const option = this.speedMenu.getByRole('option', { name: label, exact: true });
     await expect(option, `${context}: the open Speed listbox should show the option "${label}"`).toBeVisible();
+    if (scroll) await option.scrollIntoViewIfNeeded();
     const target = await option.evaluate((el) => {
       const b = el.getBoundingClientRect();
       const [x, y] = [b.left + b.width / 2, b.top + b.height / 2];
@@ -275,12 +269,6 @@ export class TransportControls {
       .toBe(speed);
   }
 
-  /** Presses Escape and checks the Speed menu closes. */
-  async closeSpeedMenu(): Promise<void> {
-    await this.page.keyboard.press('Escape');
-    await expect(this.speedMenu, 'pressing Escape should close the Speed listbox').toBeHidden();
-  }
-
   // ---------------------------------------------------------------- helpers
 
   private async clickWhenReady(locator: Locator, label: string, action: string): Promise<void> {
@@ -290,10 +278,10 @@ export class TransportControls {
   }
 }
 
-/** Where the open Speed menu and its options are drawn, in viewport coordinates, as `openSpeedMenuLayout` measures them. */
 export type SpeedMenuLayout = {
   viewport: { width: number; height: number };
   trigger: Box;
   menuBox: Box;
+  scrolls: boolean;
   options: Array<{ label: string; box: Box; clickable: boolean; hit: string }>;
 };

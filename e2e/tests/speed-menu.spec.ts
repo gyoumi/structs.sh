@@ -85,14 +85,15 @@ test.describe('Speed menu (B63)', () => {
   test.describe('in a very short window (844x220)', () => {
     test.use({ viewport: { width: 844, height: 220 } });
 
-    test('/crumbs: the open menu stays inside the window', async ({ crumbsPage }) => {
-      const ctx = `${CRUMBS} in an 844x220 window, opening the Speed menu`;
+    test('/crumbs: the open menu stays inside the window and scrolls to 5×', async ({ crumbsPage }) => {
+      const ctx = `${CRUMBS} in an 844x220 window with the Speed picker centred, opening the Speed menu`;
       await crumbsPage.serve(CRUMBS_12.crumb);
       await crumbsPage.open();
-      await crumbsPage.transport.positionSpeedPicker('visible');
+      await crumbsPage.transport.positionSpeedPicker('center');
       const layout = await crumbsPage.transport.openSpeedMenuLayout(ctx);
       expect(edgesOutside(layout), `${ctx} (${where(layout)}): the open Speed listbox should stay inside the window rather than run off it; received the edges outside it`).toEqual([]);
-      await crumbsPage.transport.closeSpeedMenu();
+      expect(layout.scrolls, `${ctx} (${where(layout)}): with less room than the 3-row grid needs, the Speed listbox should become scrollable`).toBe(true);
+      await crumbsPage.transport.pickOpenSpeed(5, `${ctx}, scrolling to 5×`, { scroll: true });
     });
   });
 
