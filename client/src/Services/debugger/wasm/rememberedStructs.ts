@@ -44,7 +44,7 @@ export const createRememberedStructs = (
       if (structs && resizedInPlace) {
         structs.forEach((struct, address) => {
           const fits = (index: number) => address + types[index].size <= start + size;
-          const largest = findInStarts(types, struct.type, fits);
+          const largest = findInStarts(types, struct, fits);
           if (largest === null) structs.delete(address);
           else structs.set(address, { ...struct, type: largest });
         });

@@ -208,4 +208,29 @@ describe('LinkedListParser: a struct at the start of another', () => {
     },
     CLANG_TIMEOUT
   );
+
+  it(
+    'doesn’t draw the node that a struct in a union starts with',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct node { int value; struct node *next; };', // 2
+        'struct queue { struct node dummy; struct node *tail; };', // 3
+        'struct result { int ok; union { int error; struct queue queue; }; };', // 4
+        'int main(void) {', // 5
+        '    struct node *first = calloc(1, sizeof(struct node));', // 6
+        '    first->value = 42;', // 7
+        '    struct result *result = calloc(1, sizeof(struct result));', // 8
+        '    result->error = 7;', // 9
+        '    return result->ok;', // 10
+        '}', // 11
+      ];
+
+      expect(
+        await labelsAt('result.c', source, 10, drawing('struct node')),
+        'result.c line 10: only first’s node, as the result holds an error and not a queue'
+      ).toEqual(['42']);
+    },
+    CLANG_TIMEOUT
+  );
 });

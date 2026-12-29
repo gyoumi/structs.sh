@@ -75,8 +75,8 @@ export const readHeap = (
   remembered: RememberedStructsOptions = {},
   rememberedFromStatics: RememberedStructsOptions = {}
 ): Record<string, HeapEntry> => {
-  /** The type of each heap entry, by address. */
-  const entryTypes = new Map<number, number>();
+  /** The struct that has each heap entry, by address. */
+  const entries = new Map<number, Visit>();
   const inAllocation = (address: number, size: number) => {
     const allocation = allocationOf(address);
     return allocation !== null && address + size <= allocation.start + allocation.size;
@@ -96,13 +96,10 @@ export const readHeap = (
   // call stack.
   const pendingStack: Visit[] = [];
   const visited = new Set<string>();
-  /** What's visited through a union can be visited again some other way. */
   const visit = (found: Visit) => {
     const key = `${found.type}@${found.address}`;
     if (visited.has(key)) return;
-    const visitKey = found.inUnion ? `${key} in union` : key;
-    if (visited.has(visitKey)) return;
-    visited.add(visitKey);
+    visited.add(key);
     pendingStack.push(found);
   };
   const visitInGivenOrder = (structs: Iterable<Visit>) => [...structs].reverse().forEach(visit);
@@ -120,7 +117,7 @@ export const readHeap = (
     const allocation = allocationOf(firstSlot);
     if (allocation === null) return;
     const alignment = firstSlot % 4;
-    const table = `${type}@${allocation.start}@${alignment}@${inUnion}`;
+    const table = `${type}@${allocation.start}@${alignment}`;
     const scannedFrom = lowestSlotScanned.get(table) ?? allocation.start + allocation.size;
     if (firstSlot >= scannedFrom) return;
     lowestSlotScanned.set(table, firstSlot);
@@ -143,7 +140,7 @@ export const readHeap = (
   };
 
   const recordHeapStruct = (found: Visit, resolved: number, struct: StructType) => {
-    const { type, address, inUnion } = found;
+    const { address, inUnion } = found;
     if (inAllocation(address, struct.size)) {
       const reached: ReachedStruct = [address, address + struct.size, resolved];
       switch (stage.from) {
@@ -156,7 +153,7 @@ export const readHeap = (
             stageRemembers().onOverlapped?.(found);
             // What it starts with may still be there. A static variable's own
             // pointer may be out of date, so that says nothing.
-            const start = stage.from === 'statics' ? null : startOf(types, type);
+            const start = stage.from === 'statics' ? null : startOf(types, found);
             if (start) visit({ ...found, type: start.type });
             return;
           }
@@ -166,17 +163,17 @@ export const readHeap = (
       }
       stage.found.push(reached);
 
-      const entryType = entryTypes.get(address);
-      const entryStruct = entryType === undefined ? null : resolveTypeIndex(types, entryType);
+      const entry = entries.get(address);
+      const entryStruct = entry ? resolveTypeIndex(types, entry.type) : null;
       const isEntry = (start: number) => resolveTypeIndex(types, start) === entryStruct;
+      // Never true of one in a union, as it isn't said to start with anything.
       const replaces =
         entryStruct !== null &&
         entryStruct !== resolved &&
-        !inUnion &&
         stageRemembers() === remembered &&
-        findInStarts(types, type, isEntry) !== null;
+        findInStarts(types, found, isEntry) !== null;
       if (entryStruct === null || replaces) {
-        entryTypes.set(address, type);
+        entries.set(address, found);
         stageRemembers().onRemembered?.(found);
       }
     }
@@ -248,9 +245,9 @@ export const readHeap = (
 
   // Read only now, so that one replaced on the way isn't read for nothing.
   const heap: Record<string, HeapEntry> = Object.create(null);
-  entryTypes.forEach((type, address) => {
+  entries.forEach((struct, address) => {
     tick();
-    heap[formatAddress(address)] = readHeapEntry(types, type, memory, address);
+    heap[formatAddress(address)] = readHeapEntry(types, struct, memory);
   });
   return heap;
 };

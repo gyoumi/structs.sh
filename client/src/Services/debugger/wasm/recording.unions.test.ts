@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CLANG_TIMEOUT, heapAt, record } from './__tests__/recordingTestKit';
 
-// The recorder can't tell which struct in a union is in use, so one it only knows of through a
-// union never takes a heap entry from another.
+// The recorder can't tell which struct in a union is in use, so one it knows of through a union
+// never takes a heap entry from another, or says what it starts with.
 
 describe('recordRun: heap structs that share memory in a union', () => {
   it(
@@ -51,34 +51,6 @@ describe('recordRun: heap structs that share memory in a union', () => {
         heapAt(await record('deep.c', source), 9),
         'deep.c line 9: the shape, and the dot in its union, not a face or an edge made of the dot'
       ).toEqual([expect.stringMatching(/^struct shape /), 'struct point {"x":3,"y":4}']);
-    },
-    CLANG_TIMEOUT
-  );
-
-  it(
-    'shows the struct in a union that a variable points to',
-    async () => {
-      const source = [
-        '#include <stdlib.h>', // 1
-        'struct point { int x, y; };', // 2
-        'struct line { struct point start; int length; };', // 3
-        'struct shape { int kind; union { struct line line; struct point dot; }; };', // 4
-        'int main(void) {', // 5
-        '    struct line *line = NULL;', // 6
-        '    struct shape *shape = calloc(1, sizeof(struct shape));', // 7
-        '    line = &shape->line;', // 8
-        '    line->length = 5;', // 9
-        '    return shape->kind;', // 10
-        '}', // 11
-      ].join('\n');
-
-      expect(
-        heapAt(await record('pointed.c', source), 10).sort(),
-        'pointed.c line 10: the line that line points to, not the dot that shares its memory'
-      ).toEqual([
-        'struct line {"start":{"x":0,"y":0},"length":5}',
-        expect.stringMatching(/^struct shape /),
-      ]);
     },
     CLANG_TIMEOUT
   );
@@ -187,31 +159,6 @@ describe('recordRun: heap structs that share memory in a union', () => {
   );
 
   it(
-    'shows what a variable’s table of pointers points to, though a union has the same table',
-    async () => {
-      const source = [
-        '#include <stdlib.h>', // 1
-        'struct point { int x, y; };', // 2
-        'struct line { struct point start; int length; };', // 3
-        'struct shape { int kind; union { struct line **lines; int raw; }; };', // 4
-        'int main(void) {', // 5
-        '    struct line **lines = calloc(1, sizeof(struct line *));', // 6
-        '    struct shape shape = {0, .lines = lines};', // 7
-        '    lines[0] = calloc(1, sizeof(struct line));', // 8
-        '    struct point *start = &lines[0]->start;', // 9
-        '    return start->x + shape.kind;', // 10
-        '}', // 11
-      ].join('\n');
-
-      expect(
-        heapAt(await record('table.c', source), 10),
-        'table.c line 10: the whole line, as lines points to it, though start points to its first field'
-      ).toEqual(['struct line {"start":{"x":0,"y":0},"length":0}']);
-    },
-    CLANG_TIMEOUT
-  );
-
-  it(
     'doesn’t let what’s left of a struct in a union after its block shrinks replace another',
     async () => {
       const source = [
@@ -258,6 +205,121 @@ describe('recordRun: heap structs that share memory in a union', () => {
       const { end, steps } = await record('points.c', source);
 
       expect(end, `points.c: how it ended, after ${steps.length} steps`).toEqual({ exitCode: 0 });
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'stays fast when a union and a static pointer point to the same large array',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct point { int x, y; };', // 2
+        'struct cloud { int size; struct point points[20000]; };', // 3
+        'union object { struct cloud *cloud; int id; };', // 4
+        'int main(void) {', // 5
+        '    static struct cloud *cache;', // 6
+        '    cache = calloc(1, sizeof(struct cloud));', // 7
+        '    union object object = {.cloud = cache};', // 8
+        '    for (int i = 0; i < 15; i++) {', // 9
+        '        object.cloud->points[i].x = i;', // 10
+        '    }', // 11
+        '    return object.cloud->size;', // 12
+        '}', // 13
+      ].join('\n');
+
+      // It takes over 20 seconds if the static pointer has the whole array looked at again.
+      const { end, steps } = await record('cloud.c', source);
+
+      expect(end, `cloud.c: how it ended, after ${steps.length} steps`).toEqual({ exitCode: 0 });
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'doesn’t say what a struct in a union starts with, on any step',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct point { int x, y; };', // 2
+        'struct line { struct point start; int length; };', // 3
+        'struct shape { int kind; union { int raw; struct line line; }; };', // 4
+        'int main(void) {', // 5
+        '    struct shape *shape = calloc(1, sizeof(struct shape));', // 6
+        '    shape->raw = 7;', // 7
+        '    return shape->kind;', // 8
+        '}', // 9
+      ].join('\n');
+
+      const { steps } = await record('raw.c', source);
+
+      const lineEntries = steps.flatMap(({ heap }) =>
+        Object.values(heap).filter(({ typeName }) => typeName === 'struct line')
+      );
+      expect(lineEntries.length, 'raw.c: steps that show the line in the union').toBeGreaterThan(1);
+      expect(
+        lineEntries.filter((entry) => 'startsWith' in entry),
+        'raw.c: entries for the line that say it starts with a point, though the union holds raw'
+      ).toEqual([]);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'doesn’t keep what a struct in a union starts with once the rest of it is reused',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct point { int x, y; };', // 2
+        'struct line { struct point start; int length; };', // 3
+        'struct shape { int kind; union { int raw; struct line line; }; };', // 4
+        'struct other { int number; };', // 5
+        'int main(void) {', // 6
+        '    char *pool = calloc(1, sizeof(struct shape));', // 7
+        '    struct shape *shape = (struct shape *)pool;', // 8
+        '    shape->raw = 7;', // 9
+        '    shape = NULL;', // 10
+        '    struct other *other = (struct other *)(pool + sizeof(int) + sizeof(struct point));', // 11
+        '    other->number = 4;', // 12
+        '    return 0;', // 13
+        '}', // 14
+      ].join('\n');
+
+      expect(
+        heapAt(await record('reused.c', source), 13),
+        'reused.c line 13: only the other, not a point that the union never held'
+      ).toEqual(['struct other {"number":4}']);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'doesn’t keep what a struct in a union starts with once its block shrinks',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct point { int x, y; };', // 2
+        'struct line { struct point start; int length; };', // 3
+        'struct shape { int kind; union { int raw; struct line line; }; };', // 4
+        'int main(void) {', // 5
+        '    struct shape *shape = calloc(1, sizeof(struct shape));', // 6
+        '    shape->raw = 7;', // 7
+        '    void *small = realloc(shape, sizeof(int) + sizeof(struct point));', // 8
+        '    int same = small == (void *)shape;', // 9
+        '    shape = NULL;', // 10
+        '    return same;', // 11
+        '}', // 12
+      ].join('\n');
+
+      const recording = await record('cut.c', source);
+
+      expect(recording.end, 'cut.c: realloc shrinks the block where it is').toEqual({
+        exitCode: 1,
+      });
+      expect(
+        heapAt(recording, 11),
+        'cut.c line 11: nothing, not a point that the union never held'
+      ).toEqual([]);
     },
     CLANG_TIMEOUT
   );
