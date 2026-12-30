@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import '@/test/setup';
+import { useRef } from 'react';
 import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ListOperation } from '@/Services/crumbs/crumbs';
 import { parseCrumb, type Crumb } from './crumb';
 import type { SavedTry } from './history';
 import type { PlayInput, PlayState } from './playMachine';
+import { useHeldTry } from './useHeldTry';
 import { useSavedTries } from './useSavedTries';
 
 /**
@@ -84,17 +86,23 @@ const renderSavedTries = (crumb: Crumb, initial: SavedTry[], play: PlayState = R
   const showEnded = vi.fn();
   const onRestoreInput = vi.fn();
   const { rerender } = renderHook(
-    ({ storedTries, play: state }: { storedTries: SavedTry[]; play: PlayState }) =>
-      useSavedTries({
+    ({ storedTries, play: state }: { storedTries: SavedTry[]; play: PlayState }) => {
+      const savedTries = useRef(storedTries);
+      const { held, releaseHeld } = useHeldTry(crumb, savedTries, () => true);
+      return useSavedTries({
         crumb,
         play: state,
         dispatch,
         showEnded,
+        savedTries,
+        held,
+        releaseHeld,
         storedTries,
         onRecordTries: () => true,
         onTriesShown: () => {},
         onRestoreInput,
-      }),
+      });
+    },
     { initialProps: { storedTries: initial, play } }
   );
   const store = (storedTries: SavedTry[], state: PlayState = play) =>

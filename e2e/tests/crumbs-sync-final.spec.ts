@@ -1,6 +1,6 @@
 import { test, expect } from '../support/test';
 import { CRUMBS_12 } from '../support/crumbs-fixtures';
-import type { DatedCrumb } from '../support/crumbs-history';
+import { HISTORY_STORAGE_KEY, type DatedCrumb } from '../support/crumbs-history';
 import { CrumbsReadouts } from '../support/crumbs-readouts';
 import { CrumbsTab, expectRecorded, openTab, withoutBroadcastChannel } from '../support/crumbs-tabs';
 
@@ -68,10 +68,20 @@ test.describe('crumbs: a game another tab finished, seen from storage on a phone
       .toBe('Replay(enabled) at Animation progress 100');
 
     const replayCtx = `${doneCtx}, then Replay in tab B`;
+    const historyWrites = await b.history.watchHistoryWrites();
     await b.crumbs.transport.replay();
     await expect
-      .poll(() => b.crumbs.roundedProgress(replayCtx), { message: `${replayCtx}: Replay should restart the final try's run (Animation progress below 100)` })
-      .toBeLessThan(100);
+      .poll(() => b.crumbs.transport.playButton(), {
+        message: `${replayCtx}: Replay should start playing the final try (Pause enabled)`,
+      })
+      .toEqual({ name: 'Pause', enabled: true });
+    const startProgress = await b.crumbs.roundedProgress(replayCtx);
+    expect(startProgress, `${replayCtx}: Replay should restart below Animation progress 100`).toBeLessThan(100);
+    await expect
+      .poll(() => b.crumbs.roundedProgress(replayCtx), {
+        message: `${replayCtx}: Replay should advance Animation progress past ${startProgress} rather than stay paused`,
+      })
+      .toBeGreaterThan(startProgress);
     await b.crumbs.transport.skipToEnd(`${replayCtx} (tab B)`);
     await b.crumbs.expectStatusNumber('Comparisons', thirdFromLow.count, `${replayCtx}, then Skip to the end: tab B's Comparisons should end at the final try's ${thirdFromLow.count} again`);
     await expect
@@ -79,6 +89,57 @@ test.describe('crumbs: a game another tab finished, seen from storage on a phone
         message: `${replayCtx}, then Skip to the end: tab B's phone strip should show ${thirdFromLow.count} again`,
       })
       .toBe(String(thirdFromLow.count));
-    await expectRecorded(b, DATE, 3, `${replayCtx}: replaying should not record another try`);
+    expect(await historyWrites(), `${replayCtx}: replaying a synced final try must not write crumbs.history to localStorage`).toBe(0);
+  });
+});
+
+test.describe('crumbs: storage-restored final try leaves an earlier shared run (B66)', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('after sharing try 1 over BroadcastChannel, syncing try 3 from storage drops try 1\'s key', async ({ page }) => {
+    const { goal, lowFromGoal, thirdFromLow } = CRUMBS_12;
+    const ctx = `${CRUMBS_12.name} dated ${DATE}, tab A and tab B share try 1 (${goal.count}), then tab B learns tries 2 and 3 (${lowFromGoal.count}, ${thirdFromLow.count}) from storage`;
+    const a = new CrumbsTab(page, 'tab A');
+    await a.crumbs.serve(QUICKSORT_DAY);
+    await a.open(ctx);
+    const b = await openTab(page.context(), QUICKSORT_DAY, 'tab B', ctx);
+
+    await a.crumbs.swap(goal.swap[0], goal.swap[1]);
+    await a.crumbs.run();
+    await a.crumbs.skip(`${ctx}, try 1`);
+    await b.crumbs.expectStatusNumber('Comparisons', goal.count, `${ctx}: setup: tab B should have followed try 1 (${goal.count})`);
+
+    // Writing from tab A leaves tab A on try 1 while firing a real `storage` event in tab B.
+    await a.history.writeSavedDays(HISTORY_STORAGE_KEY, [
+      {
+        crumb: QUICKSORT_DAY,
+        tries: [
+          { values: goal.values, score: goal.count },
+          { values: lowFromGoal.values, score: lowFromGoal.count },
+          { values: thirdFromLow.values, score: thirdFromLow.count },
+        ],
+        completed: true,
+      },
+    ]);
+    await b.crumbs.expectStatusNumber('Comparisons', thirdFromLow.count, `${ctx}: tab B should show try 3's ${thirdFromLow.count}`);
+
+    // Tab A is still on try 1: rewinding tab A must not rewind tab B's restored try 3 to 0.
+    await a.crumbs.transport.rewind();
+    await a.crumbs.expectStatusNumber('Comparisons', 0, `${ctx}: setup: tab A rewound try 1 to 0`);
+    await expect
+      .poll(() => b.crumbs.roundedProgress(`${ctx}, after tab A rewound try 1`), {
+        message: `${ctx}: rewinding try 1 in tab A must not move tab B's storage-restored try 3 off 100`,
+      })
+      .toBe(100);
+    await b.crumbs.expectStatusNumber('Comparisons', thirdFromLow.count, `${ctx}: rewinding try 1 in tab A must leave tab B's Comparisons at ${thirdFromLow.count}`);
+
+    // Replaying try 3 in tab B must not broadcast under try 1's key and start tab A playing.
+    await b.crumbs.transport.replay();
+    await expect
+      .poll(() => b.crumbs.transport.playButton(), { message: `${ctx}: Replay in tab B should start playing try 3` })
+      .toEqual({ name: 'Pause', enabled: true });
+    await b.crumbs.transport.skipToEnd(`${ctx}, after Replay in tab B`);
+    expect(await a.crumbs.roundedProgress(`${ctx}, after tab B replayed try 3`), `${ctx}: replaying try 3 in tab B must not move tab A off rewound progress 0`).toBe(0);
+    await a.crumbs.expectStatusNumber('Comparisons', 0, `${ctx}: replaying try 3 in tab B must leave tab A at 0 comparisons`);
   });
 });
