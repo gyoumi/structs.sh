@@ -8,6 +8,25 @@ workflow by hand from the Actions tab.
 This is the fork's own site. The main repo's staging deploy is separate and
 is covered in [Moving to the main repo](move-to-upstream.md#3-staging).
 
+## After deployment
+
+The workflow marks the staging page with the commit SHA. After deployment
+it waits for that revision at the public URL, then runs the
+[release checks](../e2e/README.md#release-client) on desktop and phone
+in Chromium. This exercises the deployed compiler and its compressed
+assets from a fresh browser context.
+
+If the revision never appears or a check fails, the workflow fails.
+The site stays deployed. For a browser failure, download the Playwright
+report from the workflow run to inspect the screenshot and trace.
+
+To check the currently deployed site without deploying again, run
+the following from the repo root with Playwright's Chromium installed.
+
+```sh
+E2E_BASE_URL=https://staging.structs.isaack.im pnpm exec playwright test -c e2e/release.config.ts
+```
+
 ## How it is served
 
 The site runs on Cloudflare Workers, set up in
