@@ -24,6 +24,7 @@ import {
   resizeWatchTransition,
   settledMidRun,
   shouldCheckStageFitted,
+  watchesAfterAction,
   watchesForPath,
 } from './resizeWatch.ts';
 
@@ -178,17 +179,35 @@ describe('OperationWatch for Run before a mid-run resize', () => {
   });
 });
 
-describe('resize watches across topic changes', () => {
+describe('resize watches across clicks and topic changes', () => {
   const linked = '/visualiser/linked-lists';
   const tree = '/visualiser/binary-search-trees';
+  const previous = deepFreeze({
+    pathname: linked, visibleShapeCount: 3, stageBox: STAGE, playbackStatus: 'idle',
+    popupKind: 'closed', triggers: { speed: null, menu: null, dialog: null },
+    guidedRunBox: rect(150, 680, 84, 32),
+  });
+  it('keeps the first guided Run deadline when a second click arrives before playback', () => {
+    const initial = deepFreeze({
+      watch: IDLE, popupWatch: IDLE, operationWatch: IDLE, epoch: 7, popupOpenSeq: 5, operationSeq: 2,
+    });
+    const click = { x: 192, y: 696 };
+    const first = deepFreeze(watchesAfterAction(initial, previous, linked, null, click));
+    assert.equal(first.operationWatch.status, 'awaitingPlayback', 'clicking Run must start the playback wait');
+    assert.equal(first.operationSeq, 3, 'the first Run click must start a new deadline');
+    const second = watchesAfterAction(first, previous, linked, null, click);
+    assert.deepEqual(second, first, 'a repeated Run click must preserve the watch and its original operationSeq');
+  });
+
   const pending = deepFreeze({
     watch: expecting('landscape', LANDSCAPE, true, STAGE, true),
     popupWatch: { status: 'expectOpen', expected: 'speed' },
     operationWatch: { status: 'awaitingPlayback' },
     epoch: 7, popupOpenSeq: 5, operationSeq: 2,
   });
-  it('invalidates pending requests before observing a clean layout on another topic', () => {
-    const next = watchesForPath(pending, linked, tree);
+  it('discards a stale mid-run resize before observing a clean layout on another topic', () => {
+    const playing = deepFreeze({ ...previous, playbackStatus: 'playing', guidedRunBox: null });
+    const next = watchesAfterAction(pending, playing, tree, LANDSCAPE, null);
     assert.deepEqual(next, {
       watch: IDLE, popupWatch: IDLE, operationWatch: IDLE, epoch: 8, popupOpenSeq: 6, operationSeq: 3,
     }, 'leaving linked lists must cancel all three waits and invalidate their subjects');
