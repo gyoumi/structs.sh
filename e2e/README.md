@@ -34,6 +34,11 @@ missing page at `/crumbs`, graph sharing, debugger navigation and the
 shared wasm engine in hash tables and heaps. Use
 `docker-compose.crumbs.yml` for the full game stack.
 
+The [fork's staging workflow](../docs/staging.md#after-deployment) runs
+the same suite against the public site after each deploy. Both runs
+check all seven visualisers' drawings and compile, step through and
+restart `hello.c` in Chromium at 1280×844 and 390×844.
+
 ## Visualiser recordings
 
 `e2e/fixtures/visualiser-steps/<topic>/<case>.json` records what today's

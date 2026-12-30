@@ -22,7 +22,10 @@ jobs:
     # The domain and the Cloudflare secrets belong to this fork.
     if: github.repository == 'gyoumi/structs.sh' && github.ref_name == 'dev'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
+    env:
+      E2E_BASE_URL: https://staging.structs.isaack.im
+      STAGING_MARKER: '<!-- staging-revision: ${{ github.sha }} -->'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -52,7 +55,9 @@ jobs:
         env:
           VITE_CRUMBS_ENABLED: 'false'
           VITE_PREFETCH_COMPILER: 'true'
-        run: pnpm --dir client run build
+        run: |
+          pnpm --dir client run build
+          echo "$STAGING_MARKER" >> client/build/index.html
 
       # Compressing the compiler at the highest level takes minutes.
       - name: Restore compressed files
@@ -78,3 +83,29 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec wrangler deploy --config staging/wrangler.jsonc
+
+      - name: Wait for the deployed revision on staging
+        run: |
+          for attempt in {1..12}; do
+            if html=$(curl --fail --silent --show-error --max-time 10 "$E2E_BASE_URL/") &&
+               [[ "$html" == *"$STAGING_MARKER"* ]]; then
+              exit 0
+            fi
+            echo "Attempt $attempt/12 did not find $GITHUB_SHA at $E2E_BASE_URL/"
+            sleep 5
+          done
+          echo "::error::Staging did not serve $GITHUB_SHA at $E2E_BASE_URL/"
+          exit 1
+
+      - name: Install browser
+        run: pnpm exec playwright install --only-shell chromium
+
+      - name: Test the live staging site
+        run: pnpm exec playwright test -c e2e/release.config.ts
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-staging
+          path: e2e/playwright-report
+          retention-days: 7

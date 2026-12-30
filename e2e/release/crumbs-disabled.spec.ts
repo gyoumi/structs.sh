@@ -3,29 +3,28 @@ import { GraphPage } from '../support/graph-page';
 import { table } from '../support/hash-table-checks';
 import { describeSlots } from '../support/hash-table-page';
 import { expectHeap, heapLink } from '../support/heap-checks';
+import { SHELL_RUNS } from '../support/shell-topics';
 import { expect, test } from '../support/test';
 import { topicTitles } from '../support/topics';
 
 test.describe('Release with CRUMBS disabled', () => {
-  for (const width of [1280, 390]) {
-    test(`a fresh visit opens the first structure without offering the game at ${width}px`, async ({
-      page, landingPage, visualiser,
-    }) => {
-      await page.setViewportSize({ width, height: 844 });
-      await landingPage.open();
-      await expect(gameLinks(page), 'The navigation and hero must omit Crumbs and Play today’s crumb').toHaveCount(0);
-      const cards = await landingPage.pickerCardNames();
-      expect(cards, 'The picker should offer the visualisers and Debugger without Crumbs').toEqual([
-        ...Object.values(topicTitles), 'Debugger',
-      ]);
-      expect(await landingPage.checkedPickerCards(), 'Only the first visible card should start selected').toEqual([cards[0]]);
-      await expect(landingPage.pickerDetailHeading(cards[0]), 'Initial details should match the selection').toBeVisible();
-      await landingPage.pickerDetailLink(`Open ${cards[0]}`).click();
-      await expect(page, 'The initial action should open Linked Lists without selecting a card').toHaveURL(/\/visualiser\/linked-lists$/);
-      await visualiser.waitForTopic('linked-lists');
-      await expect(gameLinks(page), 'The Linked Lists header must omit Crumbs').toHaveCount(0);
-    });
-  }
+  test.afterEach(async ({ page }) => {
+    await expect(gameLinks(page), `The release page at ${page.url()} should omit Crumbs links`).toHaveCount(0);
+  });
+
+  test('a fresh visit opens the first structure without offering the game', async ({ page, landingPage, visualiser }) => {
+    await landingPage.open();
+    await expect(gameLinks(page), 'The navigation and hero must omit Crumbs and Play today’s crumb').toHaveCount(0);
+    const cards = await landingPage.pickerCardNames();
+    expect(cards, 'The picker should offer the visualisers and Debugger without Crumbs').toEqual([
+      ...Object.values(topicTitles), 'Debugger',
+    ]);
+    expect(await landingPage.checkedPickerCards(), 'Only the first visible card should start selected').toEqual([cards[0]]);
+    await expect(landingPage.pickerDetailHeading(cards[0]), 'Initial details should match the selection').toBeVisible();
+    await landingPage.pickerDetailLink(`Open ${cards[0]}`).click();
+    await expect(page, 'The initial action should open Linked Lists without selecting a card').toHaveURL(/\/visualiser\/linked-lists$/);
+    await visualiser.waitForTopic('linked-lists');
+  });
 
   test('a direct visit to /crumbs shows the missing page', async ({ page, landingPage }) => {
     await page.goto('/crumbs');
@@ -54,6 +53,36 @@ test.describe('Release with CRUMBS disabled', () => {
     await expect(page, 'Debugger in the Graphs header should open /debugger').toHaveURL(/\/debugger$/);
     await expect(debuggerPage.compileButton, 'The debugger should display Compile after leaving Graphs').toBeVisible();
   });
+
+  test('the browser debugger compiles, steps, finishes and restarts hello.c', async ({ debuggerPage }) => {
+    const requests = debuggerPage.recordRequests();
+    await debuggerPage.openProgram('hello.c');
+    // The first Compile can still be waiting for the compiler download on staging.
+    await debuggerPage.compileButton.click();
+    await expect(debuggerPage.stepForwardButton, 'A cold compile of hello.c should enable stepping')
+      .toBeEnabled({ timeout: 60_000 });
+    await debuggerPage.stepForward();
+    expect(await debuggerPage.currentLine(), 'The first step in hello.c should highlight printf').toBe(4);
+    await debuggerPage.runToEnd();
+    await expect(debuggerPage.console, 'hello.c should print its greeting').toContainText('hello from structs');
+    await expect(debuggerPage.stepForwardButton, 'Finishing hello.c should disable stepping').toBeDisabled();
+
+    await debuggerPage.startSession();
+    await debuggerPage.stepForward();
+    expect(await debuggerPage.currentLine(), 'Recompiling hello.c should step from printf again').toBe(4);
+    expect(requests.filter((request) => /\/dapi(?:[/?#]|$)/.test(request)),
+      'Opening and running hello.c twice should never contact the retired debugger server').toEqual([]);
+  });
+
+  for (const op of SHELL_RUNS) {
+    test(`${op.name} draws the result`, async ({ visualiser }) => {
+      await visualiser.open(op.topic, op.data);
+      await visualiser.runToEnd(op.command, ...op.args);
+      await expect.poll(() => visualiser.values(), {
+        message: `${op.name} should draw the final values from left to right`,
+      }).toEqual(op.after);
+    });
+  }
 
   test('the hash table still probes past a collision', async ({ visualiser, hashTable }) => {
     const context = 'Insert 21 with 10 in bucket 10 should wrap to bucket 0';

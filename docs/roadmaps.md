@@ -117,7 +117,7 @@ Each layer catches a different kind of break:
 | Playwright e2e | A behaviour a user sees changing: each operation, playback, sharing, the debugger's every-step and GDB comparisons, CRUMBS | In CI, with the rewrite's spec (0a to 0g) and its recordings of every visualiser step |
 | Screenshot baselines | A drawing or layout changing: a node in the wrong place, a colour that ignores the theme | Not started |
 | Bombadil | Sequences nobody scripted, such as a second operation mid-run or a theme change during playback | Visualisers, debugger and CRUMBS covered. Runs nightly |
-| Other browsers and staging | Firefox and Safari differences, and a broken deploy | [Chromium checks](move-to-upstream.md#where-things-stand) run on staging. Other browsers and automatic checks after deployment still to come |
+| Other browsers and staging | Firefox and Safari differences, and a broken deploy | [Chromium release checks](staging.md#after-deployment) run after each fork staging deploy. Firefox and WebKit are still to come |
 
 Playwright stays the spec for exact behaviour. Bombadil doesn't replace it.
 It explores the app at random and shrinks any failure to a short trace, so it
@@ -136,9 +136,10 @@ Steps:
    one command to update the baselines when a change is meant.
 4. **Firefox and WebKit** for a small set of e2e tests, nightly. Firefox has
    never been tested.
-5. **Automate staging checks** after each deploy. Load the landing page, run an
-   operation on each visualiser and step through hello world. Check CRUMBS
-   stays hidden until launch, then check that today's puzzle loads.
+5. **Staging checks.** The fork runs the release suite on desktop and phone
+   after each deploy. It checks the landing page, all seven visualisers,
+   graph sharing and the browser debugger. When CRUMBS launches, replace
+   the checks that hide it with a check that today's puzzle loads.
 6. **A bundle size limit** in CI. A first visit to the debugger downloads
    about 27 MB of compiler.
 7. **Bombadil.** The planned coverage is done. Next, fix the
