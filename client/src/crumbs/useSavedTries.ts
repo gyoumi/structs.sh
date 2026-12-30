@@ -2,8 +2,8 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { Crumb } from './crumb';
 import type { SavedTry } from './history';
 import { MAX_TRIES, PlayEvent, PlayInput, PlayState } from './playMachine';
-import { valuesForInput } from './templates';
 import { HeldTry, useHeldTry } from './useHeldTry';
+import { stageRunOf, type StageRun } from './useStageRun';
 
 /** What the page gives `Play` to resume, save, and sync today's tries. */
 export type SavedTriesProps = {
@@ -21,8 +21,8 @@ type SavedTriesOptions = SavedTriesProps & {
   crumb: Crumb;
   play: PlayState;
   dispatch: (event: PlayEvent) => void;
-  /** Draws values on the stages, as for the last try another tab finished the crumb with. */
-  draw: (values: number[]) => void;
+  /** Shows a try ended on the stages, as for the last try another tab finished the crumb with. */
+  showEnded: (run: StageRun) => void;
 };
 
 /**
@@ -34,7 +34,7 @@ export const useSavedTries = ({
   crumb,
   play,
   dispatch,
-  draw,
+  showEnded,
   storedTries,
   onRecordTries,
   onTriesShown,
@@ -52,7 +52,7 @@ export const useSavedTries = ({
       const finalInput = tries.at(-1)?.input;
       if (finalInput) {
         onRestoreInput(finalInput);
-        draw(valuesForInput(crumb, finalInput));
+        showEnded(stageRunOf(crumb, finalInput));
       }
     }
     dispatch({ type: 'synced', scores: tries.map((saved) => saved.score) });

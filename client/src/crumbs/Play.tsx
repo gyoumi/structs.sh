@@ -58,13 +58,13 @@ export const Play = (props: PlayProps) => {
   const actions = useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
   const lastTry = storedTries.at(-1);
-  const { stageTheme, draw, start } = useStageRun({
+  const { stageTheme, draw, start, showEnded } = useStageRun({
     rig,
     theme,
     restored: lastTry && stageRunOf(crumb, lastTry.input),
   });
 
-  const { saveFailed, hold, follow } = useSavedTries({ ...props, play, dispatch, draw });
+  const { saveFailed, hold, follow } = useSavedTries({ ...props, play, dispatch, showEnded });
   const sync = useRunSync({
     crumb,
     rig,
