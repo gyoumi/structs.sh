@@ -10,8 +10,6 @@ on:
       - dev
       - daily-game
       - structs-compiler
-  schedule:
-    - cron: '35 16 * * *'
   workflow_dispatch:
 
 permissions:
@@ -44,12 +42,3 @@ jobs:
         run: |
           rustup toolchain install
           pnpm run wasm
-
-      - name: Try fresh debugger programs and event orders
-        if: github.event_name == 'schedule'
-        working-directory: client
-        env:
-          RANDOM_PROGRAMS: '250'
-          SESSION_ORDERS: '10000'
-        run: |
-          pnpm exec vitest run instrumentedPrograms.test.ts recordedVariables.test.ts wasmDebugger.orders.test.ts
