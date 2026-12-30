@@ -84,8 +84,9 @@ if (checkE2e) {
   if (files.length) add('e2e: eslint', bin('.', 'eslint'), files);
   add('e2e: known failures', process.execPath, [join(root, 'scripts/check-known-failures.mjs')]);
 }
-if (!args.fast && (checkClient || checkE2e || scripts.length || knipConfig)) {
-  add('knip', bin('.', 'knip'), ['--no-progress', '--include', 'files,unlisted,unresolved,binaries']);
+if (checkClient || checkE2e || scripts.length || knipConfig) {
+  if (args.fast) skipped.push('knip (--fast)');
+  else add('knip', bin('.', 'knip'), ['--no-progress', '--include', 'files,unlisted,unresolved,binaries']);
 }
 const cargo = onPath('cargo');
 if (instrumenter.length) {
@@ -126,7 +127,7 @@ if (checkClient || instrumenter.length || crumbs.length) {
   } else {
     if (toBuild.length && !cargo) skipped.push(`${toBuild.join(' and ')}: build (cargo is not installed; the unit tests use the old build)`);
     const tests = related ? ['related', '--run', ...clientFiles] : ['run'];
-    add('client: unit tests', bin('client', 'vitest'), tests, join(root, 'client'));
+    add(related ? 'client: related unit tests' : 'client: unit tests', bin('client', 'vitest'), tests, join(root, 'client'));
   }
 }
 if (prose.length) {

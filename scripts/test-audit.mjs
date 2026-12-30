@@ -4,8 +4,10 @@ import { pathToFileURL } from 'node:url';
 export function audit(reports) {
   const tests = new Map();
   for (const { testResults } of reports) {
-    const failures = testResults.reduce((sum, suite) =>
-      sum + suite.assertionResults.filter(test => test.status === 'failed').length, 0);
+    const failures = testResults.reduce((sum, suite) => {
+      const failed = suite.assertionResults.filter(test => test.status === 'failed').length;
+      return sum + (failed || Number(suite.status === 'failed'));
+    }, 0);
     for (const suite of testResults) {
       const path = suite.name.replaceAll('\\', '/').split('/client/').at(-1);
       const seen = new Map();

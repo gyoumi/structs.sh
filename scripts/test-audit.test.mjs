@@ -22,3 +22,11 @@ it('distinguishes parameter cases with identical titles in one file', () => {
   const report = { testResults: [{ name: 'a.ts', assertionResults: [test, test] }] };
   assert.deepEqual(audit([report, report]).map(row => row.runs), [2, 2]);
 });
+
+it('does not call a failed assertion isolated when another suite failed to load', () => {
+  const rows = audit([{ testResults: [
+    { name: 'broken.ts', status: 'failed', assertionResults: [] },
+    { name: 'loaded.ts', status: 'failed', assertionResults: [{ fullName: 'bad input', status: 'failed' }] },
+  ] }]);
+  assert.equal(rows[0].alone, 0, 'an import failure and a failed assertion are two failures');
+});

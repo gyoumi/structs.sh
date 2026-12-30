@@ -67,7 +67,9 @@ it('explains affected tests without running checks and uses the full suite on de
   writeFileSync(file, 'export const thing = 2;');
   writeFileSync(join(cwd, 'scripts/example.test.mjs'), '');
   assert.match(explain(), /--test --test-reporter=dot/);
-  assert.match(explain('--fast'), /vitest related --run src\/thing.ts/);
+  const fast = explain('--fast');
+  assert.match(fast, /client: related unit tests: vitest related --run src\/thing.ts/);
+  assert.match(fast, /Would skip: knip \(--fast\)/);
   assert.match(explain(), /vitest run/);
   rmSync(file);
   assert.match(explain('--fast'), /vitest run/);
