@@ -234,6 +234,13 @@ describe('nextTourModel', () => {
       const expected = { status: 'closed', advance: SETTLED, endedByUser: true };
       assert.deepEqual(actual, expected, `after ${show(closed)} ${label} has closed the tour, so it should be ${show(expected)}; got ${show(actual)}`);
     }
+    // Close -> closed -> beacon without a restart keeps endedByUser true so tourStaysClosedWhenEnded catches it.
+    const reopened = run(FIRST, input(NONE, 10, advancing('Close')), input(BEACON, 20));
+    assert.deepEqual(
+      { status: reopened.view.status, endedByUser: reopened.endedByUser },
+      { status: 'beacon', endedByUser: true },
+      'a stray beacon after Close -> closed must keep endedByUser true so tourStaysClosedWhenEnded flags it',
+    );
   });
   it('waits for a clicked step to change', () => {
     const FIRST = input(dom(tip(WELCOME, ['primary']), false, true), 0);
