@@ -22,6 +22,14 @@ describe('isGated', () => {
     expectGated(['mkdir 2 a', 'mkdir a2', 'mkdir 2/3', 'touch 2/3 4', 'touch 2.c'], false, 'nothing with a digits-only name is made');
     expectGated(['rm 2', 'cd 2', 'ls 2', 'mkdirx 2', 'touchy 2', 'pwd 2', '2'], false, 'nothing is made');
   });
+  it('B21: isForbiddenName is also exactly . and ..', () => {
+    for (const name of ['.', '..']) assert.equal(isForbiddenName(name), true, `${show(name)} names a folder to clang, so it is never a file (B21)`);
+    for (const name of ['...', '.hidden', '.c', '..c', ' ..', '.. ']) assert.equal(isForbiddenName(name), false, `${show(name)} is an ordinary name`);
+  });
+  it('B21: . and .. are still typed, like __proto__, since only digits are gated', () => {
+    for (const name of ['.', '..']) assert.ok(NAME_PIECES.includes(name), `Create and the shell should exercise ${show(name)} (B21)`);
+    expectGated(['mkdir .', 'mkdir ..', 'touch .', 'touch ..', ' mkdir  . ', 'touch a.c .. .'], false, 'the shell refuses these names itself (B21)');
+  });
   it('odd spaces, missing arguments, near commands, slashes and options are all entered (B23, B24, B26, B28)', () => {
     expectGated([
       'mkdir', 'touch', 'rm', 'cd', 'touchy', 'lsfoo', 'rmdir work', 'cdx', 'mkdir  d', 'touch  a.c', 'rm  top.c', 'cd  work', ' ls', '  pwd', ' mkdir sp', ' clear',
@@ -40,15 +48,19 @@ describe('isGated', () => {
 /** Spaces before the command, or more than one after it. */
 const isOdd = (line) => /^\s|^\S+\s\s/.test(line);
 const hasEmptyPart = (line) => line.replace(/^\S+ /, '').split('/').includes('');
+/** Names mkdir and touch refuse with a message (B17, B21). */
+const isRefused = (name) => ['__proto__', '.', '..'].includes(name);
 
 describe('shellCommands', () => {
   it('offers the special names to both creation commands', () => {
     const commands = shellCommands(T, 'root', null);
-    for (const name of ['root', 'constructor', 'toString', 'hasOwnProperty', '__proto__']) {
+    for (const name of ['root', 'constructor', 'toString', 'hasOwnProperty', '__proto__', '.', '..']) {
       for (const verb of ['mkdir', 'touch']) {
         assert.ok(commands[verb].includes(`${verb} ${name}`), `${verb} should exercise ${name} in root`);
       }
     }
+    const mixed = commands.touchTwo.filter((line) => line.split(' ').slice(1).filter(isRefused).length === 1);
+    assert.ok(mixed.length > 0, `touch should pair a refused name with a valid one in root; got ${show(commands.touchTwo)}`);
   });
   for (const [name, group] of [['root', 'cdRoot'], ['..', 'cdUp']]) {
     it(`keeps cd ${name} in the navigation group even with a child named ${name}`, () => {
@@ -75,15 +87,21 @@ describe('shellCommands', () => {
           assert.equal(isGated(line), false, `${where} should not be gated`);
           const r = runLine(T, cwd, line);
           const changed = r.tree !== T;
-          const proto = line.split(' ').includes('__proto__');
+          const [verb, ...names] = line.trim().split(/\s+/);
+          const refused = names.filter(isRefused);
+          const refusal = verb === 'mkdir'
+            ? refused.map((name) => `mkdir: cannot create directory ${name}\n`).join('')
+            : refused.map((name) => `Unable to create file: '${name}' is not allowed.\n`).join('');
+          /** Makes the names not refused, with one refusal per refused name, in typed order. */
+          const makes = () => changed === names.some((name) => !isRefused(name)) && r.output === refusal;
           const expectations = {
-            mkdir: () => proto ? !changed && r.output === 'mkdir: cannot create directory __proto__\n' : changed && r.output === '',
+            mkdir: makes,
             mkdirTaken: () => !changed && r.output === 'failed to create a new directory, directory exists\n',
             mkdirSlash: () => !changed && line.includes('/') && r.output.startsWith('mkdir: cannot create directory '),
-            makeSpaced: () => isOdd(line) && (proto ? !changed && r.output !== '' : changed && r.output === ''),
+            makeSpaced: () => isOdd(line) && makes(),
             noOperand: () => !changed && r.output === `${line.trim()}: missing operand\n`,
-            touch: () => proto ? !changed && r.output.startsWith('Unable to create file') : changed && r.output === '',
-            touchTwo: () => changed && (proto ? r.output.startsWith('Unable to create file') : r.output === ''),
+            touch: makes,
+            touchTwo: () => names.length === 2 && makes(),
             touchTaken: () => !changed && r.output === '',
             touchSlash: () => !changed && r.output.startsWith('Unable to create file'),
             touchFilled: () => !changed && r.output === '',
