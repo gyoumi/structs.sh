@@ -47,13 +47,8 @@ export const MAX_NAME_LENGTH = 24;
 /** Only skip numeric inputs. JS orders integer keys first, while the model appends entries. */
 export const isDigitsOnly = (name: string): boolean => /^\d+$/.test(name);
 
-const isDotName = (name: string): boolean => name === '.' || name === '..';
-
 /** The pane and shell must refuse these names when creating entries. */
-export const isReservedName = (name: string): boolean => isDotName(name) || name === '__proto__';
-
-/** Names excluded from duplicate attempts. We still type dot names to exercise rejection. */
-export const isForbiddenName = (name: string): boolean => isDigitsOnly(name) || isDotName(name);
+export const isForbiddenName = (name: string): boolean => name === '.' || name === '..' || name === '__proto__';
 
 /** Regexp source matching exactly this text, for TypeText. */
 export const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

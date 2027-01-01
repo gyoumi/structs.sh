@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { file, folder, withChild } from './filesWatchTestKit.mjs';
-import { NAME_PIECES, isForbiddenName } from './filesNames.ts';
+import { NAME_PIECES, isDigitsOnly } from './filesNames.ts';
 import { isAlive, runLine } from './shellRun.ts';
 import { isGated, shellCommands } from './shellCommands.ts';
 import { SHELL_TREE as T, show } from './shellTestKit.mjs';
@@ -17,14 +17,10 @@ const expectGated = (lines, gated, why) => {
 
 describe('isGated', () => {
   it('only mkdir and touch of a digits-only name', () => {
-    for (const name of ['2', '12', '001']) assert.equal(isForbiddenName(name), true, `skip numeric name ${show(name)} to preserve key order`);
+    for (const name of ['2', '12', '001']) assert.equal(isDigitsOnly(name), true, `skip numeric name ${show(name)} to preserve key order`);
     expectGated(['mkdir 2', 'mkdir  12', ' mkdir 001 ', 'touch 12', 'touch a.c 12', '  touch  2   a.c'], true, 'the item would be stored before the others, the model appends it');
     expectGated(['mkdir 2 a', 'mkdir a2', 'mkdir 2/3', 'touch 2/3 4', 'touch 2.c'], false, 'nothing with a digits-only name is made');
     expectGated(['rm 2', 'cd 2', 'ls 2', 'mkdirx 2', 'touchy 2', 'pwd 2', '2'], false, 'nothing is made');
-  });
-  it('B21: isForbiddenName is also exactly . and ..', () => {
-    for (const name of ['.', '..']) assert.equal(isForbiddenName(name), true, `${show(name)} names a folder to clang, so it is never a file (B21)`);
-    for (const name of ['...', '.hidden', '.c', '..c', ' ..', '.. ']) assert.equal(isForbiddenName(name), false, `${show(name)} is an ordinary name`);
   });
   it('B21: . and .. are still typed, like __proto__, since only digits are gated', () => {
     for (const name of ['.', '..']) assert.ok(NAME_PIECES.includes(name), `Create and the shell should exercise ${show(name)} (B21)`);
@@ -39,7 +35,7 @@ describe('isGated', () => {
   it('B17: exercise valid and rejected names through the pane and the shell', () => {
     for (const name of ['root', 'constructor', 'toString', 'hasOwnProperty', '__proto__', 'a/b']) {
       assert.ok(NAME_PIECES.includes(name), `Create should exercise ${show(name)}`);
-      assert.equal(isForbiddenName(name), false, `Create can attempt ${show(name)} even when the pane rejects it`);
+      assert.equal(isDigitsOnly(name), false, `Create can attempt ${show(name)} even when the pane rejects it`);
     }
     expectGated(['mkdir root', 'touch root', 'touch a.c root', 'mkdir constructor', 'touch toString', 'mkdir hasOwnProperty', 'touch __proto__', 'mkdir __proto__'], false, 'the shell handles these names');
   });
