@@ -21,7 +21,8 @@ const CHAIN_SEPARATOR = '-';
 const SLOTS_PREFIX: Record<ProbingStrategy, string> = { linear: 's', quadratic: 'q', double: 'd' };
 
 /** Whether a hash table takes `key`: a whole number from 0 to 99. */
-export const isHashKey = (key: number): boolean => Number.isInteger(key) && key >= 0 && key <= 99;
+export const isHashKey = (key: unknown): key is number =>
+  typeof key === 'number' && Number.isInteger(key) && key >= 0 && key <= 99;
 
 const emptySlots = (): HashSlot[] =>
   Array.from({ length: HASH_TABLE_CAPACITY }, () => ({ kind: 'empty' }));

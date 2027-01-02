@@ -1,4 +1,4 @@
-import { HASH_TABLE_CAPACITY } from './shareEncoding';
+import { HASH_TABLE_CAPACITY, isHashKey } from './shareEncoding';
 
 /** A separate-chaining table: `chains[b]` is bucket `b`'s keys from the first node to the last. */
 export interface ChainedTableState {
@@ -14,9 +14,7 @@ export const isChainedTableState = (state: unknown): state is ChainedTableState 
     strategy === 'chaining' &&
     Array.isArray(chains) &&
     chains.length === HASH_TABLE_CAPACITY &&
-    chains.every(
-      (chain: unknown) => Array.isArray(chain) && chain.every((key) => Number.isInteger(key))
-    )
+    chains.every((chain: unknown) => Array.isArray(chain) && chain.every(isHashKey))
   );
 };
 

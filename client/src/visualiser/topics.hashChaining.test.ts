@@ -71,6 +71,7 @@ describe('the hash-tables codec with a chained table', () => {
   });
 
   test.each([
+    { what: 'a key above 99', state: chained(chains({ 1: [100] })) },
     { what: '10 chains', state: { strategy: 'chaining', chains: chains().slice(1) } },
     { what: 'no chains', state: { strategy: 'chaining' } },
     { what: 'chains with an unknown strategy', state: { strategy: 'cuckoo', chains: chains() } },

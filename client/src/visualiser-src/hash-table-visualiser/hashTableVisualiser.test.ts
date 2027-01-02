@@ -180,6 +180,18 @@ describe('GraphicalHashTable state API', () => {
     ).toEqual(MIXED);
   });
 
+  it('ignores malformed occupied slots without treating them as a list of keys', () => {
+    const hashTable = new GraphicalHashTable();
+    hashTable.loadSlots(MIXED);
+    const slots = [{ kind: 'occupied' }, ...table().slice(1)];
+    hashTable.restoreState(slots);
+    expect(hashTable.slots, 'missing key in a linear table leaves the drawing intact').toEqual(
+      MIXED
+    );
+    hashTable.restoreState({ strategy: 'double', slots });
+    expect(hashTable.snapshotState(), 'missing key must not change strategy').toEqual(MIXED);
+  });
+
   it('restoreState(number[]) loads the keys like load()', () => {
     const hashTable = new GraphicalHashTable();
     hashTable.restoreState([1, 12]);

@@ -135,6 +135,14 @@ describe('the hash-tables codec with quadratic and double hashing tables', () =>
   });
 
   test.each([
+    { what: 'a missing key', state: [{ kind: 'occupied' }, ...table().slice(1)] },
+    {
+      what: 'a string key',
+      state: { strategy: 'double', slots: [{ kind: 'occupied', key: '1' }, ...table().slice(1)] },
+    },
+    { what: 'a fractional key', state: probing('quadratic', table({ 0: K(0.5) })) },
+    { what: 'a negative key', state: table({ 0: K(-1) }) },
+    { what: 'a key above 99', state: table({ 1: K(100) }) },
     { what: 'ten buckets', state: { strategy: 'quadratic', slots: table().slice(1) } },
     { what: 'an unknown strategy', state: { strategy: 'cuckoo', slots: table() } },
     { what: 'no buckets', state: { strategy: 'double' } },

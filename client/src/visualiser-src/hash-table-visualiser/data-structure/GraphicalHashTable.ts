@@ -181,7 +181,7 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
       this.loadSlots(state);
       return;
     }
-    super.restoreState(state);
+    if (Array.isArray(state) && state.every(isHashKey)) this.load(state);
   }
 
   public generate(): void {
