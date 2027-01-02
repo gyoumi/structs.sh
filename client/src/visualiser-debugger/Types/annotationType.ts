@@ -53,8 +53,9 @@ export interface StackVariableAnnotation {
   typeName: MemoryValue['typeName'];
 }
 
+/** The user's stack variable settings, by `stackAnnotationKey`. */
 export interface StackAnnotation {
-  [name: Name]: StackVariableAnnotation | null;
+  [key: string]: StackVariableAnnotation | null;
 }
 
 export interface UserAnnotation {
@@ -62,18 +63,23 @@ export interface UserAnnotation {
   typeAnnotation: { [name: Name]: DataStructureAnnotation };
 }
 
+/** A stack variable's setting belongs to its function, so each `head` has its own. */
+export const stackAnnotationKey = (frame: string, name: string): string => `${frame}\0${name}`;
+
 /**
- * Whether a stack variable is labelled beside the node it points at. A
- * pointer is, unless the user turned it off (an annotation of null); any
- * other variable only if the user turned it on.
+ * Whether a function's stack variable is labelled beside the node it points
+ * at. A pointer is, unless the user turned it off (an annotation of null);
+ * any other variable only if the user turned it on.
  */
 export const isStackVariableLabelled = (
   stackAnnotation: StackAnnotation | undefined,
+  frame: string,
   name: string,
   typeName: string
 ): boolean => {
-  if (stackAnnotation && Object.prototype.hasOwnProperty.call(stackAnnotation, name)) {
-    return stackAnnotation[name] !== null;
+  const key = stackAnnotationKey(frame, name);
+  if (stackAnnotation && Object.prototype.hasOwnProperty.call(stackAnnotation, key)) {
+    return stackAnnotation[key] !== null;
   }
   return isPointerType(typeName);
 };

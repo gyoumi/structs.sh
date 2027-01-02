@@ -47,5 +47,29 @@ export const ANNOTATE_PROGRAMS: Record<string, { source: string; types: readonly
   'functions.c': program('functions.c', []),
 };
 
+/** A function definition's first line, such as `struct item *add(struct item *head, int id) {`: unindented, with no `;`. */
+const SIGNATURE = /^[A-Za-z_][\w\s*]*?\b(\w+)\s*\([^;]*$/;
+
+/**
+ * The C function this line (from 1) is in, from its signature to its closing
+ * `}`, or null outside one. Only a function's closing `}` may be unindented
+ * inside it, as in every program above.
+ */
+export function functionAtLine(source: string, line: number): string | null {
+  let name: string | null = null;
+  for (const [i, text] of source.split('\n').entries()) {
+    name ??= SIGNATURE.exec(text)?.[1] ?? null;
+    if (i + 1 === line) return name;
+    if (text.startsWith('}')) name = null;
+  }
+  return null;
+}
+
+/** The function whose variables the page lists at this line of a program above, or null for an unknown program or no line. */
+export function frameAtLine(program: string | null, line: number | null): string | null {
+  if (program === null || line === null || !Object.hasOwn(ANNOTATE_PROGRAMS, program)) return null;
+  return functionAtLine(ANNOTATE_PROGRAMS[program].source, line);
+}
+
 /** Whether the type can be a list: it has a value and a next field. */
 export const canBeList = (type: TypeInfo): boolean => type.values.length > 0 && type.nexts.length > 0;

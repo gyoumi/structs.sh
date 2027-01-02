@@ -5,10 +5,12 @@
 // stepping spec's; empty means no rows. The shown tab uses
 // the model's words ('configure', 'inspect'); null when no tab is selected.
 // rolesDifference checks only the tab and the role buttons, which must match
-// at once. optionsDifference checks which fields an open select offers.
+// at once. optionsDifference checks which fields an open select offers. Both
+// differences take the C function the shown step is in (B38): stack roles are
+// chosen per function, and with no function known no stack row's role is checked.
 import { describe, it } from 'node:test';
 import {
-  ANNOTATE_ROWS, empty, expectCall, expectProblem, IMPOSSIBLE, listed, listNode, load, NOT_VISUALIZED, settingsWith, view,
+  ANNOTATE_FRAME, ANNOTATE_ROWS, empty, expectCall, expectProblem, IMPOSSIBLE, listed, listNode, load, NOT_VISUALIZED, settingsWith, view,
 } from './configTestKit.mjs';
 
 const { configDifference, optionsDifference, rolesDifference } = await load('./configChecks.ts');
@@ -19,8 +21,13 @@ const TYPE_ERROR = 'Error: No possible linked list annotation can be made.';
 const STACK_ERROR = 'Error: Local Variable is not a pointer linked list annotation can be made.';
 const row = (text, role, selects = [], error = null) => ({ text, role, selects, error });
 const shown = ({ tab = 'configure', types = TYPE_ROWS, stack = STACK_ROWS } = {}) => ({ tab, types, stack });
-const none = (watch, panel, why) => expectCall('configDifference', configDifference, [watch, panel], null, why);
-const differs = (watch, panel, parts, why) => expectProblem('configDifference', configDifference, [watch, panel], parts, why);
+/** Rows shown are annotate.c's, in main, unless `frame` says otherwise. */
+const none = (watch, panel, why, frame = ANNOTATE_FRAME) => expectCall('configDifference', configDifference, [watch, panel, frame], null, why);
+const differs = (watch, panel, parts, why, frame = ANNOTATE_FRAME) => expectProblem('configDifference', configDifference, [watch, panel, frame], parts, why);
+/** prepend's rows in linked_list.c or delete.c, and reverse's in delete.c at line 24. */
+const PREPEND_ROWS = (head) => [row('struct node * head', head), row('int value', NVZ), row('struct node * n', LLN)];
+const REVERSE_ROWS = (head) => [row('struct node * next', LLN), row('struct node * head', head), row('struct node * prev', LLN)];
+const HEAD_OFF_IN_PREPEND = { 'prepend:head': 'notVisualized' };
 
 const ITEM_ROW = row('struct item', LLN, ['int id', 'struct item * next']);
 const PAIR_ROW = row('struct pair', NVZ);
@@ -106,17 +113,31 @@ describe('configDifference: stack rows', () => {
   it('the role of each row shown follows stackRoleOf', () => {
     differs(listed(), shown({ stack: replaced(STACK_ROWS, 2, row('struct item * list', NVZ)) }), [LLN, NVZ], 'list is a pointer, on by default');
     differs(listed(), shown({ stack: replaced(STACK_ROWS, 0, row('int count', LLN, [], STACK_ERROR)) }), [NVZ, LLN], 'count is off by default');
-    none(listed({ stack: { list: 'notVisualized' } }), shown({ stack: replaced(STACK_ROWS, 2, row('struct item * list', NVZ)) }), 'list turned off');
-    differs(listed({ stack: { list: 'notVisualized' } }), shown(), [NVZ, LLN], 'list turned off but shown on');
+    none(listed({ stack: { 'main:list': 'notVisualized' } }), shown({ stack: replaced(STACK_ROWS, 2, row('struct item * list', NVZ)) }), 'list turned off in main');
+    differs(listed({ stack: { 'main:list': 'notVisualized' } }), shown(), [NVZ, LLN], 'list turned off in main but shown on');
   });
-  it('by name for the whole session (B38)', () => {
-    none(listed({ stack: { head: 'notVisualized' } }), shown({ stack: [row('struct node * head', NVZ), row('int * head', NVZ)] }), 'head off in every function');
-    differs(listed({ stack: { head: 'notVisualized' } }), shown({ stack: [row('struct node * head', LLN)] }), [NVZ, LLN], 'head was turned off');
+  it('by function and name (B38)', () => {
+    const watch = listed({ stack: HEAD_OFF_IN_PREPEND });
+    none(watch, shown({ stack: PREPEND_ROWS(NVZ) }), 'head turned off in prepend, shown off there', 'prepend');
+    differs(watch, shown({ stack: PREPEND_ROWS(LLN) }), ['struct node * head', NVZ, LLN], 'head was turned off in prepend but is shown on there', 'prepend');
+    none(watch, shown({ stack: REVERSE_ROWS(LLN) }), 'head was turned off in prepend, not in reverse: on by default', 'reverse');
+    differs(watch, shown({ stack: REVERSE_ROWS(NVZ) }), ['struct node * head', LLN, NVZ], "prepend's choice must not turn off head in reverse", 'reverse');
+    differs(watch, shown({ stack: [row('struct node * head', NVZ), row('struct node * rest', LLN)] }), ['struct node * head', LLN, NVZ], "prepend's choice must not turn off head in delete_first", 'delete_first');
+  });
+  it('no function known: a listed watch checks no stack row, an empty one still wants no rows', () => {
+    const watch = listed({ stack: HEAD_OFF_IN_PREPEND });
+    none(watch, shown({ stack: PREPEND_ROWS(NVZ) }), 'with no function the choice for head cannot be looked up', null);
+    none(watch, shown({ stack: PREPEND_ROWS(LLN) }), 'either role may be right while the function is unknown', null);
+    none(listed(), shown({ stack: replaced(STACK_ROWS, 0, row('int count', LLN, [], STACK_ERROR)) }), 'count may have been turned on in the unknown function', null);
+    differs(listed(), shown({ types: replaced(TYPE_ROWS, 1, row('struct pair', LLN)) }), [NVZ, LLN], 'type rows are checked whatever the function', null);
+    differs(listed({ shownView: view({ stackOpen: false }) }), shown(), [], 'Stack Variable closed but its rows are still there, whatever the function', null);
+    differs(empty(), shown({ types: [], stack: [STACK_ROWS[2]] }), ['struct item * list'], 'a stack row before the first step', null);
   });
   it('the error of a non-pointer turned on, and no error elsewhere', () => {
     const stack = replaced(STACK_ROWS, 0, row('int count', LLN, [], STACK_ERROR));
-    none(listed({ stack: { count: 'linkedList' } }), shown({ stack }), 'measured: the error shows');
-    differs(listed({ stack: { count: 'linkedList' } }), shown({ stack: replaced(STACK_ROWS, 0, row('int count', LLN)) }), [STACK_ERROR], 'the error is missing');
+    none(listed({ stack: { 'main:count': 'linkedList' } }), shown({ stack }), 'measured: the error shows');
+    differs(listed({ stack: { 'main:count': 'linkedList' } }), shown({ stack: replaced(STACK_ROWS, 0, row('int count', LLN)) }), [STACK_ERROR], 'the error is missing');
+    differs(listed({ stack: { 'helper:count': 'linkedList' } }), shown({ stack }), [NVZ, LLN], 'count was turned on in helper, not in main');
     differs(listed(), shown({ stack: replaced(STACK_ROWS, 2, row('struct item * list', LLN, [], STACK_ERROR)) }), [STACK_ERROR], 'a pointer has no error');
     differs(listed(), shown({ stack: replaced(STACK_ROWS, 1, row('struct pair p', NVZ, [], STACK_ERROR)) }), [STACK_ERROR], 'no error while off');
   });
@@ -134,8 +155,8 @@ describe('configDifference: stack rows', () => {
 });
 
 describe('rolesDifference: role buttons and the tab, at once', () => {
-  const none = (watch, panel, why) => expectCall('rolesDifference', rolesDifference, [watch, panel], null, why);
-  const differs = (watch, panel, parts, why) => expectProblem('rolesDifference', rolesDifference, [watch, panel], parts, why);
+  const none = (watch, panel, why, frame = ANNOTATE_FRAME) => expectCall('rolesDifference', rolesDifference, [watch, panel, frame], null, why);
+  const differs = (watch, panel, parts, why, frame = ANNOTATE_FRAME) => expectProblem('rolesDifference', rolesDifference, [watch, panel, frame], parts, why);
   it('null for the defaults, whatever the selects and errors show', () => {
     none(listed(), shown(), 'the defaults');
     none(listed(), shown({ types: [row('struct item', LLN), PAIR_ROW, NODE_ROW] }), 'selects not shown yet: only the role counts');
@@ -150,8 +171,22 @@ describe('rolesDifference: role buttons and the tab, at once', () => {
     differs(listed(), shown({ types: [ITEM_ROW, row('struct pair', LLN), NODE_ROW] }), ['struct pair', NVZ, LLN], 'pair is off by default');
   });
   it('a stack role', () => {
-    differs(listed({ stack: { list: 'notVisualized' } }), shown(), ['struct item * list', NVZ, LLN], 'list was turned off');
-    differs(listed({ stack: { count: 'linkedList' } }), shown(), ['int count', LLN, NVZ], 'count was turned on');
+    differs(listed({ stack: { 'main:list': 'notVisualized' } }), shown(), ['struct item * list', NVZ, LLN], 'list was turned off in main');
+    differs(listed({ stack: { 'main:count': 'linkedList' } }), shown(), ['int count', LLN, NVZ], 'count was turned on in main');
+  });
+  it('a stack role in the function of the step shown (B38)', () => {
+    const watch = listed({ stack: HEAD_OFF_IN_PREPEND });
+    differs(watch, shown({ stack: PREPEND_ROWS(LLN) }), ['struct node * head', NVZ, LLN], 'head was turned off in prepend', 'prepend');
+    none(watch, shown({ stack: PREPEND_ROWS(NVZ) }), 'head off in prepend, shown off', 'prepend');
+    none(watch, shown({ stack: REVERSE_ROWS(LLN) }), 'head was turned off in prepend, not in reverse', 'reverse');
+    differs(watch, shown({ stack: REVERSE_ROWS(NVZ) }), ['struct node * head', LLN, NVZ], "prepend's choice must not turn off head in reverse", 'reverse');
+    none(listed({ stack: { 'main:list': 'notVisualized' } }), shown(), 'list was turned off in main, and the step is in add', 'add');
+  });
+  it('no function known: no stack role is checked, the tab and type roles still are', () => {
+    none(listed({ stack: HEAD_OFF_IN_PREPEND }), shown({ stack: PREPEND_ROWS(LLN) }), 'with no function the choice for head cannot be looked up', null);
+    none(listed({ stack: HEAD_OFF_IN_PREPEND }), shown({ stack: PREPEND_ROWS(NVZ) }), 'either role may be right', null);
+    differs(listed({ settings: settingsWith({ 'struct item': NOT_VISUALIZED }) }), shown(), ['struct item', NVZ, LLN], 'type roles hold in every function', null);
+    differs(listed(), shown({ tab: 'inspect', types: null, stack: null }), ['configure', 'inspect'], 'the tab is checked whatever the function', null);
   });
   it('rows the model does not list, an empty model and absent sections are skipped', () => {
     none(listed({ types: [] }), shown(), 'type rows left over from the session before');

@@ -1,7 +1,7 @@
 // What the Configure tab should show (2c.3), as a pure reducer over what the
 // person did: the tab and sections shown, each type's role and fields, and
-// the stack roles chosen by variable name. Settings survive section toggles
-// and tabs. Unit tested in Node.
+// the stack roles chosen by function and variable name. Settings survive
+// section toggles and tabs. Unit tested in Node.
 import { canBeList, type FieldName, type TypeInfo } from './annotatePrograms.ts';
 
 export type TypeSetting =
@@ -22,7 +22,7 @@ export type ConfigWatch =
       view: View;
       types: readonly TypeInfo[];
       settings: Readonly<Record<string, TypeSetting>>;
-      /** Only what the person chose, by variable name. */
+      /** Only what the person chose, by `stackKey`. */
       stack: Readonly<Record<string, Role>>;
       /** The latest step's index. */
       latest: number;
@@ -36,8 +36,8 @@ export type ConfigEvent =
   | { type: 'stepArrived'; latest: number; types: readonly TypeInfo[] }
   | { type: 'typeRoleChosen'; name: string; role: Role }
   | { type: 'fieldChosen'; name: string; field: 'data' | 'next'; choice: FieldName }
-  // `row` as shown, such as `struct item * list`.
-  | { type: 'stackRoleChosen'; row: string; role: Role }
+  // `frame` is the function shown, `row` as shown, such as `struct item * list`.
+  | { type: 'stackRoleChosen'; frame: string; row: string; role: Role }
   | { type: 'sectionToggled'; section: 'types' | 'stack' }
   | { type: 'tabSelected'; tab: View['tab'] };
 
@@ -93,10 +93,14 @@ export const splitRow = (row: string): { name: string; type: string } => {
   return { name: trimmed.slice(at + 1), type: trimmed.slice(0, Math.max(at, 0)).trim() };
 };
 
-/** The role a stack row shows: the person's choice for that name, else linkedList for a pointer. */
-export const stackRoleOf = (watch: ConfigWatch, row: string): Role => {
+/** A stack choice's key: the same name in another function has its own. */
+export const stackKey = (frame: string, name: string): string => `${frame}:${name}`;
+
+/** The role a stack row shows: the person's choice for that name in that function, else linkedList for a pointer. */
+export const stackRoleOf = (watch: ConfigWatch, frame: string, row: string): Role => {
   const { name, type } = splitRow(row);
-  if (watch.status === 'listed' && Object.hasOwn(watch.stack, name)) return watch.stack[name];
+  const key = stackKey(frame, name);
+  if (watch.status === 'listed' && Object.hasOwn(watch.stack, key)) return watch.stack[key];
   return type.endsWith('*') ? 'linkedList' : 'notVisualized';
 };
 
@@ -151,9 +155,9 @@ function onFieldChosen(state: Listed, event: Extract<ConfigEvent, { type: 'field
 }
 
 function onStackRole(state: Listed, event: Extract<ConfigEvent, { type: 'stackRoleChosen' }>): ConfigWatch {
-  if (stackRoleOf(state, event.row) === event.role) return state;
+  if (stackRoleOf(state, event.frame, event.row) === event.role) return state;
   const { name } = splitRow(event.row);
-  return { ...state, stack: { ...state.stack, [name]: event.role } };
+  return { ...state, stack: { ...state.stack, [stackKey(event.frame, name)]: event.role } };
 }
 
 function onSectionToggled(state: ConfigWatch, section: 'types' | 'stack'): ConfigWatch {

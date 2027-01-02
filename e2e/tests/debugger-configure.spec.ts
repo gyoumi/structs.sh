@@ -174,3 +174,39 @@ test.describe('a compile error', () => {
     });
   }
 });
+
+test.describe('stack variable settings are scoped per function frame (B38)', () => {
+  test('turning head off in prepend keeps head on and labelled in reverse', async ({ debuggerPage }) => {
+    const configure = new ConfigureTab(debuggerPage);
+    await debuggerPage.openProgram('delete.c');
+    await debuggerPage.startSession();
+
+    // First call to prepend (line 9): turn head off in prepend.
+    await debuggerPage.stepUntilLine(9);
+    await configure.chooseStackRole('struct node * head', 'Not Visualized');
+
+    // Step forward into reverse (line 23): head in reverse must remain Linked List Node and labelled.
+    await debuggerPage.stepUntilLine(23);
+    await expect(
+      configure.stackRoleButton('struct node * head'),
+      'delete.c in reverse after turning head off in prepend: head role',
+    ).toHaveText('Linked List Node');
+    const reversePointers = await debuggerPage.settledPointerLabels();
+    expect(
+      reversePointers.map((p) => p.name),
+      'delete.c in reverse after turning head off in prepend: drawn pointer labels',
+    ).toContain('head');
+
+    // Step back into prepend (line 12): head in prepend must still be Not Visualized and not labelled.
+    await configure.stepBackUntilLine(12);
+    await expect(
+      configure.stackRoleButton('struct node * head'),
+      'delete.c stepped back to prepend: head role stays Not Visualized',
+    ).toHaveText('Not Visualized');
+    const prependPointers = await debuggerPage.settledPointerLabels();
+    expect(
+      prependPointers.map((p) => p.name),
+      'delete.c stepped back to prepend with head off: drawn pointer labels',
+    ).not.toContain('head');
+  });
+});

@@ -1,12 +1,15 @@
 import { useFrontendStateStore } from '@/visualiser-debugger/Store/frontendStateStore';
 import { useGlobalStore } from '@/visualiser-debugger/Store/globalStateStore';
+import { stackAnnotationKey } from '@/visualiser-debugger/Types/annotationType';
 import { CollapsibleSection } from './CollapsibleSection';
 import { TypeAnnotation } from './TypeAnnotation';
 import { StackVarAnnotation } from './StackVarAnnotation';
 
 const Configuration = () => {
   const { typeDeclarations } = useGlobalStore().visualizer;
-  const variables = useFrontendStateStore((state) => state.getCurrentStep().programState.variables);
+  const currentProgramState = useFrontendStateStore((state) => state.getCurrentStep().programState);
+  const frame = currentProgramState.location.function;
+  const { variables } = currentProgramState;
 
   return (
     <div
@@ -25,7 +28,12 @@ const Configuration = () => {
 
       <CollapsibleSection section="stackVariables" title="Stack Variable">
         {Object.entries(variables).map(([name, memoryValue]) => (
-          <StackVarAnnotation key={name} name={name} memoryValue={memoryValue} />
+          <StackVarAnnotation
+            key={stackAnnotationKey(frame, name)}
+            frame={frame}
+            name={name}
+            memoryValue={memoryValue}
+          />
         ))}
       </CollapsibleSection>
     </div>

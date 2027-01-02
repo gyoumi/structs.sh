@@ -231,11 +231,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `linkedListLayout.ts:13` throws when no node has a NULL next.
   - **Fix:** a circle is laid out as a row like any other list, cut at the link where its nodes' addresses turn round (`linkedListCircles.ts`), and that link is drawn as an arrow going back over the row (`edgeRoute.ts`). The cut does not depend on the variables, so the list stays put while they walk along it. The spec's programs now make circles.
 
-- **B38. A stack variable's setting goes by its name only.** (Minor.)
+- **B38. A stack variable's setting goes by its name only.** (Fixed.)
   - **Found by:** `2c.3` probes on `/debugger`.
   - **Repro:** turn off `head` while in one function: a `head` in every other function is off too.
   - **Root cause:** `isStackVariableLabelled` (`annotationType.ts`) looks the setting up by name, not by frame.
-  - **Temporary gate:** none. `configWatch.ts` expects it. When fixing B38, key stack settings by frame there too.
+  - **Fix:** a setting now belongs to a function and a name (`stackAnnotationKey`), so turning off `head` in one function leaves every other `head` as it was. `configWatch.ts` keys its stack choices the same way, with the function read from the highlighted line (`frameAtLine` in `annotatePrograms.ts`).
 
 - **B39. One node pointing at freed memory freezes the whole drawing.** (Fixed in #283.)
   - **Found by:** `2c.4` probes on `/debugger`; with the gate removed (a node freed while another still points at it), `noConsoleErrors` fails in a live `debugger-drawing` run (`This list has no node with a NULL next, so it has no end`), and with that property left out `drawingMatches` fails (expected `161`, `?`, `?<-d`, drawn `?`, `?<-d(161)`).

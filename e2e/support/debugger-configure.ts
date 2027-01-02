@@ -59,4 +59,38 @@ export class ConfigureTab {
     await this.page.getByRole('button', { name: 'e2e', exact: true, expanded: false }).click();
     await this.debuggerPage.selectProgram(program);
   }
+
+  private stackRow(variable: string): Locator {
+    const pre = this.listed('Stack Variable').filter({ hasText: variable });
+    return pre.locator('xpath=ancestor::div[.//button][1]');
+  }
+
+  /** The role button currently shown for a stack variable row (e.g. `struct node * head`). */
+  stackRoleButton(variable: string): Locator {
+    return this.stackRow(variable).getByRole('button').first();
+  }
+
+  /** Changes a stack variable row's role in Configure. */
+  async chooseStackRole(variable: string, role: 'Linked List Node' | 'Not Visualized'): Promise<void> {
+    const row = this.stackRow(variable);
+    await row.getByRole('button').first().click();
+    await row.getByRole('button', { name: role, exact: true }).last().click();
+    await expect(this.stackRoleButton(variable), `${variable} set to ${role}: role button`).toHaveText(role);
+  }
+
+  /** Steps back until the editor highlights `line`, failing cleanly at step 0 or `maxClicks`. */
+  async stepBackUntilLine(line: number, maxClicks = 30): Promise<void> {
+    const seen: (number | null)[] = [];
+    for (let i = 0; i < maxClicks; i++) {
+      const current = await this.debuggerPage.currentLine();
+      if (current === line) return;
+      seen.push(current);
+      if (!(await this.debuggerPage.stepBackButton.isEnabled())) break;
+      await this.debuggerPage.stepBack();
+    }
+    if ((await this.debuggerPage.currentLine()) === line) return;
+    throw new Error(
+      `never reached line ${line} stepping back within ${maxClicks} clicks; lines seen: [${seen.join(', ')}]`,
+    );
+  }
 }

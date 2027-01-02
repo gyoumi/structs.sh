@@ -8,12 +8,12 @@
 // time-limited check, so the generator can leave the page alone until the
 // comparison has really run, and the trace can count how often it did.
 import { extract, type Action, type State } from '@antithesishq/bombadil/browser';
-import { ANNOTATE_PROGRAMS, SETTLED_LINE } from './annotatePrograms.ts';
+import { ANNOTATE_PROGRAMS, SETTLED_LINE, frameAtLine } from './annotatePrograms.ts';
 import { configDifference, optionsDifference, rolesDifference, type ShownConfig } from './configChecks.ts';
 import { drawingDifference, expectedDrawing, wrongLabels, type Expected } from './configDrawing.ts';
 import { areaAt, focusedSection, menusShown, readAreas, readDrawing, readOpenSelect, readShownConfig, type Area, type AreaWhat, type Section } from './configPage.ts';
 import { NEW_SESSION, NO_CHECK, checkEvent, checkTransition, checkWords, sessionTransition, workOf, type Check, type CheckEvent, type Session } from './configProgress.ts';
-import { areTypesDefault, FRESH_CONFIG, isFieldChanged, transition, type ConfigEvent, type ConfigWatch } from './configWatch.ts';
+import { areTypesDefault, FRESH_CONFIG, isFieldChanged, stackKey, transition, type ConfigEvent, type ConfigWatch } from './configWatch.ts';
 import { compiledSession, readDebugger } from './debuggerExtractor.ts';
 import { clickLabel } from './editorExtractor.ts';
 
@@ -38,6 +38,8 @@ type Model = {
   index: number;
   latest: number;
   line: number | null;
+  /** The function shown at this step, or null when another file is open at an unseen step. */
+  frame: string | null;
   shown: ShownConfig;
   configDifference: string | null;
   rolesDifference: string | null;
@@ -66,6 +68,8 @@ const LOAD = Math.random().toString(36).slice(2, 8);
 let watch: ConfigWatch = FRESH_CONFIG;
 let version = 0;
 let areas: Area[] = [];
+/** The function whose stack rows `areas` holds, or null if not known. */
+let lastFrame: string | null = null;
 let selectWasOpen = false;
 let focusedHeader: Section | null = null;
 let choices = 0;
@@ -76,6 +80,8 @@ let menusSubject: string | null = null;
  * edited, so they hold in later sessions too, also while Inspect hides the rows.
  */
 const rowsByStep: Record<string, string[]> = {};
+/** Each step's function, kept likewise for while another open file hides the line. */
+const frameByStep: Record<string, string> = {};
 let session: Session = NEW_SESSION;
 const checks: Record<Obligation, Check> = { config: NO_CHECK, drawing: NO_CHECK, labels: NO_CHECK, menus: NO_CHECK };
 
@@ -86,15 +92,17 @@ const isEscape = (action: Action | null): boolean =>
 const buttonKeyOf = (action: Action | null): string | null =>
   action !== null && typeof action === 'object' && 'PressKey' in action ? (BUTTON_KEYS[action.PressKey.code] ?? null) : null;
 
-/** The event a click on this box stands for. */
-function clickEvent(what: AreaWhat): ConfigEvent | null {
+/** The event a click on this box stands for, with the function whose variables were shown. */
+function clickEvent(what: AreaWhat, frame: string | null): ConfigEvent | null {
   switch (what.kind) {
     case 'tab':
       return { type: 'tabSelected', tab: what.tab };
     case 'section':
       return { type: 'sectionToggled', section: what.section };
     case 'menuOption':
-      return what.section === 'types' ? { type: 'typeRoleChosen', name: what.row, role: what.role } : { type: 'stackRoleChosen', row: what.row, role: what.role };
+      if (what.section === 'types') return { type: 'typeRoleChosen', name: what.row, role: what.role };
+      if (frame === null) throw new Error(`stack role "${what.role}" clicked for "${what.row}" while frame is unknown`);
+      return { type: 'stackRoleChosen', frame, row: what.row, role: what.role };
     case 'option':
       return { type: 'fieldChosen', name: what.row, field: what.field, choice: what.choice };
     case 'role':
@@ -141,9 +149,9 @@ function clickWords(what: AreaWhat, before: ConfigWatch, after: ConfigWatch): st
 
 const isSectionClosed = ({ view }: ConfigWatch): boolean => !view.typesOpen || !view.stackOpen;
 
-/** Whether annotate.c's `list`, `last` or `solo`, which point at drawn nodes, is turned off. */
+/** Whether `list`, `last` or `solo` of annotate.c's main, which point at drawn nodes, is turned off. */
 const isLabelOff = (now: ConfigWatch): boolean =>
-  now.status === 'listed' && ['list', 'last', 'solo'].some((name) => Object.hasOwn(now.stack, name) && now.stack[name] === 'notVisualized');
+  now.status === 'listed' && ['list', 'last', 'solo'].some((name) => Object.hasOwn(now.stack, stackKey('main', name)) && now.stack[stackKey('main', name)] === 'notVisualized');
 
 /** A change of a type's settings: stack choices made before line 37 are mostly of names main does not have. */
 const isTypeEvent = (event: ConfigEvent | null): boolean => event?.type === 'typeRoleChosen' || event?.type === 'fieldChosen';
@@ -155,7 +163,7 @@ function follow(state: State, latest: number, line: number | null): { did: strin
   let chose = false;
   if (action && typeof action === 'object' && 'Click' in action) {
     const what = areaAt(areas, action.Click.point, clickLabel(action));
-    const event = what && clickEvent(what);
+    const event = what && clickEvent(what, lastFrame);
     if (what) {
       const before = watch;
       if (event) watch = transition(watch, event);
@@ -219,18 +227,21 @@ function nextModel(state: State): Model {
   const drawn = readDrawing(doc);
   // No line while no step is shown or another file is open, and then no rows to remember.
   if (watch.status === 'listed' && line !== null && shown.stack !== null) rowsByStep[`${program}:${index}`] = shown.stack.map((row) => row.text);
+  const frameFromLine = frameAtLine(program, line);
+  if (watch.status === 'listed' && frameFromLine !== null) frameByStep[`${program}:${index}`] = frameFromLine;
+  const frame = frameFromLine ?? (program !== null && index >= 0 ? (frameByStep[`${program}:${index}`] ?? null) : null);
   // Only the session's own file highlights a line, so while another is open nothing is expected.
   const expected = watch.status === 'listed' && program === 'annotate.c' && line !== null && line >= SETTLED_LINE ? expectedDrawing(watch) : null;
   const drawing = expected && { subject: `${subject}:${index}`, expected, difference: drawingDifference(expected, drawn) };
   const rows = rowsByStep[`${program}:${index}`] ?? null;
-  const labels = watch.status === 'listed' && rows ? { subject: `${subject}:${index}`, wrong: wrongLabels(watch, rows, drawn) } : null;
+  const labels = watch.status === 'listed' && rows !== null && frame !== null ? { subject: `${subject}:${index}`, wrong: wrongLabels(watch, frame, rows, drawn) } : null;
   const shownMenus = menusShown(doc);
   const closed = shownMenus.menus === 0 && !shownMenus.select && !shownMenus.bodyBlocked;
   if (chose) {
     choices += 1;
     menusSubject = `${LOAD}:${choices}`;
   }
-  const difference = present ? configDifference(watch, shown) : null;
+  const difference = present ? configDifference(watch, shown, frame) : null;
   const now = Date.now();
   const read = (kind: Obligation, checked: string | null, differs: boolean) => did.push(...followCheck(kind, checkEvent(checked, differs, now)));
   read('config', present ? subject : null, difference !== null);
@@ -248,6 +259,7 @@ function nextModel(state: State): Model {
     return check.status === 'open' && now - check.since < MAX_WAIT_MS;
   });
   areas = readAreas(doc);
+  lastFrame = frame;
   selectWasOpen = shownMenus.select;
   focusedHeader = focusedSection(doc);
   return {
@@ -257,9 +269,10 @@ function nextModel(state: State): Model {
     index,
     latest,
     line,
+    frame,
     shown,
     configDifference: difference,
-    rolesDifference: present ? rolesDifference(watch, shown) : null,
+    rolesDifference: present ? rolesDifference(watch, shown, frame) : null,
     optionsDifference: optionsDifference(watch, readOpenSelect(doc)),
     drawing,
     labels,
