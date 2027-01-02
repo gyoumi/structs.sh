@@ -17,12 +17,11 @@
 // where the keys left it through a run's steps and its end by Skip, until
 // Run, a swap, `0` or a new page. Enter or Space on Go back, the home link,
 // About, the theme and Share are 3a.7d's (crumbs-header-keys.ts), panning and
-// zooming by mouse 3a.7e's;
+// zooming by mouse 3a.7e's; runs on both desktop and phone (390x844).
 // `+` and the number pad's + and - (Bombadil's PressKey has no modifiers and
-// does not know those keys; `=` and `-` are pressed), Shift+Tab, the phone
-// (3a.8), index drift (3c) and a moved drawing with the playback toolbar's
-// buttons, in a replay and at the end of a run that ends by itself (over a
-// minute at 1x) are not covered.
+// does not know those keys; `=` and `-` are pressed), Shift+Tab, index drift
+// and a moved drawing with the playback toolbar's buttons, in a replay and at
+// the end of a run that ends by itself (over a minute at 1x) are not covered.
 //
 //   node bombadil/run.mjs --crumbs-api --spec bombadil/specs/crumbs-drawing-keys.ts \
 //     --path /crumbs --allow-path /crumbs --allow-path /
@@ -50,6 +49,9 @@ export {
   staysOnPage,
   noAlerts,
   gameGoesOn,
+  runShown,
+  stripMatches,
+  stripAgrees,
   focusMatches,
   helpMatches,
   cameraMatches,

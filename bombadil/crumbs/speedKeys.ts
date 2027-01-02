@@ -87,8 +87,8 @@ export function speedKeyTransition(state: SpeedKeys, event: SpeedKeyEvent): Spee
   }
 }
 
-/** The menu as the page shows it. lit: the focused option (null: none has the focus); ring: whether it shows its focus ring; chosen: the options marked selected. */
-export type SeenSpeedKeys = { label: string; open: boolean; options: string[]; lit: string | null; ring: boolean; chosen: string[] };
+/** The menu as the page shows it. lit: the focused option (null: none has the focus); ring: whether it shows its focus ring; litInView: whether the lit option intersects the viewport and listbox; chosen: the options marked selected. */
+export type SeenSpeedKeys = { label: string; open: boolean; options: string[]; lit: string | null; ring: boolean; litInView?: boolean; chosen: string[] };
 
 /** Null when the menu shows what the watch says, else the difference in words. */
 export function speedKeyDifference(watch: SpeedKeys, seen: SeenSpeedKeys | null): string | null {
@@ -100,6 +100,7 @@ export function speedKeyDifference(watch: SpeedKeys, seen: SeenSpeedKeys | null)
   if (listed !== JSON.stringify(SPEEDS)) return `the Speed list holds ${listed}, not ${JSON.stringify(SPEEDS)}`;
   if (seen.lit !== watch.lit) return `${watch.lit} should be lit, but ${seen.lit === null ? 'no speed' : seen.lit} is`;
   if (!seen.ring) return `the lit ${watch.lit} shows no focus ring`;
+  if (seen.litInView === false) return `the lit ${watch.lit} is outside the viewport or Speed list`;
   const chosen = JSON.stringify(seen.chosen);
   return chosen === JSON.stringify([watch.speed]) ? null : `the list marks ${chosen} as chosen, not ${JSON.stringify([watch.speed])}`;
 }

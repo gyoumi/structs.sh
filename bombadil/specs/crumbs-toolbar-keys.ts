@@ -13,9 +13,9 @@
 // its one Tab stop, focus and tooltip, and the Speed menu its speed, list,
 // lit speed and choice. Keys on a drawing are 3a.7c's, Enter or Space on Go
 // back, the home link, About, the theme and Share 3a.7d's
-// (crumbs-header-keys.ts); Shift+Tab and keys with
-// modifiers are not covered (Bombadil's PressKey has none), nor two digits in
-// quick succession in the Speed menu, the phone (3a.8) or index drift (3c).
+// (crumbs-header-keys.ts); runs on both desktop and phone (390x844).
+// Shift+Tab and keys with modifiers are not covered (Bombadil's PressKey has
+// none), nor two digits in quick succession in the Speed menu or index drift.
 //
 //   node bombadil/run.mjs --crumbs-api --spec bombadil/specs/crumbs-toolbar-keys.ts \
 //     --path /crumbs --allow-path /crumbs --allow-path /
@@ -40,6 +40,9 @@ export {
   staysOnPage,
   noAlerts,
   gameGoesOn,
+  runShown,
+  stripMatches,
+  stripAgrees,
   toolbarMatches,
   pausedHolds,
   playingMovesOn,

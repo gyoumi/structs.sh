@@ -129,8 +129,8 @@ export function focusTransition(state: FocusWatch, event: FocusEvent): FocusWatc
   }
 }
 
-/** What the page shows: the focused stop, 'other' for anything else focused (with its label), null for nothing; whether its ring shows. */
-export type SeenFocus = { stop: Stop | 'other' | null; label: string; ring: boolean };
+/** What the page shows: the focused stop, 'other' for anything else focused (with its label), null for nothing; whether its ring shows and it lies within the viewport. */
+export type SeenFocus = { stop: Stop | 'other' | null; label: string; ring: boolean; inView?: boolean };
 
 /** The focus the page shows, in words. */
 const shown = (seen: SeenFocus): string =>
@@ -147,7 +147,8 @@ export function focusDifference(watch: FocusWatch, seen: SeenFocus): string | nu
       return seen.stop === null || seen.stop === 'goBack' ? null : `Nothing or goBack should be focused after the last stop, but ${shown(seen)}`;
     case 'on':
       if (seen.stop !== watch.stop) return `${watch.stop} should be focused, but ${shown(seen)}`;
-      return watch.byKey && !seen.ring ? `${watch.stop} is focused by a key but shows no focus ring` : null;
+      if (watch.byKey && !seen.ring) return `${watch.stop} is focused by a key but shows no focus ring`;
+      return watch.byKey && seen.inView === false ? `${watch.stop} is focused by a key but outside the viewport` : null;
     default:
       return watch satisfies never;
   }
@@ -170,5 +171,5 @@ export function tabAcrossEnd(state: FocusWatch, before: readonly Stop[], now: re
   };
   const first = tabAmong(before);
   const between = before.filter((stop) => now.includes(stop));
-  return [first, tabAmong(between), tabAmong(now)].find((watch) => focusDifference(watch, { ...seen, ring: true }) === null) ?? first;
+  return [first, tabAmong(between), tabAmong(now)].find((watch) => focusDifference(watch, { ...seen, ring: true, inView: true }) === null) ?? first;
 }

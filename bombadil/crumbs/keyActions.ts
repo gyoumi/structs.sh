@@ -32,6 +32,7 @@ import {
   type Act, type Plan, type PlanEvent, type Segment, type TryEnd,
 } from './keyPlan.ts';
 import { naturalRun, runLengthOf, wantsTelling, type NaturalTimes } from './naturalRuns.ts';
+import { reaching } from './reachActions.ts';
 import { FASTEST } from './runGuards.ts';
 
 /** The longest wait for a run's next step before skipping it; runMovesOn gives up after 10s. */
@@ -226,6 +227,6 @@ export const keyActions: ActionGenerator<ActionTemplate> = actions(() => {
   add(stage === null ? view.did : [...view.did, ...view.did.map((word) => `${stage}|${word}`)]);
   follow(view);
   if (view.waitFor !== null) return ['Wait'];
-  if (view.path !== CRUMBS_PATH && view.path !== HOME_PATH) return backToCrumbs(view);
-  return move(view);
+  const next = (): ActionTemplate[] => (view.path !== CRUMBS_PATH && view.path !== HOME_PATH ? backToCrumbs(view) : move(view));
+  return view.phone ? reaching(view, next) : next();
 });

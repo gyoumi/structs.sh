@@ -66,15 +66,21 @@ const readGroup = (doc: Document): Element | null => doc.querySelector('main [ro
 /** Whether an element shows, and draws a ring. */
 const ringOn = (doc: Document, win: Window, el: Element, kind: RingKind): boolean => isShown(el, doc.body, win) && drawsRing(win.getComputedStyle(el), kind);
 
+/** Whether an element has non-zero bounds intersecting the current viewport. */
+function isInView(win: Window, el: Element): boolean {
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < win.innerHeight && rect.right > 0 && rect.left < win.innerWidth;
+}
+
 /** The focused stop and its ring; 'other' with its label for anything else focused. */
 export function readFocus(doc: Document, win: Window): SeenFocus {
   const el = doc.activeElement;
   if (el === null || el === doc.body || el === doc.documentElement) return { stop: null, label: '', ring: false };
   const stop = stopOf(doc, el);
   const label = el.getAttribute('aria-label') ?? textOf(el).slice(0, 60);
-  if (stop === null) return { stop: 'other', label: `${el.tagName.toLowerCase()} ${label}`.trim(), ring: ringOn(doc, win, el, 'outline') };
+  if (stop === null) return { stop: 'other', label: `${el.tagName.toLowerCase()} ${label}`.trim(), ring: ringOn(doc, win, el, 'outline'), inView: isInView(win, el) };
   const ringed = stop === 'slider' && el.parentElement !== null ? el.parentElement : el;
-  return { stop, label, ring: ringOn(doc, win, ringed, stop.startsWith('drawing:') ? 'inset' : 'outline') };
+  return { stop, label, ring: ringOn(doc, win, ringed, stop.startsWith('drawing:') ? 'inset' : 'outline'), inView: isInView(win, ringed) };
 }
 
 /** The help, open or closed, with its text squeezed to single spaces; a paragraph that is not shown says so. */

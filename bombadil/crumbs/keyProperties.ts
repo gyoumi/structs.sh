@@ -21,6 +21,10 @@ export const speedMatches = rules.speedMatches;
 export const staysOnPage = rules.staysOnPage;
 export const noAlerts = rules.noAlerts;
 export const gameGoesOn = rules.gameGoesOn;
+export const pageScrolls = rules.pageScrolls;
+export const runShown = rules.runShown;
+export const stripMatches = rules.stripMatches;
+export const stripAgrees = rules.stripAgrees;
 /** The page focuses the stop the focus watch says, with its ring when a key brought it there, within 1s of each focus move. */
 export const focusMatches = rules.focusMatches;
 /** The help is open or closed as the keys left it, with its text when open, within 1s of each key on it. */

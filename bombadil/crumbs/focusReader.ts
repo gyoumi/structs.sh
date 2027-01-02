@@ -19,7 +19,7 @@ import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from '.
 import { clickedBox } from './crumbsClicks.ts';
 import { CRUMBS_PATH } from './crumbsPage.ts';
 import { AWAY, focusDifference, focusTransition, isFocusSeen, stopsOf, tabAcrossEnd, type FocusEvent, type FocusWatch, type Stop } from './focusWatch.ts';
-import { keyEffectOf, type KeyEffect } from './keyEvents.ts';
+import { keyEffectOf, KEYS, type KeyEffect } from './keyEvents.ts';
 import { HELP_TEXT, NO_BOXES, readKeys, type KeyBoxes, type SeenHelp, type SeenKeys } from './keyPage.ts';
 import type { RunModel } from './runReader.ts';
 import type { RunWatch } from './runWatch.ts';
@@ -97,6 +97,7 @@ export function createFocusReader() {
   let boxes: KeyBoxes = NO_BOXES;
   let arrival: string | null = null;
   let helpOpen = false;
+  let scrolledSinceMove = false;
   let counts = { focus: 0, help: 0 };
   let checks: { focus: Check; help: Check } = { focus: NO_CHECK, help: NO_CHECK };
 
@@ -108,10 +109,17 @@ export function createFocusReader() {
     const seen = run.path === CRUMBS_PATH ? readKeys(state.document, state.window) : null;
     const did: string[] = [];
     const moveTo = (next: FocusWatch): void => {
-      if (next !== focus) counts = { ...counts, focus: counts.focus + 1 };
+      if (next !== focus) {
+        counts = { ...counts, focus: counts.focus + 1 };
+        scrolledSinceMove = false;
+      }
       focus = next;
     };
     const step = (event: FocusEvent): void => moveTo(focusTransition(focus, event));
+    const scrollAction =
+      (state.lastAction !== null && typeof state.lastAction === 'object' && ('ScrollDown' in state.lastAction || 'ScrollUp' in state.lastAction)) ||
+      (keyCodeOf(state.lastAction) === KEYS.space && focus.status === 'on' && (focus.stop === 'home' || focus.stop.startsWith('drawing:')));
+    if (scrollAction) scrolledSinceMove = true;
     watch = run.watch;
     stops = stopsNow(watch);
 
@@ -147,7 +155,10 @@ export function createFocusReader() {
     const inGame = watch.status !== 'away' && watch.status !== 'loading';
     const focusMove = arrival && `${arrival}:${counts.focus}`;
     const helpMove = arrival && `${arrival}:${counts.help}`;
-    const focusWrong = seen === null || seen.speedOpen ? null : focusDifference(focus, seen.focus);
+    const focusWrong =
+      seen === null || seen.speedOpen
+        ? null
+        : focusDifference(focus, scrolledSinceMove ? { ...seen.focus, inView: true } : seen.focus);
     const helpWrong = seen === null || !inGame ? null : helpDifference(helpOpen, seen.help);
     const was = checks;
     checks = {
