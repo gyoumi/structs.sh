@@ -103,7 +103,6 @@ export class BstPage {
    * drawing there is `tree` at rest, steps to the end with `TreeDrawing.stepToTheEnd`, and checks the run ended
    * with `after` drawn at rest, reading the end state in one poll. That last check is soft: a test that then
    * compares each step reports both. `readoutShown: false` reads the step readout on a phone, where it is hidden.
-   * `unmarkedSteps` lists the steps at which today's build marks no code line (see `StepLoopOptions`); none by default.
    */
   async stepThrough(
     tree: Bst | undefined,
@@ -111,10 +110,10 @@ export class BstPage {
     steps: number,
     after: Bst | undefined,
     context: string,
-    { readoutShown = true, unmarkedSteps = [] as number[] } = {},
+    { readoutShown = true } = {},
   ): Promise<TreeStep[]> {
     await this.open(tree);
-    return this.stepThroughAgain(tree, operation, steps, after, context, { readoutShown, unmarkedSteps });
+    return this.stepThroughAgain(tree, operation, steps, after, context, { readoutShown });
   }
 
   /**
@@ -128,11 +127,11 @@ export class BstPage {
     steps: number,
     after: Bst | undefined,
     context: string,
-    { readoutShown = true, unmarkedSteps = [] as number[] } = {},
+    { readoutShown = true } = {},
   ): Promise<TreeStep[]> {
     await this.runFromTheStart(operation, steps, context, { readoutShown });
     expect(await this.drawing.describedNow(), `${context}, Back to the start: the tree as it was before the operation, at rest in today's layout`).toEqual(restingTree(tree));
-    const stepped = await this.drawing.stepToTheEnd(`${context}, Back to the start, then Next step to the end`, { unmarkedSteps });
+    const stepped = await this.drawing.stepToTheEnd(`${context}, Back to the start, then Next step to the end`);
     // Soft, so the test goes on to compare each step and also names the first step that went wrong.
     await this.expectEnded(steps, after, `${context}, stepped to the last step`, { readoutShown, soft: true });
     return stepped;

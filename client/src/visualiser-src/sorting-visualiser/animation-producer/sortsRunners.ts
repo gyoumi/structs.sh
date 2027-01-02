@@ -21,7 +21,25 @@ export const placeAndFadeInRunners = (
   ];
 };
 
-export const holdRunner = (element: Element): Runner => element.animate();
+/** Animates nothing, for as long as `duration`, or a beat. */
+export const holdRunner = (element: Element, duration?: number): Runner =>
+  element.animate(duration);
+
+/** Slides a bar to its slot, `drop` below the row it is usually in. */
+export const slideToRowRunners = (
+  item: GraphicalSortsElement,
+  index: number,
+  drop: number
+): Runner[] => [
+  item.boxTarget
+    .animate()
+    .x(getX(index))
+    .y(getY(item.data.value) + drop),
+  item.numberTarget
+    .animate()
+    .cx(getCx(index))
+    .cy(textCy + drop),
+];
 
 export const slideRunners = (item: GraphicalSortsElement, index: number): Runner[] => [
   item.boxTarget.animate().x(getX(index)),
@@ -35,14 +53,24 @@ export const swapRunners = (
   toIndex: number
 ): Runner[] => [...slideRunners(from, toIndex), ...slideRunners(to, fromIndex)];
 
+export const recolourRunners = (
+  item: BoxedItem,
+  color: string,
+  labelColor: string = color,
+  strokeColor: string = color,
+  duration = 1
+): Runner[] => [
+  item.boxTarget.animate(duration).attr({ stroke: strokeColor }),
+  item.boxTarget.animate(duration).attr({ fill: color }),
+  item.numberTarget.animate(duration).attr({ fill: labelColor }),
+];
+
 export const highlightItemRunners = (
   item: BoxedItem,
   color: string,
   labelColor: string = color,
   strokeColor: string = color
 ): Runner[] => [
-  item.boxTarget.animate(1).attr({ stroke: strokeColor }),
-  item.boxTarget.animate(1).attr({ fill: color }),
-  item.numberTarget.animate(1).attr({ fill: labelColor }),
+  ...recolourRunners(item, color, labelColor, strokeColor),
   holdRunner(item.boxTarget),
 ];

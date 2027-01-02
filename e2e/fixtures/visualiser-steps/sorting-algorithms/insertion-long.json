@@ -1,9 +1,9 @@
 {
  "about": {
   "page": "/visualiser/sorting-algorithms/420793186400553188127603499925610970368415572895046740218052",
-  "client": "The production build of client/ as it is at fe3eb05f (last changed in 83131ab6 (\"feat(release): hide CRUMBS until the game server is deployed (#172)\")), served by vite preview.",
-  "recorded": "2026-12-20",
-  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader's notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
+  "client": "The production build of client/ as it is at b8b6417f (last changed in b8b6417f (\"refactor(visualisers): drop the sorting page's extra special cases (8d)\")), served by vite preview.",
+  "recorded": "2026-12-27",
+  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader's notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView, graph-view.ts describeGraph). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
  },
  "case": {
   "topic": "sorting-algorithms",
@@ -52,8 +52,8 @@
  },
  "played": {
   "ended": {
-   "readout": "Step 747 of 747",
-   "line": 11,
+   "readout": "Step 518 of 518",
+   "line": 3,
    "narration": "Insertion sort",
    "drawing": {
     "top": "0 3 4 7 9 12 15 18 21 25 28 31 36 40 42 49 52 55 57 61 64 67 70 76 80 84 88 93 95 99",
@@ -63,7 +63,7 @@
   },
   "steps": [
    {
-    "readout": "Step 1 of 747",
+    "readout": "Step 1 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -73,7 +73,7 @@
     }
    },
    {
-    "readout": "Step 2 of 747",
+    "readout": "Step 2 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -83,17 +83,7 @@
     }
    },
    {
-    "readout": "Step 3 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "42[compare] 7[compare] 93 18 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 4 of 747",
+    "readout": "Step 3 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -103,7 +93,7 @@
     }
    },
    {
-    "readout": "Step 5 of 747",
+    "readout": "Step 4 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -113,7 +103,7 @@
     }
    },
    {
-    "readout": "Step 6 of 747",
+    "readout": "Step 5 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -123,7 +113,7 @@
     }
    },
    {
-    "readout": "Step 7 of 747",
+    "readout": "Step 6 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -133,17 +123,7 @@
     }
    },
    {
-    "readout": "Step 8 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "7[accent] 42[compare] 93[compare] 18 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 9 of 747",
+    "readout": "Step 7 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -153,7 +133,7 @@
     }
    },
    {
-    "readout": "Step 10 of 747",
+    "readout": "Step 8 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -163,7 +143,7 @@
     }
    },
    {
-    "readout": "Step 11 of 747",
+    "readout": "Step 9 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -173,7 +153,7 @@
     }
    },
    {
-    "readout": "Step 12 of 747",
+    "readout": "Step 10 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -183,17 +163,7 @@
     }
    },
    {
-    "readout": "Step 13 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "7[accent] 42[accent] 93[compare] 18[compare] 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 14 of 747",
+    "readout": "Step 11 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -203,7 +173,7 @@
     }
    },
    {
-    "readout": "Step 15 of 747",
+    "readout": "Step 12 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -213,17 +183,7 @@
     }
    },
    {
-    "readout": "Step 16 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "7[accent] 42[compare] 18[compare] 93[accent] 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 17 of 747",
+    "readout": "Step 13 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -233,7 +193,7 @@
     }
    },
    {
-    "readout": "Step 18 of 747",
+    "readout": "Step 14 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -243,17 +203,7 @@
     }
    },
    {
-    "readout": "Step 19 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "7[compare] 18[compare] 42[accent] 93[accent] 64 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 20 of 747",
+    "readout": "Step 15 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -263,7 +213,7 @@
     }
    },
    {
-    "readout": "Step 21 of 747",
+    "readout": "Step 16 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -273,7 +223,7 @@
     }
    },
    {
-    "readout": "Step 22 of 747",
+    "readout": "Step 17 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -283,7 +233,7 @@
     }
    },
    {
-    "readout": "Step 23 of 747",
+    "readout": "Step 18 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -293,17 +243,7 @@
     }
    },
    {
-    "readout": "Step 24 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "7[accent] 18[accent] 42[accent] 93[compare] 64[compare] 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 25 of 747",
+    "readout": "Step 19 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -313,7 +253,7 @@
     }
    },
    {
-    "readout": "Step 26 of 747",
+    "readout": "Step 20 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -323,17 +263,7 @@
     }
    },
    {
-    "readout": "Step 27 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "7[accent] 18[accent] 42[compare] 64[compare] 93[accent] 0 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 28 of 747",
+    "readout": "Step 21 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -343,7 +273,7 @@
     }
    },
    {
-    "readout": "Step 29 of 747",
+    "readout": "Step 22 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -353,7 +283,7 @@
     }
    },
    {
-    "readout": "Step 30 of 747",
+    "readout": "Step 23 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -363,7 +293,7 @@
     }
    },
    {
-    "readout": "Step 31 of 747",
+    "readout": "Step 24 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -373,17 +303,7 @@
     }
    },
    {
-    "readout": "Step 32 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "7[accent] 18[accent] 42[accent] 64[accent] 93[compare] 0[compare] 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 33 of 747",
+    "readout": "Step 25 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -393,7 +313,7 @@
     }
    },
    {
-    "readout": "Step 34 of 747",
+    "readout": "Step 26 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -403,17 +323,7 @@
     }
    },
    {
-    "readout": "Step 35 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "7[accent] 18[accent] 42[accent] 64[compare] 0[compare] 93[accent] 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 36 of 747",
+    "readout": "Step 27 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -423,7 +333,7 @@
     }
    },
    {
-    "readout": "Step 37 of 747",
+    "readout": "Step 28 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -433,17 +343,7 @@
     }
    },
    {
-    "readout": "Step 38 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "7[accent] 18[accent] 42[compare] 0[compare] 64[accent] 93[accent] 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 39 of 747",
+    "readout": "Step 29 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -453,7 +353,7 @@
     }
    },
    {
-    "readout": "Step 40 of 747",
+    "readout": "Step 30 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -463,17 +363,7 @@
     }
    },
    {
-    "readout": "Step 41 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "7[accent] 18[compare] 0[compare] 42[accent] 64[accent] 93[accent] 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 42 of 747",
+    "readout": "Step 31 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -483,7 +373,7 @@
     }
    },
    {
-    "readout": "Step 43 of 747",
+    "readout": "Step 32 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -493,17 +383,7 @@
     }
    },
    {
-    "readout": "Step 44 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "7[compare] 0[compare] 18[accent] 42[accent] 64[accent] 93[accent] 55 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 45 of 747",
+    "readout": "Step 33 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -513,7 +393,7 @@
     }
    },
    {
-    "readout": "Step 46 of 747",
+    "readout": "Step 34 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -523,7 +403,7 @@
     }
    },
    {
-    "readout": "Step 47 of 747",
+    "readout": "Step 35 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -533,7 +413,7 @@
     }
    },
    {
-    "readout": "Step 48 of 747",
+    "readout": "Step 36 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -543,17 +423,7 @@
     }
    },
    {
-    "readout": "Step 49 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 18[accent] 42[accent] 64[accent] 93[compare] 55[compare] 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 50 of 747",
+    "readout": "Step 37 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -563,7 +433,7 @@
     }
    },
    {
-    "readout": "Step 51 of 747",
+    "readout": "Step 38 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -573,17 +443,7 @@
     }
    },
    {
-    "readout": "Step 52 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 18[accent] 42[accent] 64[compare] 55[compare] 93[accent] 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 53 of 747",
+    "readout": "Step 39 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -593,7 +453,7 @@
     }
    },
    {
-    "readout": "Step 54 of 747",
+    "readout": "Step 40 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -603,17 +463,7 @@
     }
    },
    {
-    "readout": "Step 55 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 18[accent] 42[compare] 55[compare] 64[accent] 93[accent] 31 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 56 of 747",
+    "readout": "Step 41 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -623,7 +473,7 @@
     }
    },
    {
-    "readout": "Step 57 of 747",
+    "readout": "Step 42 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -633,7 +483,7 @@
     }
    },
    {
-    "readout": "Step 58 of 747",
+    "readout": "Step 43 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -643,7 +493,7 @@
     }
    },
    {
-    "readout": "Step 59 of 747",
+    "readout": "Step 44 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -653,17 +503,7 @@
     }
    },
    {
-    "readout": "Step 60 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 18[accent] 42[accent] 55[accent] 64[accent] 93[compare] 31[compare] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 61 of 747",
+    "readout": "Step 45 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -673,7 +513,7 @@
     }
    },
    {
-    "readout": "Step 62 of 747",
+    "readout": "Step 46 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -683,17 +523,7 @@
     }
    },
    {
-    "readout": "Step 63 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 18[accent] 42[accent] 55[accent] 64[compare] 31[compare] 93[accent] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 64 of 747",
+    "readout": "Step 47 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -703,7 +533,7 @@
     }
    },
    {
-    "readout": "Step 65 of 747",
+    "readout": "Step 48 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -713,17 +543,7 @@
     }
    },
    {
-    "readout": "Step 66 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 18[accent] 42[accent] 55[compare] 31[compare] 64[accent] 93[accent] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 67 of 747",
+    "readout": "Step 49 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -733,7 +553,7 @@
     }
    },
    {
-    "readout": "Step 68 of 747",
+    "readout": "Step 50 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -743,17 +563,7 @@
     }
    },
    {
-    "readout": "Step 69 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 18[accent] 42[compare] 31[compare] 55[accent] 64[accent] 93[accent] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 70 of 747",
+    "readout": "Step 51 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -763,7 +573,7 @@
     }
    },
    {
-    "readout": "Step 71 of 747",
+    "readout": "Step 52 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -773,17 +583,7 @@
     }
    },
    {
-    "readout": "Step 72 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 18[compare] 31[compare] 42[accent] 55[accent] 64[accent] 93[accent] 88 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 73 of 747",
+    "readout": "Step 53 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -793,7 +593,7 @@
     }
    },
    {
-    "readout": "Step 74 of 747",
+    "readout": "Step 54 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -803,7 +603,7 @@
     }
    },
    {
-    "readout": "Step 75 of 747",
+    "readout": "Step 55 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -813,7 +613,7 @@
     }
    },
    {
-    "readout": "Step 76 of 747",
+    "readout": "Step 56 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -823,17 +623,7 @@
     }
    },
    {
-    "readout": "Step 77 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[accent] 93[compare] 88[compare] 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 78 of 747",
+    "readout": "Step 57 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -843,7 +633,7 @@
     }
    },
    {
-    "readout": "Step 79 of 747",
+    "readout": "Step 58 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -853,17 +643,7 @@
     }
    },
    {
-    "readout": "Step 80 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[compare] 88[compare] 93[accent] 12 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 81 of 747",
+    "readout": "Step 59 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -873,7 +653,7 @@
     }
    },
    {
-    "readout": "Step 82 of 747",
+    "readout": "Step 60 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -883,7 +663,7 @@
     }
    },
    {
-    "readout": "Step 83 of 747",
+    "readout": "Step 61 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -893,7 +673,7 @@
     }
    },
    {
-    "readout": "Step 84 of 747",
+    "readout": "Step 62 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -903,17 +683,7 @@
     }
    },
    {
-    "readout": "Step 85 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[accent] 88[accent] 93[compare] 12[compare] 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 86 of 747",
+    "readout": "Step 63 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -923,7 +693,7 @@
     }
    },
    {
-    "readout": "Step 87 of 747",
+    "readout": "Step 64 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -933,17 +703,7 @@
     }
    },
    {
-    "readout": "Step 88 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[accent] 88[compare] 12[compare] 93[accent] 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 89 of 747",
+    "readout": "Step 65 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -953,7 +713,7 @@
     }
    },
    {
-    "readout": "Step 90 of 747",
+    "readout": "Step 66 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -963,17 +723,7 @@
     }
    },
    {
-    "readout": "Step 91 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[compare] 12[compare] 88[accent] 93[accent] 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 92 of 747",
+    "readout": "Step 67 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -983,7 +733,7 @@
     }
    },
    {
-    "readout": "Step 93 of 747",
+    "readout": "Step 68 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -993,17 +743,7 @@
     }
    },
    {
-    "readout": "Step 94 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 18[accent] 31[accent] 42[accent] 55[compare] 12[compare] 64[accent] 88[accent] 93[accent] 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 95 of 747",
+    "readout": "Step 69 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1013,7 +753,7 @@
     }
    },
    {
-    "readout": "Step 96 of 747",
+    "readout": "Step 70 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1023,17 +763,7 @@
     }
    },
    {
-    "readout": "Step 97 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 18[accent] 31[accent] 42[compare] 12[compare] 55[accent] 64[accent] 88[accent] 93[accent] 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 98 of 747",
+    "readout": "Step 71 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1043,7 +773,7 @@
     }
    },
    {
-    "readout": "Step 99 of 747",
+    "readout": "Step 72 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1053,17 +783,7 @@
     }
    },
    {
-    "readout": "Step 100 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 18[accent] 31[compare] 12[compare] 42[accent] 55[accent] 64[accent] 88[accent] 93[accent] 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 101 of 747",
+    "readout": "Step 73 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1073,7 +793,7 @@
     }
    },
    {
-    "readout": "Step 102 of 747",
+    "readout": "Step 74 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1083,17 +803,7 @@
     }
    },
    {
-    "readout": "Step 103 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 18[compare] 12[compare] 31[accent] 42[accent] 55[accent] 64[accent] 88[accent] 93[accent] 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 104 of 747",
+    "readout": "Step 75 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1103,7 +813,7 @@
     }
    },
    {
-    "readout": "Step 105 of 747",
+    "readout": "Step 76 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1113,17 +823,7 @@
     }
    },
    {
-    "readout": "Step 106 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[compare] 12[compare] 18[accent] 31[accent] 42[accent] 55[accent] 64[accent] 88[accent] 93[accent] 76 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 107 of 747",
+    "readout": "Step 77 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1133,7 +833,7 @@
     }
    },
    {
-    "readout": "Step 108 of 747",
+    "readout": "Step 78 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -1143,7 +843,7 @@
     }
    },
    {
-    "readout": "Step 109 of 747",
+    "readout": "Step 79 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -1153,7 +853,7 @@
     }
    },
    {
-    "readout": "Step 110 of 747",
+    "readout": "Step 80 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -1163,17 +863,7 @@
     }
    },
    {
-    "readout": "Step 111 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[accent] 88[accent] 93[compare] 76[compare] 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 112 of 747",
+    "readout": "Step 81 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1183,7 +873,7 @@
     }
    },
    {
-    "readout": "Step 113 of 747",
+    "readout": "Step 82 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1193,17 +883,7 @@
     }
    },
    {
-    "readout": "Step 114 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[accent] 88[compare] 76[compare] 93[accent] 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 115 of 747",
+    "readout": "Step 83 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1213,7 +893,7 @@
     }
    },
    {
-    "readout": "Step 116 of 747",
+    "readout": "Step 84 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1223,17 +903,7 @@
     }
    },
    {
-    "readout": "Step 117 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[compare] 76[compare] 88[accent] 93[accent] 3 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 118 of 747",
+    "readout": "Step 85 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1243,7 +913,7 @@
     }
    },
    {
-    "readout": "Step 119 of 747",
+    "readout": "Step 86 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -1253,7 +923,7 @@
     }
    },
    {
-    "readout": "Step 120 of 747",
+    "readout": "Step 87 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -1263,7 +933,7 @@
     }
    },
    {
-    "readout": "Step 121 of 747",
+    "readout": "Step 88 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -1273,17 +943,7 @@
     }
    },
    {
-    "readout": "Step 122 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[accent] 76[accent] 88[accent] 93[compare] 3[compare] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 123 of 747",
+    "readout": "Step 89 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1293,7 +953,7 @@
     }
    },
    {
-    "readout": "Step 124 of 747",
+    "readout": "Step 90 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1303,17 +963,7 @@
     }
    },
    {
-    "readout": "Step 125 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[accent] 76[accent] 88[compare] 3[compare] 93[accent] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 126 of 747",
+    "readout": "Step 91 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1323,7 +973,7 @@
     }
    },
    {
-    "readout": "Step 127 of 747",
+    "readout": "Step 92 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1333,17 +983,7 @@
     }
    },
    {
-    "readout": "Step 128 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[accent] 76[compare] 3[compare] 88[accent] 93[accent] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 129 of 747",
+    "readout": "Step 93 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1353,7 +993,7 @@
     }
    },
    {
-    "readout": "Step 130 of 747",
+    "readout": "Step 94 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1363,17 +1003,7 @@
     }
    },
    {
-    "readout": "Step 131 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[compare] 3[compare] 76[accent] 88[accent] 93[accent] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 132 of 747",
+    "readout": "Step 95 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1383,7 +1013,7 @@
     }
    },
    {
-    "readout": "Step 133 of 747",
+    "readout": "Step 96 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1393,17 +1023,7 @@
     }
    },
    {
-    "readout": "Step 134 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 55[compare] 3[compare] 64[accent] 76[accent] 88[accent] 93[accent] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 135 of 747",
+    "readout": "Step 97 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1413,7 +1033,7 @@
     }
    },
    {
-    "readout": "Step 136 of 747",
+    "readout": "Step 98 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1423,17 +1043,7 @@
     }
    },
    {
-    "readout": "Step 137 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[compare] 3[compare] 55[accent] 64[accent] 76[accent] 88[accent] 93[accent] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 138 of 747",
+    "readout": "Step 99 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1443,7 +1053,7 @@
     }
    },
    {
-    "readout": "Step 139 of 747",
+    "readout": "Step 100 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1453,17 +1063,7 @@
     }
    },
    {
-    "readout": "Step 140 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 12[accent] 18[accent] 31[compare] 3[compare] 42[accent] 55[accent] 64[accent] 76[accent] 88[accent] 93[accent] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 141 of 747",
+    "readout": "Step 101 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1473,7 +1073,7 @@
     }
    },
    {
-    "readout": "Step 142 of 747",
+    "readout": "Step 102 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1483,17 +1083,7 @@
     }
    },
    {
-    "readout": "Step 143 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 12[accent] 18[compare] 3[compare] 31[accent] 42[accent] 55[accent] 64[accent] 76[accent] 88[accent] 93[accent] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 144 of 747",
+    "readout": "Step 103 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1503,7 +1093,7 @@
     }
    },
    {
-    "readout": "Step 145 of 747",
+    "readout": "Step 104 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1513,17 +1103,7 @@
     }
    },
    {
-    "readout": "Step 146 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[accent] 12[compare] 3[compare] 18[accent] 31[accent] 42[accent] 55[accent] 64[accent] 76[accent] 88[accent] 93[accent] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 147 of 747",
+    "readout": "Step 105 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1533,7 +1113,7 @@
     }
    },
    {
-    "readout": "Step 148 of 747",
+    "readout": "Step 106 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1543,17 +1123,7 @@
     }
    },
    {
-    "readout": "Step 149 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 7[compare] 3[compare] 12[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[accent] 76[accent] 88[accent] 93[accent] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 150 of 747",
+    "readout": "Step 107 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1563,7 +1133,7 @@
     }
    },
    {
-    "readout": "Step 151 of 747",
+    "readout": "Step 108 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1573,17 +1143,7 @@
     }
    },
    {
-    "readout": "Step 152 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[compare] 3[compare] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[accent] 76[accent] 88[accent] 93[accent] 49 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 153 of 747",
+    "readout": "Step 109 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1593,7 +1153,7 @@
     }
    },
    {
-    "readout": "Step 154 of 747",
+    "readout": "Step 110 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -1603,7 +1163,7 @@
     }
    },
    {
-    "readout": "Step 155 of 747",
+    "readout": "Step 111 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -1613,7 +1173,7 @@
     }
    },
    {
-    "readout": "Step 156 of 747",
+    "readout": "Step 112 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -1623,17 +1183,7 @@
     }
    },
    {
-    "readout": "Step 157 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[accent] 76[accent] 88[accent] 93[compare] 49[compare] 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 158 of 747",
+    "readout": "Step 113 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1643,7 +1193,7 @@
     }
    },
    {
-    "readout": "Step 159 of 747",
+    "readout": "Step 114 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1653,17 +1203,7 @@
     }
    },
    {
-    "readout": "Step 160 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[accent] 76[accent] 88[compare] 49[compare] 93[accent] 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 161 of 747",
+    "readout": "Step 115 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1673,7 +1213,7 @@
     }
    },
    {
-    "readout": "Step 162 of 747",
+    "readout": "Step 116 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1683,17 +1223,7 @@
     }
    },
    {
-    "readout": "Step 163 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[accent] 76[compare] 49[compare] 88[accent] 93[accent] 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 164 of 747",
+    "readout": "Step 117 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1703,7 +1233,7 @@
     }
    },
    {
-    "readout": "Step 165 of 747",
+    "readout": "Step 118 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1713,17 +1243,7 @@
     }
    },
    {
-    "readout": "Step 166 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 55[accent] 64[compare] 49[compare] 76[accent] 88[accent] 93[accent] 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 167 of 747",
+    "readout": "Step 119 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1733,7 +1253,7 @@
     }
    },
    {
-    "readout": "Step 168 of 747",
+    "readout": "Step 120 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1743,17 +1263,7 @@
     }
    },
    {
-    "readout": "Step 169 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 55[compare] 49[compare] 64[accent] 76[accent] 88[accent] 93[accent] 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 170 of 747",
+    "readout": "Step 121 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1763,7 +1273,7 @@
     }
    },
    {
-    "readout": "Step 171 of 747",
+    "readout": "Step 122 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1773,17 +1283,7 @@
     }
    },
    {
-    "readout": "Step 172 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[compare] 49[compare] 55[accent] 64[accent] 76[accent] 88[accent] 93[accent] 99 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 173 of 747",
+    "readout": "Step 123 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1793,7 +1293,7 @@
     }
    },
    {
-    "readout": "Step 174 of 747",
+    "readout": "Step 124 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -1803,7 +1303,7 @@
     }
    },
    {
-    "readout": "Step 175 of 747",
+    "readout": "Step 125 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -1813,7 +1313,7 @@
     }
    },
    {
-    "readout": "Step 176 of 747",
+    "readout": "Step 126 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -1823,17 +1323,7 @@
     }
    },
    {
-    "readout": "Step 177 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[accent] 76[accent] 88[accent] 93[compare] 99[compare] 25 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 178 of 747",
+    "readout": "Step 127 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1843,7 +1333,7 @@
     }
    },
    {
-    "readout": "Step 179 of 747",
+    "readout": "Step 128 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -1853,7 +1343,7 @@
     }
    },
    {
-    "readout": "Step 180 of 747",
+    "readout": "Step 129 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -1863,7 +1353,7 @@
     }
    },
    {
-    "readout": "Step 181 of 747",
+    "readout": "Step 130 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -1873,17 +1363,7 @@
     }
    },
    {
-    "readout": "Step 182 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[accent] 76[accent] 88[accent] 93[accent] 99[compare] 25[compare] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 183 of 747",
+    "readout": "Step 131 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1893,7 +1373,7 @@
     }
    },
    {
-    "readout": "Step 184 of 747",
+    "readout": "Step 132 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1903,17 +1383,7 @@
     }
    },
    {
-    "readout": "Step 185 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[accent] 76[accent] 88[accent] 93[compare] 25[compare] 99[accent] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 186 of 747",
+    "readout": "Step 133 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1923,7 +1393,7 @@
     }
    },
    {
-    "readout": "Step 187 of 747",
+    "readout": "Step 134 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1933,17 +1403,7 @@
     }
    },
    {
-    "readout": "Step 188 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[accent] 76[accent] 88[compare] 25[compare] 93[accent] 99[accent] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 189 of 747",
+    "readout": "Step 135 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1953,7 +1413,7 @@
     }
    },
    {
-    "readout": "Step 190 of 747",
+    "readout": "Step 136 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1963,17 +1423,7 @@
     }
    },
    {
-    "readout": "Step 191 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[accent] 76[compare] 25[compare] 88[accent] 93[accent] 99[accent] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 192 of 747",
+    "readout": "Step 137 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -1983,7 +1433,7 @@
     }
    },
    {
-    "readout": "Step 193 of 747",
+    "readout": "Step 138 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -1993,17 +1443,7 @@
     }
    },
    {
-    "readout": "Step 194 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[compare] 25[compare] 76[accent] 88[accent] 93[accent] 99[accent] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 195 of 747",
+    "readout": "Step 139 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2013,7 +1453,7 @@
     }
    },
    {
-    "readout": "Step 196 of 747",
+    "readout": "Step 140 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2023,17 +1463,7 @@
     }
    },
    {
-    "readout": "Step 197 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 49[accent] 55[compare] 25[compare] 64[accent] 76[accent] 88[accent] 93[accent] 99[accent] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 198 of 747",
+    "readout": "Step 141 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2043,7 +1473,7 @@
     }
    },
    {
-    "readout": "Step 199 of 747",
+    "readout": "Step 142 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2053,17 +1483,7 @@
     }
    },
    {
-    "readout": "Step 200 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[accent] 49[compare] 25[compare] 55[accent] 64[accent] 76[accent] 88[accent] 93[accent] 99[accent] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 201 of 747",
+    "readout": "Step 143 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2073,7 +1493,7 @@
     }
    },
    {
-    "readout": "Step 202 of 747",
+    "readout": "Step 144 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2083,17 +1503,7 @@
     }
    },
    {
-    "readout": "Step 203 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 31[accent] 42[compare] 25[compare] 49[accent] 55[accent] 64[accent] 76[accent] 88[accent] 93[accent] 99[accent] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 204 of 747",
+    "readout": "Step 145 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2103,7 +1513,7 @@
     }
    },
    {
-    "readout": "Step 205 of 747",
+    "readout": "Step 146 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2113,17 +1523,7 @@
     }
    },
    {
-    "readout": "Step 206 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 31[compare] 25[compare] 42[accent] 49[accent] 55[accent] 64[accent] 76[accent] 88[accent] 93[accent] 99[accent] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 207 of 747",
+    "readout": "Step 147 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2133,7 +1533,7 @@
     }
    },
    {
-    "readout": "Step 208 of 747",
+    "readout": "Step 148 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2143,17 +1543,7 @@
     }
    },
    {
-    "readout": "Step 209 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[compare] 25[compare] 31[accent] 42[accent] 49[accent] 55[accent] 64[accent] 76[accent] 88[accent] 93[accent] 99[accent] 61 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 210 of 747",
+    "readout": "Step 149 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2163,7 +1553,7 @@
     }
    },
    {
-    "readout": "Step 211 of 747",
+    "readout": "Step 150 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -2173,7 +1563,7 @@
     }
    },
    {
-    "readout": "Step 212 of 747",
+    "readout": "Step 151 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -2183,7 +1573,7 @@
     }
    },
    {
-    "readout": "Step 213 of 747",
+    "readout": "Step 152 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -2193,17 +1583,7 @@
     }
    },
    {
-    "readout": "Step 214 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[accent] 76[accent] 88[accent] 93[accent] 99[compare] 61[compare] 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 215 of 747",
+    "readout": "Step 153 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2213,7 +1593,7 @@
     }
    },
    {
-    "readout": "Step 216 of 747",
+    "readout": "Step 154 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2223,17 +1603,7 @@
     }
    },
    {
-    "readout": "Step 217 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[accent] 76[accent] 88[accent] 93[compare] 61[compare] 99[accent] 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 218 of 747",
+    "readout": "Step 155 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2243,7 +1613,7 @@
     }
    },
    {
-    "readout": "Step 219 of 747",
+    "readout": "Step 156 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2253,17 +1623,7 @@
     }
    },
    {
-    "readout": "Step 220 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[accent] 76[accent] 88[compare] 61[compare] 93[accent] 99[accent] 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 221 of 747",
+    "readout": "Step 157 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2273,7 +1633,7 @@
     }
    },
    {
-    "readout": "Step 222 of 747",
+    "readout": "Step 158 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2283,17 +1643,7 @@
     }
    },
    {
-    "readout": "Step 223 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[accent] 76[compare] 61[compare] 88[accent] 93[accent] 99[accent] 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 224 of 747",
+    "readout": "Step 159 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2303,7 +1653,7 @@
     }
    },
    {
-    "readout": "Step 225 of 747",
+    "readout": "Step 160 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2313,17 +1663,7 @@
     }
    },
    {
-    "readout": "Step 226 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 64[compare] 61[compare] 76[accent] 88[accent] 93[accent] 99[accent] 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 227 of 747",
+    "readout": "Step 161 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2333,7 +1673,7 @@
     }
    },
    {
-    "readout": "Step 228 of 747",
+    "readout": "Step 162 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2343,17 +1683,7 @@
     }
    },
    {
-    "readout": "Step 229 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[compare] 61[compare] 64[accent] 76[accent] 88[accent] 93[accent] 99[accent] 9 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 230 of 747",
+    "readout": "Step 163 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2363,7 +1693,7 @@
     }
    },
    {
-    "readout": "Step 231 of 747",
+    "readout": "Step 164 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -2373,7 +1703,7 @@
     }
    },
    {
-    "readout": "Step 232 of 747",
+    "readout": "Step 165 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -2383,7 +1713,7 @@
     }
    },
    {
-    "readout": "Step 233 of 747",
+    "readout": "Step 166 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -2393,17 +1723,7 @@
     }
    },
    {
-    "readout": "Step 234 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 76[accent] 88[accent] 93[accent] 99[compare] 9[compare] 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 235 of 747",
+    "readout": "Step 167 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2413,7 +1733,7 @@
     }
    },
    {
-    "readout": "Step 236 of 747",
+    "readout": "Step 168 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2423,17 +1743,7 @@
     }
    },
    {
-    "readout": "Step 237 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 76[accent] 88[accent] 93[compare] 9[compare] 99[accent] 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 238 of 747",
+    "readout": "Step 169 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2443,7 +1753,7 @@
     }
    },
    {
-    "readout": "Step 239 of 747",
+    "readout": "Step 170 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2453,17 +1763,7 @@
     }
    },
    {
-    "readout": "Step 240 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 76[accent] 88[compare] 9[compare] 93[accent] 99[accent] 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 241 of 747",
+    "readout": "Step 171 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2473,7 +1773,7 @@
     }
    },
    {
-    "readout": "Step 242 of 747",
+    "readout": "Step 172 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2483,17 +1783,7 @@
     }
    },
    {
-    "readout": "Step 243 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 76[compare] 9[compare] 88[accent] 93[accent] 99[accent] 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 244 of 747",
+    "readout": "Step 173 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2503,7 +1793,7 @@
     }
    },
    {
-    "readout": "Step 245 of 747",
+    "readout": "Step 174 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2513,17 +1803,7 @@
     }
    },
    {
-    "readout": "Step 246 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[compare] 9[compare] 76[accent] 88[accent] 93[accent] 99[accent] 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 247 of 747",
+    "readout": "Step 175 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2533,7 +1813,7 @@
     }
    },
    {
-    "readout": "Step 248 of 747",
+    "readout": "Step 176 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2543,17 +1823,7 @@
     }
    },
    {
-    "readout": "Step 249 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[compare] 9[compare] 64[accent] 76[accent] 88[accent] 93[accent] 99[accent] 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 250 of 747",
+    "readout": "Step 177 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2563,7 +1833,7 @@
     }
    },
    {
-    "readout": "Step 251 of 747",
+    "readout": "Step 178 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2573,17 +1843,7 @@
     }
    },
    {
-    "readout": "Step 252 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[compare] 9[compare] 61[accent] 64[accent] 76[accent] 88[accent] 93[accent] 99[accent] 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 253 of 747",
+    "readout": "Step 179 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2593,7 +1853,7 @@
     }
    },
    {
-    "readout": "Step 254 of 747",
+    "readout": "Step 180 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2603,17 +1863,7 @@
     }
    },
    {
-    "readout": "Step 255 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[compare] 9[compare] 55[accent] 61[accent] 64[accent] 76[accent] 88[accent] 93[accent] 99[accent] 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 256 of 747",
+    "readout": "Step 181 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2623,7 +1873,7 @@
     }
    },
    {
-    "readout": "Step 257 of 747",
+    "readout": "Step 182 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2633,17 +1883,7 @@
     }
    },
    {
-    "readout": "Step 258 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[compare] 9[compare] 49[accent] 55[accent] 61[accent] 64[accent] 76[accent] 88[accent] 93[accent] 99[accent] 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 259 of 747",
+    "readout": "Step 183 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2653,7 +1893,7 @@
     }
    },
    {
-    "readout": "Step 260 of 747",
+    "readout": "Step 184 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2663,17 +1903,7 @@
     }
    },
    {
-    "readout": "Step 261 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[accent] 31[compare] 9[compare] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 76[accent] 88[accent] 93[accent] 99[accent] 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 262 of 747",
+    "readout": "Step 185 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2683,7 +1913,7 @@
     }
    },
    {
-    "readout": "Step 263 of 747",
+    "readout": "Step 186 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2693,17 +1923,7 @@
     }
    },
    {
-    "readout": "Step 264 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[accent] 25[compare] 9[compare] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 76[accent] 88[accent] 93[accent] 99[accent] 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 265 of 747",
+    "readout": "Step 187 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2713,7 +1933,7 @@
     }
    },
    {
-    "readout": "Step 266 of 747",
+    "readout": "Step 188 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2723,17 +1943,7 @@
     }
    },
    {
-    "readout": "Step 267 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[accent] 18[compare] 9[compare] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 76[accent] 88[accent] 93[accent] 99[accent] 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 268 of 747",
+    "readout": "Step 189 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2743,7 +1953,7 @@
     }
    },
    {
-    "readout": "Step 269 of 747",
+    "readout": "Step 190 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2753,17 +1963,7 @@
     }
    },
    {
-    "readout": "Step 270 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 12[compare] 9[compare] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 76[accent] 88[accent] 93[accent] 99[accent] 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 271 of 747",
+    "readout": "Step 191 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2773,7 +1973,7 @@
     }
    },
    {
-    "readout": "Step 272 of 747",
+    "readout": "Step 192 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2783,17 +1983,7 @@
     }
    },
    {
-    "readout": "Step 273 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[compare] 9[compare] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 76[accent] 88[accent] 93[accent] 99[accent] 70 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 274 of 747",
+    "readout": "Step 193 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2803,7 +1993,7 @@
     }
    },
    {
-    "readout": "Step 275 of 747",
+    "readout": "Step 194 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -2813,7 +2003,7 @@
     }
    },
    {
-    "readout": "Step 276 of 747",
+    "readout": "Step 195 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -2823,7 +2013,7 @@
     }
    },
    {
-    "readout": "Step 277 of 747",
+    "readout": "Step 196 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -2833,17 +2023,7 @@
     }
    },
    {
-    "readout": "Step 278 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 76[accent] 88[accent] 93[accent] 99[compare] 70[compare] 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 279 of 747",
+    "readout": "Step 197 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2853,7 +2033,7 @@
     }
    },
    {
-    "readout": "Step 280 of 747",
+    "readout": "Step 198 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2863,17 +2043,7 @@
     }
    },
    {
-    "readout": "Step 281 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 76[accent] 88[accent] 93[compare] 70[compare] 99[accent] 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 282 of 747",
+    "readout": "Step 199 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2883,7 +2053,7 @@
     }
    },
    {
-    "readout": "Step 283 of 747",
+    "readout": "Step 200 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2893,17 +2063,7 @@
     }
    },
    {
-    "readout": "Step 284 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 76[accent] 88[compare] 70[compare] 93[accent] 99[accent] 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 285 of 747",
+    "readout": "Step 201 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2913,7 +2073,7 @@
     }
    },
    {
-    "readout": "Step 286 of 747",
+    "readout": "Step 202 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2923,17 +2083,7 @@
     }
    },
    {
-    "readout": "Step 287 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 76[compare] 70[compare] 88[accent] 93[accent] 99[accent] 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 288 of 747",
+    "readout": "Step 203 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2943,7 +2093,7 @@
     }
    },
    {
-    "readout": "Step 289 of 747",
+    "readout": "Step 204 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -2953,17 +2103,7 @@
     }
    },
    {
-    "readout": "Step 290 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[compare] 70[compare] 76[accent] 88[accent] 93[accent] 99[accent] 36 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 291 of 747",
+    "readout": "Step 205 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -2973,7 +2113,7 @@
     }
    },
    {
-    "readout": "Step 292 of 747",
+    "readout": "Step 206 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -2983,7 +2123,7 @@
     }
    },
    {
-    "readout": "Step 293 of 747",
+    "readout": "Step 207 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -2993,7 +2133,7 @@
     }
    },
    {
-    "readout": "Step 294 of 747",
+    "readout": "Step 208 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -3003,17 +2143,7 @@
     }
    },
    {
-    "readout": "Step 295 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 88[accent] 93[accent] 99[compare] 36[compare] 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 296 of 747",
+    "readout": "Step 209 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3023,7 +2153,7 @@
     }
    },
    {
-    "readout": "Step 297 of 747",
+    "readout": "Step 210 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3033,17 +2163,7 @@
     }
    },
    {
-    "readout": "Step 298 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 88[accent] 93[compare] 36[compare] 99[accent] 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 299 of 747",
+    "readout": "Step 211 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3053,7 +2173,7 @@
     }
    },
    {
-    "readout": "Step 300 of 747",
+    "readout": "Step 212 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3063,17 +2183,7 @@
     }
    },
    {
-    "readout": "Step 301 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 88[compare] 36[compare] 93[accent] 99[accent] 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 302 of 747",
+    "readout": "Step 213 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3083,7 +2193,7 @@
     }
    },
    {
-    "readout": "Step 303 of 747",
+    "readout": "Step 214 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3093,17 +2203,7 @@
     }
    },
    {
-    "readout": "Step 304 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[compare] 36[compare] 88[accent] 93[accent] 99[accent] 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 305 of 747",
+    "readout": "Step 215 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3113,7 +2213,7 @@
     }
    },
    {
-    "readout": "Step 306 of 747",
+    "readout": "Step 216 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3123,17 +2223,7 @@
     }
    },
    {
-    "readout": "Step 307 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[compare] 36[compare] 76[accent] 88[accent] 93[accent] 99[accent] 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 308 of 747",
+    "readout": "Step 217 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3143,7 +2233,7 @@
     }
    },
    {
-    "readout": "Step 309 of 747",
+    "readout": "Step 218 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3153,17 +2243,7 @@
     }
    },
    {
-    "readout": "Step 310 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[compare] 36[compare] 70[accent] 76[accent] 88[accent] 93[accent] 99[accent] 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 311 of 747",
+    "readout": "Step 219 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3173,7 +2253,7 @@
     }
    },
    {
-    "readout": "Step 312 of 747",
+    "readout": "Step 220 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3183,17 +2263,7 @@
     }
    },
    {
-    "readout": "Step 313 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[accent] 61[compare] 36[compare] 64[accent] 70[accent] 76[accent] 88[accent] 93[accent] 99[accent] 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 314 of 747",
+    "readout": "Step 221 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3203,7 +2273,7 @@
     }
    },
    {
-    "readout": "Step 315 of 747",
+    "readout": "Step 222 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3213,17 +2283,7 @@
     }
    },
    {
-    "readout": "Step 316 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[accent] 55[compare] 36[compare] 61[accent] 64[accent] 70[accent] 76[accent] 88[accent] 93[accent] 99[accent] 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 317 of 747",
+    "readout": "Step 223 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3233,7 +2293,7 @@
     }
    },
    {
-    "readout": "Step 318 of 747",
+    "readout": "Step 224 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3243,17 +2303,7 @@
     }
    },
    {
-    "readout": "Step 319 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[accent] 49[compare] 36[compare] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 88[accent] 93[accent] 99[accent] 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 320 of 747",
+    "readout": "Step 225 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3263,7 +2313,7 @@
     }
    },
    {
-    "readout": "Step 321 of 747",
+    "readout": "Step 226 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3273,17 +2323,7 @@
     }
    },
    {
-    "readout": "Step 322 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 42[compare] 36[compare] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 88[accent] 93[accent] 99[accent] 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 323 of 747",
+    "readout": "Step 227 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3293,7 +2333,7 @@
     }
    },
    {
-    "readout": "Step 324 of 747",
+    "readout": "Step 228 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3303,17 +2343,7 @@
     }
    },
    {
-    "readout": "Step 325 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[compare] 36[compare] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 88[accent] 93[accent] 99[accent] 84 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 326 of 747",
+    "readout": "Step 229 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3323,7 +2353,7 @@
     }
    },
    {
-    "readout": "Step 327 of 747",
+    "readout": "Step 230 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -3333,7 +2363,7 @@
     }
    },
    {
-    "readout": "Step 328 of 747",
+    "readout": "Step 231 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -3343,7 +2373,7 @@
     }
    },
    {
-    "readout": "Step 329 of 747",
+    "readout": "Step 232 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -3353,17 +2383,7 @@
     }
    },
    {
-    "readout": "Step 330 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 88[accent] 93[accent] 99[compare] 84[compare] 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 331 of 747",
+    "readout": "Step 233 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3373,7 +2393,7 @@
     }
    },
    {
-    "readout": "Step 332 of 747",
+    "readout": "Step 234 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3383,17 +2403,7 @@
     }
    },
    {
-    "readout": "Step 333 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 88[accent] 93[compare] 84[compare] 99[accent] 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 334 of 747",
+    "readout": "Step 235 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3403,7 +2413,7 @@
     }
    },
    {
-    "readout": "Step 335 of 747",
+    "readout": "Step 236 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3413,17 +2423,7 @@
     }
    },
    {
-    "readout": "Step 336 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 88[compare] 84[compare] 93[accent] 99[accent] 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 337 of 747",
+    "readout": "Step 237 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3433,7 +2433,7 @@
     }
    },
    {
-    "readout": "Step 338 of 747",
+    "readout": "Step 238 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3443,17 +2443,7 @@
     }
    },
    {
-    "readout": "Step 339 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[compare] 84[compare] 88[accent] 93[accent] 99[accent] 15 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 340 of 747",
+    "readout": "Step 239 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3463,7 +2453,7 @@
     }
    },
    {
-    "readout": "Step 341 of 747",
+    "readout": "Step 240 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -3473,7 +2463,7 @@
     }
    },
    {
-    "readout": "Step 342 of 747",
+    "readout": "Step 241 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -3483,7 +2473,7 @@
     }
    },
    {
-    "readout": "Step 343 of 747",
+    "readout": "Step 242 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -3493,17 +2483,7 @@
     }
    },
    {
-    "readout": "Step 344 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[compare] 15[compare] 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 345 of 747",
+    "readout": "Step 243 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3513,7 +2493,7 @@
     }
    },
    {
-    "readout": "Step 346 of 747",
+    "readout": "Step 244 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3523,17 +2503,7 @@
     }
    },
    {
-    "readout": "Step 347 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[compare] 15[compare] 99[accent] 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 348 of 747",
+    "readout": "Step 245 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3543,7 +2513,7 @@
     }
    },
    {
-    "readout": "Step 349 of 747",
+    "readout": "Step 246 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3553,17 +2523,7 @@
     }
    },
    {
-    "readout": "Step 350 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[compare] 15[compare] 93[accent] 99[accent] 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 351 of 747",
+    "readout": "Step 247 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3573,7 +2533,7 @@
     }
    },
    {
-    "readout": "Step 352 of 747",
+    "readout": "Step 248 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3583,17 +2543,7 @@
     }
    },
    {
-    "readout": "Step 353 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[compare] 15[compare] 88[accent] 93[accent] 99[accent] 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 354 of 747",
+    "readout": "Step 249 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3603,7 +2553,7 @@
     }
    },
    {
-    "readout": "Step 355 of 747",
+    "readout": "Step 250 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3613,17 +2563,7 @@
     }
    },
    {
-    "readout": "Step 356 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[compare] 15[compare] 84[accent] 88[accent] 93[accent] 99[accent] 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 357 of 747",
+    "readout": "Step 251 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3633,7 +2573,7 @@
     }
    },
    {
-    "readout": "Step 358 of 747",
+    "readout": "Step 252 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3643,17 +2583,7 @@
     }
    },
    {
-    "readout": "Step 359 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[compare] 15[compare] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 360 of 747",
+    "readout": "Step 253 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3663,7 +2593,7 @@
     }
    },
    {
-    "readout": "Step 361 of 747",
+    "readout": "Step 254 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3673,17 +2603,7 @@
     }
    },
    {
-    "readout": "Step 362 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[compare] 15[compare] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 363 of 747",
+    "readout": "Step 255 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3693,7 +2613,7 @@
     }
    },
    {
-    "readout": "Step 364 of 747",
+    "readout": "Step 256 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3703,17 +2623,7 @@
     }
    },
    {
-    "readout": "Step 365 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[compare] 15[compare] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 366 of 747",
+    "readout": "Step 257 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3723,7 +2633,7 @@
     }
    },
    {
-    "readout": "Step 367 of 747",
+    "readout": "Step 258 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3733,17 +2643,7 @@
     }
    },
    {
-    "readout": "Step 368 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[compare] 15[compare] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 369 of 747",
+    "readout": "Step 259 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3753,7 +2653,7 @@
     }
    },
    {
-    "readout": "Step 370 of 747",
+    "readout": "Step 260 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3763,17 +2663,7 @@
     }
    },
    {
-    "readout": "Step 371 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[compare] 15[compare] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 372 of 747",
+    "readout": "Step 261 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3783,7 +2673,7 @@
     }
    },
    {
-    "readout": "Step 373 of 747",
+    "readout": "Step 262 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3793,17 +2683,7 @@
     }
    },
    {
-    "readout": "Step 374 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[compare] 15[compare] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 375 of 747",
+    "readout": "Step 263 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3813,7 +2693,7 @@
     }
    },
    {
-    "readout": "Step 376 of 747",
+    "readout": "Step 264 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3823,17 +2703,7 @@
     }
    },
    {
-    "readout": "Step 377 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[accent] 36[compare] 15[compare] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 378 of 747",
+    "readout": "Step 265 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3843,7 +2713,7 @@
     }
    },
    {
-    "readout": "Step 379 of 747",
+    "readout": "Step 266 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3853,17 +2723,7 @@
     }
    },
    {
-    "readout": "Step 380 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[accent] 31[compare] 15[compare] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 381 of 747",
+    "readout": "Step 267 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3873,7 +2733,7 @@
     }
    },
    {
-    "readout": "Step 382 of 747",
+    "readout": "Step 268 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3883,17 +2743,7 @@
     }
    },
    {
-    "readout": "Step 383 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[accent] 25[compare] 15[compare] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 384 of 747",
+    "readout": "Step 269 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3903,7 +2753,7 @@
     }
    },
    {
-    "readout": "Step 385 of 747",
+    "readout": "Step 270 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3913,17 +2763,7 @@
     }
    },
    {
-    "readout": "Step 386 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 18[compare] 15[compare] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 387 of 747",
+    "readout": "Step 271 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3933,7 +2773,7 @@
     }
    },
    {
-    "readout": "Step 388 of 747",
+    "readout": "Step 272 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -3943,17 +2783,7 @@
     }
    },
    {
-    "readout": "Step 389 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[compare] 15[compare] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 57 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 390 of 747",
+    "readout": "Step 273 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -3963,7 +2793,7 @@
     }
    },
    {
-    "readout": "Step 391 of 747",
+    "readout": "Step 274 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -3973,7 +2803,7 @@
     }
    },
    {
-    "readout": "Step 392 of 747",
+    "readout": "Step 275 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -3983,7 +2813,7 @@
     }
    },
    {
-    "readout": "Step 393 of 747",
+    "readout": "Step 276 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -3993,17 +2823,7 @@
     }
    },
    {
-    "readout": "Step 394 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[compare] 57[compare] 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 395 of 747",
+    "readout": "Step 277 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4013,7 +2833,7 @@
     }
    },
    {
-    "readout": "Step 396 of 747",
+    "readout": "Step 278 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4023,17 +2843,7 @@
     }
    },
    {
-    "readout": "Step 397 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[compare] 57[compare] 99[accent] 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 398 of 747",
+    "readout": "Step 279 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4043,7 +2853,7 @@
     }
    },
    {
-    "readout": "Step 399 of 747",
+    "readout": "Step 280 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4053,17 +2863,7 @@
     }
    },
    {
-    "readout": "Step 400 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[compare] 57[compare] 93[accent] 99[accent] 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 401 of 747",
+    "readout": "Step 281 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4073,7 +2873,7 @@
     }
    },
    {
-    "readout": "Step 402 of 747",
+    "readout": "Step 282 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4083,17 +2883,7 @@
     }
    },
    {
-    "readout": "Step 403 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[compare] 57[compare] 88[accent] 93[accent] 99[accent] 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 404 of 747",
+    "readout": "Step 283 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4103,7 +2893,7 @@
     }
    },
    {
-    "readout": "Step 405 of 747",
+    "readout": "Step 284 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4113,17 +2903,7 @@
     }
    },
    {
-    "readout": "Step 406 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[accent] 76[compare] 57[compare] 84[accent] 88[accent] 93[accent] 99[accent] 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 407 of 747",
+    "readout": "Step 285 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4133,7 +2913,7 @@
     }
    },
    {
-    "readout": "Step 408 of 747",
+    "readout": "Step 286 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4143,17 +2923,7 @@
     }
    },
    {
-    "readout": "Step 409 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[accent] 70[compare] 57[compare] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 410 of 747",
+    "readout": "Step 287 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4163,7 +2933,7 @@
     }
    },
    {
-    "readout": "Step 411 of 747",
+    "readout": "Step 288 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4173,17 +2943,7 @@
     }
    },
    {
-    "readout": "Step 412 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[accent] 64[compare] 57[compare] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 413 of 747",
+    "readout": "Step 289 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4193,7 +2953,7 @@
     }
    },
    {
-    "readout": "Step 414 of 747",
+    "readout": "Step 290 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4203,17 +2963,7 @@
     }
    },
    {
-    "readout": "Step 415 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 61[compare] 57[compare] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 416 of 747",
+    "readout": "Step 291 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4223,7 +2973,7 @@
     }
    },
    {
-    "readout": "Step 417 of 747",
+    "readout": "Step 292 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4233,17 +2983,7 @@
     }
    },
    {
-    "readout": "Step 418 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[compare] 57[compare] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 28 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 419 of 747",
+    "readout": "Step 293 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4253,7 +2993,7 @@
     }
    },
    {
-    "readout": "Step 420 of 747",
+    "readout": "Step 294 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -4263,7 +3003,7 @@
     }
    },
    {
-    "readout": "Step 421 of 747",
+    "readout": "Step 295 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -4273,7 +3013,7 @@
     }
    },
    {
-    "readout": "Step 422 of 747",
+    "readout": "Step 296 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -4283,17 +3023,7 @@
     }
    },
    {
-    "readout": "Step 423 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[compare] 28[compare] 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 424 of 747",
+    "readout": "Step 297 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4303,7 +3033,7 @@
     }
    },
    {
-    "readout": "Step 425 of 747",
+    "readout": "Step 298 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4313,17 +3043,7 @@
     }
    },
    {
-    "readout": "Step 426 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[compare] 28[compare] 99[accent] 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 427 of 747",
+    "readout": "Step 299 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4333,7 +3053,7 @@
     }
    },
    {
-    "readout": "Step 428 of 747",
+    "readout": "Step 300 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4343,17 +3063,7 @@
     }
    },
    {
-    "readout": "Step 429 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[compare] 28[compare] 93[accent] 99[accent] 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 430 of 747",
+    "readout": "Step 301 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4363,7 +3073,7 @@
     }
    },
    {
-    "readout": "Step 431 of 747",
+    "readout": "Step 302 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4373,17 +3083,7 @@
     }
    },
    {
-    "readout": "Step 432 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[compare] 28[compare] 88[accent] 93[accent] 99[accent] 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 433 of 747",
+    "readout": "Step 303 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4393,7 +3093,7 @@
     }
    },
    {
-    "readout": "Step 434 of 747",
+    "readout": "Step 304 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4403,17 +3103,7 @@
     }
    },
    {
-    "readout": "Step 435 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[compare] 28[compare] 84[accent] 88[accent] 93[accent] 99[accent] 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 436 of 747",
+    "readout": "Step 305 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4423,7 +3113,7 @@
     }
    },
    {
-    "readout": "Step 437 of 747",
+    "readout": "Step 306 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4433,17 +3123,7 @@
     }
    },
    {
-    "readout": "Step 438 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[compare] 28[compare] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 439 of 747",
+    "readout": "Step 307 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4453,7 +3133,7 @@
     }
    },
    {
-    "readout": "Step 440 of 747",
+    "readout": "Step 308 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4463,17 +3143,7 @@
     }
    },
    {
-    "readout": "Step 441 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[compare] 28[compare] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 442 of 747",
+    "readout": "Step 309 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4483,7 +3153,7 @@
     }
    },
    {
-    "readout": "Step 443 of 747",
+    "readout": "Step 310 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4493,17 +3163,7 @@
     }
    },
    {
-    "readout": "Step 444 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[compare] 28[compare] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 445 of 747",
+    "readout": "Step 311 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4513,7 +3173,7 @@
     }
    },
    {
-    "readout": "Step 446 of 747",
+    "readout": "Step 312 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4523,17 +3183,7 @@
     }
    },
    {
-    "readout": "Step 447 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[compare] 28[compare] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 448 of 747",
+    "readout": "Step 313 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4543,7 +3193,7 @@
     }
    },
    {
-    "readout": "Step 449 of 747",
+    "readout": "Step 314 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4553,17 +3203,7 @@
     }
    },
    {
-    "readout": "Step 450 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[compare] 28[compare] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 451 of 747",
+    "readout": "Step 315 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4573,7 +3213,7 @@
     }
    },
    {
-    "readout": "Step 452 of 747",
+    "readout": "Step 316 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4583,17 +3223,7 @@
     }
    },
    {
-    "readout": "Step 453 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[accent] 49[compare] 28[compare] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 454 of 747",
+    "readout": "Step 317 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4603,7 +3233,7 @@
     }
    },
    {
-    "readout": "Step 455 of 747",
+    "readout": "Step 318 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4613,17 +3243,7 @@
     }
    },
    {
-    "readout": "Step 456 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[accent] 42[compare] 28[compare] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 457 of 747",
+    "readout": "Step 319 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4633,7 +3253,7 @@
     }
    },
    {
-    "readout": "Step 458 of 747",
+    "readout": "Step 320 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4643,17 +3263,7 @@
     }
    },
    {
-    "readout": "Step 459 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[accent] 36[compare] 28[compare] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 460 of 747",
+    "readout": "Step 321 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4663,7 +3273,7 @@
     }
    },
    {
-    "readout": "Step 461 of 747",
+    "readout": "Step 322 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4673,17 +3283,7 @@
     }
    },
    {
-    "readout": "Step 462 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 31[compare] 28[compare] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 463 of 747",
+    "readout": "Step 323 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4693,7 +3293,7 @@
     }
    },
    {
-    "readout": "Step 464 of 747",
+    "readout": "Step 324 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4703,17 +3303,7 @@
     }
    },
    {
-    "readout": "Step 465 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[compare] 28[compare] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[accent] 95 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 466 of 747",
+    "readout": "Step 325 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4723,7 +3313,7 @@
     }
    },
    {
-    "readout": "Step 467 of 747",
+    "readout": "Step 326 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -4733,7 +3323,7 @@
     }
    },
    {
-    "readout": "Step 468 of 747",
+    "readout": "Step 327 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -4743,7 +3333,7 @@
     }
    },
    {
-    "readout": "Step 469 of 747",
+    "readout": "Step 328 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -4753,17 +3343,7 @@
     }
    },
    {
-    "readout": "Step 470 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 99[compare] 95[compare] 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 471 of 747",
+    "readout": "Step 329 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4773,7 +3353,7 @@
     }
    },
    {
-    "readout": "Step 472 of 747",
+    "readout": "Step 330 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4783,17 +3363,7 @@
     }
    },
    {
-    "readout": "Step 473 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[compare] 95[compare] 99[accent] 4 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 474 of 747",
+    "readout": "Step 331 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4803,7 +3373,7 @@
     }
    },
    {
-    "readout": "Step 475 of 747",
+    "readout": "Step 332 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -4813,7 +3383,7 @@
     }
    },
    {
-    "readout": "Step 476 of 747",
+    "readout": "Step 333 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -4823,7 +3393,7 @@
     }
    },
    {
-    "readout": "Step 477 of 747",
+    "readout": "Step 334 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -4833,17 +3403,7 @@
     }
    },
    {
-    "readout": "Step 478 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[compare] 4[compare] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 479 of 747",
+    "readout": "Step 335 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4853,7 +3413,7 @@
     }
    },
    {
-    "readout": "Step 480 of 747",
+    "readout": "Step 336 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4863,17 +3423,7 @@
     }
    },
    {
-    "readout": "Step 481 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[compare] 4[compare] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 482 of 747",
+    "readout": "Step 337 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4883,7 +3433,7 @@
     }
    },
    {
-    "readout": "Step 483 of 747",
+    "readout": "Step 338 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4893,17 +3443,7 @@
     }
    },
    {
-    "readout": "Step 484 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[compare] 4[compare] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 485 of 747",
+    "readout": "Step 339 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4913,7 +3453,7 @@
     }
    },
    {
-    "readout": "Step 486 of 747",
+    "readout": "Step 340 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4923,17 +3463,7 @@
     }
    },
    {
-    "readout": "Step 487 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[compare] 4[compare] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 488 of 747",
+    "readout": "Step 341 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4943,7 +3473,7 @@
     }
    },
    {
-    "readout": "Step 489 of 747",
+    "readout": "Step 342 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4953,17 +3483,7 @@
     }
    },
    {
-    "readout": "Step 490 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[compare] 4[compare] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 491 of 747",
+    "readout": "Step 343 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -4973,7 +3493,7 @@
     }
    },
    {
-    "readout": "Step 492 of 747",
+    "readout": "Step 344 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -4983,17 +3503,7 @@
     }
    },
    {
-    "readout": "Step 493 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[compare] 4[compare] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 494 of 747",
+    "readout": "Step 345 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5003,7 +3513,7 @@
     }
    },
    {
-    "readout": "Step 495 of 747",
+    "readout": "Step 346 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5013,17 +3523,7 @@
     }
    },
    {
-    "readout": "Step 496 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[compare] 4[compare] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 497 of 747",
+    "readout": "Step 347 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5033,7 +3533,7 @@
     }
    },
    {
-    "readout": "Step 498 of 747",
+    "readout": "Step 348 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5043,17 +3543,7 @@
     }
    },
    {
-    "readout": "Step 499 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[compare] 4[compare] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 500 of 747",
+    "readout": "Step 349 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5063,7 +3553,7 @@
     }
    },
    {
-    "readout": "Step 501 of 747",
+    "readout": "Step 350 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5073,17 +3563,7 @@
     }
    },
    {
-    "readout": "Step 502 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[compare] 4[compare] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 503 of 747",
+    "readout": "Step 351 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5093,7 +3573,7 @@
     }
    },
    {
-    "readout": "Step 504 of 747",
+    "readout": "Step 352 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5103,17 +3583,7 @@
     }
    },
    {
-    "readout": "Step 505 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[compare] 4[compare] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 506 of 747",
+    "readout": "Step 353 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5123,7 +3593,7 @@
     }
    },
    {
-    "readout": "Step 507 of 747",
+    "readout": "Step 354 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5133,17 +3603,7 @@
     }
    },
    {
-    "readout": "Step 508 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[compare] 4[compare] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 509 of 747",
+    "readout": "Step 355 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5153,7 +3613,7 @@
     }
    },
    {
-    "readout": "Step 510 of 747",
+    "readout": "Step 356 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5163,17 +3623,7 @@
     }
    },
    {
-    "readout": "Step 511 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[compare] 4[compare] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 512 of 747",
+    "readout": "Step 357 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5183,7 +3633,7 @@
     }
    },
    {
-    "readout": "Step 513 of 747",
+    "readout": "Step 358 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5193,17 +3643,7 @@
     }
    },
    {
-    "readout": "Step 514 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[compare] 4[compare] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 515 of 747",
+    "readout": "Step 359 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5213,7 +3653,7 @@
     }
    },
    {
-    "readout": "Step 516 of 747",
+    "readout": "Step 360 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5223,17 +3663,7 @@
     }
    },
    {
-    "readout": "Step 517 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[compare] 4[compare] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 518 of 747",
+    "readout": "Step 361 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5243,7 +3673,7 @@
     }
    },
    {
-    "readout": "Step 519 of 747",
+    "readout": "Step 362 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5253,17 +3683,7 @@
     }
    },
    {
-    "readout": "Step 520 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[compare] 4[compare] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 521 of 747",
+    "readout": "Step 363 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5273,7 +3693,7 @@
     }
    },
    {
-    "readout": "Step 522 of 747",
+    "readout": "Step 364 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5283,17 +3703,7 @@
     }
    },
    {
-    "readout": "Step 523 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[compare] 4[compare] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 524 of 747",
+    "readout": "Step 365 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5303,7 +3713,7 @@
     }
    },
    {
-    "readout": "Step 525 of 747",
+    "readout": "Step 366 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5313,17 +3723,7 @@
     }
    },
    {
-    "readout": "Step 526 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[compare] 4[compare] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 527 of 747",
+    "readout": "Step 367 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5333,7 +3733,7 @@
     }
    },
    {
-    "readout": "Step 528 of 747",
+    "readout": "Step 368 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5343,17 +3743,7 @@
     }
    },
    {
-    "readout": "Step 529 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[compare] 4[compare] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 530 of 747",
+    "readout": "Step 369 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5363,7 +3753,7 @@
     }
    },
    {
-    "readout": "Step 531 of 747",
+    "readout": "Step 370 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5373,17 +3763,7 @@
     }
    },
    {
-    "readout": "Step 532 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[accent] 15[compare] 4[compare] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 533 of 747",
+    "readout": "Step 371 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5393,7 +3773,7 @@
     }
    },
    {
-    "readout": "Step 534 of 747",
+    "readout": "Step 372 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5403,17 +3783,7 @@
     }
    },
    {
-    "readout": "Step 535 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[accent] 12[compare] 4[compare] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 536 of 747",
+    "readout": "Step 373 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5423,7 +3793,7 @@
     }
    },
    {
-    "readout": "Step 537 of 747",
+    "readout": "Step 374 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5433,17 +3803,7 @@
     }
    },
    {
-    "readout": "Step 538 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[accent] 9[compare] 4[compare] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 539 of 747",
+    "readout": "Step 375 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5453,7 +3813,7 @@
     }
    },
    {
-    "readout": "Step 540 of 747",
+    "readout": "Step 376 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5463,17 +3823,7 @@
     }
    },
    {
-    "readout": "Step 541 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 7[compare] 4[compare] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 542 of 747",
+    "readout": "Step 377 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5483,7 +3833,7 @@
     }
    },
    {
-    "readout": "Step 543 of 747",
+    "readout": "Step 378 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5493,17 +3843,7 @@
     }
    },
    {
-    "readout": "Step 544 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[compare] 4[compare] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 67 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 545 of 747",
+    "readout": "Step 379 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5513,7 +3853,7 @@
     }
    },
    {
-    "readout": "Step 546 of 747",
+    "readout": "Step 380 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -5523,7 +3863,7 @@
     }
    },
    {
-    "readout": "Step 547 of 747",
+    "readout": "Step 381 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -5533,7 +3873,7 @@
     }
    },
    {
-    "readout": "Step 548 of 747",
+    "readout": "Step 382 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -5543,17 +3883,7 @@
     }
    },
    {
-    "readout": "Step 549 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[compare] 67[compare] 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 550 of 747",
+    "readout": "Step 383 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5563,7 +3893,7 @@
     }
    },
    {
-    "readout": "Step 551 of 747",
+    "readout": "Step 384 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5573,17 +3903,7 @@
     }
    },
    {
-    "readout": "Step 552 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[compare] 67[compare] 99[accent] 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 553 of 747",
+    "readout": "Step 385 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5593,7 +3913,7 @@
     }
    },
    {
-    "readout": "Step 554 of 747",
+    "readout": "Step 386 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5603,17 +3923,7 @@
     }
    },
    {
-    "readout": "Step 555 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[compare] 67[compare] 95[accent] 99[accent] 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 556 of 747",
+    "readout": "Step 387 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5623,7 +3933,7 @@
     }
    },
    {
-    "readout": "Step 557 of 747",
+    "readout": "Step 388 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5633,17 +3943,7 @@
     }
    },
    {
-    "readout": "Step 558 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[accent] 88[compare] 67[compare] 93[accent] 95[accent] 99[accent] 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 559 of 747",
+    "readout": "Step 389 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5653,7 +3953,7 @@
     }
    },
    {
-    "readout": "Step 560 of 747",
+    "readout": "Step 390 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5663,17 +3963,7 @@
     }
    },
    {
-    "readout": "Step 561 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[accent] 84[compare] 67[compare] 88[accent] 93[accent] 95[accent] 99[accent] 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 562 of 747",
+    "readout": "Step 391 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5683,7 +3973,7 @@
     }
    },
    {
-    "readout": "Step 563 of 747",
+    "readout": "Step 392 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5693,17 +3983,7 @@
     }
    },
    {
-    "readout": "Step 564 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[accent] 76[compare] 67[compare] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 565 of 747",
+    "readout": "Step 393 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5713,7 +3993,7 @@
     }
    },
    {
-    "readout": "Step 566 of 747",
+    "readout": "Step 394 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5723,17 +4003,7 @@
     }
    },
    {
-    "readout": "Step 567 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 70[compare] 67[compare] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 568 of 747",
+    "readout": "Step 395 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5743,7 +4013,7 @@
     }
    },
    {
-    "readout": "Step 569 of 747",
+    "readout": "Step 396 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5753,17 +4023,7 @@
     }
    },
    {
-    "readout": "Step 570 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[compare] 67[compare] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 40 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 571 of 747",
+    "readout": "Step 397 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5773,7 +4033,7 @@
     }
    },
    {
-    "readout": "Step 572 of 747",
+    "readout": "Step 398 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -5783,7 +4043,7 @@
     }
    },
    {
-    "readout": "Step 573 of 747",
+    "readout": "Step 399 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -5793,7 +4053,7 @@
     }
    },
    {
-    "readout": "Step 574 of 747",
+    "readout": "Step 400 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -5803,17 +4063,7 @@
     }
    },
    {
-    "readout": "Step 575 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[compare] 40[compare] 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 576 of 747",
+    "readout": "Step 401 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5823,7 +4073,7 @@
     }
    },
    {
-    "readout": "Step 577 of 747",
+    "readout": "Step 402 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5833,17 +4083,7 @@
     }
    },
    {
-    "readout": "Step 578 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[compare] 40[compare] 99[accent] 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 579 of 747",
+    "readout": "Step 403 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5853,7 +4093,7 @@
     }
    },
    {
-    "readout": "Step 580 of 747",
+    "readout": "Step 404 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5863,17 +4103,7 @@
     }
    },
    {
-    "readout": "Step 581 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[compare] 40[compare] 95[accent] 99[accent] 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 582 of 747",
+    "readout": "Step 405 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5883,7 +4113,7 @@
     }
    },
    {
-    "readout": "Step 583 of 747",
+    "readout": "Step 406 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5893,17 +4123,7 @@
     }
    },
    {
-    "readout": "Step 584 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[compare] 40[compare] 93[accent] 95[accent] 99[accent] 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 585 of 747",
+    "readout": "Step 407 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5913,7 +4133,7 @@
     }
    },
    {
-    "readout": "Step 586 of 747",
+    "readout": "Step 408 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5923,17 +4143,7 @@
     }
    },
    {
-    "readout": "Step 587 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[compare] 40[compare] 88[accent] 93[accent] 95[accent] 99[accent] 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 588 of 747",
+    "readout": "Step 409 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5943,7 +4153,7 @@
     }
    },
    {
-    "readout": "Step 589 of 747",
+    "readout": "Step 410 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5953,17 +4163,7 @@
     }
    },
    {
-    "readout": "Step 590 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[compare] 40[compare] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 591 of 747",
+    "readout": "Step 411 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -5973,7 +4173,7 @@
     }
    },
    {
-    "readout": "Step 592 of 747",
+    "readout": "Step 412 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -5983,17 +4183,7 @@
     }
    },
    {
-    "readout": "Step 593 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[compare] 40[compare] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 594 of 747",
+    "readout": "Step 413 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6003,7 +4193,7 @@
     }
    },
    {
-    "readout": "Step 595 of 747",
+    "readout": "Step 414 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6013,17 +4203,7 @@
     }
    },
    {
-    "readout": "Step 596 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[compare] 40[compare] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 597 of 747",
+    "readout": "Step 415 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6033,7 +4213,7 @@
     }
    },
    {
-    "readout": "Step 598 of 747",
+    "readout": "Step 416 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6043,17 +4223,7 @@
     }
    },
    {
-    "readout": "Step 599 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[compare] 40[compare] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 600 of 747",
+    "readout": "Step 417 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6063,7 +4233,7 @@
     }
    },
    {
-    "readout": "Step 601 of 747",
+    "readout": "Step 418 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6073,17 +4243,7 @@
     }
    },
    {
-    "readout": "Step 602 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[compare] 40[compare] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 603 of 747",
+    "readout": "Step 419 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6093,7 +4253,7 @@
     }
    },
    {
-    "readout": "Step 604 of 747",
+    "readout": "Step 420 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6103,17 +4263,7 @@
     }
    },
    {
-    "readout": "Step 605 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[accent] 57[compare] 40[compare] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 606 of 747",
+    "readout": "Step 421 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6123,7 +4273,7 @@
     }
    },
    {
-    "readout": "Step 607 of 747",
+    "readout": "Step 422 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6133,17 +4283,7 @@
     }
    },
    {
-    "readout": "Step 608 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[accent] 55[compare] 40[compare] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 609 of 747",
+    "readout": "Step 423 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6153,7 +4293,7 @@
     }
    },
    {
-    "readout": "Step 610 of 747",
+    "readout": "Step 424 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6163,17 +4303,7 @@
     }
    },
    {
-    "readout": "Step 611 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[accent] 49[compare] 40[compare] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 612 of 747",
+    "readout": "Step 425 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6183,7 +4313,7 @@
     }
    },
    {
-    "readout": "Step 613 of 747",
+    "readout": "Step 426 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6193,17 +4323,7 @@
     }
    },
    {
-    "readout": "Step 614 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 42[compare] 40[compare] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 615 of 747",
+    "readout": "Step 427 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6213,7 +4333,7 @@
     }
    },
    {
-    "readout": "Step 616 of 747",
+    "readout": "Step 428 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6223,17 +4343,7 @@
     }
    },
    {
-    "readout": "Step 617 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[compare] 40[compare] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 21 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 618 of 747",
+    "readout": "Step 429 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6243,7 +4353,7 @@
     }
    },
    {
-    "readout": "Step 619 of 747",
+    "readout": "Step 430 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -6253,7 +4363,7 @@
     }
    },
    {
-    "readout": "Step 620 of 747",
+    "readout": "Step 431 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -6263,7 +4373,7 @@
     }
    },
    {
-    "readout": "Step 621 of 747",
+    "readout": "Step 432 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -6273,17 +4383,7 @@
     }
    },
    {
-    "readout": "Step 622 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[compare] 21[compare] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 623 of 747",
+    "readout": "Step 433 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6293,7 +4393,7 @@
     }
    },
    {
-    "readout": "Step 624 of 747",
+    "readout": "Step 434 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6303,17 +4403,7 @@
     }
    },
    {
-    "readout": "Step 625 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[compare] 21[compare] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 626 of 747",
+    "readout": "Step 435 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6323,7 +4413,7 @@
     }
    },
    {
-    "readout": "Step 627 of 747",
+    "readout": "Step 436 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6333,17 +4423,7 @@
     }
    },
    {
-    "readout": "Step 628 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[compare] 21[compare] 95[accent] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 629 of 747",
+    "readout": "Step 437 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6353,7 +4433,7 @@
     }
    },
    {
-    "readout": "Step 630 of 747",
+    "readout": "Step 438 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6363,17 +4443,7 @@
     }
    },
    {
-    "readout": "Step 631 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[compare] 21[compare] 93[accent] 95[accent] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 632 of 747",
+    "readout": "Step 439 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6383,7 +4453,7 @@
     }
    },
    {
-    "readout": "Step 633 of 747",
+    "readout": "Step 440 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6393,17 +4463,7 @@
     }
    },
    {
-    "readout": "Step 634 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[compare] 21[compare] 88[accent] 93[accent] 95[accent] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 635 of 747",
+    "readout": "Step 441 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6413,7 +4473,7 @@
     }
    },
    {
-    "readout": "Step 636 of 747",
+    "readout": "Step 442 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6423,17 +4483,7 @@
     }
    },
    {
-    "readout": "Step 637 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[compare] 21[compare] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 638 of 747",
+    "readout": "Step 443 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6443,7 +4493,7 @@
     }
    },
    {
-    "readout": "Step 639 of 747",
+    "readout": "Step 444 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6453,17 +4503,7 @@
     }
    },
    {
-    "readout": "Step 640 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[compare] 21[compare] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 641 of 747",
+    "readout": "Step 445 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6473,7 +4513,7 @@
     }
    },
    {
-    "readout": "Step 642 of 747",
+    "readout": "Step 446 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6483,17 +4523,7 @@
     }
    },
    {
-    "readout": "Step 643 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[compare] 21[compare] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 644 of 747",
+    "readout": "Step 447 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6503,7 +4533,7 @@
     }
    },
    {
-    "readout": "Step 645 of 747",
+    "readout": "Step 448 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6513,17 +4543,7 @@
     }
    },
    {
-    "readout": "Step 646 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[compare] 21[compare] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 647 of 747",
+    "readout": "Step 449 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6533,7 +4553,7 @@
     }
    },
    {
-    "readout": "Step 648 of 747",
+    "readout": "Step 450 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6543,17 +4563,7 @@
     }
    },
    {
-    "readout": "Step 649 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[compare] 21[compare] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 650 of 747",
+    "readout": "Step 451 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6563,7 +4573,7 @@
     }
    },
    {
-    "readout": "Step 651 of 747",
+    "readout": "Step 452 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6573,17 +4583,7 @@
     }
    },
    {
-    "readout": "Step 652 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[compare] 21[compare] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 653 of 747",
+    "readout": "Step 453 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6593,7 +4593,7 @@
     }
    },
    {
-    "readout": "Step 654 of 747",
+    "readout": "Step 454 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6603,17 +4603,7 @@
     }
    },
    {
-    "readout": "Step 655 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[compare] 21[compare] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 656 of 747",
+    "readout": "Step 455 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6623,7 +4613,7 @@
     }
    },
    {
-    "readout": "Step 657 of 747",
+    "readout": "Step 456 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6633,17 +4623,7 @@
     }
    },
    {
-    "readout": "Step 658 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[compare] 21[compare] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 659 of 747",
+    "readout": "Step 457 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6653,7 +4633,7 @@
     }
    },
    {
-    "readout": "Step 660 of 747",
+    "readout": "Step 458 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6663,17 +4643,7 @@
     }
    },
    {
-    "readout": "Step 661 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[compare] 21[compare] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 662 of 747",
+    "readout": "Step 459 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6683,7 +4653,7 @@
     }
    },
    {
-    "readout": "Step 663 of 747",
+    "readout": "Step 460 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6693,17 +4663,7 @@
     }
    },
    {
-    "readout": "Step 664 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[compare] 21[compare] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 665 of 747",
+    "readout": "Step 461 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6713,7 +4673,7 @@
     }
    },
    {
-    "readout": "Step 666 of 747",
+    "readout": "Step 462 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6723,17 +4683,7 @@
     }
    },
    {
-    "readout": "Step 667 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[accent] 36[compare] 21[compare] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 668 of 747",
+    "readout": "Step 463 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6743,7 +4693,7 @@
     }
    },
    {
-    "readout": "Step 669 of 747",
+    "readout": "Step 464 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6753,17 +4703,7 @@
     }
    },
    {
-    "readout": "Step 670 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[accent] 31[compare] 21[compare] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 671 of 747",
+    "readout": "Step 465 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6773,7 +4713,7 @@
     }
    },
    {
-    "readout": "Step 672 of 747",
+    "readout": "Step 466 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6783,17 +4723,7 @@
     }
    },
    {
-    "readout": "Step 673 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[accent] 28[compare] 21[compare] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 674 of 747",
+    "readout": "Step 467 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6803,7 +4733,7 @@
     }
    },
    {
-    "readout": "Step 675 of 747",
+    "readout": "Step 468 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6813,17 +4743,7 @@
     }
    },
    {
-    "readout": "Step 676 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 25[compare] 21[compare] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 677 of 747",
+    "readout": "Step 469 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6833,7 +4753,7 @@
     }
    },
    {
-    "readout": "Step 678 of 747",
+    "readout": "Step 470 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6843,17 +4763,7 @@
     }
    },
    {
-    "readout": "Step 679 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[compare] 21[compare] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 680 of 747",
+    "readout": "Step 471 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6863,7 +4773,7 @@
     }
    },
    {
-    "readout": "Step 681 of 747",
+    "readout": "Step 472 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -6873,7 +4783,7 @@
     }
    },
    {
-    "readout": "Step 682 of 747",
+    "readout": "Step 473 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -6883,7 +4793,7 @@
     }
    },
    {
-    "readout": "Step 683 of 747",
+    "readout": "Step 474 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -6893,17 +4803,7 @@
     }
    },
    {
-    "readout": "Step 684 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[compare] 80[compare] 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 685 of 747",
+    "readout": "Step 475 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6913,7 +4813,7 @@
     }
    },
    {
-    "readout": "Step 686 of 747",
+    "readout": "Step 476 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6923,17 +4823,7 @@
     }
    },
    {
-    "readout": "Step 687 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[accent] 95[compare] 80[compare] 99[accent] 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 688 of 747",
+    "readout": "Step 477 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6943,7 +4833,7 @@
     }
    },
    {
-    "readout": "Step 689 of 747",
+    "readout": "Step 478 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6953,17 +4843,7 @@
     }
    },
    {
-    "readout": "Step 690 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[accent] 93[compare] 80[compare] 95[accent] 99[accent] 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 691 of 747",
+    "readout": "Step 479 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -6973,7 +4853,7 @@
     }
    },
    {
-    "readout": "Step 692 of 747",
+    "readout": "Step 480 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -6983,17 +4863,7 @@
     }
    },
    {
-    "readout": "Step 693 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[accent] 88[compare] 80[compare] 93[accent] 95[accent] 99[accent] 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 694 of 747",
+    "readout": "Step 481 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -7003,7 +4873,7 @@
     }
    },
    {
-    "readout": "Step 695 of 747",
+    "readout": "Step 482 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -7013,17 +4883,7 @@
     }
    },
    {
-    "readout": "Step 696 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 84[compare] 80[compare] 88[accent] 93[accent] 95[accent] 99[accent] 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 697 of 747",
+    "readout": "Step 483 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -7033,7 +4893,7 @@
     }
    },
    {
-    "readout": "Step 698 of 747",
+    "readout": "Step 484 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -7043,17 +4903,7 @@
     }
    },
    {
-    "readout": "Step 699 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[compare] 80[compare] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent] 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 700 of 747",
+    "readout": "Step 485 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -7063,7 +4913,7 @@
     }
    },
    {
-    "readout": "Step 701 of 747",
+    "readout": "Step 486 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -7073,7 +4923,7 @@
     }
    },
    {
-    "readout": "Step 702 of 747",
+    "readout": "Step 487 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -7083,7 +4933,7 @@
     }
    },
    {
-    "readout": "Step 703 of 747",
+    "readout": "Step 488 of 518",
     "line": 4,
     "narration": "Insertion sort",
     "drawing": {
@@ -7093,17 +4943,7 @@
     }
    },
    {
-    "readout": "Step 704 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[compare] 52[compare]",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 705 of 747",
+    "readout": "Step 489 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -7113,7 +4953,7 @@
     }
    },
    {
-    "readout": "Step 706 of 747",
+    "readout": "Step 490 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -7123,17 +4963,7 @@
     }
    },
    {
-    "readout": "Step 707 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[accent] 88[accent] 93[accent] 95[compare] 52[compare] 99[accent]",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 708 of 747",
+    "readout": "Step 491 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -7143,7 +4973,7 @@
     }
    },
    {
-    "readout": "Step 709 of 747",
+    "readout": "Step 492 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -7153,17 +4983,7 @@
     }
    },
    {
-    "readout": "Step 710 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[accent] 88[accent] 93[compare] 52[compare] 95[accent] 99[accent]",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 711 of 747",
+    "readout": "Step 493 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -7173,7 +4993,7 @@
     }
    },
    {
-    "readout": "Step 712 of 747",
+    "readout": "Step 494 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -7183,17 +5003,7 @@
     }
    },
    {
-    "readout": "Step 713 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[accent] 88[compare] 52[compare] 93[accent] 95[accent] 99[accent]",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 714 of 747",
+    "readout": "Step 495 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -7203,7 +5013,7 @@
     }
    },
    {
-    "readout": "Step 715 of 747",
+    "readout": "Step 496 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -7213,17 +5023,7 @@
     }
    },
    {
-    "readout": "Step 716 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[compare] 52[compare] 88[accent] 93[accent] 95[accent] 99[accent]",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 717 of 747",
+    "readout": "Step 497 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -7233,7 +5033,7 @@
     }
    },
    {
-    "readout": "Step 718 of 747",
+    "readout": "Step 498 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -7243,17 +5043,7 @@
     }
    },
    {
-    "readout": "Step 719 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[compare] 52[compare] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent]",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 720 of 747",
+    "readout": "Step 499 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -7263,7 +5053,7 @@
     }
    },
    {
-    "readout": "Step 721 of 747",
+    "readout": "Step 500 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -7273,17 +5063,7 @@
     }
    },
    {
-    "readout": "Step 722 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[compare] 52[compare] 80[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent]",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 723 of 747",
+    "readout": "Step 501 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -7293,7 +5073,7 @@
     }
    },
    {
-    "readout": "Step 724 of 747",
+    "readout": "Step 502 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -7303,17 +5083,7 @@
     }
    },
    {
-    "readout": "Step 725 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[compare] 52[compare] 76[accent] 80[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent]",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 726 of 747",
+    "readout": "Step 503 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -7323,7 +5093,7 @@
     }
    },
    {
-    "readout": "Step 727 of 747",
+    "readout": "Step 504 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -7333,17 +5103,7 @@
     }
    },
    {
-    "readout": "Step 728 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[compare] 52[compare] 70[accent] 76[accent] 80[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent]",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 729 of 747",
+    "readout": "Step 505 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -7353,7 +5113,7 @@
     }
    },
    {
-    "readout": "Step 730 of 747",
+    "readout": "Step 506 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -7363,17 +5123,7 @@
     }
    },
    {
-    "readout": "Step 731 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[accent] 64[compare] 52[compare] 67[accent] 70[accent] 76[accent] 80[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent]",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 732 of 747",
+    "readout": "Step 507 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -7383,7 +5133,7 @@
     }
    },
    {
-    "readout": "Step 733 of 747",
+    "readout": "Step 508 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -7393,17 +5143,7 @@
     }
    },
    {
-    "readout": "Step 734 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[accent] 61[compare] 52[compare] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent]",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 735 of 747",
+    "readout": "Step 509 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -7413,7 +5153,7 @@
     }
    },
    {
-    "readout": "Step 736 of 747",
+    "readout": "Step 510 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -7423,17 +5163,7 @@
     }
    },
    {
-    "readout": "Step 737 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[accent] 57[compare] 52[compare] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent]",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 738 of 747",
+    "readout": "Step 511 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -7443,7 +5173,7 @@
     }
    },
    {
-    "readout": "Step 739 of 747",
+    "readout": "Step 512 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -7453,17 +5183,7 @@
     }
    },
    {
-    "readout": "Step 740 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 55[compare] 52[compare] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent]",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 741 of 747",
+    "readout": "Step 513 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -7473,7 +5193,7 @@
     }
    },
    {
-    "readout": "Step 742 of 747",
+    "readout": "Step 514 of 518",
     "line": 8,
     "narration": "Insertion sort",
     "drawing": {
@@ -7483,17 +5203,7 @@
     }
    },
    {
-    "readout": "Step 743 of 747",
-    "line": 5,
-    "narration": "Insertion sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[compare] 52[compare] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent]",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 744 of 747",
+    "readout": "Step 515 of 518",
     "line": 6,
     "narration": "Insertion sort",
     "drawing": {
@@ -7503,7 +5213,7 @@
     }
    },
    {
-    "readout": "Step 745 of 747",
+    "readout": "Step 516 of 518",
     "line": 7,
     "narration": "Insertion sort",
     "drawing": {
@@ -7513,7 +5223,7 @@
     }
    },
    {
-    "readout": "Step 746 of 747",
+    "readout": "Step 517 of 518",
     "line": 3,
     "narration": "Insertion sort",
     "drawing": {
@@ -7523,8 +5233,8 @@
     }
    },
    {
-    "readout": "Step 747 of 747",
-    "line": 11,
+    "readout": "Step 518 of 518",
+    "line": 3,
     "narration": "Insertion sort",
     "drawing": {
      "top": "0 3 4 7 9 12 15 18 21 25 28 31 36 40 42 49 52 55 57 61 64 67 70 76 80 84 88 93 95 99",

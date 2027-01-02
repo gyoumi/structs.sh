@@ -56,8 +56,8 @@ export const HELLO_SOURCE = 'int main(void) {\n    puts("hi");\n    return 0;\n}
 /** What recording HELLO_SOURCE gives. */
 export const HELLO: Recording = {
   steps: [
-    { function: 'main', line: 2, depth: 0, output: 'hi\n', variables: {}, heap: {} },
-    { function: 'main', line: 3, depth: 0, output: '', variables: {}, heap: {} },
+    { function: 'main', line: 2, depth: 0, output: 'hi\n', variables: {}, heap: {}, reads: [] },
+    { function: 'main', line: 3, depth: 0, output: '', variables: {}, heap: {}, reads: [] },
   ],
   outputBeforeFirstStep: '',
   end: { exitCode: 0 },

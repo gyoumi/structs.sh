@@ -10,13 +10,12 @@ const heaps = () => {
 };
 
 describe('the heaps topic', () => {
-  it('comes right after hash tables, titled Heaps and run in crumbs.wasm', () => {
+  it('comes right after hash tables, titled Heaps', () => {
     const slugs = topics.map((topic) => topic.slug);
     expect(slugs.indexOf('heaps'), `topic order ${slugs.join(', ')}: heaps after hash-tables`).toBe(
       slugs.indexOf('hash-tables') + 1
     );
     expect(heaps().title, 'heaps topic title').toBe('Heaps');
-    expect(heaps().requiresWasm, 'heaps topic requiresWasm').toBe(true);
   });
 
   it('labels insert, pop and both order switches for the narration', () => {

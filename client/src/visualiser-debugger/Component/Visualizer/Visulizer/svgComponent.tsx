@@ -6,10 +6,12 @@ import LockIcon from '@mui/icons-material/Lock';
 import LockOpenIcon from '@mui/icons-material/LockOpen';
 import { useTheme } from '../../../Contexts/ThemeContexts';
 import { transition, viewSize } from './viewState';
-import { homeView, type DrawnNode } from './homeView';
+import type { DrawnArea } from './drawnArea';
+import { homeView } from './homeView';
 
 interface SvgComponentProps {
-  nodes: readonly DrawnNode[];
+  /** Where the drawing is, or null when nothing is drawn. */
+  area: DrawnArea | null;
   children: React.ReactNode;
 }
 
@@ -28,7 +30,7 @@ const ScaleBar = ({ scalePercentage }: { scalePercentage: number }) => (
   </div>
 );
 
-const SvgComponent: React.FC<SvgComponentProps> = ({ children, nodes }) => {
+const SvgComponent: React.FC<SvgComponentProps> = ({ children, area }) => {
   const [view, dispatch] = useReducer(transition, { status: 'locked' });
   const isLocked = view.status === 'locked';
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -52,7 +54,7 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, nodes }) => {
   }, [measurePane]);
 
   // Locked, the view shows the whole drawing; unlocking keeps what it shows.
-  const home = useMemo(() => homeView(nodes, pane), [nodes, pane]);
+  const home = useMemo(() => homeView(area, pane), [area, pane]);
   const { center: centerCoord, scale: scalePercentage } = isLocked ? home : view;
   const { width, height } = viewSize(pane, scalePercentage);
   const viewBox = [centerCoord.x - width / 2, centerCoord.y - height / 2, width, height].join(' ');
@@ -114,6 +116,8 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, nodes }) => {
           onDrag={handleDrag}
           onDragEnd={handleDragEnd}
           onWheel={handleWheel}
+          // A label a drag left selected would catch the next drag in place of the drawing.
+          style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
         >
           {children}
         </motion.svg>

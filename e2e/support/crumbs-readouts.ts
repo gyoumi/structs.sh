@@ -185,17 +185,17 @@ export class CrumbsReadouts {
   }
 
   /**
-   * Presses Next step or Previous step once, checks the step readout moves exactly `moves` steps (one, unless a
-   * pinned quirk says otherwise: `Step N of M` to `Step N±1 of M`), and returns the settled position.
+   * Presses Next step or Previous step once, checks the step readout moves exactly one step (`Step N of M` to
+   * `Step N±1 of M`), and returns the settled position.
    */
-  async step(action: 'Next step' | 'Previous step', spec: CounterSpec, card: boolean, context: string, moves = 1): Promise<Position> {
+  async step(action: 'Next step' | 'Previous step', spec: CounterSpec, card: boolean, context: string): Promise<Position> {
     const before = await this.stepText();
     const match = /^Step (\d+) of (\d+)$/.exec(before);
     if (!match) throw new Error(`${context}: the step readout should read "Step N of M" before pressing ${action}, got "${before}"`);
-    const next = `Step ${Number(match[1]) + (action === 'Next step' ? moves : -moves)} of ${match[2]}`;
+    const next = `Step ${Number(match[1]) + (action === 'Next step' ? 1 : -1)} of ${match[2]}`;
     await this.ui.clickWhenReady(this.ui.playbackButton(action), `${context}: ${action} button in the Playback toolbar`, `pressing ${action}`);
     await expect
-      .poll(() => this.stepText(), { intervals: [25], message: `${context}: one press of ${action} should move the step readout ${moves} step(s), from "${before}" to exactly "${next}"` })
+      .poll(() => this.stepText(), { intervals: [25], message: `${context}: one press of ${action} should move the step readout one step, from "${before}" to exactly "${next}"` })
       .toBe(next);
     const position = await this.settled(spec, card, context);
     expect(position.step, `${context}: after one press of ${action} from "${before}" the playback should settle on "${next}"`).toBe(next);
@@ -204,10 +204,10 @@ export class CrumbsReadouts {
 
   /**
    * Presses `action` until the step readout reaches the last step (`Step M of M`, for Next step) or the first
-   * (`Step 0 of M`, for Previous step), and returns the position after each press. Each press moves one step, except
-   * the first, which moves `firstMoves`. Stops after `max` presses.
+   * (`Step 0 of M`, for Previous step), and returns the position after each press. Each press moves one step.
+   * Stops after `max` presses.
    */
-  async walk(action: 'Next step' | 'Previous step', spec: CounterSpec, card: boolean, context: string, firstMoves = 1, max = 400): Promise<Position[]> {
+  async walk(action: 'Next step' | 'Previous step', spec: CounterSpec, card: boolean, context: string, max = 400): Promise<Position[]> {
     const atEnd = (text: string) => {
       const match = /Step (\d+) of (\d+)/.exec(text);
       if (!match) return false;
@@ -216,21 +216,20 @@ export class CrumbsReadouts {
     const positions: Position[] = [];
     while (!atEnd(await this.stepText())) {
       if (positions.length >= max) throw new Error(`${context}: ${action} pressed ${max} times without reaching the ${action === 'Next step' ? 'last' : 'first'} step (at "${await this.stepText()}")`);
-      positions.push(await this.step(action, spec, card, `${context}, ${action} ${positions.length + 1}`, positions.length === 0 ? firstMoves : 1));
+      positions.push(await this.step(action, spec, card, `${context}, ${action} ${positions.length + 1}`));
     }
     return positions;
   }
 
   /**
    * From the end of a run: Back to the start, then Next step to the last step, Previous step back to step 0, Skip to
-   * the end and Back to the start again, reading every counter in `spec` after each. `previousFromLast` is how many
-   * steps the first Previous step from the last step moves: 1, except where a pinned quirk says otherwise.
+   * the end and Back to the start again, reading every counter in `spec` after each.
    */
-  async stepThrough(spec: CounterSpec, context: string, previousFromLast = 1): Promise<SteppedRun> {
+  async stepThrough(spec: CounterSpec, context: string): Promise<SteppedRun> {
     await this.ui.transport.rewind();
     const start = await this.settled(spec, false, `${context}, Back to the start`);
     const forward = await this.walk('Next step', spec, false, context);
-    const backward = await this.walk('Previous step', spec, false, context, previousFromLast);
+    const backward = await this.walk('Previous step', spec, false, context);
     await this.ui.transport.skipToEnd(context);
     await this.ui.transport.rewind();
     const restart = await this.settled(spec, false, `${context}, Back to the start after Skip to the end`);

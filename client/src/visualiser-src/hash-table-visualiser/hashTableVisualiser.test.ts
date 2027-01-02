@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { HashSlot } from '@/Services/crumbs/crumbs';
 import { setCanvasTheme, canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { canvasThemes } from '@/visualiser/canvasThemes';
+import { findTopic } from '@/visualiser/topics';
+import { chained, chains } from '@/test/chainedTables';
 import {
   allShownValues,
   boxGeometry,
@@ -23,8 +24,6 @@ import {
   T,
   table,
   valueElement,
-  wasmLoad,
-  wasmRun,
   wrapShown,
 } from '@/test/hashTableVisualiser';
 import {
@@ -33,12 +32,13 @@ import {
   retiredPartsFound,
   textPaintProblems,
 } from '@/test/hashTableLook';
+import { hashTableAnswer, tableFrom } from '@/test/hashTableModel';
+import type { HashSlot } from './c/hashTableStep';
 import GraphicalHashTable from './data-structure/GraphicalHashTable';
-import { deleteCodeSnippet, insertCodeSnippet, searchCodeSnippet } from './util/codeSnippets';
 
 /**
  * GraphicalHashTable's state API and its drawing on sorting's row (docs/hash-table.md, step R).
- * Its highlights and pointer are in hashTableHighlights.test.ts. Needs `pnpm run crumbs` first.
+ * Its highlights and pointer are in hashTableHighlights.test.ts.
  */
 
 setUpHashTableEnvironment();
@@ -63,6 +63,40 @@ const expectDrawn = (slots: readonly HashSlot[], label: string) => {
     `${label}: shown [data-hash-value] text per bucket should be blank / key / "DEL" for ${pictureOf(slots)}`
   ).toEqual(slots.map(expectedValues));
 };
+
+describe('sparse hash table snapshots', () => {
+  const slots = table({ 1: K(12) });
+  delete slots[5];
+  const buckets = chains({ 1: [12] });
+  delete buckets[5];
+  const missingKey = chains({ 1: [12, 23, 34] });
+  delete missingKey[1][1];
+  const keys = [12, 23, 34];
+  delete keys[1];
+
+  const snapshots = [
+    { what: 'linear probing with no slot 5', state: slots },
+    { what: 'quadratic probing with no slot 5', state: { strategy: 'quadratic', slots } },
+    { what: 'double hashing with no slot 5', state: { strategy: 'double', slots } },
+    { what: 'chaining with no bucket 5', state: chained(buckets) },
+    { what: 'chaining with a missing key between 12 and 34', state: chained(missingKey) },
+  ];
+
+  it.each(snapshots)('declines to encode $what', ({ what, state }) => {
+    expect(findTopic('hash-tables')?.share?.encode(state), what).toBeUndefined();
+  });
+
+  it.each([...snapshots, { what: 'a sparse key list', state: keys }])(
+    'leaves the table unchanged when restoring $what',
+    ({ what, state }) => {
+      const hashTable = new GraphicalHashTable();
+      hashTable.loadSlots(MIXED);
+      hashTable.restoreState(state);
+      expect(hashTable.snapshotState(), what).toEqual(MIXED);
+      expectDrawn(MIXED, what);
+    }
+  );
+});
 
 describe('GraphicalHashTable state API', () => {
   it('documentation lists insert, search and delete, each taking one value', () => {
@@ -100,7 +134,7 @@ describe('GraphicalHashTable state API', () => {
   ])('load($keys) inserts in order with linear probing ($note)', ({ keys }) => {
     const hashTable = new GraphicalHashTable();
     hashTable.load(keys);
-    const expected = wasmLoad(keys);
+    const expected = tableFrom(keys);
     expect(
       hashTable.slots,
       `load(${show(keys)}) slots: expected ${pictureOf(expected)}, got ${pictureOf(hashTable.slots)}`
@@ -157,7 +191,7 @@ describe('GraphicalHashTable state API', () => {
       hashTable.slots,
       'after editing the array from .slots, the table should be unchanged'
     ).toEqual(MIXED);
-    const snapshot = hashTable.snapshotState();
+    const snapshot = hashTable.snapshotState() as HashSlot[];
     expect(snapshot, `snapshotState() of ${pictureOf(MIXED)} keeps tombstones`).toEqual(MIXED);
     snapshot[2] = K(97);
     expect(
@@ -182,10 +216,22 @@ describe('GraphicalHashTable state API', () => {
     ).toEqual(MIXED);
   });
 
+  it('ignores malformed occupied slots without treating them as a list of keys', () => {
+    const hashTable = new GraphicalHashTable();
+    hashTable.loadSlots(MIXED);
+    const slots = [{ kind: 'occupied' }, ...table().slice(1)];
+    hashTable.restoreState(slots);
+    expect(hashTable.slots, 'missing key in a linear table leaves the drawing intact').toEqual(
+      MIXED
+    );
+    hashTable.restoreState({ strategy: 'double', slots });
+    expect(hashTable.snapshotState(), 'missing key must not change strategy').toEqual(MIXED);
+  });
+
   it('restoreState(number[]) loads the keys like load()', () => {
     const hashTable = new GraphicalHashTable();
     hashTable.restoreState([1, 12]);
-    expect(hashTable.slots, 'restoreState([1, 12])').toEqual(wasmLoad([1, 12]));
+    expect(hashTable.slots, 'restoreState([1, 12])').toEqual(tableFrom([1, 12]));
   });
 
   it('restoreState([]) on a used table starts again from 11 empty slots', () => {
@@ -230,7 +276,7 @@ describe('GraphicalHashTable state API', () => {
         `${label}: two keys should share key % 11; homes ${show(homes)}`
       ).toBe(true);
       keys.forEach((key) => {
-        const result = wasmRun(slots, { kind: 'search', key });
+        const result = hashTableAnswer(slots, { kind: 'search', key });
         expect(
           result.steps.at(-1)?.kind,
           `${label}: search(${key}) on the generated table should be found (a real linear-probing layout)`
@@ -333,32 +379,5 @@ describe('GraphicalHashTable drawing on sorting’s row', () => {
         `${name} theme: the ${other} theme colour ${colour} must not appear in the canvas`
       ).toBe(false);
     });
-  });
-});
-
-describe('COMP2521 C snippets', () => {
-  it.each([
-    { name: 'insertCodeSnippet', code: insertCodeSnippet, needsDeleted: true },
-    { name: 'searchCodeSnippet', code: searchCodeSnippet, needsDeleted: false },
-    { name: 'deleteCodeSnippet', code: deleteCodeSnippet, needsDeleted: true },
-  ])('$name is a multi-line C function', ({ name, code, needsDeleted }) => {
-    expect(typeof code, `${name} should be a string`).toBe('string');
-    expect(
-      code.split('\n').length >= 3,
-      `${name} should span at least 3 lines, got ${show(code)}`
-    ).toBe(true);
-    expect(code.includes('{') && code.includes('}'), `${name} should be a braced C function`).toBe(
-      true
-    );
-    if (needsDeleted) {
-      expect(code.includes('DELETED'), `${name} should use the DELETED tombstone state`).toBe(true);
-    }
-  });
-
-  it('the three snippets differ', () => {
-    expect(
-      new Set([insertCodeSnippet, searchCodeSnippet, deleteCodeSnippet]).size,
-      'distinct snippets'
-    ).toBe(3);
   });
 });

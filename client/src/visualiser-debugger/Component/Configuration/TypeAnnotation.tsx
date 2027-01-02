@@ -1,15 +1,17 @@
-import React, { useState } from 'react';
-import { ChevronDownIcon } from '@radix-ui/react-icons';
+import React from 'react';
 import SyntaxHighlighter from 'react-syntax-highlighter';
 import { github, dark } from 'react-syntax-highlighter/dist/esm/styles/hljs';
 import type { TypeDeclaration } from '@/Services/debugger/wasm/debugSection';
 import { MotionCollapse } from './MotionCollapse';
+import { RoleMenu } from './RoleMenu';
 import './typeAnnotation.css';
-import { StructRole } from '../../Types/annotationType';
-import { LinkedListNodeAnnotation } from './RoleAnnotation/LinkedListNodeAnnotation';
-import { useTheme } from '../../Contexts/ThemeContexts';
+import { DataStructureType, StructRole } from '../../Types/annotationType';
 import { useGlobalStore } from '../../Store/globalStateStore';
-import { getTypeSetting } from '../../Store/typeSettings';
+import { BinaryTreeNodeAnnotation } from './RoleAnnotation/BinaryTreeNodeAnnotation';
+import { ImpossibleRole } from './RoleAnnotation/FieldSelects';
+import { LinkedListNodeAnnotation } from './RoleAnnotation/LinkedListNodeAnnotation';
+import { annotationFor, roleOf } from './structRoles';
+import { useTheme } from '../../Contexts/ThemeContexts';
 
 export type TypeAnnotationProp = {
   typeDeclaration: TypeDeclaration;
@@ -19,13 +21,24 @@ export const TypeAnnotation: React.FC<TypeAnnotationProp> = ({
   typeDeclaration,
 }: TypeAnnotationProp) => {
   const { typeName } = typeDeclaration;
-  const typeSettings = useGlobalStore((state) => state.visualizer.typeSettings);
-  const setTypeRole = useGlobalStore((state) => state.setTypeRole);
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const { darkMode } = useTheme();
-  const setting = getTypeSetting(typeSettings, typeDeclaration);
+  const annotation = useGlobalStore(
+    (state) => state.visualizer.userAnnotation.typeAnnotation[typeName]
+  );
+  const impossibleRole = useGlobalStore((state) => state.visualizer.impossibleRoles[typeName]);
+  const updateTypeAnnotation = useGlobalStore((state) => state.updateTypeAnnotation);
+  const removeTypeAnnotation = useGlobalStore((state) => state.removeTypeAnnotation);
+  const setImpossibleRole = useGlobalStore((state) => state.setImpossibleRole);
   const selectedRole =
-    setting.status === 'notVisualized' ? StructRole.Empty : StructRole.LinkedList;
+    annotation === undefined && impossibleRole !== undefined ? impossibleRole : roleOf(annotation);
+  const { darkMode } = useTheme();
+
+  const selectRole = (role: StructRole) => {
+    if (role === selectedRole) return;
+    const chosen = annotationFor(typeDeclaration, role);
+    if (chosen === null) removeTypeAnnotation(typeName);
+    else updateTypeAnnotation(chosen);
+    setImpossibleRole(typeName, chosen === null && role !== StructRole.Empty ? role : null);
+  };
 
   return (
     <div style={{ paddingBottom: '8px' }}>
@@ -42,68 +55,27 @@ export const TypeAnnotation: React.FC<TypeAnnotationProp> = ({
           </span>
         </div>
 
-        <div style={{ fontSize: '0.8rem' }}>
-          <button
-            type="button"
-            style={{
-              color:
-                selectedRole === StructRole.Empty ? 'var(--text-secondary)' : 'var(--text-primary)',
-            }}
-            onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-          >
-            {selectedRole}
-            <ChevronDownIcon
-              fontWeight="bold"
-              style={{
-                transform: `rotate(${isDropdownOpen ? 180 : 0}deg)`, // This part may need to be adjusted with Radix's state
-                transition: 'transform 0.3s',
-                marginRight: '10px',
-                scale: '1.35',
-              }}
-            />
-          </button>
-
-          <MotionCollapse isOpen={isDropdownOpen}>
-            {isDropdownOpen ? (
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                {Object.entries(StructRole).map((role) => (
-                  <button
-                    key={role[0]}
-                    type="button"
-                    onClick={() => {
-                      setTypeRole(typeDeclaration, role[1]);
-                      setIsDropdownOpen(false);
-                    }}
-                    style={{
-                      background: 'var(--bg-primary)',
-                      border: '1px solid var(--border-color)',
-                      paddingTop: '3px',
-                      paddingBottom: '3px',
-                      paddingRight: '5px',
-                      paddingLeft: '5px',
-                      marginLeft: '-5px',
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                      transition: 'background 0.2s',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = 'var(--bg-secondary)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = 'var(--bg-primary)';
-                    }}
-                  >
-                    {role[1]}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </MotionCollapse>
-        </div>
+        <RoleMenu
+          roles={Object.values(StructRole)}
+          selected={selectedRole}
+          isMuted={selectedRole === StructRole.Empty}
+          onSelect={selectRole}
+        />
       </div>
 
       <MotionCollapse isOpen={selectedRole === StructRole.LinkedList}>
-        <LinkedListNodeAnnotation typeDeclaration={typeDeclaration} />
+        {annotation?.type === DataStructureType.LinkedList ? (
+          <LinkedListNodeAnnotation typeDeclaration={typeDeclaration} annotation={annotation} />
+        ) : (
+          <ImpossibleRole structure="linked list" />
+        )}
+      </MotionCollapse>
+      <MotionCollapse isOpen={selectedRole === StructRole.BinaryTree}>
+        {annotation?.type === DataStructureType.BinaryTree && typeDeclaration.tree ? (
+          <BinaryTreeNodeAnnotation options={typeDeclaration.tree} annotation={annotation} />
+        ) : (
+          <ImpossibleRole structure="binary tree" />
+        )}
       </MotionCollapse>
     </div>
   );

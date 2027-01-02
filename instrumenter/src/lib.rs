@@ -7,11 +7,17 @@
 //! - `structs.enter(function)` when the function starts.
 //! - `structs.line(statement, frame_base)` at the start of each statement,
 //!   from the DWARF line table, with the function's frame base, from which
-//!   most of its variables can be found.
+//!   most of its variables can be found. The jump clang puts on a branch's
+//!   closing `}`, to go over its `else`, is marked `onlyJumps` in the section
+//!   below, as it isn't a step. It still gets its call, which the limits count.
 //! - `structs.local(index, value)` just before a `structs.line`, for each wasm
 //!   local that holds the address of one of the statement's variables, such as
 //!   a struct passed by value or a variable-length array.
 //! - `structs.exit()` when the function returns.
+//! - `structs.read(address)` before each `load` and `memory.copy` clang
+//!   compiled, with the address the read starts at: the load's address plus
+//!   its offset, or the copy's source. It comes after the NULL check below,
+//!   so a read through NULL isn't reported.
 //!
 //! Before each of those functions sets up its stack frame, it fills the frame
 //! with the byte 0xAA, so an uninitialised local holds garbage, as it can in
@@ -22,6 +28,10 @@
 //! - `structs.allocated(pointer, size)`, `structs.freed(pointer)` and
 //!   `structs.reallocated(old, new, size)` from the C library's `malloc`,
 //!   `calloc`, `realloc` and `free`, found by name.
+//! - `structs.written(address, size)` before each `store`, and for the
+//!   destination of each `memory.copy` and `memory.fill`, in the C library too,
+//!   after the NULL check below. A write to the stack isn't reported. `calloc`
+//!   reports all it allocated, after `structs.allocated`.
 //! - `structs.null()` before any load, store, `memory.copy` or `memory.fill`
 //!   of an address below 1024, where nothing in a C program lives (data starts
 //!   at 1024). It throws, which stops the program. In wasm, address 0 is
@@ -35,10 +45,20 @@
 //!
 //! The program's own functions are the ones the line table covers. The C library
 //! has no debug info, so it gets no calls and stepping goes over it.
+//!
+//! It also takes the program's C source and reads its `//@structs`
+//! annotations into a `structs.visual` custom section, a JSON object naming
+//! the tree's struct and fields, the root variable, and each operation's
+//! function with its definition's text and source lines (`src/visual/`). A
+//! source with no annotations gets no section. An annotation that can't be
+//! used fails the call with `line N: ...`.
 
 mod dwarf;
 mod function_transforms;
 mod parse;
+mod visual;
+
+use std::collections::HashSet;
 
 use walrus::{FunctionId, Module, RawCustomSection, ValType};
 
@@ -51,6 +71,8 @@ struct Imports {
     freed: FunctionId,
     reallocated: FunctionId,
     null: FunctionId,
+    read: FunctionId,
+    written: FunctionId,
 }
 
 impl Imports {
@@ -69,6 +91,8 @@ impl Imports {
         let (freed, _) = module.add_import_func("structs", "freed", i32_type);
         let (reallocated, _) = module.add_import_func("structs", "reallocated", three_i32_type);
         let (null, _) = module.add_import_func("structs", "null", no_type);
+        let (read, _) = module.add_import_func("structs", "read", i32_type);
+        let (written, _) = module.add_import_func("structs", "written", two_i32_type);
         Imports {
             line,
             enter,
@@ -78,45 +102,57 @@ impl Imports {
             freed,
             reallocated,
             null,
+            read,
+            written,
         }
     }
 }
 
-pub fn instrument(wasm: &[u8]) -> Result<Vec<u8>, String> {
-    instrument_with_scopes(wasm, &[])
+pub fn instrument(wasm: &[u8], source: &str) -> Result<Vec<u8>, String> {
+    instrument_with_scopes(wasm, source, &[])
 }
 
-fn instrument_with_scopes(wasm: &[u8], scopes: &[u8]) -> Result<Vec<u8>, String> {
+fn instrument_with_scopes(wasm: &[u8], source: &str, scopes: &[u8]) -> Result<Vec<u8>, String> {
     let (mut module, indices) = parse::parse(wasm)?;
-    let info = dwarf::read_debug_info(&module, parse::code_section_start(wasm)?, scopes)?;
+    let mut info =
+        dwarf::read_debug_info(&module, parse::code_section_start(wasm)?, source, scopes)?;
     if info.statement_at_offset.is_empty() {
         return Ok(module.emit_wasm());
     }
+    let visual = visual::section_json(source, &info)?;
 
     let imports = Imports::add(&mut module);
-    let compiled = instrument_source_functions(&mut module, &info, &indices, &imports);
-    check_nulls_and_track_allocations(&mut module, &compiled, &imports);
+    let compiled = instrument_source_functions(&mut module, &mut info, &indices, &imports);
+    check_memory_and_track_allocations(&mut module, &compiled, &imports);
 
     module.customs.add(RawCustomSection {
         name: "structs.debug".to_string(),
         data: dwarf::debug_section_json(&compiled.source_function_names, &info).into_bytes(),
     });
+    if let Some(visual) = visual {
+        module.customs.add(RawCustomSection {
+            name: "structs.visual".to_string(),
+            data: visual.into_bytes(),
+        });
+    }
     Ok(module.emit_wasm())
 }
 
 struct CompiledFunctions {
     all_function_ids: Vec<FunctionId>,
+    source_function_ids: HashSet<FunctionId>,
     source_function_names: Vec<String>,
 }
 
 fn instrument_source_functions(
     module: &mut Module,
-    info: &dwarf::DebugInfo,
+    info: &mut dwarf::DebugInfo,
     indices: &parse::WasmIndices,
     imports: &Imports,
 ) -> CompiledFunctions {
     let all_function_ids: Vec<FunctionId> = module.funcs.iter_local().map(|(id, _)| id).collect();
     let memory = module.memories.iter().next().map(|memory| memory.id());
+    let mut source_function_ids = HashSet::new();
     let mut source_function_names = Vec::new();
     for &id in &all_function_ids {
         if let Some(name) = function_transforms::source_function::instrument(
@@ -128,30 +164,37 @@ fn instrument_source_functions(
             imports,
             memory,
         ) {
+            source_function_ids.insert(id);
             source_function_names.push(name);
         }
     }
     CompiledFunctions {
         all_function_ids,
+        source_function_ids,
         source_function_names,
     }
 }
 
-fn check_nulls_and_track_allocations(
+fn check_memory_and_track_allocations(
     module: &mut Module,
     compiled: &CompiledFunctions,
     imports: &Imports,
 ) {
     let functions = &compiled.all_function_ids;
-    function_transforms::null_checks::add_null_checks(module, functions, imports.null);
+    function_transforms::null_checks::add_null_checks_and_access_reports(
+        module,
+        functions,
+        &compiled.source_function_ids,
+        imports,
+    );
     function_transforms::allocations::track_allocations(module, functions, imports);
 }
 
 /// The functions the browser calls. A call goes:
 ///
-/// 1. `alloc(len)` for the input, which the caller copies in.
-/// 2. `instrument(ptr, len, wasm_len)` (wasm followed by UTF-8 scope rows)
-///    frees the input and returns 0 on success or 1 on failure.
+/// 1. `alloc(len)` for the wasm, UTF-8 source and UTF-8 scope rows, in order.
+/// 2. `instrument(ptr, len, wasm_len, source_len)` frees the input and returns
+///    0 on success or 1 on failure.
 /// 3. `result_ptr()` and `result_len()` to read the output module, or the
 ///    error message as UTF-8.
 /// 4. `free_result()` once the caller has copied it.

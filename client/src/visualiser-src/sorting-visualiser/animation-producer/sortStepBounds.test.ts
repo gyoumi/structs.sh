@@ -5,14 +5,10 @@ import { canvasTheme, setCanvasTheme } from '@/visualiser-src/common/canvasTheme
 import VisualiserController from '@/visualiser-src/controller/VisualiserController';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import { fitView } from '@/visualiser/stageBounds';
-import { formatArray, freshElements } from '@/test/sortingParity';
+import { formatArray } from '@/test/sortingParity';
+import { loadedList, type PageSort, sortOnPage } from '@/test/sortStage';
+import { freshStages } from '@/test/stages';
 import { stubSvgLayout } from '@/test/svgLayout';
-import { bubbleSort } from '../algorithms/bubble';
-import { insertionSort } from '../algorithms/insertion';
-import { mergeSort } from '../algorithms/merge';
-import { quickSort } from '../algorithms/quick';
-import { selectionSort } from '../algorithms/selection';
-import type GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
 import { boxWidth, textCy } from '../util/constants';
 import { getBarHeight, getX, getY } from '../util/helpers';
 import SortsAnimationProducer from './SortsAnimationProducer';
@@ -20,7 +16,7 @@ import SortsAnimationProducer from './SortsAnimationProducer';
 stubSvgLayout();
 
 beforeEach(() => {
-  freshElements([]);
+  freshStages();
 });
 
 afterEach(() => {
@@ -45,12 +41,9 @@ const buildController = (producer: AnimationProducer) => {
   return controller;
 };
 
-const runSort = (
-  sortFn: (elements: GraphicalSortsElement[]) => AnimationProducer,
-  values: number[]
-) => {
-  const producer = sortFn(freshElements(values));
-  return { producer, controller: buildController(producer) };
+const runSort = (sort: PageSort, values: number[]) => {
+  const { producer, controller } = sortOnPage(sort, values);
+  return { producer, controller };
 };
 
 const mergeRequired = (values: number[]) => {
@@ -132,7 +125,7 @@ const assertRectInViewport = (
 
 describe('SortsAnimationProducer target bounds', () => {
   it('exposes setTargetBounds to stamp stepBounds on runners and clear back to null', () => {
-    const [element] = freshElements([10]);
+    const [element] = loadedList([10]).elementList;
     const producer = new SortsAnimationProducer();
 
     const envelope: DrawingBounds = { x: 10, y: 20, width: 300, height: 240 };
@@ -158,7 +151,7 @@ describe('SortsAnimationProducer target bounds', () => {
   });
 
   it('defaults to null bounds when setTargetBounds is not called', () => {
-    const [element] = freshElements([10]);
+    const [element] = loadedList([10]).elementList;
     const producer = new SortsAnimationProducer();
     producer.highlightItem(element, canvasTheme.accent);
     producer.finishSequence();
@@ -174,7 +167,7 @@ describe('mergeSort step bounds', () => {
       [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
     ].forEach((values) => {
       const label = `mergeSort(${formatArray(values)})`;
-      const { producer, controller } = runSort(mergeSort, values);
+      const { producer, controller } = runSort('merge', values);
       const bounds = controller.boundsAt(0);
       expect(bounds, `${label}: expected non-null boundsAt(0) ahead of moveDown`).not.toBeNull();
       assertBoundsContain(bounds!, mergeRequired(values).rect, label);
@@ -182,12 +175,14 @@ describe('mergeSort step bounds', () => {
     });
   });
 
-  it('produces 0 steps and null bounds for empty and single-element arrays', () => {
+  it('keeps bounds null for empty and single-element arrays', () => {
     [[], [42]].forEach((values) => {
       const label = `mergeSort(${formatArray(values)})`;
-      const { producer, controller } = runSort(mergeSort, values);
-      expect(producer.allRunners.length, `${label}: expected 0 steps`).toBe(0);
+      const { controller } = runSort('merge', values);
       expect(controller.boundsAt(0), `${label}: expected boundsAt(0) to be null`).toBeNull();
+      controller.stepTimes.forEach((t) => {
+        expect(controller.boundsAt(t), `${label}: expected boundsAt(${t}) to be null`).toBeNull();
+      });
     });
   });
 });
@@ -201,7 +196,7 @@ describe('quickSort step bounds', () => {
       [50, 10, 30, 20, 40],
     ].forEach((values) => {
       const label = `quickSort(${formatArray(values)})`;
-      const { producer, controller } = runSort(quickSort, values);
+      const { producer, controller } = runSort('quick', values);
       const bounds = controller.boundsAt(0);
       expect(bounds, `${label}: expected non-null boundsAt(0) ahead of pointers`).not.toBeNull();
       assertBoundsContain(bounds!, quickRequired(values), label);
@@ -210,7 +205,7 @@ describe('quickSort step bounds', () => {
   });
 
   it('keeps bounds null for single-element [42] where pointers never become visible', () => {
-    const { controller } = runSort(quickSort, [42]);
+    const { controller } = runSort('quick', [42]);
     expect(controller.boundsAt(0), 'quickSort([42]): boundsAt(0) must be null').toBeNull();
     controller.stepTimes.forEach((t) => {
       expect(controller.boundsAt(t), `quickSort([42]): boundsAt(${t}) must be null`).toBeNull();
@@ -221,14 +216,14 @@ describe('quickSort step bounds', () => {
 describe('unaffected sorting algorithms', () => {
   it('keeps bubbleSort, insertionSort, and selectionSort bounds null', () => {
     const values = [8, 1, 6, 3, 2, 7, 4, 5];
-    const sorts: Array<[string, (elements: GraphicalSortsElement[]) => AnimationProducer]> = [
-      ['bubbleSort', bubbleSort],
-      ['insertionSort', insertionSort],
-      ['selectionSort', selectionSort],
+    const sorts: Array<[string, PageSort]> = [
+      ['bubbleSort', 'bubble'],
+      ['insertionSort', 'insertion'],
+      ['selectionSort', 'selection'],
     ];
-    sorts.forEach(([name, sortFn]) => {
+    sorts.forEach(([name, sort]) => {
       const label = `${name}(${formatArray(values)})`;
-      const { producer, controller } = runSort(sortFn, values);
+      const { producer, controller } = runSort(sort, values);
       expect(producer.allRunners.length, `${label}: expected non-empty timeline`).toBeGreaterThan(
         0
       );
@@ -254,7 +249,7 @@ describe('fitView containment on 362x354 phone stage (light theme)', () => {
   it('fits every Merge sort row-1 and dropped row-2 bar and label inside stage clearances', () => {
     cases.forEach((values) => {
       const label = `mergeSort(${formatArray(values)})`;
-      const bounds = runSort(mergeSort, values).controller.boundsAt(0);
+      const bounds = runSort('merge', values).controller.boundsAt(0);
       expect(bounds, `${label}: expected non-null boundsAt(0) for fitView`).not.toBeNull();
       const view = fitView({ status: 'unfitted' }, bounds!, PHONE_STAGE, PHONE_FIT_OPTIONS);
       expect(view.status, `${label}: expected fitView status 'fitted'`).toBe('fitted');
@@ -280,7 +275,7 @@ describe('fitView containment on 362x354 phone stage (light theme)', () => {
   it('fits every Quick sort bar and both -1 and len pointers inside stage clearances', () => {
     cases.forEach((values) => {
       const label = `quickSort(${formatArray(values)})`;
-      const bounds = runSort(quickSort, values).controller.boundsAt(0);
+      const bounds = runSort('quick', values).controller.boundsAt(0);
       expect(bounds, `${label}: expected non-null boundsAt(0) for fitView`).not.toBeNull();
       const view = fitView({ status: 'unfitted' }, bounds!, PHONE_STAGE, PHONE_FIT_OPTIONS);
       expect(view.status, `${label}: expected fitView status 'fitted'`).toBe('fitted');

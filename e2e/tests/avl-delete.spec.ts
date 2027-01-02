@@ -19,8 +19,9 @@ import { bstOf, preorderOf, restingTree, type Bst } from '../support/tree-notati
  * (4 or 6) and the edge taken lights (5 or 7); the node to delete fills (8). It is freed (11 or 15): it and its own
  * edges disappear, and a leaf's parent edge goes with it, while a parent's edge to a node with a child stays lit,
  * pointing at the empty spot. On the way back up, each ancestor turns plain with its edges to its children on line
- * 37 (so an edge left pointing at an empty spot turns plain but still points there). A last step, marking no new
- * line, re-lays out the tree: a child moves up only then. With two children, the walk to the in-order successor
+ * 37 (so an edge left pointing at an empty spot turns plain but still points there). When nodes need to move to close
+ * up a gap (or a single child moves up to the root on `return temp`, lines 12/16), a last step re-lays out the tree;
+ * otherwise the run ends once everything is plain. With two children, the walk to the in-order successor
  * fills it (18, the first node right, then each node down its left edges, outlined with its left edge lit, the last
  * filled); the deleted node's number fades to the successor's (19, watched frame by frame in avl-frames.spec.ts);
  * its right edge lights (20); then a second walk
@@ -28,8 +29,8 @@ import { bstOf, preorderOf, restingTree, type Bst } from '../support/tree-notati
  * coloured it, and frees it (11). A successor with a right child is freed like any node with one child: the child
  * stays where it is and the parent's lit edge points at the empty spot until the last step moves the child up.
  *
- * A missing value walks down to where it would be, then line 3 turns everything plain, and each ancestor still gets
- * a step on line 37 that changes nothing drawn; nothing re-lays out. An empty tree: one step on line 3.
+ * A missing value walks down to where it would be, then line 3 turns everything plain and ends the run. An empty
+ * tree: one step on line 3.
  */
 
 const remove = (value: number): BstOperation => ({ command: 'delete', args: [value] });
@@ -65,7 +66,7 @@ test.describe('delete on the AVL tree, with no rebalance', () => {
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
   });
 
-  test('a right leaf: 80 is freed with 70’s edge to it, 70 and 50 take line 37, and the last step changes nothing drawn', async ({ page, visualiser }) => {
+  test('a right leaf: 80 is freed with 70’s edge to it, 70 and 50 take line 37, and the run ends once plain', async ({ page, visualiser }) => {
     const after = bstOf([50, 30, 20, 40, 70, 60]);
     const checks = await checkDelete(new AvlPage(page, visualiser), FULL, remove(80), after, [
       ...walk(AT_REST, [
@@ -76,8 +77,7 @@ test.describe('delete on the AVL tree, with no rebalance', () => {
         [8, { 80: 'lit' }, '80 is the value: it fills'],
         [11, relayout(restingTree(after), { 50: 'outline', 70: 'outline', '50→70': 'lit' }), 'free(node): 80 and 70’s edge to it disappear'],
         [37, { 70: 'plain' }, 'back up at 70: 70 turns plain'],
-        [37, { 50: 'plain', '50→70': 'plain' }, 'back up at 50: 50 and its edges turn plain'],
-        [37, {}, 'a last step re-lays out the tree, which is already in place, so nothing drawn changes'],
+        [37, { 50: 'plain', '50→70': 'plain' }, 'back up at 50: 50 and its edges turn plain; the tree is already in place, so the run ends'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
@@ -133,33 +133,34 @@ test.describe('delete on the AVL tree, with no rebalance', () => {
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
   });
 
-  test('the root as the only node: it fills, then disappears on line 11', async ({ page, visualiser }) => {
+  test('the root as the only node: it fills, disappears on line 11, and ends on return temp (line 12)', async ({ page, visualiser }) => {
     const checks = await checkDelete(new AvlPage(page, visualiser), bstOf([50]), remove(50), undefined, [
       ...walk(restingTree(bstOf([50])), [
         [8, { 50: 'lit' }, '50 is the value: it fills'],
         [11, tree('', ''), 'free(node): it disappears, and nothing is left to draw'],
+        [12, {}, 'return temp: empty tree'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
   });
 
-  test('the root with only a left child: it is freed on line 15, then a last step on line 15 moves 30 up to the root', async ({ page, visualiser }) => {
+  test('the root with only a left child: it is freed on line 15, then a last step on return temp (line 16) moves 30 up to the root', async ({ page, visualiser }) => {
     const checks = await checkDelete(new AvlPage(page, visualiser), bstOf([50, 30]), remove(50), bstOf([30]), [
       ...walk(restingTree(bstOf([50, 30])), [
         [8, { 50: 'lit' }, '50 is the value: it fills'],
         [15, tree('30@0,1', ''), 'free(node): 50 and its edge disappear'],
-        [15, restingTree(bstOf([30])), 'a last step, marking no new line: 30 moves up to the root'],
+        [16, restingTree(bstOf([30])), 'return temp: 30 moves up to the root'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
   });
 
-  test('the root with only a right child: it is freed on line 11, then a last step on line 11 moves 70 up to the root', async ({ page, visualiser }) => {
+  test('the root with only a right child: it is freed on line 11, then a last step on return temp (line 12) moves 70 up to the root', async ({ page, visualiser }) => {
     const checks = await checkDelete(new AvlPage(page, visualiser), bstOf([50, 70]), remove(50), bstOf([70]), [
       ...walk(restingTree(bstOf([50, 70])), [
         [8, { 50: 'lit' }, '50 is the value: it fills'],
         [11, tree('70@1,1', ''), 'free(node): 50 and its edge disappear'],
-        [11, restingTree(bstOf([70])), 'a last step, marking no new line: 70 moves up and left to the root'],
+        [12, restingTree(bstOf([70])), 'return temp: 70 moves up and left to the root'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
@@ -244,7 +245,7 @@ test.describe('delete on the AVL tree, with no rebalance', () => {
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
   });
 
-  test('a missing value past a missing right child: line 3 turns everything plain, then 40, 30 and 50 each get a line 37 step that changes nothing', async ({ page, visualiser }) => {
+  test('a missing value past a missing right child: line 3 turns everything plain and ends the run', async ({ page, visualiser }) => {
     const checks = await checkDelete(new AvlPage(page, visualiser), FULL, remove(45), FULL, [
       ...walk(AT_REST, [
         [4, { 50: 'outline' }, '45 < 50: 50 is outlined'],
@@ -252,16 +253,13 @@ test.describe('delete on the AVL tree, with no rebalance', () => {
         [6, { 30: 'outline' }, '45 > 30: 30 is outlined'],
         [7, { '30→40': 'lit' }, 'the edge to 40 lights'],
         [6, { 40: 'outline' }, '45 > 40: 40 is outlined; it has no right child, so no edge lights'],
-        [3, AT_REST, 'node == NULL, return node: everything turns plain'],
-        [37, {}, 'back up at 40: line 37, nothing drawn changes'],
-        [37, {}, 'back up at 30: nothing drawn changes'],
-        [37, {}, 'back up at 50: nothing drawn changes, and the run ends with no re-layout'],
+        [3, AT_REST, 'node == NULL, return node: everything turns plain, and the run ends'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
   });
 
-  test('a missing value past a missing left child: line 3 straight after line 4, then three line 37 steps that change nothing', async ({ page, visualiser }) => {
+  test('a missing value past a missing left child: line 3 turns everything plain straight after line 4', async ({ page, visualiser }) => {
     const checks = await checkDelete(new AvlPage(page, visualiser), FULL, remove(15), FULL, [
       ...walk(AT_REST, [
         [4, { 50: 'outline' }, '15 < 50: 50 is outlined'],
@@ -269,10 +267,7 @@ test.describe('delete on the AVL tree, with no rebalance', () => {
         [4, { 30: 'outline' }, '15 < 30: 30 is outlined'],
         [5, { '30→20': 'lit' }, 'the edge to 20 lights'],
         [4, { 20: 'outline' }, '15 < 20: 20 is outlined; it has no left child, so no edge lights'],
-        [3, AT_REST, 'node == NULL, return node: everything turns plain'],
-        [37, {}, 'back up at 20: nothing drawn changes'],
-        [37, {}, 'back up at 30: nothing drawn changes'],
-        [37, {}, 'back up at 50: nothing drawn changes'],
+        [3, AT_REST, 'node == NULL, return node: everything turns plain, and the run ends'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);

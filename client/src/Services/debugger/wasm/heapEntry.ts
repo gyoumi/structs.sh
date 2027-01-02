@@ -1,7 +1,12 @@
 import { DebugType, isAnonymousStruct, resolveTypeIndex, unqualifiedType } from './debugSection';
 import { formatAddress, readValue, Value } from './values';
 
-export type HeapField = { typeName: string; value: Value };
+export type HeapField = {
+  typeName: string;
+  value: Value;
+  /** Nothing has been written to it since it was allocated, so `value` is only what was there. */
+  unset?: true;
+};
 
 /** A struct that another starts with: its `field`, or that array's first element. */
 export type StructStart = {
@@ -65,11 +70,21 @@ export const startsWithStruct = (types: DebugType[], outer: number, inner: numbe
   return false;
 };
 
+const bytesOf = (
+  types: DebugType[],
+  { type, offset, bitOffset, bitSize }: StructType['fields'][number]
+) => {
+  if (bitOffset === undefined || bitSize === undefined) return { offset, size: types[type].size };
+  const first = Math.floor(bitOffset / 8);
+  return { offset: first, size: Math.ceil((bitOffset + bitSize) / 8) - first };
+};
+
 export const readHeapEntry = (
   types: DebugType[],
   index: number,
   memory: DataView,
-  address: number
+  address: number,
+  isWritten: (address: number, size: number) => boolean
 ): HeapEntry => {
   const resolved = resolveTypeIndex(types, index);
   const { fields } = types[resolved] as StructType;
@@ -78,7 +93,18 @@ export const readHeapEntry = (
     addr: formatAddress(address),
     typeName: structName(types, index),
     value: Object.fromEntries(
-      fields.map(({ name, type }) => [name, { typeName: types[type].name, value: whole[name] }])
+      fields.map((field) => {
+        const { offset, size } = bytesOf(types, field);
+        const unset = size > 0 && !isWritten(address + offset, size);
+        return [
+          field.name,
+          {
+            typeName: types[field.type].name,
+            value: whole[field.name],
+            ...(unset && { unset: true as const }),
+          },
+        ];
+      })
     ),
   };
   const start = startOf(types, index);

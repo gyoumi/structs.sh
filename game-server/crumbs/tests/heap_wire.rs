@@ -1,15 +1,13 @@
 mod common;
 
 use common::heap::{describe, insert, op_text};
-use crumbs::heap::{HeapOp, HeapOrder, HeapStep};
+use crumbs::heap::{self, HeapOp, HeapOrder, HeapStep};
 use serde_json::{Value, json};
 
 // The JSON shape from docs/heap.md ("On the wire") at the serde level: HeapOp and HeapStep are
-// tagged by a camelCase "kind" with camelCase fields and unknown fields rejected, and a missing
-// CompareChildren right child is written as null. HeapOrder's strings, the HeapRunResult reply and
-// the op and order rejections a request can hit are checked through `step_log_request` in
-// wire_step_log_heap.rs; this file keeps what only the types show: serialising a HeapOp and
-// reading HeapSteps back.
+// tagged by a camelCase "kind" with camelCase fields and unknown fields rejected, a missing
+// CompareChildren right child is written as null, HeapOrder is "min" or "max", and a HeapRunResult
+// has the array, the steps, the counts and the popped key.
 
 fn from_json<T: serde::de::DeserializeOwned>(what: &str, json: &Value) -> T {
     serde_json::from_value(json.clone())
@@ -46,14 +44,84 @@ fn heap_op_is_tagged_by_kind() {
 
 #[test]
 fn bad_heap_ops_are_rejected() {
-    // An unknown field, a missing or string key and an unknown kind are checked on the wire in
-    // wire_step_log_heap.rs.
     let cases = [
         (json!({"kind": "Insert", "key": 5}), "kinds are camelCase"),
         (json!({"key": 5}), "no kind"),
+        (json!({"kind": "push", "key": 8}), "an unknown kind"),
+        (json!({"kind": "insert"}), "an insert with no key"),
+        (json!({"kind": "insert", "key": "8"}), "a string key"),
+        (
+            json!({"kind": "insert", "key": 2_147_483_648_i64}),
+            "a key past i32::MAX",
+        ),
+        (
+            json!({"kind": "insert", "key": 8, "extra": 1}),
+            "an unknown field",
+        ),
+        (json!("insert 8"), "a string, not an object"),
     ];
     for (json, why) in cases {
         rejects::<HeapOp>("HeapOp", &json, why);
+    }
+}
+
+#[test]
+fn heap_order_is_min_or_max_in_lower_case() {
+    for (order, want) in [
+        (HeapOrder::Min, json!("min")),
+        (HeapOrder::Max, json!("max")),
+    ] {
+        let got = to_json("HeapOrder", &order);
+        assert_eq!(got, want, "{order:?} as JSON should be {want}, got {got}");
+        let back: HeapOrder = from_json("HeapOrder", &want);
+        assert_eq!(back, order, "{want} should read back as {order:?}");
+    }
+    for json in [json!("Min"), json!("MAX"), json!("ascending"), json!(1)] {
+        rejects::<HeapOrder>("HeapOrder", &json, "only \"min\" and \"max\" are orders");
+    }
+}
+
+#[test]
+fn a_run_result_has_its_items_steps_counts_and_popped_key() {
+    let cases = [
+        (
+            HeapOp::Pop,
+            vec![9, 4, 7],
+            json!({
+                "items": [7, 4],
+                "steps": [
+                    {"kind": "takeRoot", "key": 9},
+                    {"kind": "moveLastToRoot", "key": 7, "from": 2},
+                    {"kind": "compareChildren", "index": 0, "left": 1, "right": null, "best": 1, "swap": false},
+                    {"kind": "settled", "key": 7, "index": 0},
+                ],
+                "comparisons": 1, "swaps": 0, "popped": 9,
+            }),
+        ),
+        (
+            insert(8),
+            vec![5],
+            json!({
+                "items": [8, 5],
+                "steps": [
+                    {"kind": "append", "key": 8, "index": 1},
+                    {"kind": "compareParent", "index": 1, "parent": 0, "swap": true},
+                    {"kind": "swap", "parent": 0, "child": 1},
+                    {"kind": "settled", "key": 8, "index": 0},
+                ],
+                "comparisons": 1, "swaps": 1, "popped": null,
+            }),
+        ),
+    ];
+    for (op, items, want) in cases {
+        let what = format!("{} on the max-heap {items:?}", op_text(&op));
+        let result = heap::run(HeapOrder::Max, 15, &items, op)
+            .unwrap_or_else(|error| panic!("{what} should run, got Err({error:?})"));
+        let got = to_json("HeapRunResult", &result);
+        assert_eq!(
+            got, want,
+            "{what}: its result as JSON should be {want}, got {got}"
+        );
     }
 }
 

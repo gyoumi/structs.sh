@@ -148,6 +148,7 @@ describe('WasmDebugger input', () => {
       output: '',
       variables,
       heap: {},
+      reads: [],
     });
     const VALUES = { values: { addr: '0x1000', typeName: 'int [2]', value: [0, 0] } };
     const AT = stepOn('main', 7, 0, VALUES);

@@ -80,6 +80,8 @@ const selectsOf = (program: string | null, watch: ConfigWatch): [number, ActionG
     ? [
         [isFieldChanged(watch, 'struct item', 'next') ? untried(9, 'dataKeepsOther') : 6, selectClicks('struct item', 'data')],
         [isFieldChanged(watch, 'struct item', 'data') ? untried(9, 'nextKeepsOther') : 8, selectClicks('struct item', 'next')],
+        [4, selectClicks('struct item', 'left')],
+        [4, selectClicks('struct item', 'right')],
         [2, selectClicks('struct node', 'data')],
         [1, selectClicks('struct node', 'next')],
       ]
@@ -126,7 +128,8 @@ const selectActions = (targets: ConfigTargets) =>
 /** In an open role menu: a role, or the menu's button again, which closes it. A menu below the panel's view is scrolled to. */
 function menuActions(targets: ConfigTargets): ActionGenerator<ActionTemplate> {
   const open = targets.roles.filter((r) => r.menuOpen);
-  const hidden = targets.menuOptions.length < 2;
+  const expectedCount = open.some((r) => r.section === 'types') ? 3 : 2;
+  const hidden = targets.menuOptions.length < expectedCount;
   return weighted([
     [8, choices(targets.menuOptions, false)],
     [hidden ? 0 : 1, choices(targets.menuOptions, true)],
@@ -248,7 +251,8 @@ export const configActions: ActionGenerator<ActionTemplate> = actions(() => {
   if (model.waitFor !== null || compileWatch.status === 'compiling' || isCompilerLoading()) return ['Wait'];
   const targets = configTargets.current;
   // An open menu's choices keep their place while it grows; other clicks aimed while the rows move can land on another one.
-  const menuReady = targets.menuOptions.length === 2;
+  const openRole = targets.roles.find((r) => r.menuOpen);
+  const menuReady = openRole !== undefined && targets.menuOptions.length === (openRole.section === 'types' ? 3 : 2);
   if (targets.moving && !menuReady) return ['Wait'];
   if (model.menus.select) return selectActions(targets).generate();
   if (targets.roles.some((r) => r.menuOpen)) return menuActions(targets).generate();

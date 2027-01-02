@@ -66,8 +66,12 @@ const applyFit = (
 
 export const stageCameraReducer = (state: CameraState, event: CameraEvent): CameraState => {
   switch (event.type) {
-    case 'reset-fit':
-      return applyFit(state, event.box, event.viewport, event.options);
+    case 'reset-fit': {
+      // A new drawing starts from its top left, wherever the last one was panned to.
+      const fitted = applyFit({ status: 'unfitted' }, event.box, event.viewport, event.options);
+      const smooth = event.options.transition === 'smooth' && state.status !== 'unfitted';
+      return smooth && fitted.status === 'auto' ? { ...fitted, transition: 'smooth' } : fitted;
+    }
     case 'manual-fit': {
       const fitted = applyFit(state, event.box, event.viewport, event.options);
       if (state.status === 'dragging' && fitted.status === 'auto') {

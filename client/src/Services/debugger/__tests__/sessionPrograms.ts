@@ -29,6 +29,7 @@ const stepAt = (line: number, output = ''): Step => ({
   output,
   variables: {},
   heap: {},
+  reads: [],
 });
 
 /** What recording `program` gives with `input`: its nth statement is on line n, and calls line 100 + n. */

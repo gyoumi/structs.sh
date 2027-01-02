@@ -7,7 +7,7 @@ const shared: Partial<CanvasTheme> = {
   textPointerLabels: true,
 };
 
-export const canvasThemes: Record<Theme, Partial<CanvasTheme>> = {
+export const canvasThemes = {
   light: {
     ...shared,
     ink: '#23225E',
@@ -38,4 +38,4 @@ export const canvasThemes: Record<Theme, Partial<CanvasTheme>> = {
     prevFill: '#FF7A7A',
     prevStroke: '#FF7A7A',
   },
-};
+} satisfies Record<Theme, Partial<CanvasTheme>>;

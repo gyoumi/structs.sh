@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import AnimationProducer from '@/visualiser-src/common/AnimationProducer';
+import { DEFAULT_CANVAS_TARGET } from '@/visualiser-src/common/canvasTarget';
 import { CODE_CANVAS, CODE_CONTAINER, VISUALISER_CANVAS } from '@/visualiser-src/common/constants';
-import GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
-import { quickSort } from '@/visualiser-src/sorting-visualiser/algorithms/quick';
+import GraphicalSortList from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSorts';
+import { settleLoad } from '@/test/stages';
 import VisualiserController from './VisualiserController';
 
 const resetCanvases = () => {
@@ -14,8 +15,11 @@ const resetCanvases = () => {
 
 const setupController = (values: number[]) => {
   resetCanvases();
-  const elements = values.map((value) => GraphicalSortsElement.from(value));
-  const producer = quickSort(elements);
+  const list = new GraphicalSortList();
+  list.load(values);
+  // Fake timers would drop the loading animation's frames, and the clock with them.
+  settleLoad(DEFAULT_CANVAS_TARGET);
+  const producer = list.quick();
   const controller = new VisualiserController();
   return { producer, controller };
 };

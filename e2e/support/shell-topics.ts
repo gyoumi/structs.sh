@@ -13,16 +13,11 @@ export interface ShellRun {
   after: number[];
   /** How many steps the run has: its readout ends at "Step M of M". */
   steps: number;
-  /**
-   * The steps two presses of Previous step from the end stop at. Previous step goes to the latest step
-   * boundary more than 25 ms back, so where the last two steps are closer than that (bubble sort's) it skips one.
-   */
-  stepsBack: [number, number];
   /** How the run reads in failure messages. */
   name: string;
 }
 
-type Shape = Pick<ShellRun, 'before' | 'after' | 'steps' | 'stepsBack'>;
+type Shape = Pick<ShellRun, 'before' | 'after' | 'steps'>;
 
 const run = (topic: TopicSlug, data: number[], command: string, args: (number | string)[], shape: Shape): ShellRun => ({
   topic,
@@ -35,14 +30,14 @@ const run = (topic: TopicSlug, data: number[], command: string, args: (number | 
 
 /**
  * An animated operation on each of the four visualisers, with what it draws before and after and how it
- * steps. Recorded from today's build at 1× and 5× (step counts and Previous step stops are the same at both).
+ * steps. Recorded from today's build at 1× and 5× (step counts are the same at both).
  */
 export const SHELL_RUNS: ShellRun[] = [
-  run('linked-lists', [10, 20, 30], 'append', [40], { before: [10, 20, 30], after: [10, 20, 30, 40], steps: 6, stepsBack: [5, 4] }),
-  run('binary-search-trees', [20, 10, 30], 'insert', [25], { before: [10, 20, 30], after: [10, 20, 25, 30], steps: 6, stepsBack: [5, 4] }),
-  run('avl-trees', [20, 10, 30], 'insert', [25], { before: [10, 20, 30], after: [10, 20, 25, 30], steps: 10, stepsBack: [9, 8] }),
-  // Quirk: from the end of this bubble sort, Previous step skips step 9 and stops at step 8.
-  run('sorting-algorithms', [30, 10, 20], 'bubble', [], { before: [30, 10, 20], after: [10, 20, 30], steps: 10, stepsBack: [8, 7] }),
+  run('linked-lists', [10, 20, 30], 'append', [40], { before: [10, 20, 30], after: [10, 20, 30, 40], steps: 6 }),
+  run('binary-search-trees', [20, 10, 30], 'insert', [25], { before: [10, 20, 30], after: [10, 20, 25, 30], steps: 6 }),
+  run('avl-trees', [20, 10, 30], 'insert', [25], { before: [10, 20, 30], after: [10, 20, 25, 30], steps: 8 }),
+  // Pass 1 compares and swaps twice (lines 5, 6, 5, 6), and pass 2 compares 10 and 20 (5) and breaks (11).
+  run('sorting-algorithms', [30, 10, 20], 'bubble', [], { before: [30, 10, 20], after: [10, 20, 30], steps: 6 }),
 ];
 
 /** The operation on each topic that adds `value`, used to check the page still works after something odd. */

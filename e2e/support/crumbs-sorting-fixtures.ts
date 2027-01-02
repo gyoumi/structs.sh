@@ -1,17 +1,16 @@
 import type { BubbleCrumb, InsertionMergeCrumb } from './crumbs-shapes';
 
 /**
- * Sorting test crumbs for checkpoint 2 (step 2a-1), counted with the sorting visualiser's own rules
- * (client/src/visualiser-src/sorting-visualiser/algorithms/) and brute-forced over every fill of the free slots.
+ * Sorting test crumbs for checkpoint 2 (step 2a-1), counted by the C the sorting visualiser runs
+ * (client/src/visualiser-src/sorting-visualiser/c/sorting.c) and brute-forced over every fill of the free slots.
  * Goal is Math.round(median + 0.65 * (best - median)) over the solved fills; the best is recorded only
  * to document the fixture and is never served to the page.
  */
 
 /**
  * Crumb #21, `bubble-exact-passes`: 8 values, fixed slots [1, 4, 6] (values 2, 5, 7), target 4 passes.
- * A pass is one run of bubble.ts's outer loop that makes at least one comparison, counting the final pass that
- * makes no swaps; at most n - 1 = 7. When all 7 passes swap, bubble.ts still runs an 8th outer iteration
- * (i = 7, so `j < len - i` is `1 < 1`) that compares nothing: it is not a pass.
+ * A pass is one run of bubble_sort's outer loop, counting the final pass that makes no swaps; at most
+ * n - 1 = 7, as the loop stops at `i < arr_size - 1`.
  * Of the 5! = 120 fills, 20 take exactly 4 passes: swaps median 8, best 12, so goal 11.
  *
  * Pass by pass (swaps in that pass, then the array after it):
@@ -21,7 +20,7 @@ import type { BubbleCrumb, InsertionMergeCrumb } from './crumbs-shapes';
  *     2 [1..8]; 0 -> 4 passes, 11 swaps. Solved, and 11 swaps reaches the goal of 11.
  * - mostPasses [8, 2, 6, 4, 5, 3, 7, 1]: 7 [2,6,4,5,3,7,1,8]; 4 [2,4,5,3,6,1,7,8]; 2 [2,4,3,5,1,6,7,8];
  *     2 [2,3,4,1,5,6,7,8]; 1 [2,3,1,4..8]; 1 [2,1,3..8]; 1 [1..8] -> 7 passes (n - 1, every one swapping), 18 swaps.
- *     Then the empty 8th outer iteration, which must not count: 8 would be wrong. Unsolved, with more swaps than the solved try.
+ *     The passes run out there, so there is no 8th: 8 would be wrong. Unsolved, with more swaps than the solved try.
  */
 export const BUBBLE_21 = {
   name: 'BUBBLE_21 (#21, bubble sort, exactly 4 passes, goal 11 swaps)',
@@ -40,9 +39,9 @@ export const BUBBLE_21 = {
 
 /**
  * Crumb #22, `insertion-beats-merge`: 8 values, fixed slots [1, 4] (values 3, 7).
- * Insertion comparisons: each evaluation of `val >= a[j - 1]` in insertion.ts, so each value costs
+ * Insertion comparisons: each evaluation of `val >= a[j - 1]` in insertionSort, so each value costs
  * 1 + the number of values it shifts past, unless it reaches slot 0. Merge comparisons: each
- * `a[left] <= a[right]` in merge.ts, which splits at floor((lo + hi) / 2) and takes left on ties.
+ * `a[left] <= a[right]` in merge_sort, which splits at floor((lo + hi) / 2) and takes left on ties.
  * Solved only when insertion compares strictly less than merge; a tie is unsolved.
  * Of the 6! = 720 fills, 108 are solved: out-of-order pairs median 7, best 11, so goal 10.
  *

@@ -82,6 +82,7 @@
 }
 
 .form {
+  position: relative;
   display: grid;
   gap: 10px;
   margin: 0;
@@ -197,8 +198,9 @@
   font-weight: 650;
 }
 
+/* Out of the form's grid, so it leaves no gap, but still there for screen readers to watch. */
 .error:empty {
-  display: none;
+  position: absolute;
 }
 
 @media (max-height: 860px) and (min-width: 861px) {

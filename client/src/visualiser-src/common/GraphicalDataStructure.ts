@@ -26,6 +26,11 @@ abstract class GraphicalDataStructure {
     return [1, 2, 3];
   }
 
+  /** Names how the values are laid out. A run that changes it moves the stage to the new layout. */
+  public get layout(): string {
+    return 'default';
+  }
+
   // Loads data structure from given data
   public load(data: number[]): void {
     console.log('Loading data structure with data: ', data);

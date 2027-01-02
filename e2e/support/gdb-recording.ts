@@ -14,30 +14,21 @@ export type GdbStop = {
   gdbFault?: string;
 };
 
-/**
- * What a node shows from malloc until its value is set: malloc's memory is
- * all 0 at first. No program with a recording puts 0 in a node itself.
- */
-export const NOT_SET = '0';
-
-/** The stops of a recording. The client it was made with drew 0 as "??", which is read as 0 here. */
-export const gdbStops = (program: string): GdbStop[] => {
-  const { stops } = JSON.parse(
+export const gdbStops = (program: string): GdbStop[] =>
+  JSON.parse(
     readFileSync(new URL(`../fixtures/gdb-steps/${program.replace(/\.c$/, '')}.json`, import.meta.url), 'utf8'),
-  ) as { stops: GdbStop[] };
-  return stops.map((stop) => ({ ...stop, nodes: sortNodes(stop.nodes.map((value) => (value === '??' ? NOT_SET : value))) }));
-};
+  ).stops;
 
 /**
  * The node values GDB drew at some stop, ignoring stops marked as GDB faults
- * and nodes not set yet, sorted. Every value the program puts in a node.
+ * and "??", sorted. Every value the program puts in a node.
  */
 export const valuesGdbDrew = (program: string): string[] =>
   sortNodes([
     ...new Set(
       gdbStops(program)
         .filter((stop) => !stop.gdbFault)
-        .flatMap((stop) => stop.nodes.filter((value) => value !== NOT_SET)),
+        .flatMap((stop) => stop.nodes.filter((value) => value !== '??')),
     ),
   ]);
 
@@ -65,9 +56,9 @@ export const mainFirstLine = (program: string): number => {
   return first + 1;
 };
 
-/** Node values sorted: numbers ascending. */
+/** Node values sorted the way the recordings sort them: numbers ascending, then "??". */
 export const sortNodes = (nodes: string[]): string[] =>
-  [...nodes].sort((a, b) => Number(a) - Number(b));
+  [...nodes].sort((a, b) => Number(a === '??') - Number(b === '??') || Number(a) - Number(b));
 
 /**
  * Compares the wasm debugger's stops (lines, in order, each different from

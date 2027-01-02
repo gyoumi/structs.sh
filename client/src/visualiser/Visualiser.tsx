@@ -27,7 +27,12 @@ const Workspace = ({ topic, variantSlot }: WorkspaceProps) => (
       createPortal(<VariantPicker variants={topic.variants} />, variantSlot)}
     <Operations topic={topic} />
     <div className={styles.stageWrap}>
-      <Stage label={`${topic.name} drawing`} className={styles.stage}>
+      <Stage
+        label={`${topic.name} drawing`}
+        className={styles.stage}
+        minScale={topic.minScale}
+        followsSkip
+      >
         {(view) => (
           <>
             <DataActions topic={topic} />

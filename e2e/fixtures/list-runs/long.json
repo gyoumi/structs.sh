@@ -5,7 +5,8 @@
   "recorded": "2026-12-15",
   "method": "A throwaway Playwright spec opened the page at Speed 5x, ran each operation, pressed Back to the start, then stepped with ListDrawing.stepToTheEnd (e2e/support/list-drawing.ts), which presses Next step one step at a time and waits for each step to settle. After every step it kept the code line marked and describeList's notation of the drawing (e2e/support/list-view.ts, as of the commit that added this file). It ran at 1440x900 and on a 390x844 phone; the two recordings were identical, and this is the 1440x900 one.",
   "checked": "By hand: insert at 0 (the node below gap 0, its arrow to 42, the head arrow swinging to 15, then the slide into place), delete at 10 (prev and curr taking turns, each node prev passes turning red, 13 lit, prev's arrow curving over it to 77, 13 fading with curr left under the empty place, the close-up) and the first and last steps of search 35 (curr stopping on the tail, which lights up) match the short runs pinned in linked-list-insert, -delete and -search.spec.ts and the C shown.",
-  "steps": "For each run, one entry per Next step from the start: the 1-based code line marked, then head, row, below, pointers and stray as DescribedList (list-view.ts) writes them."
+  "steps": "For each run, one entry per Next step from the start: the 1-based code line marked, then head, row, below, pointers and stray as DescribedList (list-view.ts) writes them.",
+  "changedLater": "2026-12-27: deleting index 0 now lights the node being deleted, as any other delete does (step 6b in docs/structs-compiler.md), so [accent] was added by script to 42 in the first two steps of delete at 0. Nothing else changed; linked-list-long.spec.ts replays it against the build."
  },
  "runs": {
   "append": {
@@ -616,7 +617,7 @@
     {
      "line": 3,
      "head": "→42",
-     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "row": "42[accent]→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
      "below": "",
      "pointers": "curr@42",
      "stray": ""
@@ -624,7 +625,7 @@
     {
      "line": 12,
      "head": "⌒17",
-     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "row": "42[accent]→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
      "below": "",
      "pointers": "curr@42",
      "stray": ""

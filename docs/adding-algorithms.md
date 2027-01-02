@@ -5,22 +5,33 @@ can reproduce the behaviour we need. Keep drawing and playback in TypeScript.
 The [compiler plan](https://github.com/gyoumi/structs.sh/blob/structs-compiler/docs/structs-compiler.md)
 owns the compiler and debugger. This page describes how to add an algorithm.
 The [rewrite spec](visualiser-rewrite.md) owns compatibility with existing
-pages, and [Graphs](graphs.md#part-2-extend-it) owns traversal behaviour.
+pages, and [Graphs](graphs.md#part-2-extend-it) owns the editor and algorithm decisions.
 
 ## What works today
 
-On `structs-compiler`, the BST page runs real C and the debugger draws
-trees. Linked lists are next. The branch stays separate from the
+On `structs-compiler`, steps **1a–11d** of
+[`structs-compiler.md`](structs-compiler.md) are done: BST, Linked Lists, AVL,
+Sorting (Bubble, Insertion, Selection, Merge, Quick), Heaps (min & max), and
+Hash Tables (linear probing, quadratic probing, double hashing, separate
+chaining) all run real C, and `/debugger` draws both trees and lists on shared
+SVG.js parts (with Bombadil updated in #333). Graphs is the only remaining
+visualiser topic. The branch stays separate from the
 [move upstream](move-to-upstream.md). The fork's `dev` still uses its
 existing implementations.
 
 The [earlier proposal](https://github.com/gyoumi/structs.sh/blob/318abbbc3ee1e7d415fa276bc377d850a4aca0db/docs/adding-algorithms.md)
 started with a shared Rust crate, generated TypeScript bindings and a
-separate C listing. Pause that extraction. The heap and hash table keep
-their Rust step logs, the compiler keeps its Rust instrumenter, and
-CRUMBS keeps its current scoring code. Revisit each port on its merits.
+separate C listing. Pause that extraction. The heap and hash table
+pages run C in place of their Rust step logs, the compiler keeps its Rust
+instrumenter, and CRUMBS keeps its current scoring code. Revisit each port on its merits.
 
 ## What a contributor writes
+
+First look for a visualiser or algorithm that already does the work.
+Reuse it directly or extend its shared parts, down to individual components
+and helpers. The [graph reuse plan](graphs.md#reuse-and-extension) shows
+how Dijkstra can share the heap's C implementation and UI while keeping
+its own shortest-path logic. Test shared changes through both callers.
 
 1. **A worked example.** Give the input, result and what a student sees
    at each Next step. When replacing an existing implementation, capture
@@ -44,26 +55,26 @@ CRUMBS keeps its current scoring code. Revisit each port on its merits.
 
 ## Where to try it next
 
-### Linked lists
+### Linked lists (done: steps 5a–6b)
 
-Use the debugger drawing recordings and the existing list page recordings
-to check two separate changes. Run the page's operations in C, then reuse
-the page's drawing parts for lists in the debugger. Keep the debugger's
-pointer names, aliases and mixed tree and list programs covered. See the
-[rewrite checkpoints](visualiser-rewrite.md#checkpoints).
+Completed on `structs-compiler`: the linked list page runs `linked_list.c` and
+`/debugger` renders lists on `GraphicalLinkedListNode` + SVG.js alongside trees,
+with Bombadil's debugger specs updated in #333.
 
 ### Graph traversals
 
-Try one [BFS example](graphs.md#5-bfs-and-dfs) before committing to a graph
-interface. The current annotations describe a tree. Show how a graph,
-visited vertices and queue are identified from a real C run. Compare the
-recording with the expected discovery order and the displayed C. Then
-repeat with DFS and a stack. Share only the parts both examples need.
+Start with the [graph editor port](graphs.md#step-12-port-the-existing-editor-to-c)
+after `structs-compiler` lands in `dev`. Use the existing session recording
+API first. Exercise cycles, isolated vertices, shared neighbours and
+reindexing. Compare the completed C graph with the input and expected
+edits. If a required change cannot be reconstructed, capture the smallest
+failing example before adding a narrowly scoped annotation. Recognising
+arbitrary student graphs in the debugger remains separate work.
 
-If a recording cannot distinguish a discovery from a repeated edge check,
-document the missing information and try a small explicit annotation.
-Keep the editor usable throughout. Decide whether to adopt the compiler
-for traversals after both prototypes pass. Ship BFS and DFS together.
+For [BFS and DFS](graphs.md#step-14-bfs-and-dfs), distinguish examining an edge
+from discovering or visiting a vertex. Check the real queue, pending stack
+or active calls against the displayed C. Keep results and predecessors
+available without drawing so tests and later scoring can use the same run.
 
 ### Contributor tools
 
@@ -76,7 +87,7 @@ downloading the debugger's C compiler.
 
 ## How this fits the existing plans
 
-- [Dijkstra](graphs.md#6-dijkstra) follows BFS and DFS. Keep a worked case
+- [Dijkstra](graphs.md#step-15-dijkstra) follows BFS and DFS. Keep a worked case
   where a distance improves after discovery. A later puzzle can use that
   case to check its correction count.
 - [CRUMBS scoring](visualiser-rewrite.md#follow-ups) waits until after the

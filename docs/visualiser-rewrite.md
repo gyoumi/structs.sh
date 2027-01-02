@@ -12,13 +12,13 @@ for the compiler and debugger implementation.
 - **On `dev`** the specification and recordings (0a–0g) are complete.
   Sorting, linked lists, BSTs and AVL trees still use TypeScript. The
   hash table and heap use Rust step logs through `crumbs.wasm`.
-- **On `structs-compiler`** the BST page runs `bst.c` and the debugger
-  draws binary trees. Linked lists are next. We will assess the remaining
-  topics separately as we learn what the compiler can express.
+- **On `structs-compiler`** all built-in visualiser topics except Graphs
+  run compiled C. The debugger draws trees and lists with shared SVG.js
+  parts. [Graphs Part 2](graphs.md#part-2-extend-it) follows the merge
+  into `dev`.
 - **Paused.** The BST decision on 23 December 2026 supersedes the Rust
   BST port. Set aside the [other proposed Rust ports and engine switch](https://github.com/gyoumi/structs.sh/blob/318abbbc3ee1e7d415fa276bc377d850a4aca0db/docs/visualiser-rewrite.md#checkpoints)
   while we evaluate compiled C.
-  Neither the shared Rust crate nor graph traversals block the list work.
 
 ## What gets deleted, and what stays
 
@@ -116,10 +116,10 @@ updating expectations. Keep zoom, pointer labels and tree placement covered.
 
 ### After lists
 
-Review sorting and AVL separately against the relevant recordings.
-[Graph work](graphs.md#part-2-extend-it) starts with its own baseline
-and a traversal experiment. Retain the current heap and hash table
-implementations while they meet their requirements.
+Steps 7–11 cover AVL, sorting, heaps and hash tables on the compiler
+branch. [Steps 12–15](graphs.md#part-2-extend-it) start with editor
+parity before adding new graph modes and algorithms. Retain the heap
+recordings when extracting shared C and UI for Dijkstra.
 
 ## Decisions
 
@@ -161,9 +161,9 @@ Found in 0a:
   `1a2b` draws `[1, 2]`, `ab12` draws `[12]`, `abcd` draws random data,
   `-1020` draws `[-1, 2]` (a negative value the boxes refuse), and there is no
   limit on how many values a link holds. Pinned by the sharing tests.
-- **Typos in the C code shown:** `struce node` in BST rotate right,
-  `a[j-1]))` in insertion sort, `null` instead of `NULL` in the AVL code, and
-  a stray `// DOD{...}` comment in BST delete. Pinned by the code panel tests.
+- **Typos in the C code shown:** `a[j-1]))` in insertion sort, and `null`
+  instead of `NULL` in the AVL code. Pinned by the code panel tests. (BST's
+  went when it moved to the Structs compiler.)
 - **An index of 100 gets the index message** ("Index needs to be between 0
   and N."), not the 0 to 99 one. Pinned by "operation input errors".
 - **After Run, the readout says "Step 0 of M" while a line is already

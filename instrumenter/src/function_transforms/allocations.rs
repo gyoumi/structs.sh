@@ -105,6 +105,9 @@ fn allocator_hooks(
                 get(size),
                 call(imports.allocated),
                 get(result),
+                get(size),
+                call(imports.written),
+                get(result),
             ],
         ),
         AllocatorFn::Realloc => (

@@ -129,7 +129,7 @@ const answerBufferSteps = async (from: number, to: number, withState = true) => 
 describe('timeline store: the first step is shown as soon as it arrives', () => {
   test('with no steps the index is -1, and resetTimeline returns to that', () => {
     expect(timelinePosition(), 'fresh store: the view').toBe(at(-1, 0));
-    act(() => timeline().pushOrReplaceLatestStep(programStateOnLine(1), undefined));
+    act(() => timeline().pushStep(programStateOnLine(1), timeline().annotation));
     act(() => timeline().resetTimeline());
     expect(timelinePosition(), 'one step pushed, then resetTimeline: the view').toBe(at(-1, 0));
   });
@@ -139,7 +139,7 @@ describe('timeline store: the first step is shown as soon as it arrives', () => 
     const stop = useFrontendStateStore.subscribe((state) =>
       seen.push(at(state.currentIndex, state.states.length))
     );
-    act(() => timeline().pushOrReplaceLatestStep(programStateOnLine(1), undefined));
+    act(() => timeline().pushStep(programStateOnLine(1), timeline().annotation));
     stop();
     expect(timelinePosition(), 'fresh store (index -1), first step pushed: the view').toBe(
       at(0, 1)
@@ -151,16 +151,16 @@ describe('timeline store: the first step is shown as soon as it arrives', () => 
 
   test('pushing later steps leaves the index where it is', () => {
     act(() => {
-      timeline().pushOrReplaceLatestStep(programStateOnLine(1), undefined);
-      timeline().pushOrReplaceLatestStep(programStateOnLine(2), undefined);
-      timeline().pushOrReplaceLatestStep(programStateOnLine(3), undefined);
+      timeline().pushStep(programStateOnLine(1), timeline().annotation);
+      timeline().pushStep(programStateOnLine(2), timeline().annotation);
+      timeline().pushStep(programStateOnLine(3), timeline().annotation);
     });
     expect(timelinePosition(), 'fresh store, 3 steps pushed: the view stays on step 0').toBe(
       at(0, 3)
     );
     act(() => {
       timeline().jumpToState(1);
-      timeline().pushOrReplaceLatestStep(programStateOnLine(4), undefined);
+      timeline().pushStep(programStateOnLine(4), timeline().annotation);
     });
     expect(timelinePosition(), 'at step 1 of 3, a 4th step pushed: the view').toBe(at(1, 4));
   });

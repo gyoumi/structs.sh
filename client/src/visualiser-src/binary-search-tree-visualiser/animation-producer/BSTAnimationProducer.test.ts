@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import AVLAnimationProducer from '@/visualiser-src/avl-tree-visualiser/animation-producer/AVLAnimationProducer';
+import AVLStepAnimationProducer from '@/visualiser-src/avl-tree-visualiser/animation-producer/AVLStepAnimationProducer';
 import type GenericGraphicalTreeNode from '@/visualiser-src/common/GenericGraphicalTreeNode';
 import { canvasTheme, setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import VisualiserController from '@/visualiser-src/controller/VisualiserController';
@@ -9,7 +9,6 @@ import { resetCanvases } from '@/test/hashTableVisualiser';
 import { setUpParityEnvironment } from '@/test/sortingParity';
 import GraphicalBSTNode from '../data-structure/GraphicalBSTNode';
 import BSTAnimationProducer from './BSTAnimationProducer';
-import BSTDeleteAnimationProducer from './BSTDeleteAnimationProducer';
 import BSTInsertAnimationProducer from './BSTInsertAnimationProducer';
 
 setUpParityEnvironment();
@@ -55,8 +54,7 @@ const playToEnd = (producer: BSTAnimationProducer) => {
 const PRODUCERS = [
   { name: 'BSTAnimationProducer', make: () => new BSTAnimationProducer() },
   { name: 'BSTInsertAnimationProducer', make: () => new BSTInsertAnimationProducer() },
-  { name: 'BSTDeleteAnimationProducer', make: () => new BSTDeleteAnimationProducer() },
-  { name: 'AVLAnimationProducer', make: () => new AVLAnimationProducer() },
+  { name: 'AVLStepAnimationProducer', make: () => new AVLStepAnimationProducer({ root: null }) },
 ];
 const HIDDEN = Object.fromEntries(PARTS.map((part) => [part, 0]));
 const SHOWN = Object.fromEntries(PARTS.map((part) => [part, 1]));

@@ -1,5 +1,4 @@
 import { G, Marker, Path, Polygon, Rect, SVG, Svg, Text } from '@svgdotjs/svg.js';
-import type { HashSlot } from '@/Services/crumbs/crumbs';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { getCanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import { markerLength, pathD } from '@/visualiser-src/common/constants';
@@ -7,16 +6,35 @@ import { lineStyle, nodeStyle, nodeWidth, textStyle } from '@/visualiser-src/com
 import GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
 import { textAttributes, textCy } from '@/visualiser-src/sorting-visualiser/util/constants';
 import { getCx, getX } from '@/visualiser-src/sorting-visualiser/util/helpers';
+import type { HashSlot } from '../c/hashTableStep';
 import { bucketTop, wrapPath } from '../util/layout';
 
 const TOMBSTONE_DASH = '6 4';
 const TOMBSTONE_TEXT_OPACITY = 0.75;
 
 /** One drawn bucket: its box and the key inside it, as sorting's producers highlight them. */
-interface HashBucket {
+export interface HashBucket {
   boxTarget: Rect;
   numberTarget: Text;
 }
+
+/** Where a bucket's box (top left) and its number (centre) are drawn. */
+export interface BucketLayout {
+  x: number;
+  y: number;
+  labelCx: number;
+  labelCy: number;
+  /** The number's font size, when it isn't sorting's index size. */
+  labelFontSize?: string;
+}
+
+/** A bucket's place in the row that a probed table is drawn as. */
+const rowBucketLayout = (index: number): BucketLayout => ({
+  x: getX(index),
+  y: bucketTop,
+  labelCx: getCx(index),
+  labelCy: textCy,
+});
 
 /** The drawn table: buckets, wrap cue and probe pointer. */
 export interface HashTableView {
@@ -50,20 +68,25 @@ export const keyLook = (slot: HashSlot): KeyLook => {
 export const keyOpacity = (kind: HashSlot['kind'], highlighted: boolean): number =>
   kind === 'tombstone' && !highlighted ? TOMBSTONE_TEXT_OPACITY : 1;
 
-const drawBucket = (canvas: Svg, slot: HashSlot, index: number): HashBucket => {
+export const drawBucket = (
+  canvas: Svg,
+  slot: HashSlot,
+  index: number,
+  layout: BucketLayout = rowBucketLayout(index)
+): HashBucket => {
   const group = canvas.group().attr('data-hash-slot', String(index));
   const look = keyLook(slot);
   const boxTarget = group
     .rect(nodeWidth, nodeWidth)
     .attr(nodeStyle)
-    .attr({ x: getX(index), y: bucketTop, opacity: 1, 'data-hash-box': '' });
+    .attr({ x: layout.x, y: layout.y, opacity: 1, 'data-hash-box': '' });
   if (look.dash) boxTarget.attr('stroke-dasharray', look.dash);
   const numberTarget = group
     .plain(look.label)
     .attr(textStyle)
     .attr({
-      x: getCx(index),
-      y: bucketTop + nodeWidth / 2,
+      x: layout.x + nodeWidth / 2,
+      y: layout.y + nodeWidth / 2,
       opacity: 1,
       'fill-opacity': keyOpacity(slot.kind, false),
       'data-hash-value': '',
@@ -73,8 +96,9 @@ const drawBucket = (canvas: Svg, slot: HashSlot, index: number): HashBucket => {
     .text(String(index))
     .attr(textAttributes)
     .attr({ opacity: 1, 'data-hash-index': '' })
-    .cx(getCx(index))
-    .cy(textCy);
+    .attr(layout.labelFontSize ? { 'font-size': layout.labelFontSize } : {})
+    .cx(layout.labelCx)
+    .cy(layout.labelCy);
   return { boxTarget, numberTarget };
 };
 
@@ -95,10 +119,9 @@ const drawWrap = (canvas: Svg): G => {
   return wrap;
 };
 
-/** Clears the canvas and draws `slots` as a still table, with the hidden pointer under `pointerAt`. */
-export const drawHashTable = (slots: readonly HashSlot[], pointerAt = 0): HashTableView => {
+/** Draws `slots` as a still table over what the canvas holds, with the hidden pointer under `pointerAt`. */
+export const addHashTable = (slots: readonly HashSlot[], pointerAt = 0): HashTableView => {
   const canvas = SVG(getCanvasTarget().canvas) as Svg;
-  canvas.clear();
   const buckets = slots.map((slot, index) => drawBucket(canvas, slot, index));
   const wrap = drawWrap(canvas);
   const pointer = GraphicalSortsElement.pointer(pointerAt, canvasTheme.compare).attr(
@@ -106,4 +129,10 @@ export const drawHashTable = (slots: readonly HashSlot[], pointerAt = 0): HashTa
     ''
   );
   return { buckets, wrap, pointer };
+};
+
+/** Clears the canvas and draws `slots` as a still table, with the hidden pointer under `pointerAt`. */
+export const drawHashTable = (slots: readonly HashSlot[], pointerAt = 0): HashTableView => {
+  (SVG(getCanvasTarget().canvas) as Svg).clear();
+  return addHashTable(slots, pointerAt);
 };

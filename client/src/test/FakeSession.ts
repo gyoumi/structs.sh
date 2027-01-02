@@ -34,6 +34,7 @@ const initial: VisualiserSnapshot = {
   trace: null,
   bounds: null,
   focus: null,
+  operationError: { status: 'none' },
 };
 
 /** Stands in for the engine-backed session, which needs a real SVG layout. */
@@ -44,6 +45,8 @@ type SessionApi = Pick<
   | 'data'
   | 'attach'
   | 'run'
+  | 'showOperationError'
+  | 'dismissOperationError'
   | 'play'
   | 'pause'
   | 'togglePlay'
@@ -77,13 +80,19 @@ export class FakeSession implements SessionApi {
   attach(topicTitle: string, _canvasTheme: unknown, content?: InitialContent | number[]) {
     if (Array.isArray(content)) this.data = content;
     else if (content && 'kind' in content && content.kind === 'values') this.data = content.values;
-    this.update({ topicTitle, documentation: linkedListDocs });
+    this.update({ topicTitle, documentation: linkedListDocs, operationError: { status: 'none' } });
   }
+
+  private errorId = 0;
 
   run(command: string, args: string[]): string {
     calls.push({ method: 'run', args: [command, args] });
-    if (args.some((arg) => arg === '')) return 'Argument(s) missing';
+    if (args.some((arg) => arg === '')) {
+      this.shown(command, 'Argument(s) missing');
+      return 'Argument(s) missing';
+    }
     this.update({
+      operationError: { status: 'none' },
       lastRun: { id: calls.length, command, args },
       stepTimes: [100, 200],
       stepCount: 2,
@@ -92,6 +101,22 @@ export class FakeSession implements SessionApi {
     });
     return '';
   }
+
+  /** As the real session: an error with an id higher than any before. */
+  private shown(command: string, message: string) {
+    this.errorId += 1;
+    this.update({ operationError: { status: 'shown', id: this.errorId, command, message } });
+  }
+
+  showOperationError = (command: string, message: string) => {
+    calls.push({ method: 'showOperationError', args: [command, message] });
+    this.shown(command, message);
+  };
+
+  dismissOperationError = () => {
+    calls.push({ method: 'dismissOperationError', args: [] });
+    this.update({ operationError: { status: 'none' } });
+  };
 
   private record =
     (method: string) =>
@@ -117,9 +142,15 @@ export class FakeSession implements SessionApi {
 
   seekToStep = this.record('seekToStep');
 
-  generate = this.record('generate');
+  generate = (...args: unknown[]) => {
+    calls.push({ method: 'generate', args });
+    this.update({ operationError: { status: 'none' } });
+  };
 
-  clear = this.record('clear');
+  clear = (...args: unknown[]) => {
+    calls.push({ method: 'clear', args });
+    this.update({ operationError: { status: 'none' } });
+  };
 
   retheme = this.record('retheme');
 

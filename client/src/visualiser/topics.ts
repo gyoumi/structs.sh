@@ -1,16 +1,22 @@
-import type { HashSlot } from '@/Services/crumbs/crumbs';
 import { graphShare } from '@/visualiser-src/graph-visualiser/util/shareEncoding';
+import { isChainedTableState } from '@/visualiser-src/hash-table-visualiser/util/chainedState';
+import {
+  isHashSlotList,
+  isProbingTableState,
+} from '@/visualiser-src/hash-table-visualiser/util/probingState';
 import {
   decodeHashTableShare,
+  encodeHashTableChains,
   encodeHashTableSlots,
-  HASH_TABLE_CAPACITY,
-  isValidLinearProbingSlots,
+  isValidProbingSlots,
 } from '@/visualiser-src/hash-table-visualiser/util/shareEncoding';
 import { readHeapState } from '@/visualiser-src/heap-visualiser/util/heapState';
 import {
   decodeHeapShare,
   encodeHeapShare,
 } from '@/visualiser-src/heap-visualiser/util/shareEncoding';
+import { MIN_READABLE_SCALE } from './stageBounds';
+import { hashTableStrategies, heapOrders, type TopicVariants } from './topicVariants';
 
 export type TopicSlug =
   | 'linked-lists'
@@ -30,27 +36,15 @@ export interface Topic {
   description: string;
   /** The label for each of the engine's commands. */
   operations: Record<string, string>;
-  /** Whether the topic runs its operations in the crumbs wasm, which must load before drawing. */
-  requiresWasm?: boolean;
+  /**
+   * The smallest scale the stage draws at, panning to follow a run past it. Only a topic whose steps
+   * say what they work on can have it. The rest shrink to fit.
+   */
+  minScale?: number;
   /** How a share link writes and reads the structure, when not as two-digit values. */
   share?: TopicShareCodec;
   /** Versions of the structure that the header's picker switches between. */
   variants?: TopicVariants;
-}
-
-/** One version of a structure: its name in the picker, and the command that switches to it. */
-export interface TopicVariant {
-  value: string;
-  label: string;
-  command: string;
-}
-
-export interface TopicVariants {
-  /** The picker's accessible name. */
-  label: string;
-  options: TopicVariant[];
-  /** The option the structure is in, from its `snapshotState`, or undefined when it can't tell. */
-  current(state: unknown): string | undefined;
 }
 
 /** What a link starts the structure on: values to load, or a whole state to restore. */
@@ -62,27 +56,29 @@ interface TopicShareCodec {
   decode(segment: string | undefined): SharedInitial | undefined;
 }
 
-const SLOT_KINDS = ['empty', 'tombstone', 'occupied'];
-
-const isHashSlots = (state: unknown): state is HashSlot[] =>
-  Array.isArray(state) &&
-  state.length === HASH_TABLE_CAPACITY &&
-  state.every(
-    (slot: unknown) =>
-      typeof slot === 'object' &&
-      slot !== null &&
-      SLOT_KINDS.includes((slot as { kind?: unknown }).kind as string)
-  );
-
 const hashTableShare: TopicShareCodec = {
-  encode: (state) => (isHashSlots(state) ? encodeHashTableSlots(state) : undefined),
+  encode: (state) => {
+    if (isChainedTableState(state)) return encodeHashTableChains(state.chains);
+    if (isProbingTableState(state)) return encodeHashTableSlots(state.slots, state.strategy);
+    return isHashSlotList(state) ? encodeHashTableSlots(state) : undefined;
+  },
   decode: (segment) => {
     const share = decodeHashTableShare(segment);
     if (!share) return undefined;
-    if (share.kind === 'slots') {
-      return isValidLinearProbingSlots(share.slots) ? { state: share.slots } : undefined;
+    switch (share.kind) {
+      case 'slots':
+        return isValidProbingSlots(share.slots, 'linear') ? { state: share.slots } : undefined;
+      case 'probing':
+        return isValidProbingSlots(share.slots, share.strategy)
+          ? { state: { strategy: share.strategy, slots: share.slots } }
+          : undefined;
+      case 'chains':
+        return { state: { strategy: 'chaining', chains: share.chains } };
+      case 'keys':
+        return share.keys;
+      default:
+        return share satisfies never;
     }
-    return share.keys;
   },
 };
 
@@ -97,15 +93,6 @@ const heapShare: TopicShareCodec = {
   },
 };
 
-const heapOrders: TopicVariants = {
-  label: 'Heap order',
-  options: [
-    { value: 'max', label: 'Max-heap', command: 'switchToMax' },
-    { value: 'min', label: 'Min-heap', command: 'switchToMin' },
-  ],
-  current: (state) => readHeapState(state)?.order,
-};
-
 export const topics: Topic[] = [
   {
     slug: 'linked-lists',
@@ -114,6 +101,7 @@ export const topics: Topic[] = [
     noun: 'linked list',
     description:
       'A chain of nodes where each one points to the next. Every insert, search and delete starts at the head and follows the pointers one node at a time.',
+    minScale: MIN_READABLE_SCALE,
     operations: {
       append: 'Append',
       prepend: 'Prepend',
@@ -177,13 +165,18 @@ export const topics: Topic[] = [
     name: 'Hash table',
     noun: 'hash table',
     description:
-      'Eleven buckets where each key goes to bucket key % 11, probing to the next bucket past collisions and leaving a DEL tombstone behind when a key is deleted.',
-    requiresWasm: true,
+      'Eleven buckets where each key goes to bucket key % 11. When that one is taken, linear probing, quadratic probing and double hashing each look for another bucket their own way, and separate chaining keeps both in a list.',
+    minScale: MIN_READABLE_SCALE,
     share: hashTableShare,
+    variants: hashTableStrategies,
     operations: {
       insert: 'Insert',
       search: 'Search',
       delete: 'Delete',
+      switchToLinear: 'Switch to linear probing',
+      switchToQuadratic: 'Switch to quadratic probing',
+      switchToDouble: 'Switch to double hashing',
+      switchToChaining: 'Switch to separate chaining',
     },
   },
   {
@@ -193,7 +186,6 @@ export const topics: Topic[] = [
     noun: 'heap',
     description:
       'A complete binary tree kept in an array, where each parent beats its children: larger in a max-heap, smaller in a min-heap. Insert sifts a key up from the end, and pop sifts the last key down from the root.',
-    requiresWasm: true,
     share: heapShare,
     variants: heapOrders,
     operations: {

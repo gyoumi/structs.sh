@@ -13,8 +13,8 @@ use std::ops::Range;
 use gimli::{EndianSlice, LittleEndian, UnitOffset};
 use walrus::Module;
 
-pub(crate) use debug_section::debug_section_json;
-use types::Type;
+pub(crate) use debug_section::{debug_section_json, json_string};
+pub(crate) use types::Type;
 
 type Dwarf<'a> = gimli::Dwarf<EndianSlice<'a, LittleEndian>>;
 type Unit<'a> = gimli::Unit<EndianSlice<'a, LittleEndian>>;
@@ -32,7 +32,17 @@ pub(crate) struct DebugInfo {
 
 pub(crate) struct Statement {
     pub line: u32,
+    pub kind: StatementKind,
     pub variables: Vec<Variable>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum StatementKind {
+    Ordinary,
+    /// Its line table row points at a `}` in the source.
+    AtClosingBrace,
+    /// It's only the jump clang puts on a branch's `}`, and so not a step.
+    OnlyJumps,
 }
 
 #[derive(Clone)]
@@ -74,22 +84,25 @@ pub(crate) enum FrameBase {
 pub(crate) fn read_debug_info(
     module: &Module,
     code_start: u32,
+    source: &str,
     scopes: &[u8],
 ) -> Result<DebugInfo, String> {
     let dwarf: Dwarf = module
         .debug
         .dwarf
         .borrow(|section| EndianSlice::new(section.as_slice(), LittleEndian));
-    read(&dwarf, code_start, &static_scopes::parse(scopes))
+    read(&dwarf, code_start, source, &static_scopes::parse(scopes))
         .map_err(|error| format!("could not read the debug info: {error}"))
 }
 
 fn read(
     dwarf: &Dwarf,
     code_start: u32,
+    source: &str,
     blocks: &static_scopes::Blocks,
 ) -> gimli::Result<DebugInfo> {
     let mut info = DebugInfo::default();
+    let source: Vec<&str> = source.lines().collect();
     let mut headers = dwarf.units();
     while let Some(header) = headers.next()? {
         let unit = dwarf.unit(header)?;
@@ -127,13 +140,35 @@ fn read(
             static_scopes::apply(blocks, &mut variables, line, column);
             info.statement_at_offset
                 .insert(offset, info.statements.len());
-            info.statements.push(Statement { line, variables });
+            info.statements.push(Statement {
+                line,
+                kind: if at_closing_brace(&source, line, column) {
+                    StatementKind::AtClosingBrace
+                } else {
+                    StatementKind::Ordinary
+                },
+                variables,
+            });
         }
 
         info.functions
             .extend(functions.into_iter().map(|(function, _)| function));
     }
     Ok(info)
+}
+
+/// Whether byte `column` of `line`, both counted from 1, is a `}`.
+fn at_closing_brace(source: &[&str], line: u32, column: u64) -> bool {
+    let (Some(line), Some(column)) = (
+        (line as usize).checked_sub(1),
+        (column as usize).checked_sub(1),
+    ) else {
+        return false;
+    };
+    source
+        .get(line)
+        .and_then(|text| text.as_bytes().get(column))
+        == Some(&b'}')
 }
 
 /// The address wasm-ld gives code it leaves out, such as a function nothing calls.

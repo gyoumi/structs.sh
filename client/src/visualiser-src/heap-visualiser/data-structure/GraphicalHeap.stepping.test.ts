@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import type { HeapOp, HeapOrder } from '@/Services/crumbs/crumbs';
 import type { RunnerInfo } from '@/visualiser-src/common/AnimationProducer';
 import { getX } from '@/visualiser-src/sorting-visualiser/util/helpers';
 import VisualiserController from '@/visualiser-src/controller/VisualiserController';
@@ -15,25 +14,18 @@ import {
   opacityOf,
   pt,
   rectBox,
+  setUpHeapEnvironment,
   show,
 } from '@/test/heapScene';
-import {
-  CASES,
-  caseFor,
-  ins,
-  POP,
-  REBUILD,
-  setUpHeapWasmEnvironment,
-  stopsFor,
-  wasmHeapRun,
-} from '@/test/heapRun';
+import { type HeapOp, heapAnswer, ins, POP, REBUILD } from '@/test/heapModel';
+import { CASES, caseFor, stopsFor } from '@/test/heapRun';
 import { restingShownProblems, runCase, stopProblems, walkProblems } from '@/test/heapStops';
 import { playPaused, seekTo, settle, timelineOf } from '@/test/heapTimeline';
 import type HeapAnimationProducer from '../animation-producer/HeapAnimationProducer';
-import type { HeapState } from '../util/heapState';
+import type { HeapOrder, HeapState } from '../util/heapState';
 import { barsOffset, stepFocus, treeSlot } from '../util/layout';
 
-setUpHeapWasmEnvironment();
+setUpHeapEnvironment();
 
 const timedSteps = (producer: HeapAnimationProducer): RunnerInfo[] =>
   producer.allRunners.filter((info) => info.isTimestamped);
@@ -50,6 +42,7 @@ const WALKED_EVERY_STEP_KIND = (['max', 'min'] as const).flatMap((order) => {
     caseFor(order, 'pop', 'opening 7 keys'),
     caseFor(order, 'pop', '15 keys'),
     caseFor(order, 'pop', 'tie picks left'),
+    caseFor(order, 'pop', 'stays above two'),
     caseFor(order, 'pop', 'one key'),
     caseFor(order, 'pop', 'empty heap'),
     caseFor(rebuildOrder, 'rebuild', '5 keys'),
@@ -67,7 +60,7 @@ describe('stepping forward and back', () => {
         const controller = playPaused(producer);
         expect(
           walkProblems(controller, c.start, stops),
-          `${c.name} (${c.sig}): from time 0, one stepForwards() per engine step, then stepBackwards() to 0; the tree, the bars and the lit keys at each stop; stepTimes ${show(controller.stepTimes)}`
+          `${c.name} (${c.sig}): from time 0, one stepForwards() per step, then stepBackwards() to 0; the tree, the bars and the lit keys at each stop; stepTimes ${show(controller.stepTimes)}`
         ).toEqual([]);
       });
     }
@@ -80,7 +73,7 @@ describe('the focus each step publishes', () => {
     const timed = timedSteps(producer);
     expect(
       timed.length,
-      `${c.name}: want one timestamped sequence in producer.allRunners per engine step (${stops.length}), got ${timed.length}`
+      `${c.name}: want one timestamped sequence in producer.allRunners per step (${stops.length}), got ${timed.length}`
     ).toBe(stops.length);
     const problems = stops.flatMap((stop) => {
       const { count, indices } = stop.stepFocusArgs;
@@ -92,7 +85,7 @@ describe('the focus each step publishes', () => {
             `step ${stop.index} ${show(stop.step)}: focus ${boxText(got)}, want stepFocus(${count}, ${show(indices)}) = ${boxText(want)}`,
           ];
     });
-    expect(problems, `${c.name}: allRunners[i].focus for each engine step i`).toEqual([]);
+    expect(problems, `${c.name}: allRunners[i].focus for each step i`).toEqual([]);
   });
 });
 
@@ -268,28 +261,25 @@ describe('real operations animate mid-step rather than jumping and holding', () 
   });
 });
 
-const DRAWS_NOTHING = [
-  ...(['max', 'min'] as const).flatMap((order) => {
-    const rebuildTo = order === 'max' ? 'min' : 'max';
-    return [
-      { c: caseFor(order, 'insert', 'full heap'), kind: 'heapFull' },
-      { c: caseFor(order, 'pop', 'empty heap'), kind: 'empty' },
-      { c: caseFor(order, 'pop', 'two keys'), kind: 'settled' },
-      { c: caseFor(rebuildTo, 'rebuild', 'empty heap'), kind: 'startRebuild' },
-    ];
-  }),
-  ...CASES.filter((c) => c.op.kind === 'rebuild').map((c) => ({ c, kind: 'rebuilt' })),
-];
+const DRAWS_NOTHING = (['max', 'min'] as const).flatMap((order) => {
+  const rebuildTo = order === 'max' ? 'min' : 'max';
+  return [
+    { c: caseFor(order, 'insert', 'full heap'), kind: 'heapFull' },
+    { c: caseFor(order, 'pop', 'empty heap'), kind: 'empty' },
+    { c: caseFor(order, 'pop', 'two keys'), kind: 'settled' },
+    { c: caseFor(rebuildTo, 'rebuild', 'empty heap'), kind: 'startRebuild' },
+  ];
+});
 
 describe('a step that draws nothing holds for exactly 400 ms', () => {
   it.each(DRAWS_NOTHING)('$c.name ($c.sig): the $kind step', ({ c, kind }) => {
-    const { producer, wasm } = runCase(c);
-    const index = wasm.steps.findIndex((step) => step.kind === kind);
-    expect(index, `${c.name}: the engine's steps ${c.sig} should include ${kind}`).not.toBe(-1);
+    const { producer, want } = runCase(c);
+    const index = want.events.findIndex((step) => step.kind === kind);
+    expect(index, `${c.name}: the steps ${c.sig} should include ${kind}`).not.toBe(-1);
     const ms = longestRunnerMs(timedSteps(producer)[index]);
     expect(
       ms,
-      `${c.name} (${c.sig}): step ${index} ${show(wasm.steps[index])} lights and moves nothing, so its longest runner should be the 400 ms hold, got ${ms} ms`
+      `${c.name} (${c.sig}): step ${index} ${show(want.events[index])} lights and moves nothing, so its longest runner should be the 400 ms hold, got ${ms} ms`
     ).toBe(400);
   });
 });
@@ -328,7 +318,7 @@ describe('operations one after another from the 7-key opening heap', () => {
         OPS.forEach(({ command, args, op, order }) => {
           const before = state();
           const after = order(before.order);
-          const wasm = wasmHeapRun(after, before.items, op);
+          const want = heapAnswer(after, before.items, op);
           story = `${story}, then ${command}(${args.join(', ')})`;
           expect(
             controller.doOperation(command, () => {}, ...args),
@@ -341,18 +331,18 @@ describe('operations one after another from the 7-key opening heap', () => {
             `${story}, at time 0: the heap before it, ${show(before.items)}, at rest`
           ).toEqual([]);
           expect(
-            stopProblems(controller, stopsFor(op.kind, before.items, wasm.steps)),
+            stopProblems(controller, stopsFor(op.kind, before.items, want.events)),
             `${story}: at each stop`
           ).toEqual([]);
           controller.finish();
           settle();
           expect(state(), `${story}: order and data after it`).toEqual({
             order: after,
-            items: wasm.items,
+            items: want.items,
           });
           expect(
-            restingShownProblems(wasm.items),
-            `${story}, after finish(): the engine's ${show(wasm.items)} at rest`
+            restingShownProblems(want.items),
+            `${story}, after finish(): ${show(want.items)} at rest`
           ).toEqual([]);
         });
       });

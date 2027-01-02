@@ -1,7 +1,6 @@
 import BSTAnimationProducer from './BSTAnimationProducer';
 import GraphicalBSTNode from '../data-structure/GraphicalBSTNode';
 import { getPointerStartEndCoordinates } from '../../common/helpers';
-import { insertCodeSnippet } from '../util/codeSnippets';
 
 export default class BSTInsertAnimationProducer extends BSTAnimationProducer {
   private nodesPassedCount = 0;
@@ -18,10 +17,6 @@ export default class BSTInsertAnimationProducer extends BSTAnimationProducer {
 
   protected get stepCounters(): Record<string, number> {
     return { nodesPassed: this.nodesPassedCount };
-  }
-
-  public renderInsertCode(): void {
-    this.renderCode(insertCodeSnippet);
   }
 
   public createNodeLeft(node: GraphicalBSTNode, parent: GraphicalBSTNode): void {

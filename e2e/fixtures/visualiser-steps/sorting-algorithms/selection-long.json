@@ -1,9 +1,9 @@
 {
  "about": {
   "page": "/visualiser/sorting-algorithms/420793186400553188127603499925610970368415572895046740218052",
-  "client": "The production build of client/ as it is at fe3eb05f (last changed in 83131ab6 (\"feat(release): hide CRUMBS until the game server is deployed (#172)\")), served by vite preview.",
-  "recorded": "2026-12-20",
-  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader's notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
+  "client": "The production build of client/ as it is at b8b6417f (last changed in b8b6417f (\"refactor(visualisers): drop the sorting page's extra special cases (8d)\")), served by vite preview.",
+  "recorded": "2026-12-27",
+  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader's notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView, graph-view.ts describeGraph). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
  },
  "case": {
   "topic": "sorting-algorithms",
@@ -52,8 +52,8 @@
  },
  "played": {
   "ended": {
-   "readout": "Step 578 of 578",
-   "line": 10,
+   "readout": "Step 574 of 574",
+   "line": 2,
    "narration": "Selection sort",
    "drawing": {
     "top": "0 3 4 7 9 12 15 18 21 25 28 31 36 40 42 49 52 55 57 61 64 67 70 76 80 84 88 93 95 99",
@@ -63,7 +63,7 @@
   },
   "steps": [
    {
-    "readout": "Step 1 of 578",
+    "readout": "Step 1 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -73,7 +73,7 @@
     }
    },
    {
-    "readout": "Step 2 of 578",
+    "readout": "Step 2 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -83,7 +83,7 @@
     }
    },
    {
-    "readout": "Step 3 of 578",
+    "readout": "Step 3 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -93,7 +93,7 @@
     }
    },
    {
-    "readout": "Step 4 of 578",
+    "readout": "Step 4 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -103,7 +103,7 @@
     }
    },
    {
-    "readout": "Step 5 of 578",
+    "readout": "Step 5 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -113,7 +113,7 @@
     }
    },
    {
-    "readout": "Step 6 of 578",
+    "readout": "Step 6 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -123,7 +123,7 @@
     }
    },
    {
-    "readout": "Step 7 of 578",
+    "readout": "Step 7 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -133,7 +133,7 @@
     }
    },
    {
-    "readout": "Step 8 of 578",
+    "readout": "Step 8 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -143,7 +143,7 @@
     }
    },
    {
-    "readout": "Step 9 of 578",
+    "readout": "Step 9 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -153,7 +153,7 @@
     }
    },
    {
-    "readout": "Step 10 of 578",
+    "readout": "Step 10 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -163,7 +163,7 @@
     }
    },
    {
-    "readout": "Step 11 of 578",
+    "readout": "Step 11 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -173,7 +173,7 @@
     }
    },
    {
-    "readout": "Step 12 of 578",
+    "readout": "Step 12 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -183,7 +183,7 @@
     }
    },
    {
-    "readout": "Step 13 of 578",
+    "readout": "Step 13 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -193,7 +193,7 @@
     }
    },
    {
-    "readout": "Step 14 of 578",
+    "readout": "Step 14 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -203,7 +203,7 @@
     }
    },
    {
-    "readout": "Step 15 of 578",
+    "readout": "Step 15 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -213,7 +213,7 @@
     }
    },
    {
-    "readout": "Step 16 of 578",
+    "readout": "Step 16 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -223,7 +223,7 @@
     }
    },
    {
-    "readout": "Step 17 of 578",
+    "readout": "Step 17 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -233,7 +233,7 @@
     }
    },
    {
-    "readout": "Step 18 of 578",
+    "readout": "Step 18 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -243,7 +243,7 @@
     }
    },
    {
-    "readout": "Step 19 of 578",
+    "readout": "Step 19 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -253,7 +253,7 @@
     }
    },
    {
-    "readout": "Step 20 of 578",
+    "readout": "Step 20 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -263,7 +263,7 @@
     }
    },
    {
-    "readout": "Step 21 of 578",
+    "readout": "Step 21 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -273,7 +273,7 @@
     }
    },
    {
-    "readout": "Step 22 of 578",
+    "readout": "Step 22 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -283,7 +283,7 @@
     }
    },
    {
-    "readout": "Step 23 of 578",
+    "readout": "Step 23 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -293,7 +293,7 @@
     }
    },
    {
-    "readout": "Step 24 of 578",
+    "readout": "Step 24 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -303,7 +303,7 @@
     }
    },
    {
-    "readout": "Step 25 of 578",
+    "readout": "Step 25 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -313,7 +313,7 @@
     }
    },
    {
-    "readout": "Step 26 of 578",
+    "readout": "Step 26 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -323,7 +323,7 @@
     }
    },
    {
-    "readout": "Step 27 of 578",
+    "readout": "Step 27 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -333,7 +333,7 @@
     }
    },
    {
-    "readout": "Step 28 of 578",
+    "readout": "Step 28 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -343,7 +343,7 @@
     }
    },
    {
-    "readout": "Step 29 of 578",
+    "readout": "Step 29 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -353,7 +353,7 @@
     }
    },
    {
-    "readout": "Step 30 of 578",
+    "readout": "Step 30 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -363,7 +363,7 @@
     }
    },
    {
-    "readout": "Step 31 of 578",
+    "readout": "Step 31 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -373,7 +373,7 @@
     }
    },
    {
-    "readout": "Step 32 of 578",
+    "readout": "Step 32 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -383,7 +383,7 @@
     }
    },
    {
-    "readout": "Step 33 of 578",
+    "readout": "Step 33 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -393,7 +393,7 @@
     }
    },
    {
-    "readout": "Step 34 of 578",
+    "readout": "Step 34 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -403,7 +403,7 @@
     }
    },
    {
-    "readout": "Step 35 of 578",
+    "readout": "Step 35 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -413,7 +413,7 @@
     }
    },
    {
-    "readout": "Step 36 of 578",
+    "readout": "Step 36 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -423,7 +423,7 @@
     }
    },
    {
-    "readout": "Step 37 of 578",
+    "readout": "Step 37 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -433,7 +433,7 @@
     }
    },
    {
-    "readout": "Step 38 of 578",
+    "readout": "Step 38 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -443,7 +443,7 @@
     }
    },
    {
-    "readout": "Step 39 of 578",
+    "readout": "Step 39 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -453,7 +453,7 @@
     }
    },
    {
-    "readout": "Step 40 of 578",
+    "readout": "Step 40 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -463,7 +463,7 @@
     }
    },
    {
-    "readout": "Step 41 of 578",
+    "readout": "Step 41 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -473,7 +473,7 @@
     }
    },
    {
-    "readout": "Step 42 of 578",
+    "readout": "Step 42 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -483,7 +483,7 @@
     }
    },
    {
-    "readout": "Step 43 of 578",
+    "readout": "Step 43 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -493,7 +493,7 @@
     }
    },
    {
-    "readout": "Step 44 of 578",
+    "readout": "Step 44 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -503,7 +503,7 @@
     }
    },
    {
-    "readout": "Step 45 of 578",
+    "readout": "Step 45 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -513,7 +513,7 @@
     }
    },
    {
-    "readout": "Step 46 of 578",
+    "readout": "Step 46 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -523,7 +523,7 @@
     }
    },
    {
-    "readout": "Step 47 of 578",
+    "readout": "Step 47 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -533,7 +533,7 @@
     }
    },
    {
-    "readout": "Step 48 of 578",
+    "readout": "Step 48 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -543,7 +543,7 @@
     }
    },
    {
-    "readout": "Step 49 of 578",
+    "readout": "Step 49 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -553,7 +553,7 @@
     }
    },
    {
-    "readout": "Step 50 of 578",
+    "readout": "Step 50 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -563,7 +563,7 @@
     }
    },
    {
-    "readout": "Step 51 of 578",
+    "readout": "Step 51 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -573,7 +573,7 @@
     }
    },
    {
-    "readout": "Step 52 of 578",
+    "readout": "Step 52 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -583,7 +583,7 @@
     }
    },
    {
-    "readout": "Step 53 of 578",
+    "readout": "Step 53 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -593,7 +593,7 @@
     }
    },
    {
-    "readout": "Step 54 of 578",
+    "readout": "Step 54 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -603,7 +603,7 @@
     }
    },
    {
-    "readout": "Step 55 of 578",
+    "readout": "Step 55 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -613,7 +613,7 @@
     }
    },
    {
-    "readout": "Step 56 of 578",
+    "readout": "Step 56 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -623,7 +623,7 @@
     }
    },
    {
-    "readout": "Step 57 of 578",
+    "readout": "Step 57 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -633,7 +633,7 @@
     }
    },
    {
-    "readout": "Step 58 of 578",
+    "readout": "Step 58 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -643,7 +643,7 @@
     }
    },
    {
-    "readout": "Step 59 of 578",
+    "readout": "Step 59 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -653,7 +653,7 @@
     }
    },
    {
-    "readout": "Step 60 of 578",
+    "readout": "Step 60 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -663,7 +663,7 @@
     }
    },
    {
-    "readout": "Step 61 of 578",
+    "readout": "Step 61 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -673,7 +673,7 @@
     }
    },
    {
-    "readout": "Step 62 of 578",
+    "readout": "Step 62 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -683,7 +683,7 @@
     }
    },
    {
-    "readout": "Step 63 of 578",
+    "readout": "Step 63 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -693,7 +693,7 @@
     }
    },
    {
-    "readout": "Step 64 of 578",
+    "readout": "Step 64 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -703,7 +703,7 @@
     }
    },
    {
-    "readout": "Step 65 of 578",
+    "readout": "Step 65 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -713,7 +713,7 @@
     }
    },
    {
-    "readout": "Step 66 of 578",
+    "readout": "Step 66 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -723,7 +723,7 @@
     }
    },
    {
-    "readout": "Step 67 of 578",
+    "readout": "Step 67 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -733,7 +733,7 @@
     }
    },
    {
-    "readout": "Step 68 of 578",
+    "readout": "Step 68 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -743,7 +743,7 @@
     }
    },
    {
-    "readout": "Step 69 of 578",
+    "readout": "Step 69 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -753,7 +753,7 @@
     }
    },
    {
-    "readout": "Step 70 of 578",
+    "readout": "Step 70 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -763,7 +763,7 @@
     }
    },
    {
-    "readout": "Step 71 of 578",
+    "readout": "Step 71 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -773,7 +773,7 @@
     }
    },
    {
-    "readout": "Step 72 of 578",
+    "readout": "Step 72 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -783,7 +783,7 @@
     }
    },
    {
-    "readout": "Step 73 of 578",
+    "readout": "Step 73 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -793,7 +793,7 @@
     }
    },
    {
-    "readout": "Step 74 of 578",
+    "readout": "Step 74 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -803,7 +803,7 @@
     }
    },
    {
-    "readout": "Step 75 of 578",
+    "readout": "Step 75 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -813,7 +813,7 @@
     }
    },
    {
-    "readout": "Step 76 of 578",
+    "readout": "Step 76 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -823,7 +823,7 @@
     }
    },
    {
-    "readout": "Step 77 of 578",
+    "readout": "Step 77 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -833,7 +833,7 @@
     }
    },
    {
-    "readout": "Step 78 of 578",
+    "readout": "Step 78 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -843,7 +843,7 @@
     }
    },
    {
-    "readout": "Step 79 of 578",
+    "readout": "Step 79 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -853,7 +853,7 @@
     }
    },
    {
-    "readout": "Step 80 of 578",
+    "readout": "Step 80 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -863,7 +863,7 @@
     }
    },
    {
-    "readout": "Step 81 of 578",
+    "readout": "Step 81 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -873,7 +873,7 @@
     }
    },
    {
-    "readout": "Step 82 of 578",
+    "readout": "Step 82 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -883,7 +883,7 @@
     }
    },
    {
-    "readout": "Step 83 of 578",
+    "readout": "Step 83 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -893,7 +893,7 @@
     }
    },
    {
-    "readout": "Step 84 of 578",
+    "readout": "Step 84 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -903,7 +903,7 @@
     }
    },
    {
-    "readout": "Step 85 of 578",
+    "readout": "Step 85 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -913,7 +913,7 @@
     }
    },
    {
-    "readout": "Step 86 of 578",
+    "readout": "Step 86 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -923,7 +923,7 @@
     }
    },
    {
-    "readout": "Step 87 of 578",
+    "readout": "Step 87 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -933,7 +933,7 @@
     }
    },
    {
-    "readout": "Step 88 of 578",
+    "readout": "Step 88 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -943,7 +943,7 @@
     }
    },
    {
-    "readout": "Step 89 of 578",
+    "readout": "Step 89 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -953,7 +953,7 @@
     }
    },
    {
-    "readout": "Step 90 of 578",
+    "readout": "Step 90 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -963,7 +963,7 @@
     }
    },
    {
-    "readout": "Step 91 of 578",
+    "readout": "Step 91 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -973,7 +973,7 @@
     }
    },
    {
-    "readout": "Step 92 of 578",
+    "readout": "Step 92 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -983,7 +983,7 @@
     }
    },
    {
-    "readout": "Step 93 of 578",
+    "readout": "Step 93 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -993,7 +993,7 @@
     }
    },
    {
-    "readout": "Step 94 of 578",
+    "readout": "Step 94 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1003,7 +1003,7 @@
     }
    },
    {
-    "readout": "Step 95 of 578",
+    "readout": "Step 95 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1013,7 +1013,7 @@
     }
    },
    {
-    "readout": "Step 96 of 578",
+    "readout": "Step 96 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1023,7 +1023,7 @@
     }
    },
    {
-    "readout": "Step 97 of 578",
+    "readout": "Step 97 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1033,7 +1033,7 @@
     }
    },
    {
-    "readout": "Step 98 of 578",
+    "readout": "Step 98 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1043,7 +1043,7 @@
     }
    },
    {
-    "readout": "Step 99 of 578",
+    "readout": "Step 99 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -1053,7 +1053,7 @@
     }
    },
    {
-    "readout": "Step 100 of 578",
+    "readout": "Step 100 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -1063,7 +1063,7 @@
     }
    },
    {
-    "readout": "Step 101 of 578",
+    "readout": "Step 101 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -1073,7 +1073,7 @@
     }
    },
    {
-    "readout": "Step 102 of 578",
+    "readout": "Step 102 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1083,7 +1083,7 @@
     }
    },
    {
-    "readout": "Step 103 of 578",
+    "readout": "Step 103 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1093,7 +1093,7 @@
     }
    },
    {
-    "readout": "Step 104 of 578",
+    "readout": "Step 104 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1103,7 +1103,7 @@
     }
    },
    {
-    "readout": "Step 105 of 578",
+    "readout": "Step 105 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1113,7 +1113,7 @@
     }
    },
    {
-    "readout": "Step 106 of 578",
+    "readout": "Step 106 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1123,7 +1123,7 @@
     }
    },
    {
-    "readout": "Step 107 of 578",
+    "readout": "Step 107 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1133,7 +1133,7 @@
     }
    },
    {
-    "readout": "Step 108 of 578",
+    "readout": "Step 108 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -1143,7 +1143,7 @@
     }
    },
    {
-    "readout": "Step 109 of 578",
+    "readout": "Step 109 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1153,7 +1153,7 @@
     }
    },
    {
-    "readout": "Step 110 of 578",
+    "readout": "Step 110 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1163,7 +1163,7 @@
     }
    },
    {
-    "readout": "Step 111 of 578",
+    "readout": "Step 111 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -1173,7 +1173,7 @@
     }
    },
    {
-    "readout": "Step 112 of 578",
+    "readout": "Step 112 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1183,7 +1183,7 @@
     }
    },
    {
-    "readout": "Step 113 of 578",
+    "readout": "Step 113 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1193,7 +1193,7 @@
     }
    },
    {
-    "readout": "Step 114 of 578",
+    "readout": "Step 114 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1203,7 +1203,7 @@
     }
    },
    {
-    "readout": "Step 115 of 578",
+    "readout": "Step 115 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1213,7 +1213,7 @@
     }
    },
    {
-    "readout": "Step 116 of 578",
+    "readout": "Step 116 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1223,7 +1223,7 @@
     }
    },
    {
-    "readout": "Step 117 of 578",
+    "readout": "Step 117 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1233,7 +1233,7 @@
     }
    },
    {
-    "readout": "Step 118 of 578",
+    "readout": "Step 118 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1243,7 +1243,7 @@
     }
    },
    {
-    "readout": "Step 119 of 578",
+    "readout": "Step 119 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1253,7 +1253,7 @@
     }
    },
    {
-    "readout": "Step 120 of 578",
+    "readout": "Step 120 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1263,7 +1263,7 @@
     }
    },
    {
-    "readout": "Step 121 of 578",
+    "readout": "Step 121 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1273,7 +1273,7 @@
     }
    },
    {
-    "readout": "Step 122 of 578",
+    "readout": "Step 122 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1283,7 +1283,7 @@
     }
    },
    {
-    "readout": "Step 123 of 578",
+    "readout": "Step 123 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1293,7 +1293,7 @@
     }
    },
    {
-    "readout": "Step 124 of 578",
+    "readout": "Step 124 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1303,7 +1303,7 @@
     }
    },
    {
-    "readout": "Step 125 of 578",
+    "readout": "Step 125 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1313,7 +1313,7 @@
     }
    },
    {
-    "readout": "Step 126 of 578",
+    "readout": "Step 126 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1323,7 +1323,7 @@
     }
    },
    {
-    "readout": "Step 127 of 578",
+    "readout": "Step 127 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1333,7 +1333,7 @@
     }
    },
    {
-    "readout": "Step 128 of 578",
+    "readout": "Step 128 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1343,7 +1343,7 @@
     }
    },
    {
-    "readout": "Step 129 of 578",
+    "readout": "Step 129 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1353,7 +1353,7 @@
     }
    },
    {
-    "readout": "Step 130 of 578",
+    "readout": "Step 130 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -1363,7 +1363,7 @@
     }
    },
    {
-    "readout": "Step 131 of 578",
+    "readout": "Step 131 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -1373,7 +1373,7 @@
     }
    },
    {
-    "readout": "Step 132 of 578",
+    "readout": "Step 132 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -1383,7 +1383,7 @@
     }
    },
    {
-    "readout": "Step 133 of 578",
+    "readout": "Step 133 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1393,7 +1393,7 @@
     }
    },
    {
-    "readout": "Step 134 of 578",
+    "readout": "Step 134 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -1403,7 +1403,7 @@
     }
    },
    {
-    "readout": "Step 135 of 578",
+    "readout": "Step 135 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1413,7 +1413,7 @@
     }
    },
    {
-    "readout": "Step 136 of 578",
+    "readout": "Step 136 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1423,7 +1423,7 @@
     }
    },
    {
-    "readout": "Step 137 of 578",
+    "readout": "Step 137 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -1433,7 +1433,7 @@
     }
    },
    {
-    "readout": "Step 138 of 578",
+    "readout": "Step 138 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1443,7 +1443,7 @@
     }
    },
    {
-    "readout": "Step 139 of 578",
+    "readout": "Step 139 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1453,7 +1453,7 @@
     }
    },
    {
-    "readout": "Step 140 of 578",
+    "readout": "Step 140 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -1463,7 +1463,7 @@
     }
    },
    {
-    "readout": "Step 141 of 578",
+    "readout": "Step 141 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1473,7 +1473,7 @@
     }
    },
    {
-    "readout": "Step 142 of 578",
+    "readout": "Step 142 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1483,7 +1483,7 @@
     }
    },
    {
-    "readout": "Step 143 of 578",
+    "readout": "Step 143 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1493,7 +1493,7 @@
     }
    },
    {
-    "readout": "Step 144 of 578",
+    "readout": "Step 144 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1503,7 +1503,7 @@
     }
    },
    {
-    "readout": "Step 145 of 578",
+    "readout": "Step 145 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1513,7 +1513,7 @@
     }
    },
    {
-    "readout": "Step 146 of 578",
+    "readout": "Step 146 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1523,7 +1523,7 @@
     }
    },
    {
-    "readout": "Step 147 of 578",
+    "readout": "Step 147 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1533,7 +1533,7 @@
     }
    },
    {
-    "readout": "Step 148 of 578",
+    "readout": "Step 148 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -1543,7 +1543,7 @@
     }
    },
    {
-    "readout": "Step 149 of 578",
+    "readout": "Step 149 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1553,7 +1553,7 @@
     }
    },
    {
-    "readout": "Step 150 of 578",
+    "readout": "Step 150 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1563,7 +1563,7 @@
     }
    },
    {
-    "readout": "Step 151 of 578",
+    "readout": "Step 151 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1573,7 +1573,7 @@
     }
    },
    {
-    "readout": "Step 152 of 578",
+    "readout": "Step 152 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1583,7 +1583,7 @@
     }
    },
    {
-    "readout": "Step 153 of 578",
+    "readout": "Step 153 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1593,7 +1593,7 @@
     }
    },
    {
-    "readout": "Step 154 of 578",
+    "readout": "Step 154 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1603,7 +1603,7 @@
     }
    },
    {
-    "readout": "Step 155 of 578",
+    "readout": "Step 155 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1613,7 +1613,7 @@
     }
    },
    {
-    "readout": "Step 156 of 578",
+    "readout": "Step 156 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1623,7 +1623,7 @@
     }
    },
    {
-    "readout": "Step 157 of 578",
+    "readout": "Step 157 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1633,7 +1633,7 @@
     }
    },
    {
-    "readout": "Step 158 of 578",
+    "readout": "Step 158 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1643,7 +1643,7 @@
     }
    },
    {
-    "readout": "Step 159 of 578",
+    "readout": "Step 159 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1653,7 +1653,7 @@
     }
    },
    {
-    "readout": "Step 160 of 578",
+    "readout": "Step 160 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1663,7 +1663,7 @@
     }
    },
    {
-    "readout": "Step 161 of 578",
+    "readout": "Step 161 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1673,7 +1673,7 @@
     }
    },
    {
-    "readout": "Step 162 of 578",
+    "readout": "Step 162 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -1683,7 +1683,7 @@
     }
    },
    {
-    "readout": "Step 163 of 578",
+    "readout": "Step 163 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -1693,7 +1693,7 @@
     }
    },
    {
-    "readout": "Step 164 of 578",
+    "readout": "Step 164 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -1703,7 +1703,7 @@
     }
    },
    {
-    "readout": "Step 165 of 578",
+    "readout": "Step 165 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1713,7 +1713,7 @@
     }
    },
    {
-    "readout": "Step 166 of 578",
+    "readout": "Step 166 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1723,7 +1723,7 @@
     }
    },
    {
-    "readout": "Step 167 of 578",
+    "readout": "Step 167 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -1733,7 +1733,7 @@
     }
    },
    {
-    "readout": "Step 168 of 578",
+    "readout": "Step 168 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1743,7 +1743,7 @@
     }
    },
    {
-    "readout": "Step 169 of 578",
+    "readout": "Step 169 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1753,7 +1753,7 @@
     }
    },
    {
-    "readout": "Step 170 of 578",
+    "readout": "Step 170 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -1763,7 +1763,7 @@
     }
    },
    {
-    "readout": "Step 171 of 578",
+    "readout": "Step 171 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1773,7 +1773,7 @@
     }
    },
    {
-    "readout": "Step 172 of 578",
+    "readout": "Step 172 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1783,7 +1783,7 @@
     }
    },
    {
-    "readout": "Step 173 of 578",
+    "readout": "Step 173 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1793,7 +1793,7 @@
     }
    },
    {
-    "readout": "Step 174 of 578",
+    "readout": "Step 174 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1803,7 +1803,7 @@
     }
    },
    {
-    "readout": "Step 175 of 578",
+    "readout": "Step 175 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1813,7 +1813,7 @@
     }
    },
    {
-    "readout": "Step 176 of 578",
+    "readout": "Step 176 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1823,7 +1823,7 @@
     }
    },
    {
-    "readout": "Step 177 of 578",
+    "readout": "Step 177 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1833,7 +1833,7 @@
     }
    },
    {
-    "readout": "Step 178 of 578",
+    "readout": "Step 178 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1843,7 +1843,7 @@
     }
    },
    {
-    "readout": "Step 179 of 578",
+    "readout": "Step 179 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1853,7 +1853,7 @@
     }
    },
    {
-    "readout": "Step 180 of 578",
+    "readout": "Step 180 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1863,7 +1863,7 @@
     }
    },
    {
-    "readout": "Step 181 of 578",
+    "readout": "Step 181 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1873,7 +1873,7 @@
     }
    },
    {
-    "readout": "Step 182 of 578",
+    "readout": "Step 182 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1883,7 +1883,7 @@
     }
    },
    {
-    "readout": "Step 183 of 578",
+    "readout": "Step 183 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1893,7 +1893,7 @@
     }
    },
    {
-    "readout": "Step 184 of 578",
+    "readout": "Step 184 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1903,7 +1903,7 @@
     }
    },
    {
-    "readout": "Step 185 of 578",
+    "readout": "Step 185 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1913,7 +1913,7 @@
     }
    },
    {
-    "readout": "Step 186 of 578",
+    "readout": "Step 186 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1923,7 +1923,7 @@
     }
    },
    {
-    "readout": "Step 187 of 578",
+    "readout": "Step 187 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1933,7 +1933,7 @@
     }
    },
    {
-    "readout": "Step 188 of 578",
+    "readout": "Step 188 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1943,7 +1943,7 @@
     }
    },
    {
-    "readout": "Step 189 of 578",
+    "readout": "Step 189 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1953,7 +1953,7 @@
     }
    },
    {
-    "readout": "Step 190 of 578",
+    "readout": "Step 190 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -1963,7 +1963,7 @@
     }
    },
    {
-    "readout": "Step 191 of 578",
+    "readout": "Step 191 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -1973,7 +1973,7 @@
     }
    },
    {
-    "readout": "Step 192 of 578",
+    "readout": "Step 192 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -1983,7 +1983,7 @@
     }
    },
    {
-    "readout": "Step 193 of 578",
+    "readout": "Step 193 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -1993,7 +1993,7 @@
     }
    },
    {
-    "readout": "Step 194 of 578",
+    "readout": "Step 194 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2003,7 +2003,7 @@
     }
    },
    {
-    "readout": "Step 195 of 578",
+    "readout": "Step 195 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -2013,7 +2013,7 @@
     }
    },
    {
-    "readout": "Step 196 of 578",
+    "readout": "Step 196 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2023,7 +2023,7 @@
     }
    },
    {
-    "readout": "Step 197 of 578",
+    "readout": "Step 197 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2033,7 +2033,7 @@
     }
    },
    {
-    "readout": "Step 198 of 578",
+    "readout": "Step 198 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2043,7 +2043,7 @@
     }
    },
    {
-    "readout": "Step 199 of 578",
+    "readout": "Step 199 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2053,7 +2053,7 @@
     }
    },
    {
-    "readout": "Step 200 of 578",
+    "readout": "Step 200 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -2063,7 +2063,7 @@
     }
    },
    {
-    "readout": "Step 201 of 578",
+    "readout": "Step 201 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2073,7 +2073,7 @@
     }
    },
    {
-    "readout": "Step 202 of 578",
+    "readout": "Step 202 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2083,7 +2083,7 @@
     }
    },
    {
-    "readout": "Step 203 of 578",
+    "readout": "Step 203 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2093,7 +2093,7 @@
     }
    },
    {
-    "readout": "Step 204 of 578",
+    "readout": "Step 204 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2103,7 +2103,7 @@
     }
    },
    {
-    "readout": "Step 205 of 578",
+    "readout": "Step 205 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2113,7 +2113,7 @@
     }
    },
    {
-    "readout": "Step 206 of 578",
+    "readout": "Step 206 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2123,7 +2123,7 @@
     }
    },
    {
-    "readout": "Step 207 of 578",
+    "readout": "Step 207 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2133,7 +2133,7 @@
     }
    },
    {
-    "readout": "Step 208 of 578",
+    "readout": "Step 208 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2143,7 +2143,7 @@
     }
    },
    {
-    "readout": "Step 209 of 578",
+    "readout": "Step 209 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2153,7 +2153,7 @@
     }
    },
    {
-    "readout": "Step 210 of 578",
+    "readout": "Step 210 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -2163,7 +2163,7 @@
     }
    },
    {
-    "readout": "Step 211 of 578",
+    "readout": "Step 211 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2173,7 +2173,7 @@
     }
    },
    {
-    "readout": "Step 212 of 578",
+    "readout": "Step 212 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2183,7 +2183,7 @@
     }
    },
    {
-    "readout": "Step 213 of 578",
+    "readout": "Step 213 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2193,7 +2193,7 @@
     }
    },
    {
-    "readout": "Step 214 of 578",
+    "readout": "Step 214 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2203,7 +2203,7 @@
     }
    },
    {
-    "readout": "Step 215 of 578",
+    "readout": "Step 215 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2213,7 +2213,7 @@
     }
    },
    {
-    "readout": "Step 216 of 578",
+    "readout": "Step 216 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2223,7 +2223,7 @@
     }
    },
    {
-    "readout": "Step 217 of 578",
+    "readout": "Step 217 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2233,7 +2233,7 @@
     }
    },
    {
-    "readout": "Step 218 of 578",
+    "readout": "Step 218 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2243,7 +2243,7 @@
     }
    },
    {
-    "readout": "Step 219 of 578",
+    "readout": "Step 219 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2253,7 +2253,7 @@
     }
    },
    {
-    "readout": "Step 220 of 578",
+    "readout": "Step 220 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -2263,7 +2263,7 @@
     }
    },
    {
-    "readout": "Step 221 of 578",
+    "readout": "Step 221 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -2273,7 +2273,7 @@
     }
    },
    {
-    "readout": "Step 222 of 578",
+    "readout": "Step 222 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -2283,7 +2283,7 @@
     }
    },
    {
-    "readout": "Step 223 of 578",
+    "readout": "Step 223 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2293,7 +2293,7 @@
     }
    },
    {
-    "readout": "Step 224 of 578",
+    "readout": "Step 224 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2303,7 +2303,7 @@
     }
    },
    {
-    "readout": "Step 225 of 578",
+    "readout": "Step 225 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2313,7 +2313,7 @@
     }
    },
    {
-    "readout": "Step 226 of 578",
+    "readout": "Step 226 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2323,7 +2323,7 @@
     }
    },
    {
-    "readout": "Step 227 of 578",
+    "readout": "Step 227 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -2333,7 +2333,7 @@
     }
    },
    {
-    "readout": "Step 228 of 578",
+    "readout": "Step 228 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2343,7 +2343,7 @@
     }
    },
    {
-    "readout": "Step 229 of 578",
+    "readout": "Step 229 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2353,7 +2353,7 @@
     }
    },
    {
-    "readout": "Step 230 of 578",
+    "readout": "Step 230 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2363,7 +2363,7 @@
     }
    },
    {
-    "readout": "Step 231 of 578",
+    "readout": "Step 231 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2373,7 +2373,7 @@
     }
    },
    {
-    "readout": "Step 232 of 578",
+    "readout": "Step 232 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2383,7 +2383,7 @@
     }
    },
    {
-    "readout": "Step 233 of 578",
+    "readout": "Step 233 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2393,7 +2393,7 @@
     }
    },
    {
-    "readout": "Step 234 of 578",
+    "readout": "Step 234 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2403,7 +2403,7 @@
     }
    },
    {
-    "readout": "Step 235 of 578",
+    "readout": "Step 235 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2413,7 +2413,7 @@
     }
    },
    {
-    "readout": "Step 236 of 578",
+    "readout": "Step 236 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2423,7 +2423,7 @@
     }
    },
    {
-    "readout": "Step 237 of 578",
+    "readout": "Step 237 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2433,7 +2433,7 @@
     }
    },
    {
-    "readout": "Step 238 of 578",
+    "readout": "Step 238 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2443,7 +2443,7 @@
     }
    },
    {
-    "readout": "Step 239 of 578",
+    "readout": "Step 239 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2453,7 +2453,7 @@
     }
    },
    {
-    "readout": "Step 240 of 578",
+    "readout": "Step 240 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2463,7 +2463,7 @@
     }
    },
    {
-    "readout": "Step 241 of 578",
+    "readout": "Step 241 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2473,7 +2473,7 @@
     }
    },
    {
-    "readout": "Step 242 of 578",
+    "readout": "Step 242 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2483,7 +2483,7 @@
     }
    },
    {
-    "readout": "Step 243 of 578",
+    "readout": "Step 243 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2493,7 +2493,7 @@
     }
    },
    {
-    "readout": "Step 244 of 578",
+    "readout": "Step 244 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2503,7 +2503,7 @@
     }
    },
    {
-    "readout": "Step 245 of 578",
+    "readout": "Step 245 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2513,7 +2513,7 @@
     }
    },
    {
-    "readout": "Step 246 of 578",
+    "readout": "Step 246 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -2523,7 +2523,7 @@
     }
    },
    {
-    "readout": "Step 247 of 578",
+    "readout": "Step 247 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -2533,7 +2533,7 @@
     }
    },
    {
-    "readout": "Step 248 of 578",
+    "readout": "Step 248 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -2543,7 +2543,7 @@
     }
    },
    {
-    "readout": "Step 249 of 578",
+    "readout": "Step 249 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2553,7 +2553,7 @@
     }
    },
    {
-    "readout": "Step 250 of 578",
+    "readout": "Step 250 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -2563,7 +2563,7 @@
     }
    },
    {
-    "readout": "Step 251 of 578",
+    "readout": "Step 251 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2573,7 +2573,7 @@
     }
    },
    {
-    "readout": "Step 252 of 578",
+    "readout": "Step 252 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2583,7 +2583,7 @@
     }
    },
    {
-    "readout": "Step 253 of 578",
+    "readout": "Step 253 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -2593,7 +2593,7 @@
     }
    },
    {
-    "readout": "Step 254 of 578",
+    "readout": "Step 254 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2603,7 +2603,7 @@
     }
    },
    {
-    "readout": "Step 255 of 578",
+    "readout": "Step 255 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2613,7 +2613,7 @@
     }
    },
    {
-    "readout": "Step 256 of 578",
+    "readout": "Step 256 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2623,7 +2623,7 @@
     }
    },
    {
-    "readout": "Step 257 of 578",
+    "readout": "Step 257 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -2633,7 +2633,7 @@
     }
    },
    {
-    "readout": "Step 258 of 578",
+    "readout": "Step 258 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2643,7 +2643,7 @@
     }
    },
    {
-    "readout": "Step 259 of 578",
+    "readout": "Step 259 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2653,7 +2653,7 @@
     }
    },
    {
-    "readout": "Step 260 of 578",
+    "readout": "Step 260 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2663,7 +2663,7 @@
     }
    },
    {
-    "readout": "Step 261 of 578",
+    "readout": "Step 261 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2673,7 +2673,7 @@
     }
    },
    {
-    "readout": "Step 262 of 578",
+    "readout": "Step 262 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2683,7 +2683,7 @@
     }
    },
    {
-    "readout": "Step 263 of 578",
+    "readout": "Step 263 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2693,7 +2693,7 @@
     }
    },
    {
-    "readout": "Step 264 of 578",
+    "readout": "Step 264 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2703,7 +2703,7 @@
     }
    },
    {
-    "readout": "Step 265 of 578",
+    "readout": "Step 265 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2713,7 +2713,7 @@
     }
    },
    {
-    "readout": "Step 266 of 578",
+    "readout": "Step 266 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2723,7 +2723,7 @@
     }
    },
    {
-    "readout": "Step 267 of 578",
+    "readout": "Step 267 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2733,7 +2733,7 @@
     }
    },
    {
-    "readout": "Step 268 of 578",
+    "readout": "Step 268 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2743,7 +2743,7 @@
     }
    },
    {
-    "readout": "Step 269 of 578",
+    "readout": "Step 269 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2753,7 +2753,7 @@
     }
    },
    {
-    "readout": "Step 270 of 578",
+    "readout": "Step 270 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2763,7 +2763,7 @@
     }
    },
    {
-    "readout": "Step 271 of 578",
+    "readout": "Step 271 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -2773,7 +2773,7 @@
     }
    },
    {
-    "readout": "Step 272 of 578",
+    "readout": "Step 272 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2783,7 +2783,7 @@
     }
    },
    {
-    "readout": "Step 273 of 578",
+    "readout": "Step 273 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2793,7 +2793,7 @@
     }
    },
    {
-    "readout": "Step 274 of 578",
+    "readout": "Step 274 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -2803,7 +2803,7 @@
     }
    },
    {
-    "readout": "Step 275 of 578",
+    "readout": "Step 275 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -2813,7 +2813,7 @@
     }
    },
    {
-    "readout": "Step 276 of 578",
+    "readout": "Step 276 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -2823,7 +2823,7 @@
     }
    },
    {
-    "readout": "Step 277 of 578",
+    "readout": "Step 277 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2833,7 +2833,7 @@
     }
    },
    {
-    "readout": "Step 278 of 578",
+    "readout": "Step 278 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2843,7 +2843,7 @@
     }
    },
    {
-    "readout": "Step 279 of 578",
+    "readout": "Step 279 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -2853,7 +2853,7 @@
     }
    },
    {
-    "readout": "Step 280 of 578",
+    "readout": "Step 280 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2863,7 +2863,7 @@
     }
    },
    {
-    "readout": "Step 281 of 578",
+    "readout": "Step 281 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2873,7 +2873,7 @@
     }
    },
    {
-    "readout": "Step 282 of 578",
+    "readout": "Step 282 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2883,7 +2883,7 @@
     }
    },
    {
-    "readout": "Step 283 of 578",
+    "readout": "Step 283 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -2893,7 +2893,7 @@
     }
    },
    {
-    "readout": "Step 284 of 578",
+    "readout": "Step 284 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2903,7 +2903,7 @@
     }
    },
    {
-    "readout": "Step 285 of 578",
+    "readout": "Step 285 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2913,7 +2913,7 @@
     }
    },
    {
-    "readout": "Step 286 of 578",
+    "readout": "Step 286 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2923,7 +2923,7 @@
     }
    },
    {
-    "readout": "Step 287 of 578",
+    "readout": "Step 287 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2933,7 +2933,7 @@
     }
    },
    {
-    "readout": "Step 288 of 578",
+    "readout": "Step 288 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2943,7 +2943,7 @@
     }
    },
    {
-    "readout": "Step 289 of 578",
+    "readout": "Step 289 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2953,7 +2953,7 @@
     }
    },
    {
-    "readout": "Step 290 of 578",
+    "readout": "Step 290 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2963,7 +2963,7 @@
     }
    },
    {
-    "readout": "Step 291 of 578",
+    "readout": "Step 291 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2973,7 +2973,7 @@
     }
    },
    {
-    "readout": "Step 292 of 578",
+    "readout": "Step 292 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2983,7 +2983,7 @@
     }
    },
    {
-    "readout": "Step 293 of 578",
+    "readout": "Step 293 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -2993,7 +2993,7 @@
     }
    },
    {
-    "readout": "Step 294 of 578",
+    "readout": "Step 294 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3003,7 +3003,7 @@
     }
    },
    {
-    "readout": "Step 295 of 578",
+    "readout": "Step 295 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3013,7 +3013,7 @@
     }
    },
    {
-    "readout": "Step 296 of 578",
+    "readout": "Step 296 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3023,7 +3023,7 @@
     }
    },
    {
-    "readout": "Step 297 of 578",
+    "readout": "Step 297 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3033,7 +3033,7 @@
     }
    },
    {
-    "readout": "Step 298 of 578",
+    "readout": "Step 298 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3043,7 +3043,7 @@
     }
    },
    {
-    "readout": "Step 299 of 578",
+    "readout": "Step 299 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -3053,7 +3053,7 @@
     }
    },
    {
-    "readout": "Step 300 of 578",
+    "readout": "Step 300 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -3063,7 +3063,7 @@
     }
    },
    {
-    "readout": "Step 301 of 578",
+    "readout": "Step 301 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -3073,7 +3073,7 @@
     }
    },
    {
-    "readout": "Step 302 of 578",
+    "readout": "Step 302 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3083,7 +3083,7 @@
     }
    },
    {
-    "readout": "Step 303 of 578",
+    "readout": "Step 303 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -3093,7 +3093,7 @@
     }
    },
    {
-    "readout": "Step 304 of 578",
+    "readout": "Step 304 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3103,7 +3103,7 @@
     }
    },
    {
-    "readout": "Step 305 of 578",
+    "readout": "Step 305 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3113,7 +3113,7 @@
     }
    },
    {
-    "readout": "Step 306 of 578",
+    "readout": "Step 306 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3123,7 +3123,7 @@
     }
    },
    {
-    "readout": "Step 307 of 578",
+    "readout": "Step 307 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3133,7 +3133,7 @@
     }
    },
    {
-    "readout": "Step 308 of 578",
+    "readout": "Step 308 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3143,7 +3143,7 @@
     }
    },
    {
-    "readout": "Step 309 of 578",
+    "readout": "Step 309 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3153,7 +3153,7 @@
     }
    },
    {
-    "readout": "Step 310 of 578",
+    "readout": "Step 310 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3163,7 +3163,7 @@
     }
    },
    {
-    "readout": "Step 311 of 578",
+    "readout": "Step 311 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3173,7 +3173,7 @@
     }
    },
    {
-    "readout": "Step 312 of 578",
+    "readout": "Step 312 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3183,7 +3183,7 @@
     }
    },
    {
-    "readout": "Step 313 of 578",
+    "readout": "Step 313 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3193,7 +3193,7 @@
     }
    },
    {
-    "readout": "Step 314 of 578",
+    "readout": "Step 314 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3203,7 +3203,7 @@
     }
    },
    {
-    "readout": "Step 315 of 578",
+    "readout": "Step 315 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -3213,7 +3213,7 @@
     }
    },
    {
-    "readout": "Step 316 of 578",
+    "readout": "Step 316 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3223,7 +3223,7 @@
     }
    },
    {
-    "readout": "Step 317 of 578",
+    "readout": "Step 317 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3233,7 +3233,7 @@
     }
    },
    {
-    "readout": "Step 318 of 578",
+    "readout": "Step 318 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3243,7 +3243,7 @@
     }
    },
    {
-    "readout": "Step 319 of 578",
+    "readout": "Step 319 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3253,7 +3253,7 @@
     }
    },
    {
-    "readout": "Step 320 of 578",
+    "readout": "Step 320 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3263,7 +3263,7 @@
     }
    },
    {
-    "readout": "Step 321 of 578",
+    "readout": "Step 321 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3273,7 +3273,7 @@
     }
    },
    {
-    "readout": "Step 322 of 578",
+    "readout": "Step 322 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3283,7 +3283,7 @@
     }
    },
    {
-    "readout": "Step 323 of 578",
+    "readout": "Step 323 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -3293,7 +3293,7 @@
     }
    },
    {
-    "readout": "Step 324 of 578",
+    "readout": "Step 324 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -3303,7 +3303,7 @@
     }
    },
    {
-    "readout": "Step 325 of 578",
+    "readout": "Step 325 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -3313,7 +3313,7 @@
     }
    },
    {
-    "readout": "Step 326 of 578",
+    "readout": "Step 326 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3323,7 +3323,7 @@
     }
    },
    {
-    "readout": "Step 327 of 578",
+    "readout": "Step 327 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3333,7 +3333,7 @@
     }
    },
    {
-    "readout": "Step 328 of 578",
+    "readout": "Step 328 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3343,7 +3343,7 @@
     }
    },
    {
-    "readout": "Step 329 of 578",
+    "readout": "Step 329 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3353,7 +3353,7 @@
     }
    },
    {
-    "readout": "Step 330 of 578",
+    "readout": "Step 330 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3363,7 +3363,7 @@
     }
    },
    {
-    "readout": "Step 331 of 578",
+    "readout": "Step 331 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3373,7 +3373,7 @@
     }
    },
    {
-    "readout": "Step 332 of 578",
+    "readout": "Step 332 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3383,7 +3383,7 @@
     }
    },
    {
-    "readout": "Step 333 of 578",
+    "readout": "Step 333 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3393,7 +3393,7 @@
     }
    },
    {
-    "readout": "Step 334 of 578",
+    "readout": "Step 334 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3403,7 +3403,7 @@
     }
    },
    {
-    "readout": "Step 335 of 578",
+    "readout": "Step 335 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3413,7 +3413,7 @@
     }
    },
    {
-    "readout": "Step 336 of 578",
+    "readout": "Step 336 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3423,7 +3423,7 @@
     }
    },
    {
-    "readout": "Step 337 of 578",
+    "readout": "Step 337 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3433,7 +3433,7 @@
     }
    },
    {
-    "readout": "Step 338 of 578",
+    "readout": "Step 338 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3443,7 +3443,7 @@
     }
    },
    {
-    "readout": "Step 339 of 578",
+    "readout": "Step 339 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3453,7 +3453,7 @@
     }
    },
    {
-    "readout": "Step 340 of 578",
+    "readout": "Step 340 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3463,7 +3463,7 @@
     }
    },
    {
-    "readout": "Step 341 of 578",
+    "readout": "Step 341 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3473,7 +3473,7 @@
     }
    },
    {
-    "readout": "Step 342 of 578",
+    "readout": "Step 342 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3483,7 +3483,7 @@
     }
    },
    {
-    "readout": "Step 343 of 578",
+    "readout": "Step 343 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3493,17 +3493,7 @@
     }
    },
    {
-    "readout": "Step 344 of 578",
-    "line": 8,
-    "narration": "Selection sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[pointer] 49 99 42 61 64 70 36 84 55 57 76 95 93 67 40 88 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 345 of 578",
+    "readout": "Step 344 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -3513,7 +3503,7 @@
     }
    },
    {
-    "readout": "Step 346 of 578",
+    "readout": "Step 345 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -3523,7 +3513,7 @@
     }
    },
    {
-    "readout": "Step 347 of 578",
+    "readout": "Step 346 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3533,7 +3523,7 @@
     }
    },
    {
-    "readout": "Step 348 of 578",
+    "readout": "Step 347 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3543,7 +3533,7 @@
     }
    },
    {
-    "readout": "Step 349 of 578",
+    "readout": "Step 348 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -3553,7 +3543,7 @@
     }
    },
    {
-    "readout": "Step 350 of 578",
+    "readout": "Step 349 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3563,7 +3553,7 @@
     }
    },
    {
-    "readout": "Step 351 of 578",
+    "readout": "Step 350 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3573,7 +3563,7 @@
     }
    },
    {
-    "readout": "Step 352 of 578",
+    "readout": "Step 351 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3583,7 +3573,7 @@
     }
    },
    {
-    "readout": "Step 353 of 578",
+    "readout": "Step 352 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3593,7 +3583,7 @@
     }
    },
    {
-    "readout": "Step 354 of 578",
+    "readout": "Step 353 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -3603,7 +3593,7 @@
     }
    },
    {
-    "readout": "Step 355 of 578",
+    "readout": "Step 354 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3613,7 +3603,7 @@
     }
    },
    {
-    "readout": "Step 356 of 578",
+    "readout": "Step 355 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3623,7 +3613,7 @@
     }
    },
    {
-    "readout": "Step 357 of 578",
+    "readout": "Step 356 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3633,7 +3623,7 @@
     }
    },
    {
-    "readout": "Step 358 of 578",
+    "readout": "Step 357 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3643,7 +3633,7 @@
     }
    },
    {
-    "readout": "Step 359 of 578",
+    "readout": "Step 358 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3653,7 +3643,7 @@
     }
    },
    {
-    "readout": "Step 360 of 578",
+    "readout": "Step 359 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3663,7 +3653,7 @@
     }
    },
    {
-    "readout": "Step 361 of 578",
+    "readout": "Step 360 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3673,7 +3663,7 @@
     }
    },
    {
-    "readout": "Step 362 of 578",
+    "readout": "Step 361 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3683,7 +3673,7 @@
     }
    },
    {
-    "readout": "Step 363 of 578",
+    "readout": "Step 362 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3693,7 +3683,7 @@
     }
    },
    {
-    "readout": "Step 364 of 578",
+    "readout": "Step 363 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3703,7 +3693,7 @@
     }
    },
    {
-    "readout": "Step 365 of 578",
+    "readout": "Step 364 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3713,7 +3703,7 @@
     }
    },
    {
-    "readout": "Step 366 of 578",
+    "readout": "Step 365 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -3723,7 +3713,7 @@
     }
    },
    {
-    "readout": "Step 367 of 578",
+    "readout": "Step 366 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -3733,7 +3723,7 @@
     }
    },
    {
-    "readout": "Step 368 of 578",
+    "readout": "Step 367 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -3743,7 +3733,7 @@
     }
    },
    {
-    "readout": "Step 369 of 578",
+    "readout": "Step 368 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3753,7 +3743,7 @@
     }
    },
    {
-    "readout": "Step 370 of 578",
+    "readout": "Step 369 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -3763,7 +3753,7 @@
     }
    },
    {
-    "readout": "Step 371 of 578",
+    "readout": "Step 370 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3773,7 +3763,7 @@
     }
    },
    {
-    "readout": "Step 372 of 578",
+    "readout": "Step 371 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3783,7 +3773,7 @@
     }
    },
    {
-    "readout": "Step 373 of 578",
+    "readout": "Step 372 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3793,7 +3783,7 @@
     }
    },
    {
-    "readout": "Step 374 of 578",
+    "readout": "Step 373 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3803,7 +3793,7 @@
     }
    },
    {
-    "readout": "Step 375 of 578",
+    "readout": "Step 374 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3813,7 +3803,7 @@
     }
    },
    {
-    "readout": "Step 376 of 578",
+    "readout": "Step 375 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3823,7 +3813,7 @@
     }
    },
    {
-    "readout": "Step 377 of 578",
+    "readout": "Step 376 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3833,7 +3823,7 @@
     }
    },
    {
-    "readout": "Step 378 of 578",
+    "readout": "Step 377 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3843,7 +3833,7 @@
     }
    },
    {
-    "readout": "Step 379 of 578",
+    "readout": "Step 378 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3853,7 +3843,7 @@
     }
    },
    {
-    "readout": "Step 380 of 578",
+    "readout": "Step 379 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3863,7 +3853,7 @@
     }
    },
    {
-    "readout": "Step 381 of 578",
+    "readout": "Step 380 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3873,7 +3863,7 @@
     }
    },
    {
-    "readout": "Step 382 of 578",
+    "readout": "Step 381 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3883,7 +3873,7 @@
     }
    },
    {
-    "readout": "Step 383 of 578",
+    "readout": "Step 382 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -3893,7 +3883,7 @@
     }
    },
    {
-    "readout": "Step 384 of 578",
+    "readout": "Step 383 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3903,7 +3893,7 @@
     }
    },
    {
-    "readout": "Step 385 of 578",
+    "readout": "Step 384 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3913,7 +3903,7 @@
     }
    },
    {
-    "readout": "Step 386 of 578",
+    "readout": "Step 385 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3923,7 +3913,7 @@
     }
    },
    {
-    "readout": "Step 387 of 578",
+    "readout": "Step 386 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -3933,7 +3923,7 @@
     }
    },
    {
-    "readout": "Step 388 of 578",
+    "readout": "Step 387 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -3943,7 +3933,7 @@
     }
    },
    {
-    "readout": "Step 389 of 578",
+    "readout": "Step 388 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -3953,7 +3943,7 @@
     }
    },
    {
-    "readout": "Step 390 of 578",
+    "readout": "Step 389 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3963,7 +3953,7 @@
     }
    },
    {
-    "readout": "Step 391 of 578",
+    "readout": "Step 390 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3973,7 +3963,7 @@
     }
    },
    {
-    "readout": "Step 392 of 578",
+    "readout": "Step 391 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3983,7 +3973,7 @@
     }
    },
    {
-    "readout": "Step 393 of 578",
+    "readout": "Step 392 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -3993,7 +3983,7 @@
     }
    },
    {
-    "readout": "Step 394 of 578",
+    "readout": "Step 393 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4003,7 +3993,7 @@
     }
    },
    {
-    "readout": "Step 395 of 578",
+    "readout": "Step 394 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4013,7 +4003,7 @@
     }
    },
    {
-    "readout": "Step 396 of 578",
+    "readout": "Step 395 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4023,7 +4013,7 @@
     }
    },
    {
-    "readout": "Step 397 of 578",
+    "readout": "Step 396 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4033,7 +4023,7 @@
     }
    },
    {
-    "readout": "Step 398 of 578",
+    "readout": "Step 397 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4043,7 +4033,7 @@
     }
    },
    {
-    "readout": "Step 399 of 578",
+    "readout": "Step 398 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4053,7 +4043,7 @@
     }
    },
    {
-    "readout": "Step 400 of 578",
+    "readout": "Step 399 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4063,7 +4053,7 @@
     }
    },
    {
-    "readout": "Step 401 of 578",
+    "readout": "Step 400 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4073,7 +4063,7 @@
     }
    },
    {
-    "readout": "Step 402 of 578",
+    "readout": "Step 401 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4083,7 +4073,7 @@
     }
    },
    {
-    "readout": "Step 403 of 578",
+    "readout": "Step 402 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4093,7 +4083,7 @@
     }
    },
    {
-    "readout": "Step 404 of 578",
+    "readout": "Step 403 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4103,17 +4093,7 @@
     }
    },
    {
-    "readout": "Step 405 of 578",
-    "line": 8,
-    "narration": "Selection sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[pointer] 61 64 70 49 84 55 57 76 95 93 67 99 88 80 52",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 406 of 578",
+    "readout": "Step 404 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -4123,7 +4103,7 @@
     }
    },
    {
-    "readout": "Step 407 of 578",
+    "readout": "Step 405 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -4133,7 +4113,7 @@
     }
    },
    {
-    "readout": "Step 408 of 578",
+    "readout": "Step 406 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4143,7 +4123,7 @@
     }
    },
    {
-    "readout": "Step 409 of 578",
+    "readout": "Step 407 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4153,7 +4133,7 @@
     }
    },
    {
-    "readout": "Step 410 of 578",
+    "readout": "Step 408 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4163,7 +4143,7 @@
     }
    },
    {
-    "readout": "Step 411 of 578",
+    "readout": "Step 409 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -4173,7 +4153,7 @@
     }
    },
    {
-    "readout": "Step 412 of 578",
+    "readout": "Step 410 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4183,7 +4163,7 @@
     }
    },
    {
-    "readout": "Step 413 of 578",
+    "readout": "Step 411 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4193,7 +4173,7 @@
     }
    },
    {
-    "readout": "Step 414 of 578",
+    "readout": "Step 412 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4203,7 +4183,7 @@
     }
    },
    {
-    "readout": "Step 415 of 578",
+    "readout": "Step 413 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4213,7 +4193,7 @@
     }
    },
    {
-    "readout": "Step 416 of 578",
+    "readout": "Step 414 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4223,7 +4203,7 @@
     }
    },
    {
-    "readout": "Step 417 of 578",
+    "readout": "Step 415 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4233,7 +4213,7 @@
     }
    },
    {
-    "readout": "Step 418 of 578",
+    "readout": "Step 416 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4243,7 +4223,7 @@
     }
    },
    {
-    "readout": "Step 419 of 578",
+    "readout": "Step 417 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4253,7 +4233,7 @@
     }
    },
    {
-    "readout": "Step 420 of 578",
+    "readout": "Step 418 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4263,7 +4243,7 @@
     }
    },
    {
-    "readout": "Step 421 of 578",
+    "readout": "Step 419 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4273,7 +4253,7 @@
     }
    },
    {
-    "readout": "Step 422 of 578",
+    "readout": "Step 420 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4283,7 +4263,7 @@
     }
    },
    {
-    "readout": "Step 423 of 578",
+    "readout": "Step 421 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -4293,7 +4273,7 @@
     }
    },
    {
-    "readout": "Step 424 of 578",
+    "readout": "Step 422 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -4303,7 +4283,7 @@
     }
    },
    {
-    "readout": "Step 425 of 578",
+    "readout": "Step 423 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -4313,7 +4293,7 @@
     }
    },
    {
-    "readout": "Step 426 of 578",
+    "readout": "Step 424 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4323,7 +4303,7 @@
     }
    },
    {
-    "readout": "Step 427 of 578",
+    "readout": "Step 425 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4333,7 +4313,7 @@
     }
    },
    {
-    "readout": "Step 428 of 578",
+    "readout": "Step 426 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -4343,7 +4323,7 @@
     }
    },
    {
-    "readout": "Step 429 of 578",
+    "readout": "Step 427 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4353,7 +4333,7 @@
     }
    },
    {
-    "readout": "Step 430 of 578",
+    "readout": "Step 428 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4363,7 +4343,7 @@
     }
    },
    {
-    "readout": "Step 431 of 578",
+    "readout": "Step 429 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -4373,7 +4353,7 @@
     }
    },
    {
-    "readout": "Step 432 of 578",
+    "readout": "Step 430 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4383,7 +4363,7 @@
     }
    },
    {
-    "readout": "Step 433 of 578",
+    "readout": "Step 431 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4393,7 +4373,7 @@
     }
    },
    {
-    "readout": "Step 434 of 578",
+    "readout": "Step 432 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4403,7 +4383,7 @@
     }
    },
    {
-    "readout": "Step 435 of 578",
+    "readout": "Step 433 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4413,7 +4393,7 @@
     }
    },
    {
-    "readout": "Step 436 of 578",
+    "readout": "Step 434 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4423,7 +4403,7 @@
     }
    },
    {
-    "readout": "Step 437 of 578",
+    "readout": "Step 435 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4433,7 +4413,7 @@
     }
    },
    {
-    "readout": "Step 438 of 578",
+    "readout": "Step 436 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4443,7 +4423,7 @@
     }
    },
    {
-    "readout": "Step 439 of 578",
+    "readout": "Step 437 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4453,7 +4433,7 @@
     }
    },
    {
-    "readout": "Step 440 of 578",
+    "readout": "Step 438 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4463,7 +4443,7 @@
     }
    },
    {
-    "readout": "Step 441 of 578",
+    "readout": "Step 439 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -4473,7 +4453,7 @@
     }
    },
    {
-    "readout": "Step 442 of 578",
+    "readout": "Step 440 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -4483,7 +4463,7 @@
     }
    },
    {
-    "readout": "Step 443 of 578",
+    "readout": "Step 441 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -4493,7 +4473,7 @@
     }
    },
    {
-    "readout": "Step 444 of 578",
+    "readout": "Step 442 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -4503,7 +4483,7 @@
     }
    },
    {
-    "readout": "Step 445 of 578",
+    "readout": "Step 443 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4513,7 +4493,7 @@
     }
    },
    {
-    "readout": "Step 446 of 578",
+    "readout": "Step 444 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -4523,7 +4503,7 @@
     }
    },
    {
-    "readout": "Step 447 of 578",
+    "readout": "Step 445 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4533,7 +4513,7 @@
     }
    },
    {
-    "readout": "Step 448 of 578",
+    "readout": "Step 446 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4543,7 +4523,7 @@
     }
    },
    {
-    "readout": "Step 449 of 578",
+    "readout": "Step 447 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -4553,7 +4533,7 @@
     }
    },
    {
-    "readout": "Step 450 of 578",
+    "readout": "Step 448 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4563,7 +4543,7 @@
     }
    },
    {
-    "readout": "Step 451 of 578",
+    "readout": "Step 449 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4573,7 +4553,7 @@
     }
    },
    {
-    "readout": "Step 452 of 578",
+    "readout": "Step 450 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4583,7 +4563,7 @@
     }
    },
    {
-    "readout": "Step 453 of 578",
+    "readout": "Step 451 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4593,7 +4573,7 @@
     }
    },
    {
-    "readout": "Step 454 of 578",
+    "readout": "Step 452 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4603,7 +4583,7 @@
     }
    },
    {
-    "readout": "Step 455 of 578",
+    "readout": "Step 453 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4613,7 +4593,7 @@
     }
    },
    {
-    "readout": "Step 456 of 578",
+    "readout": "Step 454 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4623,7 +4603,7 @@
     }
    },
    {
-    "readout": "Step 457 of 578",
+    "readout": "Step 455 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4633,7 +4613,7 @@
     }
    },
    {
-    "readout": "Step 458 of 578",
+    "readout": "Step 456 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4643,7 +4623,7 @@
     }
    },
    {
-    "readout": "Step 459 of 578",
+    "readout": "Step 457 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -4653,7 +4633,7 @@
     }
    },
    {
-    "readout": "Step 460 of 578",
+    "readout": "Step 458 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -4663,7 +4643,7 @@
     }
    },
    {
-    "readout": "Step 461 of 578",
+    "readout": "Step 459 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -4673,7 +4653,7 @@
     }
    },
    {
-    "readout": "Step 462 of 578",
+    "readout": "Step 460 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4683,7 +4663,7 @@
     }
    },
    {
-    "readout": "Step 463 of 578",
+    "readout": "Step 461 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4693,7 +4673,7 @@
     }
    },
    {
-    "readout": "Step 464 of 578",
+    "readout": "Step 462 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4703,7 +4683,7 @@
     }
    },
    {
-    "readout": "Step 465 of 578",
+    "readout": "Step 463 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -4713,7 +4693,7 @@
     }
    },
    {
-    "readout": "Step 466 of 578",
+    "readout": "Step 464 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4723,7 +4703,7 @@
     }
    },
    {
-    "readout": "Step 467 of 578",
+    "readout": "Step 465 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4733,7 +4713,7 @@
     }
    },
    {
-    "readout": "Step 468 of 578",
+    "readout": "Step 466 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4743,7 +4723,7 @@
     }
    },
    {
-    "readout": "Step 469 of 578",
+    "readout": "Step 467 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4753,7 +4733,7 @@
     }
    },
    {
-    "readout": "Step 470 of 578",
+    "readout": "Step 468 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4763,7 +4743,7 @@
     }
    },
    {
-    "readout": "Step 471 of 578",
+    "readout": "Step 469 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4773,7 +4753,7 @@
     }
    },
    {
-    "readout": "Step 472 of 578",
+    "readout": "Step 470 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4783,7 +4763,7 @@
     }
    },
    {
-    "readout": "Step 473 of 578",
+    "readout": "Step 471 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4793,7 +4773,7 @@
     }
    },
    {
-    "readout": "Step 474 of 578",
+    "readout": "Step 472 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -4803,7 +4783,7 @@
     }
    },
    {
-    "readout": "Step 475 of 578",
+    "readout": "Step 473 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -4813,7 +4793,7 @@
     }
    },
    {
-    "readout": "Step 476 of 578",
+    "readout": "Step 474 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -4823,7 +4803,7 @@
     }
    },
    {
-    "readout": "Step 477 of 578",
+    "readout": "Step 475 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4833,7 +4813,7 @@
     }
    },
    {
-    "readout": "Step 478 of 578",
+    "readout": "Step 476 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -4843,7 +4823,7 @@
     }
    },
    {
-    "readout": "Step 479 of 578",
+    "readout": "Step 477 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4853,7 +4833,7 @@
     }
    },
    {
-    "readout": "Step 480 of 578",
+    "readout": "Step 478 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -4863,7 +4843,7 @@
     }
    },
    {
-    "readout": "Step 481 of 578",
+    "readout": "Step 479 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4873,7 +4853,7 @@
     }
    },
    {
-    "readout": "Step 482 of 578",
+    "readout": "Step 480 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4883,7 +4863,7 @@
     }
    },
    {
-    "readout": "Step 483 of 578",
+    "readout": "Step 481 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4893,7 +4873,7 @@
     }
    },
    {
-    "readout": "Step 484 of 578",
+    "readout": "Step 482 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4903,7 +4883,7 @@
     }
    },
    {
-    "readout": "Step 485 of 578",
+    "readout": "Step 483 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4913,7 +4893,7 @@
     }
    },
    {
-    "readout": "Step 486 of 578",
+    "readout": "Step 484 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4923,7 +4903,7 @@
     }
    },
    {
-    "readout": "Step 487 of 578",
+    "readout": "Step 485 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4933,7 +4913,7 @@
     }
    },
    {
-    "readout": "Step 488 of 578",
+    "readout": "Step 486 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4943,7 +4923,7 @@
     }
    },
    {
-    "readout": "Step 489 of 578",
+    "readout": "Step 487 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -4953,7 +4933,7 @@
     }
    },
    {
-    "readout": "Step 490 of 578",
+    "readout": "Step 488 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -4963,7 +4943,7 @@
     }
    },
    {
-    "readout": "Step 491 of 578",
+    "readout": "Step 489 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -4973,7 +4953,7 @@
     }
    },
    {
-    "readout": "Step 492 of 578",
+    "readout": "Step 490 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4983,7 +4963,7 @@
     }
    },
    {
-    "readout": "Step 493 of 578",
+    "readout": "Step 491 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -4993,7 +4973,7 @@
     }
    },
    {
-    "readout": "Step 494 of 578",
+    "readout": "Step 492 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5003,7 +4983,7 @@
     }
    },
    {
-    "readout": "Step 495 of 578",
+    "readout": "Step 493 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5013,7 +4993,7 @@
     }
    },
    {
-    "readout": "Step 496 of 578",
+    "readout": "Step 494 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5023,7 +5003,7 @@
     }
    },
    {
-    "readout": "Step 497 of 578",
+    "readout": "Step 495 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -5033,7 +5013,7 @@
     }
    },
    {
-    "readout": "Step 498 of 578",
+    "readout": "Step 496 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5043,7 +5023,7 @@
     }
    },
    {
-    "readout": "Step 499 of 578",
+    "readout": "Step 497 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5053,7 +5033,7 @@
     }
    },
    {
-    "readout": "Step 500 of 578",
+    "readout": "Step 498 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5063,7 +5043,7 @@
     }
    },
    {
-    "readout": "Step 501 of 578",
+    "readout": "Step 499 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5073,7 +5053,7 @@
     }
    },
    {
-    "readout": "Step 502 of 578",
+    "readout": "Step 500 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -5083,7 +5063,7 @@
     }
    },
    {
-    "readout": "Step 503 of 578",
+    "readout": "Step 501 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -5093,7 +5073,7 @@
     }
    },
    {
-    "readout": "Step 504 of 578",
+    "readout": "Step 502 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -5103,7 +5083,7 @@
     }
    },
    {
-    "readout": "Step 505 of 578",
+    "readout": "Step 503 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -5113,7 +5093,7 @@
     }
    },
    {
-    "readout": "Step 506 of 578",
+    "readout": "Step 504 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5123,7 +5103,7 @@
     }
    },
    {
-    "readout": "Step 507 of 578",
+    "readout": "Step 505 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -5133,7 +5113,7 @@
     }
    },
    {
-    "readout": "Step 508 of 578",
+    "readout": "Step 506 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5143,7 +5123,7 @@
     }
    },
    {
-    "readout": "Step 509 of 578",
+    "readout": "Step 507 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5153,7 +5133,7 @@
     }
    },
    {
-    "readout": "Step 510 of 578",
+    "readout": "Step 508 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5163,7 +5143,7 @@
     }
    },
    {
-    "readout": "Step 511 of 578",
+    "readout": "Step 509 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -5173,7 +5153,7 @@
     }
    },
    {
-    "readout": "Step 512 of 578",
+    "readout": "Step 510 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5183,7 +5163,7 @@
     }
    },
    {
-    "readout": "Step 513 of 578",
+    "readout": "Step 511 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5193,7 +5173,7 @@
     }
    },
    {
-    "readout": "Step 514 of 578",
+    "readout": "Step 512 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5203,7 +5183,7 @@
     }
    },
    {
-    "readout": "Step 515 of 578",
+    "readout": "Step 513 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5213,7 +5193,7 @@
     }
    },
    {
-    "readout": "Step 516 of 578",
+    "readout": "Step 514 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -5223,7 +5203,7 @@
     }
    },
    {
-    "readout": "Step 517 of 578",
+    "readout": "Step 515 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -5233,7 +5213,7 @@
     }
    },
    {
-    "readout": "Step 518 of 578",
+    "readout": "Step 516 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -5243,7 +5223,7 @@
     }
    },
    {
-    "readout": "Step 519 of 578",
+    "readout": "Step 517 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5253,7 +5233,7 @@
     }
    },
    {
-    "readout": "Step 520 of 578",
+    "readout": "Step 518 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5263,7 +5243,7 @@
     }
    },
    {
-    "readout": "Step 521 of 578",
+    "readout": "Step 519 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5273,7 +5253,7 @@
     }
    },
    {
-    "readout": "Step 522 of 578",
+    "readout": "Step 520 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5283,7 +5263,7 @@
     }
    },
    {
-    "readout": "Step 523 of 578",
+    "readout": "Step 521 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5293,7 +5273,7 @@
     }
    },
    {
-    "readout": "Step 524 of 578",
+    "readout": "Step 522 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5303,7 +5283,7 @@
     }
    },
    {
-    "readout": "Step 525 of 578",
+    "readout": "Step 523 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5313,7 +5293,7 @@
     }
    },
    {
-    "readout": "Step 526 of 578",
+    "readout": "Step 524 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -5323,7 +5303,7 @@
     }
    },
    {
-    "readout": "Step 527 of 578",
+    "readout": "Step 525 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -5333,7 +5313,7 @@
     }
    },
    {
-    "readout": "Step 528 of 578",
+    "readout": "Step 526 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -5343,7 +5323,7 @@
     }
    },
    {
-    "readout": "Step 529 of 578",
+    "readout": "Step 527 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -5353,7 +5333,7 @@
     }
    },
    {
-    "readout": "Step 530 of 578",
+    "readout": "Step 528 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5363,7 +5343,7 @@
     }
    },
    {
-    "readout": "Step 531 of 578",
+    "readout": "Step 529 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -5373,7 +5353,7 @@
     }
    },
    {
-    "readout": "Step 532 of 578",
+    "readout": "Step 530 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5383,7 +5363,7 @@
     }
    },
    {
-    "readout": "Step 533 of 578",
+    "readout": "Step 531 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -5393,7 +5373,7 @@
     }
    },
    {
-    "readout": "Step 534 of 578",
+    "readout": "Step 532 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5403,7 +5383,7 @@
     }
    },
    {
-    "readout": "Step 535 of 578",
+    "readout": "Step 533 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5413,7 +5393,7 @@
     }
    },
    {
-    "readout": "Step 536 of 578",
+    "readout": "Step 534 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5423,7 +5403,7 @@
     }
    },
    {
-    "readout": "Step 537 of 578",
+    "readout": "Step 535 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -5433,7 +5413,7 @@
     }
    },
    {
-    "readout": "Step 538 of 578",
+    "readout": "Step 536 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5443,7 +5423,7 @@
     }
    },
    {
-    "readout": "Step 539 of 578",
+    "readout": "Step 537 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -5453,7 +5433,7 @@
     }
    },
    {
-    "readout": "Step 540 of 578",
+    "readout": "Step 538 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -5463,7 +5443,7 @@
     }
    },
    {
-    "readout": "Step 541 of 578",
+    "readout": "Step 539 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -5473,7 +5453,7 @@
     }
    },
    {
-    "readout": "Step 542 of 578",
+    "readout": "Step 540 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -5483,7 +5463,7 @@
     }
    },
    {
-    "readout": "Step 543 of 578",
+    "readout": "Step 541 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5493,7 +5473,7 @@
     }
    },
    {
-    "readout": "Step 544 of 578",
+    "readout": "Step 542 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -5503,7 +5483,7 @@
     }
    },
    {
-    "readout": "Step 545 of 578",
+    "readout": "Step 543 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5513,7 +5493,7 @@
     }
    },
    {
-    "readout": "Step 546 of 578",
+    "readout": "Step 544 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5523,7 +5503,7 @@
     }
    },
    {
-    "readout": "Step 547 of 578",
+    "readout": "Step 545 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5533,7 +5513,7 @@
     }
    },
    {
-    "readout": "Step 548 of 578",
+    "readout": "Step 546 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -5543,7 +5523,7 @@
     }
    },
    {
-    "readout": "Step 549 of 578",
+    "readout": "Step 547 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5553,7 +5533,7 @@
     }
    },
    {
-    "readout": "Step 550 of 578",
+    "readout": "Step 548 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -5563,7 +5543,7 @@
     }
    },
    {
-    "readout": "Step 551 of 578",
+    "readout": "Step 549 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -5573,7 +5553,7 @@
     }
    },
    {
-    "readout": "Step 552 of 578",
+    "readout": "Step 550 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -5583,7 +5563,7 @@
     }
    },
    {
-    "readout": "Step 553 of 578",
+    "readout": "Step 551 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5593,7 +5573,7 @@
     }
    },
    {
-    "readout": "Step 554 of 578",
+    "readout": "Step 552 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5603,7 +5583,7 @@
     }
    },
    {
-    "readout": "Step 555 of 578",
+    "readout": "Step 553 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5613,7 +5593,7 @@
     }
    },
    {
-    "readout": "Step 556 of 578",
+    "readout": "Step 554 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5623,17 +5603,7 @@
     }
    },
    {
-    "readout": "Step 557 of 578",
-    "line": 8,
-    "narration": "Selection sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[pointer] 99 88 93 95",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 558 of 578",
+    "readout": "Step 555 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -5643,7 +5613,7 @@
     }
    },
    {
-    "readout": "Step 559 of 578",
+    "readout": "Step 556 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -5653,7 +5623,7 @@
     }
    },
    {
-    "readout": "Step 560 of 578",
+    "readout": "Step 557 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5663,7 +5633,7 @@
     }
    },
    {
-    "readout": "Step 561 of 578",
+    "readout": "Step 558 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -5673,7 +5643,7 @@
     }
    },
    {
-    "readout": "Step 562 of 578",
+    "readout": "Step 559 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5683,7 +5653,7 @@
     }
    },
    {
-    "readout": "Step 563 of 578",
+    "readout": "Step 560 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5693,7 +5663,7 @@
     }
    },
    {
-    "readout": "Step 564 of 578",
+    "readout": "Step 561 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -5703,7 +5673,7 @@
     }
    },
    {
-    "readout": "Step 565 of 578",
+    "readout": "Step 562 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -5713,7 +5683,7 @@
     }
    },
    {
-    "readout": "Step 566 of 578",
+    "readout": "Step 563 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -5723,7 +5693,7 @@
     }
    },
    {
-    "readout": "Step 567 of 578",
+    "readout": "Step 564 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5733,7 +5703,7 @@
     }
    },
    {
-    "readout": "Step 568 of 578",
+    "readout": "Step 565 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -5743,7 +5713,7 @@
     }
    },
    {
-    "readout": "Step 569 of 578",
+    "readout": "Step 566 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5753,7 +5723,7 @@
     }
    },
    {
-    "readout": "Step 570 of 578",
+    "readout": "Step 567 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -5763,7 +5733,7 @@
     }
    },
    {
-    "readout": "Step 571 of 578",
+    "readout": "Step 568 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -5773,7 +5743,7 @@
     }
    },
    {
-    "readout": "Step 572 of 578",
+    "readout": "Step 569 of 574",
     "line": 3,
     "narration": "Selection sort",
     "drawing": {
@@ -5783,7 +5753,7 @@
     }
    },
    {
-    "readout": "Step 573 of 578",
+    "readout": "Step 570 of 574",
     "line": 5,
     "narration": "Selection sort",
     "drawing": {
@@ -5793,7 +5763,7 @@
     }
    },
    {
-    "readout": "Step 574 of 578",
+    "readout": "Step 571 of 574",
     "line": 6,
     "narration": "Selection sort",
     "drawing": {
@@ -5803,7 +5773,7 @@
     }
    },
    {
-    "readout": "Step 575 of 578",
+    "readout": "Step 572 of 574",
     "line": 8,
     "narration": "Selection sort",
     "drawing": {
@@ -5813,7 +5783,7 @@
     }
    },
    {
-    "readout": "Step 576 of 578",
+    "readout": "Step 573 of 574",
     "line": 2,
     "narration": "Selection sort",
     "drawing": {
@@ -5823,18 +5793,8 @@
     }
    },
    {
-    "readout": "Step 577 of 578",
-    "line": 10,
-    "narration": "Selection sort",
-    "drawing": {
-     "top": "0[accent] 3[accent] 4[accent] 7[accent] 9[accent] 12[accent] 15[accent] 18[accent] 21[accent] 25[accent] 28[accent] 31[accent] 36[accent] 40[accent] 42[accent] 49[accent] 52[accent] 55[accent] 57[accent] 61[accent] 64[accent] 67[accent] 70[accent] 76[accent] 80[accent] 84[accent] 88[accent] 93[accent] 95[accent] 99[accent]",
-     "below": "",
-     "pointers": ""
-    }
-   },
-   {
-    "readout": "Step 578 of 578",
-    "line": 10,
+    "readout": "Step 574 of 574",
+    "line": 2,
     "narration": "Selection sort",
     "drawing": {
      "top": "0 3 4 7 9 12 15 18 21 25 28 31 36 40 42 49 52 55 57 61 64 67 70 76 80 84 88 93 95 99",

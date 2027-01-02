@@ -4,13 +4,20 @@ Rewrites a user's program, after clang has compiled it to wasm in the
 browser, so the wasm debugger can record it as it runs. Using the DWARF line
 table, it adds calls at the start of each statement in the program's
 functions, and when each function starts and returns. The C library has no
-debug info, so it's left alone and stepping goes over it.
+debug info, so stepping goes over it: only its allocations and what it writes
+outside the stack are reported.
 
 It also writes a `structs.debug` section describing each statement's line,
 the variables in scope there and where they live, and their types, named the
 way C writes a type on its own, such as `int [3]` or `struct node *`
 (`src/dwarf/`). A variable-length array's type gives where its length is kept,
 and `typeTable.ts` in the client works out the type each call gives it.
+It takes the program's C source too, and turns its `//@structs` annotations
+into a `structs.visual` section: the tree's struct and fields, the root
+variable, and each operation's function, with its definition's text and the
+source line of each of its lines (`src/visual/`). A source without
+annotations gets no section, and an annotation that can't be used fails with
+`line N: ...`. `client/src/Services/debugger/wasm/visualSection.ts` reads it.
 `client/src/Services/debugger/wasm/recording.ts` turns the calls into the
 steps a user sees, and `variables.ts` next to it reads each step's
 variables from memory. `src/lib.rs` has the details.

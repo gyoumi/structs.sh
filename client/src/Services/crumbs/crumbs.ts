@@ -1,9 +1,3 @@
-import type { HashRunResult, HashTableRequest } from './hashTableTypes';
-import type { HeapRequest, HeapRunResult } from './heapTypes';
-
-export type { HashOp, HashRunResult, HashSlot, HashStep, HashTableRequest } from './hashTableTypes';
-export type { HeapOp, HeapOrder, HeapRequest, HeapRunResult, HeapStep } from './heapTypes';
-
 const CRUMBS_URL = new URL('./generated/crumbs.wasm', import.meta.url);
 
 export type CrumbInstance = { template: string; values: number[]; fixed: number[] };
@@ -13,7 +7,6 @@ type CrumbsExports = {
   memory: WebAssembly.Memory;
   alloc: (length: number) => number;
   score: (pointer: number, length: number) => number;
-  step_log: (pointer: number, length: number) => number;
   result_ptr: () => number;
   result_len: () => number;
   free_result: () => void;
@@ -58,14 +51,11 @@ export const loadCrumbs = (): Promise<unknown> => {
   return promise;
 };
 
-/** Whether `loadCrumbs()` has resolved, so the wasm build can be called synchronously. */
-export const isCrumbsLoaded = (): boolean => loader.status === 'loaded';
-
-const callWasm = (crumbs: CrumbsExports, entry: 'score' | 'step_log', body: object): unknown => {
+const callWasm = (crumbs: CrumbsExports, body: object): unknown => {
   const request = new TextEncoder().encode(JSON.stringify(body));
   const pointer = crumbs.alloc(request.length);
   new Uint8Array(crumbs.memory.buffer, pointer, request.length).set(request);
-  const status = crumbs[entry](pointer, request.length);
+  const status = crumbs.score(pointer, request.length);
   // Read after the call: the wasm's memory may have grown.
   const reply = new TextDecoder().decode(
     new Uint8Array(crumbs.memory.buffer, crumbs.result_ptr(), crumbs.result_len())
@@ -77,39 +67,7 @@ const callWasm = (crumbs: CrumbsExports, entry: 'score' | 'step_log', body: obje
 
 const requestReply = async (request: object): Promise<unknown> => {
   const crumbs = (await loadCrumbs()) as CrumbsExports;
-  return callWasm(crumbs, 'score', request);
-};
-
-const loadedExports = (): CrumbsExports => {
-  if (loader.status !== 'loaded') {
-    throw new Error('Crumbs wasm is not loaded yet; await loadCrumbs() first.');
-  }
-  return loader.exports;
-};
-
-/** Runs `request.op` on the linear-probing hash table in the wasm build and returns the table and step log. Throws if `loadCrumbs()` has not resolved yet. */
-export const runHashTableStepLog = (request: HashTableRequest): HashRunResult => {
-  const crumbs = loadedExports();
-  const { capacity, slots, op } = request;
-  return callWasm(crumbs, 'step_log', {
-    algorithm: 'hash-table-linear',
-    capacity,
-    slots,
-    op,
-  }) as HashRunResult;
-};
-
-/** Runs `request.op` on the binary heap in the wasm build and returns the heap and step log. Throws if `loadCrumbs()` has not resolved yet. */
-export const runHeapStepLog = (request: HeapRequest): HeapRunResult => {
-  const crumbs = loadedExports();
-  const { order, capacity, items, op } = request;
-  return callWasm(crumbs, 'step_log', {
-    algorithm: 'binary-heap',
-    order,
-    capacity,
-    items,
-    op,
-  }) as HeapRunResult;
+  return callWasm(crumbs, request);
 };
 
 const MULTI_OUTCOME_TEMPLATES = new Set([

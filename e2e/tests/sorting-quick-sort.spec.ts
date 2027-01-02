@@ -7,19 +7,18 @@ import { describeRun, SortingPage } from '../support/sorting-runs';
 /**
  * What quick sort shows along the way on [30, 40, 10, 50, 20], read from the drawing after chosen steps
  * (the notation is described in sorting-along-the-way.spec.ts and `DescribedView`). Quick sort draws two
- * pointers under the row: `i` in the theme's pointer colour, drawn first, and `j` in its danger colour;
- * both turn to the compare colour when a range is too small to partition. Every step was read from
- * today's build at 5×, stepping with Next step from the start.
+ * pointers under the row: `i` in the theme's pointer colour, drawn first, and `j` in its danger colour.
+ * Every step is worked by hand from section 25 of docs/structs-compiler.md, and read at 5×, stepping with
+ * Next step from the start.
  *
- * Quirks pinned here: the pointers are set to a range even when it is empty, so `j` is drawn left of the
- * first bar (place -1) and `i` right of the last (place 5); the bars marked sorted keep their numbers plain
- * and stay faded; and the last step turns every bar back to plain, so a user sees every bar marked sorted
- * at the step before the last, not at the end.
+ * The pointers go to a range even when it is empty, so `j` is drawn left of the first bar (place -1) and `i`
+ * right of the last (place 5). The bars marked sorted keep their numbers plain and stay faded, and the last
+ * step turns every bar back to plain, so a user sees every bar marked sorted at the step before the last.
  */
 
 const VALUES = [30, 40, 10, 50, 20];
 const CTX = describeRun('quick', VALUES);
-const STEPS = 50;
+const STEPS = 45;
 
 type Shown = { line: number | null; top: string; below: string; pointers: string };
 const after = (steps: SortingStep[], n: number): Shown => ({ line: steps[n - 1].line, ...describeView(steps[n - 1].view) });
@@ -61,14 +60,14 @@ test.describe('what quick sort shows along the way', () => {
 
   test('i and j are drawn at every step but the last, and move one bar at a time except when a new range starts', () => {
     const names = ['i', 'j'];
-    // The steps where today's build moves a pointer more than one bar, each to the start of a new range (read
-    // from it, code line 6 or 7). The other new ranges (step 31, the empty range left of 10, and step 46, 40
-    // alone) are one bar or less from where the pointers were.
+    // The steps that move a pointer more than one bar, each to the start of a new range (code line 6 or 7).
+    // The other new ranges (step 30, the empty range left of 10, and step 43, 40 alone) are one bar or less
+    // from where the pointers were.
     const NEW_RANGES: [number, string][] = [
       [20, 'recursing on 10 and 20, left of the pivot 30'],
-      [33, 'recursing on 20 alone, right of the pivot 10'],
-      [35, 'recursing on 50 and 40, right of the pivot 30'],
-      [48, 'recursing on the empty range right of 50'],
+      [31, 'recursing on 20 alone, right of the pivot 10'],
+      [32, 'recursing on 50 and 40, right of the pivot 30'],
+      [44, 'recursing on the empty range right of 50'],
     ];
     const jumps = new Map(NEW_RANGES);
     const problems = steps.slice(0, STEPS - 1).flatMap((step, index) => {
@@ -99,19 +98,19 @@ test.describe('what quick sort shows along the way', () => {
     for (const [n, want, what] of [
       [20, shown(6, '10 20 30[grey] 50[grey] 40[grey]', 'pointer@0 danger@1'), 'recursing on 10 and 20: the other bars are greyed out and the pointers move to the new range'],
       [22, shown(11, '10[compare] 20 30[grey] 50[grey] 40[grey]', 'pointer@0 danger@1'), 'the pivot of the new range is its leftmost bar, 10'],
-      [35, shown(7, `10${SORTED} 20${SORTED} 30${SORTED} 50 40`, 'pointer@3 danger@4'), 'the left side is marked sorted, and the range 50, 40 is the only one not greyed'],
-      [37, shown(11, `10${SORTED} 20${SORTED} 30${SORTED} 50[compare] 40`, 'pointer@3 danger@4'), 'the pivot of the right range is its leftmost bar, 50'],
-      [44, shown(20, `10${SORTED} 20${SORTED} 30${SORTED} 40[compare] 50[compare]`, 'pointer@4 danger@4'), '50 swaps into place with 40'],
+      [32, shown(7, `10${SORTED} 20${SORTED} 30${SORTED} 50 40`, 'pointer@3 danger@4'), 'the left side is marked sorted, and the range 50, 40 is the only one not greyed'],
+      [34, shown(11, `10${SORTED} 20${SORTED} 30${SORTED} 50[compare] 40`, 'pointer@3 danger@4'), 'the pivot of the right range is its leftmost bar, 50'],
+      [41, shown(20, `10${SORTED} 20${SORTED} 30${SORTED} 40[compare] 50[compare]`, 'pointer@4 danger@4'), '50 swaps into place with 40'],
     ] as [number, Shown, string][]) {
       expect(after(steps, n), `${CTX}, after step ${n} of ${STEPS} (${what}): the code line, the drawing and the pointers`).toEqual(want);
     }
   });
 
-  test('pointers set to an empty range are drawn off the ends of the row', () => {
+  test('pointers set to an empty range are drawn off the ends of the row, and a range too small to partition has no step of its own', () => {
     for (const [n, want, what] of [
-      [31, shown(6, '10[grey] 20[grey] 30[grey] 50[grey] 40[grey]', 'pointer@0 danger@-1'), 'recursing on the empty range left of 10: j is drawn left of the first bar'],
-      [32, shown(4, '10[grey] 20[grey] 30[grey] 50[grey] 40[grey]', 'compare@0 compare@-1'), 'the range is too small to partition, so both pointers turn to the compare colour'],
-      [48, shown(7, `10${SORTED} 20${SORTED} 30${SORTED} 40${SORTED} 50${SORTED}`, 'pointer@5 danger@4'), 'recursing on the empty range right of 50: i is drawn right of the last bar'],
+      [30, shown(6, '10[grey] 20[grey] 30[grey] 50[grey] 40[grey]', 'pointer@0 danger@-1'), 'recursing on the empty range left of 10: j is drawn left of the first bar'],
+      [31, shown(7, `10${SORTED} 20 30[grey] 50[grey] 40[grey]`, 'pointer@1 danger@1'), 'recursing on 20, right of 10: 10 is marked sorted, and with one bar there is nothing more to do'],
+      [44, shown(7, `10${SORTED} 20${SORTED} 30${SORTED} 40${SORTED} 50${SORTED}`, 'pointer@5 danger@4'), 'recursing on the empty range right of 50: i is drawn right of the last bar'],
     ] as [number, Shown, string][]) {
       expect(after(steps, n), `${CTX}, after step ${n} of ${STEPS} (${what}): the code line, the drawing and the pointers`).toEqual(want);
     }
@@ -119,8 +118,8 @@ test.describe('what quick sort shows along the way', () => {
 
   test('every bar is marked sorted at the step before the last, and the last step leaves them plain with the pointers gone', () => {
     for (const [n, want, what] of [
-      [49, shown(4, `10${SORTED} 20${SORTED} 30${SORTED} 40${SORTED} 50${SORTED}`, 'compare@5 compare@4'), 'every bar is marked sorted'],
-      [50, shown(4, '10 20 30 40 50', ''), 'the end: every bar plain and at full strength, and the pointers gone'],
+      [44, shown(7, `10${SORTED} 20${SORTED} 30${SORTED} 40${SORTED} 50${SORTED}`, 'pointer@5 danger@4'), 'every bar is marked sorted'],
+      [45, shown(4, '10 20 30 40 50', ''), 'the end: every bar plain and at full strength, and the pointers gone'],
     ] as [number, Shown, string][]) {
       expect(after(steps, n), `${CTX}, after step ${n} of ${STEPS} (${what}): the code line, the drawing and the pointers`).toEqual(want);
     }

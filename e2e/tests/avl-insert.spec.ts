@@ -15,12 +15,12 @@ import { bstOf, preorderOf, restingTree, type Bst } from '../support/tree-notati
  *
  * The C shown: 3 `return create_new_node(value)`, 4 `if (value < node->value)`, 5 `node->left = insert(...)`, 6
  * `else if (value > node->value)`, 7 `node->right = insert(...)`, 8 `else if (value == node->value)`, 9 `return
- * node`, 13 `if (balance > 1)`, 17 `else if (balance < -1)`, 21 `} else {`, 22 `return node`. Each node the walk
+ * node`, 13 `if (balance > 1)`, 17 `else if (balance < -1)`, 22 `return node`. Each node the walk
  * passes is outlined (4 or 6) and the edge it takes lights (5 or 7). At the bottom the edge to the missing child
  * lights while it points at the stub; then the new node appears lit and the tree re-lays out in the same step
- * (line 3), and a second step on line 3 turns the new node plain. Then the walk goes back up: each ancestor, from the
- * new node's parent to the root, fills on line 21, then turns plain with its edges to its children on line 22, so the
- * edge from its parent stays lit until the parent's turn. Into an empty tree: the node appears lit, then turns plain,
+ * (line 3). Then the walk goes back up: each balanced ancestor, from the new node's parent to the root, turns plain
+ * with its edges to its children on line 22, so the edge from its parent stays lit until the parent's turn, while the
+ * new node stays lit until the final step on line 22. Into an empty tree: the node appears lit, then turns plain,
  * both on line 3.
  *
  * A value already there: the walk ends on it outlined red (line 8), then line 9 turns everything plain and the run
@@ -52,35 +52,33 @@ test.describe('insert on the AVL tree, with no rebalance', () => {
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
   });
 
-  test('as the root’s left child: 30 appears lit under the stub, then the root fills on line 21 and turns plain on line 22', async ({ page, visualiser }) => {
+  test('as the root’s left child: 30 appears lit under the stub, then the root turns plain on line 22, and 30 turns plain at the end', async ({ page, visualiser }) => {
     const checks = await checkInsert(new AvlPage(page, visualiser), bstOf([50]), insert(30), bstOf([50, 30]), [
       ...walk(restingTree(bstOf([50])), [
         [4, { 50: 'outline' }, 'value < node->value at 50: 50 is outlined'],
         [5, relayout(tree('50@0,0', '50→↙'), { 50: 'outline', '50→↙': 'lit' }), 'node->left = insert(...): 50’s left edge appears lit, pointing at the stub below and left'],
         [3, relayout(tree('30@0,1 50@1,0', '50→30'), { 30: 'lit', 50: 'outline', '50→30': 'lit' }), 'create_new_node: 30 appears lit and the tree re-lays out, 50 moving right of it'],
-        [3, { 30: 'plain' }, '30 turns plain; line 3 stays marked'],
-        [21, { 50: 'lit' }, 'balance is 1, so the else branch: 50 fills'],
-        [22, { 50: 'plain', '50→30': 'plain' }, 'return node: 50 and its edge to 30 turn plain'],
+        [22, { 50: 'plain', '50→30': 'plain' }, 'return node: 50 and its edge to 30 turn plain while 30 stays lit'],
+        [22, { 30: 'plain' }, 'last step: 30 turns plain'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
   });
 
-  test('as the root’s right child: 70 appears lit, then the root fills on line 21 and turns plain on line 22', async ({ page, visualiser }) => {
+  test('as the root’s right child: 70 appears lit, then the root turns plain on line 22, and 70 turns plain at the end', async ({ page, visualiser }) => {
     const checks = await checkInsert(new AvlPage(page, visualiser), bstOf([50]), insert(70), bstOf([50, 70]), [
       ...walk(restingTree(bstOf([50])), [
         [6, { 50: 'outline' }, 'value > node->value at 50: 50 is outlined'],
         [7, relayout(tree('50@0,0', '50→↘'), { 50: 'outline', '50→↘': 'lit' }), 'node->right = insert(...): 50’s right edge appears lit, pointing at the stub below and right'],
         [3, relayout(tree('50@0,0 70@1,1', '50→70'), { 50: 'outline', 70: 'lit', '50→70': 'lit' }), 'create_new_node: 70 appears lit below and right of 50'],
-        [3, { 70: 'plain' }, '70 turns plain; line 3 stays marked'],
-        [21, { 50: 'lit' }, 'balance is -1, so the else branch: 50 fills'],
-        [22, { 50: 'plain', '50→70': 'plain' }, 'return node: 50 and its edge to 70 turn plain'],
+        [22, { 50: 'plain', '50→70': 'plain' }, 'return node: 50 and its edge to 70 turn plain while 70 stays lit'],
+        [22, { 70: 'plain' }, 'last step: 70 turns plain'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
   });
 
-  test('deep on the left: the walk down to 20, 15 appears under it, then 20, 30 and 50 each fill and turn plain on the way back up', async ({ page, visualiser }) => {
+  test('deep on the left: the walk down to 20, 15 appears under it, then 20, 30 and 50 each turn plain on the way back up, then 15 turns plain', async ({ page, visualiser }) => {
     const after = bstOf([50, 30, 20, 15, 40, 70, 60, 80]);
     const checks = await checkInsert(new AvlPage(page, visualiser), FULL, insert(15), after, [
       ...walk(AT_REST, [
@@ -106,19 +104,16 @@ test.describe('insert on the AVL tree, with no rebalance', () => {
           relayout(restingTree(after), { 15: 'lit', 20: 'outline', 30: 'outline', 50: 'outline', '20→15': 'lit', '30→20': 'lit', '50→30': 'lit' }),
           '15 appears lit under 20, and every node moves one column right',
         ],
-        [3, { 15: 'plain' }, '15 turns plain; line 3 stays marked'],
-        [21, { 20: 'lit' }, 'back up at 20, balance 1: 20 fills'],
         [22, { 20: 'plain', '20→15': 'plain' }, 'return node: 20 and its edge to 15 turn plain; 30’s edge to 20 stays lit'],
-        [21, { 30: 'lit' }, 'back up at 30, balance 1: 30 fills'],
         [22, { 30: 'plain', '30→20': 'plain' }, 'return node: 30 and its edges turn plain'],
-        [21, { 50: 'lit' }, 'back up at the root, balance 1: 50 fills'],
-        [22, { 50: 'plain', '50→30': 'plain' }, 'return node: 50 and its edges turn plain; the whole tree is plain'],
+        [22, { 50: 'plain', '50→30': 'plain' }, 'return node: 50 and its edges turn plain; 15 stays lit'],
+        [22, { 15: 'plain' }, 'last step: 15 turns plain; the whole tree is plain'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);
   });
 
-  test('deep on the right: the walk down to 80, 85 appears under it, then 80, 70 and 50 each fill and turn plain', async ({ page, visualiser }) => {
+  test('deep on the right: the walk down to 80, 85 appears under it, then 80, 70 and 50 each turn plain, then 85 turns plain', async ({ page, visualiser }) => {
     const after = bstOf([50, 30, 20, 40, 70, 60, 80, 85]);
     const checks = await checkInsert(new AvlPage(page, visualiser), FULL, insert(85), after, [
       ...walk(AT_REST, [
@@ -140,13 +135,10 @@ test.describe('insert on the AVL tree, with no rebalance', () => {
           '80’s right edge appears lit, pointing at the stub',
         ],
         [3, relayout(restingTree(after), { 50: 'outline', 70: 'outline', 80: 'outline', 85: 'lit', '50→70': 'lit', '70→80': 'lit', '80→85': 'lit' }), '85 appears lit under 80; nothing else moves'],
-        [3, { 85: 'plain' }, '85 turns plain; line 3 stays marked'],
-        [21, { 80: 'lit' }, 'back up at 80: 80 fills'],
         [22, { 80: 'plain', '80→85': 'plain' }, '80 and its edge to 85 turn plain'],
-        [21, { 70: 'lit' }, 'back up at 70: 70 fills'],
         [22, { 70: 'plain', '70→80': 'plain' }, '70 and its edges turn plain'],
-        [21, { 50: 'lit' }, 'back up at the root: 50 fills'],
-        [22, { 50: 'plain', '50→70': 'plain' }, '50 and its edges turn plain; the whole tree is plain'],
+        [22, { 50: 'plain', '50→70': 'plain' }, '50 and its edges turn plain; 85 stays lit'],
+        [22, { 85: 'plain' }, 'last step: 85 turns plain; the whole tree is plain'],
       ]),
     ]);
     for (const { actual, expected: want, message } of checks) expect(actual, message).toEqual(want);

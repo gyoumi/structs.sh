@@ -1,347 +1,298 @@
 # Graph visualiser
 
-This is the plan for graphs in `structs.sh`, in two parts:
+**The graph editor is already on `dev` in both repositories.** DevSoc
+merged [#871](https://github.com/devsoc-unsw/structs.sh/pull/871) in
+[`81b61f48`](https://github.com/devsoc-unsw/structs.sh/commit/81b61f487e0b3ebf9e0306e7c066627709e2dbb1).
+The fork includes that merge and the editor adapted to the shared UI.
 
-1. **Get it merged.** A DevSoc subcom team built a graph visualiser on
-   `devsoc-unsw/structs.sh`'s `graphs-master` branch. A user can insert and
-   delete vertices, and add and delete undirected edges, with the C code
-   highlighted beside the drawing. Part 1 brings that work into this fork's
-   `dev`, rebuilt on the parts the other visualisers use, with tests.
-2. **Extend it.** Add weights and direction, ship BFS and DFS together,
-   then add Dijkstra. Try compiled C for the traversals while keeping the
-   editor in TypeScript. Graph puzzles follow when CRUMBS resumes.
+After `structs-compiler` lands in `dev`, [Part 2](#part-2-extend-it)
+starts by running the existing editor's four operations in compiled C.
+Keep the same page, controls, drawing and playback. The later checkpoints
+add graph modes, traversals and Dijkstra.
 
-Graphs are steps 1 to 4 of the visualiser track in
-[`roadmap.md`](roadmap.md), and the graph templates are listed in
-[`puzzle-ideas.md`](puzzle-ideas.md).
+## Part 1: existing editor
 
-## Decisions made on 18 December 2026
+The DevSoc subcommittee built the editor on `graphs-master`. The fork
+adapted it in [#169](https://github.com/gyoumi/structs.sh/pull/169) and
+merged it into `dev` in [#170](https://github.com/gyoumi/structs.sh/pull/170).
+[`457e78f2`](https://github.com/gyoumi/structs.sh/commit/457e78f2d6fa39f03c9cf079cd4e9b49037812ef)
+reconciled the histories, including the final #871 fixes for unsafe labels
+and deletion with gaps in the labels. The [ancestry checks](move-to-upstream.md#1a-graphs)
+and [staging walkthrough](graph-staging.md#ship-the-ui-graph-editor-and-browser-debugger-together)
+cover release verification.
 
-- We own both parts, from integrating the subcom's work through the
-  algorithms and puzzles. Of the graph work, only part 1 blocks the move.
-- Keep #871's deterministic circular layout and straight undirected edges
-  for v1. Reuse the BST nodes and animations. Edit the graph through the
-  Operations panel. Direct editing on the canvas comes later.
-- Preserve the original generator, vertex labels and animation steps.
-  Disable Insert vertex at 20 vertices. Keep edge edits available.
-- Ship BFS and DFS together, then Dijkstra. A student can run both
-  traversals on the same graph and compare the queue with the stack.
+The [existing editor](../client/src/visualiser-src/graph-visualiser/ARCHITECTURE.md)
+at `/visualiser/graphs` is the baseline for the port.
 
-## Where things stand
+- Insert and delete vertices, and add and delete undirected edges. Reject
+  missing endpoints, self-loops and duplicates, including reversed pairs.
+  Deleting a vertex removes all incident edges. Reinserting it restores
+  only the label.
+- Lay out sorted labels clockwise from the top. Centre a lone vertex.
+  Edge edits leave positions unchanged. Vertex edits move the surviving
+  edges and vertices together. Keep the existing connected graph generator.
+- Preserve sparse labels, isolated vertices, empty snapshots and the
+  20-vertex limit. At capacity, edge edits remain available. Keep
+  keyboard and phone input, theme changes, rewind and sharing covered by
+  the [worked example](graph-staging.md#a-worked-example-for-design-review-and-tests)
+  and [editor scenarios](../e2e/tests/graphs.spec.ts).
 
-The editor branch includes [upstream #871](https://github.com/devsoc-unsw/structs.sh/pull/871)
-at `0f933fa0` as a merge parent. The [drawing notes](../client/src/visualiser-src/graph-visualiser/ARCHITECTURE.md)
-describe the port. The graph model, generator and circular layout come
-from the DevSoc team. The fork provides the controls, drawing primitives,
-theme, playback and share links.
+## Reuse and extension
 
-## Branches
+Start with the largest existing implementation that fits. Reuse an entire
+visualiser or algorithm when possible, including its C, step generation,
+drawing and playback. When only part fits, extract or extend that part
+for both callers. Apply the same rule to individual components, helpers,
+constants and tests. Add new code only for behaviour the existing parts
+cannot express.
 
-- [PR #169](https://github.com/gyoumi/structs.sh/pull/169) landed on
-  `graphs` by fast-forward to `e321b4c1`. The import merge `1c77947d`
-  preserves the DevSoc team's original commits.
-- [PR #170](https://github.com/gyoumi/structs.sh/pull/170) brought that
-  history into the fork's `dev` at `e55099ad`. Repeat the
-  [ancestry checks](move-to-upstream.md#1a-graphs) before staging.
-- Each part 2 checkpoint gets its own parent branch from `dev`
-  (`graphs-weights`, `graphs-traversals`, `graphs-dijkstra`), merged into `dev` when
-  the checkpoint is done.
-- A change to the `crumbs` crate's public API needs a matching PR in snitch,
-  which pins the crate by git rev.
-
-## How progress is measured
-
-- **Vitest** for `Graph.ts`, the layout maths, share-link encoding and
-  operations driven through `VisualiserController`.
-- **Compiler tests** for each C prototype. Run the real compiled operations
-  and compare their steps with worked examples in Vitest.
-- **Playwright** in [the normal suite](../e2e/README.md#graph-editor-baseline).
-  Keep the examples from the original UI and the selectors in `e2e/support/`.
-- **Screenshots** next to the BST visualiser at the same speed and theme,
-  shown to the user.
-- Write each failing test first and check the reason it fails. Every
-  assertion gives the input, the behaviour and the expected value.
-
-## Part 1: get it merged
-
-The [graph editor and staging plan](graph-staging.md) covers four
-areas of the editor PR. It includes the screen layout, a worked example for visual
-review and the release checks for the new homepage and browser debugger.
-
-```
-1. It's in the fork ──► 2. It looks like the others ──► 3. It's in the app ──► Goal: into dev
-```
-
-### 1. It's in the fork
-
-The subcom's visualiser runs on `graphs`, on this fork's shell, with every
-CI check green, and `Graph.ts` is covered by unit tests.
-
-**Done when** `/visualiser/graphs` inserts, deletes and connects vertices on
-the fork's shell, and `pnpm run tsc`, `pnpm run lint` and `pnpm test` pass in
-`client/`.
-
-The editor passed all 11 checks on the original integration PR.
-
-#### 1a. Merge and register
-
-- The fork imported `graphs-master` at `0f933fa0`. Reconcile the final
-  upstream change through [move step 1a](move-to-upstream.md#1a-graphs).
-  A trial merge with the fork's `dev` (`4f7489ff`) found six conflicts in `.gitignore`,
-  `TopicCard.tsx` (deleted on `dev`), `GraphicalDataStructureFactory.ts`,
-  `typedefs.ts`, and the linked list's `LinkedListAnimationProducer.ts` and
-  `util/constants.ts`.
-- Keep `TopicCard.tsx` deleted. Register `DataStructure.GRAPH`, the
-  factory entry, the slug and operations in `visualiser/topics.ts`, and a
-  drawing in the structure picker.
-- Give the two edge inputs distinct accessible labels such as "Vertex A"
-  and "Vertex B". Keep
-  labels and input limits consistent across the keypad, typing and loading.
-- Update the C snippets to use the actual vertex labels and neighbours.
-  Keep the highlighted lines in sync with the operations.
-- Drop the comment-only edits to the linked list files and the comments
-  that explain the graph's own code.
-- Replace the hex colours with `canvasTheme` tokens. `#000000`, `#EBE8F4`
-  and `#39AF8E` are already `ink`, `nodeFill` and `accent`. The delete colour,
-  `#F84F79`, has no token, and the nearest is `danger`.
-
-#### 1b. Unit tests for the model and the layout
-
-Vitest, written from `Graph.ts`'s public interface:
-
-- `insert`, `delete`, `addEdge` and `deleteEdge` return `true` only when the
-  graph changed.
-- A self-loop or a duplicate edge is refused, in either direction.
-- Deleting a vertex deletes every edge that touches it.
-- `edges` returns each edge once, as `[min, max]`, and `neighbours` returns
-  them in ascending order.
-- `circularPositions` puts one vertex at the centre, keys positions by
-  vertex number (so `{5, 6, 7}` gives keys 5, 6 and 7), never returns `NaN`,
-  and keeps neighbouring vertices `MIN_NODE_SPACING` apart.
-
-The last group comes from four layout bugs the subcom's spec recorded
-before it was removed from the branch. Each passed `tsc` and drew nothing on
-screen.
-
-### 2. It looks like the others
-
-The graph is drawn and animated with BST's parts, follows both themes, and
-keeps itself in share links.
-
-**Done when** the Vitest suite for `GraphicalGraph` passes, and screenshots
-of the graph next to the BST visualiser have been looked at and agreed.
-
-The port uses the shared drawing and playback code. Check both themes
-against BST before merging.
-
-#### 2a. Drawing and animation
-
-Every drawn element and every motion, and where it comes from:
-
-| Element or motion | Part |
+| Need | Reuse or extend |
 |---|---|
-| A vertex | `GraphicalBSTNode.vertex(key)`, sized by `nodeDiameter` and styled by `nodeStyle` and `textStyle` |
-| A vertex appearing | `BSTAnimationProducer.createNode` |
-| A vertex disappearing | `BSTAnimationProducer.freeNode` |
-| Vertices moving to the new circle after an insert or delete | `BSTAnimationProducer.updateNode` (400 ms) |
-| A vertex highlighted, and unhighlighted | `highlightNode` (500 ms fade) and `unhighlightNode` |
-| An edge | An SVG line with `lineStyle` and `strokeWidth`. Let `getPointerStartEndCoordinates` trim both ends at the rim when there is no arrowhead |
-| An edge appearing and disappearing | `BSTAnimationProducer.showLine` and `hideLine` |
-| An edge highlighted and reset | `BSTAnimationProducer.highlightLine` and `unhighlightLine` |
-| Colours | `canvasTheme` tokens only |
-| The page | `Stage`, `Transport`, `Operations`, `DataActions`, `ZoomControls` and `CodePanel`. The narration line names the operation ("Add edge 2, 4") |
+| Editor and layout | Keep [`GraphicalGraph`](../client/src/visualiser-src/graph-visualiser/data-structure/GraphicalGraph.ts), `circularPositions`, `generateNumbers`, validation and the snapshot helpers. Change the source of the operation steps in place. |
+| Dijkstra priority queue | Share the [heap visualiser](heap.md) with both variants, from the C heap operations to the tree, array, slot layout, comparisons, swaps and playback. Extend it to draw inside the graph's stage and support larger queues. |
+| BFS, DFS and distances | Share traversal code where the behaviour agrees. Extend the sorting cells, pointers and motion used by the heap. Use the recorded C calls for recursive DFS. Share path inspection across all three algorithms. |
+| Vertices and edges | Keep `GraphicalBSTNode.vertex` and [`GraphAnimationProducer`](../client/src/visualiser-src/graph-visualiser/animation-producer/GraphAnimationProducer.ts), which extends `BSTAnimationProducer`. Reuse node and line motion, highlights, arrowheads and theme tokens. |
+| Geometry and styling | Use `getPointerStartEndCoordinates`, `unionBounds`, shared sizes and `canvasTheme`. Extend the existing edge geometry for opposing arcs and weight labels. |
+| Controls and playback | Reuse the shared variant picker, operations panel, keypad, stage, transport, zoom, data actions and code panel. Use the existing session, timeline, step counters and source mapping. |
+| Tests | Extend the existing controller tests, Playwright page objects and recording readers, and Bombadil actions and properties. |
 
-Two aspects of the drawing come from #871.
-
-- **The circular layout** (`circularPositions`). Trees place nodes by depth,
-  lists and arrays in a row. Nothing places nodes on a circle. The radius
-  depends only on the vertex count. Place vertices in ascending label order
-  so adding an edge moves nothing and replays look the same every time.
-- **An edge between any two vertices.** BST's lines always join a parent to
-  a child and end in an arrowhead. A graph edge joins any pair and, while
-  graphs are undirected, has no arrowhead. Make the marker optional when
-  highlighting and resetting lines. Test that BST and AVL keep their arrows.
-
-#### 2b. Rebuild `GraphicalGraph` on the agreed parts
-
-Delete `GraphicalGraphNode` and the graph's copies of the linked list's
-constants, and draw with the parts in 2a. Vitest drives the four operations
-through `VisualiserController` and checks what the canvas ends with, as the
-heap's 2c does.
-
-#### 2c. Share links, reload and New
-
-- Vitest for the branch's `data` and `load`: a graph round-trips with its
-  edges, and `load` ignores data it can't read without throwing.
-- Give graphs a topic-specific share format. Copy link and reload must
-  preserve empty graphs, isolated vertices, nonconsecutive labels and edge
-  pairs. Check malformed counts, missing endpoints and incomplete pairs.
-  Keep these links readable when weights, direction and replay arrive.
-  Open the finished graph directly. Part 1 needs only the snapshot.
-- `snapshotState` and `restoreState` keep the graph across theme changes
-  and resizes, as the other visualisers do.
-- Keep #871's New command. It draws 8 to 12 labels, drops duplicates,
-  builds a random spanning tree and may add more edges. Check connectivity
-  without requiring a particular cycle count or retrying duplicate draws.
-
-#### 2d. Tidy
-
-Remove redundant comments, check every test still explains its failures,
-and check the files are under the size limits.
-
-### 3. It's in the app
-
-**Done when** every behaviour in `e2e/tests/graphs.spec.ts` passes in CI, and
-desktop and `390px` phone screenshots in both themes have been checked.
-
-The [Playwright scenarios](../e2e/tests/graphs.spec.ts) now run with the
-other visualisers, including the 20-vertex limit and the phone layout.
-
-#### 3a. e2e spec
-
-The behaviours `tree-operations.spec.ts` checks for BSTs, for graphs:
-
-- Each operation, including refused ones: a duplicate edge, an edge to a
-  missing vertex, a self-loop.
-- Connect 5 to 6 and 6 to 7. Delete 6. Check that both edges disappear
-  together during the highlighted removal loop and only vertices 5 and 7 remain.
-  Rewind to restore both edges, then play to the end again. Check the
-  two input labels by name.
-- Copy a link after deleting 6. Open it in a fresh page and check that
-  only 5 and 7 appear, with no edges and no deletion playing.
-- Theme switching keeps the drawing.
-- Insert vertex disables at 20 and becomes available after a deletion.
-  Check that editing an edge still works at capacity.
-- Playback: rewind, step and scrub through a delete that removes edges.
-- Phone layout.
-
-Keep selectors in `e2e/support/` and reuse `VisualiserPage` in the new shell.
-
-#### 3b. Visual pass and tidy
-
-Screenshots next to BST at the same speed and theme, and a 20-vertex graph
-zoomed out, shown to the user.
-
-### Merged into dev
-
-All 11 checks passed on `e55099ad`. The next check is the
-[staging walkthrough](graph-staging.md#ship-the-ui-graph-editor-and-browser-debugger-together)
-with the browser debugger.
+Keep algorithm-specific decisions in their owning modules. For example,
+the heap owns sifting and moving entries. Dijkstra decides whether to
+lower a key or push another entry. Keep shared components usable by their
+other callers without graph-specific branches. Check those callers for
+regressions whenever shared behaviour changes.
 
 ## Part 2: extend it
 
-The [contributor workflow](adding-algorithms.md#graph-traversals) describes
-the compiler experiment. This plan owns the editor, traversal behaviour and
-release order. Only part 1 is needed for the move upstream.
+The four [product roadmap](roadmap.md#2-visualisers-and-game-grow-together)
+checkpoints continue the [compiler plan](structs-compiler.md#graphs-part-2)
+at step 12. Start each branch from the updated `dev` after its predecessor lands.
+Small PRs target the checkpoint's parent branch. Once the checkpoint is
+ready, open a PR from that branch back into `dev`.
 
-### Decisions
+| Step | Parent branch | What ships together |
+|---|---|---|
+| [12](#step-12-port-the-existing-editor-to-c) | `graphs-c` | Today's editor running compiled C, with matching behaviour and motion |
+| [13](#step-13-weights-and-direction) | `graphs-weights` | Two representations, direction, weights and versioned links |
+| [14](#step-14-bfs-and-dfs) | `graphs-traversals` | BFS, recursive DFS and iterative DFS |
+| [15](#step-15-dijkstra) | `graphs-dijkstra` | Shared heap implementation, both Dijkstra variants and path inspection |
 
-- **Keep editing in TypeScript.** The model owns the finished graph even
-  during playback. Keep the circular layout, original random generator,
-  20-vertex limit and links that open the final structure. A traversal
-  reads a snapshot and leaves it unchanged.
-- **Try compiled C before choosing a traversal engine.** The BST compiler
-  understands trees. A graph can have cycles, multiple incoming edges and
-  isolated vertices. Start with an explicitly described adjacency list.
-  Recognising arbitrary student graphs in the debugger is separate work.
-- **Visit neighbours in ascending label order.** The same start vertex
-  and graph must give the same run regardless of the order of edge edits.
+### At every checkpoint
 
-### Before changing the editor
+- Write a failing test first. Run real compiled C in Vitest and check the
+  recorded results, source mapping and controller playback. Extend the
+  [page C checks](../verification/README.md) for the code that ships.
+- Keep the displayed C faithful to the executed operation. Derive steps
+  from the recording. TypeScript handles inputs, layout and playback.
+  Check the [reuse plan](#reuse-and-extension) before introducing an
+  algorithm, visualiser, UI component or helper. Exercise both the
+  original and new uses of any shared extension.
+- Cover the checkpoint in Playwright, including refused operations, code
+  highlights, stepping back, replay, scrubbing, changing theme and sharing.
+  Check desktop and phone in both themes. Compare drawings side by side
+  with the corresponding existing visualiser at the same speed and theme.
+- Extend [Bombadil's graph actions and properties](../bombadil/specs/visualiser-graphs.ts)
+  with each feature. Before each parent merge, run targeted desktop and
+  phone exploration against that build. Keep nightly exploration. Turn
+  failures into small, reproducible regression tests.
 
-The [graph recordings](../e2e/fixtures/visualiser-steps/graphs) use the
-[worked example](graph-staging.md#a-worked-example-for-design-review-and-tests)
-to check all four edits. They also cover deleting an isolated vertex and
-inserting the first vertex. [Replay them](../e2e/README.md#graph-editor-baseline)
-to compare positions, edge endpoints, emphasis, narration and the
-highlighted C line at each step.
+### Step 12. Port the existing editor to C
 
-The [Playwright scenarios](../e2e/tests/graphs.spec.ts) check rewind,
-scrubbing and sharing during a paused deletion. They also sample motion
-to catch an edge detaching from a moving vertex.
-The [Bombadil checks](../bombadil/visualiser/graphProperties.ts) cover random edits and settled drawings. The
-recordings pin the exact sequence for a known input.
+**12a. Record and port the four edits.** Replay the six
+[editor recordings](../e2e/fixtures/visualiser-steps/graphs) and capture
+motion before changing the page. Include moving endpoints, fading all
+incident edges together, deleting an isolated vertex and inserting into
+an empty graph. Follow the [contributor workflow](adding-algorithms.md#graph-traversals)
+to implement `insert`, `delete`, `addEdge` and `deleteEdge` in `graph.c`
+using adjacency lists. Map recorded operations to `graphSteps`.
 
-### 4. Weights and direction
+Keep the original non-negative safe-integer labels on the canvas and in
+links. Pass compact, zero-based indices into the sorted labels to C. Show
+the mapping, identify the visualiser as the caller and show its actual
+arguments beside the code. For labels
+`[2, 5, 8, 13, 21]`, connecting 5 to 13 calls `addEdge(g, 1, 3)`. Test
+reindexing after edits, including labels 0 and 4294967296 together.
 
-- Edges get an optional weight and a direction. A picker in the header's
-  shared variant picker switches between undirected and directed, as the
-  heap's min and max do.
-- Directed edges end in BST's arrowhead marker.
-- A weight is drawn on its edge. No visualiser draws a label on a line, so
-  this is a new part, agreed before it's built.
-- Share links carry weights and direction. Keep existing links readable
-  as undirected, unweighted graphs.
+**12b. Switch the existing editor to recorded C steps.** Preserve the
+circular layout, generator, 20-vertex limit, edge editing at capacity,
+validation, isolated vertices and existing links. The completed edit
+remains the shareable state while playback is paused. A rejected edit
+preserves the last successful run.
 
-Before implementation, decide how switching modes handles opposing
-edges, which weight range and default to use, and how labels and arrows
-stay legible. Compare the return arrows in the debugger's
-[list work](visualiser-rewrite.md#checkpoints) before adding a new shape.
+**Ready to merge when** the [baseline](../e2e/README.md#graph-editor-baseline)
+and [editor scenarios](../e2e/tests/graphs.spec.ts) agree on graph state,
+positions, edge endpoints, emphasis, motion, narration and highlighted
+operations. Investigate line differences against the real source before
+changing expectations. Compare the two pages side by side, then remove
+the production TypeScript model in `Graph.ts` and the separate listing in
+`codeSnippets.ts`.
 
-**Done when** Vitest and e2e cover adding, deleting and sharing weighted and
-directed edges, and screenshots are agreed.
+### Step 13. Weights and direction
 
-### 5. BFS and DFS
+**13a. Represent one graph two ways.** Extend the shared header picker
+to offer independent representation, direction and weight controls on
+desktop and phone. Default to an undirected, unweighted adjacency list.
+Offer a compiled adjacency matrix. Switch between operations using the
+same snapshot. Preserve labels, isolated
+vertices, edges, layout and neighbour order. Compare equivalent operations
+by resulting graph state, allowing different C lines for each storage format.
 
-- Prototype BFS first and DFS second. Map sorted labels to compact indices
-  for C and back to the original labels for the drawing and code panel.
-  The [snapshot format](../client/src/visualiser-src/graph-visualiser/util/shareEncoding.ts)
-  accepts non-negative safe integers. Test labels 0 and 4294967296 together
-  so converting both to the same 32-bit integer cannot go unnoticed.
-- Identify the current vertex, each edge examined, first discovery,
-  visit and queue or stack changes from the run. Show how to distinguish
-  a second encounter with a vertex from its discovery. Check what happens
-  on a cycle, a disconnected graph and a missing start vertex.
-- Use the same start vertex and playback controls for both traversals.
-  With edges 1-2, 1-3 and 2-4, start at 1. BFS visits 1, 2, 3, 4 and
-  DFS visits 1, 2, 4, 3. Leave an isolated vertex 5 unvisited in both.
-- The queue or stack is drawn under the graph with sorting's
-  `GraphicalSortsElement` boxes and pointer, as the heap draws its array.
-- Visited vertices use `highlightNode`. Tree edges use `highlightLine`.
-- The C code panel follows each step, as every visualiser's does.
+**13b. Apply these rules to both representations.**
 
-**Choose the engine** after both prototypes reproduce the example, step
-through cycles without duplicate visits and keep queue or stack contents
-in sync with the displayed C. If a step cannot be derived, record the
-smallest failing example before extending the compiler.
+| Change | Result |
+|---|---|
+| Undirected to directed | Replace each edge with two opposite arcs of the same weight. |
+| Directed to undirected | Keep a lone arc's weight or collapse equal weights. For unequal stored weights, ask before keeping the smaller one. Cancel leaves the graph intact. |
+| Enable weights | Restore stored weights. Give an edge with no stored weight 1. |
+| Disable weights | Retain the stored values and use cost 1 in algorithms. |
+| Add or edit a weight | Accept integers 0–99. Prefill 1 on add and allow editing in place. Generate random weights from 1–9. |
 
-**Done when** Vitest covers the runs and player, and Playwright checks
-both traversals on the same graph, including rewind and code highlights.
+Use `NO_EDGE = -1` in the weighted matrix so zero remains a valid cost.
+Keep the ban on self-loops. Reject duplicate edges in undirected mode and
+duplicate ordered pairs in directed mode. At 20 vertices the respective
+limits are 190 edges and 380 arcs.
 
-### 6. Dijkstra
+**13c. Draw and share.** Draw straight undirected edges and straight
+one-way arrows. Curve opposing arrows symmetrically. Reuse the BST
+arrowhead and put horizontal rounded weight badges at the midpoints.
+Highlight the line, arrowhead and badge together.
 
-- Use non-negative weights. Order entries by distance, then vertex
-  label. The current Rust heap stores integers. Reuse its drawing and
-  decide how to store vertex and distance together in the chosen engine.
-  On improvement, update the priority or skip stale entries when popped.
-- Test equal distances and corrections. From 1, edges to 2 and 3 both
-  cost 1. Edges 2–4 and 3–4 cost 5 and 2. Processing 2 first gives 4 a
-  distance of 6, then processing 3 improves it to 3. Count one correction.
-- The queue is drawn with the heap's array view, and the distance to each
-  vertex as a row of sorting's boxes.
-- Each relaxation highlights the edge, and each improved distance updates
-  its box, so a user sees Dijkstra correct a distance.
+Extend the [snapshot format](../client/src/visualiser-src/graph-visualiser/util/shareEncoding.ts)
+with a version, labels, edges, stored weights, representation, direction
+and a separate weights-enabled flag. Read old numeric links as undirected,
+unweighted adjacency lists. Keep sharing the completed edit during playback.
 
-**Done when** the algorithm tests check distances and correction counts,
-and Playwright shows the correction above.
+**Ready to merge when** both representations survive the same edits and
+switches. Check opposing arrows, cancellation, weights 0 and 99, and
+off → share → reload → on. Update Bombadil's undirected edge, capacity
+and link assumptions and keep legacy link coverage.
 
-### 7. CRUMBS templates
+### Step 14. BFS and DFS
 
-From [`puzzle-ideas.md`](puzzle-ideas.md), in order: "Dijkstra changes its
-mind", "Fool BFS", then the BFS templates (layer sizes, long queue). Each
-template is brute-forced at small sizes and has a panel for the counts it
-scores, as the launch templates do.
+**14a. Run compiled traversals on a snapshot.** Leave the graph unchanged.
+Use one editable **Start vertex** for BFS, both DFS variants and Dijkstra.
+Prefill the smallest label and remember the choice across algorithms.
+Reject a missing start and disable traversal on an empty graph. Stop after
+the reachable component. An isolated start visits only itself. Show the
+completion count and list unreachable vertices.
+
+Follow outgoing edges in ascending label order regardless of edit order.
+BFS and DFS ignore weights. Run the same inputs on lists and matrices.
+
+| Algorithm | State to show | Behaviour |
+|---|---|---|
+| BFS | FIFO queue | Mark on discovery and enqueue each reachable vertex once. |
+| Recursive DFS (default DFS) | Active C calls | Visit the lowest eligible neighbour first and show the return to its caller. |
+| Iterative DFS | Explicit stack | Push eligible neighbours in reverse order and mark on pop. Keep duplicate pending entries visible and skip repeated visits. |
+
+**14b. Play the recorded steps.** Let students switch DFS variants
+between runs. Keep the graph, queue or stack, visit order and C panel
+visible. Reuse appropriate C operations, sorting's
+`GraphicalSortsElement` cells, pointers and motion, and the existing
+`highlightNode` and `highlightLine` methods. Expand **Show algorithm state**
+for labels, C indices, discovery and parent details. Default playback shows
+discoveries, visits and queue or stack changes, grouping consecutive skipped
+neighbours. Detailed playback shows each neighbour check.
+
+**Ready to merge when** edges 1–2, 1–3 and 2–4 from start 1 give BFS order
+`1, 2, 3, 4` and both DFS orders `1, 2, 4, 3`. Vertex 5 stays isolated.
+Check cycles, converging branches, a sink, an isolated start, and repeated
+stack entries. Compare visit order across DFS variants while verifying
+each variant's own stack, calls and C highlights through rewind.
+
+### Step 15. Dijkstra
+
+**15a. Share the heap implementation.** Extract common C operations,
+including sift-up and sift-down, from the [heap visualiser](heap.md).
+Share insertion, removal and comparison logic wherever their semantics
+agree. Keep indexed position updates specific to that variant. Reuse
+the heap's array and tree drawing, slot layout, comparison and swap
+animations, and playback. Keep integer min/max heaps readable. Use explicit
+vertex and distance entries for Dijkstra. Compare by distance, breaking
+ties by lower label. Keep the code panel and step mapping accurate when
+moving C into helpers. Regression-test both standalone heap orders, including
+insert, pop, rebuild, comparison counts, swaps and motion.
+
+**15b. Offer two compiled implementations.** Switch between runs, keeping
+the graph and start. Follow outgoing edges using non-negative costs.
+Update the predecessor only on a strict improvement.
+
+- **Lazy heap (default).** Push a fresh entry on every improvement. On
+  removal, skip a stale cost before visiting or scanning neighbours.
+- **Indexed heap.** Keep one entry per queued vertex. Maintain `pos` on
+  insertion, swap, root replacement and removal. Use −1 for absence.
+  Decrease the existing key via a direct lookup and sift it up in
+  O(log V). Never scan the queue for a vertex.
+
+Show the heap array in slot order and a separate distance row. Mark stale
+entries. Expand **Show algorithm state** for the tree and the indexed
+position array. Allow access to every slot even when the lazy queue exceeds
+the vertex count. Accommodate distances above 99 and heaps larger than
+the standalone page's 15 slots. A standalone change-priority control
+remains separate work.
+
+**15c. Inspect paths.** Keep parent edges visible. Select a destination
+on the graph or distance row to highlight its path and show its cost.
+Use dashed lines for tentative routes and solid lines for final ones.
+Follow the recorded predecessors through corrections and rewind. A vertex
+at infinity is undiscovered during the run and unreachable at completion.
+Clear the selection without restarting. Reuse path inspection for BFS (fewest hops)
+and DFS (discovery path, with no shortest-path guarantee).
+
+**15d. Keep counters internal.** Highlight each checked edge and show
+distance, parent and queue changes. Retain the standard step indicator.
+Keep statistics out of both the default and expanded views. Record counts
+at step boundaries using the existing timeline, including grouped steps.
+
+| Count | Increment when |
+|---|---|
+| Edge checks | An actual outgoing edge is examined, including an unsuccessful attempt. Empty matrix cells do not count. |
+| Distance updates | A candidate strictly improves a distance, including the first finite route. |
+| Corrections | An update replaces an already finite distance. |
+
+Source initialisation and stale pops contribute to none of these counts.
+Reuse heap comparison and swap counts separately. Restore all counts on seek.
+
+**Ready to merge when** lists and matrices, with both heaps, agree on
+distances, predecessors and the three graph counts. Cover ties, zero-cost
+cycles, disconnected vertices and the examples below. Verify stale pops
+never revisit vertices. Include a run where a decrease travels up two
+levels. Check the standalone heap page and graph playback in Playwright
+and extend Bombadil to both variants.
+
+**Crowded queue regression.** On vertices 0–19 add directed arcs from 0
+to each `i` in 1–9 at cost `i`, then from each `i` to every vertex 10–19
+at cost `90 − 2i`. After processing vertex 9, all ten destinations cost 81.
+The lazy heap has 90 entries, 80 stale. The indexed heap has 10. Verify
+that the student can inspect the last slot and rewind on a phone.
+
+### Future CRUMBS templates
+
+**Prepare during steps 14–15.** Expose deterministic results and
+predecessors from the compiled runs independently of the drawing. Preserve
+these examples as algorithm tests. Keep enough information to evaluate a
+chosen BFS path using the original weights.
+
+- **Dijkstra changes its mind.** Use undirected edges 1–2 and 1–3 at
+  cost 1 each, 2–4 at cost 5 and 3–4 at cost 2. From 1, the lower-label
+  tie-break visits 2 first. Routing through 3 improves the cost to 4
+  from 6 to 3. Both heaps finish with 8 checks, 4 updates and 1 correction.
+  Only the lazy run discards a stale entry.
+- **Fool BFS.** On that same graph, BFS first discovers 4 through 2.
+  Both paths have two hops. The BFS path costs 6 and the cheapest costs 3.
+- **Layer sizes and Long queue.** In the step 14 example the reachable
+  BFS layers have sizes 1, 2, 1. The queue peaks at two vertices.
+
+**When CRUMBS resumes**, start with [Dijkstra changes its mind](puzzle-ideas.md), then Fool
+BFS, Layer sizes and Long queue. Defer puzzle generation, scoring integration
+and gameplay UI until then. Reuse the compiled algorithms for scoring and
+verify agreement with playback on fixed inputs and exhaustive small cases
+before enabling a template. Keep saved puzzle versions reproducible.
+A change to the `crumbs` crate's public API needs a matching PR in snitch,
+which pins the crate by git revision.
 
 ## Follow-ups
 
-- After the current Bombadil work, extend the properties from
-  [#190](https://github.com/gyoumi/structs.sh/pull/190) for weights and
-  direction. The existing 190-edge limit assumes an undirected graph
-  with 20 vertices. Check ordered pairs and arrow direction separately
-  for directed graphs, and preserve weights across a share round trip.
-- Revisit adjacency lists and matrices alongside BFS, DFS and Dijkstra.
-  A student could follow the neighbours each algorithm considers and
-  see how weights change the representation.
 - Let users drag vertices to reposition them and click or tap two vertices
   to add an edge. Keep the Operations panel available for keyboard users.
 - Prim and Kruskal, once union-find is in (step 6 of the visualiser track).

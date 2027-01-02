@@ -4,7 +4,7 @@ use walrus::ir::{self, Instr, InstrSeqType};
 use walrus::{FunctionId, MemoryId, Module};
 
 use super::frame_fill::frame_fill_instrs;
-use super::line_calls::{add_line_calls, loop_statements};
+use super::line_calls::{add_line_calls, loop_statements, mark_jumps_at_closing_braces};
 use super::wrap_body::wrap_body;
 use super::{const_i32, sequences};
 use crate::Imports;
@@ -18,7 +18,7 @@ pub(crate) fn instrument(
     module: &mut Module,
     id: FunctionId,
     function_index: usize,
-    info: &DebugInfo,
+    info: &mut DebugInfo,
     indices: &WasmIndices,
     imports: &Imports,
     memory: Option<MemoryId>,
@@ -50,6 +50,7 @@ pub(crate) fn instrument(
         |function| function.name.clone(),
     );
     let frame_base = frame_base(described, id, indices);
+    mark_jumps_at_closing_braces(function, &sequences, info);
     let line_calls = |statement: usize| {
         let mut calls = local_calls(&info.statements[statement], id, indices, imports.local);
         calls.extend([

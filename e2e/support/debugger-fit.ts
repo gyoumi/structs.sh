@@ -6,9 +6,12 @@ import { drawingView } from './debugger-pan';
 export type DrawingFit = { seen: string[]; outside: string[] };
 
 /**
- * Each visible node's circle (as "node 3") and each visible name ("list"),
- * and which of them have their box more than 1px outside the svg's. Faded-out
- * groups from earlier steps stay in the svg at opacity 0 and are left out.
+ * Each visible node's circle (as "node 3"), pointer name ("list") and arrow
+ * ("arrow 3->1") of the tree and list layers, and which of them have their box
+ * more than 1px outside the svg's. A layer's shapes are siblings: a text in the
+ * middle of a circle is that node's value and any other is a name, and an arrow
+ * goes between the nodes nearest its two ends. Shapes at opacity 0, such as those
+ * on their way out from the step before, are left out.
  */
 export async function drawingFit({ visualiser }: DebuggerPage): Promise<DrawingFit> {
   return visualiser.locator('svg:has(circle)').evaluate((svg) => {
@@ -17,21 +20,36 @@ export async function drawingFit({ visualiser }: DebuggerPage): Promise<DrawingF
       const box = element.getBoundingClientRect();
       return box.left < frame.left - 1 || box.top < frame.top - 1 || box.right > frame.right + 1 || box.bottom > frame.bottom + 1;
     };
-    const seen: string[] = [];
-    const outside: string[] = [];
-    for (const group of svg.querySelectorAll('g')) {
-      if (!group.checkVisibility({ opacityProperty: true })) continue;
-      const circle = group.querySelector(':scope > circle');
-      const text = group.querySelector(':scope > text');
-      const parts: [string, Element][] = [];
-      if (circle && text) parts.push([`node ${text.textContent}`, circle]);
-      else if (text?.textContent?.trim()) parts.push([text.textContent.trim(), text]);
-      for (const [name, element] of parts) {
-        seen.push(name);
-        if (isOutside(element)) outside.push(name);
+    const parts: [string, Element][] = [];
+    for (const layer of svg.querySelectorAll('#debugger-trees-canvas, #debugger-lists-canvas')) {
+      const shown = <T extends SVGGraphicsElement>(selector: string) =>
+        [...layer.querySelectorAll<T>(selector)].filter((el) => !el.closest('defs') && el.checkVisibility({ opacityProperty: true }));
+      const names = new Set(shown<SVGTextElement>('text'));
+      const nodes = shown<SVGCircleElement>('circle').map((circle) => {
+        const { x, y, width, height } = circle.getBBox();
+        const centre = { x: x + width / 2, y: y + height / 2 };
+        const value = [...names].find((text) => {
+          const box = text.getBBox();
+          return Math.hypot(box.x + box.width / 2 - centre.x, box.y + box.height / 2 - centre.y) < width / 2;
+        });
+        if (value) names.delete(value);
+        parts.push([`node ${value?.textContent ?? '(no value)'}`, circle]);
+        return { centre, value: value?.textContent ?? '(no value)' };
+      });
+      for (const name of names) parts.push([name.textContent?.trim() ?? '', name]);
+      const nodeAt = (end: DOMPoint) => {
+        const away = nodes.map(({ centre }) => Math.hypot(centre.x - end.x, centre.y - end.y));
+        return nodes[away.indexOf(Math.min(...away))]?.value;
+      };
+      for (const arrow of shown<SVGGeometryElement>('line[marker-end], path[marker-end]')) {
+        const length = arrow.getTotalLength();
+        parts.push([`arrow ${nodeAt(arrow.getPointAtLength(0))}->${nodeAt(arrow.getPointAtLength(length))}`, arrow]);
       }
     }
-    return { seen: seen.sort(), outside: outside.sort() };
+    return {
+      seen: parts.map(([name]) => name).sort(),
+      outside: parts.filter(([, element]) => isOutside(element)).map(([name]) => name).sort(),
+    };
   });
 }
 

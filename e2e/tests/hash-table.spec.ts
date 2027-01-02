@@ -2,6 +2,8 @@ import { test, expect } from '../support/test';
 import { describeSlots, keysOf } from '../support/hash-table-page';
 import {
   FINISHED,
+  type FilledBuckets,
+  hashTableLink,
   table,
   probeOrder,
   summary,
@@ -19,7 +21,7 @@ import { viewVisualiserInFreshPage, VisualiserStageView, WIDE } from '../support
  * The linear-probing hash table at /visualiser/hash-tables (docs/hash-table.md, checkpoint 3 and
  * step R). 11 buckets, h(k) = k % 11, probing +1 and wrapping from bucket 10 to 0. Deleting leaves
  * a DEL tombstone (dashed border) that searches probe past and inserts reuse. The steps come from
- * the Rust runner in crumbs.wasm, so the page loads that first and offers Retry if it fails.
+ * the C it shows, linear_probing.c, so the page doesn't need crumbs.wasm.
  *
  * Since step R the table is drawn from sorting's parts: buckets on sorting's row, sorting's pointer
  * under the probed bucket, and highlights that light a whole bucket. There is no step status line:
@@ -28,10 +30,12 @@ import { viewVisualiserInFreshPage, VisualiserStageView, WIDE } from '../support
  * Tables used here (from share links, so each test starts the same):
  * - CHAIN, the link 122334: 12, 23 and 34 all hash to 1, so they sit in buckets 1, 2 and 3.
  * - TOMBSTONE, the link s--12xx34--------------: CHAIN after delete(23), bucket 2 is DEL.
+ * - FULL: 11 to 21 in buckets 0 to 10, so every bucket is taken.
  */
 
 const CHAIN = [12, 23, 34];
 const TOMBSTONE = 's--12xx34--------------';
+const FULL = { 0: 11, 1: 12, 2: 13, 3: 14, 4: 15, 5: 16, 6: 17, 7: 18, 8: 19, 9: 20, 10: 21 };
 const show = (value: unknown) => JSON.stringify(value);
 
 test.describe('hash table', () => {
@@ -136,6 +140,32 @@ test.describe('hash table', () => {
     const steps = await hashTable.stepThrough(missing);
     expect(probeOrder(steps), `${missing}: buckets the pointer sat under, in order (lit ${show(steps.map((s) => s.lit))})`).toEqual([1, 2, 3, 4]);
   });
+
+  const MISSED_DELETES: { stops: string; filled: FilledBuckets; key: number; probes: number }[] = [
+    { stops: 'at an empty bucket', filled: { 1: 12, 2: 23, 3: 34 }, key: 45, probes: 4 },
+    { stops: 'in an empty table', filled: {}, key: 27, probes: 1 },
+    { stops: 'after trying every bucket', filled: FULL, key: 50, probes: 11 },
+  ];
+  for (const { stops, filled, key, probes } of MISSED_DELETES) {
+    test(`delete of a missing key that stops ${stops} ends on the line that prints Not found`, async ({ visualiser, hashTable }) => {
+      const link = hashTableLink(filled);
+      const ctx = `/visualiser/hash-tables/${link}, delete(${key}), which isn't there: ${key} % 11 = ${key % 11}`;
+      await visualiser.open('hash-tables', link);
+      await visualiser.runToEnd('delete', key);
+      const end = await hashTable.settled(`${ctx}, at the end`);
+      expect(end.codeLine, `${ctx}, at the end: the highlighted C line`).toBe('printf("Not found\\n");');
+      expect(end.lit, `${ctx}, at the end: no bucket lit for a miss`).toEqual([]);
+      expectPointer(end, null, `${ctx}, at the end`);
+      expect(end.narration, `${ctx}, at the end: the code panel`).toEqual({ title: `Delete ${key}`, body: FINISHED });
+      expect(describeSlots(end.slots), `${ctx}: the buckets should be unchanged`).toBe(table(filled));
+      const steps = probes + 2;
+      expect(await hashTable.transport.readout(), `${ctx}: one step for the hash, one for each of ${probes} probes and one for not finding it`).toBe(`Step ${steps} of ${steps}`);
+      expect((await visualiser.codeLines()).slice(4, 6), `${ctx}: lines 5 and 6 of the code, where it leaves the loop at an empty bucket`).toEqual([
+        'if (ht->state[idx] == EMPTY) {',
+        'break;',
+      ]);
+    });
+  }
 
   test('delete leaves a dashed DEL that search probes past and the next colliding insert remembers and reuses', async ({ visualiser, hashTable }) => {
     const ctx = '/visualiser/hash-tables/122334';
@@ -332,53 +362,25 @@ test.describe('hash table', () => {
     await hashTable.settled('/visualiser/linked-lists then Hash Tables in the header');
   });
 
-  test('shows a loading status until crumbs.wasm arrives', async ({ hashTable, page }) => {
-    const ctx = '/visualiser/hash-tables/122334 with crumbs.wasm held back';
-    const release = await hashTable.holdCrumbsWasm();
-    await page.goto('/visualiser/hash-tables/122334');
-    await hashTable.expectLoading(ctx);
-    await release();
-    const state = await hashTable.settled(`${ctx}, then let through`);
-    expect(describeSlots(state.slots), `${ctx}, then let through: the buckets`).toBe(table({ 1: 12, 2: 23, 3: 34 }));
-  });
-
-  test('a failed crumbs.wasm load shows an alert, and Retry draws the table', async ({ hashTable, page }) => {
-    const ctx = '/visualiser/hash-tables/122334 with the first crumbs.wasm request answered 500';
-    const failed = await hashTable.failCrumbsWasmOnce();
-    await page.goto('/visualiser/hash-tables/122334');
-    await hashTable.expectLoadError(ctx);
-    expect(failed(), `${ctx}: crumbs.wasm requests answered with 500`).toBe(1);
-
-    await hashTable.retry();
-    const state = await hashTable.settled(`${ctx}, then Retry`);
-    expect(describeSlots(state.slots), `${ctx}, then Retry: the buckets`).toBe(table({ 1: 12, 2: 23, 3: 34 }));
-    await hashTable.expectNoLoadError(`${ctx}, then Retry`);
-  });
-
-  test('switching to another topic while crumbs.wasm is pending keeps the new topic drawing intact', async ({ visualiser, hashTable, page }) => {
-    const ctx = '/visualiser/hash-tables with crumbs.wasm held back, switching to linked-lists before release';
+  test('draws and runs every operation when crumbs.wasm can’t be fetched, and never asks for it', async ({ visualiser, hashTable, page }) => {
+    const ctx = '/visualiser/hash-tables/122334 with every crumbs.wasm request failing';
     const loggedErrors = watchPageErrors(page);
-    const release = await hashTable.holdCrumbsWasm();
-    await page.goto('/visualiser/hash-tables');
-    await hashTable.expectLoading(ctx);
+    const asked = await hashTable.blockCrumbsWasm();
+    await visualiser.open('hash-tables', CHAIN);
+    const opened = await hashTable.settled(ctx);
+    expect(describeSlots(opened.slots), `${ctx}: the buckets`).toBe(table({ 1: 12, 2: 23, 3: 34 }));
 
-    await visualiser.switchTopic('linked-lists');
-    await expect(page, `${ctx}: clicking Linked Lists in the header should navigate to /visualiser/linked-lists`).toHaveURL(
-      /\/visualiser\/linked-lists$/,
-    );
-    await expect
-      .poll(async () => (await visualiser.values()).length, {
-        message: `${ctx}: the linked list should draw without waiting for crumbs.wasm`,
-      })
-      .toBeGreaterThan(0);
-    const drawnBeforeRelease = await visualiser.values();
+    await visualiser.runToEnd('delete', 23);
+    const deleted = await hashTable.settled(`${ctx}, delete(23)`);
+    expect(describeSlots(deleted.slots), `${ctx}, delete(23): the buckets`).toBe(table({ 1: 12, 2: 'DEL', 3: 34 }));
+    await visualiser.runToEnd('search', 34);
+    const found = await hashTable.settled(`${ctx}, delete(23), search(34)`);
+    expect(found.lit, `${ctx}, delete(23), search(34): 34 found in bucket 3`).toEqual([3]);
+    await visualiser.runToEnd('insert', 45);
+    const inserted = await hashTable.settled(`${ctx}, delete(23), search(34), insert(45)`);
+    expect(describeSlots(inserted.slots), `${ctx}, delete(23), search(34), insert(45): the buckets`).toBe(table({ 1: 12, 2: 45, 3: 34 }));
 
-    await release();
-    await visualiser.waitForDrawingToSettle();
-    expect(await visualiser.values(), `${ctx}, after crumbs.wasm resolves: the linked-list drawing should stay intact`).toEqual(
-      drawnBeforeRelease,
-    );
-    expect(await hashTable.slots(), `${ctx}, after crumbs.wasm resolves: no hash-table buckets should overwrite the linked list`).toEqual([]);
+    expect(asked(), `${ctx}: the crumbs.wasm addresses the page asked for by the end`).toEqual([]);
     expect(loggedErrors(), `${ctx}: console errors and uncaught page errors`).toEqual([]);
   });
 

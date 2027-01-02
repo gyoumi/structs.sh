@@ -1,44 +1,9 @@
-import { beforeAll } from 'vitest';
-import {
-  loadCrumbs,
-  runHeapStepLog,
-  type HeapOp,
-  type HeapOrder,
-  type HeapRunResult,
-  type HeapStep,
-} from '@/Services/crumbs/crumbs';
-import { HEAP_CAPACITY } from '@/visualiser-src/heap-visualiser/util/heapState';
-import { FIFTEEN, SEVEN, setUpHeapEnvironment, show } from './heapScene';
-import { setUpParityEnvironment } from './sortingParity';
+import type { HeapEvent } from '@/visualiser-src/heap-visualiser/c/heapStep';
+import type { HeapOrder } from '@/visualiser-src/heap-visualiser/util/heapState';
+import { type HeapOp, ins, otherOrder, POP, REBUILD } from './heapModel';
+import { FIFTEEN, SEVEN, show } from './heapScene';
 
-/** Loads the real crumbs.wasm, which `pnpm run crumbs` builds. */
-export const setUpHeapWasmEnvironment = () => {
-  setUpParityEnvironment();
-  beforeAll(async () => {
-    await loadCrumbs();
-  });
-  setUpHeapEnvironment();
-};
-
-/** The engine's answer for `op` on `items` in a heap of `order` (for a rebuild, the order it ends in). */
-export const wasmHeapRun = (
-  order: HeapOrder,
-  items: readonly number[],
-  op: HeapOp
-): HeapRunResult => runHeapStepLog({ order, capacity: HEAP_CAPACITY, items: [...items], op });
-
-export const wasmHeapLoad = (order: HeapOrder, keys: readonly number[]): number[] =>
-  keys.reduce<number[]>(
-    (items, key) => wasmHeapRun(order, items, { kind: 'insert', key }).items,
-    []
-  );
-
-export const ins = (key: number): HeapOp => ({ kind: 'insert', key });
-export const POP: HeapOp = { kind: 'pop' };
-export const REBUILD: HeapOp = { kind: 'rebuild' };
-const other = (order: HeapOrder): HeapOrder => (order === 'max' ? 'min' : 'max');
-
-const STEP_LETTER: Record<HeapStep['kind'], string> = {
+const STEP_LETTER: Record<HeapEvent['kind'], string> = {
   append: 'A',
   compareParent: 'P',
   swap: 'S',
@@ -46,26 +11,34 @@ const STEP_LETTER: Record<HeapStep['kind'], string> = {
   takeRoot: 'R',
   moveLastToRoot: 'M',
   compareChildren: 'C',
+  compareChild: 'K',
   empty: 'E',
   heapFull: 'F',
   poppedLast: 'X',
   startRebuild: 'B',
   reinserted: 'I',
-  rebuilt: 'D',
 };
 
-const stepToken = (step: HeapStep): string => {
-  const swapMark = (swap: boolean) => (swap ? '+' : '-');
-  if (step.kind === 'compareParent') return `P${swapMark(step.swap)}`;
-  if (step.kind === 'compareChildren') {
-    const childCount = step.right === null ? 1 : 2;
-    return `C${childCount}${swapMark(step.swap)}`;
-  }
-  return STEP_LETTER[step.kind];
-};
+const isComparison = ({ kind }: HeapEvent) =>
+  kind === 'compareParent' || kind === 'compareChildren' || kind === 'compareChild';
 
-/** The engine's steps as STEP_LETTER tokens, with + or - for whether a comparison swapped. */
-export const sigOf = (steps: readonly HeapStep[]) => steps.map(stepToken).join(' ');
+/** Whether the comparison at `index` found keys to swap, which they do straight after it. */
+const swapsAfter = (steps: readonly HeapEvent[], index: number) =>
+  steps[index + 1]?.kind === 'swap';
+
+/**
+ * The steps as STEP_LETTER tokens. P (with the parent) and K (with a child) have + or - for whether they swapped,
+ * and C (of two children) has L or R for the better one.
+ */
+export const sigOf = (steps: readonly HeapEvent[]) =>
+  steps
+    .map((step, index) => {
+      const swapMark = swapsAfter(steps, index) ? '+' : '-';
+      const letter = STEP_LETTER[step.kind];
+      if (step.kind === 'compareChildren') return `${letter}${step.best === step.left ? 'L' : 'R'}`;
+      return isComparison(step) ? `${letter}${swapMark}` : letter;
+    })
+    .join(' ');
 
 type HeapCase = {
   label: string;
@@ -73,7 +46,7 @@ type HeapCase = {
   order: HeapOrder;
   start: number[];
   op: HeapOp;
-  /** The engine's steps (see sigOf), worked by hand from docs/heap.md 1a and checked against the wasm. */
+  /** The steps (see sigOf), worked by hand from docs/heap.md 1a and docs/structs-compiler.md 26. */
   sig: string;
 };
 export type NamedCase = HeapCase & { fromOrder: HeapOrder; name: string };
@@ -83,8 +56,10 @@ const MAX8 = [80, 70, 60, 50, 40, 30, 20, 10];
 const MAX7 = MAX8.slice(0, 7).map((k) => k + 10);
 const MAX3 = [50, 40, 30];
 const TIE = [90, 50, 50, 10, 20];
-const REBUILD5 = 'B A I A P+ S I A P- I A P+ S P+ S I A P+ S P- I D';
-const REBUILD7 = 'B A I A P+ S I A P- I A P+ S P+ S I A P+ S P- I A P+ S P- I A P+ S P- I D';
+/** 40 goes down to the left, where it stays above 20 and 30. */
+const STAYS = [90, 80, 50, 20, 30, 45, 40];
+const REBUILD5 = 'B A I A P+ S I A P- I A P+ S P+ S I A P+ S P- I';
+const REBUILD7 = 'B A I A P+ S I A P- I A P+ S P+ S I A P+ S P- I A P+ S P- I A P+ S P- I';
 
 const MAX_CASES: HeapCase[] = [
   { label: 'into an empty heap', order: 'max', start: [], op: ins(42), sig: 'A T' },
@@ -97,33 +72,40 @@ const MAX_CASES: HeapCase[] = [
   { label: 'empty heap', order: 'max', start: [], op: POP, sig: 'E' },
   { label: 'one key', order: 'max', start: [42], op: POP, sig: 'R X' },
   { label: 'two keys', order: 'max', start: [50, 30], op: POP, sig: 'R M T' },
-  { label: 'opening 7 keys', order: 'max', start: SEVEN, op: POP, sig: 'R M C2+ S C1+ S T' },
-  { label: 'two-child sift down', order: 'max', start: MAX7, op: POP, sig: 'R M C2+ S C2+ S T' },
-  { label: 'left-child-only sift down', order: 'max', start: MAX3, op: POP, sig: 'R M C1+ S T' },
-  { label: 'tie picks left', order: 'max', start: TIE, op: POP, sig: 'R M C2+ S C1- T' },
-  { label: '15 keys', order: 'max', start: FIFTEEN, op: POP, sig: 'R M C2+ S C2+ S C2+ S T' },
-  { label: 'level shrink', order: 'max', start: MAX8, op: POP, sig: 'R M C2+ S C2+ S T' },
+  { label: 'opening 7 keys', order: 'max', start: SEVEN, op: POP, sig: 'R M CR K+ S K+ S T' },
+  {
+    label: 'two-child sift down',
+    order: 'max',
+    start: MAX7,
+    op: POP,
+    sig: 'R M CL K+ S CL K+ S T',
+  },
+  { label: 'left-child-only sift down', order: 'max', start: MAX3, op: POP, sig: 'R M K+ S T' },
+  { label: 'tie picks left', order: 'max', start: TIE, op: POP, sig: 'R M CL K+ S K- T' },
+  { label: 'stays above two', order: 'max', start: STAYS, op: POP, sig: 'R M CL K+ S CR K- T' },
+  { label: '15 keys', order: 'max', start: FIFTEEN, op: POP, sig: 'R M CL K+ S CL K+ S CL K+ S T' },
+  { label: 'level shrink', order: 'max', start: MAX8, op: POP, sig: 'R M CL K+ S CL K+ S T' },
   { label: '5 keys', order: 'min', start: MAX5, op: REBUILD, sig: REBUILD5 },
   { label: 'opening 7 keys', order: 'min', start: SEVEN, op: REBUILD, sig: REBUILD7 },
-  { label: 'empty heap', order: 'min', start: [], op: REBUILD, sig: 'B D' },
-  { label: 'one key', order: 'min', start: [42], op: REBUILD, sig: 'B A I D' },
+  { label: 'empty heap', order: 'min', start: [], op: REBUILD, sig: 'B' },
+  { label: 'one key', order: 'min', start: [42], op: REBUILD, sig: 'B A I' },
 ];
 
 const mirror = (c: HeapCase): HeapCase => ({
   ...c,
-  order: other(c.order),
+  order: otherOrder(c.order),
   start: c.start.map((k) => 99 - k),
   op: c.op.kind === 'insert' ? ins(99 - c.op.key) : c.op,
 });
 
 const nameOf = (c: HeapCase) =>
   c.op.kind === 'rebuild'
-    ? `rebuild ${other(c.order)} → ${c.order} on ${show(c.start)} (${c.label})`
+    ? `rebuild ${otherOrder(c.order)} → ${c.order} on ${show(c.start)} (${c.label})`
     : `${c.order}-heap ${c.op.kind === 'insert' ? `insert(${c.op.key})` : 'pop()'} on ${show(c.start)} (${c.label})`;
 
 export const CASES: NamedCase[] = MAX_CASES.flatMap((c) => [c, mirror(c)]).map((c) => ({
   ...c,
-  fromOrder: c.op.kind === 'rebuild' ? other(c.order) : c.order,
+  fromOrder: c.op.kind === 'rebuild' ? otherOrder(c.order) : c.order,
   name: nameOf(c),
 }));
 
@@ -133,7 +115,7 @@ export const caseFor = (order: HeapOrder, kind: HeapOp['kind'], label: string): 
   return found;
 };
 
-const itemsAfter = (items: readonly number[], step: HeapStep): number[] => {
+const itemsAfter = (items: readonly number[], step: HeapEvent): number[] => {
   switch (step.kind) {
     case 'append':
       return [...items, step.key];
@@ -142,7 +124,7 @@ const itemsAfter = (items: readonly number[], step: HeapStep): number[] => {
         i === step.parent ? items[step.child] : i === step.child ? items[step.parent] : k
       );
     case 'moveLastToRoot':
-      return [items[step.from], ...items.slice(1, step.from)];
+      return [items[items.length - 1], ...items.slice(1, -1)];
     case 'poppedLast':
     case 'startRebuild':
       return [];
@@ -153,18 +135,19 @@ const itemsAfter = (items: readonly number[], step: HeapStep): number[] => {
 
 export type Tone = 'accent' | 'compare' | 'pointer' | 'danger';
 
-const LINE_BY_STEP: Record<HeapOp['kind'], Partial<Record<HeapStep['kind'], number>>> = {
+const LINE_BY_STEP: Record<HeapOp['kind'], Partial<Record<HeapEvent['kind'], number>>> = {
   insert: { heapFull: 3, append: 6, compareParent: 9, swap: 10 },
   pop: {
     empty: 3,
     takeRoot: 5,
     poppedLast: 8,
     moveLastToRoot: 10,
-    compareChildren: 18,
+    compareChildren: 15,
+    compareChild: 18,
     swap: 19,
     settled: 25,
   },
-  rebuild: { startRebuild: 7, append: 10, compareParent: 13, swap: 14, rebuilt: 21 },
+  rebuild: { startRebuild: 7, append: 10, compareParent: 13, swap: 14 },
 };
 
 type LastComparison = 'none' | 'swapped' | 'stopped';
@@ -174,12 +157,12 @@ const SIFT_UP_END_LINE = {
   rebuild: { break: 17, whileCheck: 11 },
 };
 
-const wantLine = (kind: HeapOp['kind'], step: HeapStep, last: LastComparison) =>
+const wantLine = (kind: HeapOp['kind'], step: HeapEvent, last: LastComparison) =>
   kind !== 'pop' && (step.kind === 'settled' || step.kind === 'reinserted')
     ? SIFT_UP_END_LINE[kind][last === 'stopped' ? 'break' : 'whileCheck']
     : (LINE_BY_STEP[kind][step.kind] ?? -1);
 
-const tonesAfter = (step: HeapStep, litBefore: ReadonlyMap<number, Tone>): Map<number, Tone> => {
+const tonesAfter = (step: HeapEvent, litBefore: ReadonlyMap<number, Tone>): Map<number, Tone> => {
   switch (step.kind) {
     case 'append':
       return new Map([[step.index, 'accent']]);
@@ -188,15 +171,18 @@ const tonesAfter = (step: HeapStep, litBefore: ReadonlyMap<number, Tone>): Map<n
         [step.index, 'accent'],
         [step.parent, 'compare'],
       ]);
-    case 'compareChildren': {
-      const tones = new Map<number, Tone>([
+    case 'compareChildren':
+      return new Map<number, Tone>([
         [step.index, 'accent'],
+        [step.left, 'pointer'],
+        [step.right, 'pointer'],
         [step.best, 'compare'],
       ]);
-      if (step.right !== null)
-        tones.set(step.best === step.left ? step.right : step.left, 'pointer');
-      return tones;
-    }
+    case 'compareChild':
+      return new Map<number, Tone>([
+        [step.index, 'accent'],
+        [step.child, 'compare'],
+      ]);
     case 'swap':
       return new Map<number, Tone>([
         [step.parent, litBefore.get(step.child) ?? 'accent'],
@@ -209,7 +195,7 @@ const tonesAfter = (step: HeapStep, litBefore: ReadonlyMap<number, Tone>): Map<n
   }
 };
 
-const indicesStepWorksOn = (step: HeapStep): number[] => {
+const indicesStepWorksOn = (step: HeapEvent): number[] => {
   switch (step.kind) {
     case 'append':
     case 'settled':
@@ -218,7 +204,9 @@ const indicesStepWorksOn = (step: HeapStep): number[] => {
     case 'compareParent':
       return [step.index, step.parent];
     case 'compareChildren':
-      return step.right === null ? [step.index, step.left] : [step.index, step.left, step.right];
+      return [step.index, step.left, step.right];
+    case 'compareChild':
+      return [step.index, step.child];
     case 'swap':
       return [step.parent, step.child];
     case 'takeRoot':
@@ -228,10 +216,10 @@ const indicesStepWorksOn = (step: HeapStep): number[] => {
   }
 };
 
-/** What the visualiser should show once a step has played, as docs/heap.md 2c describes it. */
+/** What the visualiser should show once a step has played, as docs/heap.md 2c and docs/structs-compiler.md 26 describe it. */
 export type Stop = {
   index: number;
-  step: HeapStep;
+  step: HeapEvent;
   items: number[];
   /** One entry per index: its tone, or null at rest. */
   tones: (Tone | null)[];
@@ -240,10 +228,11 @@ export type Stop = {
   stepFocusArgs: { count: number; indices: number[] };
 };
 
+/** What each of `steps` leaves on the page, replayed on `start` from what the steps say they do. */
 export const stopsFor = (
   kind: HeapOp['kind'],
   start: readonly number[],
-  steps: readonly HeapStep[]
+  steps: readonly HeapEvent[]
 ): Stop[] => {
   let items = [...start];
   let lit = new Map<number, Tone>();
@@ -253,9 +242,9 @@ export const stopsFor = (
     items = itemsAfter(items, step);
     lit = tonesAfter(step, lit);
     if (step.kind === 'append') last = 'none';
-    if (step.kind === 'compareParent' || step.kind === 'compareChildren') {
+    if (isComparison(step)) {
       counters.comparisons += 1;
-      last = step.swap ? 'swapped' : 'stopped';
+      last = swapsAfter(steps, index) ? 'swapped' : 'stopped';
     }
     if (step.kind === 'swap') counters.swaps += 1;
     const toneMap = lit;

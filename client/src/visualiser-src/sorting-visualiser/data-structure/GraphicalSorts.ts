@@ -4,15 +4,26 @@ import { Documentation } from '@/visualiser-src/common/typedefs';
 import GraphicalDataStructure from '@/visualiser-src/common/GraphicalDataStructure';
 import { injectIds } from '@/visualiser-src/common/helpers';
 import { getCanvasTarget } from '@/visualiser-src/common/canvasTarget';
+import { refusalToOpen } from '@/visualiser-src/common/pageProgram';
 import { generateNumbers } from '@/visualiser-src/common/RandomNumGenerator';
 import GraphicalSortsElement from './GraphicalSortsElement';
 import SortsCreateAnimationProducer from '../animation-producer/SortsCreateAnimationProducer';
-import { bubbleSort } from '../algorithms/bubble';
-import { insertionSort } from '../algorithms/insertion';
-import { mergeSort } from '../algorithms/merge';
-import { quickSort } from '../algorithms/quick';
-import { selectionSort } from '../algorithms/selection';
+import SortsStepAnimationProducer from '../animation-producer/SortsStepAnimationProducer';
+import { openSorting, type SortingOperation } from '../c/sortingProgram';
+import { mergeSortBounds, quickSortBounds } from '../util/helpers';
 
+const TOO_LONG = 'This array is too long to sort here. Try a shorter one.';
+
+/** The C function each of the page's sorts runs. */
+const SORTS: Partial<Record<string, SortingOperation>> = {
+  bubble: 'bubble_sort',
+  merge: 'run_merge_sort',
+  insertion: 'insertionSort',
+  selection: 'selection_sort',
+  quick: 'run_quicksort',
+};
+
+/** The sorting page, running sorting.c for every sort. */
 export default class GraphicalSortList extends GraphicalDataStructure {
   public elementList: GraphicalSortsElement[] = [];
 
@@ -81,24 +92,48 @@ export default class GraphicalSortList extends GraphicalDataStructure {
     return producer;
   }
 
+  /** The sorts run sorting.c, so they can't run in a browser that can't open it, or on an array too long to record. */
+  public validateOperation(command: string): string {
+    const operation = SORTS[command];
+    if (operation === undefined) return '';
+    const refusal = refusalToOpen(openSorting);
+    if (refusal !== '') return refusal;
+    return openSorting().isTooLong(operation, this.data) ? TOO_LONG : '';
+  }
+
   public bubble(): AnimationProducer {
-    return bubbleSort(this.elementList);
+    return this.runInC('bubble_sort');
   }
 
   public merge(): AnimationProducer {
-    return mergeSort(this.elementList);
+    return this.runInC('run_merge_sort');
   }
 
   public insertion(): AnimationProducer {
-    return insertionSort(this.elementList);
+    return this.runInC('insertionSort');
   }
 
   public quick(): AnimationProducer {
-    return quickSort(this.elementList);
+    return this.runInC('run_quicksort');
   }
 
   public selection(): AnimationProducer {
-    return selectionSort(this.elementList);
+    return this.runInC('selection_sort');
+  }
+
+  /** Shows the sort's code and plays its run on the array. */
+  private runInC(operation: SortingOperation): AnimationProducer {
+    const program = openSorting();
+    const producer = new SortsStepAnimationProducer(this.elementList);
+    const values = this.data;
+    if (operation === 'run_merge_sort') {
+      producer.setTargetBounds(mergeSortBounds(values, producer.drop));
+    } else if (operation === 'run_quicksort') {
+      producer.setTargetBounds(quickSortBounds(values));
+    }
+    producer.renderCode(program.code(operation));
+    producer.play(program.run(operation, values));
+    return producer;
   }
 
   public get documentation(): Documentation {

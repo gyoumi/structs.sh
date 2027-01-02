@@ -1,11 +1,12 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { Drawing, nodeValues, type DrawnCircles, type DrawnStep, type PointerLabel } from './drawing';
+import { waitForCompilerDownload, watchCompilerDownload } from './compiler-download';
+import { ConfigurePanel } from './configure-panel';
+import { DebuggerView } from './debugger-view';
+import { Drawing, nodeValues, type DrawnCircles, type DrawnPicture, type DrawnStep, type DrawnTree, type PointerLabel, type TreeColours } from './drawing';
 
-export type { DrawnStep, PointerLabel } from './drawing';
-
-/** What the page has shown of the compiler's download so far. */
-type CompilerDownload = { stage: 'unseen' | 'downloading' | 'finished'; lastStatus: string };
+export type { Role } from './configure-panel';
+export type { DrawnPicture, DrawnStep, DrawnTree, PointerLabel, TreeColours } from './drawing';
 
 /**
  * Console errors that are not the app's fault and are ignored by
@@ -86,6 +87,16 @@ export class DebuggerPage {
     return this.page.locator('.Onboarding-visualiserBox');
   }
 
+  /** The Configure panel's roles and fields, by row. */
+  get configure(): ConfigurePanel {
+    return new ConfigurePanel(this.page, this.configurePanel);
+  }
+
+  /** The step slider, and the canvas's lock, zoom and pan. */
+  get view(): DebuggerView {
+    return new DebuggerView(this.page, this.visualiser);
+  }
+
   // ----------------------------------------------------------------- actions
 
   /** Opens the debugger with e2e/programs/<name> as the only file, selected. */
@@ -130,7 +141,7 @@ export class DebuggerPage {
       localStorage.setItem('Onboarding', 'done'); // skip the guided tour
       localStorage.setItem('fileSystem', JSON.stringify(fs));
     }, fileSystem);
-    await this.watchCompilerDownload();
+    await watchCompilerDownload(this.page);
 
     await this.page.goto('/debugger');
     await this.page.getByText('root', { exact: true }).click();
@@ -151,41 +162,16 @@ export class DebuggerPage {
     await this.page.addInitScript(() => {
       localStorage.setItem('Onboarding', 'done'); // skip the guided tour
     });
-    await this.watchCompilerDownload();
+    await watchCompilerDownload(this.page);
     await this.page.goto('/debugger');
     await this.page.getByText('root', { exact: true }).click();
     await this.page.getByText(folder, { exact: true }).click();
     await this.page.getByText(name, { exact: true }).click();
   }
 
-  /**
-   * Waits until the compiler has finished downloading: the "Loading compiler
-   * N%" status appeared and has gone again. Call it after openProgram().
-   *
-   * The status can come and go before this is called, or not be shown yet, so
-   * this reads what a watcher installed before the page loaded saw, rather
-   * than the status as it is now.
-   */
+  /** Waits until the compiler has finished downloading. Call it after openProgram() (see compiler-download.ts). */
   async waitForCompilerDownload(timeoutMs = 60_000): Promise<void> {
-    try {
-      await this.page.waitForFunction(
-        () =>
-          (window as unknown as { __e2eCompilerDownload?: CompilerDownload }).__e2eCompilerDownload?.stage ===
-          'finished',
-        null,
-        { timeout: timeoutMs },
-      );
-    } catch {
-      const seen = await this.page.evaluate(
-        () => (window as unknown as { __e2eCompilerDownload?: CompilerDownload }).__e2eCompilerDownload,
-      );
-      throw new Error(
-        `the compiler did not finish downloading within ${timeoutMs}ms: ` +
-          (seen?.lastStatus
-            ? `the status still read "${seen.lastStatus}"`
-            : 'the "Loading compiler" status never appeared'),
-      );
-    }
+    await waitForCompilerDownload(this.page, timeoutMs);
   }
 
   /**
@@ -384,8 +370,8 @@ export class DebuggerPage {
   }
 
   /**
-   * The labels that are node values: a number, or "??" for a node whose value
-   * could not be read. The others are pointer names ("list", "head, n").
+   * The labels that are node values: a number, "??" for a node whose value
+   * isn't set yet, or a char ('a'). The others are pointer names ("list", "head, n").
    */
   static nodeValues(labels: string[]): string[] {
     return nodeValues(labels);
@@ -396,9 +382,46 @@ export class DebuggerPage {
     return this.drawing.settledPointerLabels(stableMs, timeoutMs);
   }
 
+  /** The tree's nodes, edges and names once the drawing has stopped moving (see Drawing). */
+  async settledTree(): Promise<DrawnTree> {
+    return this.drawing.settledTree();
+  }
+
+  /** The tree and the list from one settled read of the canvas (see Drawing). */
+  async settledPicture(): Promise<DrawnPicture> {
+    return this.drawing.settledPicture();
+  }
+
+  /** The list's nodes with their centres on screen, once settled (see Drawing). */
+  async settledListNodes(): Promise<{ label: string; x: number; y: number }[]> {
+    return this.drawing.settledListNodes();
+  }
+
+  /** The colours the tree is drawn in now, as #RRGGBB (see Drawing). */
+  async treeColours(): Promise<TreeColours> {
+    return this.drawing.treeColours();
+  }
+
+  /** The font families of the tree's texts, and whether each is loaded (see Drawing). */
+  async treeFonts(): Promise<{ family: string; loaded: boolean }[]> {
+    return this.drawing.treeFonts();
+  }
+
+  /** Turns the debugger's dark mode on or off with its button in the bar at the top. */
+  async setDarkMode(on: boolean): Promise<void> {
+    const toggle = this.page.getByRole('button', { name: on ? 'Turn On Dark Mode' : 'Turn off Dark Mode' });
+    if (await toggle.isVisible()) await toggle.click();
+    await expect(this.page.getByRole('button', { name: on ? 'Turn off Dark Mode' : 'Turn On Dark Mode' })).toBeVisible();
+  }
+
   /** The nodes drawn once the drawing has stopped moving, which lie on each other and which are cut off (see Drawing). */
   async settledCircles(stableMs = 500, timeoutMs = 10_000): Promise<DrawnCircles> {
     return this.drawing.settledCircles(stableMs, timeoutMs);
+  }
+
+  /** What hovering the node labelled `label` shows, or null for nothing (see Drawing). */
+  async shownOnHover(label: string): Promise<string | null> {
+    return this.drawing.shownOnHover(label);
   }
 
   /** How many arrows go back over a list once the drawing has stopped changing (see Drawing). */
@@ -427,30 +450,6 @@ export class DebuggerPage {
   }
 
   // ----------------------------------------------------------------- helpers
-
-  /**
-   * Before the page loads, starts watching for the "Loading compiler" status,
-   * so waitForCompilerDownload() knows it came and went even if that happened
-   * before it was called.
-   */
-  private async watchCompilerDownload(): Promise<void> {
-    await this.page.addInitScript(() => {
-      const download: CompilerDownload = { stage: 'unseen', lastStatus: '' };
-      (window as unknown as { __e2eCompilerDownload: CompilerDownload }).__e2eCompilerDownload = download;
-      const check = () => {
-        const status = Array.from(document.querySelectorAll('[role="status"]')).find((el) =>
-          el.textContent?.startsWith('Loading compiler'),
-        );
-        if (status) {
-          if (download.stage === 'unseen') download.stage = 'downloading';
-          download.lastStatus = status.textContent ?? '';
-        } else if (download.stage === 'downloading') {
-          download.stage = 'finished';
-        }
-      };
-      new MutationObserver(check).observe(document, { childList: true, subtree: true, characterData: true });
-    });
-  }
 
   /**
    * The console's text as one quoted line, for error messages, so a failure

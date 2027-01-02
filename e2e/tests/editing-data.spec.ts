@@ -65,7 +65,7 @@ const onEmpty: Record<string, EmptyRun[]> = {
     ran('prepend', [5], 'Prepend 5', 3, [5]),
     ran('insert', [15, 0], 'Insert 15 at index 0', 3, [15]),
     { command: 'delete', args: [0], narration: '', steps: null, drawn: [], refused: 'The list is empty, so there is nothing to remove.' },
-    ran('search', [20], 'Search 20', null),
+    ran('search', [20], 'Search 20', 1),
   ],
   'binary-search-trees': [
     ran('insert', [25], 'Insert 25', 2, [25]),
@@ -86,11 +86,11 @@ const onEmpty: Record<string, EmptyRun[]> = {
   'sorting-algorithms': [
     ran('append', ['60 70'], 'Add values 60 70', null, [60, 70]),
     ran('delete', ['10'], 'Remove values 10', null),
-    ran('bubble', [], 'Bubble sort', null),
-    ran('insertion', [], 'Insertion sort', null),
+    ran('bubble', [], 'Bubble sort', 1),
+    ran('insertion', [], 'Insertion sort', 1),
     ran('selection', [], 'Selection sort', 1),
-    ran('merge', [], 'Merge sort', null),
-    ran('quick', [], 'Quick sort', 2),
+    ran('merge', [], 'Merge sort', 1),
+    ran('quick', [], 'Quick sort', 1),
   ],
 };
 

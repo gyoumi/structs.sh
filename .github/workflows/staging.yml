@@ -41,7 +41,6 @@ jobs:
             client/src/Services/crumbs/generated/crumbs.wasm
           key: wasm-${{ hashFiles('instrumenter/**', 'game-server/**', 'rust-toolchain.toml', 'package.json') }}
 
-      # The hash table and heap use the crumbs engine even with the game off.
       - name: Build wasm
         if: steps.wasm-cache.outputs.cache-hit != 'true'
         run: |

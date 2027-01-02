@@ -10,9 +10,9 @@ import { describeListRun, compareSteps, ListPage, restingList, step, type ListOp
  *
  * The C shown: 3 `curr = list->head`, 6 `prev = curr`, 7 `curr = curr->next`, 12 `list->head = list->head->next`,
  * 14 `prev->next = curr->next`, 16 `free(curr)`. `prev` and `curr` take turns: line 6 moves prev onto curr's node
- * and turns that node red, line 7 moves curr one node on, lighting the node it stops at. Quirks: the last step
- * marks no new line, so line 16 stays marked; deleting the head never lights it, since curr doesn't move; and the
- * curved head arrow starts left of the word head, at (18.4, 131.6) (list-view.ts checks that spot).
+ * and turns that node red, line 7 moves curr one node on. The node curr stops at, the one to delete, is lit: the
+ * head from the first step. Quirks: the last step marks no new line, so line 16 stays marked; and the curved head
+ * arrow starts left of the word head, at (18.4, 131.6) (list-view.ts checks that spot).
  *
  * An index past the end is refused. 0a pins the message on the list 10 20 30 ("Index needs to be between 0 and
  * 2.", operation-input.spec.ts) and for index 0 on an empty list (editing-data.spec.ts); here, the message on one
@@ -24,13 +24,13 @@ const remove = (index: number): ListOperation => ({ command: 'delete', args: [in
 test.describe('delete at index on the linked list', () => {
   test.use({ viewport: WIDE });
 
-  test('the head: curr stays on it, the head arrow curves over it to the second node, it fades, then the rest close up', async ({ page, visualiser }) => {
+  test('the head: curr stays on it and it is lit, the head arrow curves over it to the second node, it fades, then the rest close up', async ({ page, visualiser }) => {
     const values = [10, 20, 30];
     const ctx = describeListRun(values, remove(0));
     const steps = await new ListPage(page, visualiser).stepThrough(values, remove(0), 4, [20, 30], ctx);
     const expected: [ListShown, string][] = [
-      [step(3, '→10', '10→20 20→30 30', { pointers: 'curr@10' }), 'curr = list->head: curr appears under the head; the head is not lit'],
-      [step(12, '⌒20', '10→20 20→30 30', { pointers: 'curr@10' }), 'list->head = list->head->next: the head arrow curves over 10 to 20'],
+      [step(3, '→10', '10[accent]→20 20→30 30', { pointers: 'curr@10' }), 'curr = list->head: curr appears under the head, the node to delete, which lights up'],
+      [step(12, '⌒20', '10[accent]→20 20→30 30', { pointers: 'curr@10' }), 'list->head = list->head->next: the head arrow curves over 10 to 20'],
       [step(16, '⌒20', '· 20→30 30', { pointers: 'curr@place 0' }), 'free(curr): 10 and its arrow fade out, curr stays where it was'],
       [step(16, '→20', '20→30 30'), 'the gap closes, the head arrow straightens, curr hides; line 16 stays marked'],
     ];
@@ -71,13 +71,13 @@ test.describe('delete at index on the linked list', () => {
     for (const { actual, expected: want, message } of compareSteps(steps, expected, ctx)) expect(actual, message).toEqual(want);
   });
 
-  test('the only node: the head arrow disappears, the node fades, then curr hides', async ({ page, visualiser }) => {
+  test('the only node: it lights up, the head arrow disappears, the node fades, then curr hides', async ({ page, visualiser }) => {
     const values = [10];
     const ctx = describeListRun(values, remove(0));
     const steps = await new ListPage(page, visualiser).stepThrough(values, remove(0), 4, [], ctx);
     const expected: [ListShown, string][] = [
-      [step(3, '→10', '10', { pointers: 'curr@10' }), 'curr appears under the only node'],
-      [step(12, 'hidden', '10', { pointers: 'curr@10' }), 'list->head = list->head->next (NULL): the head arrow disappears'],
+      [step(3, '→10', '10[accent]', { pointers: 'curr@10' }), 'curr appears under the only node, which lights up'],
+      [step(12, 'hidden', '10[accent]', { pointers: 'curr@10' }), 'list->head = list->head->next (NULL): the head arrow disappears'],
       [step(16, 'hidden', '', { pointers: 'curr@place 0' }), 'free(curr): the node fades out'],
       [step(16, 'hidden', ''), 'curr hides; line 16 stays marked'],
     ];

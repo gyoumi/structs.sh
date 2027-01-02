@@ -61,7 +61,8 @@ export const putSteps = (steps: ProgramState[], index: number) =>
 
 export const showStep = (index: number) =>
   act(() => {
-    useFrontendStateStore.setState({ currentIndex: index });
+    if (index >= 0) useFrontendStateStore.getState().jumpToState(index);
+    else useFrontendStateStore.setState({ currentIndex: index });
   });
 
 export const InspectorTabs = () => (

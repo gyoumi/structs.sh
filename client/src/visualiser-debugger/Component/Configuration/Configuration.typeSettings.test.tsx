@@ -20,6 +20,7 @@ import {
   resetDebuggerAroundEachTest,
   startSession,
 } from '@/test/debuggerSession';
+import { stubSvgLayout } from '@/test/svgLayout';
 import VisualizerMain from '@/visualiser-debugger/Component/VisualizerMain';
 import { useConfigSectionsStore } from '@/visualiser-debugger/Store/configSectionsStore';
 import { useFrontendStateStore } from '@/visualiser-debugger/Store/frontendStateStore';
@@ -27,6 +28,7 @@ import type { Heap, ProgramState } from '@/visualiser-debugger/Types/programStat
 
 resetDebuggerAroundEachTest();
 withoutAnimations();
+stubSvgLayout();
 
 beforeEach(() => {
   useConfigSectionsStore.setState(useConfigSectionsStore.getInitialState(), true);
@@ -37,10 +39,21 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const decl = (typeName: string, fields: [string, string][]): TypeDeclaration => ({
-  typeName,
-  fields: fields.map(([name, fieldType]) => ({ name, typeName: fieldType })),
-});
+const decl = (typeName: string, fields: [string, string][]): TypeDeclaration => {
+  const mapped = fields.map(([name, fieldType]) => ({ name, typeName: fieldType }));
+  const links = mapped
+    .filter((field) => field.typeName === `${typeName} *`)
+    .map((field) => field.name);
+  const values = mapped.map((field) => ({ ...field, isChar: field.typeName === 'char' }));
+  return {
+    typeName,
+    fields: mapped,
+    ...(links.length > 0 && {
+      links,
+      list: { values, value: values[0].name },
+    }),
+  };
+};
 
 const ANNOTATE_TYPES: TypeDeclaration[] = [
   decl('struct item', [
@@ -171,30 +184,22 @@ const chooseField = async (
   await user.click(await screen.findByRole('option', { name: option }));
 };
 
-const svg = () => {
-  const el = document.querySelector('.visualizer svg');
-  if (!el) throw new Error('VisualizerMain rendered no <svg>');
-  return el;
+const lists = () => {
+  if (!document.querySelector('#debugger-lists-canvas')) {
+    throw new Error('VisualizerMain rendered no #debugger-lists-canvas');
+  }
+  return useFrontendStateStore.getState().currentFrontendState?.lists;
 };
 
-const drawing = () => ({
-  nodes: Array.from(svg().querySelectorAll('circle'), (c) =>
-    (c.parentElement?.querySelector('text')?.textContent ?? '').trim()
-  ).sort(),
-  edges: Array.from(svg().querySelectorAll('line[marker-end], path[marker-end]'))
-    .map((el) => el.getAttribute('marker-end')?.match(/^url\(#arrow-(0x[^-]+)-(0x[^)]+)\)$/))
-    .filter((m): m is RegExpMatchArray => m !== null)
-    .map((m) => `${m[1]}->${m[2]}`)
-    .sort(),
-});
+const drawing = () => {
+  const current = lists();
+  return {
+    nodes: (current?.nodes ?? []).map((n) => n.label).sort(),
+    edges: (current?.arrows ?? []).map((a) => `${a.from}->${a.to}`).sort(),
+  };
+};
 
-const drawnPointers = () =>
-  Array.from(svg().querySelectorAll('g'))
-    .filter((g) => !g.querySelector('circle') && g.querySelector('text'))
-    .flatMap((g) =>
-      Array.from(g.querySelectorAll('text'), (t) => (t.textContent ?? '').replace(/,$/, '').trim())
-    )
-    .sort();
+const drawnPointers = () => (lists()?.names ?? []).flatMap((group) => group.names).sort();
 
 const typeSettings = () => ({
   item: {

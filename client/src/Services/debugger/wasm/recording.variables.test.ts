@@ -14,6 +14,15 @@ import {
 // The variables each step shows. fixtures/gdb-variables.json was recorded from
 // the GDB debugger on fixtures/variables.c.
 
+/** What `struct node { int value; struct node *next; }` can show when drawn as a list. */
+const NODE_LIST = {
+  values: [
+    { name: 'value', typeName: 'int', isChar: false },
+    { name: 'next', typeName: 'struct node *', isChar: false },
+  ],
+  value: 'value',
+};
+
 describe('recordRun: variables', () => {
   it(
     'lists the variables in scope at each step, named and typed as GDB names them',
@@ -327,10 +336,16 @@ describe('recordRun: variables', () => {
 
       expect(
         recording.types,
-        "variables.c: the struct types listed, which should include GDB's (array types aside)"
+        "variables.c: the struct types listed, which should include GDB's (array types aside), each exactly as GDB gives it but for `links` and `list`, which GDB doesn't give: both struct node and its typedef Node point to themselves through next, and struct node, the name the heap has, can show its value (to start with) or its next"
       ).toEqual(
         expect.arrayContaining(
-          gdb.typeDeclarations.filter(({ typeName }) => !typeName.endsWith(']'))
+          gdb.typeDeclarations
+            .filter(({ typeName }) => !typeName.endsWith(']'))
+            .map((declaration) => ({
+              ...declaration,
+              links: ['next'],
+              ...(declaration.typeName === 'struct node' ? { list: NODE_LIST } : {}),
+            }))
         )
       );
     },

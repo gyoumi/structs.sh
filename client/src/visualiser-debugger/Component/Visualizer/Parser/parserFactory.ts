@@ -1,12 +1,12 @@
 import { VisualizerType } from '../../../Types/visualizerType';
 // import { assertUnreachable } from '../Util/util';
-import { LinkedListParser } from './linkedListParser';
 import { Parser } from './parser';
+import { ProgramParser } from './programParser';
 
 export function parserFactory(visualizerType: VisualizerType): Parser {
   switch (visualizerType) {
     case VisualizerType.LINKED_LIST: {
-      return new LinkedListParser();
+      return new ProgramParser();
     }
     case VisualizerType.BINARY_TREE:
     case VisualizerType.GRAPH:

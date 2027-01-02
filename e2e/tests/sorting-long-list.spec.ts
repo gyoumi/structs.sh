@@ -10,7 +10,7 @@ import { describeRun, SORTS, SortingPage, sortingRecording } from '../support/so
  *   readouts, and on-screen bounds—lives in visualiser-parity.spec.ts).
  * - On a 390x844 phone, stepped one step at a time from the start to the end: the bars each step works on
  *   (lit, or moved within the drawing) and the pointers must be wholly on screen, inside the stage, after
- *   every step, and all 30 bars must be drawn with their numbers and heights. A phone run takes 300 to 1044
+ *   every step, and all 30 bars must be drawn with their numbers and heights. A phone run takes about 300 to 620
  *   steps, so that block has ten minutes per test.
  */
 
@@ -47,11 +47,11 @@ const barFaults = (steps: SortingStep[], values: number[]): string[] => {
 const barMessage = (ctx: string) =>
   `${ctx}, Back to the start, then Next step to the end: after every step, all 30 bars should be drawn, each value once, each with its own number centred under it in its place and row, and the height of its value; received each step where that wasn't so`;
 
-/** The pointers one step draws: `i and j` for quick sort's pair (`pointer danger`, or `compare compare` on a small range), `none`, or their colours. */
+/** The pointers one step draws: `i and j` for quick sort's pair (`pointer danger`), `none`, or their colours. */
 const pointersAt = (step: SortingStep): string => {
   const colours = step.view.pointers.map((pointer) => pointer.colour).join(' ');
   if (colours === '') return 'none';
-  return colours === 'pointer danger' || colours === 'compare compare' ? 'i and j' : colours;
+  return colours === 'pointer danger' ? 'i and j' : colours;
 };
 
 /** The pointers drawn after each step, as runs of steps: `steps 1-299: i and j`, `step 300: none`. */

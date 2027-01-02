@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { Radio, RadioGroup } from '@ui-sdk/react/radio';
 import { useSession } from './useVisualiser';
-import type { TopicVariants } from './topics';
+import type { TopicVariants } from './topicVariants';
 import styles from './VariantPicker.module.css';
 
 const VariantPicker = ({ variants }: { variants: TopicVariants }) => {

@@ -1,4 +1,5 @@
 import type { DrawingBounds, RunnerInfo, StepTrace } from '../common/AnimationProducer';
+import { lineAt, type TimelineSegment } from './stepTimes';
 
 interface Timed<T> {
   time: number;
@@ -36,12 +37,15 @@ export default class TimelineTrack {
 
   private focus: Timed<DrawingBounds | null>[] = [];
 
+  private segments: TimelineSegment[] = [];
+
   public recordStep(
     stepStart: number,
     segmentStart: number,
     stepEnd: number,
-    info: Pick<RunnerInfo, 'counter' | 'counters' | 'trace' | 'bounds' | 'focus'>
+    info: Pick<RunnerInfo, 'counter' | 'counters' | 'trace' | 'bounds' | 'focus' | 'line'>
   ): void {
+    this.segments.push({ start: segmentStart, line: info.line });
     if (info.focus !== undefined && !sameBounds(this.focus.at(-1)?.value ?? null, info.focus)) {
       this.focus.push({ time: stepStart, value: info.focus });
     }
@@ -84,11 +88,17 @@ export default class TimelineTrack {
     return latestAt(this.focus, time, null);
   }
 
+  /** The code line highlighted at `time`, or null before the first. */
+  public lineAt(time: number): number | null {
+    return lineAt(this.segments, time);
+  }
+
   public clear(): void {
     this.counters = [];
     this.traces = [];
     this.namedCounters = [];
     this.bounds = [];
     this.focus = [];
+    this.segments = [];
   }
 }

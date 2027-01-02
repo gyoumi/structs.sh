@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HeapOrder } from '@/Services/crumbs/heapTypes';
-import { HEAP_CAPACITY, isHeap, readHeapState, type HeapState } from './heapState';
+import { HEAP_CAPACITY, isHeap, readHeapState, type HeapOrder, type HeapState } from './heapState';
 
 const nonFiniteAsText = (v: unknown) =>
   typeof v === 'number' && !Number.isFinite(v) ? `<${String(v)}>` : v;
@@ -23,7 +22,7 @@ const withHoles = (length: number, filled: Record<number, number>): number[] => 
 };
 
 describe('HEAP_CAPACITY', () => {
-  it('is 15, the engine DEFAULT_CAPACITY', () => {
+  it('is 15, the CAPACITY of max_heap.c and min_heap.c', () => {
     expect(HEAP_CAPACITY, `HEAP_CAPACITY should be 15, got ${show(HEAP_CAPACITY)}`).toBe(15);
   });
 });

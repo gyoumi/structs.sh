@@ -1,13 +1,5 @@
 // Helpers shared by the Configure tab unit tests (2c.3): annotatePrograms,
-// configWatch, configDrawing and configChecks. Inputs are deep-frozen, so a
-// function that mutates them throws. Results are compared as plain data (a JSON
-// round trip), so a record may be a plain or a null-prototype object.
-//
-// programs.ts imports the e2e programs as text (`with { type: 'text' }`), which
-// plain node cannot load. The hook below loads any `.c` file as a module whose
-// default export is its text, so a module under test may import programs.ts.
-// Static imports are linked before this file runs, so tests load the modules
-// under test with `await load(...)`.
+// configWatch, configDrawing and configChecks.
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { deepFreeze, show } from './filesWatchTestKit.mjs';
@@ -24,26 +16,35 @@ export async function load(url, context, next) {
 }`;
 register(`data:text/javascript,${encodeURIComponent(C_TEXT_HOOKS)}`);
 
-/** The module at `path`, relative to this folder, loaded after the hook. */
 export const load = (path) => import(new URL(path, import.meta.url).href);
 
-// Types of annotate.c, as the contract lists them -------------------------------
-export const ITEM = { name: 'struct item', values: ['int id', 'double weight', 'struct item * next', 'struct item * prev'], nexts: ['struct item * next', 'struct item * prev'] };
+export const ITEM = {
+  name: 'struct item',
+  values: ['int id', 'double weight', 'struct item * next', 'struct item * prev'],
+  nexts: ['struct item * next', 'struct item * prev'],
+  tree: { values: ['int id', 'double weight'], links: ['struct item * next', 'struct item * prev'], defaultTree: false },
+};
 export const PAIR = { name: 'struct pair', values: [], nexts: [] };
 export const NODE = { name: 'struct node', values: ['int value', 'struct node * next'], nexts: ['struct node * next'] };
+export const BST_NODE = {
+  name: 'struct node',
+  values: ['int value', 'struct node * left', 'struct node * right'],
+  nexts: ['struct node * left', 'struct node * right'],
+  tree: { values: ['int value'], links: ['struct node * left', 'struct node * right'], defaultTree: true },
+};
 export const ANNOTATE_TYPES = deepFreeze([ITEM, PAIR, NODE]);
 
-// Type settings, views, watches ------------------------------------------------
 export const listNode = (data, next) => ({ status: 'linkedList', data, next });
+export const treeNode = (data, left, right) => ({ status: 'binaryTree', data, left, right });
 export const NOT_VISUALIZED = { status: 'notVisualized' };
-export const IMPOSSIBLE = { status: 'impossible' };
-/** The settings of annotate.c's types after the first step: lists at their first choices. */
+export const IMPOSSIBLE = { status: 'impossible', role: 'linkedList' };
+export const IMPOSSIBLE_TREE = { status: 'impossible', role: 'binaryTree' };
+
 export const DEFAULTS = {
   'struct item': listNode('int id', 'struct item * next'),
   'struct pair': NOT_VISUALIZED,
   'struct node': listNode('int value', 'struct node * next'),
 };
-/** DEFAULTS with `changes` applied. */
 export const settingsWith = (changes) => ({ ...DEFAULTS, ...changes });
 
 export const view = ({ tab = 'configure', typesOpen = true, stackOpen = true } = {}) => ({ tab, typesOpen, stackOpen });
@@ -51,10 +52,8 @@ export const empty = (shownView = view()) => ({ status: 'empty', view: shownView
 export const listed = ({ shownView = view(), types = ANNOTATE_TYPES, settings = DEFAULTS, stack = {}, latest = 0 } = {}) =>
   ({ status: 'listed', view: shownView, types, settings, stack, latest });
 
-// Stack rows of annotate.c from line 37 on, in the order shown ------------------
 export const ANNOTATE_ROWS = ['int count', 'struct pair p', 'struct item * list', 'struct item * last', 'struct node * solo', 'int * num'];
 
-// Events ------------------------------------------------------------------------
 export const COMPILED = { type: 'compiled' };
 export const stepArrived = (latest, types = ANNOTATE_TYPES) => ({ type: 'stepArrived', latest, types });
 export const typeRole = (name, role) => ({ type: 'typeRoleChosen', name, role });
@@ -63,34 +62,58 @@ export const stackRole = (row, role) => ({ type: 'stackRoleChosen', row, role })
 export const toggled = (section) => ({ type: 'sectionToggled', section });
 export const tabSelected = (tab) => ({ type: 'tabSelected', tab });
 
-// Drawings ----------------------------------------------------------------------
-/**
- * A settled band of nodes at height `y`: each entry is [text, ...names], drawn
- * 200px apart from x = 200, with its label (if any names) 90px below the node,
- * as the client draws pointer labels below their node.
- */
-export const band = (y, ...entries) => ({
-  nodes: entries.map(([text], index) => ({ text, x: 200 * (index + 1), y })),
-  labels: entries.flatMap(([, ...names], index) => (names.length > 0 ? [{ names, x: 200 * (index + 1), y: y + 90 }] : [])),
-});
-/** A drawing of `bands` and `edges`, plus any `extra` labels. */
-export const drawing = (bands, edges, extra = []) => ({
-  nodes: bands.flatMap((b) => b.nodes),
-  edges,
-  labels: [...bands.flatMap((b) => b.labels), ...extra],
-});
-/** annotate.c drawn with the default settings, as measured: 10 20 30, and 4 in a band below. */
-export const DEFAULT_DRAWING = deepFreeze(drawing(
-  [band(100, ['10', 'list'], ['20'], ['30', 'last']), band(700, ['4', 'solo'])],
-  ['0x1002d0-0x1002b0', '0x1002b0-0x100290'],
-));
-export const DEFAULT_EXPECTED = deepFreeze({ chains: [['10<-list', '20', '30<-last'], ['4<-solo']], edges: ['0x1002b0-0x100290', '0x1002d0-0x1002b0'] });
+const NODE_GAP = 204;
+const NODE_RADIUS = 52;
+const ARROW_END_RADIUS = 67;
 
-// Assertions --------------------------------------------------------------------
+const straightArrow = (a, b) => {
+  const p0 = { x: a.x + NODE_RADIUS, y: a.y };
+  const p3 = { x: b.x - ARROW_END_RADIUS, y: b.y };
+  const p1 = { x: p0.x + (p3.x - p0.x) / 3, y: p0.y };
+  const p2 = { x: p0.x + (2 * (p3.x - p0.x)) / 3, y: p0.y };
+  return { x1: p0.x, y1: p0.y, x2: p3.x, y2: p3.y, arrowhead: true, curve: [p0, p1, p2, p3] };
+};
+
+/** A settled SVG.js list row at height `y`: each entry is [text, ...names], spaced 204 canvas units apart. */
+export const band = (y, ...entries) => {
+  const nodes = entries.map(([text], index) => ({ text, x: 200 + NODE_GAP * index, y, textWidth: 23 * text.length + 10 }));
+  const arrows = nodes.slice(1).map((to, i) => straightArrow(nodes[i], to));
+  const markers = [];
+  const names = [];
+  entries.forEach(([, ...ptrNames], index) => {
+    if (ptrNames.length === 0) return;
+    const node = nodes[index];
+    markers.push({ x: node.x, y: node.y + 54 });
+    ptrNames.forEach((name, k) => names.push({ name, x: node.x, y: node.y + 148 + 40 * k, width: name.length * 20 }));
+  });
+  return { nodes, arrows, markers, names };
+};
+
+/** Builds a DrawnGraph from list bands (and optional tree layer). */
+export const drawing = (bands, tree = { nodes: [], lines: [], names: [] }, faded = []) => ({
+  list: {
+    nodes: bands.flatMap((b) => b.nodes),
+    arrows: bands.flatMap((b) => b.arrows),
+    markers: bands.flatMap((b) => b.markers),
+    names: bands.flatMap((b) => b.names),
+  },
+  tree,
+  faded,
+});
+
+export const DEFAULT_DRAWING = deepFreeze(drawing([
+  band(50, ['10', 'list'], ['20'], ['30', 'last']),
+  band(330, ['4', 'solo']),
+]));
+
+export const DEFAULT_EXPECTED = deepFreeze({
+  listTrees: ['30<-last(20(10<-list))', '4<-solo'],
+  treeGraph: { nodes: [], edges: [] },
+});
+
 const plain = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 const call = (name, args) => `${name}(${args.map(show).join(', ')})`;
 
-/** `fn` on frozen `args` gives a value equal, as plain data, to `expected`. Returns it. */
 export const expectCall = (name, fn, args, expected, why) => {
   const frozen = args.map(deepFreeze);
   const actual = fn(...frozen);

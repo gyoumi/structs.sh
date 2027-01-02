@@ -35,7 +35,8 @@ const rangeHint = (max: number) => {
 };
 
 const Keypad = ({ command, runLabel, classes, maxIndex }: KeypadProps) => {
-  const { args, values, setValue, error, invalid, onSubmit } = useOperation(command);
+  const { args, values, setValue, error, errorId, invalid, errorRef, onSubmit } =
+    useOperation(command);
   const usage = useSnapshot((s) => s.documentation[command]);
   const [activeField, setActiveField] = useState(0);
   const target = Math.min(activeField, Math.max(0, args.length - 1));
@@ -126,8 +127,9 @@ const Keypad = ({ command, runLabel, classes, maxIndex }: KeypadProps) => {
       <Button type="submit" className={classes.submit} disabled={usage?.menu === 'disabled'}>
         {runLabel}
       </Button>
-      <p className={classes.error} role="status" aria-live="polite">
-        {error}
+      <p ref={errorRef} className={classes.error} role="status" aria-live="polite">
+        {/* A new element each time, so the same error twice is read out twice. */}
+        {error && <span key={errorId}>{error}</span>}
       </p>
     </form>
   );

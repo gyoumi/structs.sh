@@ -1,11 +1,11 @@
 import { vi } from 'vitest';
-import type { HeapOrder } from '@/Services/crumbs/crumbs';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { defaultSpeed } from '@/visualiser-src/common/constants';
 import type VisualiserController from '@/visualiser-src/controller/VisualiserController';
 import { textCy } from '@/visualiser-src/sorting-visualiser/util/constants';
 import { getCx, getX } from '@/visualiser-src/sorting-visualiser/util/helpers';
 import { treeSlot } from '@/visualiser-src/heap-visualiser/util/layout';
+import type { HeapOrder } from '@/visualiser-src/heap-visualiser/util/heapState';
 import GraphicalHeap from '@/visualiser-src/heap-visualiser/data-structure/GraphicalHeap';
 import {
   all,
@@ -22,7 +22,8 @@ import {
   show,
   textAnchor,
 } from './heapScene';
-import { type NamedCase, type Stop, type Tone, stopsFor, wasmHeapRun } from './heapRun';
+import { heapAnswer } from './heapModel';
+import { type NamedCase, type Stop, type Tone, stopsFor } from './heapRun';
 import { litLook, restLook, seekTo, settle } from './heapTimeline';
 
 const FRAME_MS = 1000 / 60;
@@ -39,12 +40,12 @@ export const runOn = (heap: GraphicalHeap, c: NamedCase) => {
   return heap.rebuild(c.order);
 };
 
-/** Runs the case's operation on a fresh GraphicalHeap holding its start, beside the engine's answer. */
+/** Runs the case's operation on a fresh GraphicalHeap holding its start, beside the right answer. */
 export const runCase = (c: NamedCase) => {
   const heap = heapHolding(c);
-  const wasm = wasmHeapRun(c.order, c.start, c.op);
+  const want = heapAnswer(c.order, c.start, c.op);
   const producer = runOn(heap, c);
-  return { heap, wasm, producer, stops: stopsFor(c.op.kind, c.start, wasm.steps) };
+  return { heap, want, producer, stops: stopsFor(c.op.kind, c.start, want.events) };
 };
 
 const looksDrawnAtSlot = (i: number) => {
@@ -97,14 +98,19 @@ export const shownProblems = (items: readonly number[], tones: readonly (Tone | 
   ...toneProblems(tones),
 ];
 
-const stopName = (stop: Stop) =>
+/** A stop of `stopsFor`, or one written out by hand, whose `step` says in words what it is. */
+export type ShownStop = Pick<Stop, 'index' | 'items' | 'tones' | 'line' | 'counters'> & {
+  step: Stop['step'] | string;
+};
+
+const stopName = (stop: ShownStop) =>
   `stop ${stop.index} ${show(stop.step)}, leaving ${show(stop.items)}`;
 
 /**
- * At each controller.stepTimes[i], reached by seeking forward: the C line, the running counts and
- * the drawing (both views and their tones) for engine step i. Call inside withFrameClock.
+ * At each controller.stepTimes[i], reached by seeking there in the order of `stops`: the C line, the running counts and
+ * the drawing (both views and their tones) for step i. Call inside withFrameClock.
  */
-export const stopProblems = (controller: VisualiserController, stops: readonly Stop[]) => {
+export const stopProblems = (controller: VisualiserController, stops: readonly ShownStop[]) => {
   const code = controller.code.split('\n');
   return stops.flatMap((stop) => {
     const t = controller.stepTimes[stop.index];
@@ -137,7 +143,7 @@ export const stopProblems = (controller: VisualiserController, stops: readonly S
 export const walkProblems = (
   controller: VisualiserController,
   start: readonly number[],
-  stops: readonly Stop[]
+  stops: readonly ShownStop[]
 ) => {
   const { stepTimes } = controller;
   const limit = controller.duration / defaultSpeed + 5_000;

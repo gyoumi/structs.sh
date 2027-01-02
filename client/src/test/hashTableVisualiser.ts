@@ -1,12 +1,5 @@
 import { Animator } from '@svgdotjs/svg.js';
 import { beforeAll, vi } from 'vitest';
-import {
-  loadCrumbs,
-  runHashTableStepLog,
-  type HashOp,
-  type HashRunResult,
-  type HashSlot,
-} from '@/Services/crumbs/crumbs';
 import { getCanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import { nodeWidth } from '@/visualiser-src/common/settings';
 import {
@@ -19,9 +12,10 @@ import {
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import type AnimationProducer from '@/visualiser-src/common/AnimationProducer';
 import VisualiserController from '@/visualiser-src/controller/VisualiserController';
+import type { HashSlot } from '@/visualiser-src/hash-table-visualiser/c/hashTableStep';
 import { getX } from '@/visualiser-src/sorting-visualiser/util/helpers';
 import { textCy } from '@/visualiser-src/sorting-visualiser/util/constants';
-import { setUpParityEnvironment } from './sortingParity';
+import { CAPACITY, E, K, pictureOf, T, table } from './hashTables';
 import { stubSvgLayout } from './svgLayout';
 
 /**
@@ -32,16 +26,15 @@ import { stubSvgLayout } from './svgLayout';
  * and `[data-hash-wrap]` for the 10 → 0 wrap arc. Colours are read against `canvasTheme`.
  */
 
-export const CAPACITY = 11;
+export { CAPACITY, E, K, pictureOf, T, table };
 
 export const show = (value: unknown) => JSON.stringify(value);
 
-/** Loads the real crumbs.wasm (built by `pnpm run crumbs`) before any test in the file. */
+/** Gives jsdom the SVG layout calls it lacks. Nothing serves crumbs.wasm, which the page doesn't need. */
 export const setUpHashTableEnvironment = () => {
-  setUpParityEnvironment();
   stubSvgLayout();
-  beforeAll(async () => {
-    await loadCrumbs();
+  beforeAll(() => {
+    (SVGElement.prototype as unknown as SVGGraphicsElement).getCTM = () => null;
   });
 };
 
@@ -50,26 +43,6 @@ export const resetCanvases = () => {
   const codeId = CODE_CANVAS.replace(/^#/, '');
   document.body.innerHTML = `<svg id="${visualiserId}"></svg><svg id="${codeId}"></svg><div id="${CODE_CONTAINER}"></div>`;
 };
-
-export const E: HashSlot = { kind: 'empty' };
-export const T: HashSlot = { kind: 'tombstone' };
-export const K = (key: number): HashSlot => ({ kind: 'occupied', key });
-
-/** An 11-slot table, empty except for `filled` (index → slot). */
-export const table = (filled: Record<number, HashSlot> = {}): HashSlot[] =>
-  Array.from({ length: CAPACITY }, (_, i) => filled[i] ?? E);
-
-/** Short text for a table: `[-, DEL, 14, ...]`. */
-export const pictureOf = (slots: readonly HashSlot[]) =>
-  `[${slots.map((s) => (s.kind === 'empty' ? '-' : s.kind === 'tombstone' ? 'DEL' : s.key)).join(', ')}]`;
-
-/** The wasm's answer for one operation on `slots`: the reference every visualiser check uses. */
-export const wasmRun = (slots: readonly HashSlot[], op: HashOp): HashRunResult =>
-  runHashTableStepLog({ capacity: CAPACITY, slots: [...slots], op });
-
-/** Inserts `keys` in order into an empty table through the wasm. */
-export const wasmLoad = (keys: readonly number[]): HashSlot[] =>
-  keys.reduce<HashSlot[]>((slots, key) => wasmRun(slots, { kind: 'insert', key }).slots, table());
 
 export const canvasElement = (): Element => {
   const canvas = document.querySelector(getCanvasTarget().canvas);

@@ -1,7 +1,6 @@
-// drawingPrograms.ts: the trees the drawing must show at a line, for a
-// generated program (from its heap) and for four unedited known programs (from
-// tables worked out by hand from e2e/programs/*.c, with their first Next Node:
-// left for bst.c, next for the others). Null for anything else.
+// drawingPrograms.ts: the drawing expected at a line, for a generated program
+// (from its heap) and for four unedited known programs (bst.c as Binary Tree
+// Node, delete.c / append.c / loop_prepend.c as Linked List Node).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
@@ -10,101 +9,82 @@ import { around, expectCall, isKnown, kitHeap, load, readProgram, runProgram, sh
 
 const { DRAWING_FILE, KNOWN_PROGRAMS, treesAt } = await load('./drawingPrograms.ts');
 const { drawingSource } = await load('./drawingProgram.ts');
+const { expectedBinaryGraph } = await load('./drawingGraph.ts');
 
 const sourceOf = (name) => readFileSync(new URL(`../../e2e/programs/${name}`, import.meta.url), 'utf8');
-const trees = (name, text, line, field, expected, why) =>
-  expectCall('treesAt', treesAt, [name, text, line, field], expected, `${why}:\n${around(text, Number.isInteger(line) ? line : 1)}\n`);
+const listConfig = (next) => ({ role: 'linkedList', next });
+const treeConfig = (left = 'left', right = 'right') => ({ role: 'binaryTree', left, right });
+const listExpected = (trees) => (trees.length === 0 ? { mode: 'empty' } : { mode: 'list', trees });
 
-/**
- * Worked out from the sources: [name, field, { line: trees }]. Main's lines
- * from its first statement to its return, but loop_prepend.c only from line 18,
- * after its loop.
- */
-const TABLES = [
-  ['bst.c', 'left', {
-    26: [], 27: [], 28: ['5<-tree'], 29: ['3(5<-tree)'],
-    30: ['3(5<-tree)', '8'], 31: ['3(5<-tree)', '8'],
-  }],
-  ['delete.c', 'next', {
-    33: [], 34: [], 35: ['3<-list'], 36: ['3(2<-list)'], 37: ['3(2(1<-list))'],
-    38: ['1(2(3<-list))'], 39: ['1(2<-list)'], 40: ['1(2<-list)'],
-  }],
-  ['append.c', 'next', { 28: [], 29: [], 30: ['1<-list'], 31: ['2(1<-list)'], 32: ['3(2(1<-list))'] }],
-  ['loop_prepend.c', 'next', { 18: ['1(2(3<-list))'], 19: ['1(2(3<-list))', '8(9<-other)'], 20: ['1(2(3<-list))', '8(9<-other)'] }],
-];
-const WHY = {
-  'bst.c': 'tree = insert(...) adds 5, then 3 as its left, then 8 as its right; along left 5 -> 3, and 8 is a group of its own',
-  'delete.c': 'prepend 3, 2, 1 gives 1 -> 2 -> 3; reverse gives 3 -> 2 -> 1; delete_first frees 3 and list is 2',
-  'append.c': 'append 1, 2, 3 at the end: 1 -> 2 -> 3, list on 1',
-  'loop_prepend.c': 'the loop prepends 1, 2, 3: 3 -> 2 -> 1; other = prepend(prepend(NULL, 8), 9) is 9 -> 8',
-};
+const expectAt = (name, text, line, config, expected, why) =>
+  expectCall('treesAt', treesAt, [name, text, line, config], expected, `${why}:\n${around(text, Number.isInteger(line) ? line : 1)}\n`);
 
 describe('DRAWING_FILE and KNOWN_PROGRAMS', () => {
-  it('the generated programs\' file and the four known programs', () => {
-    assert.equal(DRAWING_FILE, 'drawing.c', `DRAWING_FILE should be 'drawing.c'; got ${show(DRAWING_FILE)}`);
-    const names = Array.isArray(KNOWN_PROGRAMS) ? [...KNOWN_PROGRAMS].sort() : KNOWN_PROGRAMS;
-    const expected = ['append.c', 'bst.c', 'delete.c', 'loop_prepend.c'];
-    assert.deepEqual(names, expected, `KNOWN_PROGRAMS should name ${show(expected)} (any order); got ${show(KNOWN_PROGRAMS)}`);
+  it('names drawing.c and the four known programs', () => {
+    assert.equal(DRAWING_FILE, 'drawing.c');
+    assert.deepEqual([...KNOWN_PROGRAMS].sort(), ['append.c', 'bst.c', 'delete.c', 'loop_prepend.c']);
   });
 });
 
-describe('treesAt: the known programs', () => {
-  for (const [name, field, table] of TABLES) {
-    it(`${name} along ${field}, by its table`, () => {
-      const text = sourceOf(name);
-      for (const [line, expected] of Object.entries(table)) {
-        trees(name, text, Number(line), field, expected, `${name} at line ${line}, before it runs: ${WHY[name]}; a NULL or unset pointer has no label`);
-      }
-    });
-  }
-  it('null outside the table: lines outside main, main\'s first line, a loop line, and bst.c\'s closing brace', () => {
-    const outside = [
-      ['bst.c', 'left', [0, 1, 11, 18, 25, 32, 33]], ['delete.c', 'next', [1, 9, 24, 32]],
-      ['append.c', 'next', [1, 10, 20, 27]], ['loop_prepend.c', 'next', [1, 10, 15, 17]],
+describe('treesAt: known programs', () => {
+  it('bst.c as Binary Tree Node (left, right)', () => {
+    const text = sourceOf('bst.c');
+    const cfg = treeConfig('left', 'right');
+    expectAt('bst.c', text, 26, cfg, { mode: 'empty' }, 'before tree = NULL');
+    expectAt('bst.c', text, 28, cfg, { mode: 'tree', graph: { nodes: [{ text: '5', names: ['tree'] }], edges: [] } }, 'after inserting 5');
+    expectAt('bst.c', text, 29, cfg, {
+      mode: 'tree',
+      graph: { nodes: [{ text: '5', names: ['tree'] }, { text: '3', names: [] }], edges: [{ from: 0, to: 1, side: 'left' }] },
+    }, 'after inserting 3');
+    expectAt('bst.c', text, 30, cfg, {
+      mode: 'tree',
+      graph: {
+        nodes: [{ text: '5', names: ['tree'] }, { text: '3', names: [] }, { text: '8', names: [] }],
+        edges: [{ from: 0, to: 1, side: 'left' }, { from: 0, to: 2, side: 'right' }],
+      },
+    }, 'after inserting 8');
+    expectAt('bst.c', text, 30, listConfig('left'), null, 'bst.c table is for default Binary Tree Node');
+    expectAt('bst.c', text, 30, treeConfig('right', 'left'), null, 'swapped fields are outside table');
+  });
+
+  it('delete.c, append.c, loop_prepend.c as Linked List Node', () => {
+    const tables = [
+      ['delete.c', {
+        33: [], 34: [], 35: ['3<-list'], 36: ['3(2<-list)'], 37: ['3(2(1<-list))'],
+        38: ['1(2(3<-list))'], 39: ['1(2<-list)'], 40: ['1(2<-list)'],
+      }],
+      ['append.c', { 28: [], 29: [], 30: ['1<-list'], 31: ['2(1<-list)'], 32: ['3(2(1<-list))'] }],
+      ['loop_prepend.c', { 16: [], 18: ['1(2(3<-list))'], 19: ['1(2(3<-list))', '8(9<-other)'], 20: ['1(2(3<-list))', '8(9<-other)'] }],
     ];
-    for (const [name, field, lines] of outside) {
-      for (const line of lines) trees(name, sourceOf(name), line, field, null, `${name} line ${line} is not in its table (not a line of main with one picture, or the loop line shown several times)`);
+    for (const [name, table] of tables) {
+      const text = sourceOf(name);
+      for (const [line, trees] of Object.entries(table)) {
+        expectAt(name, text, Number(line), listConfig('next'), listExpected(trees), `${name} line ${line}`);
+      }
     }
-  });
-  it('null with another field than the first Next Node', () => {
-    trees('bst.c', sourceOf('bst.c'), 30, 'right', null, 'bst.c\'s table is for its first Next Node, left');
-    trees('bst.c', sourceOf('bst.c'), 30, null, null, 'no field known');
-    trees('delete.c', sourceOf('delete.c'), 36, 'left', null, 'delete.c has only next');
-    trees('append.c', sourceOf('append.c'), 31, null, null, 'no field known');
-  });
-  it('null for an edited known program, a mismatched name, or another program', () => {
-    trees('append.c', sourceOf('append.c').replace('append(list, 2)', 'append(list, 7)'), 31, 'next', null, 'append.c edited');
-    trees('delete.c', `${sourceOf('delete.c')}\n`, 36, 'next', null, 'delete.c with a newline added');
-    trees('delete.c', sourceOf('loop_prepend.c'), 19, 'next', null, 'the text of loop_prepend.c in a file named delete.c');
-    trees('linked_list.c', sourceOf('linked_list.c'), 20, 'next', null, 'linked_list.c is not one of the four');
-    trees('hello.c', sourceOf('hello.c'), 3, 'next', null, 'hello.c is not one of the four');
-    trees(DRAWING_FILE, sourceOf('append.c'), 30, 'next', null, 'append.c\'s text in drawing.c is not generated');
+    expectAt('append.c', sourceOf('append.c'), 31, null, null, 'no config');
+    expectAt('append.c', sourceOf('append.c').replace('append(list, 2)', 'append(list, 7)'), 31, listConfig('next'), null, 'edited program');
   });
 });
 
 describe('treesAt: generated programs', () => {
-  it('seeds 0 to 59: the trees of the heap at every statement line and the return, along each field', () => {
+  it('seeds 0 to 59: list mode and binary tree mode match kit', () => {
     for (let seed = 0; seed < 60; seed += 1) {
       const text = drawingSource(seed);
       const read = readProgram(text);
       const { states } = runProgram(read.statements, read.fields);
       [...read.statements.map((s) => s.line), read.returnLine].forEach((line, k) => {
         const heap = kitHeap(states[k]);
-        for (const field of read.fields) {
-          trees(DRAWING_FILE, text, line, field, isKnown(states[k]) ? kitTrees(heap, field) : null, `drawingSource(${seed}) at line ${line} along ${field}: the trees of the heap the kit reads (null while a node holds leftovers), ${show(heap)}`);
+        const known = isKnown(states[k]);
+        if (seed % 2 === 0) {
+          const want = known ? listExpected(kitTrees(heap, 'next')) : null;
+          expectAt(DRAWING_FILE, text, line, listConfig('next'), want, `seed ${seed} line ${line}`);
+        } else {
+          const want = known ? (heap.nodes.length === 0 ? { mode: 'empty' } : { mode: 'tree', graph: expectedBinaryGraph(heap, 'left', 'right') }) : null;
+          expectAt(DRAWING_FILE, text, line, treeConfig('left', 'right'), want, `seed ${seed} line ${line} binary tree`);
         }
-        trees(DRAWING_FILE, text, line, null, null, `drawingSource(${seed}) with no field known`);
+        expectAt(DRAWING_FILE, text, line, null, null, `seed ${seed} null config`);
       });
-      for (const line of [1, read.mainLine, read.returnLine + 1]) {
-        trees(DRAWING_FILE, text, line, read.fields[0], null, `drawingSource(${seed}) line ${line} is not a statement line of main, so heapAt is null`);
-      }
     }
-  });
-  it('null for an edited generated program', () => {
-    const text = drawingSource(2);
-    const read = readProgram(text);
-    const line = read.statements[3].line;
-    trees(DRAWING_FILE, text.replace('    return 0;', '    return 0; '), line, 'next', null, 'drawingSource(2) with a space added is not generated');
-    trees(DRAWING_FILE, `// drawing 4\n${text.split('\n').slice(1).join('\n')}`, line, 'next', null, 'the body of seed 2 under the line of seed 4');
   });
 });

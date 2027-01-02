@@ -1,7 +1,6 @@
-// The C programs the debugger spec opens: every e2e/programs/*.c (only
-// compile_error.c fails to compile) but all_headers.c, freed_next.c,
-// shared_next.c and long_values.c, and the examples the debugger is bundled
-// with. The seeded file system holds both, as LocalStorageFS stores it.
+// The C programs the debugger spec opens: the e2e programs imported below, of
+// which only compile_error.c fails to compile, and the examples the debugger is
+// bundled with. The seeded file system holds both, as LocalStorageFS stores it.
 // annotate.c is known too, but only the Configure spec (2c.3) writes it, and
 // drawing.c, which the drawing spec (2c.4) writes and fills with generated
 // programs.

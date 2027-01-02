@@ -43,8 +43,12 @@ export const writeRecording = <Case, Played>(topic: string, name: string, record
 
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 
-/** The client the page served, as an `about` says it: the commit checked out and the last one that changed client/. */
+/**
+ * The client the page served, as an `about` says it: the commit checked out and the last one that changed client/. When
+ * E2E_BASE_URL is the build of another commit, E2E_RECORDED_CLIENT has to say which.
+ */
 export const clientCommit = (): string => {
+  if (process.env.E2E_RECORDED_CLIENT) return process.env.E2E_RECORDED_CLIENT;
   const head = git('rev-parse', '--short=8', 'HEAD');
   const client = git('log', '-1', '--format=%h ("%s")', '--abbrev=8', '--', 'client');
   return `The production build of client/ as it is at ${head} (last changed in ${client}), served by vite preview.`;

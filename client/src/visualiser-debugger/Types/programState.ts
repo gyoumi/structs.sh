@@ -1,3 +1,5 @@
+import type { HeapEntry } from '@/Services/debugger/wasm/heap';
+
 // TODO: should an explicit 'null' be includded in addresses? Or should it map to 0x00
 export type Addr = `0x${string}`;
 export type Name = string;
@@ -53,14 +55,8 @@ export type MemoryValue = { addr: string; typeName: string; value: RecordedValue
 export type NativeTypeName = NativeType['typeName'];
 
 export type Stack = Record<Name, MemoryValue>;
-/** A struct that another starts with: its `field`, or that array's first element. */
-export type StructStart = {
-  field: Name;
-  typeName: string;
-  startsWith?: StructStart;
-};
-export type HeapValue = MemoryValue & { startsWith?: StructStart };
-export type Heap = Record<Addr, HeapValue>;
+export type HeapStruct = HeapEntry;
+export type Heap = Record<Addr, HeapStruct>;
 
 export type ProgramState = {
   location: {
@@ -78,18 +74,6 @@ export const isStructTypeName = (typeName: string): typeName is StructType['type
 
 export const isPointerType = (typeName: string): typeName is PointerType['typeName'] =>
   typeName.endsWith('*');
-
-export const isArrayType = (typeName: string): typeName is ArrayType['typeName'] =>
-  typeName.endsWith('[]');
-
-export const isNativeTypeName = (typeName: string): typeName is NativeTypeName =>
-  typeName === 'int' ||
-  typeName === 'float' ||
-  typeName === 'double' ||
-  typeName === 'char' ||
-  isStructTypeName(typeName) ||
-  isPointerType(typeName) ||
-  isArrayType(typeName);
 
 export const INITIAL_PROGRAM_STATE: ProgramState = {
   location: {

@@ -2,20 +2,27 @@
 import '@/test/setup';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { DrawnNode } from './homeView';
+import type { DrawnArea } from './drawnArea';
 import SvgComponent from './svgComponent';
 
 const GLIDE_TIMEOUT = 5000;
 
-/** Nine nodes 200 apart, "list" on the first, as long_list.c draws them: room -70..1710 x -140..170. */
-const NINE: readonly DrawnNode[] = Object.freeze(
-  Array.from({ length: 9 }, (_, i) =>
-    Object.freeze({ x: 200 * i, y: 0, names: Object.freeze(i === 0 ? ['list'] : []) })
-  )
-);
+/** Nine nodes 200 apart with a name under the first: bounds -70..1710 x -140..170, the nodes' middle (800, 0). */
+const NINE: DrawnArea = {
+  centre: { x: 800, y: 0 },
+  bounds: { left: -70, right: 1710, top: -140, bottom: 170 },
+  covered: [],
+};
+
+/** The first three of them. */
+const THREE: DrawnArea = {
+  centre: { x: 200, y: 0 },
+  bounds: { left: -70, right: 510, top: -140, bottom: 170 },
+  covered: [],
+};
 
 /** Shows the drawing in a pane whose size changes reach the observer only through `notify`. */
-function showDrawing(initial: { width: number; height: number }, nodes: readonly DrawnNode[] = []) {
+function showDrawing(initial: { width: number; height: number }, area: DrawnArea | null = null) {
   let pane = initial;
   let callback: ResizeObserverCallback = () => {};
   vi.stubGlobal(
@@ -34,7 +41,7 @@ function showDrawing(initial: { width: number; height: number }, nodes: readonly
     () => new DOMRect(0, 0, pane.width, pane.height)
   );
   const { container } = render(
-    <SvgComponent nodes={nodes}>
+    <SvgComponent area={area}>
       <circle />
     </SvgComponent>
   );
@@ -101,9 +108,9 @@ describe('the debugger drawing in a resized pane', () => {
   }, 15_000);
 });
 
-// The phone pane 364x638 shows 1000 x 1752.75 at 100%. The 1780-wide room needs
+// The phone pane 364x638 shows 1000 x 1752.75 at 100%. The 1780-wide bounds need
 // 1000 / 1780 = 56.18%: a viewBox 1780 x 1276 * 1.78 = 2271.28, centred on the
-// room's middle x 820 and the mean y 0.
+// bounds' middle x 820 and the nodes' middle y 0.
 const PHONE = { width: 364, height: 638 };
 const PHONE_HOME = [-70, -1135.64, 1780, 2271.28];
 
@@ -172,15 +179,14 @@ describe('the debugger drawing locked on a drawing too big for 100%', () => {
     );
   }, 15_000);
 
-  it('a drawing that fits stays at 100% on its mean', async () => {
-    const three = [0, 1, 2].map((i) => ({ x: 200 * i, y: 0, names: i === 0 ? ['list'] : [] }));
-    const drawing = showDrawing(PHONE, three);
+  it("a drawing that fits stays at 100% on its nodes' middle", async () => {
+    const drawing = showDrawing(PHONE, THREE);
     drawing.resize(PHONE, { notify: true });
     expect(
       drawing.label(),
       'three nodes in a 364x638 pane fit, so the label should show 100%'
     ).toBe('100%');
-    // At 100% the viewBox is 1000 x 1276 round the mean (200, 0).
+    // At 100% the viewBox is 1000 x 1276 round (200, 0).
     await expectViewBox(drawing, [-300, -638, 1000, 1276], 'three nodes in a 364x638 pane');
   }, 15_000);
 });

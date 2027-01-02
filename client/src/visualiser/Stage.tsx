@@ -10,7 +10,7 @@ import {
   useRef,
 } from 'react';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
-import { unionBounds } from '@/visualiser-src/common/bounds';
+import { overlapOf, unionBounds } from '@/visualiser-src/common/bounds';
 import { CanvasTarget, DEFAULT_CANVAS_TARGET } from '@/visualiser-src/common/canvasTarget';
 import { FitMode, insetOf, ViewTransition, visibleBounds } from './stageBounds';
 import { stageCameraReducer } from './stageCamera';
@@ -33,13 +33,19 @@ interface StageProps {
   target?: CanvasTarget;
   /** The smallest scale fitting draws at: a bigger drawing is panned to follow the step's focus. */
   minScale?: number;
+  /** Whether a panned drawing shows what the last step worked on after a skip to the end, or stays where it is. */
+  followsSkip?: boolean;
 }
 
-/** Where a playing run is heading: the drawing's upcoming bounds and the part the step works on. */
+/** Where a run is heading: the drawing's upcoming bounds and the part the step works on. */
 type Ahead = { status: 'running'; bounds: DrawingBounds | null; focus: DrawingBounds | null };
 
-/** A complete run: no step is to come, so it is fitted to what is drawn. */
-type Finished = { status: 'finished' };
+/** A finished run, and the part its last step worked on, which may be gone from the drawing. */
+type Finished = { status: 'finished'; focus: DrawingBounds | null };
+
+/** A new layout that a run is changing to is moved to smoothly. One that replaces the drawing isn't. */
+const layoutTransition = (run: Ahead | Finished): ViewTransition =>
+  run.status === 'running' && run.bounds ? 'smooth' : 'instant';
 
 const idOf = (selector: string) => selector.replace(/^#/, '');
 
@@ -50,6 +56,7 @@ const Stage = ({
   children,
   target = DEFAULT_CANVAS_TARGET,
   minScale,
+  followsSkip = false,
 }: StageProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -60,11 +67,17 @@ const Stage = ({
   const step = useSnapshot((s) => s.step);
   const targetBounds = useSnapshot((s) => s.bounds);
   const focus = useSnapshot((s) => s.focus);
+  const speed = useSnapshot((s) => s.speed);
+  const runId = useSnapshot((s) => s.lastRun?.id ?? null);
   const now: Ahead | Finished = complete
-    ? { status: 'finished' }
+    ? { status: 'finished', focus: null }
     : { status: 'running', bounds: targetBounds, focus };
-  const latestRef = useRef({ run: now });
-  latestRef.current = { run: now };
+  const latestRef = useRef({ run: now, runId });
+  latestRef.current = { run: now, runId };
+  /** The run that last changed the layout. Its old layout is only drawn in its first step. */
+  const relaidRunRef = useRef<number | null>(null);
+  /** Whether the stage was last fitted in that step, to the old layout and the new one together. */
+  const fitsBothRef = useRef(false);
   const prevStep = useRef(step);
 
   const zoomFromCentre = useCallback((factor: number) => {
@@ -89,8 +102,9 @@ const Stage = ({
       const svg = svgRef.current;
       const container = containerRef.current;
       if (!svg || !container) return;
-      const ahead = run?.status === 'running' ? run : null;
-      const box = unionBounds(visibleBounds(svg), ahead?.bounds ?? null);
+      const visible = visibleBounds(svg);
+      const box = run?.status === 'running' ? unionBounds(visible, run.bounds) : visible;
+      const worked = run?.focus ?? null;
       const { width, height } = container.getBoundingClientRect();
       dispatchCamera({
         type,
@@ -99,10 +113,11 @@ const Stage = ({
         options: {
           mode,
           transition,
-          insetTop: insetOf(container, 'top'),
-          insetRight: insetOf(container, 'right'),
+          insetTop: insetOf(container, 'top') ?? 0,
+          insetRight: insetOf(container, 'right') ?? 0,
+          insetRightUntil: insetOf(container, 'right-until'),
           minScale,
-          focus: ahead?.focus,
+          focus: run?.status === 'finished' ? overlapOf(worked, visible) : worked,
         },
       });
     },
@@ -111,15 +126,20 @@ const Stage = ({
 
   useLayoutEffect(() => {
     prevStep.current = 0;
-    dispatchFit('reset-fit', 'always', 'instant', latestRef.current.run);
+    const { run, runId: id } = latestRef.current;
+    const transition = layoutTransition(run);
+    relaidRunRef.current = transition === 'smooth' ? id : null;
+    fitsBothRef.current = relaidRunRef.current !== null;
+    dispatchFit('reset-fit', 'always', transition, run);
   }, [layoutVersion, dispatchFit]);
 
   useEffect(() => {
     let second = 0;
     const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() =>
-        dispatchFit('auto-fit', 'always', 'instant', latestRef.current.run)
-      );
+      second = requestAnimationFrame(() => {
+        const { run } = latestRef.current;
+        dispatchFit('auto-fit', 'always', layoutTransition(run), run);
+      });
     });
     return () => {
       cancelAnimationFrame(first);
@@ -128,24 +148,39 @@ const Stage = ({
   }, [layoutVersion, dispatchFit]);
 
   useLayoutEffect(() => {
+    // A press that doesn't drag leaves the stage in auto, and what it missed is caught up with then.
+    if (camera.status === 'dragging') return;
     const jumped = Math.abs(step - prevStep.current) > 1;
     prevStep.current = step;
-    if (camera.status === 'manual' || camera.status === 'dragging') return;
+    const { runId: id } = latestRef.current;
+    const showsBoth = step === 0 && id !== null && id === relaidRunRef.current;
+    const relaid = showsBoth !== fitsBothRef.current;
+    fitsBothRef.current = showsBoth;
+    if (camera.status === 'manual') return;
     dispatchFit(
       'auto-fit',
-      complete ? 'always' : 'if-overflowing',
+      complete || relaid ? 'always' : 'if-overflowing',
       jumped ? 'instant' : 'smooth',
-      complete ? { status: 'finished' } : { status: 'running', bounds: targetBounds, focus }
+      complete
+        ? { status: 'finished', focus: jumped && followsSkip ? focus : null }
+        : { status: 'running', bounds: targetBounds, focus }
     );
-  }, [step, complete, targetBounds, focus, camera.status, dispatchFit]);
+  }, [step, complete, targetBounds, focus, camera.status, followsSkip, dispatchFit]);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
-    const observer = new ResizeObserver(() => dispatchFit('auto-fit', 'always', 'instant'));
+    const observer = new ResizeObserver(() =>
+      dispatchFit(
+        'auto-fit',
+        'always',
+        'instant',
+        minScale === undefined ? null : latestRef.current.run
+      )
+    );
     observer.observe(container);
     return () => observer.disconnect();
-  }, [dispatchFit]);
+  }, [dispatchFit, minScale]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -205,6 +240,9 @@ const Stage = ({
     scale: camera.status === 'unfitted' ? 1 : camera.scale,
   };
 
+  /** Steps last less at a higher speed, and a pan has to arrive before its step is over. */
+  const panSpeed = minScale === undefined ? 1 : Math.max(1, speed);
+
   const smooth =
     (camera.status === 'auto' || camera.status === 'manual') && camera.transition === 'smooth';
 
@@ -235,7 +273,10 @@ const Stage = ({
           style={
             camera.status === 'unfitted'
               ? { opacity: 0 }
-              : { transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})` }
+              : ({
+                  transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`,
+                  '--pan-speed': panSpeed,
+                } as CSSProperties)
           }
         />
       </div>

@@ -3,7 +3,7 @@ import { SVG, type Polygon, type Svg } from '@svgdotjs/svg.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getCanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import VisualiserController from '@/visualiser-src/controller/VisualiserController';
-import { freshElements } from '@/test/sortingParity';
+import { freshCanvases } from '@/test/sortingParity';
 import { stubSvgLayout } from '@/test/svgLayout';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
@@ -20,7 +20,7 @@ import SortsAnimationProducer from './SortsAnimationProducer';
 stubSvgLayout();
 
 beforeEach(() => {
-  freshElements([]);
+  freshCanvases();
 });
 
 /** Distinct test colours, borrowed from the canvas themes so none is hard-coded. */
@@ -111,7 +111,7 @@ describe('SortsAnimationProducer shared parts', () => {
       methods.filter(
         (method) => typeof (producer as unknown as Record<string, unknown>)[method] !== 'function'
       ),
-      `new SortsAnimationProducer(): pointer methods missing (should move up from SortsQuickAnimationProducer)`
+      'new SortsAnimationProducer(): pointer methods missing'
     ).toEqual([]);
     const after = (label: string, call: (step: SortsAnimationProducer) => void) => {
       const step = new SortsAnimationProducer();

@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HashOp, HashRunResult, HashSlot } from '@/Services/crumbs/crumbs';
 import { canvasTheme, setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import GraphicalDataStructureFactory from '@/visualiser-src/common/GraphicalDataStructureFactory';
 import { canvasThemes } from '@/visualiser/canvasThemes';
@@ -17,14 +16,16 @@ import {
   show,
   T,
   table,
-  wasmRun,
 } from '@/test/hashTableVisualiser';
 import { litRoles } from '@/test/hashTableLook';
+import { hashTableAnswer } from '@/test/hashTableModel';
+import { ins } from '@/test/hashTables';
+import type { HashSlot } from './c/hashTableStep';
 import GraphicalHashTable from './data-structure/GraphicalHashTable';
 
 /**
  * VisualiserSession with a hash table: retheme() redraws it, tombstones included, idle or mid-run
- * (docs/hash-table.md, step R). Needs `pnpm run crumbs` first.
+ * (docs/hash-table.md, step R).
  */
 
 setUpHashTableEnvironment();
@@ -38,8 +39,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   setCanvasTheme();
 });
-
-const ins = (key: number): HashOp => ({ kind: 'insert', key });
 
 describe('VisualiserSession.retheme() on a hash table with tombstones', () => {
   const TOMBSTONED = table({ 0: K(22), 3: T, 4: K(14), 5: T });
@@ -105,7 +104,7 @@ describe('VisualiserSession.retheme() on a hash table with tombstones', () => {
 
   it('mid-run insert 25 over a tombstone: rebuilds from the pre-run slots, stays paused at the same step, redraws dark', () => {
     const session = attach();
-    const after: HashRunResult = wasmRun(TOMBSTONED, ins(25));
+    const after = hashTableAnswer(TOMBSTONED, ins(25));
     expect(session.run('insert', ['25']), `run insert 25 on ${pictureOf(TOMBSTONED)}`).toBe('');
     const original = latest();
     expect(

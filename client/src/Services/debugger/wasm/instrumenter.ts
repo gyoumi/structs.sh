@@ -1,6 +1,6 @@
-import { staticScopes } from './staticScopes';
-import { compileC } from './clang';
+import { compileC, compileReactorC } from './clang';
 import { CompileResult } from './compilerTypes';
+import { staticScopes } from './staticScopes';
 
 const INSTRUMENTER_URL = new URL('./generated/instrumenter.wasm', import.meta.url);
 
@@ -8,7 +8,7 @@ const INSTRUMENTER_URL = new URL('./generated/instrumenter.wasm', import.meta.ur
 type InstrumenterExports = {
   memory: WebAssembly.Memory;
   alloc: (length: number) => number;
-  instrument: (pointer: number, length: number, wasmLength: number) => number;
+  instrument: (pointer: number, length: number, wasmLength: number, sourceLength: number) => number;
   result_ptr: () => number;
   result_len: () => number;
   free_result: () => void;
@@ -43,16 +43,18 @@ export const loadInstrumenter = () => {
 
 export const instrumentProgram = async (
   wasm: Uint8Array<ArrayBuffer>,
-  source = ''
+  source: string
 ): Promise<Uint8Array<ArrayBuffer>> => {
   const instrumenter = await loadInstrumenter();
+  const sourceBytes = new TextEncoder().encode(source);
   const scopes = staticScopes(source);
-  const length = wasm.length + scopes.length;
+  const length = wasm.length + sourceBytes.length + scopes.length;
   const input = instrumenter.alloc(length);
   const bytes = new Uint8Array(instrumenter.memory.buffer, input, length);
   bytes.set(wasm);
-  bytes.set(scopes, wasm.length);
-  const status = instrumenter.instrument(input, length, wasm.length);
+  bytes.set(sourceBytes, wasm.length);
+  bytes.set(scopes, wasm.length + sourceBytes.length);
+  const status = instrumenter.instrument(input, length, wasm.length, sourceBytes.length);
   // Read after the call: the instrumenter's memory may have grown.
   const output = new Uint8Array(
     instrumenter.memory.buffer,
@@ -66,15 +68,31 @@ export const instrumentProgram = async (
   return output;
 };
 
-export const compileAndInstrument = async (
-  fileName: string,
+const instrumentCompiled = async (
+  compiled: CompileResult,
   source: string
 ): Promise<CompileResult> => {
-  const compiled = await compileC(fileName, source);
   if (!compiled.ok) return compiled;
   try {
     return { ok: true, wasm: await instrumentProgram(compiled.wasm, source) };
   } catch (error) {
     return { ok: false, errors: error instanceof Error ? error.message : String(error) };
   }
+};
+
+export const compileAndInstrument = async (
+  fileName: string,
+  source: string
+): Promise<CompileResult> => instrumentCompiled(await compileC(fileName, source), source);
+
+// The instrumenter checks the annotations properly; this only finds the names.
+const SESSION_FUNCTION = /^\s*\/\/@structs[ \t]+(?:op|start)[ \t]*\([ \t]*([A-Za-z_]\w*)/gm;
+
+/**
+ * Compiles annotated C without a main to instrumented wasm for openSession:
+ * every function an `op` or `start` annotation names is exported.
+ */
+export const compileSession = async (fileName: string, source: string): Promise<CompileResult> => {
+  const functions = [...source.matchAll(SESSION_FUNCTION)].map(([, name]) => name);
+  return instrumentCompiled(await compileReactorC(fileName, source, functions), source);
 };

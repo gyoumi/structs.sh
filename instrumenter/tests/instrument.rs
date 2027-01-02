@@ -1,11 +1,12 @@
 //! The instrumenter adds calls to `structs.line`, `structs.local`,
-//! `structs.enter` and `structs.exit` to the program's functions, and describes
-//! their statements, variables and types in a `structs.debug` section. Whether the calls happen
-//! in the right places, and the variables read right, is tested by running
-//! programs: see client/src/Services/debugger/wasm/recording.*.test.ts.
+//! `structs.enter`, `structs.exit`, `structs.read`, `structs.written` and
+//! others to the program's functions, and describes their statements, variables
+//! and types in a `structs.debug` section. Whether the calls happen in the
+//! right places, and the variables read right, is tested by running programs:
+//! see client/src/Services/debugger/wasm/recording.*.test.ts and run.reads.test.ts.
 
 use structs_instrumenter::instrument;
-use wasmparser::{Parser, Payload, Validator};
+use wasmparser::{Parser, Payload, TypeRef, ValType, Validator};
 
 /// Programs from e2e/programs, and the C files in fixtures/, compiled as the
 /// browser compiles them (see fixtures/README.md).
@@ -26,7 +27,7 @@ const FIXTURES: [(&str, &[u8]); 7] = [
 ];
 
 /// Calls the instrumenter adds, which every instrumented program imports.
-const TRACE_IMPORTS: [&str; 8] = [
+const TRACE_IMPORTS: [&str; 10] = [
     "structs.allocated",
     "structs.enter",
     "structs.exit",
@@ -34,7 +35,9 @@ const TRACE_IMPORTS: [&str; 8] = [
     "structs.line",
     "structs.local",
     "structs.null",
+    "structs.read",
     "structs.reallocated",
+    "structs.written",
 ];
 
 /// The module's imports ("module.name"), exports and `structs.debug`.
@@ -69,7 +72,7 @@ fn read(wasm: &[u8]) -> (Vec<String>, Vec<String>, Option<String>) {
 #[test]
 fn every_program_comes_out_valid() {
     for (name, wasm) in FIXTURES {
-        let output = instrument(wasm)
+        let output = instrument(wasm, "")
             .unwrap_or_else(|error| panic!("{name}.wasm: instrument() failed: {error}"));
         Validator::new()
             .validate_all(&output)
@@ -83,7 +86,7 @@ fn every_program_comes_out_valid() {
 fn every_program_gains_the_trace_imports_and_keeps_its_exports() {
     for (name, wasm) in FIXTURES {
         let (imports, exports, _) = read(wasm);
-        let (new_imports, new_exports, _) = read(&instrument(wasm).unwrap());
+        let (new_imports, new_exports, _) = read(&instrument(wasm, "").unwrap());
 
         let mut expected = imports.clone();
         expected.extend(TRACE_IMPORTS.map(String::from));
@@ -99,9 +102,51 @@ fn every_program_gains_the_trace_imports_and_keeps_its_exports() {
     }
 }
 
+/// The parameter and result types of the function a module imports as `name`
+/// ("module.name"), if it imports one.
+fn imported_function_type(wasm: &[u8], name: &str) -> Option<(Vec<ValType>, Vec<ValType>)> {
+    let mut types = Vec::new();
+    let mut imported = None;
+    for payload in Parser::new(0).parse_all(wasm) {
+        match payload.expect("a readable module") {
+            Payload::TypeSection(section) => {
+                for group in section {
+                    for sub_type in group.expect("a readable type").into_types() {
+                        let function = sub_type.unwrap_func();
+                        types.push((function.params().to_vec(), function.results().to_vec()));
+                    }
+                }
+            }
+            Payload::ImportSection(section) => {
+                for import in section.into_imports() {
+                    let import = import.expect("a readable import");
+                    if format!("{}.{}", import.module, import.name) == name
+                        && let TypeRef::Func(index) = import.ty
+                    {
+                        imported = Some(index as usize);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    imported.map(|index| types[index].clone())
+}
+
+#[test]
+fn structs_read_takes_the_address_read_from() {
+    for (name, wasm) in FIXTURES {
+        assert_eq!(
+            imported_function_type(&instrument(wasm, "").unwrap(), "structs.read"),
+            Some((vec![ValType::I32], vec![])),
+            "{name}.wasm: after instrumenting, structs.read should be imported as a function taking one i32 (the address) and returning nothing"
+        );
+    }
+}
+
 /// The `structs.debug` section of an instrumented fixture.
 fn debug_section(wasm: &[u8]) -> String {
-    read(&instrument(wasm).unwrap())
+    read(&instrument(wasm, "").unwrap())
         .2
         .expect("a structs.debug section")
 }
@@ -273,7 +318,7 @@ fn a_program_without_debug_info_is_left_alone() {
     module.exports.add("_start", start);
     let wasm = module.emit_wasm();
 
-    let (imports, _, debug) = read(&instrument(&wasm).unwrap());
+    let (imports, _, debug) = read(&instrument(&wasm, "").unwrap());
 
     assert!(
         imports.is_empty(),
@@ -287,10 +332,42 @@ fn a_program_without_debug_info_is_left_alone() {
 
 #[test]
 fn bytes_that_are_not_wasm_are_an_error() {
-    let error = instrument(b"int main(void) { return 0; }")
+    let error = instrument(b"int main(void) { return 0; }", "")
         .expect_err("instrument(C source text as bytes) should fail");
     assert!(
         !error.is_empty(),
         "instrument(C source text as bytes): the error should say why"
+    );
+}
+
+#[test]
+fn a_jump_on_a_branchs_closing_brace_is_marked_and_nothing_else_is() {
+    let bst = include_bytes!("fixtures/bst.wasm");
+    let source = include_str!("../../e2e/programs/bst.c");
+    let jumps = |source: &str| -> Vec<u64> {
+        let output = instrument(bst, source).unwrap();
+        Validator::new()
+            .validate_all(&output)
+            .unwrap_or_else(|error| {
+                panic!("bst.wasm: the instrumented module should be valid wasm, but: {error}")
+            });
+        let debug: serde_json::Value = serde_json::from_str(&read(&output).2.unwrap()).unwrap();
+        debug["statements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|statement| statement["onlyJumps"] == true)
+            .map(|statement| statement["line"].as_u64().unwrap())
+            .collect()
+    };
+    assert_eq!(
+        jumps(source),
+        [19],
+        "bst.wasm with bst.c: lines of statements marked onlyJumps; line 19 is `}} else {{`"
+    );
+    assert_eq!(
+        jumps(""),
+        Vec::<u64>::new(),
+        "bst.wasm with no source: lines of statements marked onlyJumps"
     );
 }

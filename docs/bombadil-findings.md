@@ -5,6 +5,21 @@ Fix these in a dedicated follow-up phase after Bombadil coverage finishes. Each
 fix must include before/after verification videos proving reproduction and fix,
 and remove any temporary action-generator workaround recorded below.
 
+**On `structs-compiler`,** the debugger's drawing is new. It was checked against these findings on 28 December 2026
+by running their repros on it, except where the table says otherwise, and `dev` up to #319 was merged in on
+29 December. The findings `dev` still has stay open below, and Bombadil's debugger specs still read the old drawing.
+
+| Finding | On the new drawing |
+|---|---|
+| B29, B31, B32, B67 | Gone, but still open on `dev` |
+| B34, B37, B39 to B41, B45, B62 | Gone. `dev` fixed them in the old drawing, and the new one has its own code for them |
+| B33, B43, B44, B46 to B49 | Gone, with `dev`'s fix |
+| B50 | Gone, with `dev`'s fix, but centred on the middle of the nodes' bounding box and not on their mean |
+| B42 | Not seen. Its cause, `AnimatePresence`, isn't used, and the next step removes whatever a step left behind |
+| B30 | Gone: the settings are kept, and since #304 a closed section stays closed too |
+| B35, B36 | Gone. A next is now a field whose type, seen through typedefs, points to the struct itself (`links` in `TypeDeclaration`) |
+| B38 | Not run. The code it names works as before |
+
 - **B1. In-flight `createTree`/`load` fade-in resurrects hidden edges/nodes.** (Fixed in #309.)
   - **Found by:** `bstSettledTreeValid` (`1c.1`, 2/3 live runs on `/visualiser/binary-search-trees` and `/-1-2-3`).
   - **Repro:** Click `New binary search tree` (or load a tree), then within 400ms run `Rotate right`/`Rotate left`/`Delete` on a node with a child and skip/finish playback before the 400ms fade ends. A permanent `opacity: 1` stub edge (`DEFAULT_STUB_X = 32`, `lineDiffY = 75`) reappears pointing at empty space. The same `load()` 400ms fade-in race also occurs on `/visualiser/linked-lists` (reloading and running `Delete at index 6` → `Skip to end` before `GraphicalLinkedList.load()`'s fade finishes resurrects the deleted node at `opacity: 1` on top of its successor, observed in PR #267 CI).

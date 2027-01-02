@@ -5,21 +5,16 @@ import { Parser } from '../Component/Visualizer/Parser/parser';
 import { parserFactory } from '../Component/Visualizer/Parser/parserFactory';
 import { VisualizerComponent } from '../Component/Visualizer/Visulizer/visualizer';
 import { visualizerFactory } from '../Component/Visualizer/Visulizer/visualizerFactory';
+import { defaultAnnotation } from '../Component/Configuration/structRoles';
 import {
   DataStructureAnnotation,
-  DataStructureType,
   StackAnnotation,
   StructRole,
   UserAnnotation,
 } from '../Types/annotationType';
-import { Name, ProgramState, INITIAL_PROGRAM_STATE } from '../Types/programState';
+import { ProgramState, INITIAL_PROGRAM_STATE } from '../Types/programState';
 import { VisualizerType } from '../Types/visualizerType';
-import {
-  TypeSetting,
-  TypeSettingEvent,
-  syncTypeAnnotation,
-  transitionTypeSetting,
-} from './typeSettings';
+import { useFrontendStateStore } from './frontendStateStore';
 
 export type UiState = {
   visualizerDimension: {
@@ -32,7 +27,7 @@ export type UiState = {
 export type VisualizerConfig = {
   visualizerType: VisualizerType;
   userAnnotation: UserAnnotation;
-  typeSettings: Record<Name, TypeSetting>;
+  impossibleRoles: Record<string, StructRole>;
   visComponent: VisualizerComponent;
   parser: Parser;
   typeDeclarations: TypeDeclaration[];
@@ -59,7 +54,7 @@ export const DEFAULT_GLOBAL_STORE: GlobalStateStore = {
       stackAnnotation: {},
       typeAnnotation: {},
     },
-    typeSettings: {},
+    impossibleRoles: {},
     visComponent: visualizerFactory(VisualizerType.LINKED_LIST),
     parser: parserFactory(VisualizerType.LINKED_LIST),
     typeDeclarations: [],
@@ -68,10 +63,6 @@ export const DEFAULT_GLOBAL_STORE: GlobalStateStore = {
   consoleChunks: [],
 };
 
-export const NODE_SIZE = 30;
-export const EDGE_WIDTH = 6;
-export const NODE_MIN_DISTANCE = 75;
-
 type GlobalStoreActions = {
   setVisualizerType: (type: VisualizerType) => void;
   updateDimensions: (width: number, height: number) => void;
@@ -79,9 +70,8 @@ type GlobalStoreActions = {
   updateUserAnnotation: (annotation: UserAnnotation) => void;
   updateStackAnnotation: (annotation: StackAnnotation) => void;
   updateTypeAnnotation: (annotation: DataStructureAnnotation) => void;
-  setTypeRole: (declaration: TypeDeclaration, role: StructRole) => void;
-  setTypeNodeData: (declaration: TypeDeclaration, name: Name, typeName: string) => void;
-  setTypeNodeNext: (declaration: TypeDeclaration, name: Name, typeName: string) => void;
+  removeTypeAnnotation: (typeName: string) => void;
+  setImpossibleRole: (typeName: string, role: StructRole | null) => void;
   addTypeDeclaration: (type: TypeDeclaration) => void;
   setLatestProgramState: (programState: ProgramState) => void;
   clearTypeDeclarations: () => void;
@@ -90,34 +80,16 @@ type GlobalStoreActions = {
   resetConsoleChunks: () => void;
 };
 
-const applyTypeSettingEvent = (
-  state: GlobalStateStore,
-  event: TypeSettingEvent
-): { visualizer: VisualizerConfig } => {
-  const { typeSettings, userAnnotation } = state.visualizer;
-  const { typeName } = event.declaration;
-  const current = Object.prototype.hasOwnProperty.call(typeSettings, typeName)
-    ? typeSettings[typeName]
-    : undefined;
-  const nextSetting = transitionTypeSetting(current, event);
-  return {
-    visualizer: {
-      ...state.visualizer,
-      typeSettings: {
-        ...typeSettings,
-        [typeName]: nextSetting,
-      },
-      userAnnotation: {
-        ...userAnnotation,
-        typeAnnotation: syncTypeAnnotation(userAnnotation.typeAnnotation, typeName, nextSetting),
-      },
-    },
-  };
+const withoutKey = <T,>(record: Record<string, T>, key: string): Record<string, T> => {
+  if (!(key in record)) return record;
+  const next = { ...record };
+  delete next[key];
+  return next;
 };
 
 export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalStoreActions>> =
   create<GlobalStateStore & GlobalStoreActions>()(
-    devtools((set) => ({
+    devtools((set, get) => ({
       ...DEFAULT_GLOBAL_STORE,
       setVisualizerType: (type: VisualizerType) => {
         set(
@@ -162,6 +134,7 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
           false,
           'updateUserAnnotation'
         );
+        useFrontendStateStore.getState().setAnnotation(get().visualizer.userAnnotation);
       },
       updateStackAnnotation: (stackAnnotation) => {
         set(
@@ -180,22 +153,17 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
           false,
           'updateStackAnnotation'
         );
+        useFrontendStateStore.getState().setAnnotation(get().visualizer.userAnnotation);
       },
       updateTypeAnnotation: (typeAnnotation) => {
         set(
           (state) => ({
             visualizer: {
               ...state.visualizer,
-              typeSettings:
-                typeAnnotation.type === DataStructureType.LinkedList
-                  ? {
-                      ...state.visualizer.typeSettings,
-                      [typeAnnotation.typeName]: {
-                        status: 'linkedList',
-                        annotation: typeAnnotation,
-                      },
-                    }
-                  : state.visualizer.typeSettings,
+              impossibleRoles: withoutKey(
+                state.visualizer.impossibleRoles,
+                typeAnnotation.typeName
+              ),
               userAnnotation: {
                 ...state.visualizer.userAnnotation,
                 typeAnnotation: {
@@ -208,44 +176,71 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
           false,
           'updateTypeAnnotation'
         );
+        useFrontendStateStore.getState().setAnnotation(get().visualizer.userAnnotation);
       },
-      setTypeRole: (declaration: TypeDeclaration, role: StructRole) => {
+      removeTypeAnnotation: (typeName) => {
         set(
-          (state) => applyTypeSettingEvent(state, { type: 'setRole', declaration, role }),
+          (state) => ({
+            visualizer: {
+              ...state.visualizer,
+              impossibleRoles: withoutKey(state.visualizer.impossibleRoles, typeName),
+              userAnnotation: {
+                ...state.visualizer.userAnnotation,
+                typeAnnotation: withoutKey(
+                  state.visualizer.userAnnotation.typeAnnotation,
+                  typeName
+                ),
+              },
+            },
+          }),
           false,
-          'setTypeRole'
+          'removeTypeAnnotation'
         );
+        useFrontendStateStore.getState().setAnnotation(get().visualizer.userAnnotation);
       },
-      setTypeNodeData: (declaration: TypeDeclaration, name: Name, typeName: string) => {
+      setImpossibleRole: (typeName, role) => {
         set(
-          (state) =>
-            applyTypeSettingEvent(state, { type: 'setNodeData', declaration, name, typeName }),
+          (state) => ({
+            visualizer: {
+              ...state.visualizer,
+              impossibleRoles:
+                role === null
+                  ? withoutKey(state.visualizer.impossibleRoles, typeName)
+                  : { ...state.visualizer.impossibleRoles, [typeName]: role },
+            },
+          }),
           false,
-          'setTypeNodeData'
-        );
-      },
-      setTypeNodeNext: (declaration: TypeDeclaration, name: Name, typeName: string) => {
-        set(
-          (state) =>
-            applyTypeSettingEvent(state, { type: 'setNodeNext', declaration, name, typeName }),
-          false,
-          'setTypeNodeNext'
+          'setImpossibleRole'
         );
       },
       addTypeDeclaration: (type: TypeDeclaration) => {
+        const annotation = defaultAnnotation(type);
         set(
           (state) => {
-            const next = applyTypeSettingEvent(state, { type: 'declare', declaration: type });
+            const { userAnnotation, typeDeclarations } = state.visualizer;
             return {
               visualizer: {
-                ...next.visualizer,
-                typeDeclarations: [...state.visualizer.typeDeclarations, type],
+                ...state.visualizer,
+                typeDeclarations: [...typeDeclarations, type],
+                userAnnotation:
+                  annotation === null
+                    ? userAnnotation
+                    : {
+                        ...userAnnotation,
+                        typeAnnotation: {
+                          ...userAnnotation.typeAnnotation,
+                          [annotation.typeName]: annotation,
+                        },
+                      },
               },
             };
           },
           false,
           'addTypeDeclaration'
         );
+        if (annotation !== null) {
+          useFrontendStateStore.getState().setAnnotation(get().visualizer.userAnnotation);
+        }
       },
       setLatestProgramState: (programState: ProgramState) => {
         set({ latestProgramState: programState }, false, 'setLatestProgramState');
@@ -256,7 +251,7 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
             visualizer: {
               ...state.visualizer,
               typeDeclarations: [],
-              typeSettings: {},
+              impossibleRoles: {},
               userAnnotation: {
                 ...state.visualizer.userAnnotation,
                 typeAnnotation: {},
@@ -272,7 +267,7 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
           (state) => ({
             visualizer: {
               ...state.visualizer,
-              typeSettings: {},
+              impossibleRoles: {},
               userAnnotation: {
                 stackAnnotation: {},
                 typeAnnotation: {},
@@ -282,6 +277,7 @@ export const useGlobalStore: UseBoundStore<StoreApi<GlobalStateStore & GlobalSto
           false,
           'clearUserAnnotation'
         );
+        useFrontendStateStore.getState().setAnnotation(get().visualizer.userAnnotation);
       },
       appendConsoleChunks: (chunk: string | string[]) => {
         if (Array.isArray(chunk)) {

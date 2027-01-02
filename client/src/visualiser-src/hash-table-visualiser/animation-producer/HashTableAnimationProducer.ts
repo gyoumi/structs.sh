@@ -1,10 +1,9 @@
-import type { HashOp, HashSlot, HashStep } from '@/Services/crumbs/crumbs';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import SortsAnimationProducer from '@/visualiser-src/sorting-visualiser/animation-producer/SortsAnimationProducer';
+import type { HashSlot, HashStep, HashTableStep } from '../c/hashTableStep';
 import { HashTableView, keyLook, keyOpacity } from '../data-structure/HashTableCanvas';
 import { bucketBounds, tableBounds } from '../util/layout';
-import { lineForStep, snippetFor } from '../util/stepLines';
 import {
   INITIAL_VISUAL_STATE,
   advanceVisualState,
@@ -44,7 +43,7 @@ const changedSlot = (step: HashStep): { index: number; slot: HashSlot } | null =
 };
 
 /**
- * Plays one operation's `HashStep` log over a drawn table with sorting's highlights and pointer.
+ * Plays one operation's steps over a drawn table with sorting's highlights and pointer.
  * Each step moves the pointer, changes a key and fades the wrap arc first, then highlights the
  * buckets and holds.
  */
@@ -57,12 +56,10 @@ export default class HashTableAnimationProducer extends SortsAnimationProducer {
 
   public constructor(
     private readonly view: HashTableView,
-    private readonly op: HashOp,
     slots: readonly HashSlot[]
   ) {
     super();
     this.slots = slots.map((slot) => ({ ...slot }));
-    this.renderCode(snippetFor(op.kind));
   }
 
   protected get counter(): number {
@@ -78,20 +75,45 @@ export default class HashTableAnimationProducer extends SortsAnimationProducer {
   }
 
   /** Adds one timestamped step per entry in `steps`. */
-  public playSteps(steps: readonly HashStep[]): void {
+  public playSteps(steps: readonly HashTableStep[]): void {
     steps.forEach((step) => this.playStep(step));
   }
 
-  private playStep(step: HashStep): void {
-    const prevLastProbed =
-      this.visual.lastProbed.status === 'probed' ? this.visual.lastProbed.slot : null;
-    const prev = this.visual;
-    const { next, pointerTransition, wrapTransition, slotChanges } = advanceVisualState(prev, step);
+  /** Fades every key and `DEL` out of the buckets, without ending the step. */
+  public emptyBuckets(): void {
+    this.slots.forEach((slot, index) => {
+      if (slot.kind !== 'empty') this.changeKey(index, { kind: 'empty' });
+    });
+  }
+
+  /** Puts the pointer, the wrap arc and the lit buckets back at rest, as a step if `timestamped`. */
+  public rest(timestamped: boolean): void {
+    const { pointer, target, wrap } = this.visual;
+    this.visual = INITIAL_VISUAL_STATE;
+    this.focusBox = tableBounds();
+    if (pointer.status === 'shown') this.hidePointers(this.view.pointer);
+    if (wrap === 'shown') this.fadeWrap('hide');
+    if (pointer.status === 'shown') this.highlightBucket(pointer.index, { kind: 'idle' });
+    if (target.status === 'remembered') this.highlightBucket(target.index, { kind: 'idle' });
+    this.finishSequence(timestamped);
+  }
+
+  /** Moves the hidden pointer under bucket `index`, in the colour the next key's pointer fades in with. */
+  public parkPointer(index: number): void {
+    this.placePointer(this.view.pointer, index);
+    this.highlightPointer(this.view.pointer, colorForRole('probe'));
+  }
+
+  private playStep(step: HashTableStep): void {
+    const { next, pointerTransition, wrapTransition, slotChanges } = advanceVisualState(
+      this.visual,
+      step
+    );
     this.visual = next;
     this.focusBox =
       next.pointer.status === 'shown' ? bucketBounds(next.pointer.index) : tableBounds();
 
-    this.highlightCode(lineForStep(this.op.kind, step, prevLastProbed));
+    this.highlightCode(step.line);
     const changed = changedSlot(step);
     if (changed) this.changeKey(changed.index, changed.slot);
     this.fadeWrap(wrapTransition);

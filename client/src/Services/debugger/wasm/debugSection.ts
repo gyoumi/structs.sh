@@ -50,15 +50,44 @@ export type DebugSection = {
   /** Each statement `structs.line` reports: its line and the variables in scope. */
   statements: {
     line: number;
+    /** It's only the jump on a branch's closing brace, over its `else`, so it isn't a step. */
+    onlyJumps?: true;
     /** Innermost scope first, and `static` variables last. */
     variables: DebugVariable[];
   }[];
   types: (DebugType | VariableLengthArray)[];
 };
 
+/** `isChar` is for plain `char`: `signed char` and `unsigned char` are usually small numbers. */
+export type TreeField = { name: string; typeName: string; isChar: boolean };
+
+/** How a struct could be drawn as a tree. */
+export type TreeOptions = {
+  /** Fields that can be the value: numbers, `char`, enums, `_Bool` and arrays of `char`. */
+  values: TreeField[];
+  /** Fields that point to the struct itself. */
+  links: TreeField[];
+  /** What findTrees picked, or null when it's not a tree node by itself. */
+  found: { value: string; left: string; right: string } | null;
+};
+
+/** What a node can show when the struct is drawn as a list. */
+export type ListOptions = {
+  /** Numbers, `char`, enums, `_Bool`, arrays of `char`, pointers and structs. */
+  values: TreeField[];
+  /** The name of the one to show unless the user picks another. */
+  value: string;
+};
+
 export type TypeDeclaration = {
   typeName: string;
   fields: { name: string; typeName: string }[];
+  /** The fields that point to the struct or union itself. Only for one that has any. */
+  links?: string[];
+  /** Only for a struct that has `links`, and not for a union or a typedef. */
+  list?: ListOptions;
+  /** Only for a struct that could be drawn as a tree. */
+  tree?: TreeOptions;
 };
 
 const EMPTY: DebugSection = { functions: [], statements: [], types: [] };
@@ -88,45 +117,15 @@ export const unqualifiedType = (types: DebugType[], index: number): DebugType =>
   return type.kind === 'qualified' && type.to !== null ? unqualifiedType(types, type.to) : type;
 };
 
-const structOf = (types: DebugSection['types'], index: number | null) => {
-  const type = index === null ? null : types[index];
-  if (type?.kind === 'typedef' || type?.kind === 'qualified') return structOf(types, type.to);
-  return type?.kind === 'struct' ? type : null;
-};
+type Struct = Extract<DebugType, { kind: 'struct' }>;
 
-/**
- * The named struct types, and typedefs of them, that the program's variables
- * use directly or through pointers, arrays and fields.
- */
-export const structDeclarations = (debug: DebugSection): TypeDeclaration[] => {
-  const { types } = debug;
-  const seen = new Set<number>();
-  const declarations: TypeDeclaration[] = [];
-  const visit = (index: number | null) => {
-    if (index === null || seen.has(index)) return;
-    seen.add(index);
-    const type = types[index];
-    const struct = structOf(types, index);
-    const named = type.kind === 'typedef' || (type.kind === 'struct' && !isAnonymousStruct(type));
-    if (struct?.kind === 'struct' && named) {
-      declarations.push({
-        typeName: type.name,
-        fields: struct.fields.map((field) => ({
-          name: field.name,
-          typeName: types[field.type].name,
-        })),
-      });
-    }
-    if (type.kind === 'pointer' || type.kind === 'typedef' || type.kind === 'qualified') {
-      visit(type.to);
-    } else if (type.kind === 'array' || type.kind === 'variable-length array') {
-      visit(type.of);
-    } else if (type.kind === 'struct') {
-      type.fields.forEach((field) => visit(field.type));
-    }
-  };
-  debug.statements.forEach((statement) =>
-    statement.variables.forEach((variable) => visit(variable.type))
-  );
-  return declarations;
+/** The fields that point to the struct itself, seen through typedefs and qualifiers. */
+export const selfLinks = (types: DebugType[], struct: Struct): Struct['fields'] => {
+  const index = types.indexOf(struct);
+  return struct.fields.filter((field) => {
+    const type = resolveType(types, field.type);
+    return (
+      type.kind === 'pointer' && type.to !== null && resolveTypeIndex(types, type.to) === index
+    );
+  });
 };

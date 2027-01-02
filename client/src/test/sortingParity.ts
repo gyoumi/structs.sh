@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, vi } from 'vitest';
 import { CODE_CANVAS, CODE_CONTAINER, VISUALISER_CANVAS } from '@/visualiser-src/common/constants';
-import GraphicalSortsElement from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSortsElement';
 
 /** Shared setup for the sorting visualiser vs crumbs wasm parity tests. Needs `pnpm run crumbs` first. */
 
@@ -33,12 +32,11 @@ export const setUpParityEnvironment = () => {
   afterAll(() => restoreFetch?.());
 };
 
-/** Fresh canvases, then the values as sorting elements ready for a visualiser algorithm. */
-export const freshElements = (values: number[]): GraphicalSortsElement[] => {
+/** Empties the page's canvases. */
+export const freshCanvases = () => {
   const visualiserId = VISUALISER_CANVAS.replace(/^#/, '');
   const codeId = CODE_CANVAS.replace(/^#/, '');
   document.body.innerHTML = `<svg id="${visualiserId}"></svg><svg id="${codeId}"></svg><div id="${CODE_CONTAINER}"></div>`;
-  return values.map((value) => GraphicalSortsElement.from(value));
 };
 
 export const formatArray = (values: readonly number[]) => `[${values.join(', ')}]`;
@@ -46,8 +44,8 @@ export const formatArray = (values: readonly number[]) => `[${values.join(', ')}
 const LCG_MODULUS = 2147483647;
 const LCG_MULTIPLIER = 48271;
 
-/** Park-Miller LCG: deterministic and exact in IEEE-754. */
-const createRng = (seed: number) => {
+/** Park-Miller LCG: deterministic and exact in IEEE-754. Its answers are from 0 to one below what they're given. */
+export const createRng = (seed: number) => {
   let state = (((seed % (LCG_MODULUS - 1)) + (LCG_MODULUS - 1)) % (LCG_MODULUS - 1)) + 1;
   const next = (maxExclusive: number): number => {
     state = (state * LCG_MULTIPLIER) % LCG_MODULUS;

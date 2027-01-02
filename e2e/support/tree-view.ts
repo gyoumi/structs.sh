@@ -137,11 +137,12 @@ function readTreeView(svg: SVGSVGElement, roles: Record<string, string>, helpers
   });
 
   const centres = placed.map((node, index) => ({ label: labels[index], x: node.centre.x, y: node.centre.y }));
-  // The drawn node whose centre is at `p` (to within 6), else the stub spot below `from` (32 to its left or right
-  // and 75 down, where today's build points the edge to a child it doesn't have), else the grid spot there.
+  // The drawn node whose centre is at `p` (to within 6.1), else the stub spot below `from` (32 to its left or right
+  // and 75 down, where today's build points the edge to a child it doesn't have), else the grid spot there. Not 6:
+  // the recordings were made when a tip was read 0.075 short, and an arrow in crumb 25's is 6.05 from its node.
   const endAt = (p: Point, from: Point | null = null): { name: string; at: Point | null; off: number } => {
     const hit = centres.map((centre) => ({ centre, gap: Math.hypot(p.x - centre.x, p.y - centre.y) })).sort((a, b) => a.gap - b.gap)[0];
-    if (hit && hit.gap <= 6) return { name: hit.centre.label, at: hit.centre, off: hit.gap };
+    if (hit && hit.gap <= 6.1) return { name: hit.centre.label, at: hit.centre, off: hit.gap };
     for (const [name, dx] of [['↙', -32], ['↘', 32]] as const) {
       const stub = from ? { x: from.x + dx, y: from.y + 75 } : null;
       if (stub && Math.hypot(p.x - stub.x, p.y - stub.y) <= 6) return { name, at: stub, off: Math.hypot(p.x - stub.x, p.y - stub.y) };

@@ -1,16 +1,20 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import type { HeapOrder } from '@/Services/crumbs/crumbs';
-import { isHeap, type HeapState } from '@/visualiser-src/heap-visualiser/util/heapState';
+import {
+  isHeap,
+  type HeapOrder,
+  type HeapState,
+} from '@/visualiser-src/heap-visualiser/util/heapState';
 import { withFrameClock } from '@/test/hashTableVisualiser';
-import { show } from '@/test/heapScene';
-import { keyProblems, setUpHeapWasmEnvironment } from '@/test/heapRun';
+import { HEAP_CODE } from '@/test/heapCode';
+import { keyProblems } from '@/test/heapRun';
+import { setUpHeapEnvironment, show } from '@/test/heapScene';
 import { restingShownProblems } from '@/test/heapStops';
 import { settle } from '@/test/heapTimeline';
 import { canvasThemes } from './canvasThemes';
 import { VisualiserSession } from './session';
 
-setUpHeapWasmEnvironment();
+setUpHeapEnvironment();
 
 const MAX_HEAP: HeapState = { order: 'max', items: [9, 4, 7, 1, 3] };
 const MIN_HEAP: HeapState = { order: 'min', items: [1, 3, 7, 4, 9] };
@@ -155,4 +159,62 @@ describe('VisualiserSession on a heap keeps the order the picker shows', () => {
       session.dispose();
     });
   });
+});
+
+/** The signs that compare two of the heap's keys in the code, such as `h->a[i] > h->a[p]`. */
+const signsIn = (code: string) =>
+  Array.from(code.matchAll(/h->a\[\w+\] ([<>]) h->a\[\w+\]/g), ([, sign]) => sign);
+
+describe('the code a heap session shows is of the order the heap has', () => {
+  const RUNS = [
+    { command: 'insert', args: ['5'], operation: 'insert' },
+    { command: 'pop', args: [], operation: 'pop' },
+  ] as const;
+
+  it.each([
+    { from: MAX_HEAP, there: 'switchToMin', back: 'switchToMax' },
+    { from: MIN_HEAP, there: 'switchToMax', back: 'switchToMin' },
+  ])(
+    'a $from.order-heap: insert, pop, a switch to its own order, then the same after $there and after $back',
+    ({ from, there, back }) => {
+      withFrameClock(() => {
+        const session = heapSession(from);
+        const rebuildBy = (command: string) =>
+          ({ command, args: [], operation: 'rebuild' }) as const;
+        const runs = [
+          ...RUNS,
+          rebuildBy(back),
+          rebuildBy(there),
+          ...RUNS,
+          rebuildBy(there),
+          rebuildBy(back),
+          ...RUNS,
+        ];
+        runs.forEach(({ command, args, operation }, index) => {
+          const before = session.state as HeapState;
+          const what = `run ${index + 1}, session.run('${command}', ${show(args)}) on ${show(before)}`;
+          expect(session.run(command, [...args]), what).toBe('');
+          const { order } = session.state as HeapState;
+          const { code, stepCount } = session.getSnapshot();
+          const text = code.join('\n');
+          const sign = order === 'max' ? '>' : '<';
+          expect(
+            [...new Set(signsIn(text))],
+            `${what}: how the code shown for a ${order}-heap compares keys`
+          ).toEqual([sign]);
+          expect(text, `${what}: the code shown`).toBe(HEAP_CODE[order][operation]);
+          const own = operation === 'rebuild' && before.order === order;
+          expect(
+            stepCount === 0,
+            `${what}: ${own ? 'the heap already has that order, so no steps' : 'some steps'}, got ${stepCount}`
+          ).toBe(own);
+          session.finish();
+          settle();
+          if (own) expect(session.state, `${what}: the heap, as it was`).toEqual(before);
+          expectDrawn((session.state as HeapState).items, `${what}, finished`);
+        });
+        session.dispose();
+      });
+    }
+  );
 });

@@ -153,6 +153,16 @@ export class StageGeometry {
     await this.page.mouse.up();
   }
 
+  /** Presses the mouse at the stage's centre, drags it by (`dx`, `dy`) when they aren't 0, and does `during` before letting go. */
+  async hold(dx: number, dy: number, during: () => Promise<void>): Promise<void> {
+    const { x, y } = await this.centre();
+    await this.page.mouse.move(x, y);
+    await this.page.mouse.down();
+    if (dx !== 0 || dy !== 0) await this.page.mouse.move(x + dx, y + dy, { steps: 8 });
+    await during();
+    await this.page.mouse.up();
+  }
+
   /** Turns the mouse wheel over the stage's centre (negative `deltaY` zooms in). */
   async wheel(deltaY: number): Promise<void> {
     const { x, y } = await this.centre();

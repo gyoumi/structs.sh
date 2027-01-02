@@ -34,6 +34,11 @@ export class TransportControls {
     return this.toolbar.getByRole('button', { name });
   }
 
+  /** The step readout, `Step N of M` or `No steps yet`, which a narrow screen hides. */
+  get stepReadout(): Locator {
+    return this.toolbar.locator('xpath=..').getByText(/^\s*(No steps yet|Step \d+ of \d+)\s*$/);
+  }
+
   get timeline(): Locator {
     return this.page.getByRole('slider', { name: 'Animation progress' });
   }
@@ -48,6 +53,11 @@ export class TransportControls {
   }
 
   // ---------------------------------------------------------------- reading
+
+  /** The step readout's text, read even where a narrow screen hides it. */
+  async readout(): Promise<string> {
+    return ((await this.stepReadout.textContent()) ?? '').trim();
+  }
 
   /** How far through the animation playback is, from 0 to 100 (not rounded). */
   async progress(context?: string): Promise<number> {
@@ -96,6 +106,11 @@ export class TransportControls {
 
   async stepForward(): Promise<void> {
     await this.clickWhenReady(this.button('Next step'), 'Next step button in Playback toolbar', 'stepping forward');
+  }
+
+  /** Presses `Next step` from the keyboard, which leaves the mouse where it is, held or not. */
+  async stepForwardByKey(): Promise<void> {
+    await this.button('Next step').press('Enter');
   }
 
   async stepBack(): Promise<void> {

@@ -9,6 +9,8 @@ import {
 import { formatAddress } from './values';
 import { fitsInMemory, LocatedVariable } from './variables';
 
+export type { HeapEntry, HeapField } from './heapEntry';
+
 export type Allocation = { start: number; size: number };
 
 export const LOWEST_VALID_ADDRESS = 1024;
@@ -61,7 +63,9 @@ export const readHeap = (
   allocationOf: (address: number) => Allocation | null,
   /** Called now and then during a long walk; it may throw to stop it. */
   checkTime: () => void = () => {},
-  remembered: RememberedStructsOptions = {}
+  remembered: RememberedStructsOptions = {},
+  /** Whether anything was written to these bytes since they were allocated. */
+  isWritten: (address: number, size: number) => boolean = () => true
 ): Record<string, HeapEntry> => {
   /** The type of the struct that has each heap entry, by address. */
   const entryTypes = new Map<number, number>();
@@ -208,7 +212,7 @@ export const readHeap = (
   const heap: Record<string, HeapEntry> = Object.create(null);
   entryTypes.forEach((type, address) => {
     tick();
-    heap[formatAddress(address)] = readHeapEntry(types, type, memory, address);
+    heap[formatAddress(address)] = readHeapEntry(types, type, memory, address, isWritten);
   });
   return heap;
 };

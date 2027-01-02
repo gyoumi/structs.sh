@@ -7,8 +7,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  ANNOTATE_ROWS, ANNOTATE_TYPES, COMPILED, deepFreeze, DEFAULTS, empty, expectCall, expectSameFirst, fieldChosen, IMPOSSIBLE, ITEM, listed, listNode, load,
-  NODE, NOT_VISUALIZED, PAIR, settingsWith, show, stackRole, stepArrived, tabSelected, toggled, typeRole, view,
+  ANNOTATE_ROWS, ANNOTATE_TYPES, BST_NODE, COMPILED, deepFreeze, DEFAULTS, empty, expectCall, expectSameFirst, fieldChosen, IMPOSSIBLE, IMPOSSIBLE_TREE, ITEM, listed, listNode, load,
+  NODE, NOT_VISUALIZED, PAIR, settingsWith, show, stackRole, stepArrived, tabSelected, toggled, treeNode, typeRole, view,
 } from './configTestKit.mjs';
 
 const { FRESH_CONFIG, areTypesDefault, defaultSetting, stackRoleOf, transition, isFieldChanged } = await load('./configWatch.ts');
@@ -18,7 +18,9 @@ const expectSame = (state, event, why) => expectSameFirst('transition', transiti
 /** Each [event, expected] applied in turn from `start`. */
 const play = (start, steps, why) => steps.reduce((state, [event, expected]) => expectNext(state, event, expected, why), start);
 const LL = 'linkedList';
+const BT = 'binaryTree';
 const NV = 'notVisualized';
+const LB = 'labelled';
 const AT5 = { latest: 5 };
 
 describe('FRESH_CONFIG and defaultSetting', () => {
@@ -30,8 +32,7 @@ describe('FRESH_CONFIG and defaultSetting', () => {
     expectCall('defaultSetting', defaultSetting, [ITEM], listNode('int id', 'struct item * next'), 'item has a self pointer; both selects start at their first choice');
     expectCall('defaultSetting', defaultSetting, [NODE], listNode('int value', 'struct node * next'), 'node has a self pointer');
     expectCall('defaultSetting', defaultSetting, [PAIR], NOT_VISUALIZED, 'pair has no self pointer');
-    const bst = { name: 'struct node', values: ['int value', 'struct node * left', 'struct node * right'], nexts: ['struct node * left', 'struct node * right'] };
-    expectCall('defaultSetting', defaultSetting, [bst], listNode('int value', 'struct node * left'), 'bst.c: Next Node starts at left, its first choice');
+    expectCall('defaultSetting', defaultSetting, [BST_NODE], treeNode('int value', 'struct node * left', 'struct node * right'), 'bst.c defaults to Binary Tree Node');
   });
 });
 
@@ -79,6 +80,15 @@ describe('typeRoleChosen', () => {
     expectSame(listed(AT5), typeRole('struct pair', NV), 'pair is already Not Visualized');
     expectSame(listed({ settings: settingsWith({ 'struct pair': IMPOSSIBLE }), ...AT5 }), typeRole('struct pair', LL), 'impossible is Linked List Node already');
   });
+  it('Binary Tree Node on struct item succeeds and swaps left/right; on pair/node is impossible', () => {
+    const asTree = listed({ settings: settingsWith({ 'struct item': treeNode('int id', 'struct item * next', 'struct item * prev') }), latest: 5 });
+    const swapped = listed({ settings: settingsWith({ 'struct item': treeNode('int id', 'struct item * prev', 'struct item * next') }), latest: 5 });
+    play(listed(AT5), [
+      [typeRole('struct item', BT), asTree],
+      [fieldChosen('struct item', 'left', 'struct item * prev'), swapped],
+      [typeRole('struct node', BT), listed({ settings: { ...swapped.settings, 'struct node': IMPOSSIBLE_TREE }, latest: 5 })],
+    ], 'Binary Tree Node switches struct item and rejects single-link struct node');
+  });
   it('unknown names are ignored, also names of Object.prototype', () => {
     for (const name of ['struct other', 'item', 'constructor', '__proto__', 'toString', 'hasOwnProperty']) {
       for (const role of [LL, NV]) expectSame(listed(AT5), typeRole(name, role), `${show(name)} is not a listed type`);
@@ -98,7 +108,7 @@ describe('fieldChosen', () => {
       [fieldChosen('struct item', 'next', 'struct item * prev'), listed({ settings: settingsWith({ 'struct item': listNode('int id', 'struct item * prev') }), latest: 5 })],
       [stepArrived(7), listed({ settings: settingsWith({ 'struct item': listNode('int id', 'struct item * prev') }), latest: 7 })],
       [fieldChosen('struct item', 'next', 'struct item * next'), listed({ latest: 7 })],
-    ], 'each real change updates the field');
+    ], 'field changes apply and survive new steps');
     expectNext(listed(AT5), fieldChosen('struct node', 'data', 'struct node * next'), listed({ settings: settingsWith({ 'struct node': listNode('struct node * next', 'struct node * next') }), latest: 5 }), 'node data can be its next pointer');
   });
   it('the choice a select already shows changes nothing', () => {
@@ -130,12 +140,13 @@ describe('stackRoleOf', () => {
     role(FRESH_CONFIG, 'struct item * list', LL, 'no choices before the first step');
   });
   it("the user's choice for the name, whatever the row's type (B38)", () => {
-    const stack = { list: NV, count: LL, head: NV };
+    const stack = { list: NV, count: LB, head: NV };
     role(listed({ stack }), 'struct item * list', NV, 'list turned off');
     role(listed({ stack }), 'int count', LL, 'count turned on');
     role(listed({ stack }), 'struct node * head', NV, 'head off in one function is off in every function');
     role(listed({ stack }), 'int * head', NV, 'by name only');
     role(listed({ stack }), 'struct item * last', LL, 'last was not chosen');
+    role(listed({ settings: settingsWith({ 'struct item': treeNode('int id', 'struct item * next', 'struct item * prev') }) }), 'struct item * list', BT, 'pointer to a binary tree struct takes Binary Tree Node role');
   });
   it('names of Object.prototype are ordinary names', () => {
     for (const name of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
@@ -150,20 +161,20 @@ describe('stackRoleChosen', () => {
     play(listed(AT5), [
       [stackRole('struct item * list', NV), listed({ stack: { list: NV }, latest: 5 })],
       [stepArrived(8), listed({ stack: { list: NV }, latest: 8 })],
-      [stackRole('int count', LL), listed({ stack: { list: NV, count: LL }, latest: 8 })],
+      [stackRole('int count', LL), listed({ stack: { list: NV, count: LB }, latest: 8 })],
     ], 'only what the user chose is kept, by variable name');
   });
   it('turning a choice back keeps it as an explicit choice, so it holds for the name everywhere', () => {
-    const back = play(listed({ stack: { count: LL }, ...AT5 }), [
+    const back = play(listed({ stack: { count: LB }, ...AT5 }), [
       [stackRole('int count', NV), listed({ stack: { count: NV }, latest: 5 })],
     ], 'count off after on');
     expectCall('stackRoleOf', stackRoleOf, [back, 'int * count'], NV, 'the client stores null for the name: a pointer named count is off too');
-    expectNext(listed({ stack: { list: NV }, ...AT5 }), stackRole('struct item * list', LL), listed({ stack: { list: LL }, latest: 5 }), 'list back on');
+    expectNext(listed({ stack: { list: NV }, ...AT5 }), stackRole('struct item * list', LL), listed({ stack: { list: LB }, latest: 5 }), 'list back on');
   });
   it('choosing what the row already shows changes nothing, whatever its default', () => {
     expectSame(listed(AT5), stackRole('struct item * list', LL), 'a pointer is on by default');
     expectSame(listed(AT5), stackRole('int count', NV), 'a non-pointer is off by default');
-    expectSame(listed({ stack: { count: LL }, ...AT5 }), stackRole('int count', LL), 'already on');
+    expectSame(listed({ stack: { count: LB }, ...AT5 }), stackRole('int count', LL), 'already on');
     expectSame(listed({ stack: { head: NV }, ...AT5 }), stackRole('struct node * head', NV), 'off by name in another call');
     expectSame(listed({ stack: { head: NV }, ...AT5 }), stackRole('int * head', NV), 'off by name in another function');
   });
@@ -197,8 +208,8 @@ describe('the view: sections and tabs', () => {
   });
   it('settings and stack choices survive toggles and tabs', () => {
     const settings = settingsWith({ 'struct item': listNode('double weight', 'struct item * prev'), 'struct pair': IMPOSSIBLE, 'struct node': NOT_VISUALIZED });
-    const start = listed({ settings, stack: { list: NV, count: LL }, latest: 12 });
-    const at = (shownView) => listed({ shownView, settings, stack: { list: NV, count: LL }, latest: 12 });
+    const start = listed({ settings, stack: { list: NV, count: LB }, latest: 12 });
+    const at = (shownView) => listed({ shownView, settings, stack: { list: NV, count: LB }, latest: 12 });
     play(start, [
       [toggled('types'), at(view({ typesOpen: false }))],
       [tabSelected('inspect'), at(view({ tab: 'inspect', typesOpen: false }))],

@@ -9,7 +9,7 @@
         "scripts/*.mjs",
         "bombadil/specs/*.ts"
       ],
-      "project": ["scripts/**/*.mjs", "e2e/**/*.ts", "bombadil/**/*.{ts,mjs}"]
+      "project": ["scripts/**/*.mjs", "verification/*.mjs", "e2e/**/*.ts", "bombadil/**/*.{ts,mjs}"]
     },
     "client": {}
   },
@@ -31,9 +31,6 @@
     "client/src/utils/constants.ts",
     "client/src/utils/markdown-util.ts",
     "client/src/visualiser-debugger/Component/FileTree/Util/util.tsx",
-    "client/src/visualiser-debugger/Component/Visualizer/Parser/treeParser.ts",
-    "client/src/visualiser-debugger/Component/Visualizer/Parser/util/graph.ts",
-    "client/src/visualiser-debugger/Component/Visualizer/Parser/util/rootedTree.ts",
     "client/src/visualiser-debugger/Component/Visualizer/Util/debugger.tsx",
     "client/src/visualiser-src/linked-list-visualiser/util/typedefs.ts"
   ]

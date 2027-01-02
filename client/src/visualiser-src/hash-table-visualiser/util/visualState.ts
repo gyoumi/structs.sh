@@ -1,4 +1,4 @@
-import type { HashSlot, HashStep } from '@/Services/crumbs/crumbs';
+import type { HashStep } from '../c/hashTableStep';
 
 export type HighlightRole = 'probe' | 'success' | 'danger';
 
@@ -9,8 +9,6 @@ export type PointerState =
 export type TargetState = { status: 'none' } | { status: 'remembered'; index: number };
 
 export type WrapState = 'hidden' | 'shown';
-
-export type LastProbedState = { status: 'none' } | { status: 'probed'; slot: HashSlot };
 
 export type SlotVisualRole =
   | { kind: 'idle' }
@@ -31,7 +29,6 @@ export interface TableVisualState {
   readonly pointer: PointerState;
   readonly target: TargetState;
   readonly wrap: WrapState;
-  readonly lastProbed: LastProbedState;
 }
 
 export interface SlotRoleChange {
@@ -52,13 +49,13 @@ export const INITIAL_VISUAL_STATE: TableVisualState = {
   pointer: { status: 'hidden' },
   target: { status: 'none' },
   wrap: 'hidden',
-  lastProbed: { status: 'none' },
 };
 
 /** Pointer visibility, slot, and semantic role for one hash-table step. */
 export const pointerForStep = (step: HashStep): PointerState => {
   switch (step.kind) {
     case 'computeHash':
+    case 'computeSecondHash':
     case 'notFound':
     case 'tableFull':
       return { status: 'hidden' };
@@ -131,9 +128,9 @@ export const transitionPointer = (prev: PointerState, next: PointerState): Point
   }
 };
 
-/** Whether this probe moved from the last bucket back to bucket 0. */
-const isWrapProbe = (step: HashStep): boolean =>
-  step.kind === 'probe' && step.index === 0 && step.probeNumber > 1;
+/** Whether this probe went past the last bucket, and so moved left. */
+const isWrapProbe = (prev: PointerState, step: HashStep): boolean =>
+  step.kind === 'probe' && prev.status === 'shown' && step.index < prev.index;
 
 const transitionWrap = (prev: WrapState, next: WrapState): WrapTransition => {
   if (prev === next) return 'unchanged';
@@ -146,12 +143,10 @@ export const advanceVisualState = (
   step: HashStep
 ): VisualStepTransition => {
   const probes = step.kind === 'probe' ? step.probeNumber : prev.probes;
-  const lastProbed: LastProbedState =
-    step.kind === 'probe' ? { status: 'probed', slot: step.slot } : prev.lastProbed;
   const pointer = pointerForStep(step);
   const target = targetForStep(step);
-  const wrap: WrapState = isWrapProbe(step) ? 'shown' : 'hidden';
-  const next: TableVisualState = { probes, pointer, target, wrap, lastProbed };
+  const wrap: WrapState = isWrapProbe(prev.pointer, step) ? 'shown' : 'hidden';
+  const next: TableVisualState = { probes, pointer, target, wrap };
 
   const affected = new Set<number>();
   if (prev.pointer.status === 'shown') affected.add(prev.pointer.index);

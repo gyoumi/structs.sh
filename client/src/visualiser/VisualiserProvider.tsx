@@ -1,12 +1,9 @@
-import { ReactNode, useEffect, useReducer } from 'react';
+import { ReactNode } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
-import { isCrumbsLoaded, loadCrumbs } from '@/Services/crumbs/crumbs';
 import { CanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import type { InitialDataSource } from './session';
 import { findTopic, parseSharedInitial, Topic } from './topics';
 import { SessionContext, useCreateSession, usePlaybackShortcuts } from './useVisualiser';
-import { initialWasmLoadState, wasmLoadReducer } from './wasmLoadState';
-import styles from './VisualiserProvider.module.css';
 
 interface VisualiserProviderProps {
   topic: Topic;
@@ -15,7 +12,7 @@ interface VisualiserProviderProps {
   children: ReactNode;
 }
 
-const SessionProvider = ({
+export const VisualiserProvider = ({
   topic,
   canvasTheme,
   getInitialData,
@@ -30,57 +27,6 @@ const SessionProvider = ({
   );
   usePlaybackShortcuts(session);
   return <SessionContext value={session}>{children}</SessionContext>;
-};
-
-export const VisualiserProvider = (props: VisualiserProviderProps) => {
-  const { topic } = props;
-  const [load, dispatch] = useReducer(wasmLoadReducer, undefined, () =>
-    initialWasmLoadState(Boolean(topic.requiresWasm), isCrumbsLoaded())
-  );
-
-  useEffect(() => {
-    if (load.status !== 'loading') return undefined;
-    const { attempt } = load;
-    let cancelled = false;
-    loadCrumbs().then(
-      () => {
-        if (!cancelled) dispatch({ type: 'loaded', attempt });
-      },
-      () => {
-        if (!cancelled) dispatch({ type: 'failed', attempt });
-      }
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [load]);
-
-  switch (load.status) {
-    case 'loading':
-      return (
-        <div className={styles.notice} role="status">
-          <span className={styles.spinner} aria-hidden="true" />
-          <p className={styles.message}>{`Loading ${topic.noun}…`}</p>
-        </div>
-      );
-    case 'error':
-      return (
-        <div className={styles.notice} role="alert">
-          <p className={styles.message}>{`Couldn’t load the ${topic.noun} visualiser.`}</p>
-          <button
-            type="button"
-            className={styles.retry}
-            onClick={() => dispatch({ type: 'retry' })}
-          >
-            Retry
-          </button>
-        </div>
-      );
-    case 'ready':
-      return <SessionProvider {...props} />;
-    default:
-      return load satisfies never;
-  }
 };
 
 interface TopicRouteProps {

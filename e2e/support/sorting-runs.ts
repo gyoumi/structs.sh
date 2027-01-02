@@ -11,12 +11,12 @@ export type Sort = (typeof SORTS)[number];
 
 /** One sort on one input, recorded from today's build. */
 export interface RecordedSortRun {
-  /** How many steps the run has: its readout ends at "Step M of M". 0 when it shows "No steps yet". */
+  /** How many steps the run has, at least one: its readout ends at "Step M of M". */
   steps: number;
   /** The values left to right once the run has ended. */
   end: number[];
-  /** The 1-based code line marked after each Next step from the start; null when the run has no steps. */
-  lines: number[] | null;
+  /** The 1-based code line marked after each Next step from the start. */
+  lines: number[];
 }
 
 export interface SortingRecording {
@@ -74,13 +74,12 @@ export class SortingPage {
 
   /**
    * Waits until the run has ended and reads the values and the drawing in the same poll, so values drawn for one
-   * frame mid-run can't pass: Replay offered at `Step <steps> of <steps>`, or Play and "No steps yet" when `steps`
-   * is 0, and the drawing every one of `values` as a plain bar at full strength, in order, each with its own number
-   * where today's build puts it and the height of its value, and no pointers (`describeView`'s notation). Every
-   * sort ends that way in today's build, a run with no steps included.
+   * frame mid-run can't pass: Replay offered at `Step <steps> of <steps>`, and the drawing every one of `values` as a
+   * plain bar at full strength, in order, each with its own number where today's build puts it and the height of its
+   * value, and no pointers (`describeView`'s notation). Every sort ends that way, on one or no values too.
    */
   async expectEnded(steps: number, values: number[], message: string, timeout = 60_000): Promise<void> {
-    const end = steps === 0 ? { button: 'Play', step: 'No steps yet' } : { button: 'Replay', step: `Step ${steps} of ${steps}` };
+    const end = { button: 'Replay', step: `Step ${steps} of ${steps}` };
     const drawing: DescribedView = { top: values.join(' '), below: '', pointers: '' };
     await expect
       .poll(async () => ({ ...(await this.playback.state(message)), values: await this.visualiser.values(), drawing: await this.drawing.describedNow() }), {

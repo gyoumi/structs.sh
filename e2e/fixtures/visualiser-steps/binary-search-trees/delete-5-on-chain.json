@@ -1,9 +1,9 @@
 {
  "about": {
   "page": "/visualiser/binary-search-trees/0512192633404754616875828996",
-  "client": "The production build of client/ as it is at fe3eb05f (last changed in 83131ab6 (\"feat(release): hide CRUMBS until the game server is deployed (#172)\")), served by vite preview.",
-  "recorded": "2026-12-20",
-  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader's notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
+  "client": "The production build of client/ as it is at 0491db00 (last changed in 0491db00 (\"refactor(visualisers): drop the BST and linked list pages' special cases\")), served by vite preview.",
+  "recorded": "2026-12-26",
+  "method": "e2e/record/visualiser-steps.spec.ts (pnpm run e2e:record-visualiser) opened the case in a fresh light-theme browser at Speed 5x, ran its `before` operations and then its operation, each until it ended by itself, and read what the page showed (ended). It then pressed Back to the start and Next step one step at a time with stepToTheEnd (e2e/support/step-loop.ts), which waits for each step to settle, and read after each step the Step N of M readout, the code line marked (null for none), the narration line and the drawing in the topic reader's notation (sorting-view.ts describeView, list-notation.ts describeList, tree-notation.ts describeTreeView, graph-view.ts describeGraph). It played the case twice at 1440x900 and once on a 390x844 phone; the three were identical, and the end matched the last step. This is the first 1440x900 take."
  },
  "case": {
   "topic": "binary-search-trees",
@@ -38,7 +38,7 @@
  "played": {
   "ended": {
    "readout": "Step 3 of 3",
-   "line": 22,
+   "line": 21,
    "narration": "Delete 5",
    "drawing": {
     "nodes": "12@0,0 19@1,1 26@2,2 33@3,3 40@4,4 47@5,5 54@6,6 61@7,7 68@8,8 75@9,9 82@10,10 89@11,11 96@12,12",
@@ -49,7 +49,7 @@
   "steps": [
    {
     "readout": "Step 1 of 3",
-    "line": 10,
+    "line": 9,
     "narration": "Delete 5",
     "drawing": {
      "nodes": "5[lit]@0,0 12@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
@@ -59,7 +59,7 @@
    },
    {
     "readout": "Step 2 of 3",
-    "line": 20,
+    "line": 19,
     "narration": "Delete 5",
     "drawing": {
      "nodes": "12@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
@@ -69,7 +69,7 @@
    },
    {
     "readout": "Step 3 of 3",
-    "line": 22,
+    "line": 21,
     "narration": "Delete 5",
     "drawing": {
      "nodes": "12@0,0 19@1,1 26@2,2 33@3,3 40@4,4 47@5,5 54@6,6 61@7,7 68@8,8 75@9,9 82@10,10 89@11,11 96@12,12",

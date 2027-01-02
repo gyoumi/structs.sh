@@ -11,10 +11,11 @@ import { extract, type Action, type State } from '@antithesishq/bombadil/browser
 import { ANNOTATE_PROGRAMS, SETTLED_LINE } from './annotatePrograms.ts';
 import { configDifference, optionsDifference, rolesDifference, type ShownConfig } from './configChecks.ts';
 import { drawingDifference, expectedDrawing, wrongLabels, type Expected } from './configDrawing.ts';
-import { areaAt, focusedSection, menusShown, readAreas, readDrawing, readOpenSelect, readShownConfig, type Area, type AreaWhat, type Section } from './configPage.ts';
+import { areaAt, focusedSection, menusShown, readAreas, readOpenSelect, readShownConfig, type Area, type AreaWhat, type Section } from './configPage.ts';
 import { NEW_SESSION, NO_CHECK, checkEvent, checkTransition, checkWords, sessionTransition, workOf, type Check, type CheckEvent, type Session } from './configProgress.ts';
 import { areTypesDefault, FRESH_CONFIG, isFieldChanged, transition, type ConfigEvent, type ConfigWatch } from './configWatch.ts';
 import { compiledSession, readDebugger } from './debuggerExtractor.ts';
+import { readDrawnGraph } from './drawingPage.ts';
 import { clickLabel } from './editorExtractor.ts';
 
 /** The same type with mutable arrays, as Bombadil's JSON cells need. */
@@ -123,13 +124,15 @@ function clickWords(what: AreaWhat, before: ConfigWatch, after: ConfigWatch): st
     case 'menuOption': {
       if (!changed) return ['choice', 'sameChoice'];
       const impossible = after.status === 'listed' && Object.hasOwn(after.settings, what.row) && after.settings[what.row].status === 'impossible';
-      const nonPointer = what.section === 'stack' && what.role === 'linkedList' && !what.row.includes('*');
+      const nonPointer = what.section === 'stack' && what.role !== 'notVisualized' && !what.row.includes('*');
       return ['choice', what.section === 'types' ? 'typeRole' : 'stackRole', ...(impossible ? ['impossible'] : []), ...(nonPointer ? ['nonPointerOn'] : [])];
     }
-    case 'option':
+    case 'option': {
       if (!changed) return ['choice', 'sameChoice'];
       // One select's choice must keep the other's: seen once that one is not the first.
-      return ['choice', 'field', `${what.field}=${what.choice}`, ...(isFieldChanged(after, what.row, what.field === 'data' ? 'next' : 'data') ? [`${what.field}KeepsOther`] : [])];
+      const other = what.field === 'data' ? 'next' : 'data';
+      return ['choice', 'field', `${what.field}=${what.choice}`, ...(isFieldChanged(after, what.row, other) ? [`${what.field}KeepsOther`] : [])];
+    }
     case 'role':
       return ['menuToggled'];
     case 'select':
@@ -216,7 +219,7 @@ function nextModel(state: State): Model {
   const compile = compiledSession().watch;
   const program = compile.status === 'started' ? compile.program.name : null;
   const shown = readShownConfig(doc);
-  const drawn = readDrawing(doc);
+  const drawn = readDrawnGraph(doc);
   // No line while no step is shown or another file is open, and then no rows to remember.
   if (watch.status === 'listed' && line !== null && shown.stack !== null) rowsByStep[`${program}:${index}`] = shown.stack.map((row) => row.text);
   // Only the session's own file highlights a line, so while another is open nothing is expected.

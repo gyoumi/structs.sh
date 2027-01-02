@@ -36,7 +36,19 @@ export type TraceEvent =
   /** The C library's malloc, calloc, realloc and free. */
   | { type: 'allocated'; pointer: number; size: number }
   | { type: 'freed'; pointer: number }
-  | { type: 'reallocated'; old: number; pointer: number; size: number };
+  | { type: 'reallocated'; old: number; pointer: number; size: number }
+  /**
+   * Each load and memory.copy the program's own functions make, after its
+   * NULL check: where the read starts, unsigned.
+   */
+  | { type: 'read'; address: number }
+  /**
+   * Each store, memory.copy and memory.fill outside the stack, the C
+   * library's too, before it's made, and all that calloc allocates. Also what
+   * this host writes for fd_read and random_get, on the stack or not. Both
+   * numbers are unsigned.
+   */
+  | { type: 'written'; address: number; size: number };
 
 export const NULL_DEREFERENCE_MESSAGE = 'NULL pointer dereference';
 
@@ -59,47 +71,54 @@ export type RunOptions = {
 
 export const WAITING_FOR_INPUT = new Error('The program is waiting for input.');
 
-class ProcExit {
+export class ProcExit {
   constructor(readonly code: number) {}
 }
 
+/** wasm passes addresses and sizes as signed 32-bit numbers. */
+const unsigned = (value: number) => (value < 0 ? value + 2 ** 32 : value);
+
 const isStdio = (fd: number) => fd === STDIN || fd === STDOUT || fd === STDERR;
 
+type HostRun =
+  | { status: 'idle' }
+  | {
+      status: 'running';
+      onOutput: RunOptions['onOutput'];
+      onTrace: RunOptions['onTrace'];
+      eof: boolean;
+      stdin: Uint8Array;
+      stdinRead: number;
+      decoders: Map<number, TextDecoder>;
+    };
+
 /**
- * Runs a WASI program compiled by compileC to completion. stdout and stderr
- * stream through onOutput, and there are no arguments, environment variables
- * or files. Rejects with a WebAssembly.RuntimeError if the program traps.
+ * The imports a WASI program compiled by compileC needs, for any number of
+ * instances of `module` and any number of runs. stdout and stderr stream
+ * through each run's onOutput, and there are no arguments, environment
+ * variables or files.
  */
-export const runWasi = async (
-  wasm: Uint8Array<ArrayBuffer>,
-  { onOutput, onTrace, input = { text: '', eof: true } }: RunOptions
-): Promise<{ exitCode: number }> => {
-  const module = await WebAssembly.compile(wasm);
+export const createWasiHost = (module: WebAssembly.Module) => {
   let memory: WebAssembly.Memory | undefined;
+  let run: HostRun = { status: 'idle' };
+  const running = () => {
+    if (run.status === 'idle') throw new Error('The program ran outside a run.');
+    return run;
+  };
   // Memory can grow while the program runs, which replaces its buffer, so
   // look it up on every call.
   const view = () => new DataView(memory!.buffer);
   const bytes = (pointer: number, length: number) =>
     new Uint8Array(memory!.buffer, pointer, length);
 
-  const stdin = new TextEncoder().encode(input.text);
-  let stdinRead = 0;
-  const endOfLineSoRerunsReadAlike = () => {
+  const trace = (event: TraceEvent) => running().onTrace?.(event, view);
+  const reportWritten = (address: number, size: number) =>
+    trace({ type: 'written', address: unsigned(address), size: unsigned(size) });
+
+  const endOfLineSoRerunsReadAlike = ({ stdin, stdinRead }: ReturnType<typeof running>) => {
     const newline = stdin.indexOf(NEWLINE, stdinRead);
     return newline === -1 ? stdin.length : newline + 1;
   };
-
-  // One decoder per stream, so a character split across two writes still
-  // decodes.
-  const decoders = new Map([
-    [STDOUT, new TextDecoder()],
-    [STDERR, new TextDecoder()],
-  ]);
-  const flushDecoders = () =>
-    decoders.forEach((decoder) => {
-      const rest = decoder.decode();
-      if (rest) onOutput(rest);
-    });
 
   const writeEmptyList = (countPointer: number, sizePointer: number) => {
     view().setUint32(countPointer, 0, true);
@@ -109,6 +128,7 @@ export const runWasi = async (
 
   const wasi: Record<string, (...args: never[]) => number> = {
     fd_write(fd: number, iovs: number, iovsLength: number, writtenPointer: number) {
+      const { decoders, onOutput } = running();
       const decoder = decoders.get(fd);
       if (!decoder) return BADF;
       let written = 0;
@@ -125,17 +145,20 @@ export const runWasi = async (
     },
     fd_read(fd: number, iovs: number, iovsLength: number, readPointer: number) {
       if (fd !== STDIN) return BADF;
+      const input = running();
+      const { stdin } = input;
       let wanted = 0;
       for (let i = 0; i < iovsLength; i++) wanted += view().getUint32(iovs + i * 8 + 4, true);
-      if (wanted > 0 && stdinRead === stdin.length && !input.eof) throw WAITING_FOR_INPUT;
-      const lineEnd = endOfLineSoRerunsReadAlike();
+      if (wanted > 0 && input.stdinRead === stdin.length && !input.eof) throw WAITING_FOR_INPUT;
+      const lineEnd = endOfLineSoRerunsReadAlike(input);
       let read = 0;
-      for (let i = 0; i < iovsLength && stdinRead < lineEnd; i++) {
+      for (let i = 0; i < iovsLength && input.stdinRead < lineEnd; i++) {
         const pointer = view().getUint32(iovs + i * 8, true);
         const length = view().getUint32(iovs + i * 8 + 4, true);
-        const chunk = stdin.subarray(stdinRead, Math.min(stdinRead + length, lineEnd));
+        const chunk = stdin.subarray(input.stdinRead, Math.min(input.stdinRead + length, lineEnd));
+        reportWritten(pointer, chunk.length);
         bytes(pointer, chunk.length).set(chunk);
-        stdinRead += chunk.length;
+        input.stdinRead += chunk.length;
         read += chunk.length;
       }
       // Nothing read means end-of-file.
@@ -171,6 +194,7 @@ export const runWasi = async (
       return SUCCESS;
     },
     random_get(pointer: number, length: number) {
+      reportWritten(pointer, length);
       for (let offset = 0; offset < length; offset += MAX_RANDOM_BYTES) {
         crypto.getRandomValues(
           bytes(pointer + offset, Math.min(MAX_RANDOM_BYTES, length - offset))
@@ -191,34 +215,84 @@ export const runWasi = async (
     });
 
   const structs = {
-    enter: (index: number) => onTrace?.({ type: 'enter', function: index }, view),
-    local: (index: number, value: number) => onTrace?.({ type: 'local', index, value }, view),
-    line: (statement: number, frameBase: number) =>
-      onTrace?.({ type: 'line', statement, frameBase }, view),
-    exit: () => onTrace?.({ type: 'exit' }, view),
-    allocated: (pointer: number, size: number) =>
-      onTrace?.({ type: 'allocated', pointer, size }, view),
-    freed: (pointer: number) => onTrace?.({ type: 'freed', pointer }, view),
+    enter: (index: number) => trace({ type: 'enter', function: index }),
+    local: (index: number, value: number) => trace({ type: 'local', index, value }),
+    line: (statement: number, frameBase: number) => trace({ type: 'line', statement, frameBase }),
+    exit: () => trace({ type: 'exit' }),
+    allocated: (pointer: number, size: number) => trace({ type: 'allocated', pointer, size }),
+    freed: (pointer: number) => trace({ type: 'freed', pointer }),
     reallocated: (old: number, pointer: number, size: number) =>
-      onTrace?.({ type: 'reallocated', old, pointer, size }, view),
+      trace({ type: 'reallocated', old, pointer, size }),
+    read: (address: number) => trace({ type: 'read', address: unsigned(address) }),
+    written: reportWritten,
     null: () => {
       throw new Error(NULL_DEREFERENCE_MESSAGE);
     },
   };
 
-  const instance = await WebAssembly.instantiate(module, {
-    wasi_snapshot_preview1: wasi,
-    structs,
-  });
-  memory = instance.exports.memory as WebAssembly.Memory;
+  return {
+    imports: { wasi_snapshot_preview1: wasi, structs },
+    /** The memory of the instance the next runs use. */
+    useMemory(instanceMemory: WebAssembly.Memory) {
+      memory = instanceMemory;
+    },
+    /**
+     * Runs `body`, which calls into the instance, with `options` for its
+     * output, trace and stdin, and returns or throws what it does.
+     */
+    run<T>({ onOutput, onTrace, input = { text: '', eof: true } }: RunOptions, body: () => T): T {
+      // One decoder per stream, so a character split across two writes still
+      // decodes.
+      const decoders = new Map([
+        [STDOUT, new TextDecoder()],
+        [STDERR, new TextDecoder()],
+      ]);
+      const flushDecoders = () =>
+        decoders.forEach((decoder) => {
+          const rest = decoder.decode();
+          if (rest) onOutput(rest);
+        });
+      run = {
+        status: 'running',
+        onOutput,
+        onTrace,
+        eof: input.eof,
+        stdin: new TextEncoder().encode(input.text),
+        stdinRead: 0,
+        decoders,
+      };
+      try {
+        const result = body();
+        flushDecoders();
+        return result;
+      } catch (error) {
+        const holdBackPartialCharacter = error === WAITING_FOR_INPUT;
+        if (!holdBackPartialCharacter) flushDecoders();
+        throw error;
+      } finally {
+        run = { status: 'idle' };
+      }
+    },
+  };
+};
 
+/**
+ * Runs a WASI program compiled by compileC to completion. stdout and stderr
+ * stream through onOutput, and there are no arguments, environment variables
+ * or files. Rejects with a WebAssembly.RuntimeError if the program traps.
+ */
+export const runWasi = async (
+  wasm: Uint8Array<ArrayBuffer>,
+  options: RunOptions
+): Promise<{ exitCode: number }> => {
+  const module = await WebAssembly.compile(wasm);
+  const host = createWasiHost(module);
+  const instance = await WebAssembly.instantiate(module, host.imports);
+  host.useMemory(instance.exports.memory as WebAssembly.Memory);
   try {
-    (instance.exports._start as () => void)();
-    flushDecoders();
+    host.run(options, () => (instance.exports._start as () => void)());
     return { exitCode: 0 };
   } catch (error) {
-    const holdBackPartialCharacter = error === WAITING_FOR_INPUT;
-    if (!holdBackPartialCharacter) flushDecoders();
     if (error instanceof ProcExit) return { exitCode: error.code };
     throw error;
   }

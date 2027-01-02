@@ -124,14 +124,15 @@ test.describe('playback', () => {
 
       test('step back and step forward move one step at a time', async ({ page, visualiser }) => {
         const playback = new StagePlayback(page);
-        const { steps: of, stepsBack: back } = op;
+        const { steps: of } = op;
+        const back = [of - 1, of - 2];
         await visualiser.runToEnd(op.command, ...op.args);
         await playback.expectState({ button: 'Replay', step: `Step ${of} of ${of}` }, `${op.name}, Skip to the end: the run has ${of} steps`);
 
         await visualiser.transport.stepBack();
         await playback.expectState(
           { button: 'Play', step: `Step ${back[0]} of ${of}` },
-          `${op.name} at Step ${of} of ${of}, then Previous step: should stop at step ${back[0]}, paused${back[0] === of - 2 ? ' (today it skips a step: the last two steps are less than 25 ms apart)' : ''}`,
+          `${op.name} at Step ${of} of ${of}, then Previous step: should stop at step ${back[0]}, paused`,
         );
         const oneBack = await settledProgress(visualiser, `${op.name}, one step back`);
         expect(oneBack, `${op.name}, one step back: Animation progress should be below 100`).toBeLessThan(100);

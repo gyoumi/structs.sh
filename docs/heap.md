@@ -1,5 +1,13 @@
 # Binary heap visualiser (v1)
 
+> **On `structs-compiler`, since step 9b,** the page runs `max_heap.c` and
+> `min_heap.c` in place of the Rust step log
+> ([section 26](structs-compiler.md#26-the-heap-page-in-c-steps-9a-to-9c)).
+> `runHeapStepLog` and `binary-heap` in `step_log_wire.rs` are gone. The Rust
+> engine, `heap.rs`, stays for the heap puzzles. Since step 9c, the page's pop
+> has two comparisons for a key with two children, and a switch of order has no
+> `rebuilt` step, so the steps are no longer the engine's.
+
 Shipped in [#163](https://github.com/gyoumi/structs.sh/pull/163). The full
 pre-implementation checkpoint plan (1a–3d and Ta–Td) is preserved in git
 history; this file keeps only the surviving design decisions and follow-ups.
@@ -49,8 +57,10 @@ primitives.
   sift-down steps.
 - **Heapsort.** Build heap, then pop into a sorted tail region in the array
   view (needed by the "Heapsort" template).
-- **Changing a key's priority.** Increase/decrease key and sift (needed by
-  Dijkstra).
+- **Sharing with [Dijkstra](graphs.md#step-15-dijkstra).** Extract common C
+  operations, drawing and playback. Preserve both heap orders on this page.
+  Indexed Dijkstra uses decrease-key internally. Exposing a standalone
+  change-priority control is a separate follow-up.
 - **Daily templates.** The Rust `heap::run` engine can score them directly once
   daily templates are scheduled.
 - **Binary heap vs Fibonacci heap** (stage 2, step 9 in

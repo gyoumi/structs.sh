@@ -1,5 +1,6 @@
 import { test, expect } from '../support/test';
 import { DebuggerPage, type PointerLabel } from '../support/debugger-page';
+import { DebuggerPictures } from '../support/debugger-pictures';
 
 // Line numbers refer to e2e/programs/linked_list.c.
 
@@ -32,8 +33,8 @@ test.describe('linked list visualisation', () => {
     await debuggerPage.startSession();
 
     const steps = await debuggerPage.drawingAtEachStep();
-    // Node values are the numbers; the other labels are pointer names. 0 is a node not set yet.
-    const values = steps.map(({ labels }) => labels.filter((label) => /^-?\d+$/.test(label) && label !== '0'));
+    // Node values are the numbers; the other labels are pointer names and "??".
+    const values = steps.map(({ labels }) => labels.filter((label) => /^-?\d+$/.test(label)));
     const vanished = steps.flatMap(({ line }, index) =>
       [...new Set(values.slice(0, index).flat())]
         .filter((value) => !values[index].includes(value))
@@ -104,6 +105,47 @@ test.describe('linked list visualisation', () => {
     ).toBe('[n beside node 3]');
   });
 
+  // Line numbers refer to e2e/programs/typedef_next.c. What the user saw: a
+  // struct whose next is a `Node *` wasn't drawn, and one with a `struct
+  // node_box *` was drawn as a list through that.
+  test('a list whose next is a typedef is drawn, not one through a pointer to another struct', async ({ debuggerPage }) => {
+    await debuggerPage.openProgram('typedef_next.c');
+    await debuggerPage.startSession();
+    await debuggerPage.stepUntilLine(34); // the list built: 1 -> 2 -> 3, each box pointing at the same node_box
+
+    const { drawn } = await new DebuggerPictures(debuggerPage, 1).settled('typedef_next.c line 34');
+    const at = 'typedef_next.c line 34, struct node { int value; struct node_box *box; Node *next; }, the list built as 1 -> 2 -> 3';
+    expect
+      .soft(drawn, `${at}: everything drawn. The struct node_box of size 9 isn't a node, and the variable box has no name`)
+      .toEqual({ list: { nodes: ['1', '2', '3'], arrows: ['1 -> 2', '2 -> 3'], names: ['list: 1'] } });
+    expect
+      .soft(await debuggerPage.configure.roleOf('struct node'), `${at}: the role the Configure panel reads for struct node`)
+      .toBe('Linked List Node');
+    expect
+      .soft(await debuggerPage.configure.fieldShown('struct node', 'Next Node'), `${at}: the field Next Node shows`)
+      .toBe('next');
+    expect(debuggerPage.consoleErrors(), 'typedef_next.c stepped to line 34: errors the page logged or threw').toEqual([]);
+  });
+
+  // Line numbers refer to e2e/programs/typedef_value.c. What the user saw: a
+  // node showed the address in its next, not its value, when the value's type
+  // was a typedef or next was declared first.
+  test('a node shows its value when a typedef hides the type and next is declared first', async ({ debuggerPage }) => {
+    await debuggerPage.openProgram('typedef_value.c');
+    await debuggerPage.startSession();
+    await debuggerPage.stepUntilLine(25); // the list built: 1 -> 2 -> 3
+
+    const { drawn } = await new DebuggerPictures(debuggerPage, 1).settled('typedef_value.c line 25');
+    const at = 'typedef_value.c line 25, typedef int Item; struct node { struct node *next; Item value; }, the list built as 1 -> 2 -> 3';
+    expect
+      .soft(drawn, `${at}: everything drawn. Each node shows its value, not the address in its next`)
+      .toEqual({ list: { nodes: ['1', '2', '3'], arrows: ['1 -> 2', '2 -> 3'], names: ['list: 1'] } });
+    expect
+      .soft(await debuggerPage.configure.fieldShown('struct node', 'Node Data'), `${at}: the field Node Data shows`)
+      .toBe('value');
+    expect(debuggerPage.consoleErrors(), 'typedef_value.c stepped to line 25: errors the page logged or threw').toEqual([]);
+  });
+
   // Line numbers refer to e2e/programs/freed_next.c. What the user saw: from
   // free(gone) on, nothing in the drawing changed until the last node pointing
   // at the freed one was set again, with an error in the console at each step.
@@ -133,10 +175,10 @@ test.describe('linked list visualisation', () => {
       .toEqual([]);
   });
 
-  // Line numbers refer to e2e/programs/shared_next.c. What the user saw:
+  // Line numbers refer to e2e/programs/shared_next_lists.c. What the user saw:
   // circles over each other once several nodes pointed at the same one.
   test('nodes sharing a next are drawn clear of each other and of other lists', async ({ debuggerPage }) => {
-    await debuggerPage.openProgram('shared_next.c');
+    await debuggerPage.openProgram('shared_next_lists.c');
     await debuggerPage.startSession();
     const steps: [line: number, nodes: string[], what: string][] = [
       [20, ['1', '2', '5', '8', '9'], '1 and 2 -> 5, beside 8 -> 9'],
@@ -146,9 +188,9 @@ test.describe('linked list visualisation', () => {
     for (const [line, nodes, what] of steps) {
       await debuggerPage.stepUntilLine(line);
       const drawn = await debuggerPage.settledCircles();
-      expect(drawn.nodes, `shared_next.c line ${line} (${what}): nodes drawn`).toEqual(nodes);
+      expect(drawn.nodes, `shared_next_lists.c line ${line} (${what}): nodes drawn`).toEqual(nodes);
       expect
-        .soft(drawn.touching, `shared_next.c line ${line} (${what}): nodes drawn on each other`)
+        .soft(drawn.touching, `shared_next_lists.c line ${line} (${what}): nodes drawn on each other`)
         .toEqual([]);
     }
   });
@@ -190,6 +232,10 @@ test.describe('linked list visualisation', () => {
     expect
       .soft(drawn.onHover, 'long_values.c line 27: hovering a small value shows it in full')
       .toEqual(['-2147483647', '0.3333333333333333', '1000', '5123456', '999999']);
+    expect(
+      await debuggerPage.shownOnHover('0.333333'),
+      'long_values.c line 27: what the browser shows with the mouse on the label 0.333333',
+    ).toBe('0.3333333333333333');
   });
 
   test('a node holding 0 shows 0', async ({ debuggerPage }) => {

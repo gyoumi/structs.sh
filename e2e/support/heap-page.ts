@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { HeaderVariantPicker, type HeaderPickerLayout, type HeaderTabOrder } from './header-picker';
+import { HeaderVariantPicker } from './header-picker';
 import { topicLabels } from './topics';
 import { TransportControls } from './transport-controls';
 
@@ -44,7 +44,7 @@ export interface HeapPageState extends HeapDrawing {
 export const ORDER_NAMES: Record<HeapOrder, string> = { max: 'Max-heap', min: 'Min-heap' };
 
 /** The accessible name of the header's variant picker on /visualiser/heaps. */
-const ORDER_PICKER_NAME = 'Heap order';
+export const ORDER_PICKER_NAME = 'Heap order';
 const ORDERS: readonly HeapOrder[] = ['max', 'min'];
 
 const heapLabels = topicLabels.heaps ?? {};
@@ -318,33 +318,6 @@ export class HeapPage {
   /** Chooses `order` in the header's variant picker, which starts the rebuild. */
   async chooseOrder(order: HeapOrder, context: string): Promise<void> {
     await this.picker.chooseOption(ORDER_NAMES[order], context);
-  }
-
-  /** How the page header fits the viewport with the "Heap order" picker showing (see `HeaderVariantPicker.layout`). */
-  async headerLayout(context: string): Promise<HeaderPickerLayout> {
-    return this.picker.layout(context);
-  }
-
-  // ---------------------------------------------------------- header keyboard
-
-  /** The label of the focused header control, or null when focus is outside the header (dropped to <body>, say). */
-  async focusedHeaderControl(): Promise<string | null> {
-    return this.picker.focusedControl();
-  }
-
-  /** Where Tab presses from the "structs.sh home" link go in the page header (see `HeaderVariantPicker.tabOrder`). */
-  async headerTabOrder(context: string): Promise<HeaderTabOrder> {
-    return this.picker.tabOrder(context);
-  }
-
-  /** Focuses the "structs.sh home" link and presses Tab until the checked radio in the "Heap order" picker has focus. */
-  async tabToCheckedOrder(context: string): Promise<void> {
-    await this.picker.tabToCheckedOption(context);
-  }
-
-  /** After a resize, waits for the "Heap order" picker to sit on the brand link's row (`inline`) or below it (`below`). */
-  async waitForPickerRow(position: 'inline' | 'below', context: string): Promise<void> {
-    await this.picker.waitForRow(position, context);
   }
 
   /** Each radio group or combobox in the page header, as `role "name"`: the variant pickers it shows. */

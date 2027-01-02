@@ -1,15 +1,9 @@
-import type { HeapOp, HeapOrder, HeapStep } from '@/Services/crumbs/crumbs';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import type GraphicalBSTNode from '@/visualiser-src/binary-search-tree-visualiser/data-structure/GraphicalBSTNode';
 import { holdRunner } from '@/visualiser-src/sorting-visualiser/animation-producer/sortsRunners';
 import { type HeapScene, sceneGroups } from '../data-structure/heapScene';
+import type { HeapStep } from '../c/heapStep';
 import { stepFocus } from '../util/layout';
-import {
-  type LastComparison,
-  lineForStep,
-  nextLastComparison,
-  snippetFor,
-} from '../util/stepLines';
 import HeapAnimationProducer, { type HeapTone } from './HeapAnimationProducer';
 
 type Tones = ReadonlyArray<readonly [index: number, tone: HeapTone]>;
@@ -23,7 +17,9 @@ const activeIndices = (step: HeapStep): number[] => {
     case 'compareParent':
       return [step.index, step.parent];
     case 'compareChildren':
-      return step.right === null ? [step.index, step.left] : [step.index, step.left, step.right];
+      return [step.index, step.left, step.right];
+    case 'compareChild':
+      return [step.index, step.child];
     case 'swap':
       return [step.parent, step.child];
     case 'takeRoot':
@@ -33,53 +29,56 @@ const activeIndices = (step: HeapStep): number[] => {
     case 'startRebuild':
     case 'empty':
     case 'heapFull':
-    case 'rebuilt':
       return [];
     default:
       return step satisfies never;
   }
 };
 
-const compareTones = (step: HeapStep): Tones => {
-  if (step.kind === 'compareParent') {
-    return [
-      [step.index, 'accent'],
-      [step.parent, 'compare'],
-    ];
+type HeapComparison = Extract<
+  HeapStep,
+  { kind: 'compareParent' | 'compareChildren' | 'compareChild' }
+>;
+
+/** The key being moved in `accent`, and the one it may swap with in `compare`. A child that lost to the other is in `pointer`. */
+const compareTones = (step: HeapComparison): Tones => {
+  switch (step.kind) {
+    case 'compareParent':
+      return [
+        [step.index, 'accent'],
+        [step.parent, 'compare'],
+      ];
+    case 'compareChildren':
+      return [
+        [step.index, 'accent'],
+        [step.best, 'compare'],
+        [step.best === step.left ? step.right : step.left, 'pointer'],
+      ];
+    case 'compareChild':
+      return [
+        [step.index, 'accent'],
+        [step.child, 'compare'],
+      ];
+    default:
+      return step satisfies never;
   }
-  if (step.kind !== 'compareChildren') return [];
-  const tones: [number, HeapTone][] = [
-    [step.index, 'accent'],
-    [step.best, 'compare'],
-  ];
-  if (step.right !== null) {
-    tones.push([step.best === step.left ? step.right : step.left, 'pointer']);
-  }
-  return tones;
 };
 
 /**
- * Plays one operation's `HeapStep` log over a drawn heap, one timestamped sequence per step, with
- * only `HeapAnimationProducer`'s drawing methods.
+ * Plays one operation's steps over a drawn heap, one timestamped sequence per step, with only
+ * `HeapAnimationProducer`'s drawing methods.
  */
 export default class HeapStepPlayer extends HeapAnimationProducer {
   private comparisons = 0;
 
   private swaps = 0;
 
-  private lastComparison: LastComparison = 'none';
-
   private lit = new Map<GraphicalBSTNode, HeapTone>();
 
   private focus: DrawingBounds | null = null;
 
-  public constructor(
-    private readonly scene: HeapScene,
-    order: HeapOrder,
-    private readonly op: HeapOp
-  ) {
+  public constructor(private readonly scene: HeapScene) {
     super();
-    this.renderCode(snippetFor(op.kind, order));
   }
 
   protected get counter(): number {
@@ -99,8 +98,7 @@ export default class HeapStepPlayer extends HeapAnimationProducer {
   }
 
   private playStep(step: HeapStep): void {
-    this.lastComparison = nextLastComparison(this.lastComparison, step);
-    this.highlightCode(lineForStep(this.op.kind, step, this.lastComparison));
+    this.highlightCode(step.line);
     const before = this.currentSequence.length;
     this.drawStep(step);
     if (this.currentSequence.length === before) {
@@ -118,6 +116,7 @@ export default class HeapStepPlayer extends HeapAnimationProducer {
         break;
       case 'compareParent':
       case 'compareChildren':
+      case 'compareChild':
         this.comparisons += 1;
         this.lightOnly(compareTones(step));
         break;
@@ -150,7 +149,6 @@ export default class HeapStepPlayer extends HeapAnimationProducer {
       case 'reinserted':
       case 'empty':
       case 'heapFull':
-      case 'rebuilt':
         this.lightOnly([]);
         break;
       default:

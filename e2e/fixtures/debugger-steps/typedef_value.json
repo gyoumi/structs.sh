@@ -1,0 +1,28 @@
+{
+ "about": {
+   "program": "e2e/programs/typedef_value.c",
+   "client": "The production build of client/ as it is at 0e880438 (last changed in 0e880438 (\"fix(debugger): show a node's value, not a pointer, when a typedef hides its type\")), served by vite preview.",
+   "recorded": "2026-12-28",
+   "method": "e2e/record-debugger/debugger-steps.spec.ts (pnpm run e2e:record-debugger) opened the program in /debugger in a fresh light-theme browser, compiled it and pressed step forward until the session ended, typing the input (if any) when its line was first highlighted. After each step it read the line highlighted and the canvas once nothing moved (e2e/support/debugger-pictures.ts), and wrote what is drawn and where (e2e/support/debugger-picture.ts). It took the program twice, at 1440x900 with the page's clocks 40 times faster and at 1280x800 in real time, and the two were the same.",
+   "checked": "Checked by hand on 2026-12-28, all 17 steps against the C: each step's line is the next line the program runs; the nodes are the struct nodes reachable from a variable in scope, each showing its `Item value` (3, then 2, then 1), never the address in its next, though next is declared first, and ?? at line 15, before that line sets it; each arrow is a next that points at a node drawn, so it shows from line 17, after line 16 sets it, and the first node's next is NULL, so line 16 draws none for it; each name sits on the node its pointer holds, and head has none while it's NULL."
+ },
+ "steps": [
+  {"line":21,"drawn":{},"places":{}},
+  {"line":14,"drawn":"as before","places":"as before"},
+  {"line":15,"drawn":{"list":{"nodes":["??"],"arrows":[],"names":["n: ??"]}},"places":{"list":{"??":[200,50]}}},
+  {"line":16,"drawn":{"list":{"nodes":["3"],"arrows":[],"names":["n: 3"]}},"places":{"list":{"3":[200,50]}}},
+  {"line":17,"drawn":"as before","places":"as before"},
+  {"line":22,"drawn":{"list":{"nodes":["3"],"arrows":[],"names":["list: 3"]}},"places":"as before"},
+  {"line":14,"drawn":{"list":{"nodes":["3"],"arrows":[],"names":["head: 3"]}},"places":"as before"},
+  {"line":15,"drawn":{"list":{"nodes":["3","??"],"arrows":[],"names":["head: 3","n: ??"]}},"places":{"list":{"3":[200,50],"??":[200,414]}}},
+  {"line":16,"drawn":{"list":{"nodes":["2","3"],"arrows":[],"names":["head: 3","n: 2"]}},"places":{"list":{"2":[200,414],"3":[200,50]}}},
+  {"line":17,"drawn":{"list":{"nodes":["2","3"],"arrows":["2 -> 3"],"names":["head: 3","n: 2"]}},"places":{"list":{"2":[200,50],"3":[404,50]}}},
+  {"line":23,"drawn":{"list":{"nodes":["2","3"],"arrows":["2 -> 3"],"names":["list: 2"]}},"places":"as before"},
+  {"line":14,"drawn":{"list":{"nodes":["2","3"],"arrows":["2 -> 3"],"names":["head: 2"]}},"places":"as before"},
+  {"line":15,"drawn":{"list":{"nodes":["2","3","??"],"arrows":["2 -> 3"],"names":["head: 2","n: ??"]}},"places":{"list":{"2":[200,50],"3":[404,50],"??":[200,414]}}},
+  {"line":16,"drawn":{"list":{"nodes":["1","2","3"],"arrows":["2 -> 3"],"names":["head: 2","n: 1"]}},"places":{"list":{"1":[200,414],"2":[200,50],"3":[404,50]}}},
+  {"line":17,"drawn":{"list":{"nodes":["1","2","3"],"arrows":["1 -> 2","2 -> 3"],"names":["head: 2","n: 1"]}},"places":{"list":{"1":[200,50],"2":[404,50],"3":[608,50]}}},
+  {"line":24,"drawn":{"list":{"nodes":["1","2","3"],"arrows":["1 -> 2","2 -> 3"],"names":["list: 1"]}},"places":"as before"},
+  {"line":25,"drawn":"as before","places":"as before"}
+ ]
+}

@@ -5,6 +5,9 @@ import { boxWidth } from '../util/constants';
 import { getX } from '../util/helpers';
 import { highlightItemRunners, swapRunners } from './sortsRunners';
 
+const DIMMED_BAR_OPACITY = 0.28;
+const DIMMED_LABEL_OPACITY = 0.78;
+
 /** Anything drawn as a box with a label in it, such as a sorting bar or a hash table bucket. */
 export interface BoxedItem {
   boxTarget: Rect;
@@ -40,6 +43,16 @@ export default class SortsAnimationProducer extends AnimationProducer {
     });
   }
 
+  /** Fades a bar out, or back in. */
+  public fadeItem(item: BoxedItem, faded: boolean) {
+    this.addSequenceAnimation(
+      item.boxTarget.animate(300).attr({ opacity: faded ? DIMMED_BAR_OPACITY : 1 })
+    );
+    this.addSequenceAnimation(
+      item.numberTarget.animate(300).attr({ opacity: faded ? DIMMED_LABEL_OPACITY : 1 })
+    );
+  }
+
   public initialisePointer(pointer: Polygon | Svg, index: number, colour: string) {
     this.addSequenceAnimation(pointer.animate(300).x(getX(index) + +boxWidth / 2 - 5));
     this.addSequenceAnimation(pointer.animate(300).attr({ fill: colour }));
@@ -47,8 +60,13 @@ export default class SortsAnimationProducer extends AnimationProducer {
   }
 
   public movePointer(pointer: Polygon | Svg, index: number) {
-    this.addSequenceAnimation(pointer.animate(300).x(getX(index) + +boxWidth / 2 - 5));
+    this.placePointer(pointer, index);
     this.addSequenceAnimation(pointer.animate(300).attr({ opacity: 1 }));
+  }
+
+  /** Moves `pointer` under `index` without showing it, as `movePointer` moves it. */
+  public placePointer(pointer: Polygon | Svg, index: number) {
+    this.addSequenceAnimation(pointer.animate(300).x(getX(index) + +boxWidth / 2 - 5));
   }
 
   public highlightPointer(pointer: Polygon | Svg, colour: string) {
