@@ -10,8 +10,8 @@ import { settlesWithinOf } from './runRules.ts';
 const model = () => driftKeyCell.current;
 const settlesWithin = settlesWithinOf(model);
 
-/** Once on /crumbs, the index-drift crumb loads within 4s. */
-export const crumbShown = settlesWithin(4, (m) => m.arrival, (m) => m.loading);
+/** Once on /crumbs (or after index-drift is requested), the crumb loads within 4s (retries cannot reset a requested fixture). */
+export const crumbShown = settlesWithin(4, (m) => (m.driftRequested ? 'index-drift' : m.arrival), (m) => m.loading);
 
 /** OperationBuilder start/target lists, queue items, invalid flags, hints and disabled flags match within 1s. */
 export const editorMatches = settlesWithin(1, (m) => m.move, (m) => m.editorDifference !== null);

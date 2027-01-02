@@ -17,7 +17,7 @@ import type { SpeedKeys } from './speedKeys.ts';
 import { gameButton } from './swapPage.ts';
 
 export type DriftKeyModel = {
-  path: string; arrival: string | null; loading: boolean; status: DriftGameStatus; triesCount: number;
+  path: string; arrival: string | null; driftRequested: boolean; loading: boolean; status: DriftGameStatus; triesCount: number;
   seen: SeenDriftPage | null; move: string | null; activity: string | null;
   progress: string | null; activeRun: string | null; skipPending: string | null; scoringRun: string | null;
   skipUnreachable: string | null;

@@ -250,6 +250,9 @@ function follow(view: DriftKeyModel): void {
 export const driftKeyActions: ActionGenerator<ActionTemplate> = actions(() => {
   const view = driftKeyCell.current;
   follow(view);
+  if (plan.status === 'asking' && plan.startedOver && plan.from === view.arrival) {
+    return view.path === CRUMBS_PATH ? ['Reload'] : ['Back'];
+  }
   if (view.waitFor !== null) return ['Wait'];
   switch (plan.status) {
     case 'asking':

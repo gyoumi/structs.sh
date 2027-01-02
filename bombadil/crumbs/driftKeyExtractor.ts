@@ -6,7 +6,7 @@
 import { extract, type State } from '@antithesishq/bombadil/browser';
 import { NO_CHECK, checkEvent, checkTransition, checkWords } from '../debugger/configProgress.ts';
 import { isFadeStuck, watchFade, type FadeWatch } from '../visualiser/fadeChecks.ts';
-import { answerNoteOf } from './crumbReplies.ts';
+import { answerNoteOf, cookieValue, REPLY_COOKIE } from './crumbReplies.ts';
 import { crumbsTargets, CRUMBS_PATH } from './crumbsPage.ts';
 import {
   driftDrawingDifference, driftEditorDifference, driftReadoutsDifference, driftScoreDifference,
@@ -76,6 +76,7 @@ function createDriftKeyReader(): (state: State) => DriftKeyModel {
     const did: string[] = [];
 
     const note = answerNoteOf(doc.cookie);
+    const driftRequested = path === CRUMBS_PATH && cookieValue(doc.cookie, REPLY_COOKIE) === 'index-drift';
     const seen = readDriftPage(doc, win);
     const seenFocus = readDriftFocus(doc, win);
     const seenSpeed = path === CRUMBS_PATH ? readSpeedKeys(doc, win) : null;
@@ -238,7 +239,8 @@ function createDriftKeyReader(): (state: State) => DriftKeyModel {
     const move = driftWatchMove(watch);
     const focusMove = arrival && `${arrival}:${focusMoves}`;
     const speedMove = arrival && `${arrival}:${speedMoves}`;
-    const focusDifference = !onDrift || speedKeys.status === 'open' ? null : driftFocusDifference(focus, seenFocus);
+    const pendingSkipHandoff = watch.status === 'scoring' && focus.status === 'on' && focus.stop === 'skip' && seenFocus.stop === null;
+    const focusDifference = !onDrift || speedKeys.status === 'open' || pendingSkipHandoff ? null : driftFocusDifference(focus, seenFocus);
     const speedDifference = onDrift ? speedKeyDifference(speedKeys, seenSpeed) : null;
     const was = checks;
     checks = {
@@ -260,7 +262,7 @@ function createDriftKeyReader(): (state: State) => DriftKeyModel {
     prevSeen = seen;
     prevScroll = scroll;
 
-    const loading = path === CRUMBS_PATH && (!freshReply || (note.name === 'index-drift' && seen === null));
+    const loading = path === CRUMBS_PATH && (!freshReply || (driftRequested ? !onDrift : note.name === 'index-drift' && seen === null));
     const openCheck =
       [checks.editor, checks.readout, checks.draw, checks.score].some((c) => c.status === 'open' && now - c.since < MAX_WAIT_MS) ||
       (checks.focus.status === 'open' && now - checks.focus.since < FOCUS_WAIT_MS) ||
@@ -272,7 +274,7 @@ function createDriftKeyReader(): (state: State) => DriftKeyModel {
       : isDriftFocusSeen(focus, seenFocus.stop));
 
     return {
-      path, arrival, loading, status: driftWatchStatus(watch), triesCount: driftWatchTries(watch).length,
+      path, arrival, driftRequested, loading, status: driftWatchStatus(watch), triesCount: driftWatchTries(watch).length,
       seen, move,
       activity: watch.status === 'running' || watch.status === 'scoring'
         ? null

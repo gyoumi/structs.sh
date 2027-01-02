@@ -57,6 +57,14 @@ const MATCH_WAIT_MS = 2000;
 export const keyCodeOf = (action: Action | null): number | null =>
   action !== null && typeof action === 'object' && 'PressKey' in action ? action.PressKey.code : null;
 
+const SCROLL_KEYS: readonly number[] = [KEYS.space, 33, 34, 35, 36, 38, 40];
+const isUserScroll = (action: Action | null): boolean =>
+  action !== null && typeof action === 'object' && (
+    'ScrollDown' in action ||
+    'ScrollUp' in action ||
+    ('PressKey' in action && SCROLL_KEYS.includes(action.PressKey.code))
+  );
+
 /** The stops the run watch gives; none while no game is shown. */
 function stopsNow(watch: RunWatch): Stop[] {
   if (watch.status === 'away' || watch.status === 'loading') return [];
@@ -108,18 +116,12 @@ export function createFocusReader() {
     const now = Date.now();
     const seen = run.path === CRUMBS_PATH ? readKeys(state.document, state.window) : null;
     const did: string[] = [];
+    const prevFocusCount = counts.focus;
     const moveTo = (next: FocusWatch): void => {
-      if (next !== focus) {
-        counts = { ...counts, focus: counts.focus + 1 };
-        scrolledSinceMove = false;
-      }
+      if (next !== focus) counts = { ...counts, focus: counts.focus + 1 };
       focus = next;
     };
     const step = (event: FocusEvent): void => moveTo(focusTransition(focus, event));
-    const scrollAction =
-      (state.lastAction !== null && typeof state.lastAction === 'object' && ('ScrollDown' in state.lastAction || 'ScrollUp' in state.lastAction)) ||
-      (keyCodeOf(state.lastAction) === KEYS.space && focus.status === 'on' && (focus.stop === 'home' || focus.stop.startsWith('drawing:')));
-    if (scrollAction) scrolledSinceMove = true;
     watch = run.watch;
     stops = stopsNow(watch);
 
@@ -150,6 +152,8 @@ export function createFocusReader() {
     }
     const seenStop = seen?.focus.stop ?? null;
     step({ type: 'seen', stop: seenStop === 'other' ? null : seenStop });
+    if (counts.focus !== prevFocusCount) scrolledSinceMove = false;
+    else if (isUserScroll(state.lastAction)) scrolledSinceMove = true;
     boxes = seen?.boxes ?? NO_BOXES;
 
     const inGame = watch.status !== 'away' && watch.status !== 'loading';
