@@ -411,6 +411,10 @@ describe('isB72SpeedClip excuses only a single-column Speed menu with no room on
     { kind: 'speed', box: rect(200, 10, 120, 249), options: options(11, 204, -60) }, NARROW, true, rect(240, 267, 72, 34), true,
     'there are 267px above and 267px below the trigger',
   ));
+  it('true: a tied trigger (267px above and below) also accepts the menu wholly below it', check(
+    { kind: 'speed', box: rect(200, 309, 120, 249), options: options(11, 204, 317) }, NARROW, true, rect(240, 267, 72, 34), true,
+    'both sides tie at 267px so opening wholly below the trigger uses the roomier side',
+  ));
   for (const [overflowY, scrollHeight, expected] of [
     ['auto', 361, true], ['scroll', 361, true], ['hidden', 361, false], ['clip', 361, false],
     ['visible', 361, false], ['auto', 321, false], ['scroll', 321, false],
@@ -427,6 +431,8 @@ describe('isB72SpeedClip excuses only a single-column Speed menu with no room on
   });
 
   const rejected = [
+    [{ ...clipped, box: rect(200, 100, 120, 325) }, NARROW, true, trigger, 'a 325px menu at y 100..425 overlaps the trigger at y 191..225 instead of opening below it'],
+    [{ ...clipped, box: rect(200, 10, 120, 175) }, NARROW, true, trigger, 'a menu above the trigger uses the smaller 191px side instead of the roomier 343px side below'],
     [{ ...clipped, box: rect(200, 233, 120, 100) }, NARROW, true, trigger, 'a max-height of 100px wastes space below the trigger even when the list scrolls'],
     [clipped, PHONE, true, rect(300, 500, 72, 34), 'on 390x844 a trigger at y 500 has 500px above it, so an enlarged scrolling list is a new bug'],
     [clipped, PHONE, true, rect(300, 200, 72, 34), 'on 390x844 a trigger at y 200 has 610px below it'],

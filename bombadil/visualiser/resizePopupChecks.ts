@@ -105,6 +105,13 @@ export function isB72SpeedClip(
     option.left >= -TOLERANCE_PX && option.right <= viewport.width + TOLERANCE_PX && isAcross(option, box);
   if (!options.every(across)) return false;
   if (!isSizedBox(triggerBox)) return false;
-  const maxSideSpace = Math.max(triggerBox.top, viewport.height - triggerBox.bottom);
-  return maxSideSpace < SINGLE_COLUMN_SPEED_MIN_SIDE_PX && box.height >= maxSideSpace - B72_PLACEMENT_SLACK_PX;
+  const aboveSpace = triggerBox.top;
+  const belowSpace = viewport.height - triggerBox.bottom;
+  const maxSideSpace = Math.max(aboveSpace, belowSpace);
+  if (maxSideSpace >= SINGLE_COLUMN_SPEED_MIN_SIDE_PX || box.height < maxSideSpace - B72_PLACEMENT_SLACK_PX) {
+    return false;
+  }
+  const onAbove = aboveSpace >= belowSpace && box.bottom <= triggerBox.top + TOLERANCE_PX;
+  const onBelow = belowSpace >= aboveSpace && box.top >= triggerBox.bottom - TOLERANCE_PX;
+  return onAbove || onBelow;
 }
