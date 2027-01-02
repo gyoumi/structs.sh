@@ -52,6 +52,8 @@ export const listed = ({ shownView = view(), types = ANNOTATE_TYPES, settings = 
   ({ status: 'listed', view: shownView, types, settings, stack, latest });
 
 // Stack rows of annotate.c from line 37 on, in the order shown ------------------
+/** The C function annotate.c is in from line 37 on: its stack choices are keyed `main:<name>`. */
+export const ANNOTATE_FRAME = 'main';
 export const ANNOTATE_ROWS = ['int count', 'struct pair p', 'struct item * list', 'struct item * last', 'struct node * solo', 'int * num'];
 
 // Events ------------------------------------------------------------------------
@@ -59,7 +61,8 @@ export const COMPILED = { type: 'compiled' };
 export const stepArrived = (latest, types = ANNOTATE_TYPES) => ({ type: 'stepArrived', latest, types });
 export const typeRole = (name, role) => ({ type: 'typeRoleChosen', name, role });
 export const fieldChosen = (name, field, choice) => ({ type: 'fieldChosen', name, field, choice });
-export const stackRole = (row, role) => ({ type: 'stackRoleChosen', row, role });
+/** A stack role chosen for `row` while the step shown is in the C function `frame`. */
+export const stackRole = (frame, row, role) => ({ type: 'stackRoleChosen', frame, row, role });
 export const toggled = (section) => ({ type: 'sectionToggled', section });
 export const tabSelected = (tab) => ({ type: 'tabSelected', tab });
 

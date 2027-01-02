@@ -68,9 +68,10 @@ export function buildPointerLabels(
   cacheEntity: { [uid: string]: EntityConcrete }
 ): PointerEntity[] {
   const pointers: PointerEntity[] = [];
+  const frame = programState.location.function;
 
   Object.entries(programState.variables).forEach(([name, memoryValue]) => {
-    if (!isStackVariableLabelled(stackAnnotation, name, memoryValue.typeName)) return;
+    if (!isStackVariableLabelled(stackAnnotation, frame, name, memoryValue.typeName)) return;
 
     const target = memoryValue.value;
     if (typeof target !== 'string' || !nodesByUid.has(target as Addr)) return;

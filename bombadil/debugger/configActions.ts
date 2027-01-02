@@ -183,7 +183,8 @@ function sessionActions(model: ConfigModel, watch: ConfigWatch): ActionGenerator
   }
   // It makes the rarest mix first: a label turned off, then a step made in Inspect, where it must stay off.
   // Only at a settled step: an earlier one can show another function's variables, without a label to turn off.
-  if (annotate && index >= SETTLED_INDEX && latest < LAST_INDEX && !rarestDone) {
+  const frameKnown = model.frame !== null;
+  if (annotate && index >= SETTLED_INDEX && latest < LAST_INDEX && !rarestDone && frameKnown) {
     if (model.labelOff) return tab('inspect');
     return weighted([[6, labelledClicks], [1, scrolls], [view.stackOpen ? 0 : 6, header('stack')]]);
   }
@@ -195,8 +196,8 @@ function sessionActions(model: ConfigModel, watch: ConfigWatch): ActionGenerator
     [index < latest ? 12 : inSettled && latest < LAST_INDEX ? (stackChanged ? untried(6, 'stepWithOff') : 3) : 1, forward],
     [index > 0 ? (index === latest ? 5 : 8) : 0, back],
     [settled ? untried(3, 'typeRole', 'impossible') : 3, roleClicks('types')],
-    [untried(2, 'nonPointerOn'), roleClicks('stack')],
-    [annotate ? untried(5, 'stackRole') : 0, labelledClicks],
+    [frameKnown ? untried(2, 'nonPointerOn') : 0, roleClicks('stack')],
+    [annotate && frameKnown ? untried(5, 'stackRole') : 0, labelledClicks],
     ...selectsOf(program, watch),
     [2, scrolls],
     [1, selectScrolls],

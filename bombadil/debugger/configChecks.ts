@@ -30,8 +30,8 @@ function typeRowOf(setting: TypeSetting): Row {
   }
 }
 
-function stackRowOf(watch: ConfigWatch, text: string): Row {
-  const role = stackRoleOf(watch, text);
+function stackRowOf(watch: ConfigWatch, frame: string, text: string): Row {
+  const role = stackRoleOf(watch, frame, text);
   const pointer = splitRow(text).type.endsWith('*');
   return { role: ROLE_NAMES[role], selects: [], error: role === 'linkedList' && !pointer ? STACK_ERROR : null };
 }
@@ -58,10 +58,12 @@ function typesDifference(watch: ConfigWatch, rows: readonly ShownRow[]): string 
   return null;
 }
 
-function stackDifference(watch: ConfigWatch, rows: readonly ShownRow[]): string | null {
+/** With no known function (`frame` null) the rows' settings cannot be told, so they are not compared. */
+function stackDifference(watch: ConfigWatch, rows: readonly ShownRow[], frame: string | null): string | null {
   if (watch.status === 'empty' && rows.length > 0) return `Stack Variable: expected no rows before the first step, shown ${show(rows.map((r) => r.text))}`;
+  if (frame === null) return null;
   for (const row of rows) {
-    const problem = rowDifference(`Stack Variable ${show(row.text)}`, stackRowOf(watch, row.text), row, false);
+    const problem = rowDifference(`Stack Variable ${show(row.text)}`, stackRowOf(watch, frame, row.text), row, false);
     if (problem) return problem;
   }
   return null;
@@ -82,9 +84,9 @@ function sectionDifference(
  * The first role button or tab that differs from the model, or null. No fade
  * is involved, so it must hold at once. Type rows the model does not list
  * (left over from a session just compiled away) are skipped, and so are the
- * rows of an empty model.
+ * rows of an empty model, and stack rows while their function is not known.
  */
-export function rolesDifference(watch: ConfigWatch, shown: ShownConfig): string | null {
+export function rolesDifference(watch: ConfigWatch, shown: ShownConfig, frame: string | null): string | null {
   if (shown.tab !== watch.view.tab) return `expected tab ${show(watch.view.tab)}, shown ${show(shown.tab)}`;
   if (watch.status !== 'listed') return null;
   for (const row of shown.types ?? []) {
@@ -92,8 +94,9 @@ export function rolesDifference(watch: ConfigWatch, shown: ShownConfig): string 
     const role = setting && typeRowOf(setting).role;
     if (role && row.role !== role) return `Types ${show(row.text)}: expected role ${show(role)}, shown ${show(row.role)}`;
   }
+  if (frame === null) return null;
   for (const row of shown.stack ?? []) {
-    const role = ROLE_NAMES[stackRoleOf(watch, row.text)];
+    const role = ROLE_NAMES[stackRoleOf(watch, frame, row.text)];
     if (row.role !== role) return `Stack Variable ${show(row.text)}: expected role ${show(role)}, shown ${show(row.role)}`;
   }
   return null;
@@ -111,13 +114,13 @@ export function optionsDifference(watch: ConfigWatch, select: OpenSelect | null)
   return `${show(select.row)} ${select.field}: expected options ${show(offered)}, shown ${show(select.options)}`;
 }
 
-/** The first difference between the panel and the model, or null. */
-export function configDifference(watch: ConfigWatch, shown: ShownConfig): string | null {
+/** The first difference between the panel and the model, or null. `frame` is the function whose variables are shown, null if not known. */
+export function configDifference(watch: ConfigWatch, shown: ShownConfig, frame: string | null): string | null {
   const { view } = watch;
   if (shown.tab !== view.tab) return `expected tab ${show(view.tab)}, shown ${show(shown.tab)}`;
   const inConfigure = view.tab === 'configure';
   return (
     sectionDifference('Types', inConfigure && view.typesOpen, shown.types, (rows) => typesDifference(watch, rows)) ??
-    sectionDifference('Stack Variable', inConfigure && view.stackOpen, shown.stack, (rows) => stackDifference(watch, rows))
+    sectionDifference('Stack Variable', inConfigure && view.stackOpen, shown.stack, (rows) => stackDifference(watch, rows, frame))
   );
 }

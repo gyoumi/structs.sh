@@ -5,17 +5,24 @@ import SyntaxHighlighter from 'react-syntax-highlighter';
 import { github, dark } from 'react-syntax-highlighter/dist/esm/styles/hljs';
 import { MotionCollapse } from './MotionCollapse';
 import './typeAnnotation.css';
-import { StackVariableRole, isStackVariableLabelled } from '../../Types/annotationType';
+import {
+  StackVariableRole,
+  isStackVariableLabelled,
+  stackAnnotationKey,
+} from '../../Types/annotationType';
 import { MemoryValue, isPointerType } from '../../Types/programState';
 import { useGlobalStore } from '../../Store/globalStateStore';
 import { useTheme } from '../../Contexts/ThemeContexts';
 
 export type StackVariableAnnotationProp = {
+  /** The function the variable belongs to. */
+  frame: string;
   name: string;
   memoryValue: MemoryValue;
 };
 
 export const StackVarAnnotation: React.FC<StackVariableAnnotationProp> = ({
+  frame,
   name,
   memoryValue,
 }: StackVariableAnnotationProp) => {
@@ -25,7 +32,7 @@ export const StackVarAnnotation: React.FC<StackVariableAnnotationProp> = ({
   );
   const updateStackAnnotation = useGlobalStore((state) => state.updateStackAnnotation);
   const { darkMode } = useTheme();
-  const selectedRole = isStackVariableLabelled(stackAnnotation, name, memoryValue.typeName)
+  const selectedRole = isStackVariableLabelled(stackAnnotation, frame, name, memoryValue.typeName)
     ? StackVariableRole.LinkedListPointer
     : StackVariableRole.Empty;
 
@@ -75,10 +82,11 @@ export const StackVarAnnotation: React.FC<StackVariableAnnotationProp> = ({
                     key={role[0]}
                     type="button"
                     onClick={() => {
+                      const key = stackAnnotationKey(frame, name);
                       if (role[1] === StackVariableRole.LinkedListPointer) {
-                        updateStackAnnotation({ [name]: { typeName: memoryValue.typeName } });
+                        updateStackAnnotation({ [key]: { typeName: memoryValue.typeName } });
                       } else {
-                        updateStackAnnotation({ [name]: null });
+                        updateStackAnnotation({ [key]: null });
                       }
                       setIsDropdownOpen(false);
                     }}

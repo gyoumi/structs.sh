@@ -1,9 +1,10 @@
 // configWatch.ts: the Configure tab as the model sees it (2c.3). Empty before
 // the first step of a session; the first step lists the types with their
 // default settings. Type settings: Not Visualized, a list with its Node Data and
-// Next Node, or impossible (the error). Stack roles go by variable name for the
-// whole session, and only what the user chose is kept. The view (tab, open
-// sections) and the settings survive toggles and tabs; Compile empties it.
+// Next Node, or impossible (the error). Stack roles go by C function and
+// variable name (B38), kept as `function:name` for the whole session, and only
+// what the user chose is kept. The view (tab, open sections) and the settings
+// survive toggles and tabs; Compile empties it.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
@@ -11,15 +12,17 @@ import {
   NODE, NOT_VISUALIZED, PAIR, settingsWith, show, stackRole, stepArrived, tabSelected, toggled, typeRole, view,
 } from './configTestKit.mjs';
 
-const { FRESH_CONFIG, areTypesDefault, defaultSetting, stackRoleOf, transition, isFieldChanged } = await load('./configWatch.ts');
+const { FRESH_CONFIG, areTypesDefault, defaultSetting, stackKey, stackRoleOf, transition, isFieldChanged } = await load('./configWatch.ts');
 
 const expectNext = (state, event, expected, why) => expectCall('transition', transition, [state, event], expected, why);
 const expectSame = (state, event, why) => expectSameFirst('transition', transition, [state, event], why);
 /** Each [event, expected] applied in turn from `start`. */
 const play = (start, steps, why) => steps.reduce((state, [event, expected]) => expectNext(state, event, expected, why), start);
+const role = (watch, frame, row, expected, why) => expectCall('stackRoleOf', stackRoleOf, [watch, frame, row], expected, why);
 const LL = 'linkedList';
 const NV = 'notVisualized';
 const AT5 = { latest: 5 };
+const HEAD = 'struct node * head';
 
 describe('FRESH_CONFIG and defaultSetting', () => {
   it('FRESH_CONFIG is empty in Configure with both sections open', () => {
@@ -43,15 +46,15 @@ describe('stepArrived and compiled', () => {
     expectNext(FRESH_CONFIG, stepArrived(0, []), listed({ types: [], settings: {} }), 'functions.c: no types to list');
   });
   it('a later step changes only latest; types and settings stay', () => {
-    const before = listed({ settings: settingsWith({ 'struct pair': IMPOSSIBLE }), stack: { list: NV }, latest: 3 });
+    const before = listed({ settings: settingsWith({ 'struct pair': IMPOSSIBLE }), stack: { 'main:list': NV }, latest: 3 });
     expectNext(before, stepArrived(4), { ...before, latest: 4 }, 'settings hold for new steps');
     expectNext(before, stepArrived(4, []), { ...before, latest: 4 }, 'the types are listed once per session');
     expectSame(before, stepArrived(3), 'the same latest step: nothing changes');
   });
   it('compiled empties it and keeps the view; settings and stack choices are dropped', () => {
     const shownView = view({ stackOpen: false });
-    expectNext(listed({ shownView, settings: settingsWith({ 'struct item': NOT_VISUALIZED }), stack: { list: NV }, latest: 9 }), COMPILED, empty(shownView), 'measured: Compile drops them all');
-    play(listed({ stack: { list: NV }, latest: 2 }), [
+    expectNext(listed({ shownView, settings: settingsWith({ 'struct item': NOT_VISUALIZED }), stack: { 'main:list': NV, 'prepend:head': NV }, latest: 9 }), COMPILED, empty(shownView), 'measured: Compile drops them all, in every function');
+    play(listed({ stack: { 'main:list': NV }, latest: 2 }), [
       [COMPILED, empty()],
       [stepArrived(0), listed()],
     ], 'a new session starts from the defaults');
@@ -121,64 +124,107 @@ describe('fieldChosen', () => {
   });
 });
 
+describe('stackKey', () => {
+  it('the C function and the variable name, joined by a colon (B38)', () => {
+    expectCall('stackKey', stackKey, ['prepend', 'head'], 'prepend:head', 'a stack choice is kept per function and name');
+    expectCall('stackKey', stackKey, ['main', 'count'], 'main:count', 'annotate.c keeps its choices under main');
+    expectCall('stackKey', stackKey, ['main', '__proto__'], 'main:__proto__', 'any name, also one of Object.prototype');
+  });
+});
+
 describe('stackRoleOf', () => {
-  const role = (watch, row, expected, why) => expectCall('stackRoleOf', stackRoleOf, [watch, row], expected, why);
   it('defaults: a pointer is Linked List Node, anything else Not Visualized', () => {
     const expected = [NV, NV, LL, LL, LL, LL];
-    ANNOTATE_ROWS.forEach((row, index) => role(listed(), row, expected[index], 'measured defaults: a pointer type ends in *'));
-    role(listed(), 'char ** argv', LL, 'a pointer to a pointer');
-    role(FRESH_CONFIG, 'struct item * list', LL, 'no choices before the first step');
+    ANNOTATE_ROWS.forEach((row, index) => role(listed(), 'main', row, expected[index], 'measured defaults: a pointer type ends in *'));
+    role(listed(), 'main', 'char ** argv', LL, 'a pointer to a pointer');
+    role(FRESH_CONFIG, 'main', 'struct item * list', LL, 'no choices before the first step');
   });
-  it("the user's choice for the name, whatever the row's type (B38)", () => {
-    const stack = { list: NV, count: LL, head: NV };
-    role(listed({ stack }), 'struct item * list', NV, 'list turned off');
-    role(listed({ stack }), 'int count', LL, 'count turned on');
-    role(listed({ stack }), 'struct node * head', NV, 'head off in one function is off in every function');
-    role(listed({ stack }), 'int * head', NV, 'by name only');
-    role(listed({ stack }), 'struct item * last', LL, 'last was not chosen');
+  it("the user's choice for the variable in that function only, whatever the row's type (B38)", () => {
+    const stack = { 'main:list': NV, 'main:count': LL, 'prepend:head': NV };
+    role(listed({ stack }), 'main', 'struct item * list', NV, 'list turned off in main');
+    role(listed({ stack }), 'main', 'int count', LL, 'count turned on in main');
+    role(listed({ stack }), 'prepend', HEAD, NV, 'head turned off in prepend');
+    role(listed({ stack }), 'prepend', 'int * head', NV, "prepend's choice for head, whatever the row's type");
+    role(listed({ stack }), 'reverse', HEAD, LL, 'head was turned off in prepend, not in reverse: a pointer stays on');
+    role(listed({ stack }), 'delete_first', HEAD, LL, 'head was turned off in prepend, not in delete_first');
+    role(listed({ stack }), 'helper', 'int count', NV, 'count was turned on in main, not in helper: a non-pointer stays off');
+    role(listed({ stack }), 'add', 'struct item * list', LL, 'list was turned off in main, not in add');
+    role(listed({ stack }), 'main', 'struct item * last', LL, 'last was not chosen');
   });
-  it('names of Object.prototype are ordinary names', () => {
+  it('a choice kept under the bare name is no choice for any function', () => {
+    role(listed({ stack: { head: NV, count: LL } }), 'prepend', HEAD, LL, 'only `prepend:head` holds a choice for head in prepend');
+    role(listed({ stack: { head: NV, count: LL } }), 'main', 'int count', NV, 'only `main:count` holds a choice for count in main');
+  });
+  it('names of Object.prototype are ordinary names in any function', () => {
     for (const name of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
-      role(listed(), `int * ${name}`, LL, `${show(name)} was never chosen: a pointer's default`);
-      role(listed(), `int ${name}`, NV, `${show(name)} was never chosen: a non-pointer's default`);
+      for (const frame of ['main', 'prepend']) {
+        role(listed(), frame, `int * ${name}`, LL, `${show(name)} was never chosen in ${frame}: a pointer's default`);
+        role(listed(), frame, `int ${name}`, NV, `${show(name)} was never chosen in ${frame}: a non-pointer's default`);
+      }
+      const stack = Object.fromEntries([[`main:${name}`, LL]]);
+      role(listed({ stack }), 'main', `int ${name}`, LL, `${show(name)} turned on in main`);
+      role(listed({ stack }), 'prepend', `int ${name}`, NV, `${show(name)} turned on in main, not in prepend`);
     }
+    role(listed(), 'constructor', HEAD, LL, 'a function named constructor has no choices yet');
   });
 });
 
 describe('stackRoleChosen', () => {
-  it('records the choice by name', () => {
+  it('records the choice by function and name', () => {
     play(listed(AT5), [
-      [stackRole('struct item * list', NV), listed({ stack: { list: NV }, latest: 5 })],
-      [stepArrived(8), listed({ stack: { list: NV }, latest: 8 })],
-      [stackRole('int count', LL), listed({ stack: { list: NV, count: LL }, latest: 8 })],
-    ], 'only what the user chose is kept, by variable name');
+      [stackRole('main', 'struct item * list', NV), listed({ stack: { 'main:list': NV }, latest: 5 })],
+      [stepArrived(8), listed({ stack: { 'main:list': NV }, latest: 8 })],
+      [stackRole('main', 'int count', LL), listed({ stack: { 'main:list': NV, 'main:count': LL }, latest: 8 })],
+    ], 'only what the user chose is kept, as `function:name`');
   });
-  it('turning a choice back keeps it as an explicit choice, so it holds for the name everywhere', () => {
-    const back = play(listed({ stack: { count: LL }, ...AT5 }), [
-      [stackRole('int count', NV), listed({ stack: { count: NV }, latest: 5 })],
-    ], 'count off after on');
-    expectCall('stackRoleOf', stackRoleOf, [back, 'int * count'], NV, 'the client stores null for the name: a pointer named count is off too');
-    expectNext(listed({ stack: { list: NV }, ...AT5 }), stackRole('struct item * list', LL), listed({ stack: { list: LL }, latest: 5 }), 'list back on');
+  it('turning head off in prepend leaves head on in reverse and delete_first (B38)', () => {
+    const inPrepend = play(listed(AT5), [
+      [stackRole('prepend', HEAD, NV), listed({ stack: { 'prepend:head': NV }, latest: 5 })],
+    ], 'head off while in prepend');
+    role(inPrepend, 'prepend', HEAD, NV, 'head turned off in prepend');
+    role(inPrepend, 'reverse', HEAD, LL, 'head was turned off in prepend: reverse keeps its default');
+    role(inPrepend, 'delete_first', HEAD, LL, 'head was turned off in prepend: delete_first keeps its default');
+    const inReverse = play(inPrepend, [
+      [stackRole('reverse', HEAD, NV), listed({ stack: { 'prepend:head': NV, 'reverse:head': NV }, latest: 5 })],
+    ], "head in reverse was still on, so turning it off is a change of reverse's own");
+    role(inReverse, 'delete_first', HEAD, LL, 'head turned off in prepend and reverse, never in delete_first');
+    play(inReverse, [
+      [stackRole('prepend', HEAD, LL), listed({ stack: { 'prepend:head': LL, 'reverse:head': NV }, latest: 5 })],
+    ], 'head back on in prepend leaves reverse off');
   });
-  it('choosing what the row already shows changes nothing, whatever its default', () => {
-    expectSame(listed(AT5), stackRole('struct item * list', LL), 'a pointer is on by default');
-    expectSame(listed(AT5), stackRole('int count', NV), 'a non-pointer is off by default');
-    expectSame(listed({ stack: { count: LL }, ...AT5 }), stackRole('int count', LL), 'already on');
-    expectSame(listed({ stack: { head: NV }, ...AT5 }), stackRole('struct node * head', NV), 'off by name in another call');
-    expectSame(listed({ stack: { head: NV }, ...AT5 }), stackRole('int * head', NV), 'off by name in another function');
+  it('count on then off in main is kept as off in main only: int * count in helper stays on', () => {
+    const back = play(listed({ stack: { 'main:count': LL }, ...AT5 }), [
+      [stackRole('main', 'int count', NV), listed({ stack: { 'main:count': NV }, latest: 5 })],
+    ], 'count off after on, kept as an explicit choice for main');
+    role(back, 'helper', 'int * count', LL, 'the choice was for main: a pointer named count in helper keeps its default');
+    role(back, 'helper', 'int count', NV, 'the choice was for main: a non-pointer named count in helper keeps its default');
+    expectNext(listed({ stack: { 'main:list': NV }, ...AT5 }), stackRole('main', 'struct item * list', LL), listed({ stack: { 'main:list': LL }, latest: 5 }), 'list back on');
+  });
+  it('choosing what the row already shows in that function changes nothing, whatever its default', () => {
+    expectSame(listed(AT5), stackRole('main', 'struct item * list', LL), 'a pointer is on by default');
+    expectSame(listed(AT5), stackRole('main', 'int count', NV), 'a non-pointer is off by default');
+    expectSame(listed({ stack: { 'main:count': LL }, ...AT5 }), stackRole('main', 'int count', LL), 'already on in main');
+    expectSame(listed({ stack: { 'prepend:head': NV }, ...AT5 }), stackRole('prepend', HEAD, NV), 'already off in prepend, from another call');
+    expectSame(listed({ stack: { 'prepend:head': NV }, ...AT5 }), stackRole('reverse', HEAD, LL), 'reverse head was never chosen: a pointer is on');
+  });
+  it('the same choice in another function is a change of its own (B38)', () => {
+    expectNext(listed({ stack: { 'main:count': LL }, ...AT5 }), stackRole('helper', 'int count', LL), listed({ stack: { 'main:count': LL, 'helper:count': LL }, latest: 5 }), 'count on in main leaves count in helper off');
+    expectNext(listed({ stack: { 'main:count': NV }, ...AT5 }), stackRole('helper', 'int * count', NV), listed({ stack: { 'main:count': NV, 'helper:count': NV }, latest: 5 }), 'count off in main leaves the pointer count in helper on');
   });
   it('any name counts, also names of Object.prototype', () => {
     for (const name of ['constructor', '__proto__', 'toString']) {
-      const next = transition(deepFreeze(listed(AT5)), deepFreeze(stackRole(`int * ${name}`, NV)));
+      const key = `main:${name}`;
+      const next = transition(deepFreeze(listed(AT5)), deepFreeze(stackRole('main', `int * ${name}`, NV)));
       assert.equal(next.status, 'listed', `${name}: still listed`);
-      assert.ok(Object.hasOwn(next.stack, name) && next.stack[name] === NV, `stackRoleChosen(int * ${name}, notVisualized) should record ${show(name)}: ${show(NV)} as an own key; got ${show(next.stack)}`);
-      assert.equal(Object.keys(next.stack).length, 1, `only ${show(name)} was chosen; got keys ${show(Object.keys(next.stack))}`);
-      assert.equal(stackRoleOf(next, `int * ${name}`), NV, `stackRoleOf should read the choice for ${show(name)} back`);
-      expectSame(listed(AT5), stackRole(`int * ${name}`, LL), `${show(name)} is a pointer, on by default`);
+      assert.ok(Object.hasOwn(next.stack, key) && next.stack[key] === NV, `stackRoleChosen(main, int * ${name}, notVisualized) should record ${show(key)}: ${show(NV)} as an own key; got ${show(next.stack)}`);
+      assert.deepEqual(Object.keys(next.stack), [key], `only ${show(name)} in main was chosen; got keys ${show(Object.keys(next.stack))}`);
+      assert.equal(stackRoleOf(next, 'main', `int * ${name}`), NV, `stackRoleOf should read the choice for ${show(name)} in main back`);
+      assert.equal(stackRoleOf(next, 'prepend', `int * ${name}`), LL, `a choice for ${show(name)} in main leaves prepend's pointer ${show(name)} on`);
+      expectSame(listed(AT5), stackRole('main', `int * ${name}`, LL), `${show(name)} is a pointer, on by default`);
     }
   });
   it('ignored before the first step: no rows are shown', () => {
-    expectSame(FRESH_CONFIG, stackRole('int count', LL), 'the sections are empty');
+    expectSame(FRESH_CONFIG, stackRole('main', 'int count', LL), 'the sections are empty');
   });
 });
 
@@ -197,8 +243,9 @@ describe('the view: sections and tabs', () => {
   });
   it('settings and stack choices survive toggles and tabs', () => {
     const settings = settingsWith({ 'struct item': listNode('double weight', 'struct item * prev'), 'struct pair': IMPOSSIBLE, 'struct node': NOT_VISUALIZED });
-    const start = listed({ settings, stack: { list: NV, count: LL }, latest: 12 });
-    const at = (shownView) => listed({ shownView, settings, stack: { list: NV, count: LL }, latest: 12 });
+    const stack = { 'main:list': NV, 'main:count': LL, 'prepend:head': NV };
+    const start = listed({ settings, stack, latest: 12 });
+    const at = (shownView) => listed({ shownView, settings, stack, latest: 12 });
     play(start, [
       [toggled('types'), at(view({ typesOpen: false }))],
       [tabSelected('inspect'), at(view({ tab: 'inspect', typesOpen: false }))],
@@ -219,7 +266,7 @@ describe('areTypesDefault', () => {
   it('true when empty or every type has its default setting', () => {
     is(FRESH_CONFIG, true, 'empty');
     is(listed(), true, 'the defaults');
-    is(listed({ stack: { list: NV } }), true, 'stack choices are not type settings');
+    is(listed({ stack: { 'main:list': NV } }), true, 'stack choices are not type settings');
     is(listed({ types: [], settings: {} }), true, 'no types');
     const changed = transition(deepFreeze(listed()), deepFreeze(fieldChosen('struct item', 'data', 'double weight')));
     is(transition(changed, deepFreeze(fieldChosen('struct item', 'data', 'int id'))), true, 'changed and changed back');
@@ -234,7 +281,7 @@ describe('areTypesDefault', () => {
 
 describe('every state and event', () => {
   it('nothing but stepArrived and the view changes an empty watch', () => {
-    const events = [COMPILED, typeRole('struct item', NV), typeRole('struct pair', LL), fieldChosen('struct item', 'data', 'double weight'), stackRole('struct item * list', NV), stackRole('int count', LL)];
+    const events = [COMPILED, typeRole('struct item', NV), typeRole('struct pair', LL), fieldChosen('struct item', 'data', 'double weight'), stackRole('main', 'struct item * list', NV), stackRole('main', 'int count', LL)];
     for (const event of events) expectSame(FRESH_CONFIG, event, `${event.type} before the first step: the sections are empty`);
   });
   it('an unknown event type throws (exhaustive switch)', () => {

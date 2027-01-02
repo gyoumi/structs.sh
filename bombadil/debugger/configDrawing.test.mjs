@@ -8,6 +8,8 @@
 // within 2px) ordered by x, a node written `text<-names`; a label belongs to the
 // node at its x (within 2px) nearest above it, as the client draws labels below
 // their node. Chains are sorted, and edges, in code-unit order (default sort).
+// Stack choices are per C function (B38): annotate.c's settled pointers are in
+// main, so only `main:<name>` choices change their labels.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
@@ -60,20 +62,26 @@ describe('expectedDrawing: every Node Data and Next Node of annotate.c', () => {
 });
 
 describe('expectedDrawing: the stack labels', () => {
-  it('a pointer turned off loses its label; its node stays', () => {
-    expected(withLists('int id', 'next', 'int value', { list: NV }), { chains: [['10', '20', '30<-last'], ['4<-solo']], edges: NEXT_EDGES }, 'list off');
-    expected(withLists('int id', 'prev', 'int value', { last: NV }), { chains: [['30', '20', '10<-list'], ['4<-solo']], edges: PREV_EDGES }, 'last off, Next Node prev');
-    expected(withLists('int id', 'next', 'int value', { solo: NV }), { chains: [['10<-list', '20', '30<-last'], ['4']], edges: NEXT_EDGES }, 'solo off');
-    expected(withLists('int id', 'next', 'int value', { list: NV, last: NV, solo: NV }), { chains: [['10', '20', '30'], ['4']], edges: NEXT_EDGES }, 'all off: the nodes are drawn without labels');
+  it('a pointer turned off in main loses its label; its node stays', () => {
+    expected(withLists('int id', 'next', 'int value', { 'main:list': NV }), { chains: [['10', '20', '30<-last'], ['4<-solo']], edges: NEXT_EDGES }, 'list off in main');
+    expected(withLists('int id', 'prev', 'int value', { 'main:last': NV }), { chains: [['30', '20', '10<-list'], ['4<-solo']], edges: PREV_EDGES }, 'last off in main, Next Node prev');
+    expected(withLists('int id', 'next', 'int value', { 'main:solo': NV }), { chains: [['10<-list', '20', '30<-last'], ['4']], edges: NEXT_EDGES }, 'solo off in main');
+    expected(withLists('int id', 'next', 'int value', { 'main:list': NV, 'main:last': NV, 'main:solo': NV }), { chains: [['10', '20', '30'], ['4']], edges: NEXT_EDGES }, 'all off in main: the nodes are drawn without labels');
   });
   it('variables that point at no drawn node, and non-pointers turned on, draw nothing', () => {
-    expected(withLists('int id', 'next', 'int value', { num: LL }), DEFAULT_EXPECTED, 'num points at a stack int');
-    expected(withLists('int id', 'next', 'int value', { num: NV }), DEFAULT_EXPECTED, 'num off: nothing to remove');
-    expected(withLists('int id', 'next', 'int value', { count: LL, p: LL }), DEFAULT_EXPECTED, 'measured: a non-pointer on shows an error and draws nothing');
-    expected(withLists('int id', 'next', 'int value', { head: NV, n: LL }), DEFAULT_EXPECTED, 'choices for names not in main at line 37');
+    expected(withLists('int id', 'next', 'int value', { 'main:num': LL }), DEFAULT_EXPECTED, 'num points at a stack int');
+    expected(withLists('int id', 'next', 'int value', { 'main:num': NV }), DEFAULT_EXPECTED, 'num off: nothing to remove');
+    expected(withLists('int id', 'next', 'int value', { 'main:count': LL, 'main:p': LL }), DEFAULT_EXPECTED, 'measured: a non-pointer on shows an error and draws nothing');
+    expected(withLists('int id', 'next', 'int value', { 'main:head': NV, 'main:n': LL }), DEFAULT_EXPECTED, 'choices for names not in main at line 37');
+  });
+  it("choices made in another function leave main's labels alone (B38)", () => {
+    expected(withLists('int id', 'next', 'int value', { 'add:list': NV }), DEFAULT_EXPECTED, "list turned off in add must not hide main's list label");
+    expected(withLists('int id', 'next', 'int value', { 'add:list': NV, 'add:n': NV, 'prepend:solo': NV, 'reverse:last': NV }), DEFAULT_EXPECTED, 'list, last and solo off only in other functions');
+    expected(withLists('int id', 'next', 'int value', { list: NV, solo: NV }), DEFAULT_EXPECTED, 'a choice kept under the bare name is no choice for main');
+    expected(withLists('int id', 'next', 'int value', { 'add:list': NV, 'main:last': NV }), { chains: [['10<-list', '20', '30'], ['4<-solo']], edges: NEXT_EDGES }, "only main's own choice for last hides a label");
   });
   it('names of Object.prototype in the stack choices change nothing', () => {
-    const stack = JSON.parse('{"__proto__":"notVisualized","constructor":"notVisualized","toString":"linkedList"}');
+    const stack = JSON.parse('{"main:__proto__":"notVisualized","main:constructor":"notVisualized","main:toString":"linkedList","__proto__":"notVisualized"}');
     expected(withLists('int id', 'next', 'int value', stack), DEFAULT_EXPECTED, 'no such variables in main');
   });
 });
@@ -161,24 +169,32 @@ describe('drawingDifference', () => {
 });
 
 describe('wrongLabels', () => {
-  const wrong = (watch, rows, shown, value, why) => expectCall('wrongLabels', wrongLabels, [watch, rows, shown], value, why);
+  const wrong = (watch, frame, rows, shown, value, why) => expectCall('wrongLabels', wrongLabels, [watch, frame, rows, shown], value, why);
+  const HEAD_DRAWN = drawing([band(100, ['1', 'head'])], []);
   it('none when every label is a row that is on', () => {
-    wrong(listed(), ANNOTATE_ROWS, DEFAULT_DRAWING, [], 'list, last and solo are pointers, on by default');
-    wrong(listed({ stack: { list: NV } }), ANNOTATE_ROWS, drawing([band(100, ['10'], ['20'], ['30', 'last'])], NEXT_EDGES), [], 'list off and not drawn');
-    wrong(listed(), [], { nodes: [], edges: [], labels: [] }, [], 'nothing drawn');
+    wrong(listed(), 'main', ANNOTATE_ROWS, DEFAULT_DRAWING, [], 'list, last and solo are pointers, on by default');
+    wrong(listed({ stack: { 'main:list': NV } }), 'main', ANNOTATE_ROWS, drawing([band(100, ['10'], ['20'], ['30', 'last'])], NEXT_EDGES), [], 'list off in main and not drawn');
+    wrong(listed(), 'main', [], { nodes: [], edges: [], labels: [] }, [], 'nothing drawn');
   });
-  it('labels of variables that are off', () => {
-    wrong(listed({ stack: { list: NV } }), ANNOTATE_ROWS, DEFAULT_DRAWING, ['list'], 'list was turned off');
-    wrong(listed({ stack: { list: NV, solo: NV } }), ANNOTATE_ROWS, DEFAULT_DRAWING, ['list', 'solo'], 'both off, in drawing order');
-    wrong(listed(), ANNOTATE_ROWS, drawing([band(100, ['3', 'count'])], []), ['count'], 'a non-pointer is off by default');
-    wrong(listed({ stack: { head: NV } }), ['struct node * head'], drawing([band(100, ['1', 'head'])], []), ['head'], 'off by name (B38)');
+  it('labels of variables that are off in the function of the step shown', () => {
+    wrong(listed({ stack: { 'main:list': NV } }), 'main', ANNOTATE_ROWS, DEFAULT_DRAWING, ['list'], 'list was turned off in main');
+    wrong(listed({ stack: { 'main:list': NV, 'main:solo': NV } }), 'main', ANNOTATE_ROWS, DEFAULT_DRAWING, ['list', 'solo'], 'both off in main, in drawing order');
+    wrong(listed(), 'main', ANNOTATE_ROWS, drawing([band(100, ['3', 'count'])], []), ['count'], 'a non-pointer is off by default');
+  });
+  it('a choice counts only in its own function (B38)', () => {
+    const headOff = listed({ stack: { 'prepend:head': NV } });
+    wrong(headOff, 'prepend', ['struct node * head'], HEAD_DRAWN, ['head'], 'head was turned off in prepend, yet its label is drawn there');
+    wrong(headOff, 'reverse', ['struct node * head'], HEAD_DRAWN, [], 'head was turned off in prepend, not in reverse: its label belongs');
+    wrong(headOff, 'delete_first', ['struct node * head'], HEAD_DRAWN, [], 'head was turned off in prepend, not in delete_first');
+    wrong(listed({ stack: { 'add:list': NV } }), 'main', ANNOTATE_ROWS, DEFAULT_DRAWING, [], 'list was turned off in add, not in main');
+    wrong(listed({ stack: { 'helper:count': LL } }), 'main', ANNOTATE_ROWS, drawing([band(100, ['3', 'count'])], []), ['count'], 'count was turned on in helper: still off in main');
   });
   it('labels of variables not shown as rows', () => {
-    wrong(listed(), ANNOTATE_ROWS, drawing([band(100, ['1', 'head'])], []), ['head'], 'no head in main');
-    wrong(listed(), ['struct node * a'], drawing([band(100, ['4', 'a', 'b'])], []), ['b'], 'one name of two has no row');
-    for (const name of ['constructor', '__proto__', 'toString']) wrong(listed(), ANNOTATE_ROWS, drawing([band(100, ['1', name])], []), [name], `${show(name)} is not a row`);
+    wrong(listed(), 'main', ANNOTATE_ROWS, HEAD_DRAWN, ['head'], 'no head in main');
+    wrong(listed(), 'main', ['struct node * a'], drawing([band(100, ['4', 'a', 'b'])], []), ['b'], 'one name of two has no row');
+    for (const name of ['constructor', '__proto__', 'toString']) wrong(listed(), 'main', ANNOTATE_ROWS, drawing([band(100, ['1', name])], []), [name], `${show(name)} is not a row`);
   });
   it('several names on one node: only the wrong ones', () => {
-    wrong(listed({ stack: { b: NV } }), ['struct node * a', 'struct node * b'], drawing([band(100, ['4', 'a', 'b'])], []), ['b'], 'b off');
+    wrong(listed({ stack: { 'main:b': NV } }), 'main', ['struct node * a', 'struct node * b'], drawing([band(100, ['4', 'a', 'b'])], []), ['b'], 'b off in main');
   });
 });

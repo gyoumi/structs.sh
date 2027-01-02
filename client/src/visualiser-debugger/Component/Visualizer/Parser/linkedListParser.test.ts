@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DataStructureType, UserAnnotation } from '../../../Types/annotationType';
+import {
+  DataStructureType,
+  UserAnnotation,
+  stackAnnotationKey,
+} from '../../../Types/annotationType';
 import { Addr, ProgramState } from '../../../Types/programState';
 import { LinkedListParser } from './linkedListParser';
 import gdbState from './fixtures/gdb-linked-list-state.json';
@@ -206,6 +210,53 @@ describe('LinkedListParser with pointers that point at no drawn node', () => {
         `${where}: pointer labels drawn; head points at the freed node, so only rest is drawn`
       ).toEqual(['rest -> node 2']);
     });
+  });
+});
+
+// B38: turning a stack variable off in one function must not turn off a variable of the same
+// name in another. The recording of reverse() at line 24 (head -> node 1) is drawn as it was
+// recorded, and again with its location moved into prepend, which also has a head.
+describe('LinkedListParser with a stack variable turned off in one function', () => {
+  const recorded = reverseLine24 as unknown as ProgramState;
+  const inFunction = (name: string): ProgramState => ({
+    ...recorded,
+    location: { ...recorded.location, function: name },
+  });
+  const labels = (input: ProgramState, stackAnnotation: UserAnnotation['stackAnnotation']) =>
+    drawing(
+      new LinkedListParser().parseState(input, {
+        typeAnnotation: annotation.typeAnnotation,
+        stackAnnotation,
+      }),
+      `delete.c line 24 in ${input.location.function}()`
+    ).pointers.map((pointer) => pointer.label);
+
+  it('keys a setting by function and name', () => {
+    expect(
+      stackAnnotationKey('prepend', 'head'),
+      'stackAnnotationKey("prepend", "head"): the function, a NUL, then the name'
+    ).toBe('prepend\0head');
+  });
+
+  it('hides head in the function it was turned off in and draws it in another', () => {
+    const headOffInPrepend = { [stackAnnotationKey('prepend', 'head')]: null };
+    const where =
+      'delete.c line 24 (head -> node 1, prev NULL, next uninitialised), head turned off in prepend';
+    expect(
+      labels(inFunction('prepend'), headOffInPrepend),
+      `${where}, location in prepend: pointer labels drawn`
+    ).toEqual([]);
+    expect(
+      labels(recorded, headOffInPrepend),
+      `${where}, location in reverse as recorded: pointer labels drawn; the choice was for prepend's head`
+    ).toEqual(['head']);
+  });
+
+  it('keeps a pointer on when the only setting is under its bare name', () => {
+    expect(
+      labels(recorded, { head: null }),
+      'delete.c line 24 in reverse, stackAnnotation { head: null } with no function: pointer labels drawn'
+    ).toEqual(['head']);
   });
 });
 

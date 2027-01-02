@@ -44,7 +44,7 @@ const ITEMS: readonly HeapNode[] = [
 /** Its one struct node; its address is never needed, as it has no edge. */
 const SOLO: HeapNode = { address: 'solo', fields: { 'int value': '4', 'struct node * next': '0x0' } };
 
-/** Stack pointers from SETTLED_LINE on: row as shown and the node it points at. */
+/** main's stack pointers from SETTLED_LINE on: row as shown and the node it points at. */
 const POINTERS: readonly { row: string; at: string }[] = [
   { row: 'struct item * list', at: '0x1002d0' },
   { row: 'struct item * last', at: '0x100290' },
@@ -61,7 +61,7 @@ function chainOf(nodes: readonly HeapNode[], setting: Extract<TypeSetting, { sta
     at = nodes.find((n) => n.fields[setting.next] === address);
   }
   const labelOf = (address: string) =>
-    POINTERS.filter((p) => p.at === address && stackRoleOf(watch, p.row) === 'linkedList').map((p) => p.row.split(' ').at(-1));
+    POINTERS.filter((p) => p.at === address && stackRoleOf(watch, 'main', p.row) === 'linkedList').map((p) => p.row.split(' ').at(-1));
   const chain = ordered.map((n) => {
     const names = labelOf(n.address);
     return names.length > 0 ? `${n.fields[setting.data]}<-${names.join(',')}` : n.fields[setting.data];
@@ -136,13 +136,13 @@ export function drawingDifference(expected: Expected, drawing: Drawing): string 
   return null;
 }
 
-/** Labels drawn for variables that are off or not shown as rows: must be empty for any program. */
-export function wrongLabels(watch: ConfigWatch, rows: readonly string[], drawing: Drawing): string[] {
+/** Labels drawn for variables of this function that are off or not shown as rows: must be empty for any program. */
+export function wrongLabels(watch: ConfigWatch, frame: string, rows: readonly string[], drawing: Drawing): string[] {
   const rowOf = (name: string) => rows.find((row) => row.trim().split(' ').at(-1) === name);
   return drawing.labels.flatMap((label) =>
     label.names.filter((name) => {
       const row = rowOf(name);
-      return row === undefined || stackRoleOf(watch, row) === 'notVisualized';
+      return row === undefined || stackRoleOf(watch, frame, row) === 'notVisualized';
     }),
   );
 }
