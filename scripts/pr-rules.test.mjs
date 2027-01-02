@@ -45,13 +45,14 @@ describe('forbidden-files', () => {
           { status: 'A', path: 'client/public/icon.png' },
           { status: 'A', path: 'client/src/assets/img/tree.png' },
           { status: 'A', path: 'docs/docs/images/new.png' },
+          { status: 'A', path: 'e2e/screenshots/baselines/linked-lists-desktop-light.png' },
         ],
       }),
     );
     assert.deepEqual(
       result.map((f) => f.path),
       ['screenshot.png', 'e2e/step.png'],
-      `added .png files at the root, in e2e/, and in three image folders: paths found (the two outside the image folders). Got findings: ${show(result)}`,
+      `added .png files at the root, in e2e/, and in four allowed image folders: paths found (the two outside the allowed folders). Got findings: ${show(result)}`,
     );
   });
 

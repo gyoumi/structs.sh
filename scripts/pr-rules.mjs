@@ -1,5 +1,5 @@
 const OTHER_LOCKFILES = new Set(['package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'bun.lock', 'bun.lockb']);
-const IMAGE_FOLDERS = [/^client\/public\//, /^client\/src\//, /^docs\/docs\/images\//];
+const IMAGE_FOLDERS = [/^client\/public\//, /^client\/src\//, /^docs\/docs\/images\//, /^e2e\/screenshots\/baselines\//];
 export const PRODUCT_CODE = /^(client|e2e|instrumenter|game-server)\//;
 const AGENT_CONFIG = /^(\.claude\/|skills-lock\.json$)/;
 
@@ -19,7 +19,7 @@ function forbiddenFiles({ files, tracked }) {
   }
   for (const { status, path } of files) {
     if (status !== 'D' && path.endsWith('.png') && !IMAGE_FOLDERS.some((re) => re.test(path))) {
-      findings.push(finding('forbidden-files', path, 'Screenshots are not committed. Images belong in client/public, client/src or docs/docs/images.'));
+      findings.push(finding('forbidden-files', path, 'Screenshots are not committed. Images belong in client/public, client/src, docs/docs/images or e2e/screenshots/baselines.'));
     }
   }
   return findings;
