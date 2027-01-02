@@ -3,7 +3,7 @@ name: Bombadil
 # Property-based exploration of the production client with Bombadil
 # (see bombadil/run.mjs). One job checks the specs and builds the client; the
 # smoke, landing & 404, cross-topic, phone, debugger (compile, tour, stepping, timeline, console, files, shell and configure), crumbs
-# (loading today's crumb, swapping its numbers, running and scoring it, its end and sharing, playing a run back, the theme and About, the slots, Run and Skip by keyboard, the playback toolbar, the slider and Speed by keyboard, keys on a drawing, the header and Share by keyboard, the mouse on a drawing, and swapping, running and scoring it, its end and playing a run back on a phone, against the crumbs fixture API) and per-topic
+# (loading today's crumb, swapping its numbers, running and scoring it, its end and sharing, playing a run back, the theme and About, the slots, Run and Skip by keyboard, the playback toolbar, the slider and Speed by keyboard, keys on a drawing, the header and Share by keyboard, the mouse on a drawing, the six templates, index drift by mouse and keyboard, and persistence — each on desktop and a 390x844 phone — against the crumbs fixture API) and per-topic
 # visualiser runs then explore that build in parallel, every night on dev, on
 # demand, and on pull requests into the bombadil branch.
 on:
@@ -318,6 +318,30 @@ jobs:
             viewport: phone
             # Dragging, wheeling, scrolling, turning to 844x390 and 320px and 5x runs need several games in one run.
             time_limit: 120s
+          - spec: crumbs-keys
+            name: crumbs-keys-phone
+            what: the slots, Run and Skip by keyboard on a 390x844 phone
+            viewport: phone
+            # Keyboard slots, Run and Skip with phone scrolling and strip checks need several games in one run.
+            time_limit: 90s
+          - spec: crumbs-toolbar-keys
+            name: crumbs-toolbar-keys-phone
+            what: the playback toolbar, the slider and Speed by keyboard on a 390x844 phone
+            viewport: phone
+            # Keyboard toolbar, slider and Speed with phone layout and strip checks need several games in one run.
+            time_limit: 90s
+          - spec: crumbs-drawing-keys
+            name: crumbs-drawing-keys-phone
+            what: keys on a drawing on a 390x844 phone
+            viewport: phone
+            # Keyboard drawing camera controls with phone layout and strip checks need several games in one run.
+            time_limit: 90s
+          - spec: crumbs-header-keys
+            name: crumbs-header-keys-phone
+            what: the header and Share by keyboard on a 390x844 phone
+            viewport: phone
+            # Keyboard header, About, theme, Share and off-screen landing links on a phone need several games in one run.
+            time_limit: 120s
           - spec: crumbs-templates
             what: the six array and tree templates
             # All six templates (3 tries each with click/keyboard swaps, dual-stage sync and settled trees) need 120s.
@@ -337,6 +361,16 @@ jobs:
             what: linked-list-index-drift and OperationBuilder on a 390x844 phone
             viewport: phone
             # Same OperationBuilder coverage with phone scrolling and strip checks.
+            time_limit: 90s
+          - spec: crumbs-index-drift-keys
+            what: linked-list-index-drift and OperationBuilder by keyboard
+            # Both curated 3-try keyboard-only games with focus/ring checks fit comfortably in 90s.
+            time_limit: 90s
+          - spec: crumbs-index-drift-keys
+            name: crumbs-index-drift-keys-phone
+            what: linked-list-index-drift and OperationBuilder by keyboard on a 390x844 phone
+            viewport: phone
+            # Same keyboard-only OperationBuilder coverage with phone RunScroll and strip checks.
             time_limit: 90s
           - spec: crumbs-persistence
             what: localStorage persistence, cross-tab sync, storage failures and API recovery

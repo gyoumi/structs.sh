@@ -19,7 +19,7 @@ import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from '.
 import { clickedBox } from './crumbsClicks.ts';
 import { CRUMBS_PATH } from './crumbsPage.ts';
 import { AWAY, focusDifference, focusTransition, isFocusSeen, stopsOf, tabAcrossEnd, type FocusEvent, type FocusWatch, type Stop } from './focusWatch.ts';
-import { keyEffectOf, type KeyEffect } from './keyEvents.ts';
+import { keyEffectOf, KEYS, type KeyEffect } from './keyEvents.ts';
 import { HELP_TEXT, NO_BOXES, readKeys, type KeyBoxes, type SeenHelp, type SeenKeys } from './keyPage.ts';
 import type { RunModel } from './runReader.ts';
 import type { RunWatch } from './runWatch.ts';
@@ -56,6 +56,14 @@ const MATCH_WAIT_MS = 2000;
 /** The code of the key pressed in this state, or null when it was no key. */
 export const keyCodeOf = (action: Action | null): number | null =>
   action !== null && typeof action === 'object' && 'PressKey' in action ? action.PressKey.code : null;
+
+const SCROLL_KEYS: readonly number[] = [KEYS.space, 33, 34, 35, 36, 38, 40];
+const isUserScroll = (action: Action | null): boolean =>
+  action !== null && typeof action === 'object' && (
+    'ScrollDown' in action ||
+    'ScrollUp' in action ||
+    ('PressKey' in action && SCROLL_KEYS.includes(action.PressKey.code))
+  );
 
 /** The stops the run watch gives; none while no game is shown. */
 function stopsNow(watch: RunWatch): Stop[] {
@@ -97,6 +105,7 @@ export function createFocusReader() {
   let boxes: KeyBoxes = NO_BOXES;
   let arrival: string | null = null;
   let helpOpen = false;
+  let scrolledSinceMove = false;
   let counts = { focus: 0, help: 0 };
   let checks: { focus: Check; help: Check } = { focus: NO_CHECK, help: NO_CHECK };
 
@@ -107,6 +116,7 @@ export function createFocusReader() {
     const now = Date.now();
     const seen = run.path === CRUMBS_PATH ? readKeys(state.document, state.window) : null;
     const did: string[] = [];
+    const prevFocusCount = counts.focus;
     const moveTo = (next: FocusWatch): void => {
       if (next !== focus) counts = { ...counts, focus: counts.focus + 1 };
       focus = next;
@@ -142,12 +152,17 @@ export function createFocusReader() {
     }
     const seenStop = seen?.focus.stop ?? null;
     step({ type: 'seen', stop: seenStop === 'other' ? null : seenStop });
+    if (counts.focus !== prevFocusCount) scrolledSinceMove = false;
+    else if (isUserScroll(state.lastAction)) scrolledSinceMove = true;
     boxes = seen?.boxes ?? NO_BOXES;
 
     const inGame = watch.status !== 'away' && watch.status !== 'loading';
     const focusMove = arrival && `${arrival}:${counts.focus}`;
     const helpMove = arrival && `${arrival}:${counts.help}`;
-    const focusWrong = seen === null || seen.speedOpen ? null : focusDifference(focus, seen.focus);
+    const focusWrong =
+      seen === null || seen.speedOpen
+        ? null
+        : focusDifference(focus, scrolledSinceMove ? { ...seen.focus, inView: true } : seen.focus);
     const helpWrong = seen === null || !inGame ? null : helpDifference(helpOpen, seen.help);
     const was = checks;
     checks = {

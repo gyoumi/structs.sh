@@ -151,8 +151,8 @@ describe('speedKeyDifference', () => {
       [closed('1×'), seenMenu('1×', false), 'closed at 1×'],
       [closed('2×'), seenMenu('2×', false, { options: LABELS, lit: '2×', ring: true, chosen: ['2×'] }), 'closed: only the label and open matter'],
       [closed('0.25×'), seenMenu('0.25×', false, { chosen: ['5×'], lit: '1×' }), 'closed: only the label and open matter'],
-      [open('1×', '1×'), seenMenu('1×', true, { lit: '1×', ring: true, chosen: ['1×'] }), 'open at the speed chosen'],
-      [open('2×', '0.25×'), seenMenu('2×', true, { lit: '0.25×', ring: true, chosen: ['2×'] }), 'the first lit, 2× still chosen'],
+      [open('1×', '1×'), seenMenu('1×', true, { lit: '1×', ring: true, litInView: true, chosen: ['1×'] }), 'open at the speed chosen'],
+      [open('2×', '0.25×'), seenMenu('2×', true, { lit: '0.25×', ring: true, chosen: ['2×'] }), 'the first lit, 2× still chosen (litInView defaults to visible)'],
     ];
     for (const [watch, seen, why] of right) expectMatch(NAME, speedKeyDifference, watch, seen, why);
   });
@@ -171,6 +171,7 @@ describe('speedKeyDifference', () => {
       [OPEN, page({ lit: null, ring: false }), 'no option has the focus'],
       [OPEN, page({ lit: '4×' }), 'another option is lit'],
       [OPEN, page({ ring: false }), 'the lit option shows no ring'],
+      [OPEN, page({ litInView: false }), 'the lit option is outside the viewport or Speed list'],
       [OPEN, page({ chosen: [] }), 'none is marked selected'],
       [OPEN, page({ chosen: ['3×'] }), 'the lit one is marked selected, not the chosen one'],
       [OPEN, page({ chosen: ['2×', '3×'] }), 'two are marked selected'],

@@ -34,6 +34,7 @@ import { KEYS } from './keyEvents.ts';
 import { tabsTo, twoStages } from './keyPlan.ts';
 import type { Way } from './leaveWatch.ts';
 import { planTransition, sameSegment, segmentOf, type Plan, type PlanEvent } from './playPlan.ts';
+import { reaching } from './reachActions.ts';
 import { shareShows, type ClipboardMode, type ShareWatch } from './shareWatch.ts';
 
 /** A few stand-ins placed for one Share, or a dead key on it, that never shows one: it is dropped. */
@@ -194,17 +195,20 @@ export const headerKeyActions: ActionGenerator<ActionTemplate> = actions(() => {
     return [placeClipboard(modeFor('quiet'))];
   }
   if (view.waitFor !== null) return ['Wait'];
-  if (view.path !== CRUMBS_PATH && view.path !== HOME_PATH) return backToCrumbs(view);
-  switch (plan.status) {
-    case 'asking':
-      return ask(view, plan);
-    case 'game':
-      if (view.path !== CRUMBS_PATH || view.arrival !== plan.arrival) {
-        chooseNext();
-        return ['Wait'];
-      }
-      return play(view);
-    default:
-      return plan satisfies never;
-  }
+  const next = (): ActionTemplate[] => {
+    if (view.path !== CRUMBS_PATH && view.path !== HOME_PATH) return backToCrumbs(view);
+    switch (plan.status) {
+      case 'asking':
+        return ask(view, plan);
+      case 'game':
+        if (view.path !== CRUMBS_PATH || view.arrival !== plan.arrival) {
+          chooseNext();
+          return ['Wait'];
+        }
+        return play(view);
+      default:
+        return plan satisfies never;
+    }
+  };
+  return view.phone ? reaching(view, next) : next();
 });

@@ -16,10 +16,10 @@
 // switched with a moved drawing leaves it where it is (cameraHolds); within
 // 1s of each way out by key the page is on / with the history index React
 // Router gives it; and a game left before its first Run, or a dated one left
-// once over, comes back as it was. The mouse on a drawing is 3a.7e's;
-// Shift+Tab, the keyboard on /, the phone (3a.8), index drift and coming back
-// to a dated game with 1 or 2 tries (3c), and About opened by the pointer
-// and then used by keys are not covered.
+// once over, comes back as it was. The mouse on a drawing is 3a.7e's; runs on
+// both desktop and phone (390x844). Shift+Tab, the keyboard on /, index drift
+// and coming back to a dated game with 1 or 2 tries (3c), and About opened by
+// the pointer and then used by keys are not covered.
 //
 //   node bombadil/run.mjs --crumbs-api --spec bombadil/specs/crumbs-header-keys.ts \
 //     --path /crumbs --allow-path /crumbs --allow-path /
@@ -47,6 +47,10 @@ export {
   staysOnPage,
   noAlerts,
   gameGoesOn,
+  pageScrolls,
+  runShown,
+  stripMatches,
+  stripAgrees,
   focusMatches,
   helpMatches,
   cameraMatches,

@@ -249,6 +249,9 @@ describe('focusDifference', () => {
   it('wrong: a key brought the focus there but no ring shows', () => {
     differs(on('run', true), seenAs('run', false), 'Tab brought focus to Run', 'run');
     differs(on('slider', true), seenAs('slider', false), 'the thumb needs its ring', 'slider');
+    differs(on('slot:0', true), { stop: 'slot:0', label: '', ring: true, inView: false }, 'keyboard focus outside viewport must fail', 'slot:0');
+    assert.equal(focusDifference(on('slot:0', true), { stop: 'slot:0', label: '', ring: true, inView: true }), null, 'keyboard focus in view matches');
+    assert.equal(focusDifference(on('slot:0', false), { stop: 'slot:0', label: '', ring: false, inView: false }), null, 'mouse focus does not require inView');
   });
 });
 
@@ -281,11 +284,14 @@ describe('tabAcrossEnd: a Tab in the state a run ended by itself', () => {
     assert.deepEqual(share, on('share', true), `the page shows Share; got ${show(share)}`);
     assert.notEqual(focusDifference(share, seen(null)), null, 'nothing focused after it is a difference (B57)');
   });
-  it('goes by where the focus is, not its ring, which may come a moment later', () => {
+  it('goes by where the focus is, not its ring or viewport scroll, which may come a moment later', () => {
     const late = tabAcrossEnd(deepFreeze(on('speed', true)), RUNNING_Q, AFTER_Q, seen('run', false));
     assert.deepEqual(late, on('run', true), 'Run, though its ring is not there yet');
     assert.equal(focusDifference(late, seen('run')), null, 'right once the ring is there');
     assert.notEqual(focusDifference(late, seen('run', false)), null, 'wrong while it is not');
+    const offscreen = tabAcrossEnd(deepFreeze(on('theme', true)), RUNNING_Q, AFTER_Q, { stop: 'slot:0', label: '', ring: true, inView: false });
+    assert.deepEqual(offscreen, on('slot:0', true), 'slot:0 even while temporarily outside viewport');
+    assert.notEqual(focusDifference(offscreen, { stop: 'slot:0', label: '', ring: true, inView: false }), null, 'still fails focusDifference until scrolled into view');
   });
 });
 

@@ -74,6 +74,9 @@ function wheelOf(action: Action | null): { way: Way; origin: { x: number; y: num
   return null;
 }
 
+const isTab = (action: Action | null): boolean =>
+  action !== null && typeof action === 'object' && 'PressKey' in action && action.PressKey.code === 9;
+
 const inBox = (p: { x: number; y: number }, box: Box): boolean => p.x >= box.left && p.x <= box.right && p.y >= box.top && p.y <= box.bottom;
 const hit = (action: Action | null, box: Box | null): boolean => box !== null && clickedBox(action, [box]) !== null;
 
@@ -132,6 +135,8 @@ export function createPhoneReader(): (state: State, facts: PhoneFacts, did: stri
         runScroll = runScrollTransition(runScroll, { type: 'wheeled' });
       }
     }
+    // Tabbing during a run (e.g. to Go back at the top) legitimately scrolls the page to the newly focused stop.
+    if (isTab(action)) runScroll = runScrollTransition(runScroll, { type: 'wheeled' });
     const asked = watch;
     watch = scrollTransition(watch, { type: 'seen', y: scroll.y, now });
     if (asked.status === 'asked' && watch.status === 'moving') did.push(`scroll:${asked.way}`, ...(facts.run === null ? [] : ['scroll:running']));

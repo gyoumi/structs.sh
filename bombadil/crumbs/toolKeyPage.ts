@@ -17,7 +17,8 @@ import type { SeenTools } from './toolFocus.ts';
 
 const TOOLBAR = 'main [role="toolbar"][aria-label="Playback"]';
 const SPEED = 'main [aria-label="Speed"]';
-const OPTIONS = '[role="listbox"][aria-label="Speed"] [role="option"]';
+const LISTBOX = '[role="listbox"][aria-label="Speed"]';
+const OPTIONS = `${LISTBOX} [role="option"]`;
 /** The names a tooltip of the toolbar could show, Play's too, though it should have none (toolFocus.ts). */
 const TOOL_NAMES: readonly string[] = [...BUTTONS.map((name) => NAMES[name]), 'Pause', 'Replay'];
 
@@ -45,11 +46,24 @@ export function readTools(doc: Document, win: Window): SeenTools | null {
   };
 }
 
+/** Whether `option`, its open listbox, and the viewport share a non-empty visible intersection. */
+function optionInView(win: Window, listbox: Element | null, option: Element): boolean {
+  if (listbox === null) return false;
+  const r = option.getBoundingClientRect();
+  const lb = listbox.getBoundingClientRect();
+  if (r.width <= 0 || r.height <= 0 || lb.width <= 0 || lb.height <= 0) return false;
+  return (
+    Math.min(win.innerWidth, lb.right, r.right) > Math.max(0, lb.left, r.left) &&
+    Math.min(win.innerHeight, lb.bottom, r.bottom) > Math.max(0, lb.top, r.top)
+  );
+}
+
 /** The Speed menu as keys see it; null when there is none. */
 export function readSpeedKeys(doc: Document, win: Window): SeenSpeedKeys | null {
   const menu = doc.querySelector(SPEED);
   if (menu === null) return null;
   const open = menu.getAttribute('aria-expanded') === 'true';
+  const listbox = open ? doc.querySelector(LISTBOX) : null;
   const options = open ? Array.from(doc.querySelectorAll(OPTIONS)) : [];
   const lit = options.find((option) => option === doc.activeElement) ?? null;
   return {
@@ -58,6 +72,7 @@ export function readSpeedKeys(doc: Document, win: Window): SeenSpeedKeys | null 
     options: options.map((option) => textOf(option)),
     lit: lit === null ? null : textOf(lit),
     ring: lit !== null && isShown(lit, doc.body, win) && drawsRing(win.getComputedStyle(lit), 'outline'),
+    litInView: lit !== null && optionInView(win, listbox, lit),
     chosen: options.filter((option) => option.getAttribute('aria-selected') === 'true').map((option) => textOf(option)),
   };
 }
