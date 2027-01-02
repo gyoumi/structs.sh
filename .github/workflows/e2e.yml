@@ -144,9 +144,52 @@ jobs:
           path: e2e/playwright-report
           retention-days: 7
 
+  e2e-screenshots:
+    name: e2e-screenshots
+    needs: changes
+    if: needs.changes.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@22
+          cache: true
+
+      # Keep the paths and key in sync with wasm-cache.yml.
+      - name: Restore wasm
+        id: wasm-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            client/src/Services/debugger/wasm/generated/instrumenter.wasm
+            client/src/Services/crumbs/generated/crumbs.wasm
+          key: wasm-${{ hashFiles('instrumenter/**', 'game-server/**', 'rust-toolchain.toml', 'package.json') }}
+
+      - name: Build wasm
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install
+          pnpm run wasm
+
+      - name: Build client
+        run: pnpm --dir client run build
+
+      - name: Check screenshot baselines in Docker
+        run: pnpm run e2e:screenshots --skip-build
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-screenshots
+          path: e2e/playwright-report
+          retention-days: 7
+
   e2e:
     name: e2e
-    needs: [changes, e2e-shard, e2e-release]
+    needs: [changes, e2e-shard, e2e-release, e2e-screenshots]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -166,21 +209,22 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/e2e-tested-result.mjs "$HEAD_SHA" "$PR" "$BASE_SHA"
 
-      - name: Check every shard and the release image passed, or weren't needed
+      - name: Check every shard, release image and screenshot suite passed, or weren't needed
         if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
         env:
           CHANGES: ${{ needs.changes.result }}
           NEEDED: ${{ needs.changes.outputs.needed }}
           RESULT: ${{ needs.e2e-shard.result }}
           RELEASE: ${{ needs.e2e-release.result }}
+          SCREENSHOTS: ${{ needs.e2e-screenshots.result }}
         run: |
           case "$NEEDED" in
             true) want=success ;;
             false) want=skipped ;;
             *) echo "The changes job didn't say whether E2E is needed (got '$NEEDED')."; exit 1 ;;
           esac
-          echo "changes: $CHANGES, needed: $NEEDED, shards: $RESULT, release: $RELEASE (want $want)"
-          test "$CHANGES" = success && test "$RESULT" = "$want" && test "$RELEASE" = "$want"
+          echo "changes: $CHANGES, needed: $NEEDED, shards: $RESULT, release: $RELEASE, screenshots: $SCREENSHOTS (want $want)"
+          test "$CHANGES" = success && test "$RESULT" = "$want" && test "$RELEASE" = "$want" && test "$SCREENSHOTS" = "$want"
 
   # Structs CRUMBS tests against the whole stack in docker-compose.crumbs.yml:
   # Postgres filled with the fixture puzzles, the game server with its clock

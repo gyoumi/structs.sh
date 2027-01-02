@@ -43,8 +43,8 @@ export default tseslint.config(
     },
   },
   {
-    // Tests describe behaviour. Only e2e/support/debugger-page.ts knows the page's markup.
-    files: ['e2e/tests/**/*.ts'],
+    // Tests describe behaviour. Only e2e/support/ knows the page's markup.
+    files: ['e2e/tests/**/*.ts', 'e2e/screenshots/**/*.ts'],
     rules: {
       'no-restricted-syntax': [
         'error',
