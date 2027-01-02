@@ -63,28 +63,26 @@ result, and come back tomorrow with their streak intact.
 
 ### 2. Visualisers and game grow together
 
-The [compiler work](visualiser-rewrite.md#checkpoints) runs on its own
-branch alongside the upstream move. The BST page already runs compiled
-C there. Linked lists are next. Neither change blocks the first release.
+All built-in visualisers except Graphs run compiled C on
+[`structs-compiler`](structs-compiler.md#graphs-part-2). Land that work in `dev`
+before starting [Graphs Part 2](graphs.md#part-2-extend-it). The four
+graph checkpoints can ship independently of their puzzles.
 
-The visualiser track:
+The visualiser track follows this order.
 
-1. **Done in the fork.** The [graph editor](graphs.md) supports editing,
-   playback and snapshot links. [PR #169](https://github.com/gyoumi/structs.sh/pull/169)
-   brought the original circular layout and straight edges into the new UI.
-2. Record the existing editor, then add weights and direction.
-3. Try [compiled C for graph traversals](adding-algorithms.md#graph-traversals).
-   Ship BFS and DFS together, showing the queue and stack.
-4. Dijkstra, showing how a priority queue orders vertices by distance.
-5. Assess the remaining visualisers individually against the
-   [behaviour recordings](visualiser-rewrite.md#0g-recordings).
-6. The rest of COMP2521's core: hash tables, union-find and tries, plus an
-   LRU cache.
-   - **Hash tables (v1)** (linear probing with tombstones) are
-     the first visualiser to use Rust step logs through `crumbs.wasm`.
-   - **Binary heaps** (min-heap and max-heap, tree and array views,
-     [`heap.md`](heap.md)) are the second step-log visualiser, built on BST
-     tree nodes, sorting bars, and the shared header variant picker.
+1. The [existing editor](graphs.md#part-1-existing-editor) is on both
+   DevSoc's and the fork's `dev`. Port its four operations to compiled C
+   on `graphs-c`, preserving the drawing, playback and existing links.
+2. Add adjacency list and matrix switching, weights, direction and
+   versioned links on `graphs-weights`.
+3. Ship BFS and both DFS implementations together on `graphs-traversals`.
+4. Share the heap implementation and UI on `graphs-dijkstra`. Teach lazy
+   insertion first, then indexed decrease-key. Let students inspect paths.
+5. Keep the [behaviour recordings](visualiser-rewrite.md#0g-recordings)
+   current and extend graph checks at each checkpoint.
+6. The rest of COMP2521's core includes union-find, tries and an LRU
+   cache. The [heap](heap.md) and [hash table](hash-table-v2.md) pages
+   already run C on the compiler branch.
 7. Later-year content: DP tables, KMP, flow networks.
 8. Interview patterns: binary search, sliding window, two pointers,
    monotonic stack and queue, bitmasks.
@@ -92,8 +90,9 @@ The visualiser track:
 
 The game track:
 
-- Every new algorithm brings its templates from `puzzle-ideas.md`. Graphs
-  bring "Dijkstra changes its mind" and "Fool BFS".
+- Preserve [worked graph examples](graphs.md#future-crumbs-templates) and
+  results during the visualiser work. When CRUMBS resumes, start with
+  "Dijkstra changes its mind" and "Fool BFS", then the two BFS puzzles.
 - Difficulty set by weekday.
 - Yesterday's best solution replayed as an animation.
 

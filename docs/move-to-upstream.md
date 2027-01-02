@@ -65,7 +65,7 @@ in this plan refer to upstream.
 
 | Upstream PR or branch | What it is | Plan |
 |---|---|---|
-| #871 `graphs-master` | The subcom's graph visualiser | Merged upstream. Reconcile the final change with the fork's port (1a) |
+| #871 `graphs-master` | The subcom's graph visualiser | Merged upstream and reconciled in the fork ([1a](#1a-graphs)) |
 | #862 Vite 8.1.7, #855 react-router-dom 6.30.6, #820 axios 1.20.0, #823 ws 8.23.0, #825 uuid 11.1.1 | Client security updates | Matched in the fork's `pnpm-lock.yaml` |
 | #864 certifi 2026.10.18, #865 urllib3 2.8.0, #866 wcmatch 11.2 | Security updates to the docs site's Python packages | Matched in the fork's `docs/uv.lock` |
 | #837, #838, #839, #841, #842, #850, #851, #852 | ESLint, Radix UI and SVG.js updates confined to `client/package-lock.json` | The fork uses pnpm. Reassess these versions during the [Renovate changes](roadmaps.md#dependencies-and-front-end-fixes) |
@@ -104,10 +104,9 @@ The fork ported the editor before upstream merged
   field for unsafe numbers. Its displayed C removes actual neighbours
   from the adjacency map even when labels have gaps. The
   [editor tests](../e2e/tests/graphs.spec.ts) cover both fixes.
-- Fast-forward the fork to the reviewed integration head. Squashing or
-  rebasing would lose the upstream ancestry needed for deployment.
-  Keep `structs-compiler` separate. Before [step 3](#3-staging), verify
-  that the fork includes the original import, upstream merge and PR head.
+- The fork's `dev` includes `457e78f2`. Before [step 3](#3-staging),
+  recheck the release candidate for the original import, upstream merge
+  and PR head. Keep `structs-compiler` separate from this staging check.
 
   ```sh
   git fetch origin dev || exit 1
@@ -179,10 +178,10 @@ for replies on these three PRs.
 
 - **#722, PolarisXII** (`708-tree-visulization`, `d3515e25`). All five
   changed files are client code. The draft lets students choose a tree
-  node's value, left and right fields. The fork still has
-  [tree parsing](../client/src/visualiser-debugger/Component/Visualizer/Parser/treeParser.ts),
-  but [the configuration UI](../client/src/visualiser-debugger/Component/Configuration/TypeAnnotation.tsx)
-  only offers field controls for linked lists. Keep the draft as a
+  node's value, left and right fields. At `457e78f2`, the fork had
+  [tree parsing](https://github.com/gyoumi/structs.sh/blob/457e78f2d6fa39f03c9cf079cd4e9b49037812ef/client/src/visualiser-debugger/Component/Visualizer/Parser/treeParser.ts),
+  but [the configuration UI](https://github.com/gyoumi/structs.sh/blob/457e78f2d6fa39f03c9cf079cd4e9b49037812ef/client/src/visualiser-debugger/Component/Configuration/TypeAnnotation.tsx)
+  only offered field controls for linked lists. Keep the draft as a
   reference for adding tree controls to the browser debugger after staging.
 - **#845, sushmaviswa** (`808-create-notification-hook`, `c07345b2`).
   Both callers, `CreateLink.tsx` and `Saving.tsx`, are gone. The
@@ -340,7 +339,7 @@ and merge into `dev` once finished and tested.
 
 - **Branches in progress.** Push any active branches upstream and open
   replacement PRs there with links to the originals. The graph editor
-  will already be in `dev`.
+  is already in `dev`.
 - **Remotes.** `origin` becomes upstream in the local clone, and the fork's
   `origin` becomes `fork` until it's archived.
 - **Issues.** GitHub only transfers issues between repos with the same

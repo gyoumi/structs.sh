@@ -12,8 +12,9 @@ grew from the older UI. [PR #169](https://github.com/gyoumi/structs.sh/pull/169)
 adapted it to the fork and [PR #170](https://github.com/gyoumi/structs.sh/pull/170)
 merged it into the fork's `dev`.
 
-This is the delivery plan for [graphs part 1](graphs.md#part-1-get-it-merged).
-It ends with the [move through staging](move-to-upstream.md#3-staging).
+DevSoc also merged #871 into its own `dev`. [Part 1](graphs.md#part-1-existing-editor)
+is complete. This checklist records the port and the
+[staging checks](move-to-upstream.md#3-staging) for the combined release.
 Weights, direction, traversals, dragging vertices, clicking to connect
 them and replaying shared histories all come later. The debugger tips and
 stack view can also ship separately.
@@ -67,26 +68,21 @@ on #871 at `0f933fa0`. The new suite keeps the same examples and animation
 stops. The page object handles the UI controls, link encoding and SVG
 styling.
 
-### 1. Import #871 and make the editor reachable
+### 1. Check the integrated editor
 
 - Check that the release candidate includes the import merge
   `1c77947d` and the latest #871 head. Follow the [ancestry checks](move-to-upstream.md#1a-graphs).
-- For the six [known conflicts](graphs.md#1a-merge-and-register), keep the
-  fork's ignore rules, deleted TopicCard and linked list implementation.
-  Add Graphs alongside the existing enum and factory entries. Check the
-  auto-merged linked list and common constants for unrelated comment edits.
 - Keep the upstream model, layout maths, C examples and attribution.
   Replace hardcoded colours and linked list style imports with shared tokens.
   Test undirected edge identity, isolated vertices, sparse labels and
   deletion of all incident edges. Check the layout for zero, one and two
   vertices before trying larger graphs.
-- Add `graphs` to `visualiser/topics.ts` and its illustration to
+- Check the `graphs` entry in `visualiser/topics.ts` and its illustration in
   `ui/StructureArt.tsx`. Both the picker and header read the registry.
   Use the existing route `/visualiser/graphs`. The four TypeScript
   operations have no wasm prerequisite.
-- Add the topic and operation names to `e2e/support/topics.ts` and
-  `e2e/tests/visualiser-navigation.spec.ts`. Test entry from the picker,
-  header and More menu, including switching away during playback.
+- Check entry from the picker, header and More menu, including switching
+  away during playback, with `e2e/tests/visualiser-navigation.spec.ts`.
 - Run `e2e/tests/graphs.spec.ts` in normal CI and check the worked example
   against the original UI.
 
@@ -125,7 +121,7 @@ pass their existing tests.
 
 ### 3. Match BST drawing, playback and code
 
-- Use the [shared drawing parts](graphs.md#2a-drawing-and-animation).
+- Use the [shared drawing parts](graphs.md#reuse-and-extension).
   Keep graph edges separate from the two child lines created by a BST
   node. Never show child stubs or arrowheads in the undirected graph.
   Test that trees still display their arrows.

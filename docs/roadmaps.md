@@ -5,16 +5,16 @@ what comes next, and what it waits on. [`roadmap.md`](roadmap.md) is the
 product plan: the stages from the debugger rewrite to accounts and
 leaderboards. This page is the work list underneath it.
 
-The compiler, graph and rewrite plans were reconciled in December 2026.
+The compiler, graph and rewrite plans were reconciled on 2 January 2027.
 Update this page when work starts, finishes a checkpoint or changes order.
 
 ## At a glance
 
 | Workstream | Plan | Status | Next |
 |---|---|---|---|
-| [Graphs](#graphs) | [`graphs.md`](graphs.md) | Editor on `dev` (#170) with step recordings | Scope Part 2: weights/direction, BFS & DFS, Dijkstra |
-| [Adding algorithms and visualisers](#adding-algorithms-and-visualisers) | [`adding-algorithms.md`](adding-algorithms.md) | Compiled C powers BST, Linked Lists, AVL, Sorting, Heaps, and Hash Tables v1+v2 on `structs-compiler` | Prototype graph traversals (BFS & DFS) in compiled C |
-| [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec 0a to 0g on `dev` (#177); all non-graph visualisers + debugger trees & lists (SVG.js) + Bombadil specs (#333) done on `structs-compiler` (1a–11d) | Graphs Part 2, or landing `structs-compiler` into `dev` |
+| [Graphs](#graphs) | [`graphs.md`](graphs.md) | Editor on DevSoc and fork `dev` (#871 and #170). Part 2 scoped | Port the editor on `graphs-c` after `structs-compiler` lands in `dev` |
+| [Adding algorithms and visualisers](#adding-algorithms-and-visualisers) | [`adding-algorithms.md`](adding-algorithms.md) | Compiled C powers BST, Linked Lists, AVL, Sorting, Heaps, and Hash Tables v1+v2 on `structs-compiler` | Record graph editor motion and verify compiled edits |
+| [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec 0a to 0g on `dev` (#177); all non-graph visualisers + debugger trees & lists (SVG.js) + Bombadil specs (#333) done on `structs-compiler` (1a–11d) | Land `structs-compiler` in `dev` before Graphs Part 2 |
 | [Hash table v2](#hash-table-v2) | [`hash-table-v2.md`](hash-table-v2.md) | All four strategies, the picker and the animated switch are in C on `structs-compiler` (steps 11a to 11d) | Reaches `dev` with `structs-compiler` |
 | [Heap](#heap) | [`heap.md`](heap.md) | v1 merged (#163) | Its follow-ups |
 | [Regression testing](#regression-testing) | This page and [`bombadil-roadmap.md`](bombadil-roadmap.md) | Step recordings for five visualiser topics and CRUMBS | Screenshot baselines |
@@ -28,7 +28,7 @@ Update this page when work starts, finishes a checkpoint or changes order.
 ## Order
 
 ```
-Now      Upstream preparation · Graphs part 2 (scoping) · Bombadil · Renovate config
+Now      Upstream preparation · Land structs-compiler before Graphs Part 2 · Bombadil · Renovate config
   │
 Soon     The move to the main repo, through staging to production
   │
@@ -52,25 +52,28 @@ What decides the order:
   the first time a program calls a function, and the stack view gives it
   something worth pointing at. The two can be built in either order, but
   they ship better together.
-- **Record before replacing.** Compiler work can proceed on its own
-  branch during the upstream move. Use the existing page recordings and
-  capture debugger drawings before changing how lists render. Capture
-  graph editor steps before adding weights and direction.
-- **Graphs part 2 waits for part 1.** Dijkstra needs a priority queue that
-  keeps a vertex with each distance. The existing Rust heap stores integers.
+- **Record before replacing.** Keep the existing graph step recordings
+  and capture motion before migrating the editor.
+- **Graphs Part 2 waits for compiled C on `dev`.** Port the editor
+  first. Share the C heap operations and drawing when adding Dijkstra.
 - **The move waits for a production-ready fork.** Account for the remaining
   upstream work and test the release on staging. New work
   starts upstream after the move.
 
 ## Graphs
 
-[PR #169](https://github.com/gyoumi/structs.sh/pull/169) integrated the
-DevSoc team's graph editor with the new UI. The [staging walkthrough](graph-staging.md#ship-the-ui-graph-editor-and-browser-debugger-together)
+DevSoc and the fork have both merged [the editor](graphs.md#part-1-existing-editor)
+into `dev`. The fork's editor uses the shared UI.
+The [staging walkthrough](graph-staging.md#ship-the-ui-graph-editor-and-browser-debugger-together)
 checks graph editing and sharing alongside the browser debugger.
-After the move, add weights and direction, ship BFS and DFS together,
-then follow with Dijkstra and CRUMBS puzzles.
 
-[`graphs.md`](graphs.md) has the plan.
+[Part 2](graphs.md#part-2-extend-it) proceeds through `graphs-c`,
+`graphs-weights`, `graphs-traversals` and `graphs-dijkstra` in sequence.
+Each parent branch starts from `dev` after its predecessor lands. Follow
+the [reuse plan](graphs.md#reuse-and-extension) for algorithms, whole
+visualisers, components and helpers. Preserve deterministic results for
+[graph puzzles](graphs.md#future-crumbs-templates).
+Generation, scoring integration and gameplay wait for CRUMBS to resume.
 
 ## Adding algorithms and visualisers
 
@@ -85,15 +88,15 @@ until after the move upstream.
 The [behaviour spec](visualiser-rewrite.md) is on `dev` through 0g
 ([#177](https://github.com/gyoumi/structs.sh/pull/177)). Its recordings
 cover sorting, lists, BSTs, AVL trees and CRUMBS. The same suite now
-replays the [graph editor recordings](graphs.md#before-changing-the-editor).
+replays the [graph editor recordings](graphs.md#step-12-port-the-existing-editor-to-c).
 
 On [`structs-compiler`](https://github.com/gyoumi/structs.sh/blob/structs-compiler/docs/structs-compiler.md),
 steps **1a–11d** are complete: BST, Linked Lists, AVL, Sorting (all five sorts),
 Heaps (min & max), and Hash Tables v1 + v2 (all four collision strategies) all run
 compiled C, and `/debugger` draws both trees and lists on the shared SVG.js parts
 with Bombadil's debugger specs updated to match (#333). Graphs is the only
-remaining visualiser topic not yet on compiled C (Part 2 scoping is next). Keep
-this branch separate from the move upstream. [Fork staging](staging.md) serves `dev`.
+remaining visualiser to port. Start with the four editor operations in
+[step 12](graphs.md#step-12-port-the-existing-editor-to-c). [Fork staging](staging.md) serves `dev`.
 
 ## Hash table v2
 
@@ -130,8 +133,9 @@ Steps:
 1. **The rewrite's spec steps** 0a to 0g are merged (#177) and protect
    `dev`.
 2. **Graph recordings.** Bombadil has heap (#189) and graph (#190)
-   properties. Use [Playwright recordings](graphs.md#before-changing-the-editor)
-   for exact playback. Extend the properties when graph modes change.
+   properties. Use [Playwright recordings](graphs.md#step-12-port-the-existing-editor-to-c)
+   for exact playback. Extend the properties at each graph checkpoint
+   and run desktop and phone exploration before each parent merge.
 3. **Screenshot baselines.** Playwright's `toHaveScreenshot` on settled
    states (never mid-animation) for each topic, in both themes, on desktop
    and phone. Run them in Docker so fonts render the same everywhere, with
@@ -205,6 +209,8 @@ Each saved step has the active function, line, depth and local variables
 
 Open the finished structure immediately. For now, share only the snapshot.
 Graph v1 saves edges and all vertices, even those with no edges.
+[Step 13](graphs.md#step-13-weights-and-direction) preserves these links and
+adds representation, direction and weights to versioned snapshots.
 
 In `client/src/visualiser/topics.ts`,
 `shareLink` and `parseSharedInitial` use the topic's encoder and decoder

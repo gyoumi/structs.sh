@@ -4,7 +4,10 @@ This is the roadmap and v0 spec for the **Structs compiler**: compiling real C
 data-structure code into instrumented WebAssembly so one pipeline powers both
 the **algorithm visualisers** and the **visual debugger**.
 
-Today, the two halves duplicate work:
+For current work, see [Graphs Part 2](#graphs-part-2). The original
+v0 proposal below describes the starting point.
+
+Before the migration the two halves duplicated work:
 
 - **Algorithm visualisers** hand-code each operation in TypeScript (or Rust for
   the hash table), copy the displayed C into string snippets
@@ -3064,10 +3067,40 @@ Hash table v2 follows ([details](#28-hash-table-v2-in-c-steps-11a-to-11d)):
 | **11c** | The strategy picker and the animated switch | Keys are re-inserted one by one, and a switch they don't fit changes nothing |
 | **11d** | Looks and a tidy | All four strategies checked on desktop and phone, in both themes |
 
-## Status (29 December 2026)
+## Graphs Part 2
 
-Steps **1a–11d** above are all merged into `structs-compiler`, along with the
-Bombadil debugger update for the SVG.js canvas (PR #333) and the sync from `dev`
-through PR #331. All built-in visualiser topics except **Graphs** now run on
-compiled C. **Next:** scoping **Graphs Part 2** (weights/direction, BFS & DFS,
-Dijkstra — see [`graphs.md`](graphs.md#part-2-extend-it)).
+**2 January 2027.** Steps 1a–11d and the Bombadil debugger update (#333)
+are on `structs-compiler`. Graphs is the remaining built-in visualiser.
+The [graph roadmap](graphs.md#part-2-extend-it) owns the agreed behaviour,
+test cases and merge criteria. After this branch lands in `dev`, use four
+successive parent branches from `dev`. The following steps are planned.
+
+| Step | Scope | Evidence |
+|---|---|---|
+| 12a | [Compile the editor](graphs.md#step-12-port-the-existing-editor-to-c) on `graphs-c` | Capture motion, then check `graph.c` and `graphSteps` against the six editor recordings. Verify compact label mapping and reindexing. |
+| 12b | Switch the page | Compare the pages side by side. Remove the TypeScript model and copied code listings after parity. |
+| 13 | [Graph modes](graphs.md#step-13-weights-and-direction) on `graphs-weights` | Lists and matrices agree on graph state after edits and conversions. Legacy and versioned links round-trip. |
+| 14 | [BFS and DFS](graphs.md#step-14-bfs-and-dfs) on `graphs-traversals` | Check the queue, recursive calls and explicit stack against real runs, including cycles, duplicate pending entries and rewind. |
+| 15a | [Shared heap](graphs.md#step-15-dijkstra) on `graphs-dijkstra` | Reuse C, drawing and playback. Verify displayed helpers, code highlights and both standalone heap orders. |
+| 15b–15d | Lazy and indexed Dijkstra, paths and internal counters | Compare both algorithms on both representations. Preserve results for [future CRUMBS tests](graphs.md#future-crumbs-templates). |
+
+### Compiler checks for the graph work
+
+A standalone prototype compiled the same sift helpers for integer min and
+max heaps and both Dijkstra variants. It verified source mappings, the
+four-vertex correction and the crowded queue. The page integration, shared
+build support and playback checks below are still pending.
+
+- Try the existing session API first. Keep the label mapping visible.
+  Record a minimal failing case for any missing state before extending
+  the instrumenter.
+- The [session plugin](../client/src/Services/debugger/wasm/sessionPlugin.ts)
+  currently passes one source string to `compileSession`. The heap prototype
+  expanded shared helpers before compilation. Ensure the build compiles
+  the same source the panel maps, tracks changes to shared files and
+  invalidates cached sessions. Check `//@structs code` helper ordering
+  and source lines after extracting insert, pop and sift operations.
+- The [heap step adapter](../client/src/visualiser-src/heap-visualiser/c/heapSteps.ts)
+  uses operation-relative lines. Verify comparisons, swaps, rebuilds and
+  motion against the existing recordings as the helpers move. Reuse
+  named timeline counts for graph checks and leave CRUMBS scoring unchanged.

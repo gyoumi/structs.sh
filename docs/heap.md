@@ -57,8 +57,10 @@ primitives.
   sift-down steps.
 - **Heapsort.** Build heap, then pop into a sorted tail region in the array
   view (needed by the "Heapsort" template).
-- **Changing a key's priority.** Increase/decrease key and sift (needed by
-  Dijkstra).
+- **Sharing with [Dijkstra](graphs.md#step-15-dijkstra).** Extract common C
+  operations, drawing and playback. Preserve both heap orders on this page.
+  Indexed Dijkstra uses decrease-key internally. Exposing a standalone
+  change-priority control is a separate follow-up.
 - **Daily templates.** The Rust `heap::run` engine can score them directly once
   daily templates are scheduled.
 - **Binary heap vs Fibonacci heap** (stage 2, step 9 in
