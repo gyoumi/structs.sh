@@ -1,5 +1,6 @@
 // What a line entered at the console's prompt should do (2c.2), as a pure
 // function of the tree and the working folder.
+import { isForbiddenName } from './filesNames.ts';
 import { childPath, nodeAt, parentOf, withFolder, withoutNode } from './filesTree.ts';
 import { EMPTY_TEXT, type FolderNode, type Path, type TreeNode } from './filesWatch.ts';
 
@@ -66,13 +67,24 @@ function ls(tree: FolderNode, cwd: Path, rest: string): ShellResult {
   return unchanged(tree, cwd, `${arg}\n`);
 }
 
-function mkdir(tree: FolderNode, cwd: Path, name: string): ShellResult {
-  if (name === '') return unchanged(tree, cwd, 'mkdir: missing operand\n');
-  if (name.includes('/') || name === '__proto__') return unchanged(tree, cwd, `mkdir: cannot create directory ${name}\n`);
+/** Makes or refuses each name on its own, in order. */
+function mkdir(tree: FolderNode, cwd: Path, arg: string): ShellResult {
+  const names = arg.split(/\s+/).filter(Boolean);
+  if (names.length === 0) return unchanged(tree, cwd, 'mkdir: missing operand\n');
   const folder = nodeAt(tree, cwd);
-  if (folder?.kind !== 'folder') return unchanged(tree, cwd, `mkdir: ${name}: No such file or directory\n`);
-  if (folder.children.some((c) => c.name === name)) return unchanged(tree, cwd, 'failed to create a new directory, directory exists\n');
-  return unchanged(appended(tree, cwd, [{ kind: 'folder', name, children: [] }]), cwd);
+  const existing = folder?.kind === 'folder' ? new Set(folder.children.map((c) => c.name)) : null;
+  const created: TreeNode[] = [];
+  let output = '';
+  for (const name of names) {
+    if (name.includes('/') || isForbiddenName(name)) output += `mkdir: cannot create directory ${name}\n`;
+    else if (existing === null) output += `mkdir: ${name}: No such file or directory\n`;
+    else if (existing.has(name)) output += `mkdir: ${name}: File exists\n`;
+    else {
+      existing.add(name);
+      created.push({ kind: 'folder', name, children: [] });
+    }
+  }
+  return unchanged(appended(tree, cwd, created), cwd, output);
 }
 
 function touch(tree: FolderNode, cwd: Path, arg: string): ShellResult {
@@ -83,8 +95,8 @@ function touch(tree: FolderNode, cwd: Path, arg: string): ShellResult {
   if (folder?.kind !== 'folder') {
     return unchanged(tree, cwd, rawNames.map((name) => `touch: ${name}: No such file or directory\n`).join(''));
   }
-  const output = "Unable to create file: '__proto__' is not allowed.\n".repeat(rawNames.filter((name) => name === '__proto__').length);
-  const names = [...new Set(rawNames)].filter((name) => name !== '__proto__' && !folder.children.some((c) => c.name === name));
+  const output = rawNames.filter(isForbiddenName).map((name) => `Unable to create file: '${name}' is not allowed.\n`).join('');
+  const names = [...new Set(rawNames)].filter((name) => !isForbiddenName(name) && !folder.children.some((c) => c.name === name));
   return unchanged(appended(tree, cwd, names.map((name) => ({ kind: 'file', name, text: EMPTY_TEXT }))), cwd, output);
 }
 
@@ -112,10 +124,12 @@ function cd(tree: FolderNode, cwd: Path, arg: string): ShellResult {
 export function runLine(tree: FolderNode, cwd: Path, line: string): ShellResult {
   const { verb, arg } = parseLine(line);
   switch (verb) {
+    case '':
+      return unchanged(tree, cwd);
     case 'clear':
-      return arg === '' ? { ...unchanged(tree, cwd), clears: true } : unchanged(tree, cwd);
+      return arg === '' ? { ...unchanged(tree, cwd), clears: true } : unchanged(tree, cwd, 'clear: too many arguments\n');
     case 'pwd':
-      return unchanged(tree, cwd, arg === '' ? `/${cwd}\n` : '');
+      return unchanged(tree, cwd, arg === '' ? `/${cwd}\n` : 'pwd: too many arguments\n');
     case 'ls':
       return ls(tree, cwd, arg);
     case 'mkdir':
@@ -127,6 +141,6 @@ export function runLine(tree: FolderNode, cwd: Path, line: string): ShellResult 
     case 'cd':
       return cd(tree, cwd, arg);
     default:
-      return unchanged(tree, cwd);
+      return unchanged(tree, cwd, `${verb}: command not found\n`);
   }
 }

@@ -1,5 +1,6 @@
 import { compileC, compileReactorC } from './clang';
 import { CompileResult } from './compilerTypes';
+import { staticScopes } from './staticScopes';
 
 const INSTRUMENTER_URL = new URL('./generated/instrumenter.wasm', import.meta.url);
 
@@ -7,12 +8,7 @@ const INSTRUMENTER_URL = new URL('./generated/instrumenter.wasm', import.meta.ur
 type InstrumenterExports = {
   memory: WebAssembly.Memory;
   alloc: (length: number) => number;
-  instrument: (
-    wasmPointer: number,
-    wasmLength: number,
-    sourcePointer: number,
-    sourceLength: number
-  ) => number;
+  instrument: (pointer: number, length: number, wasmLength: number, sourceLength: number) => number;
   result_ptr: () => number;
   result_len: () => number;
   free_result: () => void;
@@ -51,13 +47,14 @@ export const instrumentProgram = async (
 ): Promise<Uint8Array<ArrayBuffer>> => {
   const instrumenter = await loadInstrumenter();
   const sourceBytes = new TextEncoder().encode(source);
-  const wasmInput = instrumenter.alloc(wasm.length);
-  const sourceInput = instrumenter.alloc(sourceBytes.length);
-  // Copy after both allocs: the second may have grown memory.
-  const { buffer } = instrumenter.memory;
-  new Uint8Array(buffer, wasmInput, wasm.length).set(wasm);
-  new Uint8Array(buffer, sourceInput, sourceBytes.length).set(sourceBytes);
-  const status = instrumenter.instrument(wasmInput, wasm.length, sourceInput, sourceBytes.length);
+  const scopes = staticScopes(source);
+  const length = wasm.length + sourceBytes.length + scopes.length;
+  const input = instrumenter.alloc(length);
+  const bytes = new Uint8Array(instrumenter.memory.buffer, input, length);
+  bytes.set(wasm);
+  bytes.set(sourceBytes, wasm.length);
+  bytes.set(scopes, wasm.length + sourceBytes.length);
+  const status = instrumenter.instrument(input, length, wasm.length, sourceBytes.length);
   // Read after the call: the instrumenter's memory may have grown.
   const output = new Uint8Array(
     instrumenter.memory.buffer,

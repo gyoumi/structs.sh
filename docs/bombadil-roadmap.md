@@ -453,8 +453,8 @@ both before fuzzing deeper debugger workflows.
       Deleting an unrelated folder keeps the compile check active. The compile and
       engine defaults still apply.
     - Phone checks tap the Files toolbar during startup and target timeline button centres after the B64 and B65 fixes.
-      It skips digits-only names because of key ordering. `fileCompiles` expects
-      nothing of a file named `.` or `..` (B21).
+      It skips digits-only names because of key ordering. It tries `.` and `..`
+      in the Create dialog and checks that the name can be corrected (B21).
     - Run it as a sixth entry in the `bombadil-debugger` matrix.
   - **2c.2. Console shell commands. (Done in #200.)**
     - A new spec (`bombadil/specs/debugger-shell.ts`) skips the tour, writes
@@ -504,7 +504,10 @@ both before fuzzing deeper debugger workflows.
       show what a command did at once (B25).
     - `touch` and `mkdir` exercise object property names and reject `__proto__`.
       The generator (`shellCommands.ts`) never makes an item with a
-      digits-only name, because of key ordering. The model expects B27.
+      digits-only name, because of key ordering. Unknown commands report
+      `command not found`, `pwd` and `clear` with arguments report
+      `too many arguments`, and `mkdir` splits its operands at spaces like
+      `touch` (B27).
     - Run it as a seventh entry in the `bombadil-debugger` matrix.
   - **2c.3. `Configure` annotations. (Done in #202.)**
     - The client has only two roles, Linked List Node and Not Visualized:
@@ -1678,8 +1681,8 @@ cookies and `Server-Timing` included.
       behaves as before with zero `SetViewport` actions and zero gutter scrolls.
     - Found on the way: B63 (on a landscape phone at `844x390`, the 373.5px
       Speed menu overflows the 390px-tall window with no scroll container,
-      leaving `1.5×`–`5×` off screen; temporary generator gate turns back to
-      portrait before opening the Speed menu).
+      leaving `1.5×`–`5×` off screen; a temporary generator gate turned back to
+      portrait before opening the Speed menu, removed when B63 was fixed).
     - Not covered: touch/pinch gestures (Bombadil has no touch action);
       `linked-list-index-drift` and saved tries across reloads (3c).
     - Run it as an eighteenth `bombadil-crumbs` matrix entry
@@ -1775,7 +1778,7 @@ cookies and `Server-Timing` included.
          `unavailable` and `unreachable` notices and recovers to a playable
          crumb via clicking `Try again` with zero uncaught errors.
     - A restored page must really show its slots, its comparisons must be the
-      last try's until the next swap (but see B66), and the generator does not
+      last try's until the next swap (B66 is fixed), and the generator does not
       go on while a check is open or a needed control is blocked. No scenario
       leaves `/crumbs`, so any other page fails `staysOnPage`.
     - Properties: `crumbShown`, `stateMatches`, `storageMatches`,

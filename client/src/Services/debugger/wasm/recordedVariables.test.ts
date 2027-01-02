@@ -15,9 +15,8 @@ import { runWasi } from './run';
 // debugger, and compares what it prints with what the debugger shows on the same lines.
 // RANDOM_PROGRAMS=5000 tries that many new programs, instead of the same ones each time.
 //
-// The debugger gets these wrong so far, so they aren't checked:
-// - It doesn't list a struct passed by value or variable-length array that the function never uses,
-//   and lists a static variable declared in a block outside it too. The programs don't have these.
+// The generated programs do not exercise unused variable-length arrays or block statics.
+// recording.statics.test.ts covers block scope with hand-written programs.
 
 // About 30 s in CI, and finding the smallest failure takes longer.
 const TIME_LIMIT_MS = 2 * CLANG_TIMEOUT;

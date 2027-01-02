@@ -109,8 +109,13 @@ impl Imports {
 }
 
 pub fn instrument(wasm: &[u8], source: &str) -> Result<Vec<u8>, String> {
+    instrument_with_scopes(wasm, source, &[])
+}
+
+fn instrument_with_scopes(wasm: &[u8], source: &str, scopes: &[u8]) -> Result<Vec<u8>, String> {
     let (mut module, indices) = parse::parse(wasm)?;
-    let mut info = dwarf::read_debug_info(&module, parse::code_section_start(wasm)?, source)?;
+    let mut info =
+        dwarf::read_debug_info(&module, parse::code_section_start(wasm)?, source, scopes)?;
     if info.statement_at_offset.is_empty() {
         return Ok(module.emit_wasm());
     }
@@ -187,10 +192,9 @@ fn check_memory_and_track_allocations(
 
 /// The functions the browser calls. A call goes:
 ///
-/// 1. `alloc(len)` twice, for the wasm and for its C source as UTF-8, which
-///    the caller copies in. The second call may grow memory.
-/// 2. `instrument(wasm_ptr, wasm_len, source_ptr, source_len)`, which frees
-///    both inputs and returns 0 on success or 1 on failure.
+/// 1. `alloc(len)` for the wasm, UTF-8 source and UTF-8 scope rows, in order.
+/// 2. `instrument(ptr, len, wasm_len, source_len)` frees the input and returns
+///    0 on success or 1 on failure.
 /// 3. `result_ptr()` and `result_len()` to read the output module, or the
 ///    error message as UTF-8.
 /// 4. `free_result()` once the caller has copied it.

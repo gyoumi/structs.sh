@@ -88,7 +88,18 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
       const annotation = states.length === 0 ? newAnnotation : current;
       const step = { programState };
       addPlaces(step, annotation);
-      set({ states: [...states, step], annotation });
+      const next = [...states, step];
+      // Publish the first step and its drawing together, then keep the user's position.
+      if (states.length === 0) {
+        set({
+          states: next,
+          annotation,
+          currentIndex: 0,
+          currentFrontendState: buildFrontendState(0, next, annotation),
+        });
+      } else {
+        set({ states: next });
+      }
     },
 
     setAnnotation: (annotation: UserAnnotation) => {

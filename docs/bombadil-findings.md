@@ -56,11 +56,11 @@ by running their repros on it, except where the table says otherwise, and `dev` 
   - **Root cause:** the `compileError` handler in `client/src/Services/debugger/buildDebuggerEvents.ts` calls `updateCurrFocusedTab('2')`, but the inspector in `DevelopmentMode.tsx` only has tabs `0` (Configure) and `1` (Inspect).
   - **Fix:** #248 stopped the handler from choosing a tab, so the one selected stays. Its gate in `editorChecks.ts` and `debuggerExtractor.ts` stayed until #304: now some tab must always be selected, also after a rejected compile.
 
-- **B6. The onboarding tour's X button does not end the tour, except on the last step.** (Minor.)
+- **B6. The onboarding tour's X button does not end the tour, except on the last step.** (Fixed.)
   - **Found by:** `2a.2` probes on `/debugger`.
   - **Repro:** Start the tour and click a tooltip's X (or press Escape, or click the overlay). The tooltip is replaced by a beacon for the *next* step; clicking it shows that step. The only ways out are `Skip` or going on from the last step (`Last` or its X).
   - **Root cause:** `handleJoyrideCallback` (`onboardingStore.ts`) treats every `STEP_AFTER` that is not `prev` as moving on, including a close, and never stops the tour on it.
-  - **Temporary gate:** none needed; `tourAdvances` only asks that the step changes.
+  - **Fix:** `handleJoyrideCallback` now ends the tour on a `STEP_AFTER` with `ACTIONS.CLOSE`, which covers the X, Escape and an overlay click. Other events still carrying joyride's last `close` do not end it, so the tour restarts as before. `tourChecks.ts` counts `Close` as ending the tour and, after any click that ends it, waits for the tour to close rather than for another step. Vitest, Bombadil's unit and live tests and Playwright cover it.
 
 - **B7. Two onboarding task steps go the wrong way.** (Fixed in #248.)
   - **Found by:** `2a.2` probes on `/debugger`.
@@ -80,7 +80,7 @@ by running their repros on it, except where the table says otherwise, and `dev` 
   - **Found by:** `2b.1` probes on `/debugger`; `steppingConsistent` fails within seconds when the gate is removed.
   - **Repro:** Compile `linked_list.c`, step forward to index 7 (inside `prepend`), then step back to index 1. The list still shows `head`, `value` and `n`; at index 1 it had shown `list` and `done`.
   - **Root cause:** `Configuration.tsx` lists `latestProgramState.variables` rather than the current step's.
-  - **Fix:** the list shows the variables of the step shown, and none while no step is shown (after Compile, or after Play on a fresh session, B11). `stepWatch.ts` compares every step's list with the one first seen there.
+  - **Fix:** the list shows the variables of the step shown, and none while no step is shown (after Compile). `stepWatch.ts` compares every step's list with the one first seen there.
 
 - **B10. A step that arrives after the slider moved lands on the wrong step.** (Fixed in #303.)
   - **Found by:** `2b.1` probes on `/debugger`; in `2b.2` a temporary `stepThenSlide` action (`Step forward`, then `Home` on the slider in the same tick) made `steppingConsistent` fail within 42s of a live `debugger-timeline` run (`expected step 30 of 30, shown step 1 of 30`).
@@ -88,11 +88,11 @@ by running their repros on it, except where the table says otherwise, and `dev` 
   - **Root cause:** `fetchNextStep` in `Controls.tsx` calls `stepForward()` once the step arrives, which moves on from wherever the index is by then instead of jumping to the new step.
   - **Fix:** the page moves on to the new step only if it still shows the step the fetch started from; otherwise it stays on the step chosen, with the new one loaded. The `stepThenSlide` action in `timelineActions.ts` clicks `Step forward` and moves the slider in the same tick, and `fetchWatch.ts` checks where the page ends. While a step is fetched the spec still only waits: a real slider move could come before or after the step, and land elsewhere.
 
-- **B11. After `Play` on a fresh session the slider says step 0 while no step is shown.** (Minor.)
+- **B11. After `Play` on a fresh session the slider says step 0 while no step is shown.** (Fixed.)
   - **Found by:** `2b.2` probes on `/debugger`.
   - **Repro:** Compile a program and click `Play` before any step. The timeline has 30 steps but the index stays -1: the slider's `aria-valuenow` (and thumb) say 0, no line is highlighted and `Step back` is disabled. Pressing `ArrowRight` on the slider then goes to step 1, so step 0 is never shown.
   - **Root cause:** `Controls.tsx` passes `currentIndex` (-1) to the MUI slider as its value, which MUI clamps to its minimum, 0, for display and as the base for key presses.
-  - **Temporary gate:** none needed: `stepWatch.ts` expects the slider to say 0 (or -1) with no line before the first step is shown, and `sliderJumps.ts` moves keys from the value shown.
+  - **Fix:** the store shows the first step as it arrives: `pushOrReplaceLatestStep` moves the index from -1 to 0 in the same update that adds the step. `stepWatch.ts` now expects the slider to match the step shown exactly, and `bufferWatch.ts` expects a buffer on a fresh session to show step 0.
 
 - **B12. The console's caret offset is not reset by Enter.** (Fixed in #297.)
   - **Found by:** `2b.3` probes on `/debugger`; `consoleInputKept` fails within 10s of a live `debugger-console` run when the gate is removed (the mirror showed `24 24 8` for the input `24 8`).
@@ -134,7 +134,7 @@ by running their repros on it, except where the table says otherwise, and `dev` 
   - **Found by:** `2c.1` probes on `/debugger`; with the gate removed, `treeStored` (`root: expected a folder without data`) and `openFileShown` fail at once in a live `debugger-files` run.
   - **Repro:** load `/debugger`, type into the empty editor, and reload: the text comes back in the empty editor. Compile only says `No file being selected`.
   - **Root cause:** `CodeEditor.tsx` looks up `currFocusFilePath` `''`, which `getFileFromPath` resolves to the root folder, and saves edits into it.
-  - **Fix:** `openFileShown` checks that Ace is empty and read-only with no file open, and editable when a file is open. `typeWithoutFile` tries typing through Ace’s input handler. `treeStored` rejects any folder with a `data` field.
+  - **Fix:** `openFileShown` checks that Ace is empty and read-only with no file open, and editable when a file is open. `typeWithoutFile` tries typing through Ace's input handler. `treeStored` rejects any folder with a `data` field.
 
 - **B19. The bundled `linked_list_delete.c` has a wrong `parentPath`.** (Fixed in #262.)
   - **Found by:** `2c.1` probes on `/debugger`.
@@ -146,11 +146,11 @@ by running their repros on it, except where the table says otherwise, and `dev` 
   - **Found by:** `2c.1` probes on `/debugger`.
   - **Fix:** #246 added a warning alert in `FileManager` while the last `localStorage` save failed, and deferred `CodeEditor` saves in a microtask so oversized pastes keep the previous saved copy. `filesStorage.ts` no longer allows an emptied intermediate save, and `saveWarningShown` in `filesProperties.ts` checks the alert appears on failed saves and clears once a save succeeds.
 
-- **B21. A file named `.` or `..` can be created but never compiles.** (Minor.)
+- **B21. A file named `.` or `..` can be created but never compiles.** (Fixed.)
   - **Found by:** the `2c.1` review, in a live run that only creates `..`, writes a valid program into it and clicks Compile.
   - **Repro:** create a file called `..`, open it, type a valid program and click Compile. The console shows `error reading '..': Is a directory` and no session starts.
-  - **Root cause:** `FileManager.tsx` accepts any name that is not blank, and the name is passed to clang as it is.
-  - **Temporary gate:** `openValidFile` in `bombadil/debugger/filesExtractor.ts` expects no session from such a file (`FOLDER_NAMES`); the tree and storage checks still cover it. When fixing B21, refuse the names in the create dialog, add them to `isForbiddenName` in `filesNames.ts` and remove that gate.
+  - **Root cause:** The file pane and console accepted `.` and `..` as ordinary names. Clang reads them as directories.
+  - **Fix:** The Create dialog, `touch` and `mkdir` reject both names. The dialog stays open for corrections, and `touch` still creates valid files in the same command. Bombadil tries both names and checks the refusal. The compile checks no longer exempt them.
 
 - **B22. [Fixed in #245] `rm` deletes a file that was not named.** (Work is lost, as serious as B14.)
   - **Found by:** `2c.2` probes on `/debugger`; with the gate removed, `treeStored` and `consoleShown` fail at once in a live `debugger-shell` run (`rm nope/main` removed `root/main` and printed nothing; `rm ../counter.c` removed `counter.c` from the working folder).
@@ -180,11 +180,11 @@ by running their repros on it, except where the table says otherwise, and `dev` 
   - **Root cause:** `consolePathStore.changeDir` checks the path with `findNodeByPath` and `doesDirExists`, which drop empty segments, but keeps `${currWorkingDir}/${dirPath}` as typed.
   - **Fix:** `cd`, `ls` and `rm` drop the empty parts of a path, and `cd /` goes to `root`. `shellCommands.ts` types such paths.
 
-- **B27. The console's messages and argument handling are inconsistent.** (Minor.)
+- **B27. The console's messages and argument handling are inconsistent.** (Fixed.)
   - **Found by:** `2c.2` probes on `/debugger`.
   - **Repro:** an unknown command (`foo`, `cat hello.c`) says nothing at all, not `command not found`; `touch a b` makes two files, `mkdir a b` one folder called `a b`. (#245 fixed `rm` of a missing file to print `No such file exists`.)
   - **Root cause:** `Console.tsx` ignores unknown commands; `createNewFile` splits its argument at spaces and `createNewDir` does not.
-  - **Temporary gate:** none. `shellRun.ts` expects it. When fixing B27, change `shellRun.ts` and its tests to the new messages.
+  - **Fix:** an unknown command prints `<command>: command not found`, and `pwd` or `clear` with an argument prints `<command>: too many arguments`. `mkdir` splits its argument at spaces as `touch` does, makes or refuses each name on its own, and answers `mkdir: <name>: File exists` for a name already taken. `shellRun.ts` expects these messages, and `shellCommands.ts` types `mkdir` with two names.
 
 - **B28. A command after a leading space does nothing.** (Fixed in #301.)
   - **Found by:** `2c.2` implementation, by a probe on the production build; with the gate removed, `consoleShown` fails in a live `debugger-shell` run (` pwd`: expected `/root`, shown nothing).
@@ -214,7 +214,7 @@ by running their repros on it, except where the table says otherwise, and `dev` 
   - **Found by:** `2c.3` probes on `/debugger`; with the gate removed, `drawingShown` fails in a live `debugger-configure` run (back at a step made before the change: the old Next Node's chains are drawn).
   - **Repro:** compile `annotate.c`, step past line 37, change Next Node to `prev` and step back: the earlier step shows the old nodes and labels.
   - **Root cause:** `Controls.tsx` parses only `latestProgramState`, and `pushOrReplaceLatestStep` (`frontendStateStore.ts`) replaces only the last entry; earlier steps keep the drawing they were parsed with.
-  - **Fix:** `VisualizerMain.tsx` now derives the shown step's graph from the displayed step's `programState` and current `userAnnotation` via `useMemo` (instead of `Controls.tsx` reparsing only `latestProgramState`), so any displayed step — including earlier steps stepped back to or edited in place — immediately reflects current settings. The `fresh` gate in `bombadil/debugger/configExtractor.ts` is gone, so every step is compared.
+  - **Fix:** `VisualizerMain.tsx` now derives the shown step's graph from the displayed step's `programState` and current `userAnnotation` via `useMemo` (instead of `Controls.tsx` reparsing only `latestProgramState`), so any displayed step, including earlier steps stepped back to or edited in place, immediately reflects current settings. The `fresh` gate in `bombadil/debugger/configExtractor.ts` is gone, so every step is compared.
 
 - **B33. The Configure section headers cannot be used with the keyboard.** (Minor.) (Fixed in #304.)
   - **Found by:** `2c.3` probes on `/debugger`.
@@ -402,15 +402,15 @@ by running their repros on it, except where the table says otherwise, and `dev` 
   - **Root cause:** the variable labels (`drawablePointer.tsx`) can be selected, unlike the nodes' values (`userSelect: 'none'` in `drawableNode.tsx`), and the pan does not stop the browser's own text selection. B60 is the same on `/crumbs`.
   - **Fix:** The diagram prevents text selection. Bombadil checks that no text in the drawing is selected and leaves the next pan to the browser.
 
-- **B63. On a landscape phone (844×390), the Speed menu overflows the window so faster speeds cannot be clicked.** (Minor.)
+- **B63. On a landscape phone (844×390), the Speed menu overflows the window so faster speeds cannot be clicked.** (Fixed.)
   - **Found by:** `3a.8e`; the first 120s run of `crumbs-drawing-mouse` at phone size turned to `844×390` and opened the Speed menu (`speedMatches`: `5× cannot be clicked in the Speed list`).
   - **Repro:** on `/crumbs`, set the viewport to `844×390` (landscape phone), scroll to the playback toolbar and click the `1×` Speed trigger. The 11-item `[role="listbox"]` opens 373.5px tall (extending to `y = 597` in a `390px`-tall window) with no scroll container, leaving `1.5×` through `5×` off the bottom of the screen.
   - **Root cause:** `.speedMenu` (`client/src/visualiser/Transport.module.css`) has no `max-height` (e.g. `var(--available-height)`) or `overflow-y: auto`, and at 373.5px tall plus the 42px trigger and 8px offset it cannot fit inside a 390px-tall viewport on either side.
-  - **Temporary gate:** none in `speedMatches`. In `bombadil/crumbs/mouseActions.ts` (`case 'speed'`), if the window is shorter than 420px (landscape phone), the generator turns back to portrait (`390×844`) before opening the Speed menu. Remove that line when fixing B63.
+  - **Fix:** in windows up to 520px tall the Speed menu lays the speeds out 4 across (3 rows, about 116px), and it is never taller or wider than the room beside the trigger (`--available-height`, `--available-width`), scrolling if it has to. The generator no longer turns to portrait first, so Bombadil opens the Speed menu in landscape. A Playwright regression checks that every speed can be clicked at landscape phone size.
 
 - **B64. The session notification intercepts taps on the phone Files toolbar.** (Fixed in #271.)
   - **Found by:** [the phone debugger-files check of #260](https://github.com/gyoumi/structs.sh/actions/runs/52046027812/job/160926240800). The session started on the same step as Create folder. `dialogShown` expected a folder dialog and found none.
-  - **Repro:** at 390×844 on `/debugger`, compile a valid program, immediately switch to Files and tap Create folder as “Debug session started.” appears. In Chromium the tap at (304, 145) hits the alert. The same tap after it clears opens Create New Folder.
+  - **Repro:** at 390×844 on `/debugger`, compile a valid program, immediately switch to Files and tap Create folder as "Debug session started." appears. In Chromium the tap at (304, 145) hits the alert. The same tap after it clears opens Create New Folder.
   - **Root cause:** the alert spans y=116–164 over the toolbar. It can appear after a button passes the hit test and before the tap lands.
   - **Fix:** The notification lets taps through and has no close button. The phone regression checks that all three toolbar controls are reachable while the notification is visible, then taps Create folder and verifies its dialog opens. Bombadil can create files and folders and delete entries during startup.
 
@@ -420,11 +420,11 @@ by running their repros on it, except where the table says otherwise, and `dev` 
   - **Root cause:** the slider sits below the buttons. Its value label accepts pointer events and extends up to y=774 over the button row. The label can reach the click point after hit testing and move away before the next observation.
   - **Fix:** the label no longer takes pointer events, so a click there presses the button. Bombadil clicks the centre of the buttons again.
 
-- **B66. A game another tab finished can show a score of 0.** (Minor.)
+- **B66. A game another tab finished can show a score of 0.** (Fixed.)
   - **Found by:** the `3c.2` trace, looked at in the inspector: after `syncOtherTabStorage` with three tries, the score card shows `0 / goal 34` beside `Goal reached ⭐` and `Highest 36`.
   - **Repro:** on `/crumbs`, let a tab learn of the finished game from `localStorage` alone (its `storage` event, with no `BroadcastChannel` message). The big score, and the phone's strip, say 0; after a reload they show the last try's score. Two ordinary tabs did not show it in Chromium: the second followed each run over the channel and kept its score.
-  - **Root cause:** `applySynced` (`client/src/crumbs/useSavedTries.ts`) only draws the last try's values, which drops any run, and the big score is the count of the run on the stages. Coming back to a finished game restores that run (`restored`, `client/src/crumbs/Play.tsx`).
-  - **Temporary gate:** once another tab ended the game from storage, `persistWatch.ts` lets the comparisons be 0 or the last try's score (`live`), and nothing else. Drop the 0 when fixing B66.
+  - **Root cause:** `showStored` (`client/src/crumbs/useSavedTries.ts`, formerly `applySynced`) only drew the last try's values, which dropped any run, and the big score is the count of the run on the stages. Coming back to a finished game restores that run (`restored`, `client/src/crumbs/Play.tsx`).
+  - **Fix:** `useSavedTries` shows the finished game's last try ended with `useStageRun`'s `showEnded`, as a reload does, so the stage, score card, phone strip and Replay controls match. Bombadil's `persistWatch.ts` no longer allows 0. Unit tests and desktop and phone Playwright tests cover it.
 
 - **B67. Four or more variable names on one node run into the node below.** (Minor.)
   - **Found by:** Astra's review of #286, from the generated program of seed 30.
@@ -449,3 +449,15 @@ by running their repros on it, except where the table says otherwise, and `dev` 
   - **Repro:** build `1 -> 2 -> 3` with `list` on 1 and a lone node 8, then run `struct node *curr = list->next;`: the list moves from the second row to the first and 8 the other way, though the heap did not change. They swap back once `curr` points at 1.
   - **Root cause:** `linkedListLayout.ts` gives lists their rows in the order the heap lists their nodes, which is the order the recording reaches them in from the variables, innermost and newest first.
   - **Temporary gate:** none: `drawingGraph.ts` does not check which list is in which row.
+
+- **B71. A finished run can leave the slider at 99.9%.** (Fixed, minor.)
+  - **Found by:** the nightly run of 29 December 2026 on `crumbs-toolbar-keys` (toolbarMatches: `Next step has not landed: it shows Replay, "Step 115 of 115", the slider at 99.9`).
+  - **Repro:** it depends on timing: a run on one stage has to stop within 1 ms of its end. The toolbar then says Replay and the last step, but the slider stays just short of its end.
+  - **Root cause:** the controller counts a run as complete from 1 ms before its end, while the slider's progress was worked out from the time alone. Since B58's fix it shows 100 only at exactly 100%. Two stages already showed 100 once complete (`dualSessionState.ts`).
+  - **Fix:** a complete run's progress is 100 (`sampleOf`, `client/src/visualiser/sessionSnapshot.ts`).
+
+- **B72. The Speed menu clips its last speeds on a 320x568 phone when the toolbar is near the middle of the screen.**
+  - **Found by** `popupInsideViewport` in `visualiser-resize.ts` on `/visualiser/hash-tables`. With the Speed button centred at y=208, the last option extended below the window.
+  - **Reproduce it** by opening a visualiser at 320x568, scrolling the Speed button to y=208 and opening Speed. The menu opens below the button at a height of 325px. Its 361px of content scrolls inside a 321px area, leaving the last speed at y=561 to 592. At y=284 the menu opens above the button at a height of 249px and shows about seven of the eleven speeds.
+  - **Cause** The eleven speeds need about 365px in a single column, plus an 8px offset. The four-column layout in `Transport.module.css` applies only up to 520px high. In taller windows with too little space on either side of the button, Base UI limits the menu height and enables scrolling.
+  - **Temporary exception** In `bombadil/visualiser/resizePopupChecks.ts`, `isB72SpeedClip` allows vertical clipping only above 520px in height with less than 373px on both sides of the button. The menu must sit entirely on screen, lie wholly on a side with the maximum available space without overlapping the trigger, contain eleven options that fit horizontally, allow vertical scrolling with `auto` or `scroll`, and use the larger available space with at most 24px left for positioning. These observations earn no Speed menu coverage. Remove the exception once the menu adapts to the available space.

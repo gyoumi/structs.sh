@@ -1,6 +1,7 @@
 mod debug_section;
 mod line_table;
 mod scopes;
+mod static_scopes;
 mod struct_fields;
 mod type_names;
 mod type_reader;
@@ -46,6 +47,7 @@ pub(crate) enum StatementKind {
 
 #[derive(Clone)]
 pub(crate) struct Variable {
+    pub line: u64,
     pub name: String,
     pub ty: usize,
     pub location: Location,
@@ -83,16 +85,22 @@ pub(crate) fn read_debug_info(
     module: &Module,
     code_start: u32,
     source: &str,
+    scopes: &[u8],
 ) -> Result<DebugInfo, String> {
     let dwarf: Dwarf = module
         .debug
         .dwarf
         .borrow(|section| EndianSlice::new(section.as_slice(), LittleEndian));
-    read(&dwarf, code_start, source)
+    read(&dwarf, code_start, source, &static_scopes::parse(scopes))
         .map_err(|error| format!("could not read the debug info: {error}"))
 }
 
-fn read(dwarf: &Dwarf, code_start: u32, source: &str) -> gimli::Result<DebugInfo> {
+fn read(
+    dwarf: &Dwarf,
+    code_start: u32,
+    source: &str,
+    blocks: &static_scopes::Blocks,
+) -> gimli::Result<DebugInfo> {
     let mut info = DebugInfo::default();
     let source: Vec<&str> = source.lines().collect();
     let mut headers = dwarf.units();
@@ -124,11 +132,12 @@ fn read(dwarf: &Dwarf, code_start: u32, source: &str) -> gimli::Result<DebugInfo
             if info.statement_at_offset.contains_key(&offset) {
                 continue;
             }
-            let variables = functions
+            let mut variables = functions
                 .iter()
                 .find(|(function, _)| function.ranges.iter().any(|r| r.contains(&offset)))
                 .map(|(_, scopes)| scopes::visible(reader.types, scopes, address))
                 .unwrap_or_default();
+            static_scopes::apply(blocks, &mut variables, line, column);
             info.statement_at_offset
                 .insert(offset, info.statements.len());
             info.statements.push(Statement {

@@ -22,7 +22,7 @@ Update this page when work starts, finishes a checkpoint or changes order.
 | [Call stack view](#call-stack-view) | To write: `call-stack.md` | Not started | Write the plan |
 | [Share links](#share-links) | This page | Links open the finished structure, including graphs | Optional replay comes later |
 | [Monitoring](#monitoring) | This page | Removed with the GDB debugger | Pyroscope in the game server, Faro in the client |
-| [Dependencies and front-end fixes](#dependencies-and-front-end-fixes) | This page | Not started | Renovate config |
+| [Dependencies and front-end fixes](#dependencies-and-front-end-fixes) | This page | Renovate config written, not running on the fork yet | Turn Renovate on |
 | [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | First staging manifest updated. Upstream merged #871 separately | Reconcile histories and verify the new candidate on upstream staging |
 
 ## Order
@@ -122,7 +122,7 @@ Each layer catches a different kind of break:
 | Playwright e2e | A behaviour a user sees changing: each operation, playback, sharing, the debugger's every-step and GDB comparisons, CRUMBS | In CI, with the rewrite's spec (0a to 0g) and its recordings of every visualiser step |
 | Screenshot baselines | A drawing or layout changing: a node in the wrong place, a colour that ignores the theme | Not started |
 | Bombadil | Sequences nobody scripted, such as a second operation mid-run or a theme change during playback | Visualisers, debugger and CRUMBS covered. Runs nightly |
-| Other browsers and staging | Firefox and Safari differences, and a broken deploy | [Chromium checks](move-to-upstream.md#where-things-stand) run on staging. Other browsers and automatic checks after deployment still to come |
+| Other browsers and staging | Browser differences and a broken deploy | [Firefox and WebKit](../e2e/README.md#firefox-and-webkit) run nightly. [Chromium checks](move-to-upstream.md#where-things-stand) run on staging |
 
 Playwright stays the spec for exact behaviour. Bombadil doesn't replace it.
 It explores the app at random and shrinks any failure to a short trace, so it
@@ -140,8 +140,10 @@ Steps:
    states (never mid-animation) for each topic, in both themes, on desktop
    and phone. Run them in Docker so fonts render the same everywhere, with
    one command to update the baselines when a change is meant.
-4. **Firefox and WebKit** for a small set of e2e tests, nightly. Firefox has
-   never been tested.
+4. **Firefox and WebKit** run a [nightly subset](../e2e/README.md#firefox-and-webkit)
+   of the Chromium suite. The [graph tests](../e2e/tests/graphs.spec.ts)
+   step through adding and removing an edge, edit edges at the vertex
+   limit, and exercise cut, paste, keypad entry and Fit on a narrow screen.
 5. **Automate staging checks** after each deploy. Load the landing page, run an
    operation on each visualiser and step through hello world. Check CRUMBS
    stays hidden until launch, then check that today's puzzle loads.
@@ -287,13 +289,21 @@ game server's.
 
 ## Dependencies and front-end fixes
 
-1. **Renovate.** `renovate.json` turns off every npm package except Vite's,
-   and its Node rule (`<19`) doesn't match the client's `>=22.19`. Group npm
-   minor and patch updates weekly, give each major its own PR, add Cargo, and
-   remove the Node rule. GitHub Actions stay pinned to a commit SHA with a
-   version comment, which `check:workflows` already enforces in CI, so a
-   bump changes the SHA and the comment together. Work each PR with the
-   `bot-pr` skill.
+1. **Renovate.** [`renovate.json`](../renovate.json) says what comes when.
+   npm and Cargo minor and patch updates each come as one weekly PR. A minor
+   update before 1.0, and a package that needs checks of its own, gets its own
+   PR. Majors wait for a tick on the dependency dashboard, an issue Renovate
+   keeps. GitHub Actions stay pinned to a commit SHA with a version comment,
+   which `check:workflows` enforces in CI, so a bump changes the SHA and the
+   comment together. No update merges itself. Work each PR with the `bot-pr`
+   skill.
+
+   Renovate runs on the main repo, so these rules start there with the move.
+   To start sooner, install its GitHub app on the fork and turn on the fork's
+   issues, which the dashboard needs. To see what it would open, run
+   `LOG_LEVEL=debug npx renovate --platform=local` in a checkout and look for
+   "packageFiles with updates". Without a GitHub token it leaves out the
+   Actions.
 
    Track upstream [#826](https://github.com/devsoc-unsw/structs.sh/pull/826)
    and [#827](https://github.com/devsoc-unsw/structs.sh/pull/827) here.

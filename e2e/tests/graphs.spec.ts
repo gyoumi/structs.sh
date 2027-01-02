@@ -17,7 +17,7 @@ function reachableFrom(start: number, edges: string[]) {
 }
 
 test.describe('Graph editor', () => {
-  test('adding and removing an undirected edge leaves every vertex in place', async ({ page }) => {
+  test('adding and removing an undirected edge leaves every vertex in place', { tag: '@cross-browser' }, async ({ page }) => {
     const graph = new GraphPage(page);
     await graph.open(vertices, path);
     await graph.checkSelectedHover();
@@ -92,7 +92,7 @@ test.describe('Graph editor', () => {
     await expect.poll(() => graph.drawing(), { message: 'rewind restores isolated vertex 2' }).toEqual(before);
   });
 
-  test('at 20 vertices edges remain editable and deleting a vertex makes room for another', async ({ page }) => {
+  test('at 20 vertices edges remain editable and deleting a vertex makes room for another', { tag: '@cross-browser' }, async ({ page }) => {
     const graph = new GraphPage(page);
     const full = Array.from({ length: 20 }, (_, i) => i + 1);
     await graph.open(full.slice(0, 19), ['1-19']);
@@ -227,7 +227,7 @@ test.describe('Graph editor', () => {
     }
   });
 
-  test('phone keypad edits the second endpoint, Enter runs and Fit shows all 20 labels', async ({ page }) => {
+  test('phone keypad edits the second endpoint, Enter runs and Fit shows all 20 labels', { tag: '@cross-browser' }, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const graph = new GraphPage(page);
     const full = Array.from({ length: 20 }, (_, i) => i);
@@ -237,7 +237,8 @@ test.describe('Graph editor', () => {
     await graph.finish();
     await graph.checkCircle('Enter adds the keypad pair 0-12', full, ['0-12']);
     await graph.zoomIn();
-    await graph.fit();
+    const fitted = await graph.fit();
+    expect(await graph.fit(), 'Fitting the same 20 vertices again preserves the vertex diameter').toBeCloseTo(fitted, 1);
   });
 
   test('New makes a connected simple graph and Clear lets the user choose labels', async ({ page }) => {
