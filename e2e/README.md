@@ -17,6 +17,34 @@ pnpm run e2e
 
 Set `E2E_BASE_URL` to target an existing server (for example `E2E_BASE_URL=http://localhost:3000 pnpm run e2e`). Run `pnpm run e2e:report` to inspect HTML traces and screenshots.
 
+## Screenshot baselines
+
+`e2e/screenshots/visualisers.spec.ts` checks settled full-page screenshots for
+the landing page, all seven visualiser topics, Structs CRUMBS and the debugger
+in light and dark themes at desktop (1440x900) and phone (390x844) sizes. It
+has its own config (`e2e/screenshots.config.ts`), so `pnpm run e2e` never runs
+screenshot diffs against host fonts.
+
+The browser runs inside the Linux Playwright Docker image pinned to the
+installed `@playwright/test` version (`e2e/screenshots/docker/Dockerfile`), so
+fonts and SVGs render the same locally and in CI. With Docker running and wasm
+built, run from the repo root:
+
+```sh
+pnpm run e2e:screenshots
+```
+
+When a visual change is meant, update `e2e/screenshots/baselines/` in one
+command:
+
+```sh
+pnpm run e2e:screenshots:update
+```
+
+Pass `--skip-build` to reuse `client/build` or `--grep heaps` to target
+a subset. CI runs `e2e-screenshots` on PRs that can affect the app and uploads
+`playwright-report-screenshots` on failure.
+
 ## Firefox and WebKit
 
 The [cross-browser workflow](../.github/workflows/cross-browser.yml) runs

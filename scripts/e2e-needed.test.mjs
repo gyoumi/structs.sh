@@ -220,7 +220,7 @@ describe('e2e.yml: job changes', () => {
 });
 
 describe('e2e.yml: jobs that depend on changes', () => {
-  for (const name of ['e2e-shard', 'e2e-release', 'e2e-crumbs-stack']) {
+  for (const name of ['e2e-shard', 'e2e-release', 'e2e-screenshots', 'e2e-crumbs-stack']) {
     it(`${name} runs only when E2E is needed`, () => {
       assertNeeds(name, ['changes']);
       assertText(`${name}, if`, read(job(name), 'if'), "needs.changes.outputs.needed == 'true'");
@@ -246,23 +246,24 @@ describe('e2e.yml: required check e2e', () => {
 
   it('always runs and reads the results of the other jobs', () => {
     const { step } = onlyRunStep('e2e', TESTED);
-    assertNeeds('e2e', ['changes', 'e2e-release', 'e2e-shard']);
+    assertNeeds('e2e', ['changes', 'e2e-release', 'e2e-screenshots', 'e2e-shard']);
     assertText('e2e, if', read(job('e2e'), 'if'), 'always()');
     for (const yaml of [job('e2e'), step]) assertText('e2e, continue-on-error', read(yaml, 'continue-on-error'), undefined);
     assertEnv('e2e', step, {
       CHANGES: 'needs.changes.result', NEEDED: 'needs.changes.outputs.needed',
       RESULT: 'needs.e2e-shard.result', RELEASE: 'needs.e2e-release.result',
+      SCREENSHOTS: 'needs.e2e-screenshots.result',
     });
   });
 
   // One bash process, with a `set -e` subshell per combination, prints "<results> <exit code>" lines.
   const EVERY_COMBINATION = `
-    export CHANGES RESULT RELEASE
-    for CHANGES in $STATES; do for RESULT in $STATES; do for RELEASE in $STATES; do
+    export CHANGES RESULT RELEASE SCREENSHOTS
+    for CHANGES in $STATES; do for RESULT in $STATES; do for RELEASE in $STATES; do for SCREENSHOTS in $STATES; do
       ( set -e; eval "$SCRIPT" ) >/dev/null 2>&1
-      echo "$CHANGES $RESULT $RELEASE $?"
-    done; done; done`;
-  const passing = { true: ['success success success'], false: ['success skipped skipped'] };
+      echo "$CHANGES $RESULT $RELEASE $SCREENSHOTS $?"
+    done; done; done; done`;
+  const passing = { true: ['success success success success'], false: ['success skipped skipped skipped'] };
   for (const NEEDED of ['true', 'false', '', 'TRUE', '*', undefined]) {
     const expected = passing[NEEDED] ?? [];
     it(`NEEDED=${NEEDED === undefined ? '(unset)' : fmt(NEEDED)} passes only for ${fmt(expected)}`, () => {
@@ -274,10 +275,10 @@ describe('e2e.yml: required check e2e', () => {
         },
       });
       const lines = stdout.trim().split('\n');
-      assert.equal(lines.length, 64, `NEEDED=${NEEDED}: expected 64 combinations to run, received ${lines.length} ${stderr}`);
+      assert.equal(lines.length, 256, `NEEDED=${NEEDED}: expected 256 combinations to run, received ${lines.length} ${stderr}`);
       const actual = lines.filter((line) => line.endsWith(' 0')).map((line) => line.slice(0, -2));
       assert.deepEqual(actual, expected,
-        `NEEDED=${NEEDED}: CHANGES RESULT RELEASE combinations that exit 0: expected ${fmt(expected)}, received ${fmt(actual)}`);
+        `NEEDED=${NEEDED}: CHANGES RESULT RELEASE SCREENSHOTS combinations that exit 0: expected ${fmt(expected)}, received ${fmt(actual)}`);
     });
   }
 });

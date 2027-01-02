@@ -17,7 +17,7 @@ Update this page when work starts, finishes a checkpoint or changes order.
 | [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec 0a to 0g on `dev` (#177), BST and debugger trees on `structs-compiler` | Record debugger drawings before migrating lists |
 | [Hash table v2](#hash-table-v2) | [`hash-table-v2.md`](hash-table-v2.md) | Strategy picker merged into `hash-table-v2` (#157) | 3c (re-insert keys on switch) |
 | [Heap](#heap) | [`heap.md`](heap.md) | v1 merged (#163) | Its follow-ups |
-| [Regression testing](#regression-testing) | This page and [`bombadil-roadmap.md`](bombadil-roadmap.md) | Step recordings for five visualiser topics and CRUMBS | Screenshot baselines |
+| [Regression testing](#regression-testing) | This page and [`bombadil-roadmap.md`](bombadil-roadmap.md) | Step recordings, nightly Firefox/WebKit, and Docker screenshot baselines | Bundle size limit in CI |
 | [Debugger tips](#debugger-tips) | To write: `debugger-tips.md` | Not started | Write the plan |
 | [Call stack view](#call-stack-view) | To write: `call-stack.md` | Not started | Write the plan |
 | [Share links](#share-links) | This page | Links open the finished structure, including graphs | Optional replay comes later |
@@ -115,7 +115,7 @@ Each layer catches a different kind of break:
 |---|---|---|
 | Vitest and `cargo test` | Logic: parsers, stores, state machines, Rust algorithms | In CI |
 | Playwright e2e | A behaviour a user sees changing: each operation, playback, sharing, the debugger's every-step and GDB comparisons, CRUMBS | In CI, with the rewrite's spec (0a to 0g) and its recordings of every visualiser step |
-| Screenshot baselines | A drawing or layout changing: a node in the wrong place, a colour that ignores the theme | Not started |
+| Screenshot baselines | A drawing or layout changing: a node in the wrong place, a colour that ignores the theme | In CI ([Docker baselines](../e2e/README.md#screenshot-baselines)) |
 | Bombadil | Sequences nobody scripted, such as a second operation mid-run or a theme change during playback | Visualisers, debugger and CRUMBS covered. Runs nightly |
 | Other browsers and staging | Browser differences and a broken deploy | [Firefox and WebKit](../e2e/README.md#firefox-and-webkit) run nightly. [Chromium checks](move-to-upstream.md#where-things-stand) run on staging |
 
@@ -130,10 +130,11 @@ Steps:
 2. **Graph recordings.** Bombadil has heap (#189) and graph (#190)
    properties. Use [Playwright recordings](graphs.md#before-changing-the-editor)
    for exact playback. Extend the properties when graph modes change.
-3. **Screenshot baselines.** Playwright's `toHaveScreenshot` on settled
-   states (never mid-animation) for each topic, in both themes, on desktop
-   and phone. Run them in Docker so fonts render the same everywhere, with
-   one command to update the baselines when a change is meant.
+3. **Screenshot baselines.** [Settled full-page baselines](../e2e/README.md#screenshot-baselines)
+   cover the landing page, all seven visualisers, CRUMBS and the debugger in
+   both themes at desktop and phone sizes. They run in Docker in CI so fonts
+   match across platforms, with `pnpm run e2e:screenshots:update` to refresh
+   baselines when a visual change is meant.
 4. **Firefox and WebKit** run a [nightly subset](../e2e/README.md#firefox-and-webkit)
    of the Chromium suite. The [graph tests](../e2e/tests/graphs.spec.ts)
    step through adding and removing an edge, edit edges at the vertex

@@ -9,6 +9,15 @@
         "scripts/*.mjs",
         "bombadil/specs/*.ts"
       ],
+      "playwright": {
+        "config": [
+          "e2e/playwright.config.ts",
+          "e2e/record.config.ts",
+          "e2e/release.config.ts",
+          "e2e/cross-browser.config.ts",
+          "e2e/screenshots.config.ts"
+        ]
+      },
       "project": ["scripts/**/*.mjs", "e2e/**/*.ts", "bombadil/**/*.{ts,mjs}"]
     },
     "client": {}
