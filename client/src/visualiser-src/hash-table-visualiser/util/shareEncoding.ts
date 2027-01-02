@@ -24,6 +24,23 @@ const SLOTS_PREFIX: Record<ProbingStrategy, string> = { linear: 's', quadratic: 
 export const isHashKey = (key: unknown): key is number =>
   typeof key === 'number' && Number.isInteger(key) && key >= 0 && key <= 99;
 
+// Array.every skips holes. A missing bucket or key must invalidate the whole snapshot.
+const hasEveryEntry = <T>(value: unknown[], valid: (item: unknown) => item is T): value is T[] => {
+  for (let i = 0; i < value.length; i += 1) {
+    if (!Object.hasOwn(value, i) || !valid(value[i])) return false;
+  }
+  return true;
+};
+
+export const isBucketList = <T>(
+  value: unknown,
+  isBucket: (item: unknown) => item is T
+): value is T[] =>
+  Array.isArray(value) && value.length === HASH_TABLE_CAPACITY && hasEveryEntry(value, isBucket);
+
+export const isHashKeyList = (value: unknown): value is number[] =>
+  Array.isArray(value) && hasEveryEntry(value, isHashKey);
+
 const emptySlots = (): HashSlot[] =>
   Array.from({ length: HASH_TABLE_CAPACITY }, () => ({ kind: 'empty' }));
 

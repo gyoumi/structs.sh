@@ -1,5 +1,5 @@
 import type { HashSlot, ProbingStrategy } from '../c/hashTableStep';
-import { HASH_TABLE_CAPACITY, isHashKey } from './shareEncoding';
+import { isBucketList, isHashKey } from './shareEncoding';
 
 /** What is saved of a table that isn't probed linearly. A linear one is saved as its bare slots. */
 export interface ProbingTableState {
@@ -17,7 +17,7 @@ const isHashSlot = (slot: unknown): slot is HashSlot => {
 
 /** Whether `state` is all 11 buckets of a hash table. */
 export const isHashSlotList = (state: unknown): state is HashSlot[] =>
-  Array.isArray(state) && state.length === HASH_TABLE_CAPACITY && state.every(isHashSlot);
+  isBucketList(state, isHashSlot);
 
 export const isProbingTableState = (state: unknown): state is ProbingTableState => {
   if (typeof state !== 'object' || state === null) return false;

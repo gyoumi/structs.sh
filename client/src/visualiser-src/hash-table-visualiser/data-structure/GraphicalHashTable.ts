@@ -13,7 +13,7 @@ import type { HashSlot, ProbingStrategy } from '../c/hashTableStep';
 import { copyChains, isChainedTableState } from '../util/chainedState';
 import { generateCollidingKeys } from '../util/generateKeys';
 import { isHashSlotList, isProbingTableState } from '../util/probingState';
-import { HASH_TABLE_CAPACITY, isHashKey } from '../util/shareEncoding';
+import { HASH_TABLE_CAPACITY, isHashKey, isHashKeyList } from '../util/shareEncoding';
 import {
   chainsAfter,
   copySlots,
@@ -181,7 +181,7 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
       this.loadSlots(state);
       return;
     }
-    if (Array.isArray(state) && state.every(isHashKey)) this.load(state);
+    if (isHashKeyList(state)) this.load(state);
   }
 
   public generate(): void {

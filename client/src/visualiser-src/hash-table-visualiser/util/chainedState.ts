@@ -1,4 +1,4 @@
-import { HASH_TABLE_CAPACITY, isHashKey } from './shareEncoding';
+import { HASH_TABLE_CAPACITY, isBucketList, isHashKeyList } from './shareEncoding';
 
 /** A separate-chaining table: `chains[b]` is bucket `b`'s keys from the first node to the last. */
 export interface ChainedTableState {
@@ -10,12 +10,7 @@ export interface ChainedTableState {
 export const isChainedTableState = (state: unknown): state is ChainedTableState => {
   if (typeof state !== 'object' || state === null) return false;
   const { strategy, chains } = state as { strategy?: unknown; chains?: unknown };
-  return (
-    strategy === 'chaining' &&
-    Array.isArray(chains) &&
-    chains.length === HASH_TABLE_CAPACITY &&
-    chains.every((chain: unknown) => Array.isArray(chain) && chain.every(isHashKey))
-  );
+  return strategy === 'chaining' && isBucketList(chains, isHashKeyList);
 };
 
 export const copyChains = (chains: readonly (readonly number[])[]): number[][] =>

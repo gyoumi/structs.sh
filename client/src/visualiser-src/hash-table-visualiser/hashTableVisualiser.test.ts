@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setCanvasTheme, canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { canvasThemes } from '@/visualiser/canvasThemes';
+import { findTopic } from '@/visualiser/topics';
+import { chained, chains } from '@/test/chainedTables';
 import {
   allShownValues,
   boxGeometry,
@@ -61,6 +63,40 @@ const expectDrawn = (slots: readonly HashSlot[], label: string) => {
     `${label}: shown [data-hash-value] text per bucket should be blank / key / "DEL" for ${pictureOf(slots)}`
   ).toEqual(slots.map(expectedValues));
 };
+
+describe('sparse hash table snapshots', () => {
+  const slots = table({ 1: K(12) });
+  delete slots[5];
+  const buckets = chains({ 1: [12] });
+  delete buckets[5];
+  const missingKey = chains({ 1: [12, 23, 34] });
+  delete missingKey[1][1];
+  const keys = [12, 23, 34];
+  delete keys[1];
+
+  const snapshots = [
+    { what: 'linear probing with no slot 5', state: slots },
+    { what: 'quadratic probing with no slot 5', state: { strategy: 'quadratic', slots } },
+    { what: 'double hashing with no slot 5', state: { strategy: 'double', slots } },
+    { what: 'chaining with no bucket 5', state: chained(buckets) },
+    { what: 'chaining with a missing key between 12 and 34', state: chained(missingKey) },
+  ];
+
+  it.each(snapshots)('declines to encode $what', ({ what, state }) => {
+    expect(findTopic('hash-tables')?.share?.encode(state), what).toBeUndefined();
+  });
+
+  it.each([...snapshots, { what: 'a sparse key list', state: keys }])(
+    'leaves the table unchanged when restoring $what',
+    ({ what, state }) => {
+      const hashTable = new GraphicalHashTable();
+      hashTable.loadSlots(MIXED);
+      hashTable.restoreState(state);
+      expect(hashTable.snapshotState(), what).toEqual(MIXED);
+      expectDrawn(MIXED, what);
+    }
+  );
+});
 
 describe('GraphicalHashTable state API', () => {
   it('documentation lists insert, search and delete, each taking one value', () => {
