@@ -145,12 +145,14 @@ function createLandingReader(): (state: State) => LandingModel {
       });
     }
 
+    const destinationDiff = destSnap ? destinationLoadedDifference(route, destSnap) : null;
     const routeDiff = routeWatchDifference(persisted.routeWatch, pathname, hash);
     if (routeDiff === null) {
       persisted.routeWatch = routeWatchTransition(persisted.routeWatch, {
         type: 'arrived',
         pathname,
         hash,
+        ready: destinationDiff === null,
       });
     }
 
@@ -182,7 +184,6 @@ function createLandingReader(): (state: State) => LandingModel {
       ? notFoundStructureDifference(notFoundSnap, pathname)
       : null;
     const themeDiff = landingThemeDifference(route, themeSnap, persisted.themeWatch);
-    const destinationDiff = destSnap ? destinationLoadedDifference(route, destSnap) : null;
 
     if (route.kind === 'notFound' && NOT_FOUND_PATHS.includes(pathname)) {
       persisted.coverage = {

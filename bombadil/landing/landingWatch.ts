@@ -104,7 +104,7 @@ export type RouteWatch =
 
 export type RouteWatchEvent =
   | { type: 'navigated'; expectedPath: string; expectedHash?: string | null }
-  | { type: 'arrived'; pathname: string; hash: string }
+  | { type: 'arrived'; pathname: string; hash: string; ready?: boolean }
   | { type: 'reset' };
 
 export const INITIAL_ROUTE_WATCH: RouteWatch = { status: 'idle' };
@@ -146,6 +146,7 @@ export function routeWatchTransition(state: RouteWatch, event: RouteWatchEvent):
       };
     case 'arrived':
       return state.status === 'expecting' &&
+        event.ready !== false &&
         routeWatchDifference(state, event.pathname, event.hash) === null
         ? INITIAL_ROUTE_WATCH
         : state;

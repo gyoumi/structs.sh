@@ -183,6 +183,8 @@ describe('routeWatchTransition', () => {
     [idle, { type: 'navigated', expectedPath: '/crumbs', expectedHash: undefined }, expecting('/crumbs'), 'an undefined expectedHash becomes null'],
     [expecting('/crumbs'), { type: 'navigated', expectedPath: '/debugger' }, expecting('/debugger'), 'a newer navigation replaces the pending one'],
     [expecting('/crumbs'), { type: 'arrived', pathname: '/crumbs', hash: '' }, idle, 'arriving at the expected path settles'],
+    [expecting('/crumbs'), { type: 'arrived', pathname: '/crumbs', hash: '', ready: false }, expecting('/crumbs'), 'arriving at the URL before destination content renders keeps expecting'],
+    [expecting('/crumbs'), { type: 'arrived', pathname: '/crumbs', hash: '', ready: true }, idle, 'arriving with destination content ready settles'],
     [expecting('/crumbs'), { type: 'arrived', pathname: '/crumbs/', hash: '' }, idle, 'a trailing slash still matches'],
     [expecting('/crumbs'), { type: 'arrived', pathname: '/crumbs', hash: '#x' }, idle, 'without an expected hash any hash matches'],
     [expecting('/', '#structures'), { type: 'arrived', pathname: '/', hash: '#structures' }, idle, 'path and hash both match'],

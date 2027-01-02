@@ -2,6 +2,7 @@
 // Registers no Bombadil extractor so it can be shared cleanly by landingExtractor.ts.
 import { hasHorizontalOverflow } from '../shared/geometry.ts';
 import { clickTarget, isDisabledControl, type ClickTarget } from '../visualiser/clickTarget.ts';
+import { isControlVisible } from './landingVisibility.ts';
 import {
   LANDING_DESTINATIONS,
   type ControlSnapshot,
@@ -56,17 +57,9 @@ function rectOf(el: Element | null): RectBox | null {
   };
 }
 
-function isElementVisible(el: Element, win: Window): boolean {
-  const style = win.getComputedStyle(el);
-  if (style.display === 'none' || style.visibility === 'hidden') return false;
-  if (parseFloat(style.opacity || '1') <= 0) return false;
-  const rect = el.getBoundingClientRect();
-  return rect.width > 0 && rect.height > 0;
-}
-
-function readControl(el: Element | null, win: Window): ControlSnapshot | null {
+function readControl(el: Element | null, doc: Document, win: Window): ControlSnapshot | null {
   if (!el) return null;
-  const visible = isElementVisible(el, win);
+  const visible = isControlVisible(el, doc.documentElement, win);
   const label = (el.getAttribute('aria-label') ?? el.textContent ?? '').trim();
   return {
     label,
@@ -78,7 +71,7 @@ function readControl(el: Element | null, win: Window): ControlSnapshot | null {
 }
 
 function spotOf(doc: Document, win: Window, el: Element | null, scrollY: number): Spot {
-  if (!el || !isElementVisible(el, win)) return EMPTY_SPOT;
+  if (!el || !isControlVisible(el, doc.documentElement, win)) return EMPTY_SPOT;
   const rect = el.getBoundingClientRect();
   return {
     target: clickTarget(doc, win, el),
@@ -138,13 +131,13 @@ function heroActionElements(doc: Document): Element[] {
 }
 
 export function readLandingSnapshot(doc: Document, win: Window): LandingSnapshot {
-  const brand = readControl(doc.querySelector('header a[href="/"]'), win);
-  const themeToggle = readControl(doc.querySelector('button[aria-label="Dark mode"]'), win);
+  const brand = readControl(doc.querySelector('header a[href="/"]'), doc, win);
+  const themeToggle = readControl(doc.querySelector('button[aria-label="Dark mode"]'), doc, win);
   const navLinks = Array.from(doc.querySelectorAll('header nav[aria-label="Main"] a'))
-    .map((el) => readControl(el, win))
+    .map((el) => readControl(el, doc, win))
     .filter((item): item is ControlSnapshot => item !== null);
   const heroActions = heroActionElements(doc)
-    .map((el) => readControl(el, win))
+    .map((el) => readControl(el, doc, win))
     .filter((item): item is ControlSnapshot => item !== null);
   const heroSvg = doc.querySelector('section[aria-labelledby="hero-title"] svg[role="img"]');
   const tiles: TileSnapshot[] = Array.from(
@@ -179,7 +172,7 @@ export function readLandingSnapshot(doc: Document, win: Window): LandingSnapshot
     tiles,
     detailHeading: textOf(detailLive?.querySelector('h3')),
     detailDescription: textOf(detailLive?.querySelector('p')),
-    detailAction: readControl(detailLive?.querySelector('a') ?? null, win),
+    detailAction: readControl(detailLive?.querySelector('a') ?? null, doc, win),
     detailActive: detailBody?.hasAttribute('data-active') ?? false,
     aboutHeadingCount: about?.querySelectorAll('h2').length ?? 0,
     featureCount: about?.querySelectorAll('ul li').length ?? 0,
@@ -199,10 +192,10 @@ export function readNotFoundSnapshot(doc: Document, win: Window): NotFoundSnapsh
     h1Text: textOf(doc.querySelector('h1')),
     displayedPath: doc.querySelector('main p code')?.textContent ?? null,
     viewportWidth: win.innerWidth,
-    brand: readControl(doc.querySelector('header a[href="/"]'), win),
-    themeToggle: readControl(doc.querySelector('button[aria-label="Dark mode"]'), win),
-    homeAction: readControl(doc.querySelector('main a[href="/"]'), win),
-    structuresAction: readControl(doc.querySelector('main a[href="/#structures"]'), win),
+    brand: readControl(doc.querySelector('header a[href="/"]'), doc, win),
+    themeToggle: readControl(doc.querySelector('button[aria-label="Dark mode"]'), doc, win),
+    homeAction: readControl(doc.querySelector('main a[href="/"]'), doc, win),
+    structuresAction: readControl(doc.querySelector('main a[href="/#structures"]'), doc, win),
     arrayBars,
     arrayBox: rectOf(arrayEl),
   };
