@@ -207,6 +207,8 @@ function createLandingReader(): (state: State) => LandingModel {
     }
 
     persisted.prevRouteKind = route.kind;
+    persisted.prevPathname = pathname;
+    persisted.prevHash = hash;
     persisted.prevHeroCrumbsBox =
       landingSnap?.heroActions.find((item) => item.href === '/crumbs')?.box ?? null;
     persisted.prevDetailActionBox = landingSnap?.detailAction?.box ?? null;

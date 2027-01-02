@@ -41,6 +41,8 @@ export type PersistedState = {
   pendingNavSource: PendingNavSource;
   coverage: LandingCoverage;
   prevRouteKind: LandingRoute['kind'] | null;
+  prevPathname: string | null;
+  prevHash: string | null;
   prevHeroCrumbsBox: RectBox | null;
   prevDetailActionBox: RectBox | null;
   prevBrandBox: RectBox | null;
@@ -59,6 +61,8 @@ const DEFAULT_PERSISTED: PersistedState = {
   pendingNavSource: null,
   coverage: INITIAL_COVERAGE,
   prevRouteKind: null,
+  prevPathname: null,
+  prevHash: null,
   prevHeroCrumbsBox: null,
   prevDetailActionBox: null,
   prevBrandBox: null,
@@ -136,10 +140,14 @@ export function applyLandingAction(persisted: PersistedState, action: Action | n
       persisted.coverage = { ...persisted.coverage, reloadedAfterToggle: true };
     }
     persisted.themeEventSeq += 1;
-    persisted.pickerWatch = pickerWatchTransition(persisted.pickerWatch, {
-      type: 'clearedByNavigation',
-    });
-    persisted.pendingNavSource = 'other';
+    if (persisted.prevPathname !== null) {
+      recordNav(persisted, persisted.prevPathname, 'other', persisted.prevHash || null);
+    } else {
+      persisted.pickerWatch = pickerWatchTransition(persisted.pickerWatch, {
+        type: 'clearedByNavigation',
+      });
+      persisted.pendingNavSource = 'other';
+    }
     return;
   }
   if (typeof action === 'object' && 'SetViewport' in action) {

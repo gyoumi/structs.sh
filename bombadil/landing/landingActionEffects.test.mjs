@@ -7,7 +7,14 @@ import {
 } from './landingActionEffects.ts';
 import { isControlVisible } from './landingVisibility.ts';
 import { LANDING_VIEWPORTS } from './landingChecks.ts';
-import { INITIAL_COVERAGE, INITIAL_PICKER_WATCH, INITIAL_RESIZE_WATCH, INITIAL_ROUTE_WATCH, INITIAL_THEME_WATCH } from './landingWatch.ts';
+import {
+  INITIAL_COVERAGE,
+  INITIAL_PICKER_WATCH,
+  INITIAL_RESIZE_WATCH,
+  INITIAL_ROUTE_WATCH,
+  INITIAL_THEME_WATCH,
+  routeWatchDifference,
+} from './landingWatch.ts';
 
 const box = (left, top, width, height) => ({
   left,
@@ -26,6 +33,8 @@ const freshState = (overrides = {}) => ({
   resizeWatch: INITIAL_RESIZE_WATCH,
   coverage: { ...INITIAL_COVERAGE },
   prevRouteKind: 'landing',
+  prevPathname: '/',
+  prevHash: '',
   prevHeroCrumbsBox: box(400, 320, 180, 52),
   prevDetailActionBox: box(520, 640, 180, 44),
   prevBrandBox: box(24, 16, 120, 36),
@@ -158,6 +167,30 @@ describe('applyLandingAction: reload and resize sequencing', () => {
     const chosen = freshState({ themeWatch: { status: 'known', theme: 'dark', chosen: true } });
     applyLandingAction(chosen, 'Reload');
     assert.equal(chosen.coverage.reloadedAfterToggle, true, 'reload after chosen theme should credit reloadedAfterToggle');
+  });
+
+  it('arms routeWatch with pre-reload pathname/hash so wrong-route arrival after reloading a 404 fails', () => {
+    const onNotFound = freshState({ prevRouteKind: 'notFound', prevPathname: '/does-not-exist', prevHash: '' });
+    applyLandingAction(onNotFound, 'Reload');
+    assert.deepEqual(
+      onNotFound.routeWatch,
+      { status: 'expecting', expectedPath: '/does-not-exist', expectedHash: null },
+      'reloading /does-not-exist should arm routeWatch expecting /does-not-exist',
+    );
+    assert.equal(onNotFound.routeEventSeq, 1, 'reloading should advance routeEventSeq');
+    assert.ok(
+      typeof routeWatchDifference(onNotFound.routeWatch, '/', '') === 'string',
+      'wrong-route arrival at / after reloading /does-not-exist must fail routeWatchDifference',
+    );
+
+    const withHash = freshState({ prevRouteKind: 'landing', prevPathname: '/', prevHash: '#structures' });
+    applyLandingAction(withHash, 'Reload');
+    assert.deepEqual(
+      withHash.routeWatch,
+      { status: 'expecting', expectedPath: '/', expectedHash: '#structures' },
+      'reloading /#structures should preserve the expected hash',
+    );
+    assert.equal(routeWatchDifference(withHash.routeWatch, '/', '#structures'), null);
   });
 
   it('arms resizeWatch on SetViewport without prematurely crediting landscape coverage', () => {
