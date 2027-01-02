@@ -232,6 +232,7 @@ const ALL_TOPICS = ['linked-lists', 'binary-search-trees', 'sorting-algorithms',
 const DONE = {
   visitedViewports: ALL_VPS,
   testedSpeedMenuViewports: ALL_VPS,
+  deferredSpeedMenuViewports: [],
   testedMoreMenuOnPhone: true,
   testedShortcutsOnLandscape: true,
   testedMidRunResize: true,
@@ -262,7 +263,7 @@ const goalTable = (rows) => {
 
 describe('INITIAL_RESIZE_COVERAGE', () => {
   it('has nothing covered', () => {
-    const expected = { visitedViewports: [], testedSpeedMenuViewports: [], testedMoreMenuOnPhone: false, testedShortcutsOnLandscape: false, testedMidRunResize: false, testedTopics: [] };
+    const expected = { visitedViewports: [], testedSpeedMenuViewports: [], deferredSpeedMenuViewports: [], testedMoreMenuOnPhone: false, testedShortcutsOnLandscape: false, testedMidRunResize: false, testedTopics: [] };
     assert.deepEqual(INITIAL_RESIZE_COVERAGE, expected, `INITIAL_RESIZE_COVERAGE should be ${show(expected)}; got ${show(INITIAL_RESIZE_COVERAGE)}`);
   });
 });
@@ -281,6 +282,8 @@ describe('nextResizeGoal priority 2: open the speed menu at a named viewport', (
     [coverage({ testedSpeedMenuViewports: ['phone', 'desktop', 'narrow'] }), context({ viewport: LANDSCAPE }), { kind: 'openSpeedMenu', viewport: 'landscape' }, 'the landscape speed menu is untested'],
     [coverage({ testedSpeedMenuViewports: [], testedMidRunResize: false }), context({ viewport: LANDSCAPE, playbackStatus: 'playing' }), { kind: 'openSpeedMenu', viewport: 'landscape' }, 'the speed menu beats a mid-run resize'],
     [coverage({ testedSpeedMenuViewports: ['phone'] }), context({ viewport: NARROW }), { kind: 'openSpeedMenu', viewport: 'narrow' }, 'the narrow speed menu is untested'],
+    [coverage({ testedSpeedMenuViewports: ['phone', 'landscape', 'desktop'], deferredSpeedMenuViewports: ['narrow'], testedTopics: ['linked-lists'] }), context({ viewport: NARROW }), { kind: 'switchTopic', topic: 'binary-search-trees' }, 'a deferred B72 narrow speed menu moves on to remaining goals instead of looping'],
+    [coverage({ testedSpeedMenuViewports: ['phone', 'landscape', 'desktop'], deferredSpeedMenuViewports: ['narrow'] }), context({ viewport: PHONE }), null, 'a deferred B72 narrow speed menu does not force resizing back to narrow'],
     [coverage({ testedSpeedMenuViewports: [] }), context({ viewport: vp(1024, 768) }), { kind: 'resize', target: 'phone' }, 'an unnamed viewport has no speed menu goal, so it resizes to the untested phone'],
   ]);
 });

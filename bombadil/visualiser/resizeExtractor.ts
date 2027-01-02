@@ -126,7 +126,13 @@ function storageOf(win: Window): Storage | null {
 function loadKept(win: Window): Kept {
   try {
     const raw = storageOf(win)?.getItem(KEPT_KEY);
-    return raw ? { ...INITIAL_KEPT, ...(JSON.parse(raw) as Kept) } : INITIAL_KEPT;
+    if (!raw) return INITIAL_KEPT;
+    const parsed = JSON.parse(raw) as Partial<Kept>;
+    return {
+      ...INITIAL_KEPT,
+      ...parsed,
+      coverage: { ...INITIAL_RESIZE_COVERAGE, ...parsed.coverage },
+    };
   } catch {
     return INITIAL_KEPT;
   }
@@ -200,8 +206,12 @@ export const resizeCell = extract((state): ResizeModel => {
   if (named !== null && watch.status === 'idle' && layoutDiff === null) {
     coverage = { ...coverage, visitedViewports: withName(coverage.visitedViewports, named) };
   }
-  if (named !== null && popup.kind === 'speed' && seenPopupDiff === null) {
-    coverage = { ...coverage, testedSpeedMenuViewports: withName(coverage.testedSpeedMenuViewports, named) };
+  if (named !== null && popup.kind === 'speed') {
+    if (seenPopupDiff === null) {
+      coverage = { ...coverage, testedSpeedMenuViewports: withName(coverage.testedSpeedMenuViewports, named) };
+    } else if (knownFinding === 'B72') {
+      coverage = { ...coverage, deferredSpeedMenuViewports: withName(coverage.deferredSpeedMenuViewports, named) };
+    }
   }
   if (named === 'phone' && popup.kind === 'menu' && seenPopupDiff === null) {
     coverage = { ...coverage, testedMoreMenuOnPhone: true };

@@ -10,6 +10,8 @@ export type ResizeCoverage = {
   visitedViewports: VisualiserViewportName[];
   /** Sizes the Speed menu was seen open and on screen at. */
   testedSpeedMenuViewports: VisualiserViewportName[];
+  /** Sizes whose Speed menu goal was handled via a known finding (B72) without earning normal coverage. */
+  deferredSpeedMenuViewports: VisualiserViewportName[];
   /** Whether the More menu was seen open and on screen on the phone. */
   testedMoreMenuOnPhone: boolean;
   /** Whether the Shortcuts dialog was seen open and on screen on the landscape phone. */
@@ -23,6 +25,7 @@ export type ResizeCoverage = {
 export const INITIAL_RESIZE_COVERAGE: ResizeCoverage = {
   visitedViewports: [],
   testedSpeedMenuViewports: [],
+  deferredSpeedMenuViewports: [],
   testedMoreMenuOnPhone: false,
   testedShortcutsOnLandscape: false,
   testedMidRunResize: false,
@@ -50,10 +53,15 @@ export type ResizeGoalContext = {
 /** The order sizes are visited in: the phone first, then turned, then desktop, then narrow. */
 const VIEWPORT_ORDER = ['phone', 'landscape', 'desktop', 'narrow'] as const;
 
+/** Whether the Speed menu goal at `vp` has either passed cleanly or been deferred by a known finding. */
+const speedMenuHandled = (coverage: ResizeCoverage, vp: VisualiserViewportName): boolean =>
+  coverage.testedSpeedMenuViewports.includes(vp) ||
+  (coverage.deferredSpeedMenuViewports?.includes(vp) ?? false);
+
 /** Whether everything to test at `vp` has been seen working there. */
 const isCovered = (coverage: ResizeCoverage, vp: VisualiserViewportName): boolean =>
   coverage.visitedViewports.includes(vp) &&
-  coverage.testedSpeedMenuViewports.includes(vp) &&
+  speedMenuHandled(coverage, vp) &&
   (vp !== 'phone' || coverage.testedMoreMenuOnPhone) &&
   (vp !== 'landscape' || coverage.testedShortcutsOnLandscape);
 
@@ -66,7 +74,7 @@ const isCovered = (coverage: ResizeCoverage, vp: VisualiserViewportName): boolea
 export function nextResizeGoal(coverage: ResizeCoverage, context: ResizeGoalContext): ResizeGoal | null {
   if (context.popupOpen) return { kind: 'closePopup' };
   const currentVp = viewportNameOf(context.viewport);
-  if (currentVp !== null && !coverage.testedSpeedMenuViewports.includes(currentVp)) {
+  if (currentVp !== null && !speedMenuHandled(coverage, currentVp)) {
     return { kind: 'openSpeedMenu', viewport: currentVp };
   }
   if (currentVp === 'phone' && !coverage.testedMoreMenuOnPhone) return { kind: 'openMoreMenu' };
