@@ -79,6 +79,12 @@ export const PLANTED_BUGS = [
   { check: 'avl', bug: 'delete skips the double rotation', find: 'if (get_balance(node->left) < 0)', replace: 'if (0)' },
   { check: 'avl', bug: 'delete leaks its node', find: 'free(node);', replace: '' },
   { check: 'linked_list', bug: 'insert goes one node too far', find: 'curr_pos < index - 1', replace: 'curr_pos < index' },
+  {
+    check: 'linked_list', bug: 'search prints more than the recorder can hold',
+    find: 'return curr != NULL;',
+    // Print once. The recorder must reject truncation even if there is no subsequent write.
+    replace: 'if (value == -1 && list->head == NULL) { printf("x"); printf("%4095s", ""); } return curr != NULL;',
+  },
   { check: 'linked_list', bug: 'delete leaks its node', find: 'free(curr);', replace: '' },
   { check: 'separate_chaining', bug: 'insert adds a key twice', find: 'if (curr->key == key) {\n            return;', replace: 'if (0) {\n            return;' },
   { check: 'separate_chaining', bug: 'insert loses the rest of the chain', find: 'last->next = new;', replace: 'ht->chains[i] = new;' },

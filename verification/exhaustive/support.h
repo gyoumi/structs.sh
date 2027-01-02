@@ -34,8 +34,14 @@ static inline void counted_free(void *block) {
 static inline int record_printf(const char *format, ...) {
     va_list args;
     va_start(args, format);
-    int length = vsnprintf(printed + printed_length, sizeof(printed) - printed_length, format, args);
+    size_t remaining = sizeof(printed) - printed_length;
+    int length = vsnprintf(printed + printed_length, remaining, format, args);
     va_end(args);
+    if (length < 0 || (size_t)length >= remaining) {
+        fputs(length < 0 ? "Could not format printf output.\n" : "Recorded printf output exceeds the buffer.\n",
+              stderr);
+        exit(EXIT_FAILURE);
+    }
     printed_length += (size_t)length;
     return length;
 }
